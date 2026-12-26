@@ -98,6 +98,10 @@ export const DraftRoomSnapshotPayloadSchema = z
       draftType: z.enum(['SNAKE', 'LINEAR']).optional(),
       /** The league's IANA timezone, so pick times show in it. */
       timeZone: z.string().optional(),
+      /** Configured base pick clock in seconds, independent of paused/quiet-hours clock extensions. */
+      timePerPick: z.number().int().positive().optional(),
+      overnightPauseStartHour: z.number().int().min(0).max(23).nullable().optional(),
+      overnightPauseEndHour: z.number().int().min(0).max(23).nullable().optional(),
       clock: DraftClockPayloadSchema,
       onClockMemberId: z.string().nullable(),
       participants: z.array(DraftRoomSnapshotParticipantSchema),

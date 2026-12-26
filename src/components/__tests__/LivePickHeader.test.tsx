@@ -257,4 +257,61 @@ describe('LivePickHeader', () => {
     expect(screen.getByText('Slow draft · 8 hours')).toBeInTheDocument();
     expect(screen.getByText('Urgent')).toBeInTheDocument();
   });
+
+  it('deterministically shows outside-quiet-hours and active-quiet-hours badges without distorting pace', () => {
+    vi.useFakeTimers();
+    try {
+      // 2026-06-15 15:00 AEST (05:00 UTC): outside 22:00-07:00 quiet hours.
+      vi.setSystemTime(new Date('2026-06-15T05:00:00.000Z'));
+      const { rerender } = render(
+        <LivePickHeader
+          draftData={{
+            ...draftData,
+            timeZone: 'Australia/Melbourne',
+            overnightPauseStartHour: 22,
+            overnightPauseEndHour: 7,
+            pickDeadlineAt: new Date('2026-06-15T09:00:00.000Z').toISOString(),
+            clock: {
+              status: 'LIVE',
+              revision: 2,
+              // Quiet-hours-extended 13h wall-clock span should not distort the 4h pace badge.
+              durationSeconds: 13 * 3_600,
+              serverNow: '2026-06-15T05:00:00.000Z',
+              startedAt: '2026-06-15T05:00:00.000Z',
+              deadlineAt: '2026-06-15T18:00:00.000Z',
+            },
+            clockReceivedAt: Date.now(),
+          }}
+          timePerPick={14_400}
+          isYourTurn={false}
+          yourSlot={3}
+        />
+      );
+
+      expect(screen.getByText('Slow draft · 4 hours')).toBeInTheDocument();
+      expect(screen.getByText('Overnight pause · 10:00 pm – 7:00 am')).toBeInTheDocument();
+
+      // 2026-06-15 23:00 AEST (13:00 UTC): inside 22:00-07:00 quiet hours.
+      vi.setSystemTime(new Date('2026-06-15T13:00:00.000Z'));
+      rerender(
+        <LivePickHeader
+          draftData={{
+            ...draftData,
+            timeZone: 'Australia/Melbourne',
+            overnightPauseStartHour: 22,
+            overnightPauseEndHour: 7,
+            pickDeadlineAt: new Date('2026-06-16T00:00:00.000Z').toISOString(),
+          }}
+          timePerPick={14_400}
+          isYourTurn={false}
+          yourSlot={3}
+        />
+      );
+
+      expect(screen.getByText('Slow draft · 4 hours')).toBeInTheDocument();
+      expect(screen.getByText('Quiet hours active (resumes 7:00 am)')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

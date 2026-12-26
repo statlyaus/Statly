@@ -21,7 +21,7 @@ import {
   type TippingFixtureRow,
 } from '@/server/tipping/fixture';
 
-type FixtureClient = Pick<PrismaClient, 'aflMatch' | 'aflMatchResult' | 'aflLiveScore'>;
+export type FixtureClient = Pick<PrismaClient, 'aflMatch' | 'aflMatchResult' | 'aflLiveScore'>;
 
 const DAY_MS = 24 * 3_600_000;
 
@@ -42,7 +42,7 @@ async function loadLiveScores(
   }
 }
 
-async function scoresFor(
+export async function scoresFor(
   matches: readonly TippingFixtureRow[],
   season: number,
   now: Date,
@@ -99,6 +99,8 @@ export interface FixturePageView {
   readonly season: number;
   /** Every round in the season, in order. Empty until the season's fixture is loaded. */
   readonly rounds: readonly number[];
+  /** The season's clubs by name. */
+  readonly clubs: readonly string[];
   readonly selected: (FixtureRoundView & { readonly byes: readonly string[] }) | null;
 }
 
@@ -111,16 +113,20 @@ export async function loadFixturePage(
   const season = await currentTippingSeason(now, client);
   const fixture = await loadSeasonFixture(season, client);
   const rounds = [...new Set(fixture.map((match) => match.round))].sort((a, b) => a - b);
+  const clubs = [...new Set(fixture.flatMap((match) => [match.homeTeam, match.awayTeam]))].sort(
+    (a, b) => a.localeCompare(b, 'en-AU')
+  );
   const round =
     requestedRound !== null && rounds.includes(requestedRound)
       ? requestedRound
       : roundInFocus(fixture, now);
-  if (round === null) return { season, rounds, selected: null };
+  if (round === null) return { season, rounds, clubs, selected: null };
   const matches = fixture.filter((match) => match.round === round);
   const scores = await scoresFor(matches, season, now, client);
   return {
     season,
     rounds,
+    clubs,
     selected: { ...toRound(season, round, matches, scores), byes: roundByes(fixture, round) },
   };
 }

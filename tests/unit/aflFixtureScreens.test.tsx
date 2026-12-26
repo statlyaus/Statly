@@ -6,6 +6,12 @@ import { FixtureRoundList } from '@/components/aflFixture/FixtureRoundList';
 import { ScoreStrip } from '@/components/aflFixture/ScoreStrip';
 import type { FixtureRoundView, MatchScore } from '@/lib/aflFixtureView';
 
+// These screens show the visitor's own time. The tests are a visitor in Melbourne.
+vi.mock('@/components/aflFixture/fixtureTime', async (original) => ({
+  ...(await original<typeof import('@/components/aflFixture/fixtureTime')>()),
+  useVisitorZone: () => 'Australia/Melbourne',
+}));
+
 const OPENER = '2027-03-17T08:30:00.000Z';
 const round = (over: Partial<FixtureRoundView> = {}): FixtureRoundView => ({
   season: 2027,

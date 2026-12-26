@@ -79,6 +79,8 @@ export function useDraftManager({
       scheduledTime: parseInitialDraftTime(league.draftDate, initialTimeZone),
       draftType: league.draftType === 'linear' ? 'linear' : 'snake',
       timePerPick: 120,
+      overnightPauseStartHour: null,
+      overnightPauseEndHour: null,
       timeZone: initialTimeZone,
       enableReminders: true,
       pickOrder: normalizeDraftPickOrderMode(league.pickOrder),
@@ -168,6 +170,8 @@ export function useDraftManager({
             draftType?: string | null;
             pickOrder?: string | null;
             timePerPick?: number | null;
+            overnightPauseStartHour?: number | null;
+            overnightPauseEndHour?: number | null;
           };
           roster?: { positionLimits?: Partial<Record<PositionLimitKey, number>> | null };
         };
@@ -192,6 +196,12 @@ export function useDraftManager({
               typeof saved.timePerPick === 'number' && saved.timePerPick > 0
                 ? saved.timePerPick
                 : prev.timePerPick,
+            overnightPauseStartHour:
+              typeof saved.overnightPauseStartHour === 'number'
+                ? saved.overnightPauseStartHour
+                : null,
+            overnightPauseEndHour:
+              typeof saved.overnightPauseEndHour === 'number' ? saved.overnightPauseEndHour : null,
             positionLimits: roster?.positionLimits
               ? normalizeDraftPositionLimits(roster.positionLimits)
               : prev.positionLimits,

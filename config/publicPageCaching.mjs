@@ -30,8 +30,8 @@ const DYNAMIC_PUBLIC_PAGE_SOURCES = [
 ];
 
 /**
- * Dynamic public pages left on Next.js's own `no-store`: the fixture's times and scores change without
- * a deploy, and a failed read must not be kept for an hour.
+ * Dynamic public pages left on Next.js's own `no-store`, with every page under them: the fixture's times
+ * and scores change without a deploy, and a failed read must not be kept for an hour.
  */
 export const UNCACHED_PUBLIC_PAGE_SOURCES = ['/fixture'];
 

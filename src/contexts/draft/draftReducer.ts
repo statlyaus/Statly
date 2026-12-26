@@ -107,12 +107,21 @@ export function mergeSnapshotState(
   if (!snapshot.draft && state.draft) return { ...state, isLoading: false };
 
   const incomingDraft =
-    !snapshot.includesDraftType && snapshot.draft && state.draft
+    snapshot.draft && state.draft
       ? {
           ...snapshot.draft,
           settings: {
             ...snapshot.draft.settings,
-            draftType: state.draft.settings.draftType,
+            ...(!snapshot.includesDraftType ? { draftType: state.draft.settings.draftType } : {}),
+            ...(!snapshot.includesTimePerPick
+              ? { timePerPick: state.draft.settings.timePerPick }
+              : {}),
+            ...(!snapshot.includesOvernightPause
+              ? {
+                  overnightPauseStartHour: state.draft.settings.overnightPauseStartHour ?? null,
+                  overnightPauseEndHour: state.draft.settings.overnightPauseEndHour ?? null,
+                }
+              : {}),
           },
         }
       : snapshot.draft;

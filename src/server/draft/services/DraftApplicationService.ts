@@ -9,7 +9,12 @@ import { lockLeagueRow } from '@/server/leagues/leagueRowLock';
 import { resolveDraftStartPickTotal } from './draftStartPickTotal';
 import { createAutoPickRosterFit, noOpenRosterSpotMessage } from '../domain/autoPickRosterFit';
 import { PickWindowClosedError } from '../domain/pickWindowClosed';
-import { normalizeDraftPositionLimits } from '@/lib/draftSettings';
+import {
+  computeActiveRemainingSeconds,
+  computePickDeadlineWithQuietHours,
+  normalizeOvernightPauseWindow,
+} from '@/lib/draftQuietHours';
+import { isSlowDraftPickSeconds, normalizeDraftPositionLimits } from '@/lib/draftSettings';
 import {
   buildAvailableDraftPlayer,
   calculateStatlyZScores,
@@ -69,17 +74,58 @@ const START_TRANSACTION_OPTIONS = {
   isolationLevel: PrismaNS.TransactionIsolationLevel.ReadCommitted,
 };
 
-function buildPickDeadline(startedAt: Date, pickSeconds: number): Date {
-  return new Date(startedAt.getTime() + pickSeconds * 1000);
+function resolveActiveQuietHours(settings: DraftSettingsSnapshot) {
+  if (!isSlowDraftPickSeconds(settings.pickSeconds)) return null;
+  return normalizeOvernightPauseWindow(
+    settings.overnightPauseStartHour,
+    settings.overnightPauseEndHour
+  );
+}
+
+function buildPickDeadline(
+  startedAt: Date,
+  activeSeconds: number,
+  settings?: DraftSettingsSnapshot
+): Date {
+  const quietWindow = settings ? resolveActiveQuietHours(settings) : null;
+  if (!quietWindow) {
+    return new Date(startedAt.getTime() + activeSeconds * 1000);
+  }
+  return computePickDeadlineWithQuietHours(
+    startedAt,
+    activeSeconds,
+    settings?.timeZone ?? 'UTC',
+    quietWindow
+  );
+}
+
+function resolveClockDurationSeconds(
+  startedAt: Date,
+  deadlineAt: Date,
+  baseSeconds: number
+): number {
+  const wallSeconds = Math.ceil((deadlineAt.getTime() - startedAt.getTime()) / 1000);
+  return Math.max(1, baseSeconds, wallSeconds);
 }
 
 function calculatePausedRemainingSeconds(
   deadline: Date | null,
   fallbackSeconds: number,
-  pausedAt: Date
+  pausedAt: Date,
+  settings?: DraftSettingsSnapshot
 ): number {
   if (!deadline) {
     return fallbackSeconds;
+  }
+
+  const quietWindow = settings ? resolveActiveQuietHours(settings) : null;
+  if (quietWindow) {
+    return computeActiveRemainingSeconds(
+      pausedAt,
+      deadline,
+      settings?.timeZone ?? 'UTC',
+      quietWindow
+    );
   }
 
   return Math.max(0, Math.ceil((deadline.getTime() - pausedAt.getTime()) / 1000));
@@ -314,11 +360,16 @@ async function commitPickInTx(
     const nextSchedulingVersion = draft.schedulingVersion + 1;
     const nextPickStartedAt = nextState.isComplete ? null : transitionedAt;
     const pickDeadlineAt = nextPickStartedAt
-      ? buildPickDeadline(nextPickStartedAt, draft.settings.pickSeconds)
+      ? buildPickDeadline(nextPickStartedAt, draft.settings.pickSeconds, draft.settings)
       : null;
-    const clockDurationSeconds = nextState.isComplete
-      ? (draft.clockDurationSeconds ?? draft.settings.pickSeconds)
-      : draft.settings.pickSeconds;
+    const clockDurationSeconds =
+      nextState.isComplete || !nextPickStartedAt || !pickDeadlineAt
+        ? (draft.clockDurationSeconds ?? draft.settings.pickSeconds)
+        : resolveClockDurationSeconds(
+            nextPickStartedAt,
+            pickDeadlineAt,
+            draft.settings.pickSeconds
+          );
 
     const eventPick = draftRepository.toEventPick(pick, draft.currentPick, turn.round, turn.slot);
     const eventPayload = {
@@ -507,7 +558,16 @@ export class DraftApplicationService {
       const totalPicks = await resolveDraftStartPickTotal(tx, draft);
 
       const startedAt = new Date();
-      const pickDeadlineAt = buildPickDeadline(startedAt, draft.settings.pickSeconds);
+      const pickDeadlineAt = buildPickDeadline(
+        startedAt,
+        draft.settings.pickSeconds,
+        draft.settings
+      );
+      const clockDurationSeconds = resolveClockDurationSeconds(
+        startedAt,
+        pickDeadlineAt,
+        draft.settings.pickSeconds
+      );
       const lobbyUpdated = await draftRepository.updateDraftLobbyState(tx, {
         draftId,
         toLobbyStatus: 'LIVE',
@@ -521,7 +581,7 @@ export class DraftApplicationService {
       const lifecyclePayload: DraftLifecycleEventPayload = {
         status: DraftStatus.LIVE,
         schedulingVersion,
-        durationSeconds: draft.settings.pickSeconds,
+        durationSeconds: clockDurationSeconds,
         serverNow: startedAt.toISOString(),
         pickStartedAt: startedAt.toISOString(),
         pickDeadlineAt: pickDeadlineAt.toISOString(),
@@ -541,7 +601,7 @@ export class DraftApplicationService {
         pickStartedAt: startedAt,
         pickDeadlineAt,
         pausedRemainingSeconds: null,
-        clockDurationSeconds: draft.settings.pickSeconds,
+        clockDurationSeconds,
         events: buildClockTransitionEvents({ events, payload: lifecyclePayload }),
       });
       if (transition.count !== 1) {
@@ -906,11 +966,15 @@ export class DraftApplicationService {
       }
 
       const pausedAt = new Date();
-      const clockDurationSeconds = draft.clockDurationSeconds ?? draft.settings.pickSeconds;
+      const hasQuietHours = resolveActiveQuietHours(draft.settings) !== null;
+      const clockDurationSeconds = hasQuietHours
+        ? draft.settings.pickSeconds
+        : (draft.clockDurationSeconds ?? draft.settings.pickSeconds);
       const pausedRemainingSeconds = calculatePausedRemainingSeconds(
         draft.pickDeadlineAt,
         clockDurationSeconds,
-        pausedAt
+        pausedAt,
+        draft.settings
       );
 
       const serverNow = pausedAt.toISOString();
@@ -984,8 +1048,12 @@ export class DraftApplicationService {
       const resumedAt = new Date();
       const remainingSeconds =
         draft.pausedRemainingSeconds ?? draft.clockDurationSeconds ?? draft.settings.pickSeconds;
-      const clockDurationSeconds = Math.max(1, remainingSeconds);
-      const pickDeadlineAt = new Date(resumedAt.getTime() + remainingSeconds * 1000);
+      const pickDeadlineAt = buildPickDeadline(resumedAt, remainingSeconds, draft.settings);
+      const clockDurationSeconds = resolveClockDurationSeconds(
+        resumedAt,
+        pickDeadlineAt,
+        Math.max(1, remainingSeconds)
+      );
 
       const schedulingVersion = draft.schedulingVersion + 1;
       const serverNow = resumedAt.toISOString();

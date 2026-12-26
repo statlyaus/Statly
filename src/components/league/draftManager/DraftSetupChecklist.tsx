@@ -2,7 +2,8 @@
 
 import { Calendar, CheckCircle2, Settings, AlertTriangle } from 'lucide-react';
 import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
-import { formatPickClock } from '@/lib/draftSettings';
+import { formatOvernightPauseWindow, normalizeOvernightPauseWindow } from '@/lib/draftQuietHours';
+import { formatPickClock, isSlowDraftPickSeconds } from '@/lib/draftSettings';
 import type { DraftManagerState } from './useDraftManager';
 
 /** Readiness checklist and the button that opens draft settings. */
@@ -19,7 +20,17 @@ export function DraftSetupChecklist({ manager }: { manager: DraftManagerState })
   } = manager;
 
   const formatLabel = draftSettings.draftType === 'linear' ? 'Linear draft' : 'Snake draft';
-  const pickClockLabel = formatPickClock(draftSettings.timePerPick);
+  const quietWindowLabel = isSlowDraftPickSeconds(draftSettings.timePerPick)
+    ? formatOvernightPauseWindow(
+        normalizeOvernightPauseWindow(
+          draftSettings.overnightPauseStartHour,
+          draftSettings.overnightPauseEndHour
+        )
+      )
+    : null;
+  const pickClockLabel = quietWindowLabel
+    ? `${formatPickClock(draftSettings.timePerPick)} · overnight pause ${quietWindowLabel}`
+    : formatPickClock(draftSettings.timePerPick);
   const autoPickLabel = 'Queue first, then best available';
   const draftOrderLabel =
     draftSettings.pickOrder === 'manual'

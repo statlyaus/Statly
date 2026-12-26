@@ -25,7 +25,10 @@ import {
 import type { AflTradeHpnPavInputError } from '@/server/aflTradeIntelligence/modeling/hpnPavInputRepository';
 import { aflTradeHpnProjectedFieldMapSchema } from '@/server/aflTradeIntelligence/modeling/hpnProjectedFieldMap';
 import { createAflTradeHpnPavMethod } from '@/server/aflTradeIntelligence/modeling/hpnPlayerApproximateValue';
-import { PostgresAflTradeHpnPavInputRepository } from '@/server/aflTradeIntelligence/modeling/postgresHpnPavInputRepository';
+import {
+  ANALYZE_HPN_PAV_INPUT_MEMBERS,
+  PostgresAflTradeHpnPavInputRepository,
+} from '@/server/aflTradeIntelligence/modeling/postgresHpnPavInputRepository';
 import { PostgresAflTradeHpnProjectedFieldMapAuthority } from '@/server/aflTradeIntelligence/modeling/postgresHpnProjectedFieldMapAuthority';
 
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -284,6 +287,7 @@ class FakeHpnPavSqlClient implements AflOutcomeSqlClient, AflOutcomeSqlTransacti
   calculationTeamCount = 0;
   calculationPlayerCount = 0;
   transactionTimestampReads = 0;
+  membersAnalyzed = false;
 
   constructor(private readonly options: FakeOptions = {}) {
     const legacyMaps = [
@@ -620,11 +624,20 @@ class FakeHpnPavSqlClient implements AflOutcomeSqlClient, AflOutcomeSqlTransacti
       this.storedExcludedRows = JSON.parse(String(parameters[0]));
       return this.result([]);
     }
+    if (sql === ANALYZE_HPN_PAV_INPUT_MEMBERS) {
+      this.membersAnalyzed = true;
+      return this.result([]);
+    }
     if (sql.includes("UPDATE outcome_hpn_pav_input_set SET status='finalized'")) {
+      if (!this.membersAnalyzed) throw new Error('The input set was finalized before ANALYZE.');
       this.finalizedAt = '2026-08-10T00:00:00.000Z';
       return this.result([]);
     }
-    if (sql.includes('INSERT INTO outcome_hpn_pav_input_')) return this.result([]);
+    if (sql.includes('INSERT INTO outcome_hpn_pav_input_')) {
+      // Statistics taken before the last insert would not cover it.
+      this.membersAnalyzed = false;
+      return this.result([]);
+    }
     throw new Error(`Unexpected SQL: ${sql}`);
   }
 

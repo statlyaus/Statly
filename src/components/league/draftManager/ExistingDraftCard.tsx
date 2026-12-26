@@ -2,7 +2,8 @@
 
 import { CheckCircle2, Play } from 'lucide-react';
 import { buttonStyles } from '@/components/ui/controlStyles';
-import { formatPickClock } from '@/lib/draftSettings';
+import { formatOvernightPauseWindow, normalizeOvernightPauseWindow } from '@/lib/draftQuietHours';
+import { formatPickClock, isSlowDraftPickSeconds } from '@/lib/draftSettings';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { DraftOrderSection } from './DraftOrderSection';
 import { getStatusBadge } from './draftManagerParts';
@@ -22,6 +23,14 @@ export function ExistingDraftCard({
   const { isSavingOrder, ...order } = useExistingDraftOrder(manager, existingDraft);
   const canSetOrder =
     isCommissioner && existingDraft.status === 'SCHEDULED' && existingDraft.order.length > 0;
+  const quietWindowLabel = isSlowDraftPickSeconds(draftSettings.timePerPick)
+    ? formatOvernightPauseWindow(
+        normalizeOvernightPauseWindow(
+          draftSettings.overnightPauseStartHour,
+          draftSettings.overnightPauseEndHour
+        )
+      )
+    : null;
 
   return (
     <div className="p-6 max-md:p-4">
@@ -40,6 +49,7 @@ export function ExistingDraftCard({
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
             Pick clock: {formatPickClock(draftSettings.timePerPick)}
+            {quietWindowLabel ? ` · overnight pause ${quietWindowLabel}` : ''}
           </p>
         </div>
         <button

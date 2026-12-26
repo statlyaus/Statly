@@ -268,6 +268,10 @@ model LeagueSettings {
   benchSize               Int
   maxTeams                Int
   pickSeconds             Int
+  /// Optional local hour (0-23 in LeagueSettings.timeZone) when slow-draft overnight quiet hours start.
+  overnightPauseStartHour Int?
+  /// Optional local hour (0-23 in LeagueSettings.timeZone) when slow-draft overnight quiet hours end.
+  overnightPauseEndHour   Int?
   positionLimitsJson      Json?
   draftType               DraftType
   pickOrder               PickOrder                   @default(RANDOM)
