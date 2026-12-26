@@ -43,6 +43,7 @@ export interface PlayerOption {
   gamesPlayed?: number;
   stats?: Partial<PlayerStats>;
   statsTotal?: Partial<PlayerStats>;
+  /** Missing when he has no stats in the league's categories. */
   statlyZScore?: number;
   statlyZBreakdown?: Array<{ category: FantasyCategoryKey; value: number; zScore: number }>;
   statlyZMissingCategories?: FantasyCategoryKey[];
@@ -173,12 +174,6 @@ export function normalizeCategories(
 
 export function readPlayerTeam(player: PlayerOption): string {
   return player.team || player.club || '';
-}
-
-export function readStatlyZ(player: PlayerOption): number | null {
-  return typeof player.statlyZScore === 'number' && Number.isFinite(player.statlyZScore)
-    ? player.statlyZScore
-    : null;
 }
 
 export function readCategoryAverage(
