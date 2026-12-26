@@ -48,8 +48,18 @@ export default function JoinLeaguePage() {
 
   const join = useMutation({
     mutationFn: () => joinLeague(code, trimmed || undefined, picked?.id),
-    // Someone else may have just taken the team, so show what is left.
-    onError: () => void invite.refetch(),
+    // Someone else may have just taken the team, so show what is left and let go of its name.
+    onError: async () => {
+      const { data } = await invite.refetch();
+      if (
+        slotId &&
+        data &&
+        !data.slots.some((slot) => slot.id === slotId && slot.status === 'UNCLAIMED')
+      ) {
+        setSlotId(null);
+        setTeamName('');
+      }
+    },
     onSuccess: async ({ league }) => {
       confirmHaptic();
       await open(league.id);

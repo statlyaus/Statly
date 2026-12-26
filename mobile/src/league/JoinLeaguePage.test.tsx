@@ -68,3 +68,19 @@ it('still joins when the league cannot be looked up', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Join league' }));
   await waitFor(() => expect(join).toHaveBeenCalledWith('MOVED123', undefined, undefined));
 });
+
+it('lets go of a team someone else took first', async () => {
+  const league = { leagueName: 'Moved League', maxTeams: 4, memberCount: 2 };
+  invite
+    .mockResolvedValueOnce({ ...league, slots: [slot('a', 'Fitzroy Press', 'UNCLAIMED')] })
+    .mockResolvedValue({ ...league, slots: [slot('a', 'Fitzroy Press', 'CLAIMED')] });
+  join.mockRejectedValue(
+    new ApiError('That team has already been claimed.', 409, 'slot-already-claimed')
+  );
+  await open();
+  await fireEvent.press(await screen.findByRole('button', { name: 'Fitzroy Press' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Join league' }));
+
+  await waitFor(() => expect(screen.queryByDisplayValue('Fitzroy Press')).toBeNull());
+  expect(screen.getByText('That team has already been claimed.')).toBeOnTheScreen();
+});
