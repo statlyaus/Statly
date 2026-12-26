@@ -28,6 +28,7 @@ describe('fantasy production GCP infrastructure policy', () => {
     expect(database).toContain('ssl_mode     = "ENCRYPTED_ONLY"');
     expect(database).toContain('point_in_time_recovery_enabled = true');
     expect(database).toContain('deletion_protection = var.database_deletion_protection');
+    expect(database).toMatch(/^\s*deletion_protection_enabled\s*=\s*true$/m);
     expect(database).toContain('prevent_destroy = true');
     expect(database).toContain('name            = "statly_app"');
     expect(database).toContain('name            = "statly_migrate"');
