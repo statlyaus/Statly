@@ -13,6 +13,7 @@ import { phoneRow } from '@/components/players/phonePlayerRow';
 import { ClubSquare } from '@/components/ui/ClubSquare';
 import { badgeStyles, buttonStyles, focusInset } from '@/components/ui/controlStyles';
 import { describeClubChange, describePositionChange } from '@/lib/players/positionChange';
+import { formatByeRoundsBadge, formatInjurySummary } from '@/lib/players/positionalVorp';
 import { getStatlyZPresentation } from '@/lib/statlyZPresentation';
 import { cn } from '@/lib/utils';
 import type { DraftPlayer } from '@/types/draft';
@@ -26,7 +27,7 @@ export interface RowPick {
   pendingPlayerId: string | null;
 }
 
-const INJURY_LABEL = { out: 'Out', injured: 'Injured', questionable: 'Questionable' } as const;
+const signed = (value: number, digits: number) => `${value > 0 ? '+' : ''}${value.toFixed(digits)}`;
 
 interface ResearchPhoneRowProps {
   player: ProjectedResearchPlayer;
@@ -102,11 +103,13 @@ export function ResearchPhoneRow({
   onToggleWatchlist,
 }: ResearchPhoneRowProps): React.JSX.Element {
   const statlyZ = getStatlyZPresentation(player);
-  const { yoyZDelta: yoy, injuryStatus } = player;
+  const { yoyZDelta: yoy, vorpScore: vorp, timeOnGroundPct: tog, adpValueDelta: adpDelta } = player;
+  const hasPlayed = (player.gamesPlayed ?? 0) > 0;
+  const injury = formatInjurySummary(player);
   const badges = [
     describePositionChange(player.position, player.previousPosition).badgeLabel,
     describeClubChange(player.club, resolveTransferSourceClub(player))?.badgeLabel,
-    injuryStatus && injuryStatus !== 'healthy' ? INJURY_LABEL[injuryStatus] : null,
+    formatByeRoundsBadge(player.byeRounds),
     isQueued ? 'Queued' : null,
     isWatched ? 'Watchlist' : null,
     isCompared ? 'Pinned' : null,
@@ -136,6 +139,11 @@ export function ResearchPhoneRow({
               {label}
             </span>
           ))}
+          {injury ? (
+            <span className={badgeStyles({ tone: 'warning', size: 'xs', caps: false })}>
+              {injury}
+            </span>
+          ) : null}
         </div>
       </div>
       {/* Above the name's hit area, which covers the row. */}
@@ -182,6 +190,11 @@ export function ResearchPhoneRow({
         {statlyZ.value}
         {statlyZ.state === 'partial' ? ' (partial)' : ''}
       </span>
+      {hasPlayed && typeof vorp === 'number' ? (
+        <span data-label="VORP" className={statClass('vorp')}>
+          {signed(vorp, 2)}
+        </span>
+      ) : null}
       {typeof yoy === 'number' ? (
         <span data-label="YoY" className={statClass('yoy')}>
           {yoy > 0.005 ? '+' : ''}
@@ -191,9 +204,17 @@ export function ResearchPhoneRow({
       <span data-label="GP" className={statClass('games')}>
         {player.gamesPlayed ?? '—'}
       </span>
-      {player.adp ? (
-        <span data-label="ADP" className={statClass('adp')}>
+      {hasPlayed && tog ? (
+        <span data-label="TOG" className={statClass('tog')}>
+          {Math.round(tog)}%
+        </span>
+      ) : null}
+      {typeof player.adp === 'number' ? (
+        <span data-label="ADP" className={statClass(sortBy === 'adpDelta' ? 'adpDelta' : 'adp')}>
           {player.adp}
+          {typeof adpDelta === 'number' && (sortBy === 'adpDelta' || Math.abs(adpDelta) >= 4)
+            ? ` (${signed(adpDelta, 1)})`
+            : ''}
         </span>
       ) : null}
       {categories.map((category) => (

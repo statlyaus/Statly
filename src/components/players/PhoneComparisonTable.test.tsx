@@ -25,7 +25,7 @@ const player = (id: string, name: string, goals: number): ProjectedResearchPlaye
   statlyZMissingCategories: [],
 });
 const pool = [
-  player('a', 'Nick Daicos', 3),
+  { ...player('a', 'Nick Daicos', 3), adp: 2, rosteredPct: 99, timeOnGroundPct: 88.4 },
   player('b', 'Josh Daicos', 2),
   player('c', 'Max King', 1),
   player('d', 'Marcus Bontempelli', 0.5),
@@ -68,6 +68,9 @@ describe('player comparison on a phone', () => {
 
     expect(cells('Goals')).toEqual(['3.0Lead', 'Goals', '2.0']);
     expect(cells('Category wins')).toEqual(['1 of 1', 'Category wins', '0 of 1']);
+    expect(cells('Games played')).toEqual(['1088.4% TOG', 'Games played', '10']);
+    expect(cells('Consensus ADP')).toEqual(['299% owned', 'Consensus ADP', '—']);
+    expect(cells('Positional VORP')[0]).toContain('Top VORP');
     expect(screen.getByRole('rowheader', { name: 'Tackles' })).toHaveClass('line-through');
 
     const players = within(screen.getByRole('list', { name: 'Compared players' }));

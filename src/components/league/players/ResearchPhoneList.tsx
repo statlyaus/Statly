@@ -19,6 +19,7 @@ import { CategoryLegend, LegendItem } from '@/components/players/phonePlayerRow'
 import { SearchField } from '@/components/ui/SearchField';
 import { StatlyZInfoPopover } from '@/components/ui/StatlyZInfoPopover';
 import { buttonStyles, fieldLabelStyles } from '@/components/ui/controlStyles';
+import type { DraftPlayer } from '@/types/draft';
 import { FANTASY_CATEGORIES } from '@/types/fantasyCategories';
 
 import { ResearchPhoneFilters } from './ResearchPhoneFilters';
@@ -49,9 +50,11 @@ export function ResearchPhoneList(props: ResearchPhoneListProps): React.JSX.Elem
     canManageShortlist = true,
     canManageQueue = canManageShortlist,
     referenceYear,
+    vorpConfig,
+    players,
+    allPlayers = players,
     selection,
     filters,
-    actions,
     inspectedPlayerId,
     onInspectedPlayerIdChange,
     comparedPlayerIds,
@@ -61,6 +64,17 @@ export function ResearchPhoneList(props: ResearchPhoneListProps): React.JSX.Elem
     listHidden = false,
   } = props;
   const list = useResearchPhoneList(props);
+  // The rows carry the chosen season's numbers, so an action hands back the player as it was loaded.
+  const actions = useMemo(() => {
+    const loaded = new Map(allPlayers.map((player) => [player.id, player]));
+    const withLoaded = (act: (player: DraftPlayer) => void) => (player: DraftPlayer) =>
+      act(loaded.get(player.id) ?? player);
+    return {
+      onPlayerSelect: withLoaded(props.actions.onPlayerSelect),
+      onAddToQueue: withLoaded(props.actions.onAddToQueue),
+      onToggleWatchlist: withLoaded(props.actions.onToggleWatchlist),
+    };
+  }, [allPlayers, props.actions]);
   const pick = usePlayerPickSelection(list.rows, selection.canMakePick, actions.onPlayerSelect);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [comparisonOpen, setComparisonOpen] = useState(false);
@@ -199,6 +213,9 @@ export function ResearchPhoneList(props: ResearchPhoneListProps): React.JSX.Elem
               <CategoryLegend categories={categories}>
                 <LegendItem short="GP">Games played</LegendItem>
                 <LegendItem short="YoY">Year on year</LegendItem>
+                <LegendItem short="VORP">Value over a replacement player</LegendItem>
+                <LegendItem short="TOG">Time on ground</LegendItem>
+                <LegendItem short="ADP">Average draft position</LegendItem>
               </CategoryLegend>
             </div>
           </>
@@ -240,6 +257,8 @@ export function ResearchPhoneList(props: ResearchPhoneListProps): React.JSX.Elem
         onClearAll={clearCompared}
         onInspectPlayer={onInspectedPlayerIdChange}
         activeSeason={list.season}
+        vorpConfig={vorpConfig}
+        vorpBaselinePlayers={allPlayers}
         watchedIds={list.watchedIds}
         queuedIds={list.queuedIds}
         pendingWatchlistIds={pendingWatchlistIds}

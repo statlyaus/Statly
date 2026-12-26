@@ -56,7 +56,31 @@ function buildRows(
       mark: entry.isOverallLeader ? 'Top Z' : null,
       leads: entry.isOverallLeader,
     })),
-    summary('Games played', (entry) => ({ value: String(entry.gamesPlayed) })),
+    summary('Positional VORP', (entry) => ({
+      value: formatZ(entry.vorpScore),
+      detail: entry.vorpPosition,
+      mark: entry.isVorpLeader ? 'Top VORP' : null,
+      leads: entry.isVorpLeader,
+    })),
+    summary('Games played', (entry) => ({
+      value: String(entry.gamesPlayed),
+      detail: entry.timeOnGroundPct !== null ? `${entry.timeOnGroundPct.toFixed(1)}% TOG` : null,
+    })),
+    ...(players.some((entry) => entry.adp !== null || entry.rosteredPct !== null)
+      ? [
+          summary('Consensus ADP', (entry) => {
+            const { adp, adpValueDelta: delta, rosteredPct } = entry;
+            const shift =
+              delta !== null && Math.abs(delta) >= 4
+                ? ` (${delta > 0 ? '+' : ''}${delta.toFixed(1)})`
+                : '';
+            return {
+              value: adp !== null ? `${adp}${shift}` : '—',
+              detail: rosteredPct !== null ? `${rosteredPct}% owned` : null,
+            };
+          }),
+        ]
+      : []),
     ...rows.map((row) => ({
       key: row.category,
       label: row.label,

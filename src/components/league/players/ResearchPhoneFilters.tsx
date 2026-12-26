@@ -15,6 +15,7 @@ import {
   fieldStyles,
 } from '@/components/ui/controlStyles';
 import type { PlayerMovementFilter } from '@/lib/players/positionChange';
+import type { ByeRoundFilter } from '@/lib/players/positionalVorp';
 import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 
@@ -121,9 +122,12 @@ export function ResearchPhoneFilters({
           className="flex-1"
         >
           <option value="statlyZ">Statly Z</option>
+          <option value="vorp">VORP (scarcity)</option>
           <option value="yoy">YoY Z trend</option>
           <option value="games">Games played</option>
+          <option value="tog">Time on ground</option>
           <option value="adp">ADP</option>
+          <option value="adpDelta">ADP value</option>
           <option value="name">Name</option>
           <option value="position">Position</option>
           <option value="club">Club</option>
@@ -174,6 +178,26 @@ export function ResearchPhoneFilters({
         <option value="GAINED_FWD">New FWD eligibility</option>
         <option value="CLUB_CHANGE">Changed AFL club</option>
       </Choice>
+      {list.byeRounds.length > 0 ? (
+        <Choice
+          label="Bye round"
+          value={list.bye}
+          onChange={(value) => list.setBye(value as ByeRoundFilter)}
+          className={WIDE}
+        >
+          <option value="ALL">All bye rounds</option>
+          {list.byeRounds.map((round) => (
+            <option key={`avoid-${round}`} value={`AVOID_R${round}`}>
+              Avoid R{round} bye
+            </option>
+          ))}
+          {list.byeRounds.map((round) => (
+            <option key={`only-${round}`} value={`ONLY_R${round}`}>
+              R{round} bye only
+            </option>
+          ))}
+        </Choice>
+      ) : null}
       <Choice
         label="Shortlist"
         value={list.shortlist}

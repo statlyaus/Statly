@@ -10,6 +10,7 @@ import {
 } from '@/components/draft/playerResearchModel';
 import { sortDraftPlayers } from '@/components/draft/sortDraftPlayers';
 import type { PlayerMovementFilter } from '@/lib/players/positionChange';
+import type { ByeRoundFilter } from '@/lib/players/positionalVorp';
 import { getTeamName } from '@/lib/teamLogos';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 
@@ -23,6 +24,7 @@ export function useResearchPhoneList({
   players,
   allPlayers = players,
   categoryDirections,
+  vorpConfig,
   selection,
   filters,
 }: PlayerGridProps) {
@@ -32,6 +34,7 @@ export function useResearchPhoneList({
 
   const [club, setClub] = useState('ALL');
   const [movement, setMovement] = useState<PlayerMovementFilter>('ALL');
+  const [bye, setBye] = useState<ByeRoundFilter>('ALL');
   const [minGames, setMinGames] = useState(0);
   const [shortlist, setShortlist] = useState<ShortlistFilter>('ALL');
   const [statBasis, setStatBasis] = useState<StatDisplayBasis>('perGame');
@@ -43,8 +46,13 @@ export function useResearchPhoneList({
   const season = cachedSeason ?? statSeason ?? null;
 
   const pool = useMemo(
-    () => projectPlayersForResearch(allPlayers, { statSeason: season, puntedCategories: punted }),
-    [allPlayers, punted, season]
+    () =>
+      projectPlayersForResearch(allPlayers, {
+        statSeason: season,
+        puntedCategories: punted,
+        vorpConfig,
+      }),
+    [allPlayers, punted, season, vorpConfig]
   );
   const watchedIds = useMemo(() => new Set(watchedPlayerIds), [watchedPlayerIds]);
   const queuedIds = useMemo(() => new Set(queuedPlayerIds), [queuedPlayerIds]);
@@ -55,6 +63,7 @@ export function useResearchPhoneList({
       {
         clubFilter: club,
         movementFilter: movement,
+        byeFilter: bye,
         minGames,
         shortlistFilter: shortlist,
         watchedIds,
@@ -63,6 +72,7 @@ export function useResearchPhoneList({
     );
     return sortDraftPlayers(narrowed, sortBy, categoryDirections, { reverse: reversed, statBasis });
   }, [
+    bye,
     categoryDirections,
     club,
     minGames,
@@ -79,7 +89,18 @@ export function useResearchPhoneList({
 
   useEffect(
     () => setRowCount(PAGE_SIZE),
-    [searchQuery, positionFilter, club, movement, minGames, shortlist, sortBy, reversed, season]
+    [
+      searchQuery,
+      positionFilter,
+      club,
+      movement,
+      bye,
+      minGames,
+      shortlist,
+      sortBy,
+      reversed,
+      season,
+    ]
   );
 
   const clubs = useMemo(
@@ -90,10 +111,19 @@ export function useResearchPhoneList({
     [allPlayers]
   );
 
+  const byeRounds = useMemo(
+    () =>
+      [...new Set(allPlayers.flatMap((player) => player.byeRounds ?? []))]
+        .filter((round) => round >= 11 && round <= 16)
+        .sort((a, b) => a - b),
+    [allPlayers]
+  );
+
   const setCount = [
     positionFilter !== 'ALL',
     club !== 'ALL',
     movement !== 'ALL',
+    bye !== 'ALL',
     minGames > 0,
     shortlist !== 'ALL',
     punted.length > 0,
@@ -113,6 +143,9 @@ export function useResearchPhoneList({
     clubs,
     movement,
     setMovement,
+    bye,
+    setBye,
+    byeRounds,
     minGames,
     setMinGames,
     shortlist,
@@ -143,6 +176,7 @@ export function useResearchPhoneList({
       onSortChange('statlyZ');
       setClub('ALL');
       setMovement('ALL');
+      setBye('ALL');
       setMinGames(0);
       setShortlist('ALL');
       setPunted([]);
