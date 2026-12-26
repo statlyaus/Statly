@@ -44,6 +44,9 @@ export type LivePickHeaderData = {
   direction: string;
   draftType: DraftType;
   status: string;
+  timeZone?: string;
+  overnightPauseStartHour?: number | null;
+  overnightPauseEndHour?: number | null;
   pickDeadlineAt?: string | null;
   clock?: DraftClockPayload;
   clockReceivedAt?: number;
@@ -125,6 +128,9 @@ export function toLivePickHeaderData(
     direction: draft.direction,
     draftType: draft.settings.draftType,
     status: draft.status,
+    timeZone: draft.settings.timeZone,
+    overnightPauseStartHour: draft.settings.overnightPauseStartHour ?? null,
+    overnightPauseEndHour: draft.settings.overnightPauseEndHour ?? null,
     pickDeadlineAt: draft.pickDeadlineAt ? formatDateToIso(draft.pickDeadlineAt) : null,
     clock: liveState?.clock,
     clockReceivedAt: liveState?.clockReceivedAt,

@@ -26,11 +26,13 @@ import {
   REAL_DATA_NINE_CATEGORY_PRESET,
   type FantasyCategoryKey,
 } from '@/types/fantasyCategories';
+import { validateOvernightPauseInput } from '@/lib/draftQuietHours';
 import {
   MAX_PICK_SECONDS,
   MIN_PICK_SECONDS,
   getBenchSizeFromPositionLimits,
   getRosterSizeFromPositionLimits,
+  isSlowDraftPickSeconds,
   isValidPickSeconds,
   normalizeDraftPickOrderMode,
   normalizeDraftPositionLimits,
@@ -45,6 +47,8 @@ interface CreateDraftRequest {
   leagueSize: number;
   draftType: 'snake' | 'linear';
   timePerPick: number;
+  overnightPauseStartHour?: number | null;
+  overnightPauseEndHour?: number | null;
   scheduledTime?: string;
   timeZone?: string;
   enableReminders?: boolean;
@@ -134,7 +138,14 @@ function orderMembersForDraft(
 }
 
 type ValidatedDraftRequest =
-  { ok: true; timeZone: string; scheduledStartTime: Date } | { ok: false; error: string };
+  | {
+      ok: true;
+      timeZone: string;
+      scheduledStartTime: Date;
+      overnightPauseStartHour: number | null;
+      overnightPauseEndHour: number | null;
+    }
+  | { ok: false; error: string };
 
 // Checks the request's own fields and resolves its start time (UTC); no database access.
 function validateCreateDraftRequest(body: CreateDraftRequest): ValidatedDraftRequest {
@@ -165,6 +176,20 @@ function validateCreateDraftRequest(body: CreateDraftRequest): ValidatedDraftReq
     };
   }
 
+  let overnightPauseStartHour: number | null = null;
+  let overnightPauseEndHour: number | null = null;
+  if (isSlowDraftPickSeconds(body.timePerPick)) {
+    const validatedQuietHours = validateOvernightPauseInput(
+      body.overnightPauseStartHour,
+      body.overnightPauseEndHour
+    );
+    if (!validatedQuietHours.ok) {
+      return { ok: false, error: validatedQuietHours.error };
+    }
+    overnightPauseStartHour = validatedQuietHours.value?.startHour ?? null;
+    overnightPauseEndHour = validatedQuietHours.value?.endHour ?? null;
+  }
+
   const timeZone = body.timeZone || 'UTC';
   if (!isValidTimeZone(timeZone)) {
     return { ok: false, error: 'Invalid timezone' };
@@ -172,7 +197,13 @@ function validateCreateDraftRequest(body: CreateDraftRequest): ValidatedDraftReq
 
   // Without a scheduled time the draft starts in 5 minutes.
   if (!body.scheduledTime) {
-    return { ok: true, timeZone, scheduledStartTime: addMinutes(new Date(), 5) };
+    return {
+      ok: true,
+      timeZone,
+      scheduledStartTime: addMinutes(new Date(), 5),
+      overnightPauseStartHour,
+      overnightPauseEndHour,
+    };
   }
 
   let scheduledStartTime: Date;
@@ -185,7 +216,13 @@ function validateCreateDraftRequest(body: CreateDraftRequest): ValidatedDraftReq
   if (scheduledStartTime <= new Date()) {
     return { ok: false, error: 'Scheduled time must be in the future' };
   }
-  return { ok: true, timeZone, scheduledStartTime };
+  return {
+    ok: true,
+    timeZone,
+    scheduledStartTime,
+    overnightPauseStartHour,
+    overnightPauseEndHour,
+  };
 }
 
 class DraftAlreadyExistsError extends Error {
@@ -256,7 +293,8 @@ export async function POST(request: NextRequest) {
     if (!validated.ok) {
       return errorResponse(validated.error, 400);
     }
-    const { timeZone, scheduledStartTime } = validated;
+    const { timeZone, scheduledStartTime, overnightPauseStartHour, overnightPauseEndHour } =
+      validated;
 
     const positionLimits = normalizeDraftPositionLimits(body.positionLimits);
     const pickOrder = normalizeDraftPickOrderMode(body.pickOrder);
@@ -307,6 +345,8 @@ export async function POST(request: NextRequest) {
       });
       const settingsData = {
         pickSeconds: body.timePerPick,
+        overnightPauseStartHour,
+        overnightPauseEndHour,
         positionLimitsJson: positionLimits,
         draftType: body.draftType === 'linear' ? DraftType.LINEAR : DraftType.SNAKE,
         pickOrder: pickOrder === 'manual' ? PickOrder.MANUAL : PickOrder.RANDOM,

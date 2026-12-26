@@ -13,6 +13,7 @@ import {
   samplePoints as at,
   sealAflTradeStorySample,
 } from '@/server/aflTradeIntelligence/development/tradeStorySampleLines';
+import { AFL_TRADE_REVIEWED_DELISTINGS } from '@/server/aflTradeIntelligence/valuation/reviewedDelistings';
 import type { AflTradePageBidMatch } from '@/server/aflTradeIntelligence/valuation/realizedTradePageContracts';
 import type {
   AflTradeValueLineAsset,
@@ -133,6 +134,43 @@ describe('closeAflTradeStoryBundleTradedOnStints', () => {
     const once = closeAflTradeStoryBundleTradedOnStints(bundle());
     expect(closeAflTradeStoryBundleTradedOnStints(once).bundleId).toBe(once.bundleId);
   });
+
+  it.each(AFL_TRADE_REVIEWED_DELISTINGS)(
+    'closes $player’s stint at the end of the season he was delisted after, and not before',
+    ({ playerId, fromClubId, tradeYear }) => {
+      const assetKey = `player|${playerId}|${fromClubId}|${tradeYear}`;
+      const point = (season: number) => ({ ...open(1), checkpoint: at.seasonEnd(season) });
+      const { structure, valueLines } = sealAflTradeStorySample({
+        throughSeason: tradeYear + 1,
+        assets: [
+          line({
+            assetKey,
+            kind: 'player',
+            basis: 'traded_player',
+            playerId,
+            clubId: fromClubId,
+            points: [point(tradeYear - 1), point(tradeYear), point(tradeYear + 1)],
+          }),
+        ],
+        trades: [
+          {
+            transactionId: 't1',
+            tradeYear: tradeYear - 1,
+            legs: [leg('1h', assetKey, 'a', fromClubId, tradeYear - 1)],
+          },
+        ],
+      });
+      const after = closeAflTradeStoryBundleTradedOnStints(
+        sealAflTradeStoryBundle({ ...bundle().content, structure, valueLines })
+      );
+      const { points } = after.content.valueLines.content.assets[0]!;
+      expect(points.map(({ state, value }) => [state, value])).toEqual([
+        ['open', 21],
+        ['closed', 12],
+        ['closed', 12],
+      ]);
+    }
+  );
 
   describe('a last spent pick that also carries a leftover pick', () => {
     /** Q is 60% of nominee N alone; P is 40% of N plus E, whom the leftover pick became. */

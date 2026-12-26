@@ -13,6 +13,7 @@ const RECIPES = 'src/components/ui/controlStyles.ts';
 const STYLE_GUIDE = 'src/app/dev/styleguide/page.tsx';
 const RESULT_BADGES = new Set([
   RECIPES,
+  'src/components/aflFixture/PastMatchList.tsx',
   'src/components/matchLogs/matchLogFormat.tsx',
   'src/components/tipping/gauntlet/PlayerTable.tsx',
   'src/components/tipping/gauntlet/PlayersLeft.tsx',

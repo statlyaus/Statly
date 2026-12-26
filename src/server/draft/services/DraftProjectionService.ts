@@ -218,6 +218,9 @@ export class DraftProjectionService {
         direction: draft.direction,
         draftType: draft.league.settings.draftType ?? DraftType.SNAKE,
         timeZone: draft.league.settings.timeZone,
+        timePerPick: draft.league.settings.pickSeconds,
+        overnightPauseStartHour: draft.league.settings.overnightPauseStartHour ?? null,
+        overnightPauseEndHour: draft.league.settings.overnightPauseEndHour ?? null,
         clock,
         onClockMemberId,
         participants: draft.orders.map((order) => ({

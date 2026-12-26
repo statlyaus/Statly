@@ -4644,7 +4644,8 @@ which adds no value of its own: nets and chains come from `buildAflTradeClubChai
 read as its trade's own page reads it. No club has hand-written copy. The page has five parts:
 
 - A poster of the club's best trade, with a switch to its worst. The headline names only players the
-  club itself had; the sentence under it says where its other picks went.
+  club itself had, and never says it gave up one it drafted itself with a pick that came back; the
+  sentence under it says where its other picks went.
 - Its total, trade ladder place and record. "No result yet" counts trades too early to call and
   projected ones, so the record matches the ladder's.
 - One chart of every trade by year, with the picked trade beside it. Its key names only the kinds of bar
