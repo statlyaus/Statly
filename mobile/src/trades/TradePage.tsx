@@ -69,7 +69,7 @@ export function LeagueTrade({ league, tradeId }: { league: HomeLeague; tradeId: 
   // Kept here: a trade between other teams leaves a reviewer's lists as soon as it is settled.
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   return (
-    <Screen onRefresh={() => void thread.refetch()} refreshing={thread.isRefetching}>
+    <Screen onRefresh={thread.refetch}>
       <QueryView query={thread}>
         {({ trade, league: trades }) =>
           trade ? (

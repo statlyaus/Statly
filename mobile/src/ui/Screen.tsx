@@ -4,11 +4,12 @@ import { KeyboardAvoidingView, RefreshControl, ScrollView, StyleSheet, View } fr
 
 import { colors, maxContentWidth, space } from '~/theme';
 
+import { usePullToRefresh } from './usePullToRefresh';
+
 interface ScreenProps {
   children: ReactNode;
   /** Pull to refresh. */
-  onRefresh?: () => void;
-  refreshing?: boolean;
+  onRefresh?: () => Promise<unknown>;
   /** Stays above the keyboard and the home indicator. */
   footer?: ReactNode;
 }
@@ -18,7 +19,8 @@ interface ScreenProps {
  * and content keeps a readable width on tablets. Android draws edge to edge, so the keyboard covers the
  * page there as it does on iOS, and the page makes room for it on both.
  */
-export function Screen({ children, onRefresh, refreshing = false, footer }: ScreenProps) {
+export function Screen({ children, onRefresh, footer }: ScreenProps) {
+  const pull = usePullToRefresh(onRefresh);
   const headerHeight = use(HeaderHeightContext) ?? 0;
   return (
     <KeyboardAvoidingView
@@ -33,12 +35,7 @@ export function Screen({ children, onRefresh, refreshing = false, footer }: Scre
         contentContainerStyle={styles.content}
         refreshControl={
           onRefresh ? (
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={colors.cobalt}
-              colors={[colors.cobalt]}
-            />
+            <RefreshControl {...pull} tintColor={colors.cobalt} colors={[colors.cobalt]} />
           ) : undefined
         }
       >

@@ -41,7 +41,6 @@ import type {
   ScoreboardMatchup,
 } from './matchupTypes';
 import { RoundSwitcher } from './RoundSwitcher';
-import { usePullToRefresh } from './usePullToRefresh';
 
 export default function MatchupPage() {
   return (
@@ -58,7 +57,6 @@ function LeagueMatchup({ league }: { league: HomeLeague }) {
   const current = useMatchup(league.leagueId, YOURS_NOW);
   const chosen = useMatchup(league.leagueId, choice, !atStart);
   const query = atStart ? current : chosen;
-  const pull = usePullToRefresh(query.refetch);
   const round = choice.round ?? query.data?.round ?? null;
 
   const choose = (next: MatchupChoice) =>
@@ -66,7 +64,7 @@ function LeagueMatchup({ league }: { league: HomeLeague }) {
 
   return (
     <>
-      <Screen {...pull}>
+      <Screen onRefresh={query.refetch}>
         {current.data && round !== null ? (
           <RoundSwitcher
             rounds={current.data.availableRounds.map((option) => ({ round: option }))}

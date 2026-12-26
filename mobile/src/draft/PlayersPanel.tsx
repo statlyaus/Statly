@@ -10,6 +10,7 @@ import { Row, Section } from '~/ui/List';
 import { Screen } from '~/ui/Screen';
 import { Empty, QueryView } from '~/ui/States';
 import { Text } from '~/ui/Text';
+import { usePullToRefresh } from '~/ui/usePullToRefresh';
 
 import { sortValue, visiblePlayers, type PlayerSort } from './draftModel';
 import type { DraftedPlayer, DraftPlayersAnswer, DraftQueueItem } from './draftTypes';
@@ -36,7 +37,7 @@ export function PlayersPanel(props: PlayersPanelProps) {
   const { pool, header } = props;
   if (pool.data) return <PlayerList {...props} data={pool.data} />;
   return (
-    <Screen onRefresh={() => void pool.refetch()}>
+    <Screen onRefresh={pool.refetch}>
       {header}
       <QueryView query={pool}>{() => null}</QueryView>
     </Screen>
@@ -58,6 +59,7 @@ function PlayerList({
   const [position, setPosition] = useState<string | null>(null);
   const [sort, setSort] = useState<PlayerSort>('rating');
   const [sorting, setSorting] = useState(false);
+  const pull = usePullToRefresh(pool.refetch);
   const players = visiblePlayers(data, { taken, search, position, sort });
   const queued = new Set(queue?.map((item) => item.playerId));
 
@@ -70,8 +72,7 @@ function PlayerList({
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={styles.list}
-        onRefresh={() => void pool.refetch()}
-        refreshing={pool.isRefetching}
+        {...pull}
         ListHeaderComponent={
           <View>
             {header}

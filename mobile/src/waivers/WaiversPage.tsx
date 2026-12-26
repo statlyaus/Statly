@@ -49,7 +49,7 @@ export function LeagueWaivers({ league }: { league: HomeLeague }) {
     subscribed: focused,
   });
   return (
-    <Screen onRefresh={() => void waivers.refetch()} refreshing={waivers.isRefetching}>
+    <Screen onRefresh={waivers.refetch}>
       <QueryView query={waivers}>
         {(data) => (
           <>

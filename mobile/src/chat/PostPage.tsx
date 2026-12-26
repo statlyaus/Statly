@@ -13,6 +13,7 @@ import { colors, maxContentWidth, space } from '~/theme';
 import { Button, confirmHaptic } from '~/ui/Button';
 import { Empty, errorMessage, QueryView } from '~/ui/States';
 import { Text } from '~/ui/Text';
+import { usePullToRefresh } from '~/ui/usePullToRefresh';
 
 import { PostTags } from './Board';
 import { chatKeys, editReply, getThread, sendReply } from './chatApi';
@@ -25,7 +26,6 @@ import { PostingGate } from './PostingGate';
 import { useChatSummary } from './useChat';
 import { useContentActions } from './useContentActions';
 import { useLiveChat } from './useLiveChat';
-import { usePull } from './usePull';
 
 const REPLY_LENGTH = 10_000;
 
@@ -56,7 +56,7 @@ function Thread({ league, postId }: { league: HomeLeague; postId: string }) {
     getNextPageParam: (page) => page.replies.nextCursor,
   });
   useLiveChat(leagueId, [chatKeys.summary(leagueId), threadKey]);
-  const pull = usePull(thread.refetch);
+  const pull = usePullToRefresh(thread.refetch);
 
   // The same words sent again after a lost answer are the same reply.
   const attempt = useRef({ body: '', key: '' });

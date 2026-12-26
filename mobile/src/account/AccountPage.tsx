@@ -54,7 +54,7 @@ function Account({ user }: { user: User }) {
   };
 
   return (
-    <Screen onRefresh={() => void profile.refetch()} refreshing={profile.isRefetching}>
+    <Screen onRefresh={profile.refetch}>
       <NameForm
         label="Your name"
         hint="Shown beside your team, and in any tipping comps you are in."

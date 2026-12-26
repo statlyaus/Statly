@@ -29,7 +29,7 @@ export default function NotificationSettingsPage() {
   const { home, league } = useLeague();
   if (league) return <LeagueSettings key={league.leagueId} league={league} />;
   return (
-    <Screen onRefresh={() => void home.refetch()} refreshing={home.isRefetching}>
+    <Screen onRefresh={home.refetch}>
       <DeviceSection />
       <QueryView query={home}>
         {() => (
@@ -143,7 +143,7 @@ function LeagueSettings({ league }: { league: HomeLeague }) {
   const emailFailed = failed?.key === 'emailNotifications';
 
   return (
-    <Screen onRefresh={() => void settings.refetch()} refreshing={settings.isRefetching}>
+    <Screen onRefresh={settings.refetch}>
       <DeviceSection />
       {(home.data?.leagues.length ?? 0) > 1 ? (
         <Section footer="Each league has its own settings.">

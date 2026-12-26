@@ -55,13 +55,10 @@ function LeaguePlayer({ league, playerId }: { league: HomeLeague; playerId: stri
     queryFn: ({ signal }) => fetchPlayerMatches(playerId, signal),
     subscribed: focused,
   });
-  const refresh = () => {
-    void player.refetch();
-    void matches.refetch();
-  };
+  const refresh = () => Promise.all([player.refetch(), matches.refetch()]);
 
   return (
-    <Screen onRefresh={refresh} refreshing={player.isRefetching || matches.isRefetching}>
+    <Screen onRefresh={refresh}>
       <QueryView query={player}>
         {(data) => (
           <>

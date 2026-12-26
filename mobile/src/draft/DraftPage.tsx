@@ -169,8 +169,6 @@ function Room({
     if (sure) run('pause');
   };
 
-  const refreshing = draft.room.isRefetching;
-
   // On a short window or with large text the clock would leave no room for the list under it.
   const pinned = height / fontScale > 500;
   const top = (
@@ -284,8 +282,7 @@ function Room({
           manages={manages}
           onStart={() => void start()}
           starting={control.isPending}
-          onRefresh={() => void refresh()}
-          refreshing={refreshing}
+          onRefresh={refresh}
           header={header}
         />
       ) : view === 'team' && team ? (
@@ -293,8 +290,7 @@ function Room({
           room={room}
           board={board}
           memberId={team.memberId}
-          onRefresh={() => void refresh()}
-          refreshing={refreshing}
+          onRefresh={refresh}
           header={header}
         />
       ) : (
@@ -302,8 +298,7 @@ function Room({
           room={room}
           board={board}
           memberId={team?.memberId ?? null}
-          onRefresh={() => void refresh()}
-          refreshing={refreshing}
+          onRefresh={refresh}
           header={header}
         />
       )}

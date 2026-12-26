@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { BlockedCoach } from '@/types/social';
 
 import { blocksQueryKey, getBlocks, unblockCoach } from '~/chat/chatApi';
-import { usePull } from '~/chat/usePull';
 import { Button, confirmHaptic } from '~/ui/Button';
 import { confirm } from '~/ui/confirm';
 import { Row, Section } from '~/ui/List';
@@ -14,7 +13,6 @@ import { Empty, errorMessage, QueryView } from '~/ui/States';
 export default function BlockedPage() {
   const queryClient = useQueryClient();
   const blocks = useQuery({ queryKey: blocksQueryKey, queryFn: ({ signal }) => getBlocks(signal) });
-  const pull = usePull(blocks.refetch);
   const unblock = useMutation({
     mutationFn: ({ id }: BlockedCoach) => unblockCoach(id),
     onSuccess: async () => {
@@ -35,7 +33,7 @@ export default function BlockedPage() {
   }
 
   return (
-    <Screen {...pull}>
+    <Screen onRefresh={blocks.refetch}>
       {unblock.isError ? (
         <Notice tone="error" message={`Still blocked. ${errorMessage(unblock.error)}`} />
       ) : null}

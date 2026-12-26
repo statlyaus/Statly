@@ -9,7 +9,6 @@ import type { HomeLeague } from '~/api/types';
 import { LeagueGate } from '~/league/LeagueGate';
 import { ordinal, plural } from '~/lib/words';
 import { RoundSwitcher } from '~/matchup/RoundSwitcher';
-import { usePullToRefresh } from '~/matchup/usePullToRefresh';
 import { colors, maxContentWidth, space } from '~/theme';
 import { Button } from '~/ui/Button';
 import { confirm } from '~/ui/confirm';
@@ -84,7 +83,6 @@ function LeagueTeam({ league, drafts, setDrafts }: LeagueTeamProps) {
   const next = useLineup(leagueId, 'next');
   const chosen = useLineup(leagueId, chosenRound ?? 1, chosenRound !== null);
   const query = chosenRound === null ? next : chosen;
-  const pull = usePullToRefresh(query.refetch);
   const forget = (key: string) => setDrafts(({ [key]: _gone, ...rest }) => rest);
   const save = useSaveLineup(leagueId, chosenRound ?? 'next', (savedRound) =>
     forget(`${leagueId}:${savedRound}`)
@@ -128,7 +126,7 @@ function LeagueTeam({ league, drafts, setDrafts }: LeagueTeamProps) {
   return (
     <>
       <Screen
-        {...pull}
+        onRefresh={query.refetch}
         footer={
           changes > 0 && data ? (
             <SaveBar

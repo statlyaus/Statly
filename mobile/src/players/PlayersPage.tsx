@@ -11,6 +11,7 @@ import { Button } from '~/ui/Button';
 import { Notice } from '~/ui/Notice';
 import { Empty, errorMessage, Loading } from '~/ui/States';
 import { Text } from '~/ui/Text';
+import { usePullToRefresh } from '~/ui/usePullToRefresh';
 
 import { ChoiceButton } from './ChoiceButton';
 import { PlayerRow } from './PlayerRow';
@@ -77,6 +78,7 @@ export function LeaguePlayers({ league, search }: { league: HomeLeague; search: 
     placeholderData: keepPreviousData,
     subscribed: focused,
   });
+  const pull = usePullToRefresh(query.refetch);
 
   const latest = query.data?.pages.at(-1);
   // Someone moving between two page loads can put a player on both.
@@ -210,12 +212,7 @@ export function LeaguePlayers({ league, search }: { league: HomeLeague; search: 
       }}
       onEndReachedThreshold={1}
       refreshControl={
-        <RefreshControl
-          refreshing={query.isRefetching && !query.isFetchingNextPage && !query.isPlaceholderData}
-          onRefresh={() => void query.refetch()}
-          tintColor={colors.cobalt}
-          colors={[colors.cobalt]}
-        />
+        <RefreshControl {...pull} tintColor={colors.cobalt} colors={[colors.cobalt]} />
       }
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"

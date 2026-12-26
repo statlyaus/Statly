@@ -34,7 +34,7 @@ function LeagueHome({ league }: { league: HomeLeague }) {
   const beforeDraft = ['draft_scheduled', 'season_setup'].includes(league.status.kind);
 
   return (
-    <Screen onRefresh={() => void home.refetch()} refreshing={home.isRefetching}>
+    <Screen onRefresh={home.refetch}>
       {home.isError ? (
         <Notice tone="outage" message={`Not up to date. ${errorMessage(home.error)}`} />
       ) : null}

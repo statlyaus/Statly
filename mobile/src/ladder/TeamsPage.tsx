@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router';
 import type { HomeLeague } from '~/api/types';
 import { LeagueGate } from '~/league/LeagueGate';
 import { ordinal, plural } from '~/lib/words';
-import { usePullToRefresh } from '~/matchup/usePullToRefresh';
 import { Badge } from '~/ui/Badge';
 import { Row, Section } from '~/ui/List';
 import { Notice } from '~/ui/Notice';
@@ -24,10 +23,9 @@ function LeagueTeams({ league }: { league: HomeLeague }) {
   const router = useRouter();
   const standings = useStandings(league.leagueId);
   const members = useMembers(league.leagueId);
-  const pull = usePullToRefresh(() => Promise.all([standings.refetch(), members.refetch()]));
   const roles = new Map(members.data?.map((member) => [member.id, roleWord(member.role)]));
   return (
-    <Screen {...pull}>
+    <Screen onRefresh={() => Promise.all([standings.refetch(), members.refetch()])}>
       <QueryView query={standings}>
         {(data) => {
           const started = data.completedRounds.length > 0;

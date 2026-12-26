@@ -19,7 +19,6 @@ import { chatKeys, LEAGUE_CHAT } from './chatApi';
 import { chatWhen, lastMessageLine } from './chatModel';
 import { useChatSummary, useConversations } from './useChat';
 import { useLiveChat } from './useLiveChat';
-import { usePull } from './usePull';
 
 export default function ChatPage() {
   return <LeagueGate>{(league) => <Chat key={league.leagueId} league={league} />}</LeagueGate>;
@@ -34,7 +33,6 @@ function Chat({ league }: { league: HomeLeague }) {
     chatKeys.summary(leagueId),
     view === 0 ? chatKeys.conversations(leagueId) : chatKeys.posts(leagueId),
   ]);
-  const pull = usePull(() => Promise.all([summary.refetch(), conversations.refetch()]));
   const unread = summary.data?.unread;
   const count = (label: string, waiting = 0) => (waiting ? `${label} (${waiting} new)` : label);
   const views = (
@@ -50,7 +48,7 @@ function Chat({ league }: { league: HomeLeague }) {
 
   if (view === 1) return <Board league={league} header={views} summary={summary.data} />;
   return (
-    <Screen {...pull}>
+    <Screen onRefresh={() => Promise.all([summary.refetch(), conversations.refetch()])}>
       {views}
       <QueryView query={conversations}>
         {(data) => <Conversations conversations={data.conversations} />}

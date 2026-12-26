@@ -6,6 +6,7 @@ import { Badge } from '~/ui/Badge';
 import { Row, Section } from '~/ui/List';
 import { Empty } from '~/ui/States';
 import { Text } from '~/ui/Text';
+import { usePullToRefresh } from '~/ui/usePullToRefresh';
 
 import { picksByRound, teamForPick, type DraftBoard, type DraftRoom } from './draftModel';
 import { PlayerLine } from './PlayerLine';
@@ -15,22 +16,15 @@ interface BoardPanelProps {
   board: DraftBoard;
   /** Null when you have no pick in this draft. */
   memberId: string | null;
-  onRefresh: () => void;
-  refreshing: boolean;
+  onRefresh: () => Promise<unknown>;
   header: ReactElement;
 }
 
 const COMING_UP = 6;
 
 /** Every pick by round: newest first while the draft runs, in order once it is over. */
-export function BoardPanel({
-  room,
-  board,
-  memberId,
-  onRefresh,
-  refreshing,
-  header,
-}: BoardPanelProps) {
+export function BoardPanel({ room, board, memberId, onRefresh, header }: BoardPanelProps) {
+  const pull = usePullToRefresh(onRefresh);
   const over = board.status === 'COMPLETED';
   const teamNames = new Map(room.teams.map((team) => [team.memberId, team.name]));
   const comingUp = over
@@ -48,8 +42,7 @@ export function BoardPanel({
       keyExtractor={(pick) => pick.id}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.list}
-      onRefresh={onRefresh}
-      refreshing={refreshing}
+      {...pull}
       stickySectionHeadersEnabled={false}
       ListHeaderComponent={
         <View>

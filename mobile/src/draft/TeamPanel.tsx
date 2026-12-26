@@ -20,20 +20,12 @@ interface TeamPanelProps {
   room: DraftRoom;
   board: DraftBoard;
   memberId: string;
-  onRefresh: () => void;
-  refreshing: boolean;
+  onRefresh: () => Promise<unknown>;
   header: ReactElement;
 }
 
 /** Your drafted players by the spots they fill, and what is still open. */
-export function TeamPanel({
-  room,
-  board,
-  memberId,
-  onRefresh,
-  refreshing,
-  header,
-}: TeamPanelProps) {
+export function TeamPanel({ room, board, memberId, onRefresh, header }: TeamPanelProps) {
   const router = useRouter();
   const over = board.status === 'COMPLETED';
   const mine = board.picks.filter((pick) => pick.member.id === memberId);
@@ -43,7 +35,7 @@ export function TeamPanel({
     room.limits
   );
   return (
-    <Screen onRefresh={onRefresh} refreshing={refreshing}>
+    <Screen onRefresh={onRefresh}>
       {header}
       <Text variant="strong" style={{ paddingHorizontal: space.lg }}>
         {over ? `You drafted ${plural(mine.length, 'player', 'players')}` : neededLine(groups)}

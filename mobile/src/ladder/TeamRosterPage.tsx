@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { HomeLeague } from '~/api/types';
 import { LeagueGate } from '~/league/LeagueGate';
 import { plural } from '~/lib/words';
-import { usePullToRefresh } from '~/matchup/usePullToRefresh';
 import { PlayerLine } from '~/team/PlayerLine';
 import { space } from '~/theme';
 import { Button } from '~/ui/Button';
@@ -33,14 +32,13 @@ export default function TeamRosterPage() {
 
 function TeamRoster({ league, memberId }: { league: HomeLeague; memberId: string }) {
   const roster = useTeamRoster(league.leagueId, memberId);
-  const pull = usePullToRefresh(roster.refetch);
   const drop = useDropPlayer(league.leagueId);
   const insets = useSafeAreaInsets();
   return (
     <>
       <Stack.Screen options={{ title: roster.data?.teamName ?? 'Team' }} />
       <Screen
-        {...pull}
+        onRefresh={roster.refetch}
         footer={
           // Pinned, because the player dropped can be far down the list.
           drop.isError || drop.isSuccess ? (

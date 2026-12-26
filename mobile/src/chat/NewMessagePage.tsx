@@ -6,7 +6,6 @@ import { Screen } from '~/ui/Screen';
 import { Empty, QueryView } from '~/ui/States';
 
 import { useChatSummary } from './useChat';
-import { usePull } from './usePull';
 
 const directTo = (memberId: string): Href => ({
   pathname: '/chat/[conversationId]',
@@ -27,9 +26,8 @@ export default function NewMessagePage() {
 function PickCoach({ leagueId }: { leagueId: string }) {
   const router = useRouter();
   const summary = useChatSummary(leagueId);
-  const pull = usePull(summary.refetch);
   return (
-    <Screen {...pull}>
+    <Screen onRefresh={summary.refetch}>
       <QueryView query={summary}>
         {({ mentionableMembers }) =>
           mentionableMembers.length ? (

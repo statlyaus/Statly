@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router';
 
 import { formatLeagueTime } from '@/lib/leagueTime';
 
-import { usePull } from '~/chat/usePull';
 import { useLeague } from '~/league/LeagueProvider';
 import { Badge } from '~/ui/Badge';
 import { Button, confirmHaptic } from '~/ui/Button';
@@ -26,7 +25,6 @@ export default function NotificationsPage() {
     queryFn: ({ signal }) => getNotifications(signal),
     refetchInterval: 60_000,
   });
-  const pull = usePull(notices.refetch);
   const markRead = useMutation({
     mutationFn: markNotificationsRead,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: notificationsQueryKey }),
@@ -39,7 +37,7 @@ export default function NotificationsPage() {
   }
 
   return (
-    <Screen {...pull}>
+    <Screen onRefresh={notices.refetch}>
       {markRead.isError ? (
         <Notice tone="error" message={`Not marked as read. ${errorMessage(markRead.error)}`} />
       ) : null}

@@ -15,7 +15,7 @@ export function LeagueGate({ children }: { children: (league: HomeLeague) => Rea
   const { home, league } = useLeague();
   if (league) return children(league);
   return (
-    <Screen onRefresh={() => void home.refetch()} refreshing={home.isRefetching}>
+    <Screen onRefresh={home.refetch}>
       <QueryView query={home}>
         {() => (
           <View>

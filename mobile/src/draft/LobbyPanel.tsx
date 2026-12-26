@@ -22,8 +22,7 @@ interface LobbyPanelProps {
   manages: boolean;
   onStart: () => void;
   starting: boolean;
-  onRefresh: () => void;
-  refreshing: boolean;
+  onRefresh: () => Promise<unknown>;
   header: ReactElement;
 }
 
@@ -35,14 +34,13 @@ export function LobbyPanel({
   onStart,
   starting,
   onRefresh,
-  refreshing,
   header,
 }: LobbyPanelProps) {
   const upcoming = useTimed(() => !!room.startAt && Date.parse(room.startAt) > Date.now());
   const { DEF, MID, RUC, FWD, BENCH } = room.limits;
   const spots = room.maxTeams - room.memberCount;
   return (
-    <Screen onRefresh={onRefresh} refreshing={refreshing}>
+    <Screen onRefresh={onRefresh}>
       {header}
       <Section
         title="Draft day"

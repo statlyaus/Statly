@@ -11,7 +11,7 @@ export default function LeaguesPage() {
   const router = useRouter();
   const { home, league, selectLeague } = useLeague();
   return (
-    <Screen onRefresh={() => void home.refetch()} refreshing={home.isRefetching}>
+    <Screen onRefresh={home.refetch}>
       <QueryView query={home}>
         {({ leagues }) =>
           leagues.length ? (

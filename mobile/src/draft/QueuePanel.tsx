@@ -7,6 +7,7 @@ import { Button } from '~/ui/Button';
 import { Screen } from '~/ui/Screen';
 import { Empty, QueryView } from '~/ui/States';
 import { Text } from '~/ui/Text';
+import { usePullToRefresh } from '~/ui/usePullToRefresh';
 
 import { moveInQueue } from './draftModel';
 import type { DraftedPlayer, DraftQueueItem } from './draftTypes';
@@ -33,9 +34,10 @@ export function QueuePanel({
   onFindPlayers,
   header,
 }: QueuePanelProps) {
+  const pull = usePullToRefresh(query.refetch);
   if (!queue) {
     return (
-      <Screen onRefresh={() => void query.refetch()}>
+      <Screen onRefresh={query.refetch}>
         {header}
         <QueryView query={query}>{() => null}</QueryView>
       </Screen>
@@ -47,8 +49,7 @@ export function QueuePanel({
       keyExtractor={(item) => item.playerId}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.list}
-      onRefresh={() => void query.refetch()}
-      refreshing={query.isRefetching}
+      {...pull}
       ListHeaderComponent={
         <View>
           {header}

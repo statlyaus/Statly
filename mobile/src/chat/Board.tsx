@@ -12,6 +12,7 @@ import { Badge } from '~/ui/Badge';
 import { Button } from '~/ui/Button';
 import { Empty, QueryView } from '~/ui/States';
 import { Text } from '~/ui/Text';
+import { usePullToRefresh } from '~/ui/usePullToRefresh';
 
 import { chatKeys, getPosts, markChannelRead } from './chatApi';
 import { chatWhen, isRemoved, teamNameOf } from './chatModel';
@@ -19,7 +20,6 @@ import type { ChatSummary } from './chatTypes';
 import { MoreButton } from './MoreButton';
 import { PostingGate } from './PostingGate';
 import { useContentActions } from './useContentActions';
-import { usePull } from './usePull';
 
 interface BoardProps {
   league: HomeLeague;
@@ -41,7 +41,7 @@ export function Board({ league, summary, header }: BoardProps) {
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
   });
-  const pull = usePull(posts.refetch);
+  const pull = usePullToRefresh(posts.refetch);
   const items = posts.data?.pages.flatMap((page) => page.items) ?? [];
   const loaded = posts.isSuccess;
   const unread = summary?.unread.board ?? 0;

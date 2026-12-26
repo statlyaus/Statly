@@ -60,7 +60,7 @@ function LeagueTrades({ league }: { league: HomeLeague }) {
     ? [['history', history]]
     : OPEN_VIEWS.map((view) => [view, { inbox, review, sent }[view]]);
   const queries = views.map(([, query]) => query);
-  const refetch = () => queries.forEach((query) => void query.refetch());
+  const refetch = () => Promise.all(queries.map((query) => query.refetch()));
 
   const failed = queries.find((query) => query.isError);
   const loaded = queries.every((query) => query.data);
@@ -73,7 +73,7 @@ function LeagueTrades({ league }: { league: HomeLeague }) {
   const newOffer = () => router.push('/trades/new');
 
   return (
-    <Screen onRefresh={refetch} refreshing={queries.some((query) => query.isRefetching)}>
+    <Screen onRefresh={refetch}>
       <Segments labels={['Open', 'History']} selected={segment} onSelect={setSegment} />
       {snapshot?.closedReason ? <Notice message={snapshot.closedReason} /> : null}
       {loaded && failed ? (
@@ -84,7 +84,7 @@ function LeagueTrades({ league }: { league: HomeLeague }) {
         <Empty
           title="Could not load trades"
           message={errorMessage(failed.error)}
-          action={{ title: 'Try again', onPress: refetch }}
+          action={{ title: 'Try again', onPress: () => void refetch() }}
         />
       ) : !loaded ? (
         <Loading label="Loading trades" />

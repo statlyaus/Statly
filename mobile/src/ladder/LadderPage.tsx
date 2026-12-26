@@ -4,7 +4,6 @@ import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'reac
 
 import type { HomeLeague } from '~/api/types';
 import { LeagueGate } from '~/league/LeagueGate';
-import { usePullToRefresh } from '~/matchup/usePullToRefresh';
 import { colors, maxDenseFontScale, space, touchTarget } from '~/theme';
 import { Badge } from '~/ui/Badge';
 import { Row, Section } from '~/ui/List';
@@ -31,9 +30,8 @@ export default function LadderPage() {
 
 function LeagueLadder({ league }: { league: HomeLeague }) {
   const standings = useStandings(league.leagueId);
-  const pull = usePullToRefresh(standings.refetch);
   return (
-    <Screen {...pull}>
+    <Screen onRefresh={standings.refetch}>
       <QueryView query={standings}>
         {(data) =>
           data.teams.length === 0 ? (
