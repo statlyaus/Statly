@@ -18,6 +18,7 @@ import { Pool } from 'pg';
 import { beforeAll, afterAll, expect, it } from 'vitest';
 import { createSyntheticAcquisitionPlayerPromotion } from '../testUtils/acquisitionPlayerPromotionFixture';
 import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { createOutcomesWorkspaceDatabase } from './outcomesWorkspaceDatabase';
 const url = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
 if (!url) throw new Error('Disposable PostgreSQL required.');
 const schema = `draft_sessions_${process.pid}_${Date.now()}`;
@@ -290,10 +291,13 @@ it.each(['direct', 'combined', 'mixed'] as const)(
   async (profile) => {
     const combined = profile !== 'direct';
     const scopedName = `${schema}_v5_${profile}`;
-    await admin.query(`CREATE SCHEMA "${scopedName}"`);
-    const scopedUrl = new URL(url!);
+    const databaseUrl = await createOutcomesWorkspaceDatabase();
+    const scopedUrl = new URL(databaseUrl);
     scopedUrl.searchParams.set('schema', scopedName);
-    const isolated = new Pool({ connectionString: url, options: `-c search_path=${scopedName}` });
+    const isolated = new Pool({
+      connectionString: databaseUrl,
+      options: `-c search_path=${scopedName}`,
+    });
     try {
       runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scopedUrl.toString() });
       const promoted = await createSyntheticAcquisitionPlayerPromotion(isolated, {
@@ -343,7 +347,6 @@ it.each(['direct', 'combined', 'mixed'] as const)(
       await verifySessionAcquisitionCurrentness(isolated, promoted);
     } finally {
       await isolated.end();
-      await admin.query(`DROP SCHEMA "${scopedName}" CASCADE`);
     }
   },
   120_000
@@ -351,10 +354,13 @@ it.each(['direct', 'combined', 'mixed'] as const)(
 
 it('refuses a reviewed promotion whose draft session drops recorded selections', async () => {
   const scopedName = `${schema}_subset_supersession`;
-  await admin.query(`CREATE SCHEMA "${scopedName}"`);
-  const scopedUrl = new URL(url!);
+  const databaseUrl = await createOutcomesWorkspaceDatabase();
+  const scopedUrl = new URL(databaseUrl);
   scopedUrl.searchParams.set('schema', scopedName);
-  const isolated = new Pool({ connectionString: url, options: `-c search_path=${scopedName}` });
+  const isolated = new Pool({
+    connectionString: databaseUrl,
+    options: `-c search_path=${scopedName}`,
+  });
   try {
     runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scopedUrl.toString() });
     const promoted = await createSyntheticAcquisitionPlayerPromotion(isolated, {
@@ -448,16 +454,18 @@ it('refuses a reviewed promotion whose draft session drops recorded selections',
     ).toBe(0);
   } finally {
     await isolated.end();
-    await admin.query(`DROP SCHEMA "${scopedName}" CASCADE`);
   }
 }, 120_000);
 
 it('refuses an ordinary draft write that drops other draftees even when it would be additive', async () => {
   const scopedName = `${schema}_subset_additive`;
-  await admin.query(`CREATE SCHEMA "${scopedName}"`);
-  const scopedUrl = new URL(url!);
+  const databaseUrl = await createOutcomesWorkspaceDatabase();
+  const scopedUrl = new URL(databaseUrl);
   scopedUrl.searchParams.set('schema', scopedName);
-  const isolated = new Pool({ connectionString: url, options: `-c search_path=${scopedName}` });
+  const isolated = new Pool({
+    connectionString: databaseUrl,
+    options: `-c search_path=${scopedName}`,
+  });
   try {
     runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scopedUrl.toString() });
     const promoted = await createSyntheticAcquisitionPlayerPromotion(isolated, {
@@ -571,6 +579,5 @@ it('refuses an ordinary draft write that drops other draftees even when it would
     ).toBe(0);
   } finally {
     await isolated.end();
-    await admin.query(`DROP SCHEMA "${scopedName}" CASCADE`);
   }
 }, 120_000);

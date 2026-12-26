@@ -99,6 +99,8 @@ reordered advanced rows cannot swap player statistics. Missing cells remain miss
 exclusion policy or zero-fill is introduced. `test_footywire_identity_contract.R` exercises the public
 season-fetch interface with offline HTTP fixtures, including reordered Chad/Corey Warner rows,
 invalid/ambiguous links and missing observations. Both identity and pacing contracts run at build.
+The identity contract skips the three-second pause between requests, because its fixtures are offline;
+the pacing contract still measures the real pause.
 
 The GitHub cache branch is unchanged. Cache-only returns can still lack `PlayerLink`; mixed returns
 have missing links for older cached rows. Neither is retroactively link-verified, and the retained

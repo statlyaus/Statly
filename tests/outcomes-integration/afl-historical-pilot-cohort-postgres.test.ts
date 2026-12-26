@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { Pool } from 'pg';
-import { afterAll, afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import { PostgresAflTradePromotionBackedCorpusRepository } from '@/server/aflTradeIntelligence/artifacts/postgresPromotionBackedCorpusRepository';
 import {
@@ -38,30 +38,30 @@ import { PostgresAflTradePrivateValuationTradeEvidence } from '@/server/aflTrade
 import { createSyntheticAcquisitionPlayerPromotion } from '../testUtils/acquisitionPlayerPromotionFixture';
 import { bindTestEvidenceStore, retainTestGateEvidence } from '../testUtils/testEvidenceStore';
 import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { createOutcomesWorkspaceDatabase } from './outcomesWorkspaceDatabase';
 
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('A disposable AFL outcomes PostgreSQL database is required.');
 const schemaName = `historical_pilot_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: databaseUrl });
-const pool = new Pool({ connectionString: databaseUrl, options: `-c search_path=${schemaName}` });
-const sql = createPgAflOutcomeSqlClient(pool);
+let pool: Pool;
+let sql: ReturnType<typeof createPgAflOutcomeSqlClient>;
 
 beforeEach(async () => {
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
+  const databaseUrl = await createOutcomesWorkspaceDatabase();
+  pool = new Pool({ connectionString: databaseUrl, options: `-c search_path=${schemaName}` });
+  sql = createPgAflOutcomeSqlClient(pool);
   const scoped = new URL(databaseUrl);
   scoped.searchParams.set('schema', schemaName);
   runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
-  await admin.query(`DO $$ BEGIN
+  await pool.query(`DO $$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles
       WHERE rolname='afl_trade_nonproduction_governance_registry_writer') THEN
       CREATE ROLE afl_trade_nonproduction_governance_registry_writer NOLOGIN;
     END IF;
   END $$`);
-  await admin.query(
+  await pool.query(
     `GRANT USAGE ON SCHEMA "${schemaName}"
        TO afl_trade_nonproduction_governance_registry_writer`
   );
-  await admin.query(
+  await pool.query(
     `GRANT SELECT ON "${schemaName}".outcome_review_decision,
                      "${schemaName}".outcome_governed_evidence_reference
        TO afl_trade_nonproduction_governance_registry_writer`
@@ -69,12 +69,7 @@ beforeEach(async () => {
 }, 120_000);
 
 afterEach(async () => {
-  await admin.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-});
-
-afterAll(async () => {
   await pool.end();
-  await admin.end();
 });
 
 async function now() {

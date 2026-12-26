@@ -9,7 +9,7 @@ import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outco
 import type { AflTradeDraftRootSlot } from '@/server/aflTradeIntelligence/source/pickLineageDeferral';
 import { PostgresAflTradePromotedDraftSelectionReader } from '@/server/aflTradeIntelligence/source/postgresPromotedDraftSelectionReader';
 import { createSyntheticAcquisitionPlayerPromotion } from '../testUtils/acquisitionPlayerPromotionFixture';
-import { deployOutcomesHistoryBefore } from './outcomesPreMigrationWorkspace';
+import { createOutcomesDatabaseBefore } from './outcomesWorkspaceDatabase';
 
 /**
  * Migration 0284 (statlyaus/Statly#853, docs/architecture/afl-draft-pick-identity-rules.md,
@@ -19,41 +19,29 @@ import { deployOutcomesHistoryBefore } from './outcomesPreMigrationWorkspace';
  * the candidate's pick and the same player and club, so every other draftee on the night stays
  * current.
  */
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL ?? '';
-if (!databaseUrl) throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-
 const MIGRATION = '0284_rekey_promoted_selection_picks';
-const admin = new Pool({ connectionString: databaseUrl, max: 2 });
+const SCHEMA = `afl_promoted_selection_rekey_${process.pid}_${Date.now()}`;
 
 interface Workspace {
   pool: Pool;
   dispose: () => Promise<void>;
 }
 const workspaces: Workspace[] = [];
-let ordinal = 0;
 
-/** One disposable schema per case: the history before 0284, then 0284 and every later migration. */
+/** One disposable database per case: the history before 0284, then 0284 and every later migration. */
 async function workspace(): Promise<Workspace> {
-  const schemaName = `afl_promoted_selection_rekey_${process.pid}_${Date.now()}_${ordinal++}`;
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
+  const { databaseUrl, migrationSql } = await createOutcomesDatabaseBefore(MIGRATION, SCHEMA);
   const pool = new Pool({
     connectionString: databaseUrl,
-    options: `-c search_path=${schemaName}`,
+    options: `-c search_path=${SCHEMA}`,
     max: 4,
   });
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  const history = await deployOutcomesHistoryBefore(MIGRATION, scoped.toString(), pool);
   const built: Workspace = {
     pool,
-    dispose: async () => {
-      await history.cleanup();
-      await pool.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-    },
+    dispose: () => pool.end(),
   };
   workspaces.push(built);
-  await pool.query(history.migrationSql);
+  await pool.query(migrationSql);
   const root = join(
     dirname(fileURLToPath(import.meta.url)),
     '..',
@@ -72,11 +60,7 @@ async function workspace(): Promise<Workspace> {
 }
 
 afterAll(async () => {
-  try {
-    for (const built of workspaces) await built.dispose();
-  } finally {
-    await admin.end();
-  }
+  for (const built of workspaces) await built.dispose();
 });
 
 /** The draftee the seed promoted at selection 2 (the year page's one selection). */

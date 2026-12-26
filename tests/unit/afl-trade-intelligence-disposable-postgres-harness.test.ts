@@ -331,6 +331,8 @@ describe('disposable AFL outcomes PostgreSQL harness', () => {
         'checkpoint_completion_target=0.9',
         '-c',
         'max_locks_per_transaction=2048',
+        '-c',
+        'jit=off',
       ],
       output: 'pipe',
       timeoutMs: 60_000,

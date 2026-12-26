@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { Pool } from 'pg';
-import { afterAll, expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 
 import { createAflTradeCanonicalJsonArtifactRef } from '@/server/aflTradeIntelligence/artifacts/artifactReference';
 import {
@@ -37,17 +37,17 @@ import { createRetainedExternalCaptureFixture } from '../testUtils/retainedExter
 import { PostgresAflTradePromotionBackedCorpusRepository } from '@/server/aflTradeIntelligence/artifacts/postgresPromotionBackedCorpusRepository';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import { createSyntheticAcquisitionPlayerPromotion } from '../testUtils/acquisitionPlayerPromotionFixture';
-import { deployOutcomesHistoryBefore } from './outcomesPreMigrationWorkspace';
-
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL ?? '';
-if (!databaseUrl) throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
+import {
+  createOutcomesDatabaseBefore,
+  dropOutcomesWorkspaceDatabase,
+} from './outcomesWorkspaceDatabase';
 
 const MIGRATION = '0269_deferral_session_claims_written_drafts_only';
-const admin = new Pool({ connectionString: databaseUrl, max: 2 });
+const SCHEMA = `afl_fitzroy_factual_rehearsal_${process.pid}_${Date.now()}`;
 
 /**
- * One disposable schema per promotion: the synthetic fixture content-addresses its artifacts and
- * canonical rows, so two promotions in one schema collide unless their namespaces differ. Each schema
+ * One disposable database per promotion: the synthetic fixture content-addresses its artifacts and
+ * canonical rows, so two promotions in one schema collide unless their namespaces differ. Each one
  * gets the history deployed just before 0269 (so 0264's deferral and the 0265 to 0268 records are
  * in place) and applies 0269 itself, as `prisma migrate deploy` will.
  */
@@ -57,7 +57,6 @@ interface Workspace {
   dispose: () => Promise<void>;
 }
 const workspaces: Workspace[] = [];
-let ordinal = 0;
 
 /** Applies every outcomes migration after `migration`, in order, to the workspace's schema. */
 async function applyMigrationsAfter(ws: Workspace, migration: string): Promise<void> {
@@ -78,36 +77,27 @@ async function applyMigrationsAfter(ws: Workspace, migration: string): Promise<v
 }
 
 async function workspace(): Promise<Workspace> {
-  const schemaName = `afl_fitzroy_factual_rehearsal_${process.pid}_${Date.now()}_${ordinal++}`;
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
+  const { databaseUrl, migrationSql } = await createOutcomesDatabaseBefore(MIGRATION, SCHEMA);
   const pool = new Pool({
     connectionString: databaseUrl,
-    options: `-c search_path=${schemaName}`,
+    options: `-c search_path=${SCHEMA}`,
     max: 4,
   });
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  const history = await deployOutcomesHistoryBefore(MIGRATION, scoped.toString(), pool);
   const built: Workspace = {
     pool,
-    migrationSql: history.migrationSql,
+    migrationSql,
     dispose: async () => {
-      await history.cleanup();
       await pool.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
+      await dropOutcomesWorkspaceDatabase(databaseUrl);
     },
   };
   workspaces.push(built);
   return built;
 }
 
-afterAll(async () => {
-  try {
-    for (const built of workspaces) await built.dispose();
-  } finally {
-    await admin.end();
-  }
-}, 180_000);
+afterEach(async () => {
+  for (const built of workspaces.splice(0)) await built.dispose();
+});
 
 const promote = (
   ws: Workspace,

@@ -11,7 +11,7 @@ import {
 } from '@/server/aflTradeIntelligence/source/externalIdentityReviewContracts';
 import { PostgresAflTradeExternalIdentityReviewRepository } from '@/server/aflTradeIntelligence/source/postgresExternalIdentityReviewRepository';
 import { createSyntheticAcquisitionPlayerPromotion } from '../testUtils/acquisitionPlayerPromotionFixture';
-import { deployOutcomesHistoryBefore } from './outcomesPreMigrationWorkspace';
+import { createOutcomesDatabaseBefore } from './outcomesWorkspaceDatabase';
 
 /**
  * Migration 0283 (statlyaus/Statly#853, docs/architecture/afl-draft-pick-identity-rules.md,
@@ -21,11 +21,8 @@ import { deployOutcomesHistoryBefore } from './outcomesPreMigrationWorkspace';
  * arrival on that promotion (the 2018 nights after Will Hayes's re-target). Now a chain of approved
  * same-subject revisions keeps it; a withdrawal or rejection still voids it.
  */
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL ?? '';
-if (!databaseUrl) throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-
 const MIGRATION = '0283_boundary_identity_reviewed_successors';
-const admin = new Pool({ connectionString: databaseUrl, max: 2 });
+const SCHEMA = `afl_boundary_identity_${process.pid}_${Date.now()}`;
 
 interface Workspace {
   pool: Pool;
@@ -34,20 +31,15 @@ interface Workspace {
   dispose: () => Promise<void>;
 }
 const workspaces: Workspace[] = [];
-let ordinal = 0;
 
 /** One disposable schema per case at the history just before 0283; `migrate` applies the rest. */
 async function workspace(): Promise<Workspace> {
-  const schemaName = `afl_boundary_identity_${process.pid}_${Date.now()}_${ordinal++}`;
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
+  const { databaseUrl, migrationSql } = await createOutcomesDatabaseBefore(MIGRATION, SCHEMA);
   const pool = new Pool({
     connectionString: databaseUrl,
-    options: `-c search_path=${schemaName}`,
+    options: `-c search_path=${SCHEMA}`,
     max: 4,
   });
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  const history = await deployOutcomesHistoryBefore(MIGRATION, scoped.toString(), pool);
   const root = join(
     dirname(fileURLToPath(import.meta.url)),
     '..',
@@ -59,7 +51,7 @@ async function workspace(): Promise<Workspace> {
   const built: Workspace = {
     pool,
     migrate: async () => {
-      await pool.query(history.migrationSql);
+      await pool.query(migrationSql);
       const later = (await readdir(root, { withFileTypes: true }))
         .filter((entry) => entry.isDirectory() && entry.name > MIGRATION)
         .map((entry) => entry.name)
@@ -67,22 +59,14 @@ async function workspace(): Promise<Workspace> {
       for (const name of later)
         await pool.query(await readFile(join(root, name, 'migration.sql'), 'utf8'));
     },
-    dispose: async () => {
-      await history.cleanup();
-      await pool.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-    },
+    dispose: () => pool.end(),
   };
   workspaces.push(built);
   return built;
 }
 
 afterAll(async () => {
-  try {
-    for (const built of workspaces) await built.dispose();
-  } finally {
-    await admin.end();
-  }
+  for (const built of workspaces) await built.dispose();
 });
 
 /**
