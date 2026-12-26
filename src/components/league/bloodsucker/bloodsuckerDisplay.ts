@@ -51,6 +51,7 @@ const REFUSAL_HEADINGS = new Map<string, string>([
   ['EARLIER_BITE_PENDING', 'An earlier bite comes first'],
   ['BITE_SUSPENDED', 'This bite is on hold'],
   ['ROUND_IN_PROGRESS', 'A round is in progress'],
+  ['MOVE_TIMING_EXPIRED', 'The round moved on while you waited'],
   ['BITE_NOT_OPEN', 'This bite is finished'],
   ['BITE_NOT_EXECUTED', 'This bite has not been made'],
   ['LEAGUE_BUSY', 'The league is busy. Nothing changed, so try again'],

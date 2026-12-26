@@ -74,8 +74,10 @@ describe('/api/cron/bloodsucker', () => {
       knownFailingBiteIds: ['bite-4'],
       failedLeagueIds: [],
     });
-    // Both sweeps see the same clock.
-    expect(bitesMock.mock.calls[0]?.[0]).toEqual(windowsMock.mock.calls[0]?.[0]);
+    // The bite sweep takes its own time, after the window sweep, so a match that starts while
+    // windows close is not missed.
+    expect(windowsMock).toHaveBeenCalledWith(expect.any(Date));
+    expect(bitesMock).toHaveBeenCalledWith();
   });
 
   it.each([

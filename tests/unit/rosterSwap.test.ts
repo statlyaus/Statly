@@ -73,16 +73,18 @@ describe('assertRosterPlayersMovable', () => {
     ).rejects.toMatchObject({ code: 'TIMING_UNAVAILABLE', status: 503 });
   });
 
-  it('returns the earlier open rounds when no player is locked', async () => {
+  it('returns the earlier open rounds, and how long they stand, when no player is locked', async () => {
+    const validUntil = new Date('2026-07-19T04:00:00.000Z');
     lockMocks.findPlayersLockedForMove.mockResolvedValue({
       ok: true,
       lockedPlayers: [],
       earlierRounds: [],
+      validUntil,
     });
 
     await expect(
       assertRosterPlayersMovable({ leagueId: 'league-1', playerIds: ['player-taken'], now })
-    ).resolves.toEqual([]);
+    ).resolves.toEqual({ earlierRounds: [], validUntil });
   });
 });
 

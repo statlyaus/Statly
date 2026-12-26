@@ -7,6 +7,7 @@ import {
   findPlayersLockedForMove,
   removePlayersFromOpenLineups,
   type EarlierRoundGames,
+  type MoveTiming,
 } from '@/server/leagues/playerMoveLock';
 import { invalidatePendingTradesForPlayers } from '@/server/leagues/pendingTradeInvalidation';
 
@@ -36,19 +37,20 @@ export class RosterSwapError extends Error {
 /**
  * Refuses a swap that includes a player whose AFL game has started this round. Run it before the
  * swap transaction: match timing is read outside the database, so the transaction never waits on it.
- * Returns the `earlierRounds` the swap needs.
+ * Returns the `earlierRounds` the swap needs, and the `validUntil` to check once it holds the lock.
  */
 export async function assertRosterPlayersMovable(input: {
   leagueId: string;
   playerIds: readonly string[];
   now: Date;
-}): Promise<EarlierRoundGames[]> {
+  nowTakenAt?: number;
+}): Promise<MoveTiming> {
   const lock = await findPlayersLockedForMove(input);
   if (!lock.ok) throw new RosterSwapError('TIMING_UNAVAILABLE', lock.error, 503);
   if (lock.lockedPlayers.length > 0) {
     throw new RosterSwapError('PLAYER_LOCKED', describeLockedPlayers(lock.lockedPlayers), 409);
   }
-  return lock.earlierRounds;
+  return { earlierRounds: lock.earlierRounds, validUntil: lock.validUntil };
 }
 
 export interface RosterSwapInput {

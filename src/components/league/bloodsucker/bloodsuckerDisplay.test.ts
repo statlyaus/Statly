@@ -71,6 +71,7 @@ describe('refusalHeading (NFR-5, #1343)', () => {
     expect(refusalHeading('EARLIER_BITE_PENDING')).toBe('An earlier bite comes first');
     expect(refusalHeading('BITE_SUSPENDED')).toBe('This bite is on hold');
     expect(refusalHeading('ROUND_IN_PROGRESS')).toBe('A round is in progress');
+    expect(refusalHeading('MOVE_TIMING_EXPIRED')).toBe('The round moved on while you waited');
     expect(refusalHeading('BITE_PENDING')).toBe('A bite is waiting on your team');
     expect(refusalHeading('BLOODSUCKER_RESULT_PENDING')).toBe(
       'Your matchup against the Bloodsucker is being scored'

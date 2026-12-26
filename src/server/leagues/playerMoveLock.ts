@@ -12,8 +12,10 @@ import {
   isRoundLineupLocked,
   loadRoundClubStarts,
   loadRoundPlayerGameStarts,
+  resolveRoundLockAt,
   resolveStartUnknownHeldPlayerIds,
 } from './lineupService';
+import { nextChangeOnClock } from './moveTimingGuard';
 
 /**
  * A player whose AFL game has started in the league's round in progress cannot be dropped, traded
@@ -42,13 +44,21 @@ export interface EarlierRoundGames {
   playingClubs: ReadonlySet<string>;
 }
 
-export type EarlierRoundGamesResult =
-  { ok: true; earlierRounds: EarlierRoundGames[] } | { ok: false; error: string };
+/** What a move takes from its lock check into its transaction. */
+export interface MoveTiming {
+  /** For the lineup cleanup of the same move. */
+  earlierRounds: EarlierRoundGames[];
+  /**
+   * The next round lock, round start or match start, on this process's clock. Once the
+   * transaction holds the League row, `hasMoveTimingExpired` refuses the move if it has passed.
+   */
+  validUntil: Date | null;
+}
 
-/** `earlierRounds` goes on to the lineup cleanup of the same move. */
+export type EarlierRoundGamesResult = ({ ok: true } & MoveTiming) | { ok: false; error: string };
+
 export type PlayerMoveLockResult =
-  | { ok: true; lockedPlayers: LockedPlayer[]; earlierRounds: EarlierRoundGames[] }
-  | { ok: false; error: string };
+  ({ ok: true; lockedPlayers: LockedPlayer[] } & MoveTiming) | { ok: false; error: string };
 
 type RoundWindow = {
   round: number;
@@ -109,16 +119,18 @@ export function findFirstOpenRound(rounds: readonly RoundWindow[], now: Date): n
 type FixtureRound = RoundWindow & {
   aflRound: number | null;
   season: { year: number | null } | null;
+  /** When the round's whole lineup locks; null when players lock one by one. */
+  lockAt: Date | null;
 };
 
 async function loadFixtureRounds(leagueId: string): Promise<FixtureRound[]> {
   const settings = await prisma.leagueSettings.findFirst({
     where: { league: { id: leagueId } },
-    select: { competitionRulesVersion: true },
+    select: { competitionRulesVersion: true, competitionRulesJson: true },
   });
   if (!settings || settings.competitionRulesVersion < 1) return [];
 
-  return prisma.leagueCompetitionRound.findMany({
+  const rounds = await prisma.leagueCompetitionRound.findMany({
     where: currentFixtureRoundWhere({
       leagueId,
       seasonId: await requireActiveSeasonId(prisma, leagueId),
@@ -130,9 +142,16 @@ async function loadFixtureRounds(leagueId: string): Promise<FixtureRound[]> {
       status: true,
       startsAt: true,
       endsAt: true,
+      lockedAt: true,
+      fallbackLockAt: true,
       season: { select: { year: true } },
     },
   });
+  const rules = normalizeCompetitionRules(settings.competitionRulesJson, 'goals');
+  return rounds.map((round) => ({
+    ...round,
+    lockAt: round.lockedAt ?? resolveRoundLockAt(rules, round),
+  }));
 }
 
 /**
@@ -142,15 +161,18 @@ async function loadFixtureRounds(leagueId: string): Promise<FixtureRound[]> {
  */
 async function readEarlierRoundGames(
   rounds: readonly FixtureRound[],
-  now: Date
+  now: Date,
+  nowTakenAt: number
 ): Promise<EarlierRoundGamesResult> {
   const earlierRounds: EarlierRoundGames[] = [];
+  const changes = rounds.filter(isPlayableRound).flatMap((round) => [round.startsAt, round.lockAt]);
   for (const round of findEarlierOpenRounds(rounds, now)) {
     const timing = await loadRoundClubStarts({
       aflRound: round.aflRound,
       season: round.season?.year ?? undefined,
     });
     if (!timing.ok) return timing;
+    changes.push(...timing.startsByClub.values());
     const started = [...timing.startsByClub].filter(([, startsAt]) => startsAt <= now);
     const isPlaying = (startsAt: Date) =>
       now.getTime() - startsAt.getTime() < SCHEDULED_GAME_LENGTH_MS;
@@ -162,36 +184,46 @@ async function readEarlierRoundGames(
       ),
     });
   }
-  return { ok: true, earlierRounds };
+  return { ok: true, earlierRounds, validUntil: nextChangeOnClock(changes, now, nowTakenAt) };
 }
 
-/** Reads match timing, so run it before the transaction that moves a player. */
+/**
+ * Reads match timing, so run it before the transaction that moves a player. Pass `nowTakenAt`
+ * (`Date.now()` when `now` was taken) if other work ran since.
+ */
 export async function loadEarlierRoundGames(
   leagueId: string,
-  now: Date
+  now: Date,
+  nowTakenAt = Date.now()
 ): Promise<EarlierRoundGamesResult> {
-  return readEarlierRoundGames(await loadFixtureRounds(leagueId), now);
+  return readEarlierRoundGames(await loadFixtureRounds(leagueId), now, nowTakenAt);
 }
 
+/** Run it before the transaction that moves the players; `nowTakenAt` as `loadEarlierRoundGames`. */
 export async function findPlayersLockedForMove({
   leagueId,
   playerIds,
   now = new Date(),
+  nowTakenAt = Date.now(),
 }: {
   leagueId: string;
   playerIds: readonly string[];
   now?: Date;
+  nowTakenAt?: number;
 }): Promise<PlayerMoveLockResult> {
   const uniquePlayerIds = [...new Set(playerIds)];
-  if (uniquePlayerIds.length === 0) return { ok: true, lockedPlayers: [], earlierRounds: [] };
+  if (uniquePlayerIds.length === 0) {
+    return { ok: true, lockedPlayers: [], earlierRounds: [], validUntil: null };
+  }
 
   const rounds = await loadFixtureRounds(leagueId);
-  const earlier = await readEarlierRoundGames(rounds, now);
+  const earlier = await readEarlierRoundGames(rounds, now, nowTakenAt);
   if (!earlier.ok) return earlier;
   const { earlierRounds } = earlier;
+  let { validUntil } = earlier;
   const round = findRoundInProgress(rounds, now);
   if (!round && earlierRounds.every((games) => games.playingClubs.size === 0)) {
-    return { ok: true, lockedPlayers: [], earlierRounds };
+    return { ok: true, lockedPlayers: [], earlierRounds, validUntil };
   }
 
   const players = await prisma.player.findMany({
@@ -219,6 +251,8 @@ export async function findPlayersLockedForMove({
     for (const [playerId, startsAt] of timing.gameStartsByPlayerId) {
       if (isLineupPlayerLocked(startsAt, now)) lockedPlayerIds.add(playerId);
     }
+    const nextGame = nextChangeOnClock(timing.gameStartsByPlayerId.values(), now, nowTakenAt);
+    if (nextGame && (!validUntil || nextGame < validUntil)) validUntil = nextGame;
   }
   const lockedPlayers = players
     .filter((player) => lockedPlayerIds.has(player.id) || playingEarlierIds.has(player.id))
@@ -227,7 +261,7 @@ export async function findPlayersLockedForMove({
       name: player.name,
       ...(lockedPlayerIds.has(player.id) ? {} : { untilGameEnds: true as const }),
     }));
-  return { ok: true, lockedPlayers, earlierRounds };
+  return { ok: true, lockedPlayers, earlierRounds, validUntil };
 }
 
 export function describeLockedPlayers(
