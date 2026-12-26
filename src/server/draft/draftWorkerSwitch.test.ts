@@ -116,4 +116,14 @@ describe('the draft worker switch', () => {
       draftId: 'draft-1',
     });
   });
+
+  it('skips waking the worker when a slow-draft deadline is more than 15 minutes away', async () => {
+    const fourHoursAhead = new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString();
+    await wakeDraftWorker('draft-1', fourHoursAhead);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const fiveMinutesAhead = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+    await wakeDraftWorker('draft-1', fiveMinutesAhead);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 });

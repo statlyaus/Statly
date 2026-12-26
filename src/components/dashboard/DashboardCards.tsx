@@ -14,6 +14,7 @@ import {
 } from '@/components/scores/MatchupScore';
 import { DisclosureChevron } from '@/components/ui/Disclosure';
 import { badgeStyles, buttonStyles, focusInset, focusOutline } from '@/components/ui/controlStyles';
+import { formatPickDuration } from '@/lib/draftSettings';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { leagueJoinUrl } from '@/lib/statlyOrigins';
 import type {
@@ -265,7 +266,7 @@ export function DraftBody({ league, now }: { league: ManagerHomeLeague; now: Dat
                 {' · '}
                 {formatDraftType(settings.draftType)}
                 {' · '}
-                {settings.pickSeconds}s timer
+                {formatPickDuration(settings.pickSeconds)} timer
                 {' · '}
                 {settings.rosterSize} roster spots
                 {' · '}

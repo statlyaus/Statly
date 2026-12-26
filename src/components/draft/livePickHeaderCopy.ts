@@ -5,6 +5,8 @@ const CLOCK_MILESTONES = [
   { at: 0, text: TIME_UP },
   { at: 10, text: '10 seconds left.' },
   { at: 30, text: '30 seconds left.' },
+  { at: 300, text: '5 minutes left.' },
+  { at: 3600, text: '1 hour left.' },
 ] as const;
 
 /** The most urgent milestone crossed between two observed clock readings, if any. */
@@ -16,8 +18,14 @@ export function getCrossedClockMilestone(previous: number, current: number): str
 }
 
 export function formatClock(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
+  const safe = Math.max(0, Math.floor(seconds));
+  if (safe >= 3_600) {
+    const hours = Math.floor(safe / 3_600);
+    const mins = Math.floor((safe % 3_600) / 60);
+    return `${hours}h ${mins}m`;
+  }
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
   return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
 }
 

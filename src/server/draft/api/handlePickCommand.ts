@@ -153,7 +153,12 @@ export async function handlePickCommand(
     // had made it, so there may be none for the next pick either.
     if (error instanceof PickWindowClosedError) {
       await publishPickToRoom(requestContext.draftId, 'auto-pick', error.autoPick);
-      if (!error.autoPick.isComplete) await wakeDraftWorker(error.autoPick.draftId);
+      if (!error.autoPick.isComplete) {
+        const nextDeadline = error.autoPick.data.pickDeadlineAt;
+        await (nextDeadline
+          ? wakeDraftWorker(error.autoPick.draftId, nextDeadline)
+          : wakeDraftWorker(error.autoPick.draftId));
+      }
     }
     const msg = error instanceof Error ? error.message : String(error);
     const [kind, detail] = isSerializationFailure(error)

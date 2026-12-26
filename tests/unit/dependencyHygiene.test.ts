@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -71,8 +72,15 @@ describe('dependency and runtime hygiene', () => {
     const gate = workflow.slice(workflow.indexOf('  ci-gate:'));
 
     expect(workflow).toContain('name: ETL');
-    expect(workflow).toContain('r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05');
-    expect(workflow).toContain("r-version: '4.5.1'");
+    // The R checks and the ETL tests run on the live image's R, which its Dockerfile pins.
+    const etl = workflow.slice(
+      workflow.indexOf('  etl:'),
+      workflow.indexOf('  outcomes-postgres:')
+    );
+    for (const script of ['lint:r', 'test:compiled']) {
+      expect(etl).toContain(`bash -c "$(npm pkg get scripts.${script} | jq -r .)"`);
+    }
+    expect(read('etl/Dockerfile')).toMatch(/FROM rocker\/r-ver:4\.5\.1@sha256:/);
     expect(workflow).toContain('name: Unit tests');
     expect(workflow).toContain('name: Integration tests');
     expect(workflow).toContain('name: Browser tests');
@@ -81,7 +89,6 @@ describe('dependency and runtime hygiene', () => {
     expect(gate).toContain(`all(.[]; .result == "success")`);
 
     for (const job of [
-      'lint',
       'typecheck',
       'etl',
       'unit-tests',
@@ -94,6 +101,13 @@ describe('dependency and runtime hygiene', () => {
       expect(gate).toContain(`      - ${job}`);
     }
 
+    const build = workflow.slice(
+      workflow.indexOf('  build:'),
+      workflow.indexOf('  container-images:')
+    );
+    expect(build).toContain('run: npm run lint:ci');
+    expect(build).toContain('run: npm run build\n');
+
     const typecheck = workflow.slice(workflow.indexOf('  typecheck:'), workflow.indexOf('  etl:'));
     for (const check of ['skills:check', 'docs:check', 'spell', 'typecheck', 'typecheck:tests']) {
       expect(typecheck).toContain(`run: npm run ${check}\n`);
@@ -104,6 +118,16 @@ describe('dependency and runtime hygiene', () => {
     for (const match of `${workflow}${install}`.matchAll(/uses:\s+[^@\s]+@([^\s]+)/g)) {
       expect(match[1]).toMatch(/^[a-f0-9]{40}$/);
     }
+  });
+
+  it('keeps every test file where it is typechecked and run', () => {
+    // tsconfig.test.json and the Vitest configs only read these folders; etl/ has its own runner.
+    const strays = execFileSync('git', ['ls-files'], { encoding: 'utf8' })
+      .split('\n')
+      .filter((file) => /\.(test|spec)\.[jt]sx?$|(^|\/)__tests__\//.test(file))
+      .filter((file) => !/^(src|tests|etl)\//.test(file));
+
+    expect(strays).toEqual([]);
   });
 
   it('restores node_modules only for the exact inputs of the install', () => {

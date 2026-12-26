@@ -15,7 +15,8 @@ import path from 'path';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const advisoryLintSeverity = process.env.STATLY_LINT_ADVISORY === '1' ? 'warn' : 'off';
+const advisoryLint = process.env.STATLY_LINT_ADVISORY === '1';
+const advisoryLintSeverity = advisoryLint ? 'warn' : 'off';
 
 /** @type {import('eslint').Linter.FlatConfig[]} */
 export default [
@@ -138,7 +139,7 @@ export default [
     },
   },
 
-  // 3) Type-aware pass (only for src)
+  // 3) Stricter pass (only for src); type-aware when advisory rules are on
   {
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['**/*.{test,spec}.{ts,tsx}', 'src/**/__tests__/**/*.{ts,tsx}'],
@@ -148,8 +149,8 @@ export default [
         ecmaVersion: 'latest',
         sourceType: 'module',
         ecmaFeatures: { jsx: true },
-        project: './tsconfig.json',
-        tsconfigRootDir: __dirname,
+        // Only advisory rules read types, and loading them takes most of a lint run.
+        ...(advisoryLint && { project: './tsconfig.json', tsconfigRootDir: __dirname }),
       },
       globals: {
         ...globals.browser,
@@ -194,8 +195,6 @@ export default [
         ecmaVersion: 'latest',
         sourceType: 'module',
         ecmaFeatures: { jsx: true },
-        project: './tsconfig.test.json',
-        tsconfigRootDir: __dirname,
       },
       globals: {
         ...globals.vitest,

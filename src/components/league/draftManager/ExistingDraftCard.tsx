@@ -2,6 +2,7 @@
 
 import { CheckCircle2, Play } from 'lucide-react';
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { formatPickClock } from '@/lib/draftSettings';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { DraftOrderSection } from './DraftOrderSection';
 import { getStatusBadge } from './draftManagerParts';
@@ -36,6 +37,9 @@ export function ExistingDraftCard({
           </p>
           <p className="text-sm text-muted-foreground">
             Scheduled: {formatLeagueTime(existingDraft.startAt, draftSettings.timeZone)}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Pick clock: {formatPickClock(draftSettings.timePerPick)}
           </p>
         </div>
         <button

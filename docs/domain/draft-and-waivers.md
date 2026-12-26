@@ -234,9 +234,13 @@ the start job before publishing the opened lobby, so a failed publish cannot los
 Creating a draft never sets `startedAt`; only the start does.
 
 In production the worker runs only while a draft needs it. `/api/cron/draft-worker` starts it for a live
-draft, or for one with at least `MIN_LEAGUE_TEAMS` teams due within 15 minutes, and Start, Resume and an overdue pick made by hand start
-it at once; it stops itself 10 minutes after the last one
-([runbook](../runbooks/postgresql-cutover.md#turn-the-draft-worker-on-and-off)). The same route runs the
+draft whose pick deadline is due within 15 minutes (or overdue within 60 minutes), or for a scheduled
+draft with at least `MIN_LEAGUE_TEAMS` teams due within 15 minutes, and Start, Resume and an overdue
+pick made by hand start it at once; it stops itself 10 minutes after the last one
+([runbook](../runbooks/postgresql-cutover.md#turn-the-draft-worker-on-and-off)). Leagues may configure
+live pick clocks from 15 seconds to 10 minutes or slow-draft clocks from 30 minutes up to 24 hours
+(`MAX_PICK_SECONDS = 86400`); slow drafts display hour-aware countdowns and wake the worker only once
+a pick enters the 15-minute lead window. The same route runs the
 start pass itself every five minutes, so a league with too few teams still gets its
 `DRAFT_START_REFUSED` post although no worker runs for it.
 

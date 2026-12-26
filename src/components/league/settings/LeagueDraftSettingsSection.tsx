@@ -2,7 +2,11 @@
 
 import { useId } from 'react';
 import { fieldStyles } from '@/components/ui/controlStyles';
-import { TIME_PER_PICK_OPTIONS, type DraftPickOrderMode } from '@/lib/draftSettings';
+import {
+  isSlowDraftPickSeconds,
+  TIME_PER_PICK_OPTIONS,
+  type DraftPickOrderMode,
+} from '@/lib/draftSettings';
 import { COMMON_TIMEZONES } from '@/lib/timezone';
 import {
   fromDateTimeLocalValue,
@@ -84,24 +88,32 @@ export function LeagueDraftSettingsSection({
             <option value="manual">Manual</option>
           </select>
         </label>
-        <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
-          Time per pick
-          <select
-            value={settings.draft.timePerPick}
-            onChange={(event) =>
-              updateDraftSettings({
-                timePerPick: Number.parseInt(event.target.value, 10),
-              })
-            }
-            className={fieldStyles()}
-          >
-            {TIME_PER_PICK_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="flex flex-col gap-2">
+          <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+            Time per pick
+            <select
+              value={settings.draft.timePerPick}
+              onChange={(event) =>
+                updateDraftSettings({
+                  timePerPick: Number.parseInt(event.target.value, 10),
+                })
+              }
+              className={fieldStyles()}
+            >
+              {TIME_PER_PICK_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {isSlowDraftPickSeconds(settings.draft.timePerPick) && (
+            <p className="text-xs font-normal leading-5 text-muted-foreground">
+              Slow draft — coaches draft asynchronously across the day. Commissioners can pause the
+              clock overnight in the draft room.
+            </p>
+          )}
+        </div>
         <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
           Time zone
           <select

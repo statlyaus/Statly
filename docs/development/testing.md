@@ -19,6 +19,10 @@ step and exits non-zero if any step failed. A Prettier failure is fixed with
 `npx prettier --write <file>`. `npm run lint:changed -- <base-sha>` remains the narrower zero-warning
 ESLint ratchet on changed `src` files.
 
+`npm run lint:ci` enables no rule that reads types, so it loads none. Only the advisory rules do, and
+they run in `npm run lint` and `npm run lint:changed`. A type-aware rule added to the CI set needs
+`project` back in `eslint.config.js`, and lint would then take several times as long.
+
 Run the narrowest check while editing, then the complete relevant set before publishing:
 
 ```sh
@@ -447,18 +451,18 @@ npm --prefix etl run build
 ```
 
 Root `npm run lint:ci` intentionally excludes `etl/**`; the stable `ETL` CI job owns that
-package-local lint boundary. In CI, the nested package builds once and then runs `test:compiled`
-against that output. The public `npm test` command remains self-contained by
+package-local lint boundary. In CI, `test:compiled` runs inside the live ETL image, against that
+image's compiled output, Node and R. The public `npm test` command remains self-contained by
 building before it runs the same compiled tests.
 
 The nested tests load compiled artifacts but remain credential-free and network-free. ETL's nested
-Node tests do not invoke R or write to Firestore. CI separately builds the pinned
+Node tests run R only on local fixtures, without loading fitzRoy, and never write to Firestore. CI separately builds the pinned
 `etl/afl-trade-intelligence` image and runs `test_decode_contract.R` against its locked R, fitzRoy,
 `jsonlite`, and `digest` versions. That test creates only local fixture RDS bytes and makes no provider
 request; external capture commands retain their separate authorization and environment requirements.
 
-ETL `npm run lint` composes `lint:node` with `lint:r`. The R check parses `fetch_fw_round.R` and
-`fetch_fw_fixture.R` without loading fitzRoy or contacting FootyWire. CI pins R 4.5.1 to match the ETL container's build stage; local
+ETL `npm run lint` composes `lint:node` with `lint:r`. The R check parses `fetch_fw_round.R`,
+`fetch_fw_fixture.R` and `fetch_fw_results.R` without loading fitzRoy or contacting FootyWire. CI runs it in the live ETL image, which pins R 4.5.1; local
 verification requires an available `Rscript` and may use a newer compatible R release.
 
 ## Database isolation
@@ -524,7 +528,7 @@ schemas of one database produce identical lock keys. A four-worker run on one da
 seven tests this way: lock waits past the test budget, a try-lock raising `changed concurrently` for a
 row in another schema, and a cancelled statement landing on the wrong finalizer.
 
-CI splits the suite across four matrix jobs with `vitest --shard=<n>/4`. Each shard has its own
+CI splits the suite across five matrix jobs with `vitest --shard=<n>/5`. Each shard has its own
 runner and PostgreSQL service, so shards share no database, role or CPU. Vitest's own sharding
 assigns files by a hash of their path, and with three shards it put the four heaviest files in one
 shard: on PR #977's run that shard took 9m45s and the other two 6m28s and 4m44s.

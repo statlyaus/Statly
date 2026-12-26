@@ -50,7 +50,9 @@ export async function POST(
     } catch (publishError) {
       logger.warn('Failed to publish draft resume side effects', { draftId, error: publishError });
     }
-    await wakeDraftWorker(draftId);
+    await (result.data.pickDeadlineAt
+      ? wakeDraftWorker(draftId, result.data.pickDeadlineAt)
+      : wakeDraftWorker(draftId));
 
     return successResponse({
       message: 'Draft resumed successfully',
