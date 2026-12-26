@@ -6,23 +6,20 @@ import type { DraftPlayer } from '@/types/draft';
 
 import { useResearchPhoneList } from './useResearchPhoneList';
 
-const players = Array.from(
-  { length: 30 },
-  (_, index): DraftPlayer => ({
-    id: `p-${index}`,
-    name: `Rookie ${index}`,
-    club: 'Geelong Cats',
-    position: 'MID',
-    isAvailable: true,
-    gamesPlayed: 20,
-    statsSeason: 2026,
-    stats: { goals: 1 },
-    seasonTotals: { goals: 20 },
-    statlyZScore: 1,
-    statlyZBreakdown: [],
-    statlyZMissingCategories: [],
-  })
-);
+const players = Array.from({ length: 30 }, (_, index): DraftPlayer => ({
+  id: `p-${index}`,
+  name: `Rookie ${index}`,
+  club: 'Geelong Cats',
+  position: 'MID',
+  isAvailable: true,
+  gamesPlayed: 20,
+  statsSeason: 2026,
+  stats: { goals: 1 },
+  seasonTotals: { goals: 20 },
+  statlyZScore: 1,
+  statlyZBreakdown: [],
+  statlyZMissingCategories: [],
+}));
 const selection = {
   canMakePick: false,
   queuedPlayerIds: [],
