@@ -237,6 +237,20 @@ jobs:
               --region="$CLOUD_RUN_BG_REGION" \
               --image="${AR_REPO}/worker:${IMAGE_TAG}" \
               --quiet
+            # tofu apply creates this job, so a release before that apply has nothing to update.
+            jobs=$(gcloud run jobs list \
+              --project="$GCP_PROJECT_ID" \
+              --region="$CLOUD_RUN_BG_REGION" \
+              --format='value(metadata.name)')
+            if grep -qx statly-fantasy-draft-worker-job <<<"$jobs"; then
+              gcloud run jobs update statly-fantasy-draft-worker-job \
+                --project="$GCP_PROJECT_ID" \
+                --region="$CLOUD_RUN_BG_REGION" \
+                --image="${AR_REPO}/worker:${IMAGE_TAG}" \
+                --quiet
+            else
+              echo "::warning::The draft worker job does not exist yet, so it was not updated."
+            fi
           fi
 
           if [ "$DEPLOY_ETL" = "true" ]; then

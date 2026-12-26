@@ -154,11 +154,11 @@ and starts them against a throwaway Redis and a freshly migrated throwaway Postg
 pushes. The draft worker
 refuses to start without a reachable database, because it reconciles live draft timers on startup.
 
-| Image     | Build command                                                          | Runs                                                          | Port                                                            |
-| --------- | ---------------------------------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------- |
-| Socket.IO | `docker build --target socket .`                                       | `node --import tsx src/server/socketioServer.ts`              | 3002, or `PORT` as Cloud Run sets it; health at `GET /health`   |
-| Worker    | `docker build --target worker .`                                       | `node --import tsx src/server/workers/enhancedDraftWorker.ts` | None: deploy it as a Cloud Run worker pool, not an HTTP service |
-| Web       | `docker build .` (default target), plus the `--build-arg` values below | `node server.js` from the Next.js standalone output           | 3000                                                            |
+| Image     | Build command                                                          | Runs                                                          | Port                                                             |
+| --------- | ---------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Socket.IO | `docker build --target socket .`                                       | `node --import tsx src/server/socketioServer.ts`              | 3002, or `PORT` as Cloud Run sets it; health at `GET /health`    |
+| Worker    | `docker build --target worker .`                                       | `node --import tsx src/server/workers/enhancedDraftWorker.ts` | None: deploy it as a Cloud Run job or worker pool, not a service |
+| Web       | `docker build .` (default target), plus the `--build-arg` values below | `node server.js` from the Next.js standalone output           | 3000                                                             |
 
 The Socket.IO and worker images hold only production dependencies, the generated fantasy Prisma
 client and `src`, run as the non-root `node` user, and run TypeScript through `tsx` (a production
@@ -365,22 +365,50 @@ remove the job with `gcloud run jobs delete statly-test-bots ${=R}`.
 
 ### Turn the draft worker on and off
 
-The owner turned the draft worker off (0 instances) on 2026-12-24 to save money. While it is off, no
-scheduled draft starts by itself and nobody makes a pick whose clock has run out. The commissioner can
-still start the draft and make overdue picks by hand. The room marks the pick overdue, but nothing says
-that the worker is off.
+The draft worker costs money for as long as it runs, so it runs only while a draft needs it. Nobody has
+to turn it on:
 
-Turn it on at least 10 minutes before the start time, because it opens the draft lobby 5 minutes before.
-If it comes on more than 15 minutes after the start time, the commissioner has to start the draft. Turn
-it off when the draft has finished. A deploy leaves the count alone, but `tofu apply` sets it back to
-`worker_instance_count`, which defaults to 0. While drafts are running, pass `-var worker_instance_count=1`
-on every apply, with the variables the [README](../../infrastructure/fantasy-production/README.md#status)
-lists.
+1. Cloud Scheduler calls `/api/cron/draft-worker` every five minutes. The route starts the Cloud Run job
+   `statly-fantasy-draft-worker-job` when a draft is live, or is scheduled to start within 15 minutes and
+   has at least four teams. Start, Resume and an overdue pick made by hand start the job at once.
+2. The job stops itself 10 minutes after the last draft that needs it. A pause longer than that stops it,
+   and Resume starts a new one.
+3. A live draft whose clock ran out more than an hour ago does not count, so an abandoned draft cannot
+   keep the job running. The next pick or Resume sets a new clock, and it counts again.
+
+`findDraftsNeedingWorker` in `src/server/draft/draftWorkerSwitch.ts` is the one rule both sides read. A
+Redis key, `draft:worker:running`, stops the web service starting a second job while one is up. Two at once
+would be safe, only dearer. The web service holds `roles/run.invoker` on that one job and no other Cloud
+Run permission. The switch is off wherever `DRAFT_WORKER_JOB` is unset, such as local development. In production the
+variable, the job and the permission arrive with the first `tofu apply` after this section was written; until
+then the route does nothing and the pool below is the only switch.
+
+Apply it only after a worker release that contains this switch, and never roll the job's image back past
+that release. An older image does not stop itself and does not hold the Redis key, so every check would
+start another one.
+
+A draft given a start time only a few minutes away can start up to five minutes late, because it waits for
+the next check. To see what the switch has done:
+
+```sh
+gcloud run jobs executions list --job=statly-fantasy-draft-worker-job \
+  --project=statly-4cbed --region=australia-southeast2 --limit=10
+```
+
+The route answers 500 and logs `Failed to check the draft worker` when Google refuses to start the job. An
+answer of `started` means only that Google took the request: a job that crashes on the way up shows as a
+failed execution in the list above. Either way, use the
+always-on worker pool until it is fixed. Turn it on at least 10 minutes before the draft and off when the
+draft has finished, because nothing turns it off for you. `tofu apply` sets it back to
+`worker_instance_count`, which defaults to 0.
 
 ```sh
 gcloud beta run worker-pools update statly-fantasy-draft-worker \
   --project=statly-4cbed --region=australia-southeast2 --scaling=1   # --scaling=0 turns it off
 ```
+
+Without any worker, no scheduled draft starts by itself and nobody makes a pick whose clock has run out.
+The commissioner can do both by hand. The room marks the pick overdue, but nothing says the worker is off.
 
 ### Rehearsal on 2026-12-25
 

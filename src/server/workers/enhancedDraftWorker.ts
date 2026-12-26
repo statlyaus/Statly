@@ -5,6 +5,11 @@ import { Worker } from 'bullmq';
 
 import { DRAFT_JOB_OPTIONS, SCHEDULED_DRAFT_EARLY_START_TOLERANCE_MS } from '@/lib/constants/draft';
 import { logger } from '@/lib/logger';
+import {
+  findDraftsNeedingWorker,
+  holdDraftWorkerLease,
+  releaseDraftWorkerLease,
+} from '@/server/draft/draftWorkerSwitch';
 import { draftRepository } from '@/server/draft/repository/DraftRepository';
 import { draftApplicationService } from '@/server/draft/services/DraftApplicationService';
 import { draftExpiryReconciler } from '@/server/draft/services/DraftExpiryReconciler';
@@ -47,6 +52,9 @@ const DEFAULT_RECONCILIATION_LOCK_TTL_MS = 5 * 60 * 1000;
 const DEFAULT_RECONCILIATION_INTERVAL_MS = 30 * 1000;
 const MIN_RECONCILIATION_INTERVAL_MS = 5 * 1000;
 const MAX_RECONCILIATION_INTERVAL_MS = 5 * 60 * 1000;
+// Long enough to sit through a pause, so a resumed draft does not wait for a new worker to start.
+export const DRAFT_WORKER_IDLE_EXIT_MS = 10 * 60 * 1000;
+const SHUTDOWN_LIMIT_MS = 30 * 1000;
 const RELEASE_RECONCILIATION_LOCK_SCRIPT = `
   if redis.call('get', KEYS[1]) == ARGV[1] then
     return redis.call('del', KEYS[1])
@@ -148,8 +156,13 @@ class EnhancedDraftWorker {
   private reconciliationInterval?: ReturnType<typeof setInterval>;
   private readonly runtimeErrorLogger = createTransientRedisErrorLogger();
   private started = false;
+  private idleSince: number | null = null;
 
-  constructor(workerId: string) {
+  /** `onIdle` is called once no draft has needed the worker for DRAFT_WORKER_IDLE_EXIT_MS. */
+  constructor(
+    workerId: string,
+    private readonly onIdle?: () => void
+  ) {
     this.metrics = {
       jobsProcessed: 0,
       jobsFailed: 0,
@@ -179,6 +192,7 @@ class EnhancedDraftWorker {
     this.metrics.ready = true;
     this.metrics.runtimeError = undefined;
     this.metrics.lastErrorAt = undefined;
+    await this.checkStillNeeded();
     await reconcileScheduledDraftStarts();
     await reconcileLiveDraftPickExpiryJobs();
     this.startReconciliationJob();
@@ -518,10 +532,47 @@ class EnhancedDraftWorker {
           workerId: this.metrics.workerId,
         });
       });
+      void this.checkStillNeeded();
     }, getReconciliationIntervalMs());
   }
 
-  public async shutdown(): Promise<void> {
+  /**
+   * Tells the web app a worker is running, so it does not start another, and calls `onIdle` when no
+   * draft needs one any more. A failed check counts as needed: stopping a worker mid-draft is worse
+   * than paying for a few more minutes.
+   */
+  private async checkStillNeeded(): Promise<void> {
+    try {
+      await holdDraftWorkerLease(this.metrics.workerId);
+      if (!this.onIdle) return;
+      if ((await findDraftsNeedingWorker()).length > 0) {
+        this.idleSince = null;
+        return;
+      }
+      this.idleSince ??= Date.now();
+      if (Date.now() - this.idleSince < DRAFT_WORKER_IDLE_EXIT_MS) return;
+
+      // Let go before the last look: a draft that goes live after it finds no lease and starts a
+      // new worker, and one that went live before it is seen here.
+      await releaseDraftWorkerLease(this.metrics.workerId);
+      if ((await findDraftsNeedingWorker()).length > 0) {
+        this.idleSince = null;
+        await holdDraftWorkerLease(this.metrics.workerId);
+        return;
+      }
+      if (!this.started) return;
+      this.stopTimers();
+      this.onIdle();
+    } catch (error) {
+      this.idleSince = null;
+      logger.warn('Failed to check whether a draft still needs the worker', {
+        workerId: this.metrics.workerId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  private stopTimers(): void {
     if (this.reconciliationInterval) {
       clearInterval(this.reconciliationInterval);
       this.reconciliationInterval = undefined;
@@ -530,7 +581,15 @@ class EnhancedDraftWorker {
       clearInterval(this.cleanupInterval);
       this.cleanupInterval = undefined;
     }
-    const shutdownResults = await Promise.allSettled([this.worker.close()]);
+  }
+
+  public async shutdown(): Promise<void> {
+    this.stopTimers();
+    // Released first, so the next check can replace a worker that Google stopped mid-draft.
+    const shutdownResults = await Promise.allSettled([
+      releaseDraftWorkerLease(this.metrics.workerId),
+      this.worker.close(),
+    ]);
     for (const result of shutdownResults) {
       if (result.status === 'rejected') {
         logger.warn('Error during worker shutdown', {
@@ -550,10 +609,12 @@ function isDirectWorkerEntrypoint(): boolean {
 }
 
 async function shutdownDirectWorker(
-  signal: NodeJS.Signals,
+  reason: NodeJS.Signals | 'idle',
   worker: EnhancedDraftWorker
 ): Promise<void> {
-  logger.info('Enhanced Draft Worker received shutdown signal', { signal });
+  logger.info('Enhanced Draft Worker is shutting down', { reason });
+  // A stuck Redis connection or job must not keep a container that costs money alive.
+  setTimeout(() => process.exit(0), SHUTDOWN_LIMIT_MS).unref();
   try {
     await worker.shutdown();
   } finally {
@@ -564,7 +625,12 @@ async function shutdownDirectWorker(
 
 if (isDirectWorkerEntrypoint()) {
   initProcessSentry('draft-worker');
-  const directWorker = new EnhancedDraftWorker(`draft-worker-${process.pid}-${Date.now()}`);
+  // Set on the Cloud Run job (compute.tf). A worker you start yourself runs until you stop it.
+  const onIdle =
+    process.env.DRAFT_WORKER_EXIT_WHEN_IDLE === 'true'
+      ? () => void shutdownDirectWorker('idle', directWorker)
+      : undefined;
+  const directWorker = new EnhancedDraftWorker(`draft-worker-${process.pid}-${Date.now()}`, onIdle);
 
   directWorker.start().catch((error) => {
     logger.error('Failed to start Enhanced Draft Worker process', error);

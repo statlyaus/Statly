@@ -14,6 +14,8 @@ vi.mock('@/server/draft/services/DraftApplicationService', () => ({
 vi.mock('@/server/draft/services/DraftRealtimePublisher', () => ({
   draftRealtimePublisher: { publishCommandResult: vi.fn(async () => undefined) },
 }));
+const wakeDraftWorker = vi.hoisted(() => vi.fn());
+vi.mock('@/server/draft/draftWorkerSwitch', () => ({ wakeDraftWorker }));
 vi.mock('@/server/players/playerIdentityService', () => ({
   resolveCanonicalPlayerId: vi.fn(),
 }));
@@ -46,7 +48,30 @@ const params = { params: Promise.resolve({ id: 'draft-1' }) };
 describe('pick room lifecycle route errors', () => {
   beforeEach(() => {
     for (const [, , handler] of routes) handler.mockReset();
+    wakeDraftWorker.mockReset();
   });
+
+  // The worker is off between drafts, so a draft that goes live by hand has to start it.
+  it.each([
+    ['start', start, service.startDraft],
+    ['resume', resume, service.resumeDraft],
+  ] as const)(
+    '%s wakes the draft worker, but only once it has worked',
+    async (name, post, handler) => {
+      handler.mockRejectedValueOnce(new Error('conflict:Draft state changed'));
+      await post(command(name), params);
+      expect(wakeDraftWorker).not.toHaveBeenCalled();
+
+      handler.mockResolvedValueOnce({
+        draftId: 'draft-1',
+        currentPick: 1,
+        data: { status: 'LIVE' },
+      });
+      const response = await post(command(name), params);
+      expect(response.status).toBe(200);
+      expect(wakeDraftWorker).toHaveBeenCalledExactlyOnceWith('draft-1');
+    }
+  );
 
   it.each(routes)(
     '%s keeps a refusal detail that contains a colon',
@@ -75,6 +100,21 @@ describe('pick room lifecycle route errors', () => {
       expect(body.error.message).toBe('Commissioner access required to pause drafts');
     }
   );
+
+  it.each([
+    ['wakes the draft worker for the next pick', false, 1],
+    ['leaves the draft worker off after the last pick', true, 0],
+  ])('auto-pick %s', async (_name, isComplete, wakes) => {
+    service.autoPick.mockResolvedValue({
+      data: { pick: { id: 'pick-3' } },
+      currentPick: 4,
+      isComplete,
+    });
+
+    await autoPick(command('auto-pick'), params);
+
+    expect(wakeDraftWorker).toHaveBeenCalledTimes(wakes);
+  });
 
   it('auto-pick acts only on the expired pick the caller saw', async () => {
     service.autoPick.mockResolvedValue({
