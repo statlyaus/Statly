@@ -157,6 +157,13 @@ export class AflTradeStoryIndex {
       );
   }
 
+  /** The season whose end first shows the asset's stint closed, or null while it is open. */
+  closedSeason(ref: AflTradeStoryHopRef): number | null {
+    return (
+      this.lineOf(ref).points.find(({ state }) => state === 'closed')?.checkpoint.season ?? null
+    );
+  }
+
   /** The hop that brought the asset into this trade's sending club, if the structure holds one. */
   priorHop(ref: AflTradeStoryHopRef): AflTradeStoryHopRef | undefined {
     return this.inbound.get(hopKey(ref.trade.transactionId, ref.leg.transferId));

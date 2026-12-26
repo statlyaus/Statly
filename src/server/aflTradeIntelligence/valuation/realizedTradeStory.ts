@@ -150,12 +150,16 @@ function storyPlayer(
 ): AflTradeStoryPlayer {
   const asset = index.resolve(final);
   const { outcome } = asset;
-  const holder =
-    (outcome.kind === 'player' || outcome.kind === 'bid_share') && outcome.stint === 'open'
-      ? outcome
-      : null;
+  const holder = outcome.kind === 'player' || outcome.kind === 'bid_share' ? outcome : null;
   const draftYear = holder?.kind === 'player' ? (holder.selection?.draftYear ?? null) : null;
-  const next = holder && index.tradedOnFrom(holder.playerId, holder.clubId, final.trade, draftYear);
+  const later =
+    holder && index.tradedOnFrom(holder.playerId, holder.clubId, final.trade, draftYear);
+  // A closed stint ended at that trade only when it closed that year: a player who left another way,
+  // came back and was traded later did not.
+  const next =
+    holder?.stint === 'closed' && later?.trade.tradeYear !== index.closedSeason(final)
+      ? undefined
+      : later;
   return {
     ...index.club(final.leg.receivingClubId),
     group,
@@ -169,7 +173,7 @@ function storyPlayer(
     },
     outcome,
     value: asset.value,
-    stillAtClub: holder !== null && !next,
+    stillAtClub: holder?.stint === 'open' && !next,
     tradedOn: next ? { ...index.club(next.leg.receivingClubId), year: next.trade.tradeYear } : null,
   };
 }

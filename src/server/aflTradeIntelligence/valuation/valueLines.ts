@@ -146,6 +146,37 @@ export function aflTradeValueLineNetPoint(
   return { checkpoint, net: round(net), provisional: pendingLegs.length > 0, pending: pendingLegs };
 }
 
+/** Counts the lines by basis, and what is still pending at the last season end. */
+export function aflTradeValueLinesSummary(
+  assets: readonly AflTradeValueLineAsset[],
+  trades: readonly AflTradeValueLineTrade[],
+  throughSeason: number
+): AflTradeValueLinesContent['summary'] {
+  const byBasis: Record<AflTradeValueLineBasis, number> = {
+    pick_selected: 0,
+    pick_matched_bid_share: 0,
+    pick_future: 0,
+    pick_not_used: 0,
+    pick_pending: 0,
+    traded_player: 0,
+    pending: 0,
+  };
+  for (const { basis } of assets) byBasis[basis]++;
+  const lastOf = <T extends { checkpoint: AflTradeValueLineCheckpoint }>(points: readonly T[]) =>
+    points.find(
+      ({ checkpoint }) => checkpoint.kind === 'season_end' && checkpoint.season === throughSeason
+    );
+  return {
+    assets: assets.length,
+    trades: trades.length,
+    byBasis,
+    pendingAtLastCheckpoint: assets.filter(({ points }) => lastOf(points)?.value === null).length,
+    provisionalTrades: trades.filter(({ clubs }) =>
+      clubs.some((club) => (lastOf(club.points) ?? club.atTrade).provisional)
+    ).length,
+  };
+}
+
 /** Computes and seals every traded asset's value line and each trade's per-club nets. */
 export function computeAflTradeValueLines(inputs: AflTradeValueLineInputs): AflTradeValueLines {
   const seasons = requireConsistent(inputs);
@@ -272,20 +303,6 @@ export function computeAflTradeValueLines(inputs: AflTradeValueLineInputs): AflT
     };
   });
 
-  const byBasis: Record<AflTradeValueLineBasis, number> = {
-    pick_selected: 0,
-    pick_matched_bid_share: 0,
-    pick_future: 0,
-    pick_not_used: 0,
-    pick_pending: 0,
-    traded_player: 0,
-    pending: 0,
-  };
-  for (const { basis } of assets) byBasis[basis]++;
-  const lastOf = <T extends { checkpoint: AflTradeValueLineCheckpoint }>(points: readonly T[]) =>
-    points.find(
-      ({ checkpoint }) => checkpoint.kind === 'season_end' && checkpoint.season === throughSeason
-    );
   const content: AflTradeValueLinesContent = {
     schemaVersion: AFL_TRADE_VALUE_LINES_SCHEMA_VERSION,
     environment: 'non_production',
@@ -306,15 +323,7 @@ export function computeAflTradeValueLines(inputs: AflTradeValueLineInputs): AflT
     },
     assets,
     trades: valueTrades,
-    summary: {
-      assets: assets.length,
-      trades: valueTrades.length,
-      byBasis,
-      pendingAtLastCheckpoint: assets.filter(({ points }) => lastOf(points)?.value === null).length,
-      provisionalTrades: valueTrades.filter(({ clubs }) =>
-        clubs.some((club) => (lastOf(club.points) ?? club.atTrade).provisional)
-      ).length,
-    },
+    summary: aflTradeValueLinesSummary(assets, valueTrades, throughSeason),
     publicationEligible: false,
     publicationProhibited: true,
     limitation: AFL_TRADE_VALUE_LINES_LIMITATION,

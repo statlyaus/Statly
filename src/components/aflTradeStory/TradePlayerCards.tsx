@@ -9,6 +9,8 @@ import {
   bidShareOf,
   inSentence,
   knownPav,
+  leftoverPlayersOf,
+  nameList,
   PENDING_TEXT,
   shareSubject,
   valueText,
@@ -65,13 +67,26 @@ export function acquiredText(
     : `${taken}, with ${pick} from ${from}.`;
 }
 
+const isOpenStint = (outcome: AflTradeStoryPlayer['outcome']) =>
+  (outcome.kind === 'player' || outcome.kind === 'bid_share') && outcome.stint === 'open';
+
 /**
- * Where the player is now and what that means for his value. A player traded on after the last season
- * the values cover is at his new club, but his value still counts what he was expected to add.
+ * Where the player is now and what that means for his value. Values computed before a trade could end
+ * a stint still count what a player traded on was expected to add, so his card says so. A pick that
+ * also carries its bid's leftover pick stays open for the other player (`carried`), not for him.
  */
-function standingText({ stillAtClub, tradedOn }: AflTradeStoryPlayer, clubName: string) {
-  if (tradedOn)
-    return `Traded to ${tradedOn.clubName} in ${tradedOn.year} · value still includes what he was expected to add`;
+function standingText(
+  { stillAtClub, tradedOn, outcome }: AflTradeStoryPlayer,
+  clubName: string,
+  carried: readonly { readonly name: string }[]
+) {
+  if (tradedOn) {
+    const moved = `Traded to ${tradedOn.clubName} in ${tradedOn.year}`;
+    if (!isOpenStint(outcome)) return `${moved} · value is final`;
+    return carried.length > 0
+      ? `${moved} · value will move with ${nameList(carried.map(({ name }) => name))}`
+      : `${moved} · value still includes what he was expected to add`;
+  }
   return stillAtClub
     ? `Still at ${clubName} · value will move`
     : `Left ${clubName} · value is final`;
@@ -126,7 +141,7 @@ function PlayerCard({
             )
           ) : outcome.kind === 'pick' ? (
             'PAV at its slot'
-          ) : player.stillAtClub || player.tradedOn ? (
+          ) : isOpenStint(outcome) ? (
             'PAV, produced plus expected'
           ) : (
             'PAV produced'
@@ -140,8 +155,8 @@ function PlayerCard({
             className={`inline-block size-2 rounded-full ${player.stillAtClub ? 'bg-foreground' : 'border border-muted-foreground'}`}
           />
           {outcome.kind === 'bid_share'
-            ? `${holder.playerName} ${lowerFirst(standingText(player, holder.clubName))}`
-            : standingText(player, holder.clubName)}
+            ? `${holder.playerName} ${lowerFirst(standingText(player, holder.clubName, leftoverPlayersOf(share)))}`
+            : standingText(player, holder.clubName, [])}
         </p>
       ) : null}
       {value === null ? null : (
