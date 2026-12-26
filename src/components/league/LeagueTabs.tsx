@@ -18,6 +18,7 @@ import {
   LeagueMatchupsPanel,
   LeagueMyTeamPanel,
   LeaguePanelError,
+  LeaguePlayersResearchPanel,
   LeagueSettingsPanel,
   LeagueStandingsPanel,
   LeagueTradeCentrePanel,
@@ -160,6 +161,14 @@ export default function LeagueTabs({
                 />
               )}
 
+              {activeTab === 'players' && (
+                <LeaguePlayersResearchPanel
+                  league={league}
+                  currentUserId={currentUserId}
+                  onOpenDraft={() => handleTabChange('draft')}
+                />
+              )}
+
               {activeTab === 'teams' && (
                 <LeagueTeamsPanel
                   league={league}
@@ -218,7 +227,12 @@ export default function LeagueTabs({
               )}
 
               {activeTab === 'draft' && (
-                <LeagueDraftTab league={league} members={members} currentUserId={currentUserId} />
+                <LeagueDraftTab
+                  league={league}
+                  members={members}
+                  currentUserId={currentUserId}
+                  onOpenPlayersResearch={() => handleTabChange('players')}
+                />
               )}
 
               {activeTab === 'team-settings' && (

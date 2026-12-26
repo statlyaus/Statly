@@ -4,6 +4,7 @@ const seasonStat = vi.hoisted(() => ({ groupBy: vi.fn(), findMany: vi.fn() }));
 vi.mock('@/lib/prisma', () => ({ prisma: { playerSeasonStat: seasonStat } }));
 
 import { PLAYER_NUMERIC_FIELDS } from '../../../etl/normalizePlayerRow';
+import { readSeasonTotalValue } from '@/lib/players/readPerGameValue';
 import { readPerGameValue } from '@/server/players/readModels/leaguePlayerStatReadModel';
 
 import {
@@ -35,8 +36,10 @@ describe('toSeasonStatSource', () => {
   it('averages partly reported stats over the games that reported them', () => {
     const source = toSeasonStatSource(season2026);
     expect(source.stats).toMatchObject({ tackles: 50 });
+    expect(source.rawTotals).toMatchObject({ tackles: 45, goals: 20 });
     expect(source.basisByStat).toMatchObject({ tackles: 'TOTAL' });
     expect(readPerGameValue(source, 'tackles')).toBe(5);
+    expect(readSeasonTotalValue(source, 'tackles')).toBe(45);
   });
 
   it('pools disposal efficiency by volume and never averages the match percentages', () => {
@@ -48,6 +51,7 @@ describe('toSeasonStatSource', () => {
       gamesByStatJson: { effective_disposals: 2, disposals: 2, disposal_efficiency: 2 },
     });
     expect(readPerGameValue(source, 'disposalEffPct')).toBeCloseTo(58.33, 2);
+    expect(readSeasonTotalValue(source, 'disposalEffPct')).toBeCloseTo(58.33, 2);
   });
 
   it('gives no disposal efficiency without disposals, or without how many were effective', () => {

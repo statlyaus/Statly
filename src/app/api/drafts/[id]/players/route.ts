@@ -7,12 +7,15 @@ import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections
 import { getDraftMembershipAccess } from '@/server/leagues/membership';
 import {
   buildAvailableDraftPlayer,
+  buildMultiSeasonPlayerSummaries,
   calculateStatlyZScores,
   loadDraftStatSeasonOptions,
   loadDraftPlayerStatsLookup,
+  loadRecentDraftSeasonLookups,
   parseSelectedCategories,
   type DraftPlayerStatsLookup,
 } from '@/server/draft/readModels/draftPlayerReadModel';
+import { loadLatestMatchedInjuriesWithMeta } from '@/server/leagues/leaguePlayerResearchReadModel';
 import { getLeagueDraftOperationalReadiness } from '@/server/draft/services/DraftReadinessService';
 import { z } from 'zod';
 import { createHash } from 'crypto';
@@ -109,19 +112,87 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       selectedCategories,
       draftMeta.league?.settings?.categoryDirectionsJson
     );
-    const statSeasonOptions = await loadDraftStatSeasonOptions(statSeason);
-    const draftReadiness = await getLeagueDraftOperationalReadiness(prisma, {
-      leagueId: draftMeta.leagueId,
-    });
+    const [statSeasonOptions, draftReadiness, injuriesMeta, latestSeasonStatCalculatedAt] =
+      await Promise.all([
+        loadDraftStatSeasonOptions(statSeason),
+        getLeagueDraftOperationalReadiness(prisma, {
+          leagueId: draftMeta.leagueId,
+        }),
+        loadLatestMatchedInjuriesWithMeta(),
+        (async (): Promise<Date | null> => {
+          const finder = (
+            prisma as unknown as {
+              playerSeasonStat?: { findFirst?: (...args: unknown[]) => Promise<unknown> };
+            }
+          ).playerSeasonStat?.findFirst;
+          if (typeof finder !== 'function') return null;
+          try {
+            const row = (await finder({
+              orderBy: { calculatedAt: 'desc' },
+              select: { calculatedAt: true },
+            })) as { calculatedAt?: Date | string | null } | null;
+            if (row?.calculatedAt instanceof Date) return row.calculatedAt;
+            if (
+              typeof row?.calculatedAt === 'string' &&
+              !Number.isNaN(Date.parse(row.calculatedAt))
+            ) {
+              return new Date(row.calculatedAt);
+            }
+            return null;
+          } catch {
+            return null;
+          }
+        })(),
+      ]);
+
+    const nameFilter = q ? { contains: q } : undefined;
+
+    // Relational anti-join to exclude players already picked in this draft
+    const availablePlayerWhere = {
+      active: true,
+      picks: { none: { draftId: id } },
+    } as const;
+    const where = {
+      ...availablePlayerWhere,
+      ...(position ? { position } : {}),
+      ...(nameFilter ? { name: nameFilter } : {}),
+    } as const;
+
+    const [playersFetched, availablePlayersForStatlyZ] = await Promise.all([
+      prisma.player.findMany({
+        where,
+        orderBy: [{ position: 'asc' }, { name: 'asc' }],
+        skip,
+        take: pageSize + 1, // over-fetch by one to determine hasMore without a separate count
+      }),
+      prisma.player.findMany({
+        where: availablePlayerWhere,
+        orderBy: [{ position: 'asc' }, { name: 'asc' }],
+      }),
+    ]);
+
+    const injuryByPlayerId = injuriesMeta.byPlayerId;
+    const catalogueDigest = createHash('sha1')
+      .update(
+        availablePlayersForStatlyZ
+          .map(
+            (p) =>
+              `${p.id}:${p.club}:${p.position}:${(p as { previousPosition?: string | null }).previousPosition ?? ''}:${injuryByPlayerId.get(p.id) ?? ''}`
+          )
+          .join('|')
+      )
+      .digest('hex');
 
     const timestamps: number[] = [draftMeta.createdAt.getTime()];
     if (draftMeta.startedAt) timestamps.push(draftMeta.startedAt.getTime());
     if (draftMeta.completedAt) timestamps.push(draftMeta.completedAt.getTime());
     if (latestPick?.madeAt) timestamps.push(latestPick.madeAt.getTime());
+    if (injuriesMeta.confirmedAt) timestamps.push(injuriesMeta.confirmedAt.getTime());
+    if (latestSeasonStatCalculatedAt) timestamps.push(latestSeasonStatCalculatedAt.getTime());
     const lastUpdated = new Date(Math.max(...timestamps));
 
-    // Build weak ETag including filters and pagination window
-    const etagBase = `${id}|players|${lastUpdated.toISOString()}|${draftReadiness.playerPool.availableCount}|${draftReadiness.status}|${selectedCategories.map((category) => `${category}:${categoryDirections[category]}`).join(',')}|${statSeasonOptions.selectedSeason}|${q || ''}|${position || ''}|${page}|${pageSize}`;
+    // Build weak ETag (v2) covering draft state, multi-year stats, injuries, catalogue positions, and filters
+    const etagBase = `${id}|players:v2|${lastUpdated.toISOString()}|${catalogueDigest}|${draftReadiness.playerPool.availableCount}|${draftReadiness.status}|${selectedCategories.map((category) => `${category}:${categoryDirections[category]}`).join(',')}|${statSeasonOptions.selectedSeason}|${statSeasonOptions.availableSeasons.slice(0, 3).join(',')}|${q || ''}|${position || ''}|${page}|${pageSize}`;
     const etag = `W/"${createHash('sha1').update(etagBase).digest('hex')}"`;
 
     // Fast 304 on If-None-Match (supports comma-separated ETags and wildcard "*")
@@ -169,32 +240,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       }
     }
 
-    const nameFilter = q ? { contains: q } : undefined;
-
-    // Relational anti-join to exclude players already picked in this draft
-    const availablePlayerWhere = {
-      active: true,
-      picks: { none: { draftId: id } },
-    } as const;
-    const where = {
-      ...availablePlayerWhere,
-      ...(position ? { position } : {}),
-      ...(nameFilter ? { name: nameFilter } : {}),
-    } as const;
-
-    const [playersFetched, availablePlayersForStatlyZ] = await Promise.all([
-      prisma.player.findMany({
-        where,
-        orderBy: [{ position: 'asc' }, { name: 'asc' }],
-        skip,
-        take: pageSize + 1, // over-fetch by one to determine hasMore without a separate count
-      }),
-      prisma.player.findMany({
-        where: availablePlayerWhere,
-        orderBy: [{ position: 'asc' }, { name: 'asc' }],
-      }),
-    ]);
-
     const hasMore = playersFetched.length > pageSize;
     const players = hasMore ? playersFetched.slice(0, pageSize) : playersFetched;
     let statsLookup: DraftPlayerStatsLookup | null = null;
@@ -208,8 +253,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       });
     }
 
-    const basePlayers = players.map((player) => buildAvailableDraftPlayer(player, statsLookup));
-    const statlyZCohortPlayers = availablePlayersForStatlyZ.map((player) =>
+    const withInjuries = <T extends { id: string }>(row: T) =>
+      injuryByPlayerId.has(row.id) ? { ...row, injuryStatus: injuryByPlayerId.get(row.id) } : row;
+    const pageSources = players.map(withInjuries);
+    const cohortSources = availablePlayersForStatlyZ.map(withInjuries);
+
+    const basePlayers = pageSources.map((player) => buildAvailableDraftPlayer(player, statsLookup));
+    const statlyZCohortPlayers = cohortSources.map((player) =>
       buildAvailableDraftPlayer(player, statsLookup)
     );
     const statlyZScores = calculateStatlyZScores(
@@ -217,6 +267,19 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       selectedCategories,
       categoryDirections
     );
+    const { recentSeasonYears, lookupsBySeason } = await loadRecentDraftSeasonLookups({
+      selectedSeason: statSeasonOptions.selectedSeason,
+      availableSeasons: statSeasonOptions.availableSeasons,
+      primaryLookup: statsLookup,
+    });
+    const multiSeasonSummaries = buildMultiSeasonPlayerSummaries({
+      cohortPlayers: cohortSources,
+      targetPlayerIds: new Set(pageSources.map((player) => player.id)),
+      recentSeasonYears,
+      lookupsBySeason,
+      selectedCategories,
+      categoryDirections,
+    });
 
     const data = {
       draftId: id,
@@ -225,6 +288,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
         return {
           ...player,
+          recentSeasons: multiSeasonSummaries.get(player.id) ?? [],
           statlyZScore: statlyZScore?.score ?? 0,
           statlyZBreakdown: statlyZScore?.breakdown ?? [],
           statlyZMissingCategories: statlyZScore?.missingCategories ?? selectedCategories,

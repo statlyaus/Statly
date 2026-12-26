@@ -106,11 +106,8 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
     );
   }, [playersList, deferredQuery, positionFilter, sortBy, categoryDirections]);
 
-  // Unique positions for the filter dropdown
-  const availablePositions = useMemo(() => {
-    const positions = new Set(playersList.map((p) => p.position));
-    return ['ALL', ...Array.from(positions).sort()];
-  }, [playersList]);
+  // Standard AFL lineup lines + dual-position (DPP) eligibility filter
+  const availablePositions = useMemo(() => ['ALL', 'DEF', 'MID', 'RUC', 'FWD', 'DPP'], []);
 
   // Handle player selection. makePick reports failures through draft.pickFeedback, not by throwing.
   const handlePlayerSelect = useCallback(
@@ -548,6 +545,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                 <PlayerGrid
                   className="ground-white h-full min-h-[30rem] border-border bg-card text-foreground"
                   players={filteredPlayers}
+                  allPlayers={playersList}
                   totalPlayers={playersList.length}
                   selectedCategories={selectedCategories}
                   categoryDirections={categoryDirections}
@@ -570,7 +568,12 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                     statSeason: draft.statSeason,
                     statSeasons: draft.statSeasons,
                     onStatSeasonChange: (season) => {
-                      void draft.setStatSeason(season);
+                      const cachedLocally = playersList.some((player) =>
+                        player.recentSeasons?.some((entry) => entry.season === season)
+                      );
+                      if (!cachedLocally) {
+                        void draft.setStatSeason(season);
+                      }
                     },
                   }}
                   actions={{

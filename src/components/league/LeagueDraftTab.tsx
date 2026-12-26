@@ -9,10 +9,16 @@ interface LeagueDraftTabProps {
   league: League;
   members: LeagueMember[];
   currentUserId?: string;
+  onOpenPlayersResearch?: () => void;
 }
 
 /** Draft tab: the readiness card with the draft room link, then the draft manager. */
-export function LeagueDraftTab({ league, members, currentUserId }: LeagueDraftTabProps) {
+export function LeagueDraftTab({
+  league,
+  members,
+  currentUserId,
+  onOpenPlayersResearch,
+}: LeagueDraftTabProps) {
   const router = useRouter();
   const draftReadiness = league.draftReadiness ?? null;
   const isDraftComplete =
@@ -27,7 +33,7 @@ export function LeagueDraftTab({ league, members, currentUserId }: LeagueDraftTa
   return (
     <div className="space-y-4">
       {draftReadiness && (
-        <div className="rounded-lg border border-border bg-card p-4">
+        <div className="border border-border bg-card p-4">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
               <h2 className="heading-card text-foreground">
@@ -42,15 +48,22 @@ export function LeagueDraftTab({ league, members, currentUserId }: LeagueDraftTa
                     'Save draft settings to prepare the draft room.')}
               </p>
             </div>
-            {draftRoomPath && (
-              <button
-                type="button"
-                onClick={() => router.push(draftRoomPath)}
-                className={buttonStyles({ variant: 'primary' })}
-              >
-                Enter draft room
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {draftRoomPath && (
+                <button
+                  type="button"
+                  onClick={() => router.push(draftRoomPath)}
+                  className={buttonStyles({ variant: 'primary' })}
+                >
+                  Enter draft room
+                </button>
+              )}
+              {!isDraftComplete && onOpenPlayersResearch && (
+                <button type="button" onClick={onOpenPlayersResearch} className={buttonStyles()}>
+                  Research players
+                </button>
+              )}
+            </div>
           </div>
           {!draftRoomPath && draftReadiness.blockers.length > 1 && (
             <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground">

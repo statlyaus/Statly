@@ -2,19 +2,53 @@
 
 import React from 'react';
 
+import { disclosureSummary } from '@/components/ui/Disclosure';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { buttonStyles, fieldLabelStyles, fieldStyles } from '@/components/ui/controlStyles';
+import {
+  buttonStyles,
+  chipStyles,
+  fieldLabelStyles,
+  fieldStyles,
+} from '@/components/ui/controlStyles';
+import type { PlayerMovementFilter } from '@/lib/players/positionChange';
 import { cn } from '@/lib/utils';
-import type { FantasyCategoryKey } from '@/types/fantasyCategories';
+import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
+
+import {
+  formatSeasonChipSubtitle,
+  formatSeasonOptionLabel,
+  type ShortlistFilter,
+  type StatDisplayBasis,
+} from './playerResearchModel';
 
 export type PlayerGridSortKey =
-  'statlyZ' | 'name' | 'position' | 'club' | 'adp' | `category:${FantasyCategoryKey}`;
+  | 'statlyZ'
+  | 'games'
+  | 'yoy'
+  | 'name'
+  | 'position'
+  | 'club'
+  | 'adp'
+  | `category:${FantasyCategoryKey}`;
 
-function getStatSeasonLabel(season: number): string {
-  const currentSeason = new Date().getFullYear();
-  if (season === currentSeason) return `${season} current`;
-  if (season === currentSeason - 1) return `${season} previous`;
-  return String(season);
+const STANDARD_POSITIONS = ['ALL', 'DEF', 'MID', 'RUC', 'FWD', 'DPP'] as const;
+const MIN_GAMES_OPTIONS = [0, 5, 10, 15, 18] as const;
+
+function positionOptionLabel(position: string): string {
+  if (position === 'ALL') return 'All positions';
+  if (position === 'DPP') return 'Dual-position (DPP)';
+  return position;
+}
+
+function buildPositionOptions(availablePositions: readonly string[]): string[] {
+  const normalized = new Set<string>(STANDARD_POSITIONS);
+  for (const pos of availablePositions) {
+    const trimmed = pos.trim().toUpperCase();
+    if (trimmed && !trimmed.includes('/')) {
+      normalized.add(trimmed);
+    }
+  }
+  return Array.from(normalized);
 }
 
 interface PlayerGridControlsProps {
@@ -24,14 +58,33 @@ interface PlayerGridControlsProps {
   positionFilter: string;
   onPositionFilterChange: (position: string) => void;
   availablePositions: string[];
+  availableClubs?: string[];
+  clubFilter?: string;
+  onClubFilterChange?: (club: string) => void;
+  movementFilter?: PlayerMovementFilter;
+  onMovementFilterChange?: (movement: PlayerMovementFilter) => void;
+  minGames?: number;
+  onMinGamesChange?: (minGames: number) => void;
+  shortlistFilter?: ShortlistFilter;
+  onShortlistFilterChange?: (filter: ShortlistFilter) => void;
+  statBasis?: StatDisplayBasis;
+  onStatBasisChange?: (basis: StatDisplayBasis) => void;
+  visibleCategories?: FantasyCategoryKey[];
+  puntedCategories?: FantasyCategoryKey[];
+  onTogglePuntCategory?: (category: FantasyCategoryKey) => void;
+  onResetPunts?: () => void;
   sortBy: PlayerGridSortKey;
   onSortChange: (sort: PlayerGridSortKey) => void;
   statSeason?: number | null;
   statSeasons?: number[];
+  referenceYear?: number | null;
   onStatSeasonChange?: (season: number) => void;
   filteredPlayerCount: number;
   totalPlayers: number;
   hasActiveFilters: boolean;
+  onClearAllFilters?: () => void;
+  canManageShortlist?: boolean;
+  canManageQueue?: boolean;
 }
 
 export function PlayerGridControls({
@@ -41,17 +94,118 @@ export function PlayerGridControls({
   positionFilter,
   onPositionFilterChange,
   availablePositions,
+  availableClubs = [],
+  clubFilter = 'ALL',
+  onClubFilterChange,
+  movementFilter = 'ALL',
+  onMovementFilterChange,
+  minGames = 0,
+  onMinGamesChange,
+  shortlistFilter = 'ALL',
+  onShortlistFilterChange,
+  statBasis = 'perGame',
+  onStatBasisChange,
+  visibleCategories = [],
+  puntedCategories = [],
+  onTogglePuntCategory,
+  onResetPunts,
   sortBy,
   onSortChange,
   statSeason,
   statSeasons = [],
+  referenceYear,
   onStatSeasonChange,
   filteredPlayerCount,
   totalPlayers,
   hasActiveFilters,
+  onClearAllFilters,
+  canManageShortlist = true,
+  canManageQueue = canManageShortlist,
 }: PlayerGridControlsProps): React.JSX.Element {
+  const positionOptions = buildPositionOptions(availablePositions);
+  const quickSeasons = statSeasons.slice(0, 3);
+  const anchorYear = referenceYear ?? statSeasons[0] ?? null;
+
   return (
     <div className="border-b border-border bg-card px-4 py-4 sm:px-5">
+      {quickSeasons.length > 1 && onStatSeasonChange ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div
+            className="flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label="Quick season switcher"
+          >
+            {quickSeasons.map((season) => {
+              const isPicked = statSeason === season;
+              const subtitle = formatSeasonChipSubtitle(season, anchorYear);
+              return (
+                <button
+                  key={season}
+                  type="button"
+                  aria-pressed={isPicked}
+                  onClick={() => onStatSeasonChange(season)}
+                  className={cn(chipStyles({ picked: isPicked }), 'px-3 text-xs')}
+                >
+                  <span>{season}</span>
+                  {subtitle ? (
+                    <span
+                      className={cn(
+                        'font-normal',
+                        isPicked ? 'text-warning-foreground' : 'text-muted-foreground'
+                      )}
+                    >
+                      · {subtitle}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+
+          {onStatBasisChange ? (
+            <div className="flex items-center gap-2" role="group" aria-label="Stat display basis">
+              <button
+                type="button"
+                aria-pressed={statBasis === 'perGame'}
+                onClick={() => onStatBasisChange('perGame')}
+                className={cn(chipStyles({ picked: statBasis === 'perGame' }), 'px-3 text-xs')}
+              >
+                Per game
+              </button>
+              <button
+                type="button"
+                aria-pressed={statBasis === 'totals'}
+                onClick={() => onStatBasisChange('totals')}
+                className={cn(chipStyles({ picked: statBasis === 'totals' }), 'px-3 text-xs')}
+              >
+                Season totals
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : onStatBasisChange ? (
+        <div className="mb-3 flex flex-wrap items-center justify-end gap-x-2 gap-y-2">
+          <div className="flex items-center gap-2" role="group" aria-label="Stat display basis">
+            <button
+              type="button"
+              aria-pressed={statBasis === 'perGame'}
+              onClick={() => onStatBasisChange('perGame')}
+              className={cn(chipStyles({ picked: statBasis === 'perGame' }), 'px-3 text-xs')}
+            >
+              Per game
+            </button>
+            <button
+              type="button"
+              aria-pressed={statBasis === 'totals'}
+              onClick={() => onStatBasisChange('totals')}
+              className={cn(chipStyles({ picked: statBasis === 'totals' }), 'px-3 text-xs')}
+            >
+              Season totals
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <div className="flex flex-col gap-3 xl:flex-row xl:items-end">
         <div className="flex-1">
           <label htmlFor="player-search" className={fieldLabelStyles}>
@@ -103,7 +257,7 @@ export function PlayerGridControls({
             ) : (
               statSeasons.map((season) => (
                 <option key={season} value={season}>
-                  {getStatSeasonLabel(season)}
+                  {formatSeasonOptionLabel(season, anchorYear)}
                 </option>
               ))
             )}
@@ -120,15 +274,15 @@ export function PlayerGridControls({
             onChange={(event) => onPositionFilterChange(event.target.value)}
             className={cn(fieldStyles(), 'mt-1 block')}
           >
-            {availablePositions.map((position) => (
+            {positionOptions.map((position) => (
               <option key={position} value={position}>
-                {position === 'ALL' ? 'All positions' : position}
+                {positionOptionLabel(position)}
               </option>
             ))}
           </select>
         </div>
 
-        <div className="xl:w-48">
+        <div className="xl:w-52">
           <label htmlFor="sort-by" className={fieldLabelStyles}>
             Sort by
           </label>
@@ -139,21 +293,172 @@ export function PlayerGridControls({
             className={cn(fieldStyles(), 'mt-1 block')}
           >
             <option value="statlyZ">Sort by Statly Z</option>
+            <option value="yoy">Sort by YoY Z trend</option>
+            <option value="games">Sort by games played</option>
             <option value="adp">Sort by ADP</option>
             <option value="name">Sort by name</option>
             <option value="position">Sort by position</option>
             <option value="club">Sort by club</option>
+            {visibleCategories.map((category) => (
+              <option key={category} value={`category:${category}`}>
+                Sort by {FANTASY_CATEGORIES[category].label.toLowerCase()}
+              </option>
+            ))}
           </select>
         </div>
       </div>
 
-      <div className="mt-3 text-sm font-medium text-muted-foreground">
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {onMovementFilterChange ? (
+          <div>
+            <label htmlFor="movement-filter" className={fieldLabelStyles}>
+              Role changes
+            </label>
+            <select
+              id="movement-filter"
+              value={movementFilter}
+              onChange={(event) =>
+                onMovementFilterChange(event.target.value as PlayerMovementFilter)
+              }
+              className={cn(fieldStyles(), 'mt-1 block')}
+            >
+              <option value="ALL">All roles and clubs</option>
+              <option value="POSITION_CHANGE">Position changes</option>
+              <option value="GAINED_DPP">Gained dual position (DPP)</option>
+              <option value="GAINED_DEF">New DEF eligibility</option>
+              <option value="GAINED_MID">New MID eligibility</option>
+              <option value="GAINED_RUC">New RUC eligibility</option>
+              <option value="GAINED_FWD">New FWD eligibility</option>
+              <option value="CLUB_CHANGE">Changed AFL club</option>
+            </select>
+          </div>
+        ) : null}
+
+        {onClubFilterChange ? (
+          <div>
+            <label htmlFor="club-filter" className={fieldLabelStyles}>
+              AFL club
+            </label>
+            <select
+              id="club-filter"
+              value={clubFilter}
+              onChange={(event) => onClubFilterChange(event.target.value)}
+              className={cn(fieldStyles(), 'mt-1 block')}
+            >
+              <option value="ALL">All clubs</option>
+              {availableClubs.map((club) => (
+                <option key={club} value={club}>
+                  {club}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
+
+        {onMinGamesChange ? (
+          <div>
+            <label htmlFor="min-games-filter" className={fieldLabelStyles}>
+              Minimum games
+            </label>
+            <select
+              id="min-games-filter"
+              value={minGames}
+              onChange={(event) => onMinGamesChange(Number(event.target.value))}
+              className={cn(fieldStyles(), 'mt-1 block')}
+            >
+              {MIN_GAMES_OPTIONS.map((floor) => (
+                <option key={floor} value={floor}>
+                  {floor === 0 ? 'Any games played' : `${floor}+ games`}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
+
+        {onShortlistFilterChange ? (
+          <div>
+            <label htmlFor="shortlist-filter" className={fieldLabelStyles}>
+              Shortlist
+            </label>
+            <select
+              id="shortlist-filter"
+              value={shortlistFilter}
+              onChange={(event) => onShortlistFilterChange(event.target.value as ShortlistFilter)}
+              className={cn(fieldStyles(), 'mt-1 block')}
+            >
+              <option value="ALL">All available players</option>
+              {canManageShortlist ? <option value="WATCHLIST">Watchlist only</option> : null}
+              {canManageQueue ? <option value="QUEUED">Pre-draft queue only</option> : null}
+              <option value="HEALTHY">Healthy only</option>
+            </select>
+          </div>
+        ) : null}
+      </div>
+
+      {visibleCategories.length > 1 && onTogglePuntCategory ? (
+        <details className="mt-3 border-t border-border pt-2">
+          <summary className={cn(disclosureSummary, 'text-xs font-semibold text-foreground')}>
+            What-if category punts
+            {puntedCategories.length > 0 ? ` (${puntedCategories.length} punted)` : ''}
+          </summary>
+          <div className="mt-2 flex flex-wrap items-center gap-2 pb-1">
+            {visibleCategories.map((category) => {
+              const cat = FANTASY_CATEGORIES[category];
+              const isPunted = puntedCategories.includes(category);
+              const isLastRemaining =
+                !isPunted && puntedCategories.length >= visibleCategories.length - 1;
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  aria-pressed={isPunted}
+                  disabled={isLastRemaining}
+                  onClick={() => onTogglePuntCategory(category)}
+                  aria-label={`${cat.abbrev}, punt ${cat.label.toLowerCase()}`}
+                  className={cn(
+                    chipStyles({ picked: isPunted }),
+                    'px-3 text-xs disabled:cursor-not-allowed disabled:border-dashed disabled:border-muted-foreground disabled:bg-transparent disabled:text-muted-foreground disabled:hover:bg-transparent'
+                  )}
+                >
+                  <span className={isPunted ? 'line-through' : ''}>{cat.abbrev}</span>
+                </button>
+              );
+            })}
+            {puntedCategories.length >= visibleCategories.length - 1 &&
+            visibleCategories.length > 1 ? (
+              <span className="text-xs text-muted-foreground">
+                Keep at least one category active.
+              </span>
+            ) : null}
+            {puntedCategories.length > 0 && onResetPunts ? (
+              <button
+                type="button"
+                onClick={onResetPunts}
+                className={buttonStyles({ variant: 'ghost', size: 'sm' })}
+              >
+                Reset punts
+              </button>
+            ) : null}
+          </div>
+        </details>
+      ) : null}
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm font-medium text-muted-foreground">
         <div>
           Showing {filteredPlayerCount} of {totalPlayers} players
           {hasActiveFilters && (
             <span className="ml-2">Filtered by your current search and sort.</span>
           )}
         </div>
+        {hasActiveFilters && onClearAllFilters ? (
+          <button
+            type="button"
+            onClick={onClearAllFilters}
+            className={buttonStyles({ variant: 'outline', size: 'sm' })}
+          >
+            Reset filters
+          </button>
+        ) : null}
       </div>
     </div>
   );
