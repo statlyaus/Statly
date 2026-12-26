@@ -98,6 +98,8 @@ async function prepareSignedInNavigation(): Promise<void> {
   }
 }
 
+const AUTH_LOAD_RETRY_MS = 3_000;
+
 export function AuthProvider({
   children,
   initialUserId = null,
@@ -111,6 +113,7 @@ export function AuthProvider({
   useEffect(() => {
     let unsubscribe: (() => void) | undefined;
     let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let authStateVersion = 0;
 
     const watchAuthState = async () => {
@@ -182,14 +185,19 @@ export function AuthProvider({
       });
     };
 
-    watchAuthState().catch((error: unknown) => {
-      if (cancelled) return;
-      console.error('Firebase Auth did not load:', error);
-      setLoading(false);
-    });
+    // A failed download says nothing about who is signed in, so this stays loading and tries again.
+    const watchUntilLoaded = () => {
+      watchAuthState().catch((error: unknown) => {
+        if (cancelled) return;
+        console.error('Firebase Auth did not load:', error);
+        retryTimer = setTimeout(watchUntilLoaded, AUTH_LOAD_RETRY_MS);
+      });
+    };
+    watchUntilLoaded();
 
     return () => {
       cancelled = true;
+      clearTimeout(retryTimer);
       unsubscribe?.();
     };
   }, []);

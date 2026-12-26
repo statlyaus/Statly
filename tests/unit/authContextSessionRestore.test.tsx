@@ -41,6 +41,7 @@ vi.mock('@/lib/devAuth', () => ({
 }));
 
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
+import * as clientAuthLoader from '@/lib/firebase/loadClientAuth';
 
 let latestAuth: ReturnType<typeof useAuth> | undefined;
 
@@ -62,6 +63,35 @@ describe('AuthProvider authenticated navigation readiness', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('stays loading and tries again when Firebase Auth does not download', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const load = vi
+      .spyOn(clientAuthLoader, 'loadClientAuth')
+      .mockRejectedValueOnce(new Error('Loading chunk failed'));
+    try {
+      const { unmount } = render(
+        <AuthProvider>
+          <AuthProbe />
+        </AuthProvider>
+      );
+
+      await act(() => vi.advanceTimersByTimeAsync(2_900));
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(latestAuth?.loading).toBe(true);
+
+      load.mockRejectedValueOnce(new Error('Loading chunk failed'));
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(load).toHaveBeenCalledTimes(2);
+
+      unmount();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(load).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('waits for the token transport before exposing a restored Firebase user', async () => {

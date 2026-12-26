@@ -39,6 +39,7 @@ it('shows the chosen club at once and swaps in the same button with its menu', a
 
   const first = screen.getByRole('button', { name: 'Club: Carlton' });
   const { className } = first;
+  first.focus();
   await vi.waitFor(() =>
     expect(screen.getByRole('button', { name: 'Club: Carlton' })).toHaveAttribute(
       'aria-haspopup',
@@ -47,6 +48,7 @@ it('shows the chosen club at once and swaps in the same button with its menu', a
   );
   const loaded = screen.getByRole('button', { name: 'Club: Carlton' });
   expect(loaded.className).toBe(className);
+  expect(loaded).toHaveFocus();
 
   const user = userEvent.setup();
   await user.click(loaded);

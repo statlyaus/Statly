@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { draftHubSubtlePanelClass } from '@/components/draft/draftHubChrome';
 import { SearchField } from '@/components/ui/SearchField';
 import { buttonStyles, fieldLabelStyles, fieldStyles, noTilt } from '@/components/ui/controlStyles';
@@ -12,21 +12,39 @@ type ClubFilterMenu = typeof import('./DraftTradesClubFilter').DraftTradesClubFi
 
 /** The club filter looks finished at once; its menu loads after the page works, not before. */
 function ClubFilter({ explorer }: { explorer: DraftTradesExplorerState }) {
-  const [Menu, setMenu] = useState<ClubFilterMenu | null>(null);
+  const [menu, setMenu] = useState<{ Menu: ClubFilterMenu; focused: boolean } | null>(null);
+  const container = useRef<HTMLDivElement>(null);
   // A failed download leaves the button, and a tap tries again.
   const loadMenu = useCallback(() => {
     import('./DraftTradesClubFilter').then(
-      (module) => setMenu(() => module.DraftTradesClubFilter),
+      (module) =>
+        setMenu({
+          Menu: module.DraftTradesClubFilter,
+          focused: Boolean(container.current?.contains(document.activeElement)),
+        }),
       () => undefined
     );
   }, []);
   useEffect(loadMenu, [loadMenu]);
+  // The menu brings its own button, so keyboard focus moves over to it.
+  useEffect(() => {
+    if (menu?.focused) container.current?.querySelector('button')?.focus();
+  }, [menu]);
 
-  if (Menu) return <Menu explorer={explorer} />;
   return (
-    <button type="button" {...clubFilterButtonProps(explorer.selectedClubLabel)} onClick={loadMenu}>
-      <ClubFilterFace selectedClub={explorer.selectedClub} label={explorer.selectedClubLabel} />
-    </button>
+    <div ref={container} className="contents">
+      {menu ? (
+        <menu.Menu explorer={explorer} />
+      ) : (
+        <button
+          type="button"
+          {...clubFilterButtonProps(explorer.selectedClubLabel)}
+          onClick={loadMenu}
+        >
+          <ClubFilterFace selectedClub={explorer.selectedClub} label={explorer.selectedClubLabel} />
+        </button>
+      )}
+    </div>
   );
 }
 

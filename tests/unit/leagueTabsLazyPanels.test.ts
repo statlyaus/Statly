@@ -25,9 +25,7 @@ describe('LeagueTabs deferred panel architecture', () => {
     expect(source).toContain("activeTab === 'overview'");
     expect(source).not.toMatch(/import\s+DraftManager\s+from/);
     expect(source).not.toMatch(/import\s+LeagueWaiversContainer\s+from/);
-    // Panels come with the page. Only the More menu, which needs a tap to matter, does not.
-    expect(source.match(/ssr: false/g)).toHaveLength(1);
-    expect(source).toMatch(/import\('\.\/LeagueTabOverflowMenu'\)[^;]*ssr: false/);
+    expect(source).not.toContain('ssr: false');
     expect(source).toMatch(/dynamic\(\s*\(\) => import\('\.\/DraftManager'\)/);
     expect(source).toMatch(/dynamic\(\s*\(\) =>\s*import\('\.\/myteam\/LeagueMyTeamPanel'\)\.then/);
     expect(source).not.toContain('MyTeamRosterManager');

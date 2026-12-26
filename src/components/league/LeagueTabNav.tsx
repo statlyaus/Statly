@@ -15,10 +15,9 @@ import {
   type TabType,
 } from './leagueTabModel';
 
-// The menu's library is not needed to show or use the tabs, so it does not hold them up.
-const LeagueTabOverflowMenu = dynamic(
-  () => import('./LeagueTabOverflowMenu').then((module) => module.LeagueTabOverflowMenu),
-  { ssr: false }
+// The button comes with the page's HTML; the tabs do not wait for its library to respond to taps.
+const LeagueTabOverflowMenu = dynamic(() =>
+  import('./LeagueTabOverflowMenu').then((module) => module.LeagueTabOverflowMenu)
 );
 
 interface LeagueTabNavProps {
