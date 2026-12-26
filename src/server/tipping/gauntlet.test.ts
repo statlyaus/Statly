@@ -332,13 +332,17 @@ describe('the picker', () => {
     }
   });
 
-  it('shows this season’s ladder only once there are results, and the scores', async () => {
+  it('shows the tip sheet’s ladder and form once there are results, and the scores', async () => {
     const before = await setup(PLAYERS).view('uid-ann', BASE - DAY);
-    expect(before.matches[0]).toMatchObject({ homeLadder: null, score: null, started: false });
+    expect(before.matches[0]).toMatchObject({
+      intel: { homeLadder: null, homeForm: [] },
+      score: null,
+      started: false,
+    });
     const game = setup(PLAYERS, [...ROUND_ONE, ...results(2, 5)]);
     const [first] = (await game.view('uid-ann', startOf(2) + 2 * HOUR)).matches;
     expect(first).toMatchObject({
-      homeLadder: { wins: 2, losses: 0, draws: 0 },
+      intel: { homeLadder: { wins: 2, losses: 0, draws: 0 } },
       score: { home: 85, away: 80 },
       started: true,
       abandoned: false,

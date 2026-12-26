@@ -3,6 +3,8 @@
  * components can import them. The rules are in `gauntletRules.ts` and docs/domain/tipping.md.
  */
 
+import type { MatchIntel } from './matchIntel';
+
 /** How one player's counted round went. */
 export type GauntletOutcome =
   /** No pick yet, and a match with a club they can use has still to start. */
@@ -67,19 +69,11 @@ export interface GauntletMatchOption {
   readonly started: boolean;
   readonly homeUsedInRound: number | null;
   readonly awayUsedInRound: number | null;
-  /** This season's ladder place and record, or null before the season has results. */
-  readonly homeLadder: GauntletLadderSpot | null;
-  readonly awayLadder: GauntletLadderSpot | null;
+  /** Ladder place, recent form and past meetings, as the tip sheet shows them. */
+  readonly intel: MatchIntel | null;
   /** The final score, or null while there is no result. */
   readonly score: { readonly home: number; readonly away: number } | null;
   readonly abandoned: boolean;
-}
-
-export interface GauntletLadderSpot {
-  readonly rank: number;
-  readonly wins: number;
-  readonly losses: number;
-  readonly draws: number;
 }
 
 export interface GauntletWinner {

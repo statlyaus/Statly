@@ -13,13 +13,17 @@ import {
 import { cn } from '@/lib/utils';
 import type { GauntletMatchOption } from '@/server/tipping/gauntletView';
 
+import { formatMatchDayKey, roundLabel, shortRoundLabel } from '../tippingFormat';
 import {
-  formatMatchDayHeading,
-  formatMatchDayKey,
-  formatMatchTime,
-  roundLabel,
-} from '../tippingFormat';
-import { ClubChip } from './ClubChip';
+  LockCountdown,
+  MatchDayHeading,
+  MatchIntelFooter,
+  matchCardStyles,
+  MatchTimeAndVenue,
+  TeamPicker,
+  type TeamTile,
+} from '../sheet/matchCardParts';
+import { useNowMs } from '../sheet/useNowMs';
 import { aheadRound, gauntletHref, type PlayableGauntlet } from './gauntletCopy';
 import { card, heading, listHeading, smallText } from './gauntletStyles';
 import { pickNotice } from './pickNotice';
@@ -46,7 +50,7 @@ function StartedMatches({
 }): ReactElement | null {
   if (matches.length === 0) return null;
   return (
-    <div className="mt-6">
+    <div className={card}>
       <h3 className={listHeading}>Started, too late to pick</h3>
       <ul className="divide-y divide-border">
         {matches.map((match) => (
@@ -75,6 +79,7 @@ export function ClubPicker({ view }: { readonly view: PlayableGauntlet }): React
   const round = ahead ?? view.round;
   const nameField = useRef<HTMLInputElement>(null);
   const pick = useGauntletPick(view, round);
+  const nowMs = useNowMs();
 
   const stored = ahead === null ? view.pick : view.aheadPick;
   const picked = pick.saved ?? (stored?.startTimeUtc ? stored : null);
@@ -86,6 +91,27 @@ export function ClubPicker({ view }: { readonly view: PlayableGauntlet }): React
 
   async function choose(match: GauntletMatchOption, club: string) {
     if (!(await pick.pickClub(match, club))) nameField.current?.focus();
+  }
+
+  function tile(match: GauntletMatchOption, club: string, usedInRound: number | null): TeamTile {
+    // By start too: a postponed match can give a club two in one round.
+    const isPicked = picked?.club === club && picked.startTimeUtc === match.startTimeUtc;
+    const used = usedInRound !== null && !isPicked;
+    return {
+      club,
+      picked: isPicked,
+      status:
+        pick.saving === club
+          ? 'Saving'
+          : used
+            ? `${usedInRound > round ? 'Picked' : 'Used'} ${shortRoundLabel(usedInRound)}`
+            : undefined,
+      disabled: used || viewOnly,
+      busy: pick.busy,
+      onSelect: () => {
+        if (!isPicked) void choose(match, club);
+      },
+    };
   }
 
   return (
@@ -127,7 +153,7 @@ export function ClubPicker({ view }: { readonly view: PlayableGauntlet }): React
         </div>
       ) : null}
 
-      <div className={card} aria-busy={pick.busy}>
+      <div className="space-y-6" aria-busy={pick.busy}>
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           <h2 id="pick-heading" className={heading}>
             {roundLabel(round)} pick
@@ -146,46 +172,42 @@ export function ClubPicker({ view }: { readonly view: PlayableGauntlet }): React
           </div>
         </div>
         {byDay(open).map(([day, matches]) => (
-          <div key={day} className="mt-6 first-of-type:mt-4">
-            <h3 className={listHeading}>{formatMatchDayHeading(matches[0].startTimeUtc)}</h3>
-            <ul className="divide-y divide-border">
+          <section key={day} aria-labelledby={`pick-day-${day}`} className="space-y-3">
+            <MatchDayHeading
+              id={`pick-day-${day}`}
+              level="h3"
+              startTimeUtc={matches[0].startTimeUtc}
+              matches={matches.length}
+            />
+            <ol className="space-y-3">
               {matches.map((match) => (
-                <li
-                  key={match.matchUid}
-                  className="grid gap-x-4 gap-y-2 py-3 md:grid-cols-[6.5rem_minmax(0,1fr)] md:items-center"
-                >
-                  <p className="font-sans text-xs text-muted-foreground">
-                    <span className="font-semibold text-foreground">
-                      {formatMatchTime(match.startTimeUtc)}
-                    </span>{' '}
-                    <span className="md:block">{match.venue}</span>
-                  </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(
-                      [
-                        [match.homeTeam, match.homeUsedInRound, match.homeLadder],
-                        [match.awayTeam, match.awayUsedInRound, match.awayLadder],
-                      ] as const
-                    ).map(([club, usedInRound, ladder]) => (
-                      <ClubChip
-                        key={club}
-                        club={club}
-                        round={round}
-                        usedInRound={usedInRound}
-                        ladder={ladder}
-                        // By start too: a postponed match can give a club two in one round.
-                        picked={picked?.club === club && picked.startTimeUtc === match.startTimeUtc}
-                        saving={pick.saving === club}
-                        busy={pick.busy}
-                        viewOnly={viewOnly}
-                        onPick={() => void choose(match, club)}
-                      />
-                    ))}
+                <li key={match.matchUid} className={cn(matchCardStyles, 'space-y-4 p-4 sm:p-5')}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <MatchTimeAndVenue startTimeUtc={match.startTimeUtc} venue={match.venue} />
+                    </div>
+                    <LockCountdown startTimeUtc={match.startTimeUtc} nowMs={nowMs} />
                   </div>
+                  <fieldset>
+                    <legend className="sr-only">
+                      Pick a club from {match.homeTeam} v {match.awayTeam}
+                    </legend>
+                    <TeamPicker
+                      season={view.season}
+                      intel={match.intel}
+                      home={tile(match, match.homeTeam, match.homeUsedInRound)}
+                      away={tile(match, match.awayTeam, match.awayUsedInRound)}
+                    />
+                  </fieldset>
+                  <MatchIntelFooter
+                    homeTeam={match.homeTeam}
+                    awayTeam={match.awayTeam}
+                    intel={match.intel}
+                  />
                 </li>
               ))}
-            </ul>
-          </div>
+            </ol>
+          </section>
         ))}
         <StartedMatches matches={closed} />
       </div>

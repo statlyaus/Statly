@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 
 import {
@@ -21,16 +21,13 @@ import type {
   TippingRoundView,
 } from '@/server/tipping/readModels';
 
+import { MatchDayHeading } from './sheet/matchCardParts';
 import { MatchTipCard } from './sheet/MatchTipCard';
 import { RoundStrip } from './sheet/RoundStrip';
 import { TipSheetSidebar } from './sheet/TipSheetSidebar';
+import { useNowMs } from './sheet/useNowMs';
 import { useUnsavedTipsGuard } from './sheet/useUnsavedTipsGuard';
-import {
-  formatBounce,
-  formatMatchDayHeading,
-  formatMatchDayKey,
-  roundLabel,
-} from './tippingFormat';
+import { formatBounce, formatMatchDayKey, roundLabel } from './tippingFormat';
 
 type Draft = Record<string, { pickedClub: string | null; margin: number | null }>;
 
@@ -67,17 +64,11 @@ export function TipSheet({
   const [marginError, setMarginError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
-  const [nowMs, setNowMs] = useState<number | null>(null);
+  const nowMs = useNowMs();
 
   const [jokerRound, setJokerRound] = useState<number | null>(initialView.jokerRound ?? null);
   const [jokerBusy, setJokerBusy] = useState(false);
   const [jokerError, setJokerError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setNowMs(Date.now());
-    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
-    return () => window.clearInterval(id);
-  }, []);
 
   const openMatches = useMemo(() => view.matches.filter((match) => !match.locked), [view.matches]);
   const changed = useMemo(
@@ -103,7 +94,7 @@ export function TipSheet({
   const untipped = openMatches.filter((match) => !draft[match.matchUid]?.pickedClub).length;
 
   const groupedMatches = useMemo(() => {
-    const groups: { key: string; heading: string; matches: TippingRoundMatch[] }[] = [];
+    const groups: { key: string; matches: TippingRoundMatch[] }[] = [];
     for (const match of view.matches) {
       const key = formatMatchDayKey(match.startTimeUtc);
       const last = groups[groups.length - 1];
@@ -112,7 +103,6 @@ export function TipSheet({
       } else {
         groups.push({
           key,
-          heading: formatMatchDayHeading(match.startTimeUtc),
           matches: [match],
         });
       }
@@ -308,17 +298,12 @@ export function TipSheet({
               aria-labelledby={`match-day-${group.key}`}
               className="space-y-3"
             >
-              <div className="flex items-center justify-between gap-2 border-b border-border pb-1.5">
-                <h2
-                  id={`match-day-${group.key}`}
-                  className="font-display text-xs font-extrabold uppercase tracking-[0.08em] text-muted-foreground"
-                >
-                  {group.heading}
-                </h2>
-                <span className="font-sans text-xs tabular-nums text-muted-foreground">
-                  {group.matches.length} {group.matches.length === 1 ? 'match' : 'matches'}
-                </span>
-              </div>
+              <MatchDayHeading
+                id={`match-day-${group.key}`}
+                level="h2"
+                startTimeUtc={group.matches[0].startTimeUtc}
+                matches={group.matches.length}
+              />
 
               <ol className="space-y-3">
                 {group.matches.map((match) => {
