@@ -63,7 +63,11 @@ describe('public page CDN and browser caching', () => {
   });
 
   it.each(publicPages())('$pathname: Cache-Control override matches render mode', (page) => {
-    const cached = page.dynamic && !UNCACHED_PUBLIC_PAGE_SOURCES.includes(page.pathname);
+    const cached =
+      page.dynamic &&
+      !UNCACHED_PUBLIC_PAGE_SOURCES.some(
+        (source) => page.pathname === source || page.pathname.startsWith(`${source}/`)
+      );
     expect(cacheControlFor(page.pathname)).toEqual(cached ? [PUBLIC_PAGE_CACHE_CONTROL] : []);
   });
 
@@ -107,6 +111,9 @@ describe('public page CDN and browser caching', () => {
 
   it.each([
     '/fixture',
+    '/fixture/ladder',
+    '/fixture/2027-r1-syd-gee',
+    '/fixture/clubs/geelong/calendar.ics',
     '/api/afl-scores',
     '/api/draft-trades',
     '/api/admin/afl-trade-story-bundle',

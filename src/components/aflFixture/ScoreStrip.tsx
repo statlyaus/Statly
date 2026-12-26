@@ -5,11 +5,12 @@ import { useMemo, type ReactElement } from 'react';
 import { ArrowRight } from 'lucide-react';
 
 import { focusInset } from '@/components/ui/controlStyles';
-import { roundLabel, TIPPING_TIME_ZONE } from '@/components/tipping/tippingFormat';
+import { roundLabel } from '@/components/tipping/tippingFormat';
 import {
   byPhase,
   MATCH_OVER_AFTER_MS,
   matchPhase,
+  withoutPoints,
   type FixtureMatchView,
   type MatchScore,
 } from '@/lib/aflFixtureView';
@@ -18,6 +19,9 @@ import { cn } from '@/lib/utils';
 import type { UpcomingFixture } from '@/server/aflFixture/loadFixture';
 
 import { ClubGuernsey } from './ClubGuernsey';
+import { matchHref } from './fixtureLinks';
+import { useFixturePreferences } from './fixturePreferences';
+import { daysUntil, shortDay, useVisitorZone, weekdayTime, zoneLabel } from './fixtureTime';
 import { isBehind, MatchStatus } from './matchStatus';
 import { useLiveScores } from './useLiveScores';
 
@@ -25,34 +29,10 @@ const DAY_MS = 24 * 3_600_000;
 /** Within this long of its start, a weekday and a time say when a match is. */
 const THIS_WEEK_MS = 6 * DAY_MS;
 
-const dateFormat = new Intl.DateTimeFormat('en-AU', {
-  timeZone: TIPPING_TIME_ZONE,
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-});
-const timeFormat = new Intl.DateTimeFormat('en-AU', {
-  timeZone: TIPPING_TIME_ZONE,
-  weekday: 'short',
-  hour: 'numeric',
-  minute: '2-digit',
-  hour12: true,
-});
-
 /** "Wed 17 Mar" from afar, and "Wed 7:30 pm" in the week of the match. */
-function shortStart(iso: string, nowMs: number | null): string {
-  const start = new Date(iso);
-  const soon = nowMs !== null && start.getTime() - nowMs < THIS_WEEK_MS;
-  return (soon ? timeFormat : dateFormat).format(start).replace(',', '');
-}
-
-/** Calendar days in Melbourne from now to the start, so it changes at midnight. */
-function daysUntil(startTimeUtc: string, nowMs: number): number {
-  const day = (ms: number) =>
-    Date.parse(
-      new Intl.DateTimeFormat('en-CA', { timeZone: TIPPING_TIME_ZONE }).format(new Date(ms))
-    );
-  return Math.round((day(Date.parse(startTimeUtc)) - day(nowMs)) / DAY_MS);
+function shortStart(iso: string, nowMs: number | null, zone: string): string {
+  const soon = nowMs !== null && Date.parse(iso) - nowMs < THIS_WEEK_MS;
+  return soon ? weekdayTime(iso, zone) : shortDay(iso, zone);
 }
 
 function countdown(days: number): string {
@@ -64,10 +44,12 @@ function Side({
   club,
   points,
   behind,
+  concealed,
 }: {
   readonly club: string;
   readonly points: number | null;
   readonly behind: boolean;
+  readonly concealed: boolean;
 }): ReactElement {
   return (
     <span
@@ -80,7 +62,9 @@ function Side({
       <abbr title={club} className="no-underline">
         {getTeamAbbreviation(club)}
       </abbr>
-      {points !== null ? <span className="ml-auto pl-2 tabular-nums">{points}</span> : null}
+      {points !== null ? (
+        <span className={cn('ml-auto pl-2 tabular-nums', concealed && 'invisible')}>{points}</span>
+      ) : null}
     </span>
   );
 }
@@ -90,37 +74,64 @@ function Cell({
   score,
   nowMs,
   timesSet,
+  zone,
+  yours,
+  concealed,
 }: {
   readonly match: FixtureMatchView;
   readonly score: MatchScore | null;
   readonly nowMs: number | null;
   readonly timesSet: boolean;
+  readonly zone: string;
+  /** The visitor's club plays in it. */
+  readonly yours: boolean;
+  /** Until it is known whether the visitor wants scores. */
+  readonly concealed: boolean;
 }): ReactElement {
   const home = score?.homePoints ?? null;
   const away = score?.awayPoints ?? null;
   const started = score !== null || (nowMs !== null && Date.parse(match.startTimeUtc) <= nowMs);
   return (
-    <li className="min-w-28 flex-1 space-y-1 border-l border-border px-3 py-2.5">
-      <span className="block whitespace-nowrap font-sans text-xs tabular-nums text-muted-foreground">
-        {score?.state === 'live' ? (
-          <span
-            data-status="live"
-            className="inline-flex items-center gap-1.5 font-bold text-status-live"
-          >
-            <span aria-hidden="true" className="size-2 rounded-full bg-status-live" />
-            <span className={score.clock ? 'sr-only' : undefined}>Live</span>
-            {score.clock}
-          </span>
-        ) : started ? (
-          <MatchStatus startTimeUtc={match.startTimeUtc} score={score} nowMs={nowMs} brief />
-        ) : timesSet ? (
-          shortStart(match.startTimeUtc, nowMs)
-        ) : (
-          'Time not set'
+    <li className="min-w-28 flex-1 border-l border-border">
+      <Link
+        href={matchHref(match.matchUid)}
+        className={cn(
+          'block h-full space-y-1 py-2.5 pr-3 hover:bg-muted',
+          yours ? 'border-l-[6px] border-warning pl-2' : 'pl-3',
+          focusInset
         )}
-      </span>
-      <Side club={match.homeTeam} points={home} behind={isBehind(home, away)} />
-      <Side club={match.awayTeam} points={away} behind={isBehind(away, home)} />
+      >
+        <span className="block whitespace-nowrap font-sans text-xs tabular-nums text-muted-foreground">
+          {score?.state === 'live' ? (
+            <span
+              data-status="live"
+              className="inline-flex items-center gap-1.5 font-bold text-status-live"
+            >
+              <span aria-hidden="true" className="size-2 rounded-full bg-status-live" />
+              <span className={score.clock ? 'sr-only' : undefined}>Live</span>
+              {score.clock}
+            </span>
+          ) : started ? (
+            <MatchStatus startTimeUtc={match.startTimeUtc} score={score} nowMs={nowMs} brief />
+          ) : timesSet ? (
+            shortStart(match.startTimeUtc, nowMs, zone)
+          ) : (
+            'Time not set'
+          )}
+        </span>
+        <Side
+          club={match.homeTeam}
+          points={home}
+          behind={!concealed && isBehind(home, away)}
+          concealed={concealed}
+        />
+        <Side
+          club={match.awayTeam}
+          points={away}
+          behind={!concealed && isBehind(away, home)}
+          concealed={concealed}
+        />
+      </Link>
     </li>
   );
 }
@@ -132,7 +143,12 @@ function Cell({
 export function ScoreStrip({ fixture }: { readonly fixture: UpcomingFixture }): ReactElement {
   const [first, second] = fixture.rounds;
   const matches = useMemo(() => fixture.rounds.flatMap((round) => round.matches), [fixture]);
-  const { nowMs, scoreOf } = useLiveScores(matches);
+  const { nowMs, scoreOf: knownScore } = useLiveScores(matches);
+  const { ready, club, hideScores } = useFixturePreferences();
+  const zone = useVisitorZone();
+  const scoreOf = (match: FixtureMatchView) =>
+    hideScores ? withoutPoints(knownScore(match)) : knownScore(match);
+  const isYours = (match: FixtureMatchView) => match.homeTeam === club || match.awayTeam === club;
   const firstOver =
     nowMs !== null &&
     first.matches.every((match) => Date.parse(match.startTimeUtc) + MATCH_OVER_AFTER_MS <= nowMs);
@@ -141,6 +157,9 @@ export function ScoreStrip({ fixture }: { readonly fixture: UpcomingFixture }): 
   // Clock times show in the week of a match, and need their zone.
   const showsTimes =
     nowMs !== null && Date.parse(round.matches[0].startTimeUtc) - nowMs < THIS_WEEK_MS;
+  const inOrder = byPhase(round.matches, (match) => matchPhase(match, scoreOf(match), nowMs));
+  // The visitor's club leads whatever else is on.
+  const ordered = [...inOrder.filter(isYours), ...inOrder.filter((match) => !isYours(match))];
   const beforeSeason =
     fixture.preseason && nowMs !== null && nowMs < Date.parse(opener.startTimeUtc);
 
@@ -163,11 +182,11 @@ export function ScoreStrip({ fixture }: { readonly fixture: UpcomingFixture }): 
           </span>
           {beforeSeason ? (
             <span className="font-sans text-xs text-muted-foreground">
-              {countdown(daysUntil(opener.startTimeUtc, nowMs))}
+              {countdown(daysUntil(opener.startTimeUtc, nowMs, zone))}
             </span>
           ) : null}
           {showsTimes ? (
-            <span className="font-sans text-xs text-muted-foreground">Melbourne time</span>
+            <span className="font-sans text-xs text-muted-foreground">{zoneLabel(zone)}</span>
           ) : null}
         </Link>
         <div
@@ -179,17 +198,18 @@ export function ScoreStrip({ fixture }: { readonly fixture: UpcomingFixture }): 
           className={cn('min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]', focusInset)}
         >
           <ul className="flex">
-            {byPhase(round.matches, (match) => matchPhase(match, scoreOf(match), nowMs)).map(
-              (match) => (
-                <Cell
-                  key={match.matchUid}
-                  match={match}
-                  score={scoreOf(match)}
-                  nowMs={nowMs}
-                  timesSet={round.timesSet}
-                />
-              )
-            )}
+            {ordered.map((match) => (
+              <Cell
+                key={match.matchUid}
+                match={match}
+                score={scoreOf(match)}
+                nowMs={nowMs}
+                timesSet={round.timesSet}
+                zone={zone}
+                yours={isYours(match)}
+                concealed={!ready}
+              />
+            ))}
           </ul>
         </div>
       </div>

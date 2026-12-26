@@ -83,6 +83,11 @@ export function matchScore(
   };
 }
 
+/** The same score with its numbers left out, for a visitor who has not watched the match yet. */
+export function withoutPoints(score: MatchScore | null): MatchScore | null {
+  return score && { state: score.state, homePoints: null, awayPoints: null, clock: score.clock };
+}
+
 /** Finals weeks have at most four matches, which can share a day; a full round never does. */
 const SMALLEST_FULL_ROUND = 5;
 

@@ -86,7 +86,7 @@ export interface GauntletPool {
   } | null;
 }
 
-const clubsIn = (fixture: readonly TippingFixtureRow[]) =>
+const clubsIn = (fixture: readonly Pick<TippingFixtureRow, 'homeTeam' | 'awayTeam'>[]) =>
   new Set(fixture.flatMap((match) => [match.homeTeam, match.awayTeam]));
 
 /**
@@ -94,7 +94,9 @@ const clubsIn = (fixture: readonly TippingFixtureRow[]) =>
  * from the last round, so trailing rounds that too few clubs play in are taken as finals. The first
  * finals week can hold six matches; a bye round has at least seven.
  */
-export function countedRounds(fixture: readonly TippingFixtureRow[]): number[] {
+export function countedRounds(
+  fixture: readonly Pick<TippingFixtureRow, 'round' | 'homeTeam' | 'awayTeam'>[]
+): number[] {
   const most = clubsIn(fixture).size / 3;
   const matches = new Map<number, number>();
   for (const { round } of fixture) {
