@@ -136,7 +136,9 @@ Pre-rendered pages such as `/afl/trades/method` keep the header Next.js gives th
 `force-dynamic` without the list in `config/publicPageCaching.mjs` changing too. `public/robots.txt` keeps crawlers off API
 routes and off filtered copies of the lists (`?year=`, `?club=`), and points them at
 `/sitemap.xml` (`src/app/sitemap.ts`): home, the Cameron story and, while the bundle is
-available, the trade list, method, every trade and every club page.
+available, the trade list, method, every trade and every club page. The sitemap also lists the Fantasy
+and Tipping home pages and the practice draft. `robots.txt` lets crawlers open league and tipping invite
+links, so chat apps can preview them; those pages carry `noindex`.
 
 **Share cards.** A shared trade link shows a 1200 × 630 card: `/afl/trades/<id>/share-card`
 (`src/app/(public)/afl/trades/[tradeId]/share-card/route.tsx`), named by the trade page's Open Graph

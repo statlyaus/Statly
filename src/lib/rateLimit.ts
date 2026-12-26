@@ -153,7 +153,7 @@ export function createRateLimit(options: RateLimitOptions) {
     maxRequests,
     /** Counts this request. Keys by `userId` when given, otherwise by the trusted client IP. */
     check: async (
-      req: NextRequest,
+      req: { headers: Pick<Headers, 'get'> },
       identity: { userId?: string } = {}
     ): Promise<RateLimitCheck> => {
       const subject = identity.userId

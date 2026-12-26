@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
+import { tippingInviteMetadata } from '@/app/inviteMetadata';
 import { AuthEntryShell } from '@/components/auth/AuthEntryShell';
 import AuthForm from '@/components/auth/AuthForm';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
@@ -12,10 +13,19 @@ import { cn } from '@/lib/utils';
 
 export const revalidate = 0;
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = {
-  title: 'Sign in | Statly',
-  description: 'Sign in to your Statly account',
-};
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const { nextUrl } = await readAuthEntry(searchParams);
+  return {
+    title: 'Sign in | Statly',
+    description: 'Sign in to your Statly account',
+    ...(await tippingInviteMetadata(nextUrl)),
+  };
+}
 
 export default async function LoginPage({
   searchParams,

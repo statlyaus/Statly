@@ -1,6 +1,11 @@
 # Crawl the pages, not every filter combination of them: each ?year= and ?club= view is a copy of a
 # list that is already linked, and each one costs a page render.
 User-agent: *
+# Invite links, so chat apps can show a preview. The pages tell search engines not to list them. A
+# signed-out visitor to a tipping invite is sent on to sign-in, which carries that preview.
+Allow: /leagues/join?code=
+Allow: /tipping/comps?code=
+Allow: /login?code=
 Disallow: /api/
 Disallow: /*?
 

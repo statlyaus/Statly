@@ -15,7 +15,8 @@ export interface ShareImage {
 export interface PublicPageMetadata {
   readonly title: string;
   readonly description: string;
-  /** The page's own path, without a query: its canonical address and its share card's link. */
+  /** The page's own path, or its full address on another Statly site: its canonical address and its
+   * share card's link. */
   readonly path: string;
   readonly type?: 'website' | 'article';
   /** A page-specific share image. The site has no default one, so other pages share as text. */
