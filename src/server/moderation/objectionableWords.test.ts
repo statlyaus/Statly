@@ -102,4 +102,15 @@ describe('containsObjectionableWord', () => {
   ])('leaves "%s" alone', (text) => {
     expect(containsObjectionableWord(text)).toBe(false);
   });
+
+  // Time that grows with the square of the length would take most of a minute here.
+  it.each([
+    ['punctuation inside a word', `a${'/'.repeat(200_000)}a`],
+    ['lookalikes before a word', `${'!'.repeat(200_000)}a`],
+    ['one letter', 'n'.repeat(200_000)],
+  ])('reads a long run of %s quickly', (_label, text) => {
+    const started = performance.now();
+    expect(containsObjectionableWord(text)).toBe(false);
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
 });

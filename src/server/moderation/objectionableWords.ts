@@ -64,15 +64,17 @@ export function containsObjectionableWord(text: string): boolean {
   return disguisedWords(plain).some((word) => LONG_WORD.test(word) || hasInsideWord(word));
 }
 
+/** Long runs are cut to three first, which means the same here and keeps the search quick. */
 function hasInsideWord(word: string): boolean {
-  return INSIDE_WORD.test(word.replace(ALLOWED_LONGER_WORDS, ''));
+  const short = word.replace(/(.)\1{3,}/g, '$1$1$1');
+  return INSIDE_WORD.test(short.replace(ALLOWED_LONGER_WORDS, ''));
 }
 
 /** Words written with lookalike characters, split by punctuation, or spelt out letter by letter. */
 function disguisedWords(plain: string): string[] {
   const chunks = plain
     .split(/\s+/)
-    .map((chunk) => chunk.replace(/^[^a-z0-9@$!|]+|[^a-z0-9]+$/g, ''));
+    .map((chunk) => chunk.match(/[a-z0-9@$!|](?:.*[a-z0-9])?/)?.[0] ?? '');
   const spelled = ` ${plain.split(/[^a-z0-9]+/).join(' ')} `
     .match(/(?<= )(?:[a-z0-9] ){4,}/g)
     ?.map((run) => run.replaceAll(' ', ''));
