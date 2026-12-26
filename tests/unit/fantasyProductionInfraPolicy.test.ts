@@ -73,7 +73,7 @@ describe('fantasy production GCP infrastructure policy', () => {
     expect(redis).toContain('maxmemory-policy = "noeviction"');
   });
 
-  it('deploys all 10 cron schedules and ETL trigger paused by default using OIDC without static secrets', () => {
+  it('deploys all 11 cron schedules and ETL trigger paused by default using OIDC without static secrets', () => {
     const scheduler = readInfra('scheduler.tf');
     const variables = readInfra('variables.tf');
 
@@ -102,12 +102,37 @@ describe('fantasy production GCP infrastructure policy', () => {
       '/api/cron/afl-results',
       '/api/cron/injuries',
       '/api/cron/reminders',
+      '/api/cron/draft-worker',
       '/api/cron/notifications/email',
       '/api/cron/daily',
       '/api/cron/prune-lobby',
     ]) {
       expect(scheduler).toContain(`path        = "${path}"`);
     }
+  });
+
+  it('lets the web service start the draft worker job and do nothing else to Cloud Run', () => {
+    const iam = readInfra('iam.tf');
+    const compute = readInfra('compute.tf');
+    const grants = iam
+      .split(/\nresource /)
+      .filter((block) => block.includes('google_service_account.workload["web"]'));
+
+    // The job name, the role and the env the web service reads, or the switch does nothing.
+    expect(grants).toHaveLength(1);
+    expect(grants[0]).toMatch(/^"google_cloud_run_v2_job_iam_member"/);
+    expect(grants[0]).toMatch(/name\s*=\s*google_cloud_run_v2_job\.draft_worker\.name/);
+    expect(grants[0]).toMatch(/role\s*=\s*"roles\/run\.invoker"/);
+    expect(compute).toMatch(
+      /name\s*=\s*"DRAFT_WORKER_JOB"\s*value\s*=\s*google_cloud_run_v2_job\.draft_worker\.id/
+    );
+    // Without this the job would run, and cost money, until its 24-hour timeout.
+    expect(
+      compute.slice(compute.indexOf('resource "google_cloud_run_v2_job" "draft_worker"'))
+    ).toMatch(/name\s*=\s*"DRAFT_WORKER_EXIT_WHEN_IDLE"\s*value\s*=\s*"true"/);
+    expect(
+      readFileSync(join(process.cwd(), 'src/server/workers/enhancedDraftWorker.ts'), 'utf8')
+    ).toContain("process.env.DRAFT_WORKER_EXIT_WHEN_IDLE === 'true'");
   });
 
   it('runs the ETL on every AFL match day, Monday public holidays included', () => {

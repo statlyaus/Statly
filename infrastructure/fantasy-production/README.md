@@ -18,14 +18,17 @@ for the separate public AFL Trades site).
     `PRISMA_CONNECTION_LIMIT = 5`, native Cloud SQL Auth Proxy)
   - `statly-fantasy-socket` (`Dockerfile --target socket`, `session_affinity = true`, 1h WebSocket
     timeout, hard cap `max_instances = 2`, `PRISMA_CONNECTION_LIMIT = 5`)
-  - `statly-fantasy-draft-worker` (`Dockerfile --target worker`, manual instance count, default `0`;
-    set `1` while drafts run, `PRISMA_CONNECTION_LIMIT = 5`)
+  - `statly-fantasy-draft-worker-job` Cloud Run Job (`Dockerfile --target worker`,
+    `PRISMA_CONNECTION_LIMIT = 5`): the web service starts it when a draft needs it and it stops itself
+    ([how](../../docs/runbooks/postgresql-cutover.md#turn-the-draft-worker-on-and-off))
+  - `statly-fantasy-draft-worker` worker pool: the same image, always on when its manual instance count
+    is `1`. Kept at `0` as the switch to use by hand if the job fails
   - `statly-etl` Cloud Run Job (`etl/Dockerfile`, `1Gi` RAM, stops itself after 6 to 11 hours,
     12h timeout, runs only on AFL match days)
   - `statly-fantasy-migration-gate` Cloud Run Job: not in OpenTofu. `deploy-fantasy-gcp.yml` creates
     and updates it on every deploy to check the live migrations with the draft worker's service
     account ([what to do when it fails](../../docs/runbooks/postgresql-cutover.md#when-the-migration-gate-fails)).
-- **Cloud Scheduler** (`scheduler.tf`): All 10 `/api/cron/*` schedules (authenticated with short-lived
+- **Cloud Scheduler** (`scheduler.tf`): All 11 `/api/cron/*` schedules (authenticated with short-lived
   Google OIDC ID tokens — no `CRON_SECRET` stored in OpenTofu state) plus the match-day ETL trigger
   and one dated run for the Wednesday opener on 17 March 2027. All schedules deploy **paused** until
   smoke checks pass: `enable_schedules` turns on the crons and `enable_etl_schedule` the ETL.
@@ -68,11 +71,10 @@ Every plan and apply needs these. Without them it stops with an error or changes
 `socket_origin`, the trade story settings and `monthly_budget_usd` default to their live values. When one
 changes on purpose, change the default in `variables.tf`.
 
-The stats ETL (`enable_etl_schedule`) and the draft worker (`worker_instance_count`) were turned off on
-2026-12-24 to save money, and both default to off. While either is on, pass its variable on every apply or
-it turns off again. The ETL has to be on before 18:00 on 17 March 2027, or the opening game's stats are
-missed: add `-var enable_etl_schedule=true` to the variables above, with
-`-var worker_instance_count=1` as well if drafts are running. The live resources and the open go-live evidence are in the [PostgreSQL Go-Live Checklist](../../docs/runbooks/postgresql-cutover.md).
+The stats ETL (`enable_etl_schedule`) and the always-on draft worker pool (`worker_instance_count`) were
+turned off on 2026-12-24 to save money, and both default to off. While either is on, pass its variable on
+every apply or it turns off again. The draft worker job needs neither: it runs only during drafts. The ETL has to be on before 18:00 on 17 March 2027, or the opening game's stats are
+missed: add `-var enable_etl_schedule=true` to the variables above. The live resources and the open go-live evidence are in the [PostgreSQL Go-Live Checklist](../../docs/runbooks/postgresql-cutover.md).
 
 ## Bring-up order (as planned)
 

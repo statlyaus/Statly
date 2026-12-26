@@ -4,6 +4,7 @@ import { commonErrors, errorResponse, successResponse } from '@/lib/apiResponse'
 import { logger } from '@/lib/logger';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { publishPickToRoom, splitDraftCommandError } from '@/server/draft/api/handlePickCommand';
+import { wakeDraftWorker } from '@/server/draft/draftWorkerSwitch';
 import { draftApplicationService } from '@/server/draft/services/DraftApplicationService';
 
 export const runtime = 'nodejs';
@@ -62,6 +63,8 @@ export async function POST(
     });
 
     await publishPickToRoom(draftId, 'auto-pick', result);
+    // The clock ran out and no worker made the pick, so there may be none for the next one either.
+    if (!result.isComplete) await wakeDraftWorker(draftId);
 
     return successResponse({
       pick: result.data.pick,

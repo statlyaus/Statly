@@ -1,24 +1,35 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { draftExpiryReconciler, draftStartReconciler, draftQueue, redis, workerInstances } =
-  vi.hoisted(() => ({
-    draftExpiryReconciler: {
-      reconcileAllLiveDrafts: vi.fn(),
-    },
-    draftStartReconciler: {
-      reconcileDueDrafts: vi.fn(),
-    },
-    draftQueue: {
-      clean: vi.fn(),
-      remove: vi.fn(),
-      add: vi.fn(),
-    },
-    redis: {
-      set: vi.fn(),
-      eval: vi.fn(),
-    },
-    workerInstances: [] as Array<Record<string, ReturnType<typeof vi.fn>>>,
-  }));
+const {
+  draftExpiryReconciler,
+  draftStartReconciler,
+  draftQueue,
+  draftWorkerSwitch,
+  redis,
+  workerInstances,
+} = vi.hoisted(() => ({
+  draftWorkerSwitch: {
+    findDraftsNeedingWorker: vi.fn(),
+    holdDraftWorkerLease: vi.fn(),
+    releaseDraftWorkerLease: vi.fn(),
+  },
+  draftExpiryReconciler: {
+    reconcileAllLiveDrafts: vi.fn(),
+  },
+  draftStartReconciler: {
+    reconcileDueDrafts: vi.fn(),
+  },
+  draftQueue: {
+    clean: vi.fn(),
+    remove: vi.fn(),
+    add: vi.fn(),
+  },
+  redis: {
+    set: vi.fn(),
+    eval: vi.fn(),
+  },
+  workerInstances: [] as Array<Record<string, ReturnType<typeof vi.fn>>>,
+}));
 
 vi.mock('bullmq', () => ({
   Worker: class {
@@ -64,6 +75,7 @@ vi.mock('@/server/queue/draftQueue', () => ({
   getDraftStartJobId: vi.fn(),
 }));
 
+vi.mock('@/server/draft/draftWorkerSwitch', () => draftWorkerSwitch);
 vi.mock('@/server/draft/repository/DraftRepository', () => ({
   draftRepository: {},
 }));
@@ -80,7 +92,10 @@ vi.mock('@/server/draft/services/DraftStartReconciler', () => ({
   draftStartReconciler,
 }));
 
-import { EnhancedDraftWorker } from '@/server/workers/enhancedDraftWorker';
+import {
+  DRAFT_WORKER_IDLE_EXIT_MS,
+  EnhancedDraftWorker,
+} from '@/server/workers/enhancedDraftWorker';
 
 describe('EnhancedDraftWorker reconciliation lifecycle', () => {
   beforeEach(() => {
@@ -95,6 +110,9 @@ describe('EnhancedDraftWorker reconciliation lifecycle', () => {
       skippedCount: 0,
     });
     draftStartReconciler.reconcileDueDrafts.mockResolvedValue({});
+    draftWorkerSwitch.findDraftsNeedingWorker.mockReset().mockResolvedValue([]);
+    draftWorkerSwitch.holdDraftWorkerLease.mockReset().mockResolvedValue(undefined);
+    draftWorkerSwitch.releaseDraftWorkerLease.mockReset().mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -167,5 +185,80 @@ describe('EnhancedDraftWorker reconciliation lifecycle', () => {
 
     expect(reportJobFailure).toHaveBeenCalledWith('draftQueue', job, error);
     await worker.shutdown();
+  });
+
+  describe('stopping when no draft needs it', () => {
+    const start = async () => {
+      const onIdle = vi.fn();
+      const worker = new EnhancedDraftWorker('worker-idle', onIdle);
+      await worker.start();
+      return { onIdle, worker };
+    };
+
+    it('says it is running at startup and on every tick, and lets go on shutdown', async () => {
+      const { worker } = await start();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(draftWorkerSwitch.holdDraftWorkerLease).toHaveBeenCalledTimes(3);
+
+      await worker.shutdown();
+      expect(draftWorkerSwitch.releaseDraftWorkerLease).toHaveBeenCalledOnce();
+    });
+
+    it('goes idle once, after ten minutes without a draft', async () => {
+      const { onIdle, worker } = await start();
+
+      await vi.advanceTimersByTimeAsync(DRAFT_WORKER_IDLE_EXIT_MS - 5_000);
+      expect(onIdle).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(onIdle).toHaveBeenCalledOnce();
+
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(onIdle).toHaveBeenCalledOnce();
+      await worker.shutdown();
+    });
+
+    it('starts the ten minutes again when a draft needs it in between', async () => {
+      const { onIdle, worker } = await start();
+      await vi.advanceTimersByTimeAsync(DRAFT_WORKER_IDLE_EXIT_MS - 5_000);
+      draftWorkerSwitch.findDraftsNeedingWorker.mockResolvedValueOnce(['draft-1']);
+
+      await vi.advanceTimersByTimeAsync(DRAFT_WORKER_IDLE_EXIT_MS);
+      expect(onIdle).not.toHaveBeenCalled();
+      await worker.shutdown();
+    });
+
+    it('stays when a draft goes live as it lets go', async () => {
+      const { onIdle, worker } = await start();
+      draftWorkerSwitch.releaseDraftWorkerLease.mockImplementationOnce(() => {
+        draftWorkerSwitch.findDraftsNeedingWorker.mockResolvedValue(['draft-1']);
+        return Promise.resolve();
+      });
+
+      await vi.advanceTimersByTimeAsync(DRAFT_WORKER_IDLE_EXIT_MS * 2);
+      expect(onIdle).not.toHaveBeenCalled();
+      expect(
+        draftWorkerSwitch.holdDraftWorkerLease.mock.invocationCallOrder.at(-1)
+      ).toBeGreaterThan(draftWorkerSwitch.releaseDraftWorkerLease.mock.invocationCallOrder[0]!);
+      await worker.shutdown();
+    });
+
+    it('stays while it cannot read which drafts need it', async () => {
+      draftWorkerSwitch.findDraftsNeedingWorker.mockRejectedValue(new Error('database down'));
+      const { onIdle, worker } = await start();
+
+      await vi.advanceTimersByTimeAsync(DRAFT_WORKER_IDLE_EXIT_MS * 2);
+      expect(onIdle).not.toHaveBeenCalled();
+      await worker.shutdown();
+    });
+
+    it('never goes idle when it was started without a handler', async () => {
+      const worker = new EnhancedDraftWorker('worker-by-hand');
+      await worker.start();
+
+      await vi.advanceTimersByTimeAsync(DRAFT_WORKER_IDLE_EXIT_MS * 2);
+      expect(draftWorkerSwitch.findDraftsNeedingWorker).not.toHaveBeenCalled();
+      expect(draftWorkerSwitch.releaseDraftWorkerLease).not.toHaveBeenCalled();
+      await worker.shutdown();
+    });
   });
 });
