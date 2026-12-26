@@ -119,6 +119,7 @@ describe('GET /api/leagues/[id]/waivers available players', () => {
       statsSeason: 2026,
       availableStatSeasons: [2026],
       stats: { goals },
+      ratioTotals: {},
     });
     vi.mocked(loadDraftPlayerStatsLookup).mockResolvedValueOnce({
       byId: new Map([
