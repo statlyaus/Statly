@@ -38,16 +38,6 @@ export function ChainSteps({
           </h3>
           <div className="mt-4 grid gap-x-10 gap-y-6 sm:grid-cols-2">
             <AssetList
-              title={`${club} gave`}
-              assets={trade.gave}
-              note={({ id }) => {
-                const link = chain.links.find(
-                  (each) => each.to === trade.id && each.gave.includes(id)
-                );
-                return link ? `came from the ${withClubs(link.from)} trade` : undefined;
-              }}
-            />
-            <AssetList
               title={`${club} got`}
               assets={trade.got}
               note={({ id }) => {
@@ -57,13 +47,25 @@ export function ChainSteps({
                 return link ? `traded on to ${withClubs(link.to)}` : undefined;
               }}
             />
+            <AssetList
+              title={`${club} gave`}
+              assets={trade.gave}
+              note={({ id }) => {
+                const link = chain.links.find(
+                  (each) => each.to === trade.id && each.gave.includes(id)
+                );
+                return link ? `came from the ${withClubs(link.from)} trade` : undefined;
+              }}
+            />
           </div>
         </Step>
       ))}
       <Step shown={step === steps.length}>
-        <h3 className="heading-card">Once the picks passed on cancel out</h3>
+        <h3 className="heading-card">The whole chain</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Picks {club} got and then passed on are left out.
+        </p>
         <div className="mt-4 grid gap-x-10 gap-y-6 sm:grid-cols-2">
-          <AssetList title={`${club} gave up`} assets={kept(chain.gave)} most={ENDS_SHOWN} />
           <AssetList
             title={`${club} ended up with`}
             assets={kept(chain.got)}
@@ -74,6 +76,7 @@ export function ChainSteps({
                 : undefined
             }
           />
+          <AssetList title={`${club} gave up`} assets={kept(chain.gave)} most={ENDS_SHOWN} />
         </div>
         {chain.redated === 0 ? null : (
           <p className="mt-4 text-sm text-muted-foreground">

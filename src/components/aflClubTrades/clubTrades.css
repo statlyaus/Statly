@@ -46,13 +46,13 @@
     height: 420px;
   }
   .ct-jumpers [data-spot='front'] {
-    left: 8%;
-    width: 300px;
+    left: calc(50% - 290px);
+    width: 310px;
   }
   .ct-jumpers [data-spot='back'],
   .ct-jumpers [data-spot='off'] {
-    left: calc(100% - 330px);
-    width: 280px;
+    left: calc(50% - 40px);
+    width: 290px;
   }
 }
 

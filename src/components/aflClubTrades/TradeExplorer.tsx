@@ -17,7 +17,7 @@ import {
 } from './clubTradesModel';
 import { AssetList } from './MovedAssets';
 import { SectionHead } from './SectionHead';
-import { TradeBars } from './TradeBars';
+import { BarKey, TradeBars } from './TradeBars';
 
 /** Every trade of the club on one chart, and the one picked beside it. */
 export function TradeExplorer({
@@ -48,16 +48,7 @@ export function TradeExplorer({
     setYear(next);
     if (next !== null) pick(ordered.find((trade) => trade.year === next));
   };
-  const quiet = quietYears(years);
-  const notes = [
-    trades.some(({ early, projected }) => early && !projected)
-      ? 'Pale bars are too early to call.'
-      : null,
-    trades.some(({ projected }) => projected)
-      ? 'Dashed bars are projected, because no season has been played since those trades.'
-      : null,
-    quiet.length > 0 ? `There were no trades in ${nameList(quiet.map(String))}.` : null,
-  ].filter((note) => note !== null);
+  const quiet = year === null ? quietYears(years) : [];
   return (
     <section aria-labelledby="every-trade">
       <SectionHead
@@ -68,8 +59,7 @@ export function TradeExplorer({
             : `All ${trades.length} trades since ${years[0]}`
         }
       >
-        {club} are ahead in the blue trades and behind in the black ones. Pick any bar to see who
-        moved.
+        Each bar is one trade and the net PAV it brought {club}. Pick any bar to see who moved.
       </SectionHead>
       <div
         role="group"
@@ -90,7 +80,8 @@ export function TradeExplorer({
       </div>
       <div className="mt-6 grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="min-w-0">
-          <p className="flex items-baseline justify-between gap-4 border-b-4 border-foreground pb-2 font-display">
+          <BarKey trades={shown} />
+          <p className="mt-4 flex items-baseline justify-between gap-4 border-b-4 border-foreground pb-2 font-display lg:hidden">
             <span className="min-w-0 text-lg leading-tight font-bold">{read.label}</span>
             <span className="text-2xl font-black tracking-tight tabular-nums">{netText(read)}</span>
           </p>
@@ -99,13 +90,16 @@ export function TradeExplorer({
             all={trades}
             year={year}
             picked={current}
+            hovered={hovered}
             onPick={pick}
             onHover={setHovered}
           />
-          {notes.length > 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">{notes.join(' ')}</p>
+          {quiet.length > 0 ? (
+            <p className="mt-3 text-sm text-muted-foreground">
+              There were no trades in {nameList(quiet.map(String))}.
+            </p>
           ) : null}
-          <div className="mt-3 flex items-center gap-3">
+          <div className="mt-4 flex items-center gap-3">
             <button
               type="button"
               onClick={() => pick(shown[at - 1])}
@@ -149,7 +143,7 @@ function TradeDetail({
       className="flex flex-col border border-border bg-card p-5 lg:min-h-[35rem]"
     >
       <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h3 className="heading-card">
             {trade.year} with {nameList(names)}
           </h3>
@@ -167,7 +161,7 @@ function TradeDetail({
               key={name}
               clubName={name}
               sizes="96px"
-              className={`${names.length > 1 ? 'w-14' : 'w-24'} ${at > 0 ? '-ml-4' : ''}`}
+              className={`${names.length > 1 ? 'w-14' : 'w-16 sm:w-24'} ${at > 0 ? '-ml-4' : ''}`}
             />
           ))}
         </div>

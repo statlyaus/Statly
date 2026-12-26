@@ -14,15 +14,54 @@ const KEYS: Readonly<Record<string, number>> = {
   End: Infinity,
 };
 
-const fill = (trade: ClubTrade, picked: boolean) => {
-  if (trade.projected)
-    return `border-2 border-dashed ${picked ? 'border-foreground bg-warning' : 'border-primary bg-card'}`;
-  if (picked) return 'border-2 border-foreground bg-warning';
-  if (trade.early) return 'border border-primary bg-[var(--brand-tint)]';
+/** How a bar is drawn for each kind of trade. Windows contrast themes drop fills, so those are named. */
+const FILL = {
+  ahead: 'bg-primary forced-colors:bg-[CanvasText]',
+  behind: 'bg-foreground forced-colors:bg-[CanvasText]',
+  level: 'bg-muted-foreground forced-colors:bg-[CanvasText]',
+  early: 'border border-primary bg-[var(--brand-tint)]',
+  projected: 'border-2 border-dashed border-primary bg-card',
+} as const;
+
+const KEY = {
+  ahead: 'Ahead',
+  behind: 'Behind',
+  level: 'Level',
+  early: 'Too early to call',
+  projected: 'Projected, no season played yet',
+} as const;
+
+const kindOf = (trade: ClubTrade): keyof typeof FILL => {
+  if (trade.projected) return 'projected';
+  if (trade.early) return 'early';
   const net = shownPav(trade.net);
-  const side = net > 0 ? 'bg-primary' : net < 0 ? 'bg-foreground' : 'bg-muted-foreground';
-  return `${side} group-hover:opacity-70`;
+  return net > 0 ? 'ahead' : net < 0 ? 'behind' : 'level';
 };
+
+const fill = (trade: ClubTrade, picked: boolean) =>
+  picked
+    ? `border-2 border-foreground bg-warning forced-colors:bg-[Highlight] ${trade.projected ? 'border-dashed' : ''}`
+    : `${FILL[kindOf(trade)]} group-hover:opacity-70`;
+
+/** What the bars drawn stand for, naming only the kinds that are there. */
+export function BarKey({ trades }: { trades: readonly ClubTrade[] }) {
+  const kinds = new Set(trades.map(kindOf));
+  return (
+    <ul
+      aria-label="What the bars mean"
+      className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground lg:border-b-4 lg:border-foreground lg:pb-3"
+    >
+      {(['ahead', 'behind', 'level', 'early', 'projected'] as const)
+        .filter((kind) => kinds.has(kind))
+        .map((kind) => (
+          <li key={kind} className="flex items-center gap-2">
+            <span aria-hidden="true" className={`h-4 w-3 flex-none ${FILL[kind]}`} />
+            {KEY[kind]}
+          </li>
+        ))}
+    </ul>
+  );
+}
 
 /**
  * The one chart: a bar for every trade by year, up for a gain and down for a loss. The bars are one
@@ -33,6 +72,7 @@ export function TradeBars({
   all,
   year,
   picked,
+  hovered,
   onPick,
   onHover,
 }: {
@@ -42,6 +82,8 @@ export function TradeBars({
   all: readonly ClubTrade[];
   year: number | null;
   picked: ClubTrade;
+  /** The bar under the pointer, which is named in place of the highest and lowest. */
+  hovered: ClubTrade | null;
   onPick: (trade: ClubTrade) => void;
   onHover: (trade: ClubTrade | null) => void;
 }) {
@@ -54,6 +96,9 @@ export function TradeBars({
   const nets = trades.map(({ net }) => net);
   const highest = trades[nets.indexOf(Math.max(...nets))];
   const lowest = trades[nets.indexOf(Math.min(...nets))];
+
+  /** Every bar of a picked year carries its name while there is room for them. */
+  const named = year !== null && trades.length <= 9;
 
   // A year with few of many trades is too narrow for its four digits.
   const roomy = (each: number) =>
@@ -154,10 +199,16 @@ export function TradeBars({
                       className={`absolute inset-x-px motion-safe:transition-[height,top] motion-safe:duration-300 lg:inset-x-[2px] ${fill(trade, on)}`}
                       style={{ top: `${up ? zero - height : zero}%`, height: `${height}%` }}
                     />
-                    {year === null && (trade === highest || trade === lowest) ? (
+                    {(
+                      hovered
+                        ? trade === hovered && !named
+                        : year === null && (trade === highest || trade === lowest)
+                    ) ? (
                       <span
                         aria-hidden="true"
-                        className={`absolute z-10 hidden text-xs font-semibold whitespace-nowrap lg:block ${
+                        className={`pointer-events-none absolute z-20 hidden text-xs font-semibold whitespace-nowrap lg:block ${
+                          hovered ? 'rounded-cut bg-foreground px-2 py-1 text-background' : ''
+                        } ${
                           position < 0.12
                             ? 'left-0'
                             : position > 0.85
@@ -176,9 +227,7 @@ export function TradeBars({
                         className="absolute inset-x-0 text-center font-display text-xs leading-tight font-bold sm:text-sm"
                         style={beyond}
                       >
-                        {trades.length <= 9 ? (
-                          <span className="hidden px-1 sm:block">{trade.label}</span>
-                        ) : null}
+                        {named ? <span className="hidden px-1 sm:block">{trade.label}</span> : null}
                         <span
                           className={`tabular-nums ${trades.length > 7 ? 'max-sm:hidden' : ''}`}
                         >

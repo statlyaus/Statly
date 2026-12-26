@@ -4644,9 +4644,11 @@ read as its trade's own page reads it. No club has hand-written copy. The page h
   club itself had; the sentence under it says where its other picks went.
 - Its total, trade ladder place and record. "No result yet" counts trades too early to call and
   projected ones, so the record matches the ladder's.
-- One chart of every trade by year, with the picked trade beside it.
-- Its result against each other club. In a trade of three or more clubs, each club's row is named and
-  valued by what passed between the two.
+- One chart of every trade by year, with the picked trade beside it. Its key names only the kinds of bar
+  drawn. On a wide screen the bar under the pointer is named on the chart; on a narrow one, where the
+  picked trade sits below, a line over the chart names it.
+- Its result against each other club, with a link to that club's own page. In a trade of three or more
+  clubs, each club's row is named and valued by what passed between the two.
 - Its six largest pick chains, played trade by trade. A pick can be valued at one date in the trade that
   got it and another in the trade that passed it on, so the last step says how much of the chain's net
   comes from that (`redated`).

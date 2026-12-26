@@ -96,15 +96,65 @@ describe('a club’s trades page', () => {
         stories={stories}
       />
     );
+    const pickCarlton = () =>
+      fireEvent.click(region(/Who they trade with/u).getByRole('button', { name: /Carlton/u }));
     const { container, rerender } = render(page('public'));
     const links = () => [...container.querySelectorAll('a')].map((a) => a.getAttribute('href')!);
     expect(links()).toContain('/afl#trade-ladder');
+    // From a club it traded with, a reader can go on to that club's own page.
+    pickCarlton();
+    expect(screen.getByRole('link', { name: 'All Carlton trades' })).toHaveAttribute(
+      'href',
+      '/afl/trades/clubs/carlton'
+    );
     expect(screen.getByRole('button', { name: /share/iu })).toBeInTheDocument();
     rerender(page(undefined));
     expect(screen.getByText(/1st of the 2 clubs/u)).toBeInTheDocument();
+    pickCarlton();
+    expect(screen.getByRole('link', { name: 'All Carlton trades' })).toHaveAttribute(
+      'href',
+      `/dev/afl-trade-stories/clubs/${encodeURIComponent(clubTradeWorldId('Carlton'))}`
+    );
     expect(screen.queryByRole('button', { name: /share/iu })).toBeNull();
     // The method is public, and says how private values are worked out too.
     expect(links().filter((href) => href.startsWith('/afl'))).toEqual(['/afl/trades/method']);
+  });
+
+  it('names the bar under the mouse in place of the highest and lowest', () => {
+    render(<ClubTradesPage model={model('Essendon')} stories={[]} />);
+    const chart = region(/trades since 2019/u).getByRole('toolbar');
+    const bars = within(chart).getAllByRole('button');
+    bars.forEach((bar, at) => {
+      bar.getBoundingClientRect = () => new DOMRect(at * 10, 0, 10, 100);
+    });
+    const named = () => bars.flatMap((bar, at) => (bar.textContent ? [at] : []));
+    const ends = named();
+    const other = bars.findIndex((_, at) => !ends.includes(at));
+    const mouse = (type: string) =>
+      Object.assign(new MouseEvent(type, { bubbles: true, clientX: other * 10 + 5 }), {
+        pointerType: 'mouse',
+      });
+    fireEvent(chart, mouse('pointermove'));
+    expect(named()).toEqual([other]);
+    fireEvent.pointerLeave(chart);
+    expect(named()).toEqual(ends);
+  });
+
+  it('keys only the kinds of bar it draws', async () => {
+    const user = userEvent.setup();
+    const essendon = model('Essendon');
+    render(<ClubTradesPage model={essendon} stories={[]} />);
+    const chart = region(/trades since 2019/u);
+    const key = () =>
+      within(chart.getByRole('list', { name: 'What the bars mean' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent);
+    expect(key()).toContain('Projected, no season played yet');
+    const played = essendon.page.trades.find(
+      ({ year }) => !essendon.page.trades.some((trade) => trade.year === year && trade.projected)
+    )!;
+    await user.click(chart.getByRole('button', { name: String(played.year) }));
+    expect(key()).not.toContain('Projected, no season played yet');
   });
 
   it('filters the chart to one year', async () => {

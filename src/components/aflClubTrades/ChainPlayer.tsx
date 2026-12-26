@@ -123,7 +123,9 @@ export function ChainPlayer({
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-4 lg:flex-col lg:items-start lg:justify-start">
           <div>
             <p className="text-sm text-muted-foreground" aria-live="polite">
-              {done ? `Where it ended, after ${last} trades` : `After trade ${step + 1} of ${last}`}
+              {done
+                ? `Where it ended, after ${last} trades`
+                : `Running total after trade ${step + 1} of ${last}`}
               <span className="sr-only">, {formatSigned(total)} PAV</span>
             </p>
             <p

@@ -5,6 +5,7 @@ import { AFL_GENERAL_MANAGER_TENURES } from '@/components/aflGeneralManagers/gen
 import { TradePageNotice } from '@/components/aflTradeStory/TradePageNotice';
 import '@/components/aflTradeStory/tradeStory.css';
 import {
+  clubChainsHref,
   nameList,
   tradeStoriesHref,
   tradeStoryHref,
@@ -53,10 +54,15 @@ export function ClubTradesPage({
     href: tradeStoryHref(trade.id, audience),
   }));
   const { best, worst } = clubPosters(club, trades);
+  const totals = clubTotals(trades);
   const ladder = tradeLadder(stories);
   const place = ladder.findIndex((row) => row.clubId === clubId) + 1;
   const met = new Set([club, ...trades.flatMap(({ clubs }) => clubs.map(({ name }) => name))]);
-  const strangers = tradesListClubs(stories).flatMap(({ name }) => (met.has(name) ? [] : [name]));
+  const clubs = tradesListClubs(stories);
+  const strangers = clubs.flatMap(({ name }) => (met.has(name) ? [] : [name]));
+  const hrefs = Object.fromEntries(
+    clubs.map((each) => [each.name, clubChainsHref(each.clubId, each.name, audience)])
+  );
   const tenures = tradeYears(trades).map((year) => ({
     year,
     holders: generalManagersAt(AFL_GENERAL_MANAGER_TENURES, club, year),
@@ -82,7 +88,7 @@ export function ClubTradesPage({
           <TradePageNotice source={model.source} />
         </div>
       )}
-      <header className="ground-cobalt relative overflow-hidden [--muted:color-mix(in_srgb,var(--foreground)_15%,var(--brand-cobalt))]">
+      <header className="ground-cobalt relative overflow-hidden [--input:color-mix(in_srgb,var(--foreground)_65%,var(--brand-cobalt))] [--muted:color-mix(in_srgb,var(--foreground)_15%,var(--brand-cobalt))]">
         <div className={`${WRAP} relative pt-5`}>
           <div className="flex items-center justify-between gap-4">
             <nav aria-label="Breadcrumb" className="text-sm">
@@ -102,18 +108,18 @@ export function ClubTradesPage({
       </header>
       <ClubTradesTotals
         className={WRAP}
-        totals={clubTotals(trades)}
+        totals={totals}
         place={place > 0 ? { position: place, clubs: ladder.length } : null}
         ladderHref={audience === 'public' ? '/afl#trade-ladder' : null}
       />
       <div className={`${WRAP} grid grid-cols-[minmax(0,1fr)] gap-16 py-14 lg:gap-24 lg:py-20`}>
         <TradeExplorer club={club} trades={trades} heads={heads} />
-        <ClubRivals club={club} trades={trades} strangers={strangers} />
+        <ClubRivals club={club} trades={trades} strangers={strangers} hrefs={hrefs} />
       </div>
       {model.page.chains.length > 0 ? (
         <section
           aria-labelledby="chains"
-          className="ground-ink overflow-hidden py-14 [--muted:var(--brand-bar-hover)] lg:py-20"
+          className="ground-ink overflow-hidden py-14 [--muted:var(--brand-bar-hover)] lg:pt-20 lg:pb-10"
         >
           <div className={WRAP}>
             <ChainPlayer
@@ -128,10 +134,9 @@ export function ClubTradesPage({
       <div className={`${WRAP} pt-14 pb-16 lg:pt-20`}>
         <ClubTradesList trades={trades} />
         <div className="mt-8 grid max-w-[80ch] gap-3 text-sm text-muted-foreground">
-          {trades.some(({ provisional }) => provisional) ? (
-            <p>
-              * A pick in the trade has no value yet, so it is left out and the number will move.
-            </p>
+          {/* The total above explains its own asterisk. */}
+          {!totals.provisional && trades.some(({ provisional }) => provisional) ? (
+            <p>* A pick has no value yet, so it is left out and the number will move.</p>
           ) : null}
           {unconfirmed.length > 0 ? (
             <p>The start and finish dates for {nameList(unconfirmed)} are not confirmed yet.</p>

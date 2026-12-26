@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type CSSProperties } from 'react';
 
-import { nameList } from '@/components/aflTradeStory/tradePageModel';
+import { clubStyle, nameList } from '@/components/aflTradeStory/tradePageModel';
 import { focusInset } from '@/components/ui/controlStyles';
 import { preferredScrollBehavior } from '@/lib/motionPreference';
 
@@ -40,7 +40,7 @@ export function ChainTrack({
   }));
   const furthest = Math.max(...links.map(({ from, to }) => to - from));
   return (
-    <div ref={track} className="mt-8 overflow-x-auto pt-1">
+    <div ref={track} className="mt-8 overflow-x-auto pt-1 max-sm:-mx-4 max-sm:px-4">
       <div
         className="relative min-w-[calc(var(--steps)*3rem)] sm:min-w-[calc(var(--steps)*6rem)]"
         style={{ '--steps': count } as CSSProperties}
@@ -91,7 +91,7 @@ export function ChainTrack({
                   />
                   <span
                     aria-hidden="true"
-                    className={`mt-2 flex justify-center motion-safe:transition-[opacity,scale] motion-safe:duration-300 ${on ? 'scale-110' : ''} ${at <= step ? '' : 'opacity-60'}`}
+                    className={`mt-2 flex justify-center motion-safe:transition-[scale] motion-safe:duration-300 ${on ? 'scale-110' : ''}`}
                   >
                     {names.slice(0, 2).map((name, jumper) => (
                       <ClubJumper
@@ -104,9 +104,19 @@ export function ChainTrack({
                   </span>
                   <span
                     aria-hidden="true"
-                    className={`mt-2.5 font-display text-xs font-bold tabular-nums sm:text-sm ${on ? 'underline decoration-2 underline-offset-4' : ''}`}
+                    className="mt-2.5 px-1 text-center font-display text-xs leading-tight sm:text-sm"
                   >
-                    {trade.year}
+                    <span
+                      className={`mb-1 block tabular-nums ${on ? 'font-bold underline decoration-2 underline-offset-4' : 'text-muted-foreground'}`}
+                    >
+                      {trade.year}
+                    </span>
+                    {names.map((name) => (
+                      <span key={name} className="block font-bold">
+                        <span className="sm:hidden">{clubStyle(name).abbreviation}</span>
+                        <span className="max-sm:hidden">{name}</span>
+                      </span>
+                    ))}
                   </span>
                 </button>
               </li>

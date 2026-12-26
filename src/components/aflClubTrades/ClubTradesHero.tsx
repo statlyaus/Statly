@@ -101,7 +101,7 @@ function Poster({ club, poster, shown }: { club: string; poster: ClubPoster; sho
       }`}
     >
       <h2
-        className="ct-lines font-display leading-[0.88] font-black tracking-[-0.055em]"
+        className="ct-lines font-display leading-[0.9] font-black tracking-[-0.04em]"
         style={{ '--len': longest } as CSSProperties}
       >
         {poster.lines.map((line) => (
@@ -110,7 +110,7 @@ function Poster({ club, poster, shown }: { club: string; poster: ClubPoster; sho
           </span>
         ))}
       </h2>
-      <p className="mt-6 flex flex-wrap items-baseline gap-x-3">
+      <p className="mt-8 flex flex-wrap items-baseline gap-x-3">
         <b className="font-display text-4xl font-black tracking-[-0.04em] tabular-nums">
           {formatSigned(poster.trade.net)}
         </b>

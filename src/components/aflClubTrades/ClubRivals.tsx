@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState, type CSSProperties } from 'react';
 
 import { nameList } from '@/components/aflTradeStory/tradePageModel';
-import { focusInset } from '@/components/ui/controlStyles';
+import { focusInset, focusOutline } from '@/components/ui/controlStyles';
 import { RowChevron } from '@/components/ui/RowChevron';
 
 import { ClubJumper } from './ClubJumper';
@@ -25,11 +25,14 @@ export function ClubRivals({
   club,
   trades,
   strangers,
+  hrefs,
 }: {
   club: string;
   trades: readonly ClubTrade[];
   /** The clubs it has made no trade with. */
   strangers: readonly string[];
+  /** Each club's own page, by its name. */
+  hrefs: Readonly<Record<string, string>>;
 }) {
   const rivals = clubRivals(trades);
   const [picked, setPicked] = useState(() => openingRival(rivals)?.name);
@@ -101,6 +104,15 @@ export function ClubRivals({
           <p className="mt-1 text-sm text-muted-foreground">
             from {rival.trades.length} {rival.trades.length === 1 ? 'trade' : 'trades'}
           </p>
+          {hrefs[rival.name] ? (
+            <Link
+              href={hrefs[rival.name]!}
+              prefetch={false}
+              className={`mt-1 inline-flex min-h-11 items-center font-semibold underline underline-offset-4 ${focusOutline}`}
+            >
+              All {rival.name} trades
+            </Link>
+          ) : null}
         </div>
         <ul>
           {rival.trades.map((trade) => (

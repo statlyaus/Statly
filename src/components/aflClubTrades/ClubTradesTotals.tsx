@@ -55,7 +55,7 @@ export function ClubTradesTotals({
         )}
         {record.map(([name, count]) => (
           <div key={name} className="flex h-full flex-col-reverse">
-            <dt className="mt-2 text-sm leading-tight text-muted-foreground max-lg:min-h-[2.5em] lg:whitespace-nowrap">
+            <dt className="mt-2 text-sm leading-tight text-muted-foreground max-lg:min-h-[2.5em] lg:leading-6 lg:whitespace-nowrap">
               {name}
             </dt>
             <dd className="font-display text-4xl leading-none font-black tracking-tight tabular-nums">
@@ -72,6 +72,11 @@ export function ClubTradesTotals({
             How trades are valued
           </Link>
         </span>
+        {totals.provisional ? (
+          <span className="mt-1 block">
+            * A pick has no value yet, so it is left out and the number will move.
+          </span>
+        ) : null}
       </p>
     </div>
   );

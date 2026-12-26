@@ -15,7 +15,7 @@ export function SectionHead({
       <h2 id={id} className="heading-section">
         {title}
       </h2>
-      <p className="mt-2 max-w-[62ch] text-pretty text-muted-foreground">{children}</p>
+      <p className="mt-2 max-w-[72ch] text-pretty text-muted-foreground">{children}</p>
     </>
   );
 }
