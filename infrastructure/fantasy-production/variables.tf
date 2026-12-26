@@ -58,13 +58,13 @@ variable "billing_account_id" {
 }
 
 variable "monthly_budget_usd" {
-  description = "Monthly GCP billing alert ceiling in USD (matches the Google AI Ultra 5x $40/mo credit by default)."
+  description = "Monthly GCP billing alert ceiling. Billed in AUD despite the variable's name; the default is the live value."
   type        = number
-  default     = 40
+  default     = 60
 
   validation {
     condition     = var.monthly_budget_usd >= 10 && var.monthly_budget_usd <= 200
-    error_message = "monthly_budget_usd must be between 10 and 200 USD."
+    error_message = "monthly_budget_usd must be between 10 and 200 (AUD)."
   }
 }
 
@@ -82,7 +82,7 @@ variable "app_origin" {
 variable "socket_origin" {
   description = "Canonical HTTPS/WSS origin for the Socket.IO realtime service."
   type        = string
-  default     = "https://socket.statly.com.au"
+  default     = "https://statly-fantasy-socket-rc25df2tfa-ts.a.run.app"
 
   validation {
     condition     = can(regex("^https://[a-z0-9.-]+$", var.socket_origin))
@@ -228,15 +228,15 @@ variable "enable_etl_schedule" {
 }
 
 variable "afl_trade_story_public_enabled" {
-  description = "Enable public AFL Trade Story pages on statly.com.au once the approved bundle is uploaded to GCS."
+  description = "Enable public AFL Trade Story pages on statly.com.au once the approved bundle is uploaded to GCS. The default is the live value, so an apply without it cannot take the pages down."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "afl_trade_story_public_bundle_id" {
-  description = "Owner-approved immutable trade-story-bundle:<sha256> identifier served on statly.com.au."
+  description = "Owner-approved immutable trade-story-bundle:<sha256> identifier served on statly.com.au. Change the default when a new bundle is approved."
   type        = string
-  default     = ""
+  default     = "trade-story-bundle:0d1a0967ce3df5a7bdd07633a6c5fa02e77203d682cce45559a1bed0a3bb9c34"
 
   validation {
     condition = (

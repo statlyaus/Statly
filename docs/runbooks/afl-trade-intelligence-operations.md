@@ -82,7 +82,8 @@ redirect to `fantasy.statly.com.au`, tipping pages to `tipping.statly.com.au`, a
 
 1. **Approve the bundle.** Set `AFL_TRADE_STORY_PUBLIC_BUNDLE_ID` on `statly-fantasy-web` to the bundle's
    exact id (`trade-story-bundle:<sha256>`, the `bundleId` at the top of the exported file). The value is
-   declared in `infrastructure/fantasy-production/`, so change it there and apply it.
+   a default in `infrastructure/fantasy-production/variables.tf`, so change it there and apply it with the
+   variables the [README](../../infrastructure/fantasy-production/README.md#status) lists.
 2. **Upload the bundle.** From the machine that holds the exported file, with `CRON_SECRET` in the
    shell and never on the command line or in a file:
 
@@ -103,7 +104,8 @@ redirect to `fantasy.statly.com.au`, tipping pages to `tipping.statly.com.au`, a
 3. **Switch on.** Set `AFL_TRADE_STORY_PUBLIC_ENABLED=true` the same way. Open `/afl/trades`, one trade
    and one club page, and `/afl/trades/method`.
 4. **Switch off** at any time by setting `AFL_TRADE_STORY_PUBLIC_ENABLED` to `false`: every page then says
-   the trades are not available.
+   the trades are not available. Change the default in `variables.tf` as well, or the next apply turns the
+   pages back on.
 
 **A new bundle** (after a grading run): upload is refused until step 1 names the new id, so the order
 is approve, then upload, then deploy. Between the first two the pages show an error, so have the file ready.

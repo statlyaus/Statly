@@ -68,12 +68,13 @@ provider change later is a configuration change, not a code change.
 ## 1. Provision the database and infrastructure
 
 - [x] Claim Google AI Ultra 5x credits and relink billing on `statly-4cbed` with the free GCP
-      Billing Budget Alert (`billing_account_id` in OpenTofu, alerts at 25% / 62.5% / 95% of $40).
-      Billing linked and budget applied 2026-12-14 (#1874), in AUD; the credit claim is unrecorded.
+      Billing Budget Alert (`billing_account_id` in OpenTofu, alerts at 25% / 62.5% / 95%).
+      Billing linked and budget applied 2026-12-14 (#1874), now A$60; the credit claim is unrecorded.
 - [x] Review and apply `infrastructure/fantasy-production/` (`tofu plan` then `tofu apply` with
       `enable_schedules = false`). Applied 2026-12-14 (#1874); schedules are now enabled, so
       pass `-var enable_schedules=true` on every apply or it pauses every live cron. The stats ETL has
-      its own switch, `enable_etl_schedule`, turned off on 2026-12-24.
+      its own switch, `enable_etl_schedule`, turned off on 2026-12-24. The
+      [README](../../infrastructure/fantasy-production/README.md#status) lists what else every apply needs.
 - [ ] Confirm Cloud SQL PostgreSQL 16 has automated backups, 7-day PITR, `ENCRYPTED_ONLY` TLS, and
       dedicated `statly_app` / `statly_migrate` users (no application process uses `postgres`).
 - [ ] Connection budget verified against `database_max_connections = 50`: web (max 2 × 5 = 10),
@@ -373,7 +374,8 @@ Turn it on at least 10 minutes before the start time, because it opens the draft
 If it comes on more than 15 minutes after the start time, the commissioner has to start the draft. Turn
 it off when the draft has finished. A deploy leaves the count alone, but `tofu apply` sets it back to
 `worker_instance_count`, which defaults to 0. While drafts are running, pass `-var worker_instance_count=1`
-on every apply.
+on every apply, with the variables the [README](../../infrastructure/fantasy-production/README.md#status)
+lists.
 
 ```sh
 gcloud beta run worker-pools update statly-fantasy-draft-worker \
