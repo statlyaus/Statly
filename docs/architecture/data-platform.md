@@ -266,6 +266,18 @@ may be in play; the answer is shared from the CDN for 20 seconds, and no browser
 not confirmed for 3 minutes is labelled "Score delayed". Squiggle is a hobby service with no warranty,
 so nothing scored or locked may depend on it.
 
+`src/server/aflFixture/loadMatch.ts` serves the pages under it: a match (`/fixture/2027-r1-syd-gee`, the
+`matchUid` in lower case), a club's season (`/fixture/clubs/geelong`) and the ladder (`/fixture/ladder`).
+A match page shows both clubs as they stood before that match, so its own result never appears in its
+form or ladder figures. The ladder is worked out from `AflMatchResult`, and is last season's until the
+new season has a result. `calendar.ics` under a club or a match is a calendar file; a club's leaves out
+matches without a time, and a failed read answers 503 so that a subscribed calendar keeps what it has.
+
+The visitor's club and "Hide scores" are kept in the browser's local storage only
+(`src/components/aflFixture/fixturePreferences.ts`). Scores stay invisible until that choice is read, so
+a visitor who hides them never sees one flash up. Times are in the visitor's own zone, which the page
+names.
+
 A round of five or more matches listed on one day is shown without days or times: that is how a source
 lists a round the AFL has not timed yet.
 
