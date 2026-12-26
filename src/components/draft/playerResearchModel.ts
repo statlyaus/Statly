@@ -19,6 +19,49 @@ export interface ProjectedResearchPlayer extends DraftPlayer {
   previousClubForTransfer?: string | null;
 }
 
+/**
+ * Resolves the prior club to check for a club-change badge/filter on either projected or
+ * unprojected `DraftPlayer` rows, without leaking a stale outer `seasonClub` onto 0-GP seasons.
+ */
+export function resolveTransferSourceClub(
+  player: DraftPlayer & { previousClubForTransfer?: string | null }
+): string | null | undefined {
+  if (player.previousClubForTransfer !== undefined) {
+    return player.previousClubForTransfer;
+  }
+  if (player.recentSeasons && player.recentSeasons.length > 0) {
+    return resolvePreviousClubForTransfer(
+      player,
+      player.statsSeason ?? player.recentSeasons[0]?.season
+    );
+  }
+  return player.seasonClub;
+}
+
+/**
+ * True only when `nextSeason` and (if `availableSeasons` includes `nextSeason - 1`) its prior
+ * YoY baseline season are both present in `recentSeasons`, preventing truncated 3-season windows
+ * after an older `?statSeason` fetch from dropping YoY and club-transfer context.
+ */
+export function isSeasonCachedLocally(
+  players: readonly DraftPlayer[],
+  nextSeason: number,
+  availableSeasons?: readonly number[]
+): boolean {
+  const hasTarget = players.some((player) =>
+    player.recentSeasons?.some((entry) => entry.season === nextSeason)
+  );
+  if (!hasTarget) return false;
+
+  const priorSeason = nextSeason - 1;
+  if (availableSeasons && availableSeasons.includes(priorSeason)) {
+    return players.some((player) =>
+      player.recentSeasons?.some((entry) => entry.season === priorSeason)
+    );
+  }
+  return true;
+}
+
 function roundTwoDecimals(value: number): number {
   const rounded = Math.round(value * 100) / 100;
   return Object.is(rounded, -0) ? 0 : rounded;
@@ -86,10 +129,11 @@ export function projectPlayersForResearch(
     const requestedSeason = options.statSeason ?? player.statsSeason ?? null;
     const cachedSeason = findSeasonEntry(player.recentSeasons, requestedSeason);
 
+    const { seasonClub: _outerSeasonClub, ...playerWithoutOuterSeasonClub } = player;
     const baseForSeason: DraftPlayer =
       cachedSeason && requestedSeason !== null
         ? {
-            ...player,
+            ...playerWithoutOuterSeasonClub,
             statsSeason: cachedSeason.season,
             ...(cachedSeason.club ? { seasonClub: cachedSeason.club } : {}),
             gamesPlayed: cachedSeason.gamesPlayed,
@@ -194,7 +238,7 @@ export function filterResearchPlayers<T extends ProjectedResearchPlayer>(
           position: player.position,
           previousPosition: player.previousPosition,
           club: player.club,
-          previousClub: player.previousClubForTransfer ?? player.seasonClub,
+          previousClub: resolveTransferSourceClub(player),
         },
         movementFilter
       )

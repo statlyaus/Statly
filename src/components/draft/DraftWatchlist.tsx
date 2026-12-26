@@ -8,6 +8,7 @@ import { SearchClearButton } from '@/components/ui/SearchClearButton';
 import type { DraftPlayer } from '@/types/draft';
 import { cn } from '@/lib/utils';
 
+import { MAX_COMPARISON_PLAYERS } from './playerComparisonModel';
 import { useDraftWatchlist } from './useDraftWatchlist';
 import type { WatchlistItem } from './watchlistModel';
 import { WatchlistPlayerRow } from './WatchlistPlayerRow';
@@ -25,6 +26,9 @@ interface WatchlistProps {
   onRemoveFromWatchlist: (playerId: string) => void | Promise<void>;
   isLoading?: boolean;
   isQueueMutationPending?: boolean;
+  onInspectPlayer?: (playerId: string) => void;
+  comparedPlayerIds?: readonly string[];
+  onToggleCompare?: (playerId: string) => void;
 }
 
 export default function DraftWatchlist({
@@ -40,8 +44,12 @@ export default function DraftWatchlist({
   onRemoveFromWatchlist,
   isLoading = false,
   isQueueMutationPending = false,
+  onInspectPlayer,
+  comparedPlayerIds = [],
+  onToggleCompare,
 }: WatchlistProps) {
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const isCompareFull = comparedPlayerIds.length >= MAX_COMPARISON_PLAYERS;
   const {
     showAvailableOnly,
     setShowAvailableOnly,
@@ -163,6 +171,12 @@ export default function DraftWatchlist({
                 onAddToQueue={onAddToQueue}
                 onDraftPlayer={onDraftPlayer}
                 onRemoveFromWatchlist={onRemoveFromWatchlist}
+                onInspectPlayer={onInspectPlayer}
+                isCompared={
+                  row.draftablePlayer ? comparedPlayerIds.includes(row.draftablePlayer.id) : false
+                }
+                isCompareFull={isCompareFull}
+                onToggleCompare={onToggleCompare}
               />
             );
           })}

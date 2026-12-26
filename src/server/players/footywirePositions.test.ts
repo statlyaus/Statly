@@ -5,7 +5,9 @@ import {
   parseFootywirePositionNdjson,
   parseLineupPositions,
   planPositionSync,
+  planPreviousPositionBackfill,
 } from './footywirePositions';
+import { parseArgs as parseSyncPositionArgs } from '../../../Scripts/dev/sync-player-positions';
 
 describe('footywire positions', () => {
   it('maps Footywire labels to lineup positions', () => {
@@ -85,6 +87,65 @@ describe('footywire positions', () => {
 
     expect(() => parseFootywirePositionNdjson(`${valid}\n\n{oops`)).toThrow(
       'Line 3 is not valid JSON.'
+    );
+  });
+
+  it('plans previousPosition backfills from a prior-season snapshot without overwriting current positions', () => {
+    const players = [
+      {
+        id: 'daicos',
+        name: 'Nick Daicos',
+        club: 'Collingwood',
+        position: 'DEF/MID',
+        previousPosition: null,
+      },
+      {
+        id: 'houston',
+        name: 'Dan Houston',
+        club: 'Collingwood',
+        position: 'DEF',
+        previousPosition: null,
+      },
+      {
+        id: 'stale',
+        name: 'Stale Flag',
+        club: 'Carlton',
+        position: 'MID',
+        previousPosition: 'FWD',
+      },
+    ];
+    const baseline2025 = [
+      { team: 'Collingwood', first_name: 'Nick', surname: 'Daicos', position_1: 'Midfield' },
+      // Traded from Port Adelaide to Collingwood, stayed DEF -> no position change
+      { team: 'Port Adelaide', first_name: 'Dan', surname: 'Houston', position_1: 'Defender' },
+      // Baseline was already MID -> clears stale previousPosition
+      { team: 'Carlton', first_name: 'Stale', surname: 'Flag', position_1: 'Midfield' },
+    ];
+
+    const plan = planPreviousPositionBackfill(baseline2025, players);
+    expect(plan.unchanged).toBe(1); // Houston stayed DEF with previousPosition: null
+    expect(plan.updates).toEqual([
+      {
+        playerId: 'daicos',
+        name: 'Nick Daicos',
+        club: 'Collingwood',
+        currentPosition: 'DEF/MID',
+        previousPosition: 'MID',
+      },
+      {
+        playerId: 'stale',
+        name: 'Stale Flag',
+        club: 'Carlton',
+        currentPosition: 'MID',
+        previousPosition: null,
+      },
+    ]);
+
+    expect(() => parseSyncPositionArgs(['--apply', '--baseline'])).toThrow(
+      '--baseline requires a file path.'
+    );
+    expect(() => parseSyncPositionArgs(['--baseline', '--apply'])).toThrow(
+      '--baseline requires a file path.'
     );
   });
 });

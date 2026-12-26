@@ -204,6 +204,9 @@ it never deletes `Player` rows and never silently merges two players.
 Without `--production`, the command targets the disposable `statly_verify_player_*` database
 described above. When an update changes a player's fantasy lineup eligibility (for example `MID` to
 `DEF/MID`), both `players:sync-catalogue` and `players:sync-positions` record the prior position in
-`Player.previousPosition` so pre-draft player research can surface and filter position changes. After
-applying the catalogue, run `player-identity:footywire` to link any newly created players to their
-Footywire IDs, then run `player-season-stats:fill`.
+`Player.previousPosition` so pre-draft player research can surface and filter position changes. If
+`Player.position` was already updated before `Player.previousPosition` was recorded, backfill prior
+positions from a captured prior-season Footywire NDJSON snapshot without modifying `Player.position`
+via `npm run players:sync-positions -- --baseline <prior-season.ndjson> [--apply]`. After applying
+the catalogue, run `player-identity:footywire` to link any newly created players to their Footywire
+IDs, then run `player-season-stats:fill`.

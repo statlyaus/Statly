@@ -13,8 +13,11 @@ import {
   type PlayerGridSortKey,
 } from './PlayerGridControls';
 import type { PlayerGridMode } from './PlayerGridRow';
+import { PlayerComparisonBar, PlayerComparisonDrawer } from './PlayerComparisonDrawer';
 import { PlayerGridTable } from './PlayerGridTable';
 import { PlayerResearchDrawer } from './PlayerResearchDrawer';
+import { MAX_COMPARISON_PLAYERS, toggleComparisonPlayerId } from './playerComparisonModel';
+import type { PlayerMatchLogItem } from './playerMatchSplits';
 import {
   ACTIONS_COLUMN_WIDTH,
   GAMES_COLUMN_WIDTH,
@@ -26,6 +29,7 @@ import {
 } from './playerGridLayout';
 import {
   filterResearchPlayers,
+  isSeasonCachedLocally,
   projectPlayersForResearch,
   type ShortlistFilter,
   type StatDisplayBasis,
@@ -80,6 +84,14 @@ export interface PlayerGridProps {
   actions: PlayerGridActions;
   emptyStateMessage?: string;
   className?: string;
+  /** Optional external control so Watchlist and Queue rows can open the same research drawer. */
+  inspectedPlayerId?: string | null;
+  onInspectedPlayerIdChange?: (playerId: string | null) => void;
+  /** Optional external control so Watchlist and Queue rows can pin targets to the comparison tray. */
+  comparedPlayerIds?: readonly string[];
+  onComparedPlayerIdsChange?: (playerIds: string[]) => void;
+  /** Optional preloaded match logs keyed by playerId (used in deterministic tests). */
+  matchLogsByPlayerId?: Readonly<Record<string, readonly PlayerMatchLogItem[]>>;
 }
 
 export default function PlayerGrid({
@@ -97,6 +109,11 @@ export default function PlayerGrid({
   actions,
   emptyStateMessage,
   className,
+  inspectedPlayerId: controlledInspectedPlayerId,
+  onInspectedPlayerIdChange,
+  comparedPlayerIds: controlledComparedPlayerIds,
+  onComparedPlayerIdsChange,
+  matchLogsByPlayerId,
 }: PlayerGridProps): React.JSX.Element {
   const {
     canMakePick,
@@ -129,8 +146,26 @@ export default function PlayerGrid({
   const [puntedCategories, setPuntedCategories] = useState<FantasyCategoryKey[]>([]);
   const [sortReversed, setSortReversed] = useState<boolean>(false);
   const [localSeasonOverride, setLocalSeasonOverride] = useState<number | null>(null);
-  const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(null);
+  const [internalInspectedPlayerId, setInternalInspectedPlayerId] = useState<string | null>(null);
+  const [internalComparedPlayerIds, setInternalComparedPlayerIds] = useState<string[]>([]);
+  const [isComparisonOpen, setIsComparisonOpen] = useState<boolean>(false);
   const lastSortKeyRef = useRef<PlayerGridSortKey>(sortBy);
+
+  const inspectedPlayerId =
+    controlledInspectedPlayerId !== undefined
+      ? controlledInspectedPlayerId
+      : internalInspectedPlayerId;
+  const setInspectedPlayerId = useCallback(
+    (nextId: string | null) => {
+      if (controlledInspectedPlayerId === undefined) {
+        setInternalInspectedPlayerId(nextId);
+      }
+      onInspectedPlayerIdChange?.(nextId);
+    },
+    [controlledInspectedPlayerId, onInspectedPlayerIdChange]
+  );
+
+  const comparedPlayerIds = controlledComparedPlayerIds ?? internalComparedPlayerIds;
 
   useEffect(() => {
     if (lastSortKeyRef.current !== sortBy) {
@@ -161,13 +196,11 @@ export default function PlayerGrid({
   const handleSeasonChange = useCallback(
     (nextSeason: number) => {
       const sourcePool = allPlayers ?? players;
-      const isCachedLocally = sourcePool.some((player) =>
-        player.recentSeasons?.some((entry) => entry.season === nextSeason)
-      );
-      setLocalSeasonOverride(isCachedLocally ? nextSeason : null);
+      const isCached = isSeasonCachedLocally(sourcePool, nextSeason, statSeasons);
+      setLocalSeasonOverride(isCached ? nextSeason : null);
       onStatSeasonChange?.(nextSeason);
     },
-    [allPlayers, onStatSeasonChange, players]
+    [allPlayers, onStatSeasonChange, players, statSeasons]
   );
 
   const handleTogglePuntCategory = useCallback((category: FantasyCategoryKey) => {
@@ -269,6 +302,59 @@ export default function PlayerGrid({
       null
     );
   }, [filteredPlayers, fullPoolProjected, inspectedPlayerId]);
+
+  const comparedPlayers = useMemo(() => {
+    if (comparedPlayerIds.length === 0) return [];
+    const byId = new Map(fullPoolProjected.map((player) => [player.id, player]));
+    for (const player of filteredPlayers) {
+      if (!byId.has(player.id)) byId.set(player.id, player);
+    }
+    return comparedPlayerIds
+      .map((id) => byId.get(id))
+      .filter((player): player is NonNullable<typeof player> => Boolean(player));
+  }, [comparedPlayerIds, filteredPlayers, fullPoolProjected]);
+
+  const resolvedComparedIds = useMemo(
+    () => comparedPlayers.map((player) => player.id),
+    [comparedPlayers]
+  );
+  const comparedIds = useMemo(() => new Set(resolvedComparedIds), [resolvedComparedIds]);
+  const isCompareFull = comparedPlayers.length >= MAX_COMPARISON_PLAYERS;
+
+  useEffect(() => {
+    if (isComparisonOpen && comparedPlayers.length === 0) {
+      setIsComparisonOpen(false);
+    }
+  }, [comparedPlayers.length, isComparisonOpen]);
+
+  const handleToggleCompare = useCallback(
+    (playerId: string) => {
+      const baseIds = totalPlayers > 0 ? resolvedComparedIds : comparedPlayerIds;
+      const next = toggleComparisonPlayerId(baseIds, playerId);
+      if (controlledComparedPlayerIds === undefined) {
+        setInternalComparedPlayerIds(next);
+      }
+      onComparedPlayerIdsChange?.(next);
+      if (next.length === 0) {
+        setIsComparisonOpen(false);
+      }
+    },
+    [
+      comparedPlayerIds,
+      controlledComparedPlayerIds,
+      onComparedPlayerIdsChange,
+      resolvedComparedIds,
+      totalPlayers,
+    ]
+  );
+
+  const handleClearCompared = useCallback(() => {
+    if (controlledComparedPlayerIds === undefined) {
+      setInternalComparedPlayerIds([]);
+    }
+    onComparedPlayerIdsChange?.([]);
+    setIsComparisonOpen(false);
+  }, [controlledComparedPlayerIds, onComparedPlayerIdsChange]);
 
   const hasActiveFilters =
     searchQuery.trim().length > 0 ||
@@ -434,6 +520,8 @@ export default function PlayerGrid({
             selectedPlayerId,
             queuedIds,
             watchedIds,
+            comparedIds,
+            isCompareFull,
             pendingWatchlistIds,
             isLoading,
             isQueueMutationPending,
@@ -448,9 +536,17 @@ export default function PlayerGrid({
             onAddToQueue,
             onToggleWatchlist,
             onInspectPlayer: (player) => setInspectedPlayerId(player.id),
+            onToggleCompare: handleToggleCompare,
           }}
         />
       )}
+
+      <PlayerComparisonBar
+        players={comparedPlayers}
+        onOpenComparison={() => setIsComparisonOpen(true)}
+        onRemovePlayer={handleToggleCompare}
+        onClearAll={handleClearCompared}
+      />
 
       <PlayerResearchDrawer
         player={inspectedPlayer}
@@ -463,6 +559,35 @@ export default function PlayerGrid({
         isWatched={inspectedPlayer ? watchedIds.has(inspectedPlayer.id) : false}
         isQueued={inspectedPlayer ? queuedIds.has(inspectedPlayer.id) : false}
         isWatchlistPending={inspectedPlayer ? pendingWatchlistIds.has(inspectedPlayer.id) : false}
+        isQueueMutationPending={isQueueMutationPending}
+        canManageShortlist={canManageShortlist}
+        canManageQueue={canManageQueue}
+        onToggleWatchlist={onToggleWatchlist}
+        onAddToQueue={onAddToQueue}
+        isCompared={inspectedPlayer ? comparedIds.has(inspectedPlayer.id) : false}
+        isCompareFull={isCompareFull}
+        comparedCount={comparedPlayers.length}
+        onToggleCompare={handleToggleCompare}
+        onOpenComparison={() => setIsComparisonOpen(true)}
+        initialMatches={inspectedPlayer ? matchLogsByPlayerId?.[inspectedPlayer.id] : undefined}
+      />
+
+      <PlayerComparisonDrawer
+        isOpen={isComparisonOpen}
+        players={comparedPlayers}
+        onClose={() => setIsComparisonOpen(false)}
+        onRemovePlayer={handleToggleCompare}
+        onClearAll={handleClearCompared}
+        onInspectPlayer={(playerId) => setInspectedPlayerId(playerId)}
+        visibleCategories={visibleCategories}
+        categoryDirections={categoryDirections}
+        puntedCategories={puntedCategories}
+        initialStatBasis={statBasis}
+        activeSeason={effectiveSeason}
+        referenceYear={referenceYear ?? statSeasons?.[0] ?? null}
+        watchedIds={watchedIds}
+        queuedIds={queuedIds}
+        pendingWatchlistIds={pendingWatchlistIds}
         isQueueMutationPending={isQueueMutationPending}
         canManageShortlist={canManageShortlist}
         canManageQueue={canManageQueue}
