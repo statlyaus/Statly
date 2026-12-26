@@ -9,6 +9,7 @@ import { prisma } from '@/lib/prisma';
 import { aflMatchJoinKey } from '@/server/etl/aflMatchJoinKey';
 
 import {
+  compSeason,
   currentTippingSeason,
   loadSeasonFixture,
   loadSeasonResults,
@@ -557,8 +558,7 @@ export async function loadTippingCompView(
     (match) => match.startTimeUtc.getTime() <= now.getTime()
   );
   const isOwner = comp.ownerId === input.userId;
-  const nextSeason =
-    isOwner && !comp.renewal ? await currentTippingSeason(now, client, 'next') : null;
+  const nextSeason = isOwner && !comp.renewal ? await compSeason(now, client) : null;
   const linked = (other: { id: string; season: number; members: unknown[] } | null) =>
     other ? { season: other.season, compId: other.members.length > 0 ? other.id : null } : null;
 

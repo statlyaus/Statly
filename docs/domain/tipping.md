@@ -70,8 +70,8 @@ scored is stored, so a corrected result re-scores every comp the next time it is
 ## Comps
 
 - A comp (`TippingComp`) has a name, an eight-character invite code, an owner and a season (the
-  season of the next match to start when it is made, or the season after the latest fixture when
-  nothing is scheduled). Members (`TippingCompMember`) each choose a
+  season being played when it is made, or the next one once that season is over; `compSeason`, below).
+  Members (`TippingCompMember`) each choose a
   tipping name. An owner can run up to 10 comps in one season (earlier seasons' comps do not count);
   a comp holds up to 500 tipsters.
 - Join by code or by pasting the invite link (`/tipping/comps?code=…`). Someone already in the comp gets
@@ -83,8 +83,7 @@ scored is stored, so a corrected result re-scores every comp the next time it is
   Removing a tipster also issues a new code, so they cannot rejoin with the old one. The scoring rules
   lock once any match of the comp's season has started, so nobody can re-score results already in.
 - A member can leave. The owner can leave only as the last member, which deletes the comp.
-- Once the comp's season is no longer the one tipping is on, the owner can renew it for the next
-  season (`renewTippingComp`, `POST /api/tipping/comps/:id/renew`). The renewal is a new comp with
+- Once the comp's season is over, the owner can renew it for the next season (`renewTippingComp`, `POST /api/tipping/comps/:id/renew`). The renewal is a new comp with
   the same name (or a new one), rules and owner, a new invite code, and everyone in the comp at that
   moment, each keeping their join time so the next owner on account deletion is the same. The old comp
   stays as that season's ladder and its code is retired: the comp page no longer shows it, and
@@ -234,8 +233,15 @@ it then stay in and get their club back, as in the table above.
 
 The tip sheet, the hub and the Gauntlet open on the season of the next match. A season stays open for
 ten days after its last bounce (`tipSheetSeason`), so the Grand Final result stays up and a gap
-between finals weeks does not jump to next season's empty fixture. New comps and renewals still use
-`currentTippingSeason`. A comp shows no ladder rank on the hub or tip sheet until its season has a
+between finals weeks does not jump to next season's empty fixture.
+
+New comps and renewals go on the same season until its Grand Final has a result, then on the next one
+(`compSeason`). Running out of listed matches does not end a season: each week of finals is listed only
+when the week before is done, so on the night Round 24 ends there may be none. If the Grand Final never
+gets a result, the ten days end the season instead. The Grand Final is the match four rounds after the
+last home and away round, as the fixture ETL numbers it.
+
+A comp shows no ladder rank on the hub or tip sheet until its season has a
 result.
 
 ## When something goes wrong
