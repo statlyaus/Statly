@@ -122,14 +122,16 @@ function inLinkOrder(ids: readonly string[], links: readonly AflTradeClubPageLin
   return placed;
 }
 
+/** `sharedIndex` is over the same `lines` and `names`, for a caller building several clubs or stories. */
 export function buildAflTradeClubPage(
   lines: AflTradeStoryLines,
   clubId: string,
   names: AflTradeStoryNames,
-  leftovers: AflTradeClubPageLeftovers = new Map()
+  leftovers: AflTradeClubPageLeftovers = new Map(),
+  sharedIndex?: AflTradeStoryIndex
 ): AflTradeClubPage {
   const { chains, standalone } = buildAflTradeClubChains(lines, clubId, names);
-  const index = new AflTradeStoryIndex(lines, names);
+  const index = sharedIndex ?? new AflTradeStoryIndex(lines, names);
   const legs = (trade: AflTradeStructureTrade, side: 'receivingClubId' | 'sendingClubId') =>
     trade.legs
       .filter((leg) => leg[side] === clubId)

@@ -9,6 +9,22 @@ import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/d
  * and the trade open beside it can be shared, bookmarked and read without scripts.
  */
 
+/**
+ * A trade as the list's rows show and search it, without the season line and asset values that only
+ * server-rendered sections read, so they are not sent to the browser with every row.
+ */
+export type TradesListRow = Omit<AflTradeStorySampleSummary, 'results'> & {
+  readonly results?: readonly Omit<AflTradeStoryListResult, 'line' | 'receivedValues'>[];
+};
+
+export const tradesListRow = ({ results, ...story }: AflTradeStorySampleSummary): TradesListRow =>
+  results === undefined
+    ? story
+    : {
+        ...story,
+        results: results.map(({ line: _line, receivedValues: _values, ...result }) => result),
+      };
+
 type TradesListSort = 'newest' | 'biggest';
 
 export interface TradesListQuery {
@@ -168,7 +184,7 @@ const searchable = (text: string) =>
  * nickname or abbreviation) or what they received, or the words together are in one received asset
  * ("2020 pick 13"). A year on its own is the year of the trade, never of a pick in it.
  */
-export function matchesTradeSearch(story: AflTradeStorySampleSummary, rawSearch: string): boolean {
+export function matchesTradeSearch(story: TradesListRow, rawSearch: string): boolean {
   const words = searchable(rawSearch).split(/\s+/u).filter(Boolean);
   const received = (story.results ?? []).flatMap((result) => result.received).map(searchable);
   const isYear = (word: string) => /^(?:19|20)\d{2}$/u.test(word);
@@ -222,7 +238,7 @@ const projected = (story: AflTradeStorySampleSummary) =>
  * Part of the trade has no value yet, so it is too early to call: it counts in a club's total but is
  * no club's win or loss (owner, 2026-12-26).
  */
-export const tooEarly = (story: AflTradeStorySampleSummary) =>
+export const tooEarly = (story: TradesListRow) =>
   (story.results ?? []).some(({ provisional }) => provisional);
 
 /**

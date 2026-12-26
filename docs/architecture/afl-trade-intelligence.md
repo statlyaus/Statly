@@ -4532,8 +4532,11 @@ the public one, points every link at `/afl/trades`, and drops the component's ow
 layout has one). While the reader is unavailable every page says so; an unknown trade or club is not
 found. The list shows each club's net at the trade's latest checkpoint, a * while that net is
 provisional, and what the club received; `development/tradeStoryListResults.ts` reads these straight from
-the sealed value lines and structure, because building all 286 full stories for one page takes about
-12 seconds. In production the stored bundle is an object in a private Google Cloud Storage bucket, under
+the sealed value lines and structure, so the list builds no story. The first trade or club page a server
+builds makes one story index, which checks and hashes the whole bundle, and every later page reuses it.
+On a synthetic 288-trade bundle (2.0 MB, 2026-12-26) an index took about 45 ms, and the 288 stories and
+8 club pages took about 0.1 seconds with one shared index against 13 seconds with an index each.
+In production the stored bundle is an object in a private Google Cloud Storage bucket, under
 `afl-trade-story-bundles/`, keyed by the bundle id's hash (`publication/publicTradeBundleStore.ts`), so
 approving a different id never reads an older bundle. `POST /api/admin/afl-trade-story-bundle` (bearer
 `CRON_SECRET`) stores an upload only when it verifies and its id equals the approved id; the same
