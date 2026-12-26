@@ -153,7 +153,7 @@ export function DraftClubsDirectory({ clubs }: { clubs: DraftClubListItem[] }) {
             // tiles open the club too, and the card draws the ring.
             <article
               key={club.clubSlug}
-              className="relative border border-border bg-card p-4 transition hover:bg-muted has-[a:focus-visible]:outline-[3px] has-[a:focus-visible]:outline-dashed has-[a:focus-visible]:outline-ring has-[a:focus-visible]:outline-offset-[-3px]"
+              className="relative border border-border bg-card p-4 transition hover:bg-muted has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-solid has-[a:focus-visible]:outline-ring has-[a:focus-visible]:outline-offset-[-2px]"
             >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <Link

@@ -227,9 +227,15 @@ it.each(['.accent-trades', '.ground-cobalt .accent-trades', '.accent-fantasy', '
   }
 );
 
-it('keeps LIVE a darker red than Fantasy', () => {
+it('keeps LIVE a darker red than primary actions across every product', () => {
   expect(resolveColour(PRODUCTS.fantasy, '--status-live')).not.toBe(
     resolveColour(PRODUCTS.fantasy, '--product')
+  );
+  expect(resolveColour(PRODUCTS.fantasy, '--product')).toBe(
+    resolveColour(PRODUCTS.trades, '--brand-cobalt')
+  );
+  expect(resolveColour(PRODUCTS.tipping, '--product')).toBe(
+    resolveColour(PRODUCTS.trades, '--brand-cobalt')
   );
 });
 

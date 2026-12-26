@@ -1,8 +1,8 @@
 /*
  * The public trade tree (owner's design, 2026-11-17, hatched ink for other clubs). Outside
  * tradeStory.css, whose four-size scale the trade page's own sections keep. Brand type (style guide,
- * "Type"): Geist for the title, names, labels and the big PAV numbers; Saira for sentences. Its
- * colours are the core roles of the paper surface mode.
+ * "Type"): Geist across titles, names, labels, big PAV numbers and sentences. Its colours are the
+ * core roles of the paper surface mode.
  */
 .tt {
   margin-top: 3rem;
@@ -10,7 +10,7 @@
   border: 1px solid var(--border);
   background: var(--card);
   color: var(--foreground);
-  font-family: var(--font-saira), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
 }
 /* The trade list's preview: the chart alone, inside the preview's own card. */
 .tt-compact {

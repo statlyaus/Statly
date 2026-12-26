@@ -26,7 +26,7 @@ import { WinsDeckValues } from './WinsDeckValues';
 
 // The card fills its box, so its outline sits just inside the edge, as the trade ladder's rows do.
 const insetOutline =
-  'focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring';
+  'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-solid focus-visible:outline-ring';
 
 export function WinsDeck({ cards }: { cards: readonly WinsDeckCard[] }) {
   const {

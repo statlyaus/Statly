@@ -10,8 +10,8 @@ import { cn } from '@/lib/utils';
 const PANELS = {
   fantasy: {
     name: 'Statly Fantasy',
-    groundClass: 'ground-red',
-    illustrationSrc: '/brand/masthead-mcg-red.svg',
+    groundClass: 'ground-cobalt',
+    illustrationSrc: '/brand/masthead-mcg.svg',
     headline: 'afl fantasy, won by categories.',
     intro:
       'Draft your squad, set your weekly lineup, and compete across nine real AFL stat categories with your league.',
@@ -33,8 +33,8 @@ const PANELS = {
   },
   tipping: {
     name: 'Statly Tipping',
-    groundClass: 'ground-sun',
-    illustrationSrc: '/brand/masthead-mcg-sun.svg',
+    groundClass: 'ground-cobalt',
+    illustrationSrc: '/brand/masthead-mcg.svg',
     headline: 'footy tipping with your mates.',
     intro: 'Pick the winner of every AFL match and climb the ladder in each comp you are in.',
     pillars: [

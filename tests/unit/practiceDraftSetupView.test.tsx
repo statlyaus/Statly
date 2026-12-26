@@ -55,7 +55,7 @@ describe('PracticeDraftSetupView Marker controls', () => {
 
     const slotSelect = screen.getByLabelText('Your draft position');
     expect(slotSelect.className).toContain('rounded-cut');
-    expect(slotSelect.className).toContain('focus-visible:outline-dashed');
+    expect(slotSelect.className).toContain('focus-visible:outline-solid');
 
     fireEvent.click(screen.getByRole('button', { name: 'Linear' }));
     expect(props.onSelectFormat).toHaveBeenCalledWith('LINEAR');

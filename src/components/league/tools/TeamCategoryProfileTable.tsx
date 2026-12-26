@@ -72,7 +72,7 @@ export function TeamCategoryProfileTable({
         tabIndex={0}
         role="region"
         aria-label={`${profile.teamName} category averages table`}
-        className="overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px]"
+        className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2"
       >
         <table className={tableStyles.table}>
           <caption className="sr-only">

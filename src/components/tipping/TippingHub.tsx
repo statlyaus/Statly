@@ -41,7 +41,7 @@ export function TippingHub({ round, comps, displayName }: TippingHubProps): Reac
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className={badgeStyles({ tone: 'accent', size: 'sm' })}>
+              <span className={badgeStyles({ tone: 'brand', size: 'sm' })}>
                 {round && totalMatches > 0
                   ? `${round.season} · ${roundLabel(round.round)}`
                   : 'AFL tipping'}
@@ -56,7 +56,7 @@ export function TippingHub({ round, comps, displayName }: TippingHubProps): Reac
               {round?.jokerRound === round?.round &&
               round?.jokerRound !== null &&
               round?.jokerRound !== undefined ? (
-                <span className={badgeStyles({ tone: 'accent', size: 'sm' })}>2× Joker</span>
+                <span className={badgeStyles({ tone: 'brand', size: 'sm' })}>2× Joker</span>
               ) : null}
             </div>
             <h1 className="heading-page text-foreground">
@@ -184,7 +184,7 @@ export function TippingHub({ round, comps, displayName }: TippingHubProps): Reac
 
                   <div className="flex items-center gap-2">
                     {match.myTip ? (
-                      <span className={badgeStyles({ tone: 'accent', size: 'sm', caps: false })}>
+                      <span className={badgeStyles({ tone: 'neutral', size: 'sm', caps: false })}>
                         Tip: {match.myTip.pickedClub}
                         {match.isMarginMatch && match.myTip.margin !== null
                           ? ` by ${match.myTip.margin}`

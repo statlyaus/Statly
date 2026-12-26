@@ -2,10 +2,10 @@ import { expect, type Page } from '@playwright/test';
 
 /**
  * Brand conformance (docs/product/style-guide.md), checked element by element in the browser: no
- * pills, square tiles and lists, flat page things, red only for live, errors and Fantasy's product
- * colour, text at 4.5:1 or
- * better and never under 11px, Geist only for short lines, no side stripe but the sun one, club
- * colour only in the 13px club square, and no typeface but Geist, Saira and Caveat.
+ * pills, crisp card corners (<= 8px), flat static cards (soft elevation only on floating overlays),
+ * red only for live, errors and destructive actions, text at 4.5:1 or better and never under 11px,
+ * no side stripe but the sun one, club colour only in the 13px club square, and no typeface outside
+ * the brand faces (Geist, Saira, Caveat).
  *
  * Skipped: anything inside `[data-collage]` (the story collage exception and the trade page head the
  * owner is redesigning, ticket 06h), and anything inside an element matching one of `exclusions`
@@ -141,18 +141,26 @@ export function audit(exclusions: readonly string[]): AuditResult {
     const isControl = controls.has(element.tagName) || element.getAttribute('role') === 'button';
     const pill =
       even &&
-      radius > 6 &&
+      radius > 12 &&
       radius >= Math.min(box.width, box.height) / 2 - 1 &&
       box.width > box.height * 1.4;
     if (pill) out.pills.push(name(element));
-    // `rounded-lg` is 4px here (--radius), so anything above 2px on a tile, card or table counts.
-    else if (!handCut && !isControl && radius > 2 && box.width > 120 && box.height > 60)
+    // Editorial utility geometry allows crisp 0–8px corners; anything larger on a card/panel fails.
+    else if (!handCut && !isControl && radius > 8 && box.width > 120 && box.height > 60)
       out.roundedBlocks.push(`${name(element)} r=${radius}`);
   };
 
-  // Hard shadows only ("5px 6px 0 ink"): a layer whose third length (the blur) is above zero is soft.
+  // Static page cards stay flat; soft editorial elevation is allowed only on floating overlays
+  // (`floatingStyles` / `.shadow-hard` / `.shadow-hard-cobalt` and ARIA overlay roles).
   const checkShadow = ({ element, style }: Ctx) => {
     if (style.boxShadow === 'none') return;
+    if (
+      element.closest(
+        '.shadow-hard, .shadow-hard-cobalt, [role="dialog"], [role="menu"], [role="listbox"], [role="tooltip"], [role="alert"]'
+      )
+    ) {
+      return;
+    }
     const blurred = style.boxShadow
       .replace(/rgba?\([^)]*\)/g, '')
       .split(',')
@@ -160,11 +168,12 @@ export function audit(exclusions: readonly string[]): AuditResult {
     if (blurred) out.blurredShadows.push(name(element));
   };
 
-  const checkRed = ({ element, style, box, ownText }: Ctx) => {
-    if (element.closest('[role="alert"], [data-status="live"]')) return;
-    // Fantasy's product colour (owner 2026-12-21): its red bar and masthead (.ground-red), where the
-    // white chips carry red words, and its main action (.bg-product-accent) on any ground.
-    if (element.closest('.bg-product-accent, .ground-red')) return;
+  const checkRed = ({ element, style, box }: Ctx) => {
+    // Red is strictly for live, errors and destructive actions across every product.
+    if (
+      element.closest('[role="alert"], [data-status="live"], .bg-destructive, .bg-product-danger')
+    )
+      return;
     // A red club's 13px square is club colour, not a status.
     const square = box.width <= 14 && box.height <= 14;
     if (!square && isRed(style.backgroundColor)) out.red.push(`fill ${name(element)}`);
@@ -192,8 +201,6 @@ export function audit(exclusions: readonly string[]): AuditResult {
 
   const checkText = ({ element, style, ownText }: Ctx) => {
     const size = parseFloat(style.fontSize);
-    if (/Geist/i.test(style.fontFamily) && ownText.split(/\s+/).length > 9 && size < 28)
-      out.geistSentences.push(name(element));
     if (size < 11) out.smallText.push(`${name(element)} ${size}px`);
     const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
     const contrast = contrastOf(element, style.color);

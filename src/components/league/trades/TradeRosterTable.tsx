@@ -122,7 +122,7 @@ export function TradeRosterTable({
         <div
           role="group"
           aria-label={`Filter ${team.teamName} by position`}
-          className="grid grid-cols-5 rounded-cut border-2 border-foreground bg-card p-0.5"
+          className="grid grid-cols-5 rounded-cut border border-input bg-card p-0.5"
         >
           {POSITION_FILTERS.map((option) => (
             <button

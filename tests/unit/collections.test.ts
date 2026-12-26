@@ -50,7 +50,7 @@ describe('collections', () => {
   });
 
   it('packed tiles and edge-to-edge rows draw their focus ring inside, as an outline', () => {
-    expect(focusInset).toContain('focus-visible:outline-offset-[-3px]');
+    expect(focusInset).toContain('focus-visible:outline-offset-[-2px]');
     expect(focusInset).not.toMatch(/ring-/);
     const picker = read('components/league/social/GiphyPicker.tsx');
     const tile = picker.match(

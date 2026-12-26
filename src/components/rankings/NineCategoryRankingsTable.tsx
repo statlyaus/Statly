@@ -250,7 +250,7 @@ function NineCategoryRankingsTable({
             tabIndex={0}
             role="region"
             aria-label="Nine category player rankings"
-            className="overflow-x-auto [scrollbar-gutter:stable] focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px] lg:max-h-[80vh] lg:overflow-auto print:max-h-none print:overflow-visible"
+            className="overflow-x-auto [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2 lg:max-h-[80vh] lg:overflow-auto print:max-h-none print:overflow-visible"
           >
             <table className={cn(tableStyles.table, 'min-w-full')}>
               <caption className="sr-only">Nine category player rankings table</caption>

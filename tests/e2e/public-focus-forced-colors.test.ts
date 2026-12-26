@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
  * Keyboard focus on the public front page under forced colours (Windows high contrast). Forced
  * colours drop box-shadows, so a focus ring drawn as a shadow vanishes there. Every stop from the
  * skip link through the masthead, the tabs, the front page and the footer must show the style
- * guide's 3px dashed outline instead. The story collage keeps its own solid outline (the brand
+ * guide's 2px solid outline instead. The story collage keeps its own solid outline (the brand
  * audit's collage exception), so it only has to show some outline.
  */
 
@@ -65,7 +65,7 @@ for (const viewport of [
         .filter((stop) =>
           stop.inCollage
             ? stop.outlineStyle === 'none'
-            : stop.outlineStyle !== 'dashed' || stop.outlineWidth !== '3px'
+            : stop.outlineStyle !== 'solid' || stop.outlineWidth !== '2px'
         )
         .map((stop) => `${stop.name}: ${stop.outlineStyle} ${stop.outlineWidth}`);
       expect(missing).toEqual([]);

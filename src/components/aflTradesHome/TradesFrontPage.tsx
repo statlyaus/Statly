@@ -44,7 +44,7 @@ import type { AflTradeStorySampleList } from '@/server/aflTradeIntelligence/deve
 
 // Whole-row links draw the dashed outline just inside their edge, as the trade ladder's rows do.
 const rowFocusOutline =
-  'focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring';
+  'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-solid focus-visible:outline-ring';
 // The hero's edges (`.mh-edge` in marketHero.css), so every section lines up with its words.
 const container = 'mh-edge';
 export function TradesFrontPage({ list }: { list: AflTradeStorySampleList }) {

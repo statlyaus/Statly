@@ -17,8 +17,8 @@ New work follows every rule. Older code that does not yet is counted in the base
 - MUST use `buttonStyles`, `badgeStyles`, `fieldStyles` and the other recipes in
   `src/components/ui/controlStyles.ts`. NEVER a bare styled `<button>`, `ui/Button.tsx` or
   `ui/Badge.tsx` in new code.
-- MUST use Geist, Saira and Caveat in their roles (`font-display`, `font-sans`, `font-hand`). NEVER
-  load another font outside the story collage.
+- MUST use Geist for display, UI and reading (`font-display`, `font-sans`) and Caveat for hand
+  notes (`font-hand`). NEVER load another font outside the story collage.
 - MUST set text in rem, never px, and never below 11px. SVG chart labels and the share card image are
   exempt.
 - MUST write sentence case, Australian English and the patterns under [Content](#content).
@@ -37,17 +37,17 @@ alone, white on a cobalt square. Basketball and soccer pages swap in a ball draw
 
 ### Colour
 
-| Name   | Hex       | Use it for                                                             | Text on it                      |
-| ------ | --------- | ---------------------------------------------------------------------- | ------------------------------- |
-| Cobalt | `#1a2cff` | The brand, AFL Trades, links, the current place, one side of a trade   | White                           |
-| Ink    | `#111111` | Text, the other side of a trade, the hard shadow, dark feature grounds | White, or sun for the accent    |
-| Stone  | `#e8e6e1` | Page sheets, quiet panels, table heads, outage alerts, draws           | Ink or cobalt                   |
-| White  | `#ffffff` | Reading ground, cards, fields                                          | Ink                             |
-| Tint   | `#d9ddff` | Provisional, info alerts, table leaders                                | Ink or deep cobalt `#1220c9`    |
-| Sun    | `#ffc247` | Yours and now: your pick, deadlines, selection, highlights. Tipping    | Ink only, never white or cobalt |
-| Red    | `#c81e1e` | Live, errors and destructive actions. Fantasy                          | White                           |
+| Name   | Hex       | Use it for                                                                 | Text on it                      |
+| ------ | --------- | -------------------------------------------------------------------------- | ------------------------------- |
+| Cobalt | `#1a2cff` | The brand, primary actions, links, the current place, one side of a trade  | White                           |
+| Ink    | `#111111` | Text, the unified top bar, the other side of a trade, dark feature grounds | White, or sun for the accent    |
+| Stone  | `#e8e6e1` | Page sheets, quiet panels, table heads, outage alerts, draws               | Ink or cobalt                   |
+| White  | `#ffffff` | Reading ground, app headers, cards, fields                                 | Ink                             |
+| Tint   | `#d9ddff` | Provisional, info alerts, table leaders                                    | Ink or deep cobalt `#1220c9`    |
+| Sun    | `#ffc247` | Yours and now: your pick, deadlines, selection, highlights                 | Ink only, never white or cobalt |
+| Red    | `#c81e1e` | Live, errors and destructive actions only                                  | White                           |
 
-Secondary text is `#55534e` and the hairline is `#c9c5bc`.
+Secondary text is `#55534e`, field edges are `#76726a`, and the hairline is `#c9c5bc`.
 
 Some words need their own text colour to stay readable:
 
@@ -58,12 +58,11 @@ Some words need their own text colour to stay readable:
 - Success words use `text-success` (`#0e5a2b`).
 - A fill behind a status word is `bg-success-soft`, `bg-warning-soft` or `bg-destructive-soft`.
 
-Red and sun each do two jobs, so the setting has to say which one is meant:
+Red and sun each have one job across every product:
 
-- Red on Fantasy's bar, masthead and main button is the product. Red anywhere else in Fantasy means
-  live, a loss or time running out, and always carries its word or letter. Position labels and the
-  normal pick clock stay ink.
-- Sun on Tipping's bar and main button is the product. Anywhere else it means yours or now.
+- Red means live, errors, or destructive actions, and always carries its word or letter. Position
+  labels, product headers, focus rings and the normal pick clock never use red.
+- Sun means yours or now (your pick, your row, deadlines, active selection). One sun area per screen.
 
 ### Colour roles
 
@@ -86,48 +85,39 @@ These hold on every ground.
 ### Grounds
 
 Every tile, card or band sits on a ground: `.ground-white`, `.ground-stone`, `.ground-tint`,
-`.ground-cobalt`, `.ground-ink`, `.ground-sun` or `.ground-red`. The ground sets the colour of the
+`.ground-cobalt`, `.ground-ink` or `.ground-sun`. The ground sets the colour of the
 text, rules, marks, main action, focus ring and results on it, so a component is right on any ground
 without knowing which. Aliases such as `--brand-bar` and the field colours do not follow the ground.
 
 - A card inside a coloured ground carries `.ground-white`.
-- The main action is sun on cobalt and ink, ink on sun, and white with red words on red.
+- The main action is cobalt on light grounds, sun on cobalt and ink, and ink on sun.
 - Cobalt never touches cobalt, and sun never sits next to tint.
-- One sun area per screen, because with two neither reads as "yours". Tipping may show two: its bar
-  and its button.
-- `.ground-red` is only for Fantasy's bars, masthead, footer and sign-in panel, and the head of its card
-  on Statly home. The brand audit accepts Fantasy's red only there and on `.bg-product-accent`.
+- One sun area per screen, because with two neither reads as "yours".
 
 The public trade pages and the front page set `data-surface="paper"`: a warm page (`#fbfaf7`) with
 quiet panels (`#f1efe8`). It changes `--background` and `--muted` only. Every net figure there is ink.
 
-### Product colours
+### Product chrome
 
-| Product    | Colour | Text on it | Bar and masthead | Focus ring on light grounds |
-| ---------- | ------ | ---------- | ---------------- | --------------------------- |
-| AFL Trades | Cobalt | White      | `.ground-cobalt` | Cobalt                      |
-| Fantasy    | Red    | White      | `.ground-red`    | Red                         |
-| Tipping    | Sun    | Ink        | `.ground-sun`    | Ink                         |
+All three products share one unified shell so AFL Trades, Fantasy and Tipping read as one platform:
 
-- The product's shell sets `data-product` to `fantasy` or `tipping`. AFL Trades and Statly home keep
-  the defaults. Never put the marker on a ground element, because it would override that ground's ring.
-- The main button takes the product's colour. No product changes the colour of links or the current
-  place.
-- A cobalt fill inside a product, such as a count badge, the current pick or a send button, reads
-  `bg-product-accent` with `text-product-accent-foreground`. A selected edge, ring or checkbox reads
-  `border-product-ring`, `ring-product-ring` or `accent-product-ring`.
-- Inside Fantasy the danger button is red words on white (`--product-danger`), so it never matches the
-  main button.
-- Buttons on a product's bar keep `hover:bg-brand-bar-hover`.
-- Statly home belongs to no product, so it shows all three colours. The masthead has one main button
-  each, the same size, through `accent-trades`, `accent-fantasy` and `accent-tipping` (AFL Trades is
-  white with cobalt words there, because cobalt never touches cobalt). Each product's card has a head in
-  its ground with a line drawing, then outline buttons below that each start something. These are the page's only sun areas.
-- The product list in the phone menu shows each icon on a 36px square of its product's colour.
-- Sign-in, sign-up and password pages take the colour of the product being signed in to, with the MCG
-  drawing below the words, never behind them.
-- The draft room has no app bar. Its way-out bar is the red ground inside a `data-product="fantasy"`
-  wrapper.
+| Surface              | Ground           | Purpose                                                              |
+| -------------------- | ---------------- | -------------------------------------------------------------------- |
+| Top product switcher | `.ground-ink`    | Home, AFL Trades, Fantasy and Tipping links across every product     |
+| Product app header   | `.ground-white`  | Wordmark, section tabs with a cobalt active underline, search, menus |
+| Product mastheads    | `.ground-cobalt` | Giant wordmark and MCG line art on landing and sign-in pages         |
+| Product footers      | `.ground-ink`    | Quiet dark footer anchored to the top utility bar                    |
+| Draft room bar       | `.ground-ink`    | Sticky full-screen way-out bar when the standard app shell is hidden |
+
+- Primary actions, active tabs, links and focus rings on light grounds are cobalt across AFL Trades,
+  Fantasy and Tipping.
+- `data-product` marks the product shell (`fantasy` or `tipping`) for structure and analytics, without
+  overriding focus rings or turning primary actions red or yellow.
+- Danger actions stay `--destructive` (`#c81e1e`) with white words across every product, so they
+  never collide with a cobalt main button.
+- Statly home shows all three product cards cleanly on `.ground-cobalt` (AFL Trades), `.ground-ink`
+  (Fantasy) and `.ground-stone` (Tipping), with cobalt primary actions and outline buttons below.
+- Sign-in, sign-up and password pages use `.ground-cobalt` with the MCG drawing below the words.
 
 ### Drawings and pictures
 
@@ -140,11 +130,11 @@ sun.
 - A mark never crosses what it decorates. A loop clears its subject by 6px across and 4px up and down.
   Rays start outside the ball.
 
-The home masthead carries one line drawing behind the wordmark, `public/brand/masthead-mcg.svg`: the
+The masthead carries one line drawing behind the wordmark, `public/brand/masthead-mcg.svg`: the
 MCG, the city and a suburb roofline in sun at 40% on cobalt, with no sun disc and no hand note. The
 whole stadium is always in frame, and the drawing hangs off the right edge so the stadium stays clear
-of the words. Below 1280px it sits behind the wordmark only, and phones show its right end. Fantasy and
-Tipping use the red and sun copies.
+of the words. Below 1280px it sits behind the wordmark only, and phones show its right end. All
+product mastheads share this cobalt MCG drawing.
 
 Each product card on Statly home has one line drawing in its head, `public/brand/card-*.svg`: two
 guernseys changing places, a draft board, and a footy through the posts beside a tip sheet. They use
@@ -190,7 +180,7 @@ The audit cannot see text in a child element of a club-coloured shape, so check 
 | Big numbers | Geist 900 at 28px and up, an en dash in scores ("6–3") with room either side |
 | UI          | Geist 600 to 800 for buttons, labels, tabs, names and badges                 |
 | Label       | Geist 700, 11px, uppercase, 0.1em tracking                                   |
-| Reading     | Saira 400 to 600 for sentences, captions, alerts and table numbers           |
+| Reading     | Geist 400 to 600 for sentences, captions, alerts and table numbers           |
 | Hand note   | Caveat 700, one short line at 22px or larger, one per view                   |
 
 A heading takes one of four sizes from `src/index.css` and never sets its own at 16px or above:
@@ -206,11 +196,11 @@ A heading takes one of four sizes from `src/index.css` and never sets its own at
   below.
 - Three places keep their own sizes: the legal pages' `prose` section titles, the story collage, and
   the trade pages' four sizes in `tradeStory.css`.
-- Every heading is Geist, except in the story collage and a trade's headline sentence, which is Saira.
+- Every heading is Geist, except in the story collage.
 - Mastheads, posters, social images and the public hero set display lines in lowercase with a full
   stop. Headings everywhere else are sentence case with no full stop.
 - `uppercase` is only for labels and badges, never navigation or group headings.
-- Numerals are tabular. Table numbers are right-aligned Saira, never centred.
+- Numerals are tabular. Table numbers are right-aligned, never centred.
 - No display line leaves one word alone on its last line.
 
 ## Space, shape and motion
@@ -220,30 +210,32 @@ A heading takes one of four sizes from `src/index.css` and never sets its own at
   group is always smaller than space between groups. Layout constants are named `:root` tokens.
 - **Home page edge:** the masthead, hero words, club badges and stories share the header's left edge
   (`.mh-edge`). Only art bleeds past it.
-- **Shape:** the page is square: tiles, cards, tables, alerts and photos have no radius. Anything
-  pressed or floating is hand-cut, `rounded-cut` on buttons, chips, toggles, pagination and fields
-  and `rounded-cut-float` on menus, dialogs, popovers, toasts and tooltips. Never a neat rounded
-  corner or a pill.
-- **Elevation:** the page is flat. Floating things cast one hard shadow that is never blurred:
-  `shadow-hard` under light ones, `shadow-hard-cobalt` under ink ones. Dialogs sit on a 60% ink scrim
-  (`bg-overlay`). Tooltips have no caret.
-- **Motion:** buttons tilt 1.5° and grow 3% on hover and squash to 95% when pressed, under
+- **Shape:** Editorial utility geometry. Cards, panels and tables stay crisp and quiet (0 to 6px
+  corners). Interactive controls (`rounded-cut` on buttons, chips, toggles, pagination and fields)
+  use a clean 6px corner; floating overlays (`rounded-cut-float` on menus, dialogs, popovers,
+  toasts and tooltips) use 8px. Never pills on text buttons or oversized card radii above 8px.
+  Hand-drawn wobble stays in the Sherrin wordmark, MCG art, marker accents and story collages, not
+  form controls.
+- **Elevation:** Page cards stay flat. Floating overlays lift cleanly with soft editorial elevation
+  (`shadow-hard` under light panels, `shadow-hard-cobalt` under ink panels). Dialogs sit on a 60%
+  ink scrim (`bg-overlay`). Tooltips have no caret.
+- **Motion:** Buttons stay level on hover and press subtly (`active:scale-[0.98]`), under
   `motion-safe:` and never when disabled. Nothing moves under reduced motion. Never flash, pulse or
   shake a clock.
-- **Focus:** a 3px dashed outline, 4px out, in the ground's focus colour, through `focusOutline`. Never
-  a box-shadow ring, which Windows high contrast removes. Whole-row links, public tabs, picture tiles
-  and anything in a scroll strip draw it inside with `focusInset`. Sticky headers set
-  `scroll-padding-top`.
+- **Focus:** a 2px solid outline, 2px out, in the ground's focus colour (cobalt on light grounds),
+  through `focusOutline`. Never a box-shadow ring, which Windows high contrast removes. Whole-row
+  links, public tabs, picture tiles and anything in a scroll strip draw it inside with `focusInset`.
+  Sticky headers set `scroll-padding-top`.
 - **Targets:** at least 24px, and 44px for every control on a phone.
 
 Each line weight means one thing:
 
 | Line              | Meaning                                         |
 | ----------------- | ----------------------------------------------- |
-| Hairline          | Separation                                      |
+| Hairline (1px)    | Card edges, separation, quiet controls          |
 | 1.5px ink         | Under table headers                             |
-| 2px ink           | Fields, chips and small buttons                 |
-| 2.5px ink         | Buttons and floating things                     |
+| 1px input         | Fields, chips and outline buttons (`--input`)   |
+| 2px solid ring    | Keyboard focus                                  |
 | 3px underline     | The current tab                                 |
 | 4px top edge      | Which side                                      |
 | 6px sun left edge | Yours. It is the only side stripe allowed       |
@@ -260,29 +252,31 @@ One primitive per job, in `src/components/ui/`.
   view, first in its row and left-aligned. 44px tall, with the smaller sizes only in dense rows.
   Destructive is red and always confirmed in a dialog. A disabled button is dashed and sits beside its
   reason, and a link styled as a button is disabled with `aria-disabled`. Icon-only buttons need an
-  accessible name. A button that fills its row in a stack takes `noTilt`.
-- **Badges:** `badgeStyles`, torn tape sitting about one degree off straight and never more than two.
-  Always a word or letter, three per row at most. Uppercase 11px, except that a name, a query or
-  someone's own words pass `caps: false`.
-- **Chips and segmented controls:** `chipStyles`, hand-cut with a 2px ink edge, turning sun when picked.
-- **Menus, dialogs, sheets, toasts and tooltips:** `floatingStyles`, white with an ink edge, or ink for
-  toasts and tooltips. In a menu the current row gets the sun `highlighter`, and the pointer or
-  keyboard position a quiet fill with an inset dashed outline (`menuItemStyles`). Dialog buttons put
-  the primary first, and a destructive confirm opens on Cancel. A destructive choice never sits in a
-  toast, or in a menu without a dialog. Every toast has a Dismiss button: an error stays until it is
-  dismissed or replaced, success and info leave after five seconds.
+  accessible name.
+- **Badges:** `badgeStyles`, crisp straight 4px tags. Always a word or letter, three per row at most.
+  Uppercase 11px, except that a name, a query or someone's own words pass `caps: false`.
+- **Chips and segmented controls:** `chipStyles`, crisp 6px edge with a 1px `--input` border, turning
+  sun when picked.
+- **Menus, dialogs, sheets, toasts and tooltips:** `floatingStyles`, white with a hairline edge and
+  soft elevation, or ink for toasts and tooltips. In a menu the current row gets the sun
+  `highlighter`, and the pointer or keyboard position a quiet fill with an inset solid outline
+  (`menuItemStyles`). Dialog buttons put the primary first, and a destructive confirm opens on Cancel.
+  A destructive choice never sits in a toast, or in a menu without a dialog. Every toast has a Dismiss
+  button: an error stays until it is dismissed or replaced, success and info leave after five seconds.
 - **Disclosure:** detail people rarely need starts hidden, and the facts the page is for never do. Use
   `<details>` with `disclosureSummary`. A button that opens something in place sets `aria-expanded` and
   `aria-controls` and shows `DisclosureChevron`. A down-then-up arrow is only for extra options of one
   control, beside it, one per view. The label names what opens, never a bare "More".
 - **Drag and drop:** `SortableList` with `MoveButtons`. The grip is the only handle. The lifted row is
-  translucent and floats with the cut edge and hard shadow. A drop where the row started saves nothing,
-  and a drop during a save is refused with focus left on the grip. Each pick-up, move and drop is read
-  out with the row's name and place. The up and down buttons do the same job and keep focus on the row.
+  translucent and floats with `rounded-cut-float` and `shadow-hard`. A drop where the row started saves
+  nothing, and a drop during a save is refused with focus left on the grip. Each pick-up, move and drop
+  is read out with the row's name and place. The up and down buttons do the same job and keep focus on
+  the row.
 
 ### Fields
 
-`fieldStyles`: white with a 2px ink edge on every ground. A stone field reads as disabled.
+`fieldStyles`: white with a 1px `--input` edge (at least 3:1 contrast) on every ground. A stone field
+reads as disabled.
 
 - The label sits above in sentence case, is tied to its field, and holds only the name. Hints go in
   `aria-describedby`, and errors go below, tied to the field. A group of fields gets a `<fieldset>` and
@@ -312,17 +306,17 @@ stays ink. A queued alert floats with the floating cut and hard shadow.
 
 ### Navigation
 
-Every header is the same flat bar in its product's colour, with the wordmark and text tabs. The current
-place is a 3px underline plus heavier type, and keeps its width so the row never shifts. Tabs scroll
-sideways on phones with a fade at the edge. On Statly home, the AFL Trades overview and the Fantasy and
-Tipping front pages, the bar's logo stays away until the masthead's large wordmark has scrolled behind
-the bar (`useMastheadBrand`), so it never shows twice, and its arrival never moves the page. A header never cuts a link off: when they do not all fit,
-all of them move into the menu, which for signed-in Fantasy is below 1280px. The league
-switcher and account menu are hand-cut buttons.
+Every product starts with the same 44px Ink (`#111111`) top utility bar (`StatlyProductBar` on
+Fantasy and Tipping, and the public header bar on Statly home and AFL Trades) carrying Home, AFL
+Trades, Fantasy and Tipping. The active product carries a 3px sun underline.
 
-Above the Fantasy and Tipping headers sits a 44px row in the same colour with Home, AFL Trades, Fantasy
-and Tipping (`StatlyProductBar`), at every width. It scrolls away while the header sticks. Links to
-other products NEVER sit only inside a dropdown.
+Below that top strip sits a clean white product header (`.ground-white`) with the wordmark, section
+tabs (3px cobalt underline on the current tab), search and account controls. Tabs scroll sideways on
+phones with a fade at the edge. On Statly home, the AFL Trades overview and the Fantasy and Tipping
+front pages, the bar's logo stays away until the masthead's large wordmark has scrolled behind the
+bar (`useMastheadBrand`), so it never shows twice, and its arrival never moves the page. A header
+never cuts a link off: when they do not all fit, all of them move into the menu, which for signed-in
+Fantasy is below 1280px. Links to other products NEVER sit only inside a dropdown.
 
 ### Cards
 

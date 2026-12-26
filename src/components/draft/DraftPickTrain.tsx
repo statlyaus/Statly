@@ -133,7 +133,7 @@ export default function DraftPickTrain({
       <ol
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- A sideways list needs a keyboard-scroll target.
         tabIndex={0}
-        className="grid auto-cols-[minmax(13.5rem,1fr)] grid-flow-col gap-3 overflow-x-auto px-4 py-4 focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring"
+        className="grid auto-cols-[minmax(13.5rem,1fr)] grid-flow-col gap-3 overflow-x-auto px-4 py-4 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-solid focus-visible:outline-ring"
         aria-label="Draft picks"
       >
         {state.slots.map((slot) => {

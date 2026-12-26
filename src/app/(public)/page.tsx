@@ -42,8 +42,8 @@ interface ProductHub {
   readonly openLabel: string;
   /** The card's marker drawing, in colours that suit its ground (style guide, "Drawings and pictures"). */
   readonly drawing: string;
-  /** The product's colour (style guide, "Product colours"): the card's head and the hero button. */
-  readonly ground: 'ground-cobalt' | 'ground-red' | 'ground-sun';
+  /** Card header ground (style guide, "Product chrome"). */
+  readonly ground: 'ground-cobalt' | 'ground-ink' | 'ground-stone';
   readonly accent: 'accent-trades' | 'accent-fantasy' | 'accent-tipping';
   readonly tagline: string;
   /** Three things to do there, the likeliest first. */
@@ -72,7 +72,7 @@ const PRODUCT_HUBS: readonly ProductHub[] = [
     href: STATLY_FANTASY_ORIGIN,
     openLabel: 'Open Fantasy',
     drawing: '/brand/card-fantasy.svg',
-    ground: 'ground-red',
+    ground: 'ground-ink',
     accent: 'accent-fantasy',
     tagline: 'Win your league on nine stats',
     actions: [
@@ -90,7 +90,7 @@ const PRODUCT_HUBS: readonly ProductHub[] = [
     href: STATLY_TIPPING_ORIGIN,
     openLabel: 'Open Tipping',
     drawing: '/brand/card-tipping.svg',
-    ground: 'ground-sun',
+    ground: 'ground-stone',
     accent: 'accent-tipping',
     tagline: 'Tip the footy with your mates',
     actions: [
@@ -127,11 +127,14 @@ export default async function HomePage(): Promise<ReactElement> {
         </div>
 
         <div className="mt-8 flex flex-wrap items-center gap-3">
-          {PRODUCT_HUBS.map((hub) => (
+          {PRODUCT_HUBS.map((hub, index) => (
             <Link
               key={hub.name}
               href={hub.href}
-              className={cn(buttonStyles({ variant: 'primary', size: 'lg' }), hub.accent)}
+              className={buttonStyles({
+                variant: index === 0 ? 'primary' : 'outline',
+                size: 'lg',
+              })}
             >
               {hub.openLabel}
             </Link>

@@ -149,7 +149,7 @@ export default function JoinLeaguePage(): ReactElement {
     const activeInviteCode = code || searchCode;
     return (
       <div className="min-h-screen bg-muted px-4 py-10 text-foreground">
-        <section className="mx-auto max-w-md rounded-cut border-2 border-foreground bg-card p-6 text-center">
+        <section className="mx-auto max-w-md rounded-cut border border-border bg-card p-6 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-cut bg-accent text-brand-bar">
             <UserPlus className="h-5 w-5" aria-hidden="true" />
           </div>
@@ -182,7 +182,7 @@ export default function JoinLeaguePage(): ReactElement {
   if (joinedLeague) {
     return (
       <div className="min-h-screen bg-muted px-4 py-10 text-foreground">
-        <section className="mx-auto max-w-lg rounded-cut border-2 border-foreground bg-card p-6 text-center">
+        <section className="mx-auto max-w-lg rounded-cut border border-border bg-card p-6 text-center">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-cut bg-success-soft text-success">
             <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
           </div>

@@ -96,7 +96,7 @@ export default function MainNavigation({
       />
       <header
         data-sticky-header="app"
-        className="ground-red sticky top-0 z-50 border-b border-transparent print:hidden"
+        className="ground-white sticky top-0 z-50 border-b border-border print:hidden"
         role="banner"
       >
         <div className="mx-auto grid h-16 w-full max-w-[var(--app-shell-max-width)] grid-cols-[minmax(0,max-content)_minmax(0,1fr)_minmax(0,max-content)] items-center gap-3 px-4 sm:px-6 lg:px-8">
@@ -120,7 +120,7 @@ export default function MainNavigation({
                     aria-current={isActive ? 'page' : undefined}
                     className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-none border-b-[3px] px-3 py-2 text-sm transition ${focusInset} ${
                       isActive
-                        ? 'border-foreground font-bold text-foreground'
+                        ? 'border-primary font-bold text-primary'
                         : 'border-transparent font-semibold text-muted-foreground hover:text-foreground'
                     }`}
                   >
@@ -146,7 +146,7 @@ export default function MainNavigation({
 
             {showLeagueSwitcher ? (
               <div className={cn('hidden', barFrom.show)}>
-                <LeagueSwitcher triggerClassName="hover:bg-brand-bar-hover" />
+                <LeagueSwitcher />
               </div>
             ) : null}
 
@@ -178,7 +178,7 @@ export default function MainNavigation({
             <button
               type="button"
               onClick={() => setIsMobileOpen((open) => !open)}
-              className={cn(buttonStyles(), 'size-11 px-0 hover:bg-brand-bar-hover', barFrom.hide)}
+              className={cn(buttonStyles(), 'size-11 px-0', barFrom.hide)}
               aria-expanded={isMobileOpen}
               aria-controls="mobile-main-navigation"
               aria-label={isMobileOpen ? 'Close navigation' : 'Open navigation'}

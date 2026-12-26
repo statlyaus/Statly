@@ -55,7 +55,7 @@ export function StandingsResults({
         tabIndex={0}
         role="region"
         aria-label="Results by round table"
-        className="relative overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:-outline-offset-[3px]"
+        className="relative overflow-x-auto focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2"
       >
         <table className={cn(tableStyles.table, 'table-fixed')} style={{ minWidth }}>
           <caption className="sr-only">Results by round for every team, in ladder order</caption>

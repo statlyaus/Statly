@@ -66,10 +66,7 @@ export function AccountMenu({
     <Menu as="div" className="relative">
       <MenuButton
         aria-label={`Account menu (${label})`}
-        className={cn(
-          buttonStyles({ size: 'sm' }),
-          'min-h-11 gap-3 px-2.5 hover:bg-brand-bar-hover'
-        )}
+        className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 gap-3 px-2.5')}
       >
         <AccountAvatar
           photoURL={user.photoURL ?? null}

@@ -1,11 +1,11 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 
 /**
- * Class recipes for plain controls built on Statly's semantic tokens: the Marker controls in
- * docs/product/style-guide.md ("Shape", "Focus", "Motion", "Components"). Buttons and fields have
- * the shared hand-cut edge (`rounded-cut`) and an ink edge; badges are torn tape (`tape`). Focus is
- * a 3px dashed outline in the ground's focus colour. Primary follows the ground (cobalt on light
- * grounds, sun on cobalt and ink); a field is white with ink text on every ground.
+ * Class recipes for plain controls built on Statly's semantic tokens: editorial utility controls in
+ * docs/product/style-guide.md ("Shape", "Focus", "Motion", "Components"). Buttons and fields use
+ * crisp 6px corners (`rounded-cut`) with 1px edges; badges are straight 4px tags. Focus is a 2px
+ * solid outline in the ground's focus colour. Primary follows the ground (cobalt on light grounds,
+ * sun on cobalt and ink); a field is white with ink text on every ground.
  *
  * cva does not merge classes, so a border width lives only in the size variants and a border colour
  * only in the style variants; nothing in a base string is overridden by a variant.
@@ -13,51 +13,46 @@ import { cva, type VariantProps } from 'class-variance-authority';
 
 // An outline, not a box-shadow ring: forced colours (Windows high contrast) drop box-shadows.
 export const focusOutline =
-  'focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:outline-offset-4';
+  'focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2';
 
-// The same ring drawn 3px inside the edge, for things that fill their box or sit packed in a grid or
-// scroll strip (whole-row links, card footers, picture tiles), where a ring 7px out would be cut off
+// The same ring drawn 2px inside the edge, for things that fill their box or sit packed in a grid or
+// scroll strip (whole-row links, card footers, picture tiles), where an outer ring would be cut off
 // or cover the next item (Apple, Collections).
 export const focusInset =
-  'focus-visible:outline-[3px] focus-visible:outline-dashed focus-visible:outline-ring focus-visible:outline-offset-[-3px]';
+  'focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-[-2px]';
 
-// Alias for inset dashed outline on full-width rows and bar tabs.
+// Alias for inset solid outline on full-width rows and bar tabs.
 export const focusOutlineInset = focusInset;
 
-// Disabled controls are dashed and muted, with no tilt. `aria-disabled` covers links styled as
-// buttons, which cannot take `disabled`.
+// Disabled controls are dashed and muted. `aria-disabled` covers links styled as buttons, which
+// cannot take `disabled`.
 const buttonDisabled =
   'disabled:cursor-not-allowed disabled:border-dashed disabled:border-muted-foreground disabled:bg-transparent disabled:text-muted-foreground aria-disabled:cursor-not-allowed aria-disabled:border-dashed aria-disabled:border-muted-foreground aria-disabled:bg-transparent aria-disabled:text-muted-foreground';
 
-// Hover tilts 1.5° and grows 3%; pressing squashes to 95%. Only with motion allowed, and never on a
-// disabled control.
-const pressable = 'motion-safe:not-disabled:not-aria-disabled:active:scale-95';
-const tilt =
-  'motion-safe:not-disabled:not-aria-disabled:hover:-rotate-[1.5deg] motion-safe:not-disabled:not-aria-disabled:hover:scale-[1.03]';
-// Cancels the tilt on a full-width button: across a wide button the tilted corner lifts past the
-// 8px gap onto its neighbour (Apple, Lockups). Merge it after `buttonStyles()` with `cn`.
-export const noTilt =
-  'motion-safe:not-disabled:not-aria-disabled:hover:rotate-0 motion-safe:not-disabled:not-aria-disabled:hover:scale-100';
+// Subtle tactile press when motion is allowed, and never on a disabled control.
+const pressable = 'motion-safe:not-disabled:not-aria-disabled:active:scale-[0.98]';
+// Kept for backwards compatibility with full-width button callers.
+export const noTilt = '';
 
 export const buttonStyles = cva(
-  `inline-flex cursor-pointer items-center justify-center gap-2 rounded-cut font-display font-extrabold transition ${focusOutline} ${pressable} ${buttonDisabled}`,
+  `inline-flex cursor-pointer items-center justify-center gap-2 rounded-cut font-display font-bold transition ${focusOutline} ${pressable} ${buttonDisabled}`,
   {
     variants: {
       variant: {
-        // The product's colour (cobalt, Fantasy red, Tipping sun); a coloured ground swaps in its own.
-        primary: `border-foreground bg-product-accent text-product-accent-foreground hover:bg-product-accent/90 ${tilt}`,
-        outline: `border-foreground bg-background text-foreground hover:bg-muted ${tilt}`,
-        // No tilt: the ghost is an underlined word that gains a quiet fill on hover.
-        ghost:
-          'border-transparent bg-transparent text-foreground underline decoration-2 underline-offset-[5px] hover:bg-muted',
-        // Red fill; inside Fantasy, whose main action is red, red words on white instead.
-        danger: `border-foreground bg-product-danger text-product-danger-foreground hover:bg-product-danger/90 ${tilt}`,
+        // Cobalt on light grounds; a coloured ground swaps in its own primary fill.
+        primary:
+          'border-product-accent bg-product-accent text-product-accent-foreground hover:bg-product-accent/90',
+        outline: 'border-input bg-background text-foreground hover:bg-muted',
+        ghost: 'border-transparent bg-transparent text-foreground hover:bg-muted',
+        // Red fill across every product, always distinct from cobalt primary actions.
+        danger:
+          'border-product-danger bg-product-danger text-product-danger-foreground hover:bg-product-danger/90',
       },
       size: {
-        lg: 'min-h-12 border-[2.5px] text-base',
-        md: 'min-h-11 border-[2.5px] text-sm',
-        sm: 'min-h-8 border-2 text-[0.8125rem]',
-        xs: 'min-h-7 border-2 text-xs',
+        lg: 'min-h-12 border text-base',
+        md: 'min-h-11 border text-sm',
+        sm: 'min-h-8 border text-[0.8125rem]',
+        xs: 'min-h-7 border text-xs',
       },
     },
     // Side padding depends on both axes (the ghost is tighter), so it lives here rather than in
@@ -95,7 +90,7 @@ export const resultFill = {
 } as const;
 
 export const badgeStyles = cva(
-  'tape inline-flex items-center gap-1 whitespace-nowrap font-display text-[0.6875rem] font-extrabold',
+  'tape inline-flex items-center gap-1 whitespace-nowrap font-display text-[0.6875rem] font-bold',
   {
     variants: {
       tone: {
@@ -129,15 +124,15 @@ export const badgeStyles = cva(
 );
 
 /**
- * Filter and choice chips (style guide, "Chips and segmented controls"): the hand-cut edge with a 2px
- * ink line, a quiet fill on hover, and sun with ink text when picked. 44px tall for phones.
+ * Filter and choice chips (style guide, "Chips and segmented controls"): crisp 6px corners with a
+ * 1px edge, a quiet fill on hover, and sun with ink text when picked. 44px tall for phones.
  */
 export const chipStyles = cva(
-  `inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-cut border-2 border-foreground px-4 font-display text-sm font-bold transition ${focusOutline}`,
+  `inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-cut border border-input px-4 font-display text-sm font-semibold transition ${focusOutline}`,
   {
     variants: {
       picked: {
-        true: 'bg-warning text-warning-foreground',
+        true: 'border-foreground bg-warning text-warning-foreground',
         false: 'bg-card text-foreground hover:bg-muted',
       },
     },
@@ -164,7 +159,7 @@ export const alertStyles = cva('text-foreground', {
 });
 
 export const fieldStyles = cva(
-  `w-full rounded-cut border-2 border-input bg-field px-3 text-sm text-field-foreground transition placeholder:text-field-placeholder ${focusOutline} disabled:cursor-not-allowed disabled:border-dashed disabled:border-field-placeholder disabled:bg-muted disabled:text-field-placeholder`,
+  `w-full rounded-cut border border-input bg-field px-3 text-sm text-field-foreground transition placeholder:text-field-placeholder ${focusOutline} disabled:cursor-not-allowed disabled:border-dashed disabled:border-field-placeholder disabled:bg-muted disabled:text-field-placeholder`,
   {
     variants: { size: { md: 'h-11', sm: 'h-9', area: 'min-h-24 py-2' } },
     defaultVariants: { size: 'md' },
@@ -197,14 +192,13 @@ export const tableStyles = {
 
 export const textLinkStyles = `font-semibold text-foreground underline decoration-transparent underline-offset-4 hover:decoration-current ${focusOutline}`;
 
-// Floating things (menus, dialogs, sheets, popovers, toasts, tooltips) share the floating cut and
-// one hard shadow. Light ones are white with a 2.5px ink edge and an ink shadow; ink ones (toasts,
-// tooltips) have no edge and a cobalt shadow. The ground class sets the roles inside the panel, so a
-// portalled panel reads right wherever it lands.
+// Floating overlays (menus, dialogs, sheets, popovers, toasts, tooltips) use crisp 8px corners and
+// soft editorial elevation. Light panels have a 1px hairline border; ink panels (toasts, tooltips)
+// have no border and a cobalt-tinted shadow.
 export const floatingStyles = cva('rounded-cut-float', {
   variants: {
     tone: {
-      light: 'ground-white border-[2.5px] border-foreground shadow-hard',
+      light: 'ground-white border border-border shadow-hard',
       ink: 'ground-ink shadow-hard-cobalt',
     },
   },
@@ -213,20 +207,16 @@ export const floatingStyles = cva('rounded-cut-float', {
 
 // A row in a menu, listbox or command list. The current value gets the sun highlighter
 // (`aria-current` or Headless UI's `data-selected`); the pointer or keyboard position gets a quiet
-// fill and an inset dashed outline, because the fill alone is 1.05:1 on white. Rows that never take
-// DOM focus say where the position is: Headless UI sets `data-focus` (the default); a combobox
-// option sets `aria-selected`, which Headless UI uses for the current value instead, hence the
-// variant. Rows stack with no gap, so a row that does take DOM focus draws its ring inside too, never
-// over the rows above and below (Apple, Lockups: room to grow).
+// fill and an inset solid outline, because the fill alone is 1.05:1 on white.
 export const menuItemStyles = cva(
   `flex min-h-11 w-full items-center gap-3 px-3 text-left font-display text-sm font-semibold text-foreground transition-colors hover:bg-muted ${focusInset} aria-[current=true]:highlighter data-selected:highlighter`,
   {
     variants: {
       position: {
         'data-focus':
-          'data-focus:bg-muted data-focus:outline-2 data-focus:-outline-offset-2 data-focus:outline-dashed data-focus:outline-ring',
+          'data-focus:bg-muted data-focus:outline-2 data-focus:-outline-offset-2 data-focus:outline-solid data-focus:outline-ring',
         'aria-selected':
-          'aria-selected:bg-muted aria-selected:outline-2 aria-selected:-outline-offset-2 aria-selected:outline-dashed aria-selected:outline-ring',
+          'aria-selected:bg-muted aria-selected:outline-2 aria-selected:-outline-offset-2 aria-selected:outline-solid aria-selected:outline-ring',
       },
     },
     defaultVariants: { position: 'data-focus' },

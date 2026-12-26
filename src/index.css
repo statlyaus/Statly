@@ -50,22 +50,21 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-saira), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-hand: var(--font-caveat), cursive;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  /* The hand-cut edge every pressable control shares (style guide, "Shape"): asymmetric elliptical
-     radii, never a neat corner or a pill. Utility: rounded-cut. */
-  --radius-cut: 255px 14px 225px 14px / 14px 225px 14px 255px;
-  /* The floating cut: menus, dialogs, sheets, toasts and tooltips. Utility: rounded-cut-float. */
-  --radius-cut-float: 8px 255px 10px 225px / 225px 10px 255px 8px;
-  /* Floating things cast one hard shadow, never blurred (style guide, "Elevation"): ink under light
-     floating things, cobalt under ink ones. Utilities: shadow-hard, shadow-hard-cobalt. */
-  --shadow-hard: 5px 6px 0 var(--brand-ink);
-  --shadow-hard-cobalt: 5px 6px 0 var(--brand-cobalt);
+  /* Editorial utility geometry (style guide, "Shape"): crisp 6px corners on buttons, fields and
+     chips, and 8px on floating overlays. Hand-drawn character stays in the wordmark and art. */
+  --radius-cut: 6px;
+  --radius-cut-float: 8px;
+  /* Floating overlays lift cleanly with soft editorial elevation (style guide, "Elevation"). */
+  --shadow-hard: 0 14px 36px -10px rgb(17 17 17 / 0.16), 0 4px 12px -2px rgb(17 17 17 / 0.08);
+  --shadow-hard-cobalt:
+    0 14px 36px -10px rgb(26 44 255 / 0.24), 0 4px 12px -2px rgb(17 17 17 / 0.14);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -178,7 +177,7 @@
   ); /* Hover on a brand-bar fill; the red and sun grounds redefine it for their bars */
   --overlay: color-mix(in srgb, var(--brand-ink) 60%, transparent); /* Scrim behind dialogs */
   --border: var(--brand-hairline); /* Decorative only; never the only edge of a control */
-  --input: var(--brand-ink); /* Field edge: 2px ink, 18.9:1 on white (WCAG 1.4.11 needs 3:1) */
+  --input: #76726a; /* Field edge: crisp 1px neutral, 4.7:1 on white and 3.8:1 on stone (WCAG 1.4.11) */
   /* A field is white with ink text on every ground; no ground redefines these. */
   --field: #fff;
   --field-foreground: var(--brand-ink);
@@ -199,29 +198,30 @@
   --draft-room-bar: 3.75rem; /* The draft room's own bar: a 44px button plus 6px above and below */
 }
 
-/* Product colours (style guide, "Product colours", owner 2026-12-21). Each product's shell carries
-   data-product; the :root:has() form reaches dialogs and menus portalled to <body>. Fantasy is brand
-   red with white text, so its danger action turns into red words on white and never matches the main
-   action; LIVE keeps --status-live with its word and dot. Tipping is sun with ink text and an ink
-   focus ring: a sun ring is 1.55:1 on paper. */
+/* Unified editorial utility chrome (style guide, "Product chrome", owner 2026-12-25). All three
+   products share Cobalt as primary action and focus on light grounds, Ink for the top switcher and
+   footers, Red strictly for live, errors and destructive actions, and Sun strictly for yours and
+   now. `data-product` remains on product shells for structure without overriding semantic colours. */
 [data-product='fantasy'],
 :root:has([data-product='fantasy']) {
-  --product: var(--brand-red);
+  --product: var(--brand-cobalt);
   --product-foreground: #fff;
-  --product-ring: var(--brand-red);
+  --product-ring: var(--brand-cobalt);
   --product-accent: var(--product);
   --product-accent-foreground: var(--product-foreground);
-  --product-danger: #fff;
-  --product-danger-foreground: var(--destructive-text);
+  --product-danger: var(--brand-red);
+  --product-danger-foreground: #fff;
   --ring: var(--product-ring);
 }
 [data-product='tipping'],
 :root:has([data-product='tipping']) {
-  --product: var(--brand-sun);
-  --product-foreground: var(--brand-ink);
-  --product-ring: var(--brand-ink);
+  --product: var(--brand-cobalt);
+  --product-foreground: #fff;
+  --product-ring: var(--brand-cobalt);
   --product-accent: var(--product);
   --product-accent-foreground: var(--product-foreground);
+  --product-danger: var(--brand-red);
+  --product-danger-foreground: #fff;
   --ring: var(--product-ring);
 }
 
@@ -299,6 +299,7 @@
     --product-accent: var(--brand-sun);
     --product-accent-foreground: var(--brand-ink);
     --ring: var(--brand-sun);
+    --brand-bar-hover: color-mix(in srgb, #fff 14%, var(--brand-ink));
     --border: rgb(255 255 255 / 20%);
     --result-win: #fff;
     --result-win-foreground: var(--brand-ink);
@@ -353,7 +354,7 @@
     --product-accent-foreground: var(--brand-cobalt);
   }
   .accent-fantasy {
-    --product-accent: var(--brand-red);
+    --product-accent: var(--brand-ink);
     --product-accent-foreground: #fff;
   }
   .accent-tipping {
@@ -491,35 +492,9 @@
   letter-spacing: -0.01em;
 }
 
-/* Torn tape for badges (style guide, "Badges"): a ragged clip and about one degree off straight,
-   alternating direction between sibling badges. A still tilt is not motion, so reduced motion keeps
-   it. */
+/* Clean straight tag shape for badges (style guide, "Badges", owner 2026-12-25). */
 @utility tape {
-  /* Jags in px on the x axis so a long badge keeps clear of its first and last letters. */
-  clip-path: polygon(
-    0 8%,
-    4px 0,
-    8px 10%,
-    12px 0,
-    100% 4%,
-    calc(100% - 4px) 14%,
-    100% 30%,
-    calc(100% - 3px) 50%,
-    100% 70%,
-    calc(100% - 4px) 86%,
-    100% 100%,
-    calc(100% - 12px) 92%,
-    calc(100% - 16px) 100%,
-    0 96%,
-    4px 82%,
-    0 64%,
-    3px 44%,
-    0 26%
-  );
-  rotate: -1.2deg;
-  &:nth-of-type(even) {
-    rotate: 1deg;
-  }
+  border-radius: 4px;
 }
 
 /* The sun highlighter swipe behind the current row of a menu or list (style guide, "Menus, dialogs,

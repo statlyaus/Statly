@@ -52,7 +52,7 @@ export default function PracticeDraftBoardModal({
       aria-modal="true"
       aria-label="Full draft board"
     >
-      <div className="flex max-h-[90vh] w-full max-w-[1400px] flex-col overflow-hidden rounded-cut-float border-[2.5px] border-foreground bg-card shadow-hard">
+      <div className="flex max-h-[90vh] w-full max-w-[1400px] flex-col overflow-hidden rounded-cut-float border border-border bg-card shadow-hard">
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
           <div>
             <h2 className="heading-card">Full Draft Board</h2>

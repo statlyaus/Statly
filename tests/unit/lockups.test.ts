@@ -64,7 +64,7 @@ describe('lockups: room to grow', () => {
       const merged = cn(buttonStyles({ variant }), noTilt);
       expect(merged).not.toContain('-rotate-[1.5deg]');
       expect(merged).not.toContain('scale-[1.03]');
-      expect(merged).toContain('active:scale-95');
+      expect(merged).toContain('active:scale-[0.98]');
     }
   });
 

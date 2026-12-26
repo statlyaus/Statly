@@ -16,9 +16,9 @@ describe('DisclosureChevron', () => {
 });
 
 describe('disclosureSummary', () => {
-  it('gives a summary a 44px target and the dashed outline focus, keeping the native triangle', () => {
+  it('gives a summary a 44px target and the solid outline focus, keeping the native triangle', () => {
     expect(disclosureSummary).toContain('min-h-11');
-    expect(disclosureSummary).toContain('focus-visible:outline-dashed');
+    expect(disclosureSummary).toContain('focus-visible:outline-solid');
     expect(disclosureSummary.split(/\s+/)).not.toContain('flex');
     expect(disclosureSummary.split(/\s+/)).not.toContain('list-none');
   });

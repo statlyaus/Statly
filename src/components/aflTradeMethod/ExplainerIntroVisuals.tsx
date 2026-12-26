@@ -62,7 +62,7 @@ export function IntroWhat() {
             return (
               <li
                 key={year}
-                className={`${ground} grid content-start gap-1 border-2 border-foreground p-3`}
+                className={`${ground} grid content-start gap-1 border border-border p-3`}
               >
                 <Sketch kind={kind} />
                 <span
@@ -291,7 +291,7 @@ export function IntroWhy() {
   return (
     <div className="grid gap-3">
       {points.map(([head, body]) => (
-        <div key={head} className="grid gap-1 border-2 border-foreground bg-card p-4">
+        <div key={head} className="grid gap-1 border border-border bg-card p-4">
           <span className="font-display text-[1.125rem] font-bold">{head}</span>
           <span className="text-[0.9375rem] leading-relaxed">{body}</span>
         </div>
@@ -389,7 +389,7 @@ export const seasonBars = DAWSON_SEASONS.map((x) => ({
 export function Meet() {
   return (
     <div className="grid gap-5">
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-2 border-foreground p-4">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 border border-border p-4">
         <div className="grid gap-1">
           <span className="text-[0.8125rem] text-muted-foreground">From</span>
           <span className="font-display text-[1.375rem] font-bold">{DAWSON_TRADE.from}</span>

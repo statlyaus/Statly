@@ -20,8 +20,7 @@ const SORT_LABEL: Record<SortKey, string> = { net: 'PAV +/−', perDeal: 'Per tr
 const SORT_SPOKEN: Record<SortKey, string> = { net: 'PAV net', perDeal: 'Per trade' };
 type Sort = { readonly key: SortKey; readonly dir: 1 | -1 };
 
-const focusRing =
-  'focus-visible:outline-[3px] focus-visible:outline-ring focus-visible:outline-dashed';
+const focusRing = 'focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid';
 
 function sortRows(rows: readonly GeneralManagerLadderRow[], { key, dir }: Sort) {
   return [...rows].sort(
@@ -46,7 +45,7 @@ export function GeneralManagersTable({ rows }: { rows: readonly GeneralManagerLa
       <p className="sr-only" aria-live="polite">
         {`${sortedBy}.`}
       </p>
-      <table className={cn(tableStyles.table, 'tabular-nums sm:text-base')}>
+      <table className={cn(tableStyles.table, 'tabular-nums max-sm:text-[0.8125rem] sm:text-base')}>
         <caption className="sr-only">{sortedBy}</caption>
         <thead>
           <tr className={tableStyles.headRow}>
@@ -80,7 +79,13 @@ export function GeneralManagersTable({ rows }: { rows: readonly GeneralManagerLa
               <td className={cn(tableStyles.td, tableStyles.number, 'px-1 text-muted-foreground')}>
                 {index + 1}
               </td>
-              <th scope="row" className={cn(tableStyles.td, 'px-1 font-display font-bold sm:px-2')}>
+              <th
+                scope="row"
+                className={cn(
+                  tableStyles.td,
+                  'min-[380px]:whitespace-nowrap px-1 font-display font-bold sm:px-2'
+                )}
+              >
                 {row.person}
                 {row.unconfirmed ? (
                   <>

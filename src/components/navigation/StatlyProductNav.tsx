@@ -24,9 +24,9 @@ function ProductBadge({ product }: { readonly product: StatlyProduct }): ReactEl
 }
 
 /**
- * The row of Statly links above the Fantasy and Tipping headers, so the way back to statly.com.au
- * and AFL Trades is always in view. Same labels as the public site's tabs. It scrolls away; the
- * header below it sticks.
+ * The unified Ink (#111) product bar above the Fantasy and Tipping headers, so the way back to
+ * statly.com.au and AFL Trades is always in view. Same labels as the public site's tabs. It
+ * scrolls away; the clean white header below it sticks.
  */
 export function StatlyProductBar({
   current,
@@ -39,13 +39,7 @@ export function StatlyProductBar({
   readonly className?: string;
 }): ReactElement {
   return (
-    <nav
-      aria-label="Statly"
-      className={cn(
-        current === 'fantasy' ? 'ground-red' : 'ground-sun',
-        'border-b border-border print:hidden'
-      )}
-    >
+    <nav aria-label="Statly" className="ground-ink border-b border-border print:hidden">
       <div
         className={cn(
           'mx-auto flex w-full max-w-6xl gap-1 overflow-x-auto px-4 sm:gap-3 sm:px-6 lg:px-10',
@@ -71,7 +65,7 @@ export function StatlyProductBar({
               {isCurrent ? (
                 <span
                   aria-hidden="true"
-                  className="absolute inset-x-2 bottom-0 h-[3px] bg-foreground"
+                  className="absolute inset-x-2 bottom-0 h-[3px] bg-primary"
                 />
               ) : null}
             </Link>

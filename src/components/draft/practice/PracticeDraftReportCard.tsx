@@ -70,7 +70,7 @@ export function PracticeDraftReportCard({
   return (
     <div className="min-h-screen bg-muted text-foreground">
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
-        <header className="flex flex-col gap-4 rounded-cut border-2 border-foreground bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
+        <header className="flex flex-col gap-4 rounded-cut border border-border bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
             <div className="flex size-16 shrink-0 items-center justify-center rounded-cut bg-foreground font-display text-2xl font-black text-background">
               {reportCard?.grade ?? '—'}

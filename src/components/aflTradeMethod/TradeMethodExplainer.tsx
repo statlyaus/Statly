@@ -154,7 +154,7 @@ function Progress({ step, onPick }: { step: number; onPick: (n: number) => void 
               type="button"
               onClick={() => onPick(firstIdx)}
               aria-current={active ? 'step' : undefined}
-              className={`grid cursor-pointer gap-1.5 border-r border-border px-3 py-2 text-left last:border-r-0 focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-dashed focus-visible:outline-ring ${ground}`}
+              className={`grid cursor-pointer gap-1.5 border-r border-border px-3 py-2 text-left last:border-r-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-solid focus-visible:outline-ring ${ground}`}
             >
               <span className="truncate font-display text-[0.8125rem] font-semibold">{label}</span>
               <span className="flex gap-1">
@@ -311,7 +311,7 @@ export function TradeMethodExplainer() {
 
         <section
           ref={sectionRef}
-          className="ground-white flex min-h-0 flex-1 scroll-mt-28 flex-col border-2 border-foreground print:hidden"
+          className="ground-white flex min-h-0 flex-1 scroll-mt-28 flex-col border border-border print:hidden"
           aria-label="How PAV is calculated, step by step"
         >
           <Progress step={step} onPick={go} />
