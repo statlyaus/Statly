@@ -28,14 +28,31 @@ export function longestFirst<T>(
     .sort((a, b) => b.seconds - a.seconds || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
+/** Items only the last shard can run, and the extra setup that costs it. */
+export interface LastShardOnly<T> {
+  matches: (item: T) => boolean;
+  setupSeconds: number;
+}
+
 export function shardByDuration<T>(
   items: readonly T[],
   keyOf: (item: T) => string,
   durations: FileDurations,
-  count: number
+  count: number,
+  lastShardOnly?: LastShardOnly<T>
 ): T[][] {
   const shards = Array.from({ length: count }, () => ({ total: 0, items: [] as T[] }));
-  for (const { item, seconds } of longestFirst(items, keyOf, durations)) {
+  const last = shards[count - 1]!;
+  const ordered = longestFirst(items, keyOf, durations);
+  if (lastShardOnly) {
+    last.total = lastShardOnly.setupSeconds;
+    for (const { item, seconds } of ordered.filter(({ item }) => lastShardOnly.matches(item))) {
+      last.total += seconds;
+      last.items.push(item);
+    }
+  }
+  for (const { item, seconds } of ordered) {
+    if (lastShardOnly?.matches(item)) continue;
     const target = shards.reduce((least, shard) => (shard.total < least.total ? shard : least));
     target.total += seconds;
     target.items.push(item);

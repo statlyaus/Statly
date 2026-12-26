@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { hash } from 'node:crypto';
 
 import { z } from 'zod';
 
@@ -19,37 +19,72 @@ function assertPlainObject(value: object): asserts value is Record<string, unkno
   }
 }
 
-function canonicalize(value: unknown, ancestors: WeakSet<object>): string {
+/** Object keys in UTF-16 code unit order, which is also the default sort order. */
+function sortedKeys(value: object): string[] {
+  const keys = Object.keys(value);
+  for (let index = 1; index < keys.length; index += 1) {
+    if (keys[index - 1]! > keys[index]!) return keys.sort();
+  }
+  return keys;
+}
+
+// The same few hundred field names make up nearly every document, so their quoted form is kept. The cap
+// bounds it when a document is keyed by data, such as player ids.
+const quotedKeys = new Map<string, string>();
+const QUOTED_KEY_LIMIT = 5_000;
+
+function quotedKey(key: string): string {
+  const known = quotedKeys.get(key);
+  if (known !== undefined) return known;
+  const quoted = `${JSON.stringify(key)}:`;
+  if (quotedKeys.size < QUOTED_KEY_LIMIT) quotedKeys.set(key, quoted);
+  return quoted;
+}
+
+// Every content address is checked through here, often many times over one large graph, so this avoids
+// temporary arrays and hashed look-ups. `ancestors` is the path from the root to `value`; it is short,
+// so scanning it is cheaper than a set.
+function canonicalize(value: unknown, ancestors: object[]): string {
+  if (typeof value === 'string') return JSON.stringify(value);
   if (value === null) return 'null';
-  if (typeof value === 'boolean' || typeof value === 'string') return JSON.stringify(value);
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) {
       throw new TypeError('Canonical JSON does not accept non-finite numbers.');
     }
-    return JSON.stringify(value);
+    return String(value);
   }
   if (typeof value !== 'object') {
     throw new TypeError('Canonical JSON does not accept undefined, bigint, symbols, or functions.');
   }
-  if (ancestors.has(value)) throw new TypeError('Canonical JSON does not accept cycles.');
+  if (ancestors.includes(value)) throw new TypeError('Canonical JSON does not accept cycles.');
 
-  ancestors.add(value);
-  try {
-    if (Array.isArray(value)) {
-      for (let index = 0; index < value.length; index += 1) {
-        if (!(index in value)) throw new TypeError('Canonical JSON does not accept sparse arrays.');
-      }
-      return `[${value.map((entry) => canonicalize(entry, ancestors)).join(',')}]`;
+  ancestors.push(value);
+  let json: string;
+  if (Array.isArray(value)) {
+    for (let index = 0; index < value.length; index += 1) {
+      if (!(index in value)) throw new TypeError('Canonical JSON does not accept sparse arrays.');
     }
-
+    json = '[';
+    for (let index = 0; index < value.length; index += 1) {
+      if (index > 0) json += ',';
+      json += canonicalize(value[index], ancestors);
+    }
+    json += ']';
+  } else {
     assertPlainObject(value);
-    const properties = Object.keys(value)
-      .sort()
-      .map((key) => `${JSON.stringify(key)}:${canonicalize(value[key], ancestors)}`);
-    return `{${properties.join(',')}}`;
-  } finally {
-    ancestors.delete(value);
+    json = '{';
+    let first = true;
+    for (const key of sortedKeys(value)) {
+      if (first) first = false;
+      else json += ',';
+      json += quotedKey(key);
+      json += canonicalize(value[key], ancestors);
+    }
+    json += '}';
   }
+  ancestors.pop();
+  return json;
 }
 
 /**
@@ -57,7 +92,7 @@ function canonicalize(value: unknown, ancestors: WeakSet<object>): string {
  * trade-intelligence artifacts. It is an integrity primitive, not proof of authority or authorship.
  */
 export function canonicalizeAflTradeJson(value: unknown): string {
-  return canonicalize(value, new WeakSet());
+  return canonicalize(value, []);
 }
 
 export function canonicalizeAndSha256AflTradeJson(value: unknown): {
@@ -67,7 +102,7 @@ export function canonicalizeAndSha256AflTradeJson(value: unknown): {
   const canonicalJson = canonicalizeAflTradeJson(value);
   return {
     canonicalJson,
-    sha256: createHash('sha256').update(canonicalJson, 'utf8').digest('hex'),
+    sha256: hash('sha256', canonicalJson, 'hex'),
   };
 }
 

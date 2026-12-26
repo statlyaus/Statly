@@ -1,5 +1,8 @@
-import '@testing-library/jest-dom/vitest';
+import type {} from '@testing-library/jest-dom/vitest';
 import { afterEach, beforeAll, vi } from 'vitest';
+
+// The DOM matchers take about 0.07 seconds a file to load, and most files run in Node with no DOM.
+if (typeof document !== 'undefined') await import('@testing-library/jest-dom/vitest');
 
 vi.mock('server-only', () => ({}));
 
