@@ -2,10 +2,10 @@ import { randomInt } from 'node:crypto';
 
 import { Prisma, type PrismaClient, type TippingMissedTipRule } from '@prisma/client';
 
-import { buildExternalUserEmail } from '@/lib/externalUserEmail';
 import { prisma } from '@/lib/prisma';
 
 import { compSeason, loadSeasonFixture } from './fixture';
+import { ACCOUNT_DELETED, ensureAccountRow } from '@/server/account/accountRow';
 
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const TIPPING_INVITE_CODE_LENGTH = 8;
@@ -26,7 +26,8 @@ export type CompCommandCode =
   | 'not-member'
   | 'season-not-over'
   | 'already-renewed'
-  | 'comp-renewed';
+  | 'comp-renewed'
+  | 'account-deleted';
 
 export type CompCommandResult<T> =
   | { ok: true; data: T }
@@ -76,7 +77,8 @@ function isUniqueViolation(error: unknown): boolean {
 
 /**
  * Serialises comp creation per owner, so two creates or renews at the same moment cannot both pass
- * the per-season cap. Held until the transaction ends.
+ * the per-season cap. Account deletion takes it too, so a comp made at that moment is not left behind.
+ * Held until the transaction ends. It comes after a comp's row lock and before the User row.
  */
 async function lockOwner(tx: Prisma.TransactionClient, userId: string) {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`tipping-comp-owner:${userId}`}))`;
@@ -88,20 +90,6 @@ async function countOwnedInSeason(tx: Prisma.TransactionClient, userId: string, 
 
 function tooManyComps(season: number) {
   return fail('too-many-comps', `You can run up to ${MAX_COMPS_OWNED} comps in ${season}.`);
-}
-
-async function ensureUser(tx: Prisma.TransactionClient, userId: string, displayName: string) {
-  await tx.user.upsert({
-    where: { id: userId },
-    update: {},
-    create: {
-      id: userId,
-      email: buildExternalUserEmail(userId),
-      passwordHash: 'firebase-auth',
-      displayName,
-      timeZone: 'Australia/Melbourne',
-    },
-  });
 }
 
 /** Rules lock once the comp's season has a live match that has started, so results cannot be re-scored. */
@@ -177,7 +165,7 @@ export async function createTippingComp(
         if ((await countOwnedInSeason(tx, input.userId, season)) >= MAX_COMPS_OWNED) {
           return tooManyComps(season);
         }
-        await ensureUser(tx, input.userId, displayName);
+        if (!(await ensureAccountRow(tx, input.userId, displayName))) return ACCOUNT_DELETED;
         const created = await tx.tippingComp.create({
           data: {
             name,
@@ -254,7 +242,7 @@ export async function joinTippingComp(
         `${comp.name} has ${MAX_COMP_MEMBERS} tipsters, the most a comp holds.`
       );
     }
-    await ensureUser(tx, input.userId, displayName);
+    if (!(await ensureAccountRow(tx, input.userId, displayName))) return ACCOUNT_DELETED;
     await tx.tippingCompMember.create({
       data: { compId: comp.id, userId: input.userId, displayName },
     });
@@ -299,6 +287,21 @@ export async function updateTippingComp(
   return { ok: true, data: { id: comp.id } };
 }
 
+/**
+ * Locks every comp an account owns or is in, for its deletion. In id order, so two deletions lock
+ * shared comps in the same order. The comps are read again once its creates and renewals are done.
+ */
+export async function lockCompsOf(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+  const lockAll = () => tx.$queryRaw`
+    SELECT "id" FROM "TippingComp"
+     WHERE "ownerId" = ${userId}
+        OR "id" IN (SELECT "compId" FROM "TippingCompMember" WHERE "userId" = ${userId})
+     ORDER BY "id" FOR UPDATE`;
+  await lockAll();
+  await lockOwner(tx, userId);
+  await lockAll();
+}
+
 async function lockComp(tx: Prisma.TransactionClient, compId: string): Promise<boolean> {
   const locked = await tx.$queryRaw<{ id: string }[]>`
     SELECT "id" FROM "TippingComp" WHERE "id" = ${compId} FOR UPDATE`;
@@ -339,6 +342,10 @@ export async function removeTippingMember(
   client: CompClient = prisma
 ): Promise<CompCommandResult<{ inviteCode: string }>> {
   return client.$transaction(async (tx) => {
+    // Same lock as renew, leave and account deletion, so they never interleave, and taken before the
+    // owner is read, who may have just changed. A removal after a renew does not touch the renewal;
+    // the owner removes the tipster there too.
+    await lockComp(tx, input.compId);
     const comp = await tx.tippingComp.findUnique({ where: { id: input.compId } });
     if (!comp) return fail('not-found', 'Comp not found.');
     if (comp.ownerId !== input.userId)
@@ -346,9 +353,6 @@ export async function removeTippingMember(
     if (input.memberUserId === comp.ownerId) {
       return fail('owner-cannot-leave', 'The owner stays in the comp they run.');
     }
-    // Same lock as renew, so the two never interleave. A removal after a renew does not touch the
-    // renewal; the owner removes the tipster there too.
-    await lockComp(tx, comp.id);
     const removed = await tx.tippingCompMember.deleteMany({
       where: { compId: comp.id, userId: input.memberUserId },
     });
@@ -363,15 +367,17 @@ export async function leaveTippingComp(
   client: CompClient = prisma
 ): Promise<CompCommandResult<{ deletedComp: boolean }>> {
   return client.$transaction(async (tx) => {
+    // Lock the comp row so a concurrent join cannot land between the count and delete, and so a leave
+    // never interleaves with a renew or an account deletion. It comes before the owner is read: a
+    // deleted owner may have just passed the comp to this tipster. Leaving after a renew does not
+    // touch the renewal.
+    await lockComp(tx, input.compId);
     const comp = await tx.tippingComp.findUnique({ where: { id: input.compId } });
     if (!comp) return fail('not-found', 'Comp not found.');
     const membership = await tx.tippingCompMember.findUnique({
       where: { compId_userId: { compId: comp.id, userId: input.userId } },
     });
     if (!membership) return fail('not-member', 'You are not in this comp.');
-    // Lock the comp row so a concurrent join cannot land between the count and delete, and so a
-    // leave and a renew never interleave. Leaving after a renew does not touch the renewal.
-    await lockComp(tx, comp.id);
     if (comp.ownerId === input.userId) {
       const others = await tx.tippingCompMember.count({
         where: { compId: comp.id, userId: { not: input.userId } },

@@ -1,7 +1,8 @@
 /**
  * The Gauntlet's rules: one pool a season, one club a round, win or draw to stay in. Pure, and
- * derived on read like every other tipping score, so a corrected result plays the season again and
- * a deleted account drops out of it. The rules are written in docs/domain/tipping.md.
+ * derived on read like every other tipping score, so until the result is announced a corrected match
+ * plays the season again and a deleted account drops out of it. An announced result never changes
+ * (gauntletResult.ts). The rules are written in docs/domain/tipping.md.
  */
 import type { TippingFixtureRow } from './fixture';
 import type { GauntletOutcome, GauntletResult } from './gauntletView';
@@ -65,6 +66,8 @@ export interface GauntletPlayer {
 
 export interface GauntletPool {
   readonly players: readonly GauntletPlayer[];
+  /** How many entered. An announced result keeps counting players whose account is gone. */
+  readonly entrants: number;
   readonly leftAfter: readonly { readonly round: number; readonly left: number }[];
   readonly decided: {
     readonly round: number;
@@ -247,18 +250,29 @@ export const isResultLate = (match: GauntletMatch, now: Date): boolean =>
   awaitingResult(match) && !withinResultWait(match, now);
 
 /**
- * Plays the whole pool. A player is in it when they have a pick for the first counted round, which
- * can only be saved before that round's first match starts.
+ * A player is in the pool when they have a pick for the first counted round, which can only be saved
+ * before that round's first match starts.
+ */
+function playGauntletPlayers(
+  season: GauntletSeason,
+  entries: readonly { readonly userId: string; readonly picks: readonly StoredGauntletPick[] }[]
+): GauntletPlayer[] {
+  const first = season.rounds[0]?.round;
+  return entries
+    .filter((entry) => entry.picks.some((pick) => pick.round === first))
+    .map((entry) => toPlayer(entry.userId, playRounds(season, entry.picks)));
+}
+
+/**
+ * Plays the whole pool. `playedThrough` is the last round that was over with a player who has since
+ * been deleted: those rounds were played, so one player left before it goes on to the end of it.
  */
 export function playGauntlet(
   season: GauntletSeason,
-  entries: readonly { readonly userId: string; readonly picks: readonly StoredGauntletPick[] }[]
+  entries: readonly { readonly userId: string; readonly picks: readonly StoredGauntletPick[] }[],
+  playedThrough = 0
 ): GauntletPool {
-  const first = season.rounds[0]?.round;
-  const players = entries
-    .filter((entry) => entry.picks.some((pick) => pick.round === first))
-    .map((entry) => toPlayer(entry.userId, playRounds(season, entry.picks)));
-
+  const players = playGauntletPlayers(season, entries);
   const leftAfter: { round: number; left: number }[] = [];
   let contenders = players;
   let waitingOn: GauntletPool['waitingOn'] = null;
@@ -277,7 +291,9 @@ export function playGauntlet(
     leftAfter.push({ round, left: left.length });
     const how =
       left.length === 1
-        ? 'last-in'
+        ? round < playedThrough
+          ? null
+          : 'last-in'
         : left.length === 0
           ? 'margin'
           : index === season.rounds.length - 1
@@ -296,6 +312,7 @@ export function playGauntlet(
         .map((player) => player.userId);
       return {
         players: final,
+        entrants: players.length,
         leftAfter,
         decided: { round, how, winnerIds, contenderIds },
         waitingOn: null,
@@ -303,7 +320,77 @@ export function playGauntlet(
     }
     contenders = left;
   }
-  return { players, leftAfter, decided: null, waitingOn };
+  return { players, entrants: players.length, leftAfter, decided: null, waitingOn };
+}
+
+/** What is stored of an announced result, besides the season it was decided on. */
+export interface AnnouncedResult {
+  readonly entrants: number;
+  /** Every round played; the last one decided it. */
+  readonly leftAfter: GauntletPool['leftAfter'];
+  readonly winners: readonly {
+    readonly id: string;
+    /** Null once the account is deleted. */
+    readonly userId: string | null;
+    readonly margin: number;
+    readonly roundsSurvived: number;
+  }[];
+}
+
+/** How many went into the deciding round, and how many came out of it. */
+export function decidingRound({ entrants, leftAfter }: Omit<AnnouncedResult, 'winners'>) {
+  return { before: leftAfter.at(-2)?.left ?? entrants, left: leftAfter.at(-1)?.left ?? entrants };
+}
+
+/** Stands in for the user id of a winner whose account is gone. No account has an id like it. */
+const DELETED_WINNER = 'deleted-winner:';
+export const isDeletedWinner = (userId: string): boolean => userId.startsWith(DELETED_WINNER);
+
+/**
+ * The pool of an announced result. `season` is the one stored with it, so everyone's rounds come out
+ * as they did then. The winners and counts are read, never worked out again: a winner whose account
+ * is gone stays first with no picks, and any other deleted player only leaves the list.
+ */
+export function announcedPool(
+  season: GauntletSeason,
+  entries: readonly { readonly userId: string; readonly picks: readonly StoredGauntletPick[] }[],
+  { entrants, leftAfter, winners }: AnnouncedResult
+): GauntletPool {
+  const round = leftAfter.at(-1)!.round;
+  const { left } = decidingRound({ entrants, leftAfter });
+  const how = left === 1 ? 'last-in' : left === 0 ? 'margin' : 'season-end';
+  const played = { ...season, rounds: season.rounds.filter((counted) => counted.round <= round) };
+  const present = playGauntletPlayers(played, entries);
+  const gone = winners
+    .filter((winner) => !present.some((player) => player.userId === winner.userId))
+    .map(({ id, margin, roundsSurvived }): GauntletPlayer => ({
+      userId: `${DELETED_WINNER}${id}`,
+      history: [],
+      outRound: how === 'margin' ? round : null,
+      margin,
+      roundsSurvived,
+    }));
+  const players = [...present, ...gone];
+  return {
+    players,
+    entrants,
+    leftAfter,
+    decided: {
+      round,
+      how,
+      winnerIds: players
+        .filter(
+          (player) =>
+            isDeletedWinner(player.userId) ||
+            winners.some((winner) => winner.userId === player.userId)
+        )
+        .map((player) => player.userId),
+      contenderIds: players
+        .filter((player) => player.outRound === (how === 'margin' ? round : null))
+        .map((player) => player.userId),
+    },
+    waitingOn: null,
+  };
 }
 
 /**

@@ -12,6 +12,17 @@ export function buildExternalUserEmail(userId: string): string {
   return `firebase_${digest}${PLACEHOLDER_EMAIL_DOMAIN}`;
 }
 
+const DELETED_EMAIL_DOMAIN = '@deleted.statly.invalid';
+
+/** The address a deleted account is left with when its row has to stay for its leagues. */
+export function deletedAccountEmail(userId: string): string {
+  return `deleted+${userId}${DELETED_EMAIL_DOMAIN}`;
+}
+
+export function isDeletedAccountEmail(email: string): boolean {
+  return email.endsWith(DELETED_EMAIL_DOMAIN);
+}
+
 /** Whether an address is one of Statly's stand-ins, which no mail server accepts. */
 export function isPlaceholderEmail(email: string): boolean {
   return email.trim().toLowerCase().endsWith(PLACEHOLDER_EMAIL_DOMAIN);

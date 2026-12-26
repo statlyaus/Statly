@@ -10,22 +10,23 @@ datasource db {
 }
 
 model User {
-  id                     String                 @id @default(cuid())
-  email                  String                 @unique
+  id                     String                  @id @default(cuid())
+  email                  String                  @unique
   passwordHash           String
   displayName            String
-  timeZone               String                 @default("UTC")
+  timeZone               String                  @default("UTC")
   leagues                LeagueMember[]
   sessions               Session[]
-  ownedLeagues           League[]               @relation("LeagueOwner")
+  ownedLeagues           League[]                @relation("LeagueOwner")
   basketballLeagues      BasketballLeague[]
   notificationDeliveries NotificationDelivery[]
-  tippingCompsOwned      TippingComp[]          @relation("TippingCompOwner")
+  tippingCompsOwned      TippingComp[]           @relation("TippingCompOwner")
   tippingMemberships     TippingCompMember[]
   tips                   Tip[]
   tippingGauntletPicks   TippingGauntletPick[]
+  tippingGauntletWins    TippingGauntletWinner[]
   tippingJokerRounds     TippingJokerRound[]
-  createdAt              DateTime               @default(now())
+  createdAt              DateTime                @default(now())
 
   @@index([createdAt])
 }
@@ -2320,6 +2321,35 @@ model TippingGauntletPick {
   @@unique([userId, season, round])
   @@index([season, round])
   @@index([userId, season])
+}
+
+/// A season's announced Gauntlet result. Written once by src/server/tipping/gauntletResult.ts and
+/// never changed; no row means that nobody has been named the winner. It names no player.
+model TippingGauntletResult {
+  season      Int                     @id
+  entrants    Int
+  /// [{ round, left }] for each round played; the last one decided it.
+  leftAfter   Json
+  /// The fixture and match results it was decided on, so a later change to either changes nothing.
+  fixture     Json
+  results     Json
+  announcedAt DateTime
+  winners     TippingGauntletWinner[]
+}
+
+/// One winner of a Gauntlet; several when they finished level on margin. Deleting the account clears
+/// `userId` and keeps the row, so the win stays and nobody takes it over.
+model TippingGauntletWinner {
+  id             String                @id @default(cuid())
+  season         Int
+  userId         String?
+  margin         Int
+  roundsSurvived Int
+  result         TippingGauntletResult @relation(fields: [season], references: [season], onDelete: Cascade)
+  user           User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([season, userId])
+  @@index([userId])
 }
 
 /// A tipster's once-per-season Joker round (doubles round tip points). Can be moved or cancelled

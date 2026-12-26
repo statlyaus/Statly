@@ -4,12 +4,13 @@
  */
 import type { PrismaClient } from '@prisma/client';
 
-import { buildExternalUserEmail } from '@/lib/externalUserEmail';
 import { prisma } from '@/lib/prisma';
 
 import { loadSeasonFixture } from './fixture';
+import { ACCOUNT_DELETED, ensureAccountRow } from '@/server/account/accountRow';
 
-export type JokerCommandCode = 'invalid-input' | 'round-locked' | 'joker-locked';
+export type JokerCommandCode =
+  'invalid-input' | 'round-locked' | 'joker-locked' | 'account-deleted';
 
 export type JokerCommandResult<T> =
   { ok: true; data: T } | { ok: false; code: JokerCommandCode; message: string };
@@ -66,24 +67,16 @@ export async function setJokerRound(
     }
   }
 
-  await client.$transaction(async (tx) => {
-    await tx.user.upsert({
-      where: { id: input.userId },
-      update: {},
-      create: {
-        id: input.userId,
-        email: buildExternalUserEmail(input.userId),
-        passwordHash: 'firebase-auth',
-        displayName: 'Tipster',
-        timeZone: 'Australia/Melbourne',
-      },
-    });
+  const saved = await client.$transaction(async (tx) => {
+    if (!(await ensureAccountRow(tx, input.userId, 'Tipster'))) return false;
     await tx.tippingJokerRound.upsert({
       where: { userId_season: { userId: input.userId, season: input.season } },
       update: { round: input.round },
       create: { userId: input.userId, season: input.season, round: input.round },
     });
+    return true;
   });
+  if (!saved) return ACCOUNT_DELETED;
 
   return { ok: true, data: { season: input.season, round: input.round } };
 }

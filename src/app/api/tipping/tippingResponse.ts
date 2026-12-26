@@ -28,6 +28,7 @@ const STATUS: Record<FailureCode, number> = {
   'already-renewed': 409,
   'comp-renewed': 409,
   'name-required': 409,
+  'account-deleted': 403,
   'entries-closed': 409,
   'enter-first': 409,
   finished: 409,
