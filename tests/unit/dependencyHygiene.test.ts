@@ -71,8 +71,15 @@ describe('dependency and runtime hygiene', () => {
     const gate = workflow.slice(workflow.indexOf('  ci-gate:'));
 
     expect(workflow).toContain('name: ETL');
-    expect(workflow).toContain('r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05');
-    expect(workflow).toContain("r-version: '4.5.1'");
+    // The R checks and the ETL tests run on the live image's R, which its Dockerfile pins.
+    const etl = workflow.slice(
+      workflow.indexOf('  etl:'),
+      workflow.indexOf('  outcomes-postgres:')
+    );
+    for (const script of ['lint:r', 'test:compiled']) {
+      expect(etl).toContain(`bash -c "$(npm pkg get scripts.${script} | jq -r .)"`);
+    }
+    expect(read('etl/Dockerfile')).toMatch(/FROM rocker\/r-ver:4\.5\.1@sha256:/);
     expect(workflow).toContain('name: Unit tests');
     expect(workflow).toContain('name: Integration tests');
     expect(workflow).toContain('name: Browser tests');
@@ -81,7 +88,6 @@ describe('dependency and runtime hygiene', () => {
     expect(gate).toContain(`all(.[]; .result == "success")`);
 
     for (const job of [
-      'lint',
       'typecheck',
       'etl',
       'unit-tests',
@@ -93,6 +99,13 @@ describe('dependency and runtime hygiene', () => {
     ]) {
       expect(gate).toContain(`      - ${job}`);
     }
+
+    const build = workflow.slice(
+      workflow.indexOf('  build:'),
+      workflow.indexOf('  container-images:')
+    );
+    expect(build).toContain('run: npm run lint:ci');
+    expect(build).toContain('run: npm run build\n');
 
     const typecheck = workflow.slice(workflow.indexOf('  typecheck:'), workflow.indexOf('  etl:'));
     for (const check of ['skills:check', 'docs:check', 'spell', 'typecheck', 'typecheck:tests']) {

@@ -15,16 +15,6 @@ permissions:
   contents: read
 
 jobs:
-  lint:
-    name: Lint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/install
-      - run: npm run lint:ci
-
   # The documentation checks take a few seconds, so they share this job rather than hold a runner of
   # their own. Every step runs even when an earlier one fails, so one run reports everything.
   typecheck:
@@ -71,9 +61,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
-        with:
-          r-version: '4.5.1'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
@@ -82,13 +69,9 @@ jobs:
       - name: Install
         run: npm ci
       - name: Lint
-        run: npm run lint
+        run: npm run lint:node
       - name: Typecheck
         run: npm run typecheck
-      - name: Build
-        run: npm run build
-      - name: Test
-        run: npm run test:compiled
       # Neither image needs the other and both mostly wait on downloads, so they build side by side.
       - name: Build the live ETL and pinned AFL trade capture images
         run: |
@@ -100,6 +83,13 @@ jobs:
           wait "$live" || { echo "::error::The live ETL image failed to build."; status=1; }
           wait "$capture" || { echo "::error::The AFL trade capture image failed to build."; status=1; }
           exit "$status"
+      # Both need R, and the image has the live version. It has no npm, so the command is read here.
+      - name: Lint the R scripts
+        run: docker run --rm statly-etl:ci bash -c "$(npm pkg get scripts.lint:r | jq -r .)"
+      - name: Test
+        run: >-
+          docker run --rm --volume "$PWD/test:/etl/test:ro" statly-etl:ci
+          bash -c "$(npm pkg get scripts.test:compiled | jq -r .)"
       - name: Verify live ETL image runtimes
         run: >-
           docker run --rm --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m statly-etl:ci
@@ -113,14 +103,14 @@ jobs:
           --vanilla /opt/statly/capture/test_decode_contract.R
 
   outcomes-postgres:
-    name: AFL outcomes PostgreSQL (shard ${{ matrix.shard }}/4)
+    name: AFL outcomes PostgreSQL (shard ${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
     # tests/testUtils/durationShardSequencer.ts splits the files by measured duration. See
     # docs/development/testing.md before changing the count.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     services:
       postgres:
         image: postgres:16-alpine
@@ -175,9 +165,9 @@ jobs:
           fi
           echo "AFL_OUTCOMES_TEST_CONTAINER_ID=${container_ids[0]}" >> "$GITHUB_ENV"
       - name: PostgreSQL integration tests
-        run: node Scripts/ci/quarantine.mjs run outcomes-int blocking -- --shard=${{ matrix.shard }}/4
+        run: node Scripts/ci/quarantine.mjs run outcomes-int blocking -- --shard=${{ matrix.shard }}/5
       - name: Quarantined PostgreSQL integration tests (non-blocking)
-        run: node Scripts/ci/quarantine.mjs run outcomes-int quarantined -- --shard=${{ matrix.shard }}/4
+        run: node Scripts/ci/quarantine.mjs run outcomes-int quarantined -- --shard=${{ matrix.shard }}/5
 
   # Unit, integration and browser tests are separate jobs so that "Re-run failed jobs" repeats only
   # the tier that failed. See docs/development/delivery.md, "Re-running CI".
@@ -390,8 +380,10 @@ jobs:
             test-results/**
           if-no-files-found: ignore
 
+  # Lint is short enough to share this job rather than hold a runner of its own. The build runs even
+  # when lint fails, so one run reports both.
   build:
-    name: Build
+    name: Lint and build
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql://statly_test:statly_test@localhost:5432/statly_fantasy_test
@@ -409,7 +401,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/install
-      - run: npm run build
+        id: install
+      - run: npm run lint:ci -- --concurrency=4
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
 
   container-images:
     name: Container images
@@ -520,7 +515,6 @@ jobs:
     name: CI Gate
     if: ${{ always() }}
     needs:
-      - lint
       - typecheck
       - etl
       - outcomes-postgres

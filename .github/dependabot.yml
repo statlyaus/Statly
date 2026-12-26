@@ -5,11 +5,13 @@ updates:
   # weekly and grouped to keep the review surface small. Major versions are ignored everywhere:
   # each one is a deliberate ticket, not a pull request that sits failing in the queue. The ignore
   # rule covers version updates only, so security updates still open for majors. All three entries
-  # (root, etl and GitHub Actions) are grouped.
+  # (root, etl and GitHub Actions) are grouped. Each has its own day, because one pull request's
+  # checks use every runner GitHub allows at once and a second one waits.
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+      day: monday
     open-pull-requests-limit: 5
     labels:
       - dependencies
@@ -35,6 +37,7 @@ updates:
     directory: /etl
     schedule:
       interval: weekly
+      day: tuesday
     open-pull-requests-limit: 5
     labels:
       - dependencies
@@ -60,6 +63,7 @@ updates:
       - /.github/actions/*
     schedule:
       interval: weekly
+      day: wednesday
     open-pull-requests-limit: 5
     labels:
       - dependencies
