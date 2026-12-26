@@ -29,7 +29,7 @@ import {
   parseWaiverActivityCursor,
 } from '@/server/waivers/waiverActivity';
 import { pageAvailablePlayers } from '@/server/waivers/availablePlayerPage';
-import { loadWaiverOnlyHolds } from '@/server/waivers/waiverOnlyPlayers';
+import { loadClaimDecisionTimes, loadWaiverOnlyHolds } from '@/server/waivers/waiverOnlyPlayers';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -140,6 +140,13 @@ async function loadCurrentRoster(leagueId: string, userId: string): Promise<Rost
   };
 }
 
+interface AvailablePlayers {
+  items: PlayerLite[];
+  nextCursor: string | null;
+  /** Counts over the whole pool; null when no players were asked for. */
+  pool: { total: number; poolSize: number; positions: string[] } | null;
+}
+
 async function loadAvailablePlayers(input: {
   leagueId: string;
   limit: number;
@@ -148,10 +155,12 @@ async function loadAvailablePlayers(input: {
   statsLookup: DraftPlayerStatsLookup | null;
   cursor?: string;
   search?: string;
+  position?: string;
+  sort?: string;
   requestedPlayerId?: string;
-}): Promise<{ items: PlayerLite[]; nextCursor: string | null }> {
+}): Promise<AvailablePlayers> {
   if (input.limit <= 0) {
-    return { items: [], nextCursor: null };
+    return { items: [], nextCursor: null, pool: null };
   }
 
   const ownerships = await prisma.leagueRosterPlayer.findMany({
@@ -170,7 +179,6 @@ async function loadAvailablePlayers(input: {
   // Keep the name/club grouping only as a transition guard for databases that
   // have not completed the reviewed identity consolidation yet.
   const normalizedPlayers = normalizeAvailableWaiverPlayers(activePlayers, unavailablePlayerIds);
-  const { page: players, hasMore } = pageAvailablePlayers(normalizedPlayers, input);
   const statlyZCohortPlayers = normalizedPlayers.map((player) =>
     buildAvailableDraftPlayer(player, input.statsLookup)
   );
@@ -178,6 +186,17 @@ async function loadAvailablePlayers(input: {
     statlyZCohortPlayers,
     input.selectedCategories,
     input.categoryDirections
+  );
+  const {
+    page: players,
+    nextCursor,
+    ...pool
+  } = pageAvailablePlayers(
+    normalizedPlayers.map((player) => ({
+      ...player,
+      statlyZScore: statlyZScores.get(player.id)?.score ?? 0,
+    })),
+    input
   );
   const waiverHolds = await loadWaiverOnlyHolds(prisma, {
     leagueIds: [input.leagueId],
@@ -209,12 +228,8 @@ async function loadAvailablePlayers(input: {
       ...(hold ? { waiverOnlyReason: hold.reason } : {}),
     };
   });
-  const last = items[items.length - 1];
 
-  return {
-    items,
-    nextCursor: hasMore && last ? last.id : null,
-  };
+  return { items, nextCursor, pool };
 }
 
 async function loadLeagueCategories(leagueId: string): Promise<{
@@ -282,6 +297,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     );
     const playersCursor = url.searchParams.get('playersCursor') || undefined;
     const playersSearch = url.searchParams.get('playersSearch')?.slice(0, 100) || undefined;
+    const playersPosition = url.searchParams.get('playersPosition')?.toUpperCase() || undefined;
+    const playersSort = url.searchParams.get('playersSort') || undefined;
     const requestedPlayerId = url.searchParams.get('playerId') || undefined;
     const activityCursor = url.searchParams.get('activityCursor') || undefined;
     const activityBefore = activityCursor ? parseWaiverActivityCursor(activityCursor) : null;
@@ -312,6 +329,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
           limit: playersLimit,
           cursor: playersCursor,
           search: playersSearch,
+          position: playersPosition,
+          sort: playersSort,
           requestedPlayerId,
           selectedCategories,
           categoryDirections,
@@ -345,6 +364,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const transactionWindow = await getTransactionWindow(leagueId, prisma, {
       memberId: member?.id,
     });
+    // A failed read here only leaves the days off the claims; the page still loads.
+    const decisionTimes = memberClaims.some((claim) => claim.status === 'PENDING')
+      ? await loadClaimDecisionTimes(prisma, leagueId).catch((error: unknown) => {
+          logger.warn('Waiver decision days unavailable', { leagueId, error });
+          return new Map<string, Date>();
+        })
+      : new Map<string, Date>();
     const rawClaims = memberClaims.map((claim) => ({
       id: claim.id,
       userId: claim.userId,
@@ -355,6 +381,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       status: claim.status,
       createdAt: claim.createdAt.toISOString(),
       processingAt: claim.processingAt?.toISOString(),
+      ...(claim.status === 'PENDING' && decisionTimes.has(claim.playerId)
+        ? { settlesAt: decisionTimes.get(claim.playerId)?.toISOString() }
+        : {}),
       processedAt: claim.processedAt?.toISOString(),
       ...(typeof claim.bidAmount === 'number' ? { bidAmount: claim.bidAmount } : {}),
     }));
@@ -417,6 +446,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         availablePlayers: availablePlayersResult.items,
         playersIndex,
         nextPlayersCursor: availablePlayersResult.nextCursor,
+        ...(availablePlayersResult.pool ? { playerPool: availablePlayersResult.pool } : {}),
         activityNextCursor: lastActivity ? encodeWaiverActivityCursor(lastActivity) : null,
         activityHasMore: activity.length === activityLimit,
         ...(transactionWindow.open ? {} : { closedReason: transactionWindow.reason }),

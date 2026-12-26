@@ -64,6 +64,9 @@ export function ClaimStatusIcon({ status }: { status: WaiverClaimStatus }): Reac
   if (status === 'successful') {
     return <CheckCircle2 className="h-5 w-5 text-success" aria-hidden="true" />;
   }
+  if (status === 'cancelled') {
+    return <X className="h-5 w-5 text-muted-foreground" aria-hidden="true" />;
+  }
   if (status === 'failed') {
     return <XCircle className="h-5 w-5 text-destructive-text" aria-hidden="true" />;
   }
@@ -110,6 +113,7 @@ export function WaiverToolbar({
   availablePositions,
   filteredCount,
   totalCount,
+  loading,
   onSearchChange,
   onPositionFilterChange,
   onSortChange,
@@ -119,7 +123,9 @@ export function WaiverToolbar({
   sortBy: WaiverSortKey;
   availablePositions: string[];
   filteredCount: number;
-  totalCount: number;
+  /** Null while the list for this search, position and order has not arrived. */
+  totalCount: number | null;
+  loading: boolean;
   onSearchChange: (value: string) => void;
   onPositionFilterChange: (value: string) => void;
   onSortChange: (value: WaiverSortKey) => void;
@@ -176,7 +182,11 @@ export function WaiverToolbar({
       </div>
 
       <div className="mt-3 text-sm text-muted-foreground">
-        Showing {filteredCount} of {totalCount} free agents
+        {loading && filteredCount === 0
+          ? 'Loading free agents…'
+          : totalCount === null
+            ? `Showing ${filteredCount} free agents so far`
+            : `Showing ${filteredCount} of ${totalCount} free agents`}
       </div>
     </div>
   );
@@ -192,7 +202,7 @@ export function WaiverSearchFailure({ onRetry }: { onRetry?: () => void }): Reac
         className: 'm-4 flex flex-wrap items-center justify-between gap-3 p-3 text-sm',
       })}
     >
-      <span>Your search did not finish, so some free agents may be missing here.</span>
+      <span>The list did not finish updating, so some free agents may be missing here.</span>
       <button
         type="button"
         onClick={onRetry}
@@ -288,6 +298,11 @@ export function MyClaimsPanel({
                     <div className="mt-1 text-xs text-muted-foreground">
                       Submitted {formatLeagueTime(claim.submittedAt, timeZone)}
                     </div>
+                    {claim.status === 'pending' && claim.settlesAt ? (
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        Decision due {formatLeagueTime(claim.settlesAt, timeZone)}
+                      </div>
+                    ) : null}
                   </div>
                 </div>
                 <div className="flex flex-shrink-0 items-center gap-2">
@@ -342,7 +357,9 @@ export function ActivityPanel({
       <h2 id={titleId} className="heading-card text-foreground">
         League activity
       </h2>
-      <p className="mt-1 text-sm text-muted-foreground">Recent waiver submissions and outcomes.</p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Claims won and missed. Pending claims stay private.
+      </p>
 
       {activityItems.length === 0 ? (
         <p className="mt-4 text-sm text-muted-foreground">No recent activity.</p>

@@ -402,7 +402,7 @@ old weekly rule never reset anything and was removed on 2026-12-12 (owner decisi
 moved to `ROLLING`. The settings API ignores an incoming `waiverRule`, so an old client that still
 sends the weekly value is saved as rolling. Commissioners set or clear the
 budget through the league settings API (`waiver.faabBudget`: a whole number of at least 1, or
-`null`). The minimum bid is 1 and the waiver period is 24 hours. A claim falls due when its own waiver period ends, but claims on one player compete together: when any claim on a player is due, every pending claim on that player is settled at that run by priority or bid, so a claim made a few hours earlier cannot win only because it fell due a day sooner. The budget is locked once the active season has any waiver
+`null`). The minimum bid is 1 and the waiver period is 24 hours. A claim falls due when its own waiver period ends, but claims on one player compete together: when any claim on a player is due, every pending claim on that player is settled at that run by priority or bid, so a claim made a few hours earlier cannot win only because it fell due a day sooner. The waivers page shows that run as the claim's decision day (`loadClaimDecisionTimes`), and shows no day once the run has passed and the claim is held over. Free-agent search, position and order are applied on the server to every available player before paging, so page one holds the best of the whole pool. The budget is locked once the active season has any waiver
 claim, because members' balances are derived from it when a claim first touches them. Firestore holds no waiver settings.
 
 ### Concurrent writers

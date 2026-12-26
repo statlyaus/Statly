@@ -27,6 +27,7 @@ export interface LeagueWaiverClaim {
   status: 'PENDING' | 'SUCCESSFUL' | 'FAILED' | 'CANCELLED';
   processingAt: Date;
   processedAt?: Date;
+  settlesAt?: Date;
   reason?: string;
   createdAt: Date;
   bidAmount?: number;

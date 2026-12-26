@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   leagueRosterPlayerFindMany: vi.fn(),
   playerFindMany: vi.fn(),
   teamActionFindMany: vi.fn(),
+  loadMemberClaims: vi.fn(),
   loadNoLosersClubFacts: vi.fn(),
   getTransactionWindow: vi.fn(),
 }));
@@ -39,7 +40,7 @@ vi.mock('@/server/draft/readModels/draftPlayerReadModel', async (importOriginal)
 }));
 vi.mock('@/server/waivers/WaiverProcessingService', () => ({
   PrismaWaiverClaimStore: class {
-    loadMemberClaims = vi.fn(async () => []);
+    loadMemberClaims = mocks.loadMemberClaims;
     loadWaiverSettings = vi.fn(async () => ({ system: 'PRIORITY' }));
     loadRemainingFaab = vi.fn(async () => undefined);
     loadMemberWaiverPriority = vi.fn(async () => 3);
@@ -68,6 +69,7 @@ describe('GET /api/leagues/[id]/waivers available players', () => {
     mocks.getAuthenticatedUserId.mockResolvedValue('user-1');
     mocks.getLeagueMembershipAccess.mockResolvedValue({ isMember: true });
     mocks.getTransactionWindow.mockResolvedValue({ open: true });
+    mocks.loadMemberClaims.mockResolvedValue([]);
     mocks.leagueFindUnique.mockResolvedValue({ categoriesJson: null, settings: null });
     mocks.leagueMemberFindFirst.mockResolvedValue({ id: 'member-1', teamName: 'Team One' });
     mocks.leagueRosterPlayerFindMany.mockImplementation(
@@ -102,6 +104,89 @@ describe('GET /api/leagues/[id]/waivers available players', () => {
     expect(mocks.leagueRosterPlayerFindMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { leagueId: 'league-1' } })
     );
+  });
+
+  it('applies the position and order asked for, and counts the whole pool', async () => {
+    const response = await GET(
+      new NextRequest(
+        'http://localhost/api/leagues/league-1/waivers?playersPosition=fwd&playersSort=name'
+      ),
+      { params: Promise.resolve({ id: 'league-1' }) }
+    );
+    const body = await response.json();
+
+    expect(body.availablePlayers.map((player: { id: string }) => player.id)).toEqual([
+      'free-player',
+    ]);
+    expect(body.playerPool).toEqual({ total: 1, poolSize: 2, positions: ['FWD', 'MID'] });
+  });
+
+  it('dates a claim by the earliest claim on the player, and gives no date once it has passed', async () => {
+    const claim = (id: string, playerId: string, status = 'PENDING') => ({
+      id,
+      userId: 'user-1',
+      teamId: 'member-1',
+      playerId,
+      priority: 1,
+      status,
+      createdAt: new Date('2099-12-25T09:00:00Z'),
+      processingAt: new Date('2099-12-26T09:00:00Z'),
+    });
+    mocks.loadMemberClaims.mockResolvedValue([
+      claim('contested', 'free-player'),
+      claim('held-over', 'dropped-player'),
+      claim('won', 'free-player', 'SUCCESSFUL'),
+    ]);
+    const pending = (playerId: string, processingAt: string) => ({
+      actionType: 'WAIVER_CLAIM',
+      details: { playerId },
+      processingAt: new Date(processingAt),
+    });
+    mocks.teamActionFindMany.mockResolvedValue([
+      pending('dropped-player', '2026-01-01T00:00:00Z'),
+      // A rival's claim, due at 5 am Melbourne on 26 December: every claim on him settles then.
+      pending('free-player', '2099-12-25T18:00:00Z'),
+      pending('free-player', '2099-12-26T09:00:00Z'),
+    ]);
+
+    const response = await GET(new NextRequest('http://localhost/api/leagues/league-1/waivers'), {
+      params: Promise.resolve({ id: 'league-1' }),
+    });
+    const { claims } = await response.json();
+
+    expect(
+      claims.map((row: { id: string; settlesAt?: string }) => [row.id, row.settlesAt])
+    ).toEqual([
+      ['contested', '2099-12-25T19:00:00.000Z'],
+      ['held-over', undefined],
+      ['won', undefined],
+    ]);
+  });
+
+  it('still loads the claims when their decision days cannot be read', async () => {
+    mocks.loadMemberClaims.mockResolvedValue([
+      {
+        id: 'claim-1',
+        userId: 'user-1',
+        teamId: 'member-1',
+        playerId: 'free-player',
+        priority: 1,
+        status: 'PENDING',
+        createdAt: new Date(),
+      },
+    ]);
+    mocks.teamActionFindMany.mockImplementation(({ where }: { where: { actionType?: string } }) =>
+      where.actionType === 'WAIVER_CLAIM' ? Promise.reject(new Error('down')) : Promise.resolve([])
+    );
+
+    const response = await GET(new NextRequest('http://localhost/api/leagues/league-1/waivers'), {
+      params: Promise.resolve({ id: 'league-1' }),
+    });
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.claims).toHaveLength(1);
+    expect(body.claims[0]).not.toHaveProperty('settlesAt');
   });
 
   it('says why adds and claims are closed for this member, and says nothing while they are open', async () => {

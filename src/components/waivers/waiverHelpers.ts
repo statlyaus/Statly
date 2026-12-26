@@ -5,9 +5,10 @@ import {
   type PlayerStats,
 } from '@/types/fantasyCategories';
 import type { LeagueActivityItem } from '@/types/waivers';
+import type { FreeAgentSort } from '@/lib/waivers/freeAgentOrder';
 import type { ClubRecord } from '@/components/league/noLosers/noLosersDisplay';
 
-export type WaiverClaimStatus = 'pending' | 'successful' | 'failed' | 'outbid';
+export type WaiverClaimStatus = 'pending' | 'successful' | 'failed' | 'outbid' | 'cancelled';
 
 export interface WaiverClaim {
   id: string;
@@ -23,6 +24,8 @@ export interface WaiverClaim {
   status: WaiverClaimStatus;
   submittedAt: Date;
   processedAt?: Date;
+  /** The daily run that decides a pending claim. */
+  settlesAt?: Date;
   userId: string;
   userName: string;
 }
@@ -61,7 +64,13 @@ export interface WaiverNoLosersClub {
 export type WaiverClaimSubmitResult =
   | {
       ok: true;
-      claim: { id: string; playerName: string; bidAmount?: number; dropPlayerName?: string };
+      claim: {
+        id: string;
+        playerName: string;
+        bidAmount?: number;
+        dropPlayerName?: string;
+        settlesAt?: Date;
+      };
     }
   | { ok: false; error: string };
 
@@ -92,8 +101,14 @@ export interface WaiverPlayerPool {
   loadingMorePlayers?: boolean;
   hasMorePlayers?: boolean;
   onLoadMorePlayers?: () => void;
-  /** Called with the trimmed search text so the parent can search every available player. */
-  onSearchPlayers?: (term: string) => void;
+  /** Free agents matching the search and position on every page, not only the loaded rows. */
+  matchingTotal?: number;
+  /** Every free agent in the league. */
+  poolSize?: number;
+  /** Every position in the pool, for the filter. */
+  positions?: string[];
+  /** Called with the search, position and order so the parent can ask for them over every free agent. */
+  onSearchPlayers?: (query: string) => void;
   /** Where that search is up to. Until it is idle, the list is not the answer to the search box. */
   searchStatus?: 'idle' | 'searching' | 'failed';
   onRetrySearch?: () => void;
@@ -121,7 +136,20 @@ export interface WaiverFAABSystemProps {
   timeZone?: string;
 }
 
-export type WaiverSortKey = 'statlyZ' | 'name' | 'position' | 'club';
+export type WaiverSortKey = FreeAgentSort;
+
+/** The list request for a search, position and order; '' is the list the page opens with. */
+export function waiverPlayersQuery(list: {
+  search: string;
+  position: string;
+  sortBy: WaiverSortKey;
+}): string {
+  const query = new URLSearchParams();
+  if (list.search.trim()) query.set('playersSearch', list.search.trim());
+  if (list.position !== 'ALL') query.set('playersPosition', list.position);
+  if (list.sortBy !== 'statlyZ') query.set('playersSort', list.sortBy);
+  return query.toString();
+}
 
 export const PLAYER_COLUMN_WIDTH = 340;
 // Phones get a narrower pinned Player column, as the draft board does; long names wrap in it.
@@ -182,11 +210,4 @@ export function getClaimStatusTone(status: WaiverClaimStatus): 'brand' | 'danger
     return 'danger';
   }
   return 'neutral';
-}
-
-export function getSortValue(player: PlayerOption, sortBy: WaiverSortKey): string | number {
-  if (sortBy === 'statlyZ') return readStatlyZ(player) ?? -Infinity;
-  if (sortBy === 'position') return player.position || 'ZZZ';
-  if (sortBy === 'club') return readPlayerTeam(player) || 'ZZZ';
-  return player.name.toLowerCase();
 }

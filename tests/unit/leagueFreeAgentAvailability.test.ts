@@ -345,6 +345,36 @@ describe('league free-agent availability uses Prisma ownership as canonical', ()
     expect(firestoreMocks.adminDb.runTransaction).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['names the day a stored claim is decided', false],
+    ['still confirms a stored claim when its day cannot be read', true],
+  ])('%s', async (_, readFails) => {
+    prismaMocks.leagueRosterPlayer.findFirst.mockResolvedValue(null);
+    prismaMocks.teamAction.findMany.mockImplementation(
+      async ({ select }: { select?: Record<string, boolean> }) => {
+        const readsDecisionDays = Object.keys(select ?? {}).join() === 'details,processingAt';
+        if (!readsDecisionDays) return [];
+        if (readFails) throw new Error('down');
+        return [
+          { details: { playerId: 'free-player' }, processingAt: new Date('2099-12-25T18:00:00Z') },
+        ];
+      }
+    );
+
+    const { POST } = await import('../../src/app/api/leagues/[id]/waivers/submit/route');
+    const response = await POST(
+      jsonRequest('/api/leagues/league-1/waivers/submit', {
+        teamId: 'member-1',
+        playerId: 'free-player',
+      }),
+      { params: Promise.resolve({ id: 'league-1' }) }
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(201);
+    expect(body.settlesAt).toBe(readFails ? undefined : '2099-12-25T19:00:00.000Z');
+  });
+
   it('allows waiver claims for undrafted players after Prisma confirms they are unowned', async () => {
     prismaMocks.leagueRosterPlayer.findFirst.mockResolvedValue(null);
 
