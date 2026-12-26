@@ -81,7 +81,8 @@ export interface LineupAnswer {
   context: {
     startsAt: string | null;
     lockAt: string | null;
-    lockState: RoundLockState | 'TIMING_UNAVAILABLE' | null;
+    /** A `RoundLockState`, or `TIMING_UNAVAILABLE`. */
+    lockState: string | null;
   } | null;
 }
 
