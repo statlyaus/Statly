@@ -54,6 +54,7 @@ model League {
   description               String?
   owner                     User                       @relation("LeagueOwner", fields: [ownerId], references: [id], onDelete: Restrict)
   members                   LeagueMember[]
+  migrationSlots            LeagueMigrationSlot[]
   settings                  LeagueSettings             @relation(fields: [settingsId], references: [id], onDelete: Restrict)
   seasons                   LeagueSeason[]             @relation("LeagueSeasons")
   activeSeason              LeagueSeason?              @relation("ActiveLeagueSeason", fields: [activeSeasonId], references: [id], onDelete: SetNull)
@@ -157,15 +158,45 @@ model LeagueMember {
   isCoCommissioner           Boolean                    @default(false)
 
   // Lobby relations
-  watchlists      DraftWatchlist[]
-  preDraftQueues  PreDraftQueue[]
-  lobbyActivities LobbyActivity[]
-  queueItems      QueueItem[]
+  watchlists           DraftWatchlist[]
+  preDraftQueues       PreDraftQueue[]
+  lobbyActivities      LobbyActivity[]
+  queueItems           QueueItem[]
+  claimedMigrationSlot LeagueMigrationSlot?
 
   @@index([userId])
   @@index([leagueId, userId])
   @@index([leagueId, isActive])
   @@index([draftSlot])
+}
+
+enum MigrationSlotStatus {
+  UNCLAIMED
+  CLAIMED
+  REMOVED
+}
+
+enum MigrationLegacyBadge {
+  REIGNING_PREMIER
+  WOODEN_SPOON
+}
+
+model LeagueMigrationSlot {
+  id                String                @id @default(cuid())
+  leagueId          String
+  teamName          String
+  placeholderCoach  String?
+  prevFinishRank    Int?
+  legacyBadge       MigrationLegacyBadge?
+  status            MigrationSlotStatus   @default(UNCLAIMED)
+  claimedByMemberId String?               @unique
+  claimedAt         DateTime?
+  createdAt         DateTime              @default(now())
+
+  league          League        @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  claimedByMember LeagueMember? @relation(fields: [claimedByMemberId], references: [id], onDelete: Cascade)
+
+  @@index([leagueId, status])
 }
 
 model LeagueSeason {
@@ -784,7 +815,7 @@ enum AflMatchStatus {
 /// AFL match fixture ingested from Footywire (`etl/processFixtureData.ts`).
 /// Source of truth for round lock timing, live scoring windows, and `/matches`.
 model AflMatch {
-  matchUid              String            @id
+  matchUid              String                @id
   season                Int
   roundNumber           Int
   homeTeam              String
@@ -793,8 +824,8 @@ model AflMatch {
   startTimeUtc          DateTime
   status                AflMatchStatus
   confirmedByeTeamsJson Json
-  dataSource            String            @default("footywire_fitzroy")
-  lastUpdatedAt         DateTime          @default(now()) @updatedAt
+  dataSource            String                @default("footywire_fitzroy")
+  lastUpdatedAt         DateTime              @default(now()) @updatedAt
   playerStats           PlayerMatchStat[]
   tips                  Tip[]
   tippingGauntletPicks  TippingGauntletPick[]

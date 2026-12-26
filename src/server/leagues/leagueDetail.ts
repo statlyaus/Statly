@@ -71,13 +71,18 @@ async function loadLeagueDetail(
     });
 
     if (prismaLeague) {
-      const [draftReadiness, waiverPriorityRows] = await Promise.all([
+      const [draftReadiness, waiverPriorityRows, unclaimedMigrationSlotCount] = await Promise.all([
         getLeagueDraftOperationalReadiness(prisma, { leagueId }),
         prisma.waiverPriority.findMany({
           where: { leagueId, ...inActiveSeason(leagueId) },
           orderBy: { priority: 'asc' },
           select: { memberId: true },
         }),
+        prisma.leagueMigrationSlot?.count
+          ? prisma.leagueMigrationSlot.count({
+              where: { leagueId, status: 'UNCLAIMED' },
+            })
+          : Promise.resolve(0),
       ]);
       const activeMembers = prismaLeague.members.filter(isActivePrismaMembership);
       const members = activeMembers.map((member) => ({
@@ -126,6 +131,7 @@ async function loadLeagueDetail(
           ownerId: prismaLeague.ownerId,
           maxTeams: prismaLeague.settings?.maxTeams || 12,
           currentTeams: activeMembers.length,
+          unclaimedMigrationSlotCount,
           status: toLeagueStatus(activeSeasonDraftOf(prismaLeague)?.status),
           type: 'private',
           description: `${prismaLeague.name} Fantasy League`,

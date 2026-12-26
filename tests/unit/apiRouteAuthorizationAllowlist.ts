@@ -31,6 +31,11 @@ export const PUBLIC_API_ROUTES: readonly PublicRouteEntry[] = [
     route: 'GET /notifications/unsubscribe',
     reason: 'Redirects to the unsubscribe page; reads and changes nothing.',
   },
+  {
+    route: 'GET /leagues/invite/[code]',
+    reason:
+      'Public rate-limited league invite preview for signed-out invitees; returns sanitized preview metadata without internal league or user IDs.',
+  },
 
   // Operational probes. No user or league data is returned.
   { route: '/ping', reason: 'Liveness probe; reads nothing.' },

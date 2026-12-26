@@ -24,11 +24,22 @@ async function joinPrismaLeague(
   leagueId: string,
   inviteCode: string,
   userId: string,
-  teamName: string | undefined
+  teamName: string | undefined,
+  migrationSlotId: string | undefined
 ): Promise<NextResponse | null> {
-  const result = await joinLeague({ leagueId, inviteCode, userId, teamName });
+  const result = await joinLeague({
+    leagueId,
+    inviteCode,
+    userId,
+    teamName,
+    ...(migrationSlotId ? { migrationSlotId } : {}),
+  });
   if (!result.ok) {
     if (result.code === 'league-not-found') return null;
+    const isConflict =
+      result.code === 'competition-published' ||
+      result.code === 'slot-already-claimed' ||
+      result.code === 'slot-selection-required';
     return NextResponse.json(
       {
         success: false,
@@ -38,7 +49,7 @@ async function joinPrismaLeague(
         ...(result.code === 'already-member' && { leagueId }),
       },
       {
-        status: result.code === 'competition-published' ? 409 : 400,
+        status: isConflict ? 409 : 400,
         headers: PRIVATE_NO_STORE_HEADERS,
       }
     );
@@ -99,7 +110,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
     const body = (await req.json()) as JoinLeagueRequest;
 
-    const { code, teamName } = body;
+    const { code, teamName, migrationSlotId } = body;
 
     if (!code || typeof code !== 'string') {
       return NextResponse.json(
@@ -117,11 +128,21 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
 
     const requestedTeamName = typeof teamName === 'string' ? teamName : undefined;
+    const requestedSlotId =
+      typeof migrationSlotId === 'string' && migrationSlotId.trim()
+        ? migrationSlotId.trim()
+        : undefined;
     // Prisma owns membership: a code with no Prisma league is not found, never decided from Firestore.
     const prismaLeagueId = await findPrismaLeagueIdByInviteCode(normalizedCode);
     const prismaJoin =
       prismaLeagueId &&
-      (await joinPrismaLeague(prismaLeagueId, normalizedCode, userId, requestedTeamName));
+      (await joinPrismaLeague(
+        prismaLeagueId,
+        normalizedCode,
+        userId,
+        requestedTeamName,
+        requestedSlotId
+      ));
     if (prismaJoin) {
       return prismaJoin;
     }

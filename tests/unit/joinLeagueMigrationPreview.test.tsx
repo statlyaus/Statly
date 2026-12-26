@@ -1,0 +1,145 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const authMocks = vi.hoisted(() => ({
+  useAuth: vi.fn(),
+}));
+
+const navigationMocks = vi.hoisted(() => ({
+  useRouter: vi.fn(),
+  useSearchParams: vi.fn(),
+}));
+
+const fetchApiMock = vi.hoisted(() => vi.fn());
+
+vi.mock('@/contexts/AuthContext', () => ({
+  useAuth: authMocks.useAuth,
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: navigationMocks.useRouter,
+  useSearchParams: navigationMocks.useSearchParams,
+}));
+
+vi.mock('@/lib/api', () => ({ fetchApi: fetchApiMock }));
+
+import JoinLeaguePage from '../../src/app/(app)/leagues/join/page';
+import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
+
+const SAMPLE_PREVIEW = {
+  success: true,
+  data: {
+    leagueName: 'Bayside Ballers',
+    inviteCode: 'MIGR1234',
+    maxTeams: 10,
+    memberCount: 2,
+    openSpots: 8,
+    joinStatus: 'open',
+    scoringMode: 'H2H_MOST_CATEGORIES',
+    leagueFormat: 'STANDARD',
+    categories: [...REAL_DATA_NINE_CATEGORY_PRESET],
+    categoryDirections: Object.fromEntries(
+      REAL_DATA_NINE_CATEGORY_PRESET.map((k) => [k, 'HIGH_WINS'])
+    ),
+    presetId: 'statly_standard',
+    presetName: 'Statly Standard',
+    presetTagline:
+      'Modern impact footy — every line matters and clean ball use beats cheap touches.',
+    draftDate: '2027-03-01T09:00:00.000Z',
+    timeZone: 'Australia/Melbourne',
+    slots: [
+      {
+        id: 'slot-1',
+        teamName: 'Bontempelli FC',
+        placeholderCoach: 'Bazza',
+        prevFinishRank: 1,
+        legacyBadge: 'REIGNING_PREMIER',
+        status: 'UNCLAIMED',
+      },
+      {
+        id: 'slot-2',
+        teamName: 'Spoon Collectors',
+        placeholderCoach: 'Tommo',
+        prevFinishRank: 10,
+        legacyBadge: 'WOODEN_SPOON',
+        status: 'CLAIMED',
+      },
+    ],
+  },
+};
+
+describe('JoinLeaguePage migration preview & Ghost Team claim', () => {
+  const originalFetch = globalThis.fetch;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    navigationMocks.useRouter.mockReturnValue({ push: vi.fn(), replace: vi.fn() });
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => SAMPLE_PREVIEW,
+    }) as unknown as typeof fetch;
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  it('shows the no-login league preview, 3-card 9-cat explainer, and carries chosen Ghost Team through login', async () => {
+    authMocks.useAuth.mockReturnValue({ user: null, loading: false });
+    navigationMocks.useSearchParams.mockReturnValue(new URLSearchParams({ code: 'migr-1234' }));
+
+    render(<JoinLeaguePage />);
+
+    expect(await screen.findByText('Bayside Ballers')).toBeInTheDocument();
+    expect(screen.getByText(/Statly Standard 9-cat/i)).toBeInTheDocument();
+    expect(screen.getByText(/9 mini-battles each week/i)).toBeInTheDocument();
+    expect(screen.getByText(/Reigning premier/i)).toBeInTheDocument();
+    expect(screen.getByText(/Wooden spoon/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Claim Bontempelli FC/i }));
+
+    const loginHref = screen.getByRole('link', { name: /Log in/i }).getAttribute('href') ?? '';
+    const loginUrl = new URL(loginHref, 'https://statly.test');
+    const nextUrl = new URL(loginUrl.searchParams.get('next') ?? '', 'https://statly.test');
+    expect(nextUrl.searchParams.get('code')).toBe('MIGR1234');
+    expect(nextUrl.searchParams.get('slot')).toBe('slot-1');
+    expect(nextUrl.searchParams.get('team')).toBe('Bontempelli FC');
+  });
+
+  it('submits migrationSlotId when a signed-in manager claims an imported Ghost Team', async () => {
+    authMocks.useAuth.mockReturnValue({ user: { uid: 'bazza-1' }, loading: false });
+    navigationMocks.useSearchParams.mockReturnValue(
+      new URLSearchParams({ code: 'MIGR1234', slot: 'slot-1', team: 'Bontempelli FC' })
+    );
+    fetchApiMock.mockResolvedValue({
+      data: {
+        league: { id: 'league-1', name: 'Bayside Ballers', code: 'MIGR1234' },
+      },
+    });
+
+    render(<JoinLeaguePage />);
+
+    await waitFor(() => expect(screen.getByText('Bayside Ballers')).toBeInTheDocument());
+
+    // Invitee tweaks spelling of their pre-loaded team name while keeping the slot claim
+    fireEvent.change(screen.getByLabelText('Team name'), {
+      target: { value: 'Bontempelli Athletic' },
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
+    });
+
+    expect(fetchApiMock).toHaveBeenCalledWith(
+      'leagues/join',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          code: 'MIGR1234',
+          teamName: 'Bontempelli Athletic',
+          migrationSlotId: 'slot-1',
+        }),
+      })
+    );
+  });
+});

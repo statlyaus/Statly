@@ -16,6 +16,7 @@ import { Spinner } from '@/components/ui/Spinner';
 
 import { DraftScheduleField } from '@/components/draft/DraftScheduleField';
 import { CategoryPresetChooser } from '@/components/league/setup/CategoryPresetChooser';
+import { LeagueMigrationImportSection } from '@/components/league/setup/LeagueMigrationImportSection';
 import { formatDraftScheduleSummary } from '@/lib/draftSchedule';
 import { matchCategoryPreset } from '@/lib/leagues/categoryPresets';
 import {
@@ -49,6 +50,9 @@ export default function NewLeaguePage(): ReactElement {
     categories,
     categoryDirections,
     handleScoringCategoriesChange,
+    migrationSlots,
+    handleMigrationImportChange,
+    handleSuggestedTeamCount,
     isLoading,
     error,
     validationIssue,
@@ -148,6 +152,21 @@ export default function NewLeaguePage(): ReactElement {
                 ))}
               </select>
             </div>
+
+            <details className="border border-border bg-card p-4">
+              <summary className={cn(disclosureSummary, 'text-sm font-semibold text-foreground')}>
+                Moving an existing AFL league? Pre-load team names
+                {migrationSlots.length > 0 ? ` (${migrationSlots.length} ready to claim)` : ''}
+              </summary>
+              <div className="mt-4">
+                <LeagueMigrationImportSection
+                  teamCount={teamCount}
+                  disabled={isLoading}
+                  onTeamCountSuggest={handleSuggestedTeamCount}
+                  onChange={handleMigrationImportChange}
+                />
+              </div>
+            </details>
 
             <div>
               <label htmlFor="leagueFormat" className="text-sm font-semibold text-foreground">
