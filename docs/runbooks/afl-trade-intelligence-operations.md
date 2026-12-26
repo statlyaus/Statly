@@ -124,7 +124,8 @@ page that fails those checks is a warning and does not fail the run.
 (`statly-staging`) still holds the last version deployed there, on 2026-12-21 (`39df78b3b`). To go back
 to it, point the `A` record at `75.2.60.5` and `www` at `statly-staging.netlify.app`; the records are
 cached for an hour, so allow that long. The "Deploy production" workflow is the old Netlify deploy and
-no longer changes the live site. If a trades-only deployment ever serves the real site again, a passing
+no longer changes the live site. Netlify builds nothing by itself: `netlify.toml` cancels every build that a
+push or pull request starts. If a trades-only deployment ever serves the real site again, a passing
 load failure there counts as switched off, and trade and club pages keep saying so until the next deploy.
 
 **Caching.** The home, `/afl`, `/draft`, legal pages and `/sitemap.xml` are cached at Firebase Hosting's
@@ -155,7 +156,9 @@ drops `force-dynamic`, or starts or stops reading the bundle, without the lists 
 `config/publicPageCaching.mjs` changing too. `public/robots.txt` keeps crawlers off API routes and off
 filtered copies of the lists (`?year=`, `?club=`), and points them at `/sitemap.xml`
 (`src/app/sitemap.ts`): home, the Cameron story and, while the bundle is available, the trade list,
-method, every trade and every club page.
+method, every trade and every club page. The sitemap also lists the Fantasy and Tipping home pages and
+the practice draft. `robots.txt` lets crawlers open league and tipping invite links, so chat apps can
+preview them; those pages carry `noindex`.
 
 **Share cards.** A shared trade link shows a 1200 × 630 card: `/afl/trades/<id>/share-card`
 (`src/app/(public)/afl/trades/[tradeId]/share-card/route.tsx`), named by the trade page's Open Graph
@@ -4005,6 +4008,26 @@ AFL_OUTCOMES_DATABASE_URL=postgresql://<user>:<password>@127.0.0.1:<port>/<datab
 - The page keeps its gates: not production, `STATLY_ENABLE_DEV_TOOLS` and
   `AFL_TRADE_STORY_READER_ENABLED` on, and the development user only. The bundle is
   `publicationProhibited`.
+
+## Closing traded-on stints in an exported bundle
+
+A bundle whose value lines were computed before 2026-12-26 still credits a club with what a player was
+expected to add after it traded him on. Each point already stores what he produced and what he was expected
+to add, so `outcomes:grading:close-traded-on` corrects the exported file itself. It needs no database and no
+grading machine, and gives the lines the calculator now computes.
+
+```sh
+npm run outcomes:grading:close-traded-on -- --in <absolute-path.json> --out <absolute-path.json>
+```
+
+- It checks the input bundle's content addresses, never overwrites `--out`, and prints the new bundle id
+  and each player whose latest value moved, old and new.
+- A bid's last spent pick can carry two players: its share of the nominee, and the leftover pick's player.
+  When one was traded on, another pick spent on the bid gives the nominee's part by the shares. With no such
+  pick it refuses; compute the value lines again for that bundle.
+- The corrected bundle has no evidence record in the registered store. The next grading run's bundle
+  replaces it and is stored as usual, so keep the input file until then.
+- Publish it as any new bundle ("Public trade pages: go live"), after the owner has seen the pages.
 
 ## Fitting the traded-player value line
 

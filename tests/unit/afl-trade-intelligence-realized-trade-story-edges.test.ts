@@ -328,4 +328,33 @@ describe('trade story edge cases', () => {
     const later = buildAflTradeStory(lines, 'T2', names).players;
     expect(later[0]).toMatchObject({ clubId: 'C', stillAtClub: true, tradedOn: null });
   });
+
+  it('says where a player went when that trade closed his stint, and not when he left before it', () => {
+    const { names, player, trade, seal, NOW } = world();
+    const lines = seal([
+      trade('T1', 2020, [
+        player('t1-x', 'player:X', 'AB', 2020, at.stint(NOW, 10, 'closed')),
+        // Y left B by 2023, came back and was traded in 2026: another stint.
+        player('t1-y', 'player:Y', 'AB', 2020, at.stint(at.seasonEnd(2023), 8, 'closed')),
+      ]),
+      trade('T2', 2026, [
+        {
+          ...player('t2-x', 'player:X', 'BC', 2026, at.stint(NOW, 5)),
+          atTrade: at.stint(at.trade(2026), 5),
+        },
+        {
+          ...player('t2-y', 'player:Y', 'BC', 2026, at.stint(NOW, 5)),
+          atTrade: at.stint(at.trade(2026), 5),
+        },
+      ]),
+    ]);
+    const players = buildAflTradeStory(lines, 'T1', names).players;
+    const at1 = (assetId: string) => players.find((found) => found.assetId === assetId);
+    expect(at1('player:X')).toMatchObject({
+      stillAtClub: false,
+      tradedOn: { clubName: 'Club C', year: 2026 },
+      outcome: { stint: 'closed' },
+    });
+    expect(at1('player:Y')).toMatchObject({ stillAtClub: false, tradedOn: null });
+  });
 });

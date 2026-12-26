@@ -1,5 +1,6 @@
 # Cloud Scheduler triggers for all 10 fantasy cron routes + AFL game-window ETL executions.
-# All jobs default to paused = true (enable_schedules = false) until post-deploy smoke checks pass.
+# All jobs default to paused = true until post-deploy smoke checks pass. enable_schedules turns on the
+# cron routes and enable_etl_schedule the ETL, so one can run without the other.
 # Authentication uses short-lived Google OIDC ID tokens minted for statly-fantasy-scheduler — zero
 # static CRON_SECRET values ever enter OpenTofu state.
 
@@ -103,16 +104,40 @@ resource "google_cloud_scheduler_job" "cron" {
 # Launch the statly-etl Cloud Run Job during AFL match windows (Thu-Mon Melbourne) instead of
 # running a container 24/7. Each execution stops itself after 6 hours; the
 # evening one stays until the last night game's stats window closes (11 hours at most). Monday is in
-# the list for public-holiday games (Easter Monday, King's Birthday).
-resource "google_cloud_scheduler_job" "etl_match_windows" {
+# the list for public-holiday games (Easter Monday, King's Birthday). Round 1 of 2027 opens on a
+# Wednesday, the only one in the published rounds, so it gets one dated run rather than a weekly one.
+locals {
+  etl_schedules = {
+    match_windows = {
+      name        = "statly-etl-match-windows"
+      description = "Triggers statly-etl at 12:00 and 18:00 on AFL match days (Thu-Mon Melbourne)."
+      schedule    = "0 12,18 * * 1,4,5,6,0"
+    }
+    # Remove after the 2027 season opens, or it runs again every 17 March.
+    opening_night = {
+      name        = "statly-etl-opening-night"
+      description = "Triggers statly-etl at 18:00 on Wednesday 17 March 2027, the opening game of Round 1."
+      schedule    = "0 18 17 3 *"
+    }
+  }
+}
+
+moved {
+  from = google_cloud_scheduler_job.etl_match_windows
+  to   = google_cloud_scheduler_job.etl["match_windows"]
+}
+
+resource "google_cloud_scheduler_job" "etl" {
+  for_each = local.etl_schedules
+
   project          = var.gcp_project_id
   region           = var.scheduler_region
-  name             = "statly-etl-match-windows"
-  description      = "Triggers statly-etl at 12:00 and 18:00 on AFL match days (Thu-Mon Melbourne)."
-  schedule         = "0 12,18 * * 1,4,5,6,0"
+  name             = each.value.name
+  description      = each.value.description
+  schedule         = each.value.schedule
   time_zone        = "Australia/Melbourne"
   attempt_deadline = "180s"
-  paused           = !var.enable_schedules
+  paused           = !var.enable_etl_schedule
 
   http_target {
     http_method = "POST"

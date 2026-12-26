@@ -89,6 +89,7 @@ import {
   type CurrentLeagueMember,
   type LeagueStandingReadRow,
 } from './standingsReadModel';
+import { resolveNextLineupLock } from './lineupService';
 import { normalizeLineupSlots } from './lineupSettings';
 import type {
   CategoryScoreResult,
@@ -226,6 +227,8 @@ export interface LeagueMatchupReadModel {
     endsAt: string | null;
     fallbackLockAt: string | null;
   } | null;
+  /** The league's next lineup lock, whichever round is open. */
+  nextLineupLock: { round: number; at: string; wholeRound: boolean } | null;
   /** The requested matchup, or by default the viewer's (his bye when he has one). */
   matchups: LeagueMatchupCard[];
   /** Every two-team matchup of the round, the viewer's first. */
@@ -1286,6 +1289,7 @@ export async function loadLeagueMatchupReadModel({
     finalizedScores,
     settings.competitionRules.standingsTieBreakCategory
   );
+  const nextLineupLock = resolveNextLineupLock(settings.competitionRules, competitionRounds);
   const viewerBye = roundMatchups.find((matchup) => matchup.byeMemberId === viewerMember.id);
 
   return {
@@ -1309,6 +1313,10 @@ export async function loadLeagueMatchupReadModel({
           fallbackLockAt: toIsoString(activeCompetitionRound.fallbackLockAt),
         }
       : null,
+    nextLineupLock: nextLineupLock && {
+      ...nextLineupLock,
+      at: nextLineupLock.at.toISOString(),
+    },
     matchups: matchups.map(cardOf),
     leagueMatchups: roundMatchups
       .flatMap((matchup) => summarizeMatchup(cardOf(matchup), isViewerMatchup(matchup)))

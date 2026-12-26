@@ -8,6 +8,7 @@ import type { PrismaClient, TippingMissedTipRule } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { aflMatchJoinKey } from '@/server/etl/aflMatchJoinKey';
 
+import { normalizeTippingInviteCode, TIPPING_INVITE_CODE_LENGTH } from './compCommands';
 import {
   compSeason,
   currentTippingSeason,
@@ -701,4 +702,21 @@ export async function loadTippingCompsHubView(
     comps,
     displayName: user?.displayName ?? '',
   };
+}
+
+/**
+ * The name of the comp an invite code opens, for the link's share card. Null for a code nothing uses
+ * or one retired by a renewal. Anyone holding a current code can read it, signed in or not.
+ */
+export async function getTippingInviteName(
+  rawCode: string,
+  client: Pick<PrismaClient, 'tippingComp'> = prisma
+): Promise<string | null> {
+  const inviteCode = normalizeTippingInviteCode(rawCode);
+  if (inviteCode.length !== TIPPING_INVITE_CODE_LENGTH) return null;
+  const comp = await client.tippingComp.findUnique({
+    where: { inviteCode },
+    select: { name: true, renewal: { select: { id: true } } },
+  });
+  return comp && !comp.renewal ? comp.name : null;
 }

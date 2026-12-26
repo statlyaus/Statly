@@ -90,8 +90,16 @@ export interface StandingRow {
 export interface RoundSnapshot {
   round: number;
   roundEndsAt: string | null;
+  nextLineupLock: LineupLock | null;
   matchup: RoundMatchup | null;
   standings: StandingRow[];
+}
+
+/** The league's next lineup lock: the whole round's, or its first game when players lock one by one. */
+export interface LineupLock {
+  round: number;
+  at: string;
+  wholeRound: boolean;
 }
 
 export type SnapshotState =
@@ -241,6 +249,12 @@ export function parseStanding(value: unknown): StandingRow | null {
   };
 }
 
+function parseLineupLock(value: unknown): LineupLock | null {
+  if (!isObject(value) || typeof value.round !== 'number') return null;
+  const at = stringOrNull(value.at);
+  return at ? { round: value.round, at, wholeRound: value.wholeRound === true } : null;
+}
+
 export function parseRoundSnapshot(
   payload: unknown,
   currentMemberId: string | undefined
@@ -261,6 +275,7 @@ export function parseRoundSnapshot(
   return {
     round: numberOr(data.round, 1),
     roundEndsAt: roundContext ? stringOrNull(roundContext.endsAt) : null,
+    nextLineupLock: parseLineupLock(data.nextLineupLock),
     matchup: viewerMatchup,
     standings: (Array.isArray(data.standings) ? data.standings : [])
       .map(parseStanding)

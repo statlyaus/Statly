@@ -25,3 +25,19 @@ export function formatLeagueTime(
     return new Intl.DateTimeFormat('en-AU', { ...options, timeZone: 'UTC' }).format(date);
   }
 }
+
+/** A league time inside a sentence: "Saturday 6 March at 7:30 pm AEDT", "Sunday 7 March at midday AEDT". */
+export function formatLeagueDayAndTime(value: string | Date, timeZone = 'UTC'): string {
+  const date = new Date(value);
+  const options = { weekday: 'long', day: 'numeric', month: 'long' } as const;
+  let day: string;
+  try {
+    day = new Intl.DateTimeFormat('en-AU', { ...options, timeZone }).format(date);
+  } catch {
+    day = new Intl.DateTimeFormat('en-AU', { ...options, timeZone: 'UTC' }).format(date);
+  }
+  const time = formatLeagueTime(date, timeZone, 'time')
+    .replace(/^12:00\sam/, 'midnight')
+    .replace(/^12:00\spm/, 'midday');
+  return `${day.replace(',', '')} at ${time}`;
+}

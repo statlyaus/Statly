@@ -78,6 +78,7 @@
     "outcomes:grading:season-games": "tsx Scripts/report-player-season-games.ts",
     "outcomes:grading:value-line-fit": "tsx Scripts/fit-value-line.ts",
     "outcomes:grading:value-lines": "tsx Scripts/compute-value-lines.ts",
+    "outcomes:grading:close-traded-on": "tsx Scripts/close-trade-story-bundle-traded-on.ts",
     "outcomes:grading:trade-story-bundle": "tsx Scripts/export-trade-story-bundle.ts",
     "outcomes:grading:traded-player-value-line-fit": "tsx Scripts/fit-traded-player-value-line.ts",
     "outcomes:spells:register-reviewed": "tsx Scripts/register-reviewed-acquisition-spell.ts",

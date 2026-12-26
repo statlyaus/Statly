@@ -3,6 +3,7 @@ import { unstable_cache } from 'next/cache';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 
+import { publicPageMetadata } from '@/app/siteMetadata';
 import PracticeDraftWorkspace from '@/components/draft/PracticeDraftWorkspace';
 import { cn } from '@/lib/utils';
 import { buttonStyles } from '@/components/ui/controlStyles';
@@ -16,6 +17,7 @@ import {
 } from '@/lib/draft/practiceDraftEngine';
 import { normalizeDraftPositionLimits } from '@/lib/draftSettings';
 import { prisma } from '@/lib/prisma';
+import { STATLY_FANTASY_ORIGIN } from '@/lib/statlyOrigins';
 import { LISTED_AFL_MATCHES } from '@/server/etl/listedAflMatches';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
@@ -23,9 +25,11 @@ import { resolveCurrentStatsSeason } from '@/server/players/currentStatsSeason';
 import { listPoolPlayers, listStatSeasons } from '@/server/players/playerPoolReadModel';
 import { getCategoryRankings } from '@/server/rankings/getCategoryRankings';
 
-export const metadata: Metadata = {
-  title: 'Practice Draft vs Bots',
-};
+export const metadata: Metadata = publicPageMetadata({
+  title: 'Practice draft against bots',
+  description: 'Draft a full AFL fantasy squad against bots. No account needed.',
+  path: `${STATLY_FANTASY_ORIGIN}/drafts/practice`,
+});
 
 export const dynamic = 'force-dynamic';
 

@@ -7,6 +7,12 @@ vi.mock('@/server/aflTradeIntelligence/publication/publicTradeStoryReads', () =>
 
 import sitemap from '@/app/sitemap';
 
+const otherSites = [
+  'https://fantasy.statly.com.au/',
+  'https://fantasy.statly.com.au/drafts/practice',
+  'https://tipping.statly.com.au/',
+];
+
 const urls = async () => (await sitemap()).map((entry) => entry.url);
 
 describe('/sitemap.xml', () => {
@@ -16,6 +22,7 @@ describe('/sitemap.xml', () => {
       'https://statly.com.au/',
       'https://statly.com.au/afl',
       'https://statly.com.au/afl/stories/jeremy-cameron',
+      ...otherSites,
     ]);
   });
 
@@ -54,6 +61,7 @@ describe('/sitemap.xml', () => {
       'https://statly.com.au/afl/trades/clubs/fremantle',
       'https://statly.com.au/afl/trades/clubs/geelong',
       'https://statly.com.au/afl/trades/clubs/gws',
+      ...otherSites,
     ]);
   });
 });
