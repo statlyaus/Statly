@@ -42,8 +42,10 @@ function punctuateBareRanks(lines: readonly string[]): readonly string[] {
   const filled = lines.filter((line) => line.trim());
   const isLadder =
     filled.length >= 2 &&
-    filled.every((line, index) => new RegExp(`^\\s*#?${index + 1} +\\S`).test(line));
-  return isLadder ? filled.map((line) => line.replace(/^(\s*#?\d+) +/, '$1. ')) : lines;
+    filled.every((line, index) => new RegExp(`^\\s*#?${index + 1}[^\\S\\t]+\\S`).test(line));
+  return isLadder
+    ? filled.map((line) => line.replace(/^(\s*#?\d+)[^\S\t]+(?:[.):–—-]\s+)?/, '$1. '))
+    : lines;
 }
 
 const HEADER_TOKENS = new Set([

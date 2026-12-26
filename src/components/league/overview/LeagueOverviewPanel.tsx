@@ -368,8 +368,8 @@ export function LeagueOverviewPanel({
             <dl className="divide-y divide-border text-sm">
               <DetailRow label="Teams">
                 {activeMembers.length} of {league.maxTeams}
-                {unclaimedTeams > 0 ? ` · ${unclaimedTeams} to be claimed` : ''}
-                {freeTeamSlots > 0
+                {!draftCompleted && unclaimedTeams > 0 ? ` · ${unclaimedTeams} to be claimed` : ''}
+                {!draftCompleted && freeTeamSlots > 0
                   ? ` · ${freeTeamSlots} ${freeTeamSlots === 1 ? 'slot' : 'slots'} open`
                   : ''}
               </DetailRow>

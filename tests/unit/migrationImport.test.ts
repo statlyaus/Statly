@@ -107,6 +107,12 @@ describe('migrationImport', () => {
     ],
     ['a coach after a comma', '1 Fitzroy Press, Sam\n2 Carlton Draught, Tommo'],
     ['punctuated ranks and a comma', '1. Fitzroy Press, Sam\n2. Carlton Draught, Tommo'],
+    ['a spaced dash after the rank', '1 - Fitzroy Press (Sam)\n2 - Carlton Draught (Tommo)'],
+    ['a spaced en dash', '1 – Fitzroy Press - Sam\n2 – Carlton Draught - Tommo'],
+    [
+      'non-breaking spaces from a web page',
+      '1\u00a0Fitzroy Press - Sam\n2\u00a0Carlton Draught - Tommo',
+    ],
   ])('keeps the rank out of the team name: %s', (_, paste) => {
     expect(parseMigrationPaste(paste)).toMatchObject([
       { teamName: 'Fitzroy Press', placeholderCoach: 'Sam', prevFinishRank: 1 },
