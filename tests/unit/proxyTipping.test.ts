@@ -117,4 +117,22 @@ describe('proxy tipping routing', () => {
     const api = proxy(new NextRequest('https://statly.com.au/api/tipping/comps'));
     expect(api.status).toBe(404);
   });
+
+  it.each(['tipping.statly.com.au', 'fantasy.statly.com.au'])(
+    'sends the AFL fixture on %s to statly.com.au, where it and its scores are public',
+    (host) => {
+      delete process.env.STATLY_TRADES_ONLY;
+      const moved = proxy(
+        new NextRequest(`https://${host}/fixture?round=2`, { headers: { host } })
+      );
+      expect(moved.headers.get('location')).toBe('https://statly.com.au/fixture?round=2');
+      for (const path of ['/fixture', '/api/afl-scores']) {
+        const served = proxy(
+          new NextRequest(`https://statly.com.au${path}`, { headers: { host: 'statly.com.au' } })
+        );
+        expect(served.status).toBe(200);
+        expect(served.headers.get('x-middleware-rewrite')).toBeNull();
+      }
+    }
+  );
 });
