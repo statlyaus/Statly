@@ -63,6 +63,9 @@ path.
 - `DATABASE_URL` is the pooled application connection for web, Socket.IO, and workers.
 - `DIRECT_DATABASE_URL` is the direct migration/administrative connection.
 - Connection budgets include every process class, not only the web tier.
+- The live website runs in Sydney and the database in Melbourne, so a page's speed depends on how many
+  queries wait for each other. Start independent reads together with `Promise.all`. The Prisma schema
+  turns on `relationJoins`, a preview feature, so an `include` reads its relations in the same query.
 - The PostgreSQL baseline preserves IDs, relationships, enums, timestamps, and current string-JSON
   semantics. JSON columns move to `jsonb` in cohorts (#955), keeping their `...Json` names. The
   `LeagueSettings` columns (`positionLimitsJson`, `lineupSlotsJson`,
