@@ -63,9 +63,19 @@ function headliners(players: readonly ClubTradePlayer[], two: boolean) {
   return two && second && first.pav > 0 && second.pav * 2 >= first.pav ? [first, second] : [first];
 }
 
-/** One side in the headline. A player the club never had is only the start of its picks' story. */
-function sideText(assets: readonly ClubTradeAsset[], side: 'got' | 'gave', two: boolean) {
-  const players = sidePlayers(assets).filter(({ at }) => side === 'gave' || at === null);
+/**
+ * One side in the headline. A player the club never had is only the start of its picks' story, and
+ * one it drafted itself, with a pick that came back to it, was never given up.
+ */
+function sideText(
+  club: string,
+  assets: readonly ClubTradeAsset[],
+  side: 'got' | 'gave',
+  two: boolean
+) {
+  const players = sidePlayers(assets).filter(({ at }) =>
+    side === 'gave' ? at !== club : at === null
+  );
   const names = headliners(players, two).map(({ player }) => nameText(player).toLowerCase());
   if (names.length > 0) return names.join(' and ');
   if (assets.length === 0) return 'nothing';
@@ -74,6 +84,7 @@ function sideText(assets: readonly ClubTradeAsset[], side: 'got' | 'gave', two: 
 
 /** What became of one side's headline assets, in a sentence or two. */
 function sideSentences(
+  club: string,
   /** Who the sentence is about, first by name and then as "they". */
   who: string,
   rival: string | null,
@@ -96,10 +107,20 @@ function sideSentences(
     return left === 1 ? first : `${first} ${countWord(left)}`;
   };
   const names = (named: readonly ClubTradePlayer[]) =>
-    nameList(named.map(({ player, at }) => `${nameText(player)}${at ? ` (at ${at})` : ''}`));
+    nameList(
+      named.map(
+        ({ player, at }) =>
+          `${nameText(player)}${at ? ` (${at === club ? 'back ' : ''}at ${at})` : ''}`
+      )
+    );
   const count = (named: readonly ClubTradePlayer[]) =>
     named.reduce((sum, { picks: each }) => sum + each, 0);
-  const heads = headliners(side === 'got' ? ownPlayers(assets) : sidePlayers(assets), two);
+  const players = sidePlayers(assets);
+  const gone = players.filter(({ at }) => at !== club);
+  const heads = headliners(
+    side === 'got' ? ownPlayers(assets) : gone.length > 0 ? gone : players,
+    two
+  );
   if (heads.length === 0) {
     if (picks.length === 0) return [];
     const waiting = picks.filter(({ unused }) => !unused).length;
@@ -141,18 +162,18 @@ function poster(club: string, trade: ClubTrade, among: string): ClubPoster {
     (won ? other.net > top.net : other.net < top.net) ? other : top
   ).name;
   const only = trade.clubs.length === 1 ? rival : null;
-  const got = sideSentences(club, only, 'got', trade.got, won);
+  const got = sideSentences(club, club, only, 'got', trade.got, won);
   return {
     trade,
     among,
     rival,
     lines: posterLines(
-      sideText(trade.got, 'got', won),
-      `for ${sideText(trade.gave, 'gave', !won)}.`
+      sideText(club, trade.got, 'got', won),
+      `for ${sideText(club, trade.gave, 'gave', !won)}.`
     ),
     text: [
       ...got,
-      ...sideSentences(got.length > 0 ? 'they' : club, only, 'gave', trade.gave, !won),
+      ...sideSentences(club, got.length > 0 ? 'they' : club, only, 'gave', trade.gave, !won),
     ].join(' '),
   };
 }
