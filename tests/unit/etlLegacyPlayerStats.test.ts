@@ -19,28 +19,28 @@ describe('Match Centre player stats', () => {
     const [player] = transformToLegacyPlayerStats([
       row({
         goals: 2,
+        score_involvements: 7,
+        metres_gained: 480,
+        contested_possessions: 12,
+        clearances: 6,
         tackles: 5,
-        inside_50s: 4,
         intercepts: 3,
         contested_marks: 1,
-        rebound_50s: 2,
-        contested_possessions: 12,
-        effective_disposals: 25,
-        score_involvements: 7,
+        disposal_efficiency: 78.5,
         hit_outs: 9,
       }),
     ]);
 
     expect(player.categories).toEqual({
       goals: 2,
+      scoreInvolvements: 7,
+      metresGained: 480,
+      contestedPossessions: 12,
+      clearances: 6,
       tackles: 5,
-      inside50s: 4,
       intercepts: 3,
       contestedMarks: 1,
-      rebound50s: 2,
-      contestedPossessions: 12,
-      effectiveDisposals: 25,
-      scoreInvolvements: 7,
+      disposalEffPct: 78.5,
     });
     expect(player.hitouts).toBe(9);
   });

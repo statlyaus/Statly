@@ -172,6 +172,6 @@ describe('PostgreSQL app readers (Milestone 2.3)', () => {
       position: 'MID/FWD',
       games: 1,
     });
-    expect(rankings.players[0].categories.goals.perGame).toBe(4);
+    expect(rankings.players[0].categories.goals?.perGame).toBe(4);
   });
 });

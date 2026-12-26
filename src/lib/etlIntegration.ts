@@ -42,6 +42,7 @@ export interface ETLPlayerStats {
     metres_gained?: number | null;
     contested_marks?: number | null;
     effective_disposals?: number | null;
+    disposal_efficiency?: number | null;
     score_involvements?: number | null;
     minutes?: number | null;
     tog_pct?: number | null;
@@ -90,14 +91,14 @@ type ETLStatKey = keyof ETLPlayerStats['stats'];
 // The ETL's keys for each category, snake case first (what etl/normalizePlayerRow.ts writes).
 const NINE_CATEGORY_ETL_KEYS: Record<NineCategoryKey, ETLStatKey[]> = {
   goals: ['goals'],
+  scoreInvolvements: ['score_involvements'],
+  metresGained: ['metres_gained'],
+  contestedPossessions: ['contested_possessions'],
+  clearances: ['clearances'],
   tackles: ['tackles'],
-  inside50s: ['inside_50s', 'inside50s'],
   intercepts: ['intercepts'],
   contestedMarks: ['contested_marks'],
-  rebound50s: ['rebound_50s', 'rebound50s'],
-  contestedPossessions: ['contested_possessions'],
-  effectiveDisposals: ['effective_disposals'],
-  scoreInvolvements: ['score_involvements'],
+  disposalEffPct: ['disposal_efficiency'],
 };
 
 function readStat(stats: ETLPlayerStats['stats'], keys: ETLStatKey[]): number | null {

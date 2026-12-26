@@ -3,6 +3,7 @@
 import { useId } from 'react';
 import type { Player } from '@/types/players';
 import type { MatchLog } from '@/types/matchLogs';
+import { FANTASY_CATEGORIES } from '@/types/fantasyCategories';
 import { alertStyles, badgeStyles } from '@/components/ui/controlStyles';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 import {
@@ -245,10 +246,13 @@ export function PlayerDecisionDashboard({
             {categoryRows.map((category) => {
               const tier = categoryTier(category.avgZ);
               const avgZ = category.avgZ;
-              const formattedAvg = formatNumber(
-                category.value,
-                category.value !== null && category.value < 10 ? 1 : 0
-              );
+              const isPercentage = FANTASY_CATEGORIES[category.key]?.format === 'percentage';
+              const formattedAvg =
+                category.value === null
+                  ? '-'
+                  : isPercentage
+                    ? `${formatNumber(category.value, 1)}%`
+                    : formatNumber(category.value, category.value < 10 ? 1 : 0);
               return (
                 <li
                   key={category.key}

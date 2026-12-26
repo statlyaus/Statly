@@ -8,8 +8,8 @@ import { fetchApi } from '@/lib/api';
 import { resolveDraftSchedule, type DraftScheduleValue } from '@/lib/draftSchedule';
 import { normalizeCreateLeagueResponse } from '@/lib/leagues/createLeagueResponse';
 import { getBrowserTimeZone, isValidTimeZone } from '@/lib/timezone';
-import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
-import { LEAGUE_CONSTRAINTS, type LeagueFormat } from '@/types/leagues';
+import { REAL_DATA_NINE_CATEGORY_PRESET, type FantasyCategoryKey } from '@/types/fantasyCategories';
+import { LEAGUE_CONSTRAINTS, type CategoryDirection, type LeagueFormat } from '@/types/leagues';
 
 export const NEW_LEAGUE_TEAM_COUNTS = [8, 10, 12, 14, 16, 18] as const;
 export const NEW_LEAGUE_SCORING_FORMAT = 'nine-category';
@@ -51,6 +51,12 @@ export function useNewLeagueForm() {
   const [draftType, setDraftType] = useState('snake');
   const [pickOrder, setPickOrder] = useState('random');
   const [leagueFormat, setLeagueFormat] = useState<LeagueFormat>('STANDARD');
+  const [categories, setCategories] = useState<FantasyCategoryKey[]>([
+    ...REAL_DATA_NINE_CATEGORY_PRESET,
+  ]);
+  const [categoryDirections, setCategoryDirections] = useState<
+    Partial<Record<FantasyCategoryKey, CategoryDirection>>
+  >({});
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasTouchedLeagueName, setHasTouchedLeagueName] = useState(false);
@@ -93,6 +99,14 @@ export function useNewLeagueForm() {
     }
   };
 
+  const handleScoringCategoriesChange = (next: {
+    categories: FantasyCategoryKey[];
+    categoryDirections: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
+  }) => {
+    setCategories(next.categories);
+    setCategoryDirections(next.categoryDirections);
+  };
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (submittingRef.current) return;
@@ -131,7 +145,8 @@ export function useNewLeagueForm() {
           maxTeams: teamCount,
           privacy: 'private',
           scoringFormat: NEW_LEAGUE_SCORING_FORMAT,
-          categories: [...REAL_DATA_NINE_CATEGORY_PRESET],
+          categories,
+          categoryDirections,
           draftDate:
             scheduleResolution.status === 'valid'
               ? scheduleResolution.instant.toISOString()
@@ -167,6 +182,9 @@ export function useNewLeagueForm() {
     setPickOrder,
     leagueFormat,
     setLeagueFormat,
+    categories,
+    categoryDirections,
+    handleScoringCategoriesChange,
     isLoading,
     error,
     validationIssue,

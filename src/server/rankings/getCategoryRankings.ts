@@ -4,33 +4,52 @@ import { getPlayerPosition } from '@/lib/playerPositionMapping';
 import { prisma } from '@/lib/prisma';
 import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
 import type { CategoryDirection } from '@/server/leagues/scoringTypes';
-import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
+import {
+  categoryAggregation,
+  REAL_DATA_NINE_CATEGORY_PRESET,
+  type FantasyCategoryKey,
+  type ScoringStatKey,
+} from '@/types/fantasyCategories';
 
-/** The nine real-data league categories (the league default preset). */
-export type RankingCategory = (typeof REAL_DATA_NINE_CATEGORY_PRESET)[number];
-
-const RANKING_CATEGORIES: readonly RankingCategory[] = REAL_DATA_NINE_CATEGORY_PRESET;
+/** Any selectable fantasy scoring category (defaults to the nine-category Statly Standard preset). */
+export type RankingCategory = FantasyCategoryKey;
 
 /**
- * Each category's key under `statsJson` in a PostgreSQL `PlayerMatchStat` row (written by
+ * Each scoring stat's key under `statsJson` in a PostgreSQL `PlayerMatchStat` row (written by
  * `etl/processFootywireData.ts` with the keys of `etl/normalizePlayerRow.ts`).
  * Only this key is read: a stat the row does not report is missing, never estimated.
  */
-export const RANKING_ETL_KEY: Record<RankingCategory, string> = {
+export const RANKING_ETL_KEY: Record<ScoringStatKey, string> = {
   goals: 'goals',
+  kicks: 'kicks',
+  handballs: 'handballs',
+  disposals: 'disposals',
+  marks: 'marks',
   tackles: 'tackles',
+  hitouts: 'hit_outs',
+  clearances: 'clearances',
   inside50s: 'inside_50s',
-  intercepts: 'intercepts',
-  contestedMarks: 'contested_marks',
   rebound50s: 'rebound_50s',
+  clangers: 'clangers',
   contestedPossessions: 'contested_possessions',
+  uncontestedPossessions: 'uncontested_possessions',
+  freesFor: 'frees_for',
+  freesAgainst: 'frees_against',
+  onePercenters: 'one_percenters',
+  goalAssists: 'goal_assists',
+  timeOnGroundPct: 'tog_pct',
+  disposalEffPct: 'disposal_efficiency',
+  turnovers: 'turnovers',
+  intercepts: 'intercepts',
+  metresGained: 'metres_gained',
+  contestedMarks: 'contested_marks',
   effectiveDisposals: 'effective_disposals',
   scoreInvolvements: 'score_involvements',
 };
 
 /** A category the player never reported is null in both fields. */
 export interface CategoryRanking {
-  /** The real per-game average over the games that reported the stat. */
+  /** The real per-game average (or pooled ratio for percentage categories) over reported games. */
   perGame: number | null;
   /** Sample-size adjusted strength; negated for a LOW_WINS category. */
   zScore: number | null;
@@ -45,7 +64,7 @@ export interface PlayerRanking {
   /** Sum of the reported categories' z-scores. */
   overall: number;
   rank: number;
-  categories: Record<RankingCategory, CategoryRanking>;
+  categories: Partial<Record<RankingCategory, CategoryRanking>>;
 }
 
 export interface RankingsResponse {
@@ -56,8 +75,8 @@ export interface RankingsResponse {
     sortBy: string;
     totalPlayers: number;
     /** Null for a category no ranked player reported. */
-    averages: Record<RankingCategory, number | null>;
-    stdDevs: Record<RankingCategory, number | null>;
+    averages: Partial<Record<RankingCategory, number | null>>;
+    stdDevs: Partial<Record<RankingCategory, number | null>>;
   };
 }
 
@@ -71,14 +90,22 @@ function calculateZScore(value: number, mean: number, stdDev: number): number {
   return (value - mean) / stdDev;
 }
 
-function perCategory<T>(value: (category: RankingCategory) => T): Record<RankingCategory, T> {
-  return Object.fromEntries(
-    RANKING_CATEGORIES.map((category) => [category, value(category)])
-  ) as Record<RankingCategory, T>;
+function perCategory<T>(
+  categories: readonly RankingCategory[],
+  value: (category: RankingCategory) => T
+): Record<RankingCategory, T> {
+  return Object.fromEntries(categories.map((category) => [category, value(category)])) as Record<
+    RankingCategory,
+    T
+  >;
 }
 
 const finiteOrNull = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+function readStat(statValues: Record<string, unknown>, key: ScoringStatKey): number | null {
+  return finiteOrNull(statValues[RANKING_ETL_KEY[key]] ?? statValues[key]);
+}
 
 export interface RankingsOptions {
   season: number;
@@ -92,11 +119,13 @@ export interface RankingsOptions {
   /** 0 means no limit */
   limit?: number;
   search?: string | null;
+  /** Categories to rank. Defaults to REAL_DATA_NINE_CATEGORY_PRESET. */
+  categories?: readonly RankingCategory[];
   /** Defaults to HIGH_WINS for every category; LOW_WINS negates that category's z-score. */
   categoryDirections?: Partial<Record<RankingCategory, CategoryDirection>>;
 }
 
-/** Nine-category z-score rankings from PostgreSQL `PlayerMatchStat`. Shared by the API route and page. */
+/** Category z-score rankings from PostgreSQL `PlayerMatchStat`. Shared by the API route and page. */
 export async function getCategoryRankings({
   season,
   period = 'season',
@@ -105,9 +134,14 @@ export async function getCategoryRankings({
   sortDirection = 'desc',
   limit = 0,
   search = null,
+  categories: requestedCategories,
   categoryDirections,
 }: RankingsOptions): Promise<RankingsResponse> {
-  const directions = normalizeCategoryDirections(RANKING_CATEGORIES, categoryDirections);
+  const activeCategories: readonly RankingCategory[] =
+    requestedCategories && requestedCategories.length > 0
+      ? requestedCategories
+      : REAL_DATA_NINE_CATEGORY_PRESET;
+  const directions = normalizeCategoryDirections(activeCategories, categoryDirections);
 
   const where: {
     season: number;
@@ -156,6 +190,8 @@ export async function getCategoryRankings({
       position: string;
       games: number;
       totals: Record<RankingCategory, number>;
+      ratioNumerators: Record<RankingCategory, number>;
+      ratioDenominators: Record<RankingCategory, number>;
       gamesReported: Record<RankingCategory, number>;
     }
   >();
@@ -180,8 +216,10 @@ export async function getCategoryRankings({
       team,
       position: canonicalPosition || getPlayerPosition(rawPosition),
       games: 0,
-      totals: perCategory(() => 0),
-      gamesReported: perCategory(() => 0),
+      totals: perCategory(activeCategories, () => 0),
+      ratioNumerators: perCategory(activeCategories, () => 0),
+      ratioDenominators: perCategory(activeCategories, () => 0),
+      gamesReported: perCategory(activeCategories, () => 0),
     };
 
     if (maxGamesPerPlayer !== null && aggregate.games >= maxGamesPerPlayer) {
@@ -189,8 +227,19 @@ export async function getCategoryRankings({
     }
 
     aggregate.games += 1;
-    for (const category of RANKING_CATEGORIES) {
-      const value = finiteOrNull(statValues[RANKING_ETL_KEY[category]]);
+    for (const category of activeCategories) {
+      const aggregation = categoryAggregation(category);
+      if (aggregation.kind === 'ratio') {
+        const num = readStat(statValues, aggregation.numerator);
+        const den = readStat(statValues, aggregation.denominator);
+        if (num === null || den === null || den <= 0) continue;
+        aggregate.ratioNumerators[category] += num;
+        aggregate.ratioDenominators[category] += den;
+        aggregate.gamesReported[category] += 1;
+        continue;
+      }
+
+      const value = readStat(statValues, category);
       if (value === null) continue;
       aggregate.totals[category] += value;
       aggregate.gamesReported[category] += 1;
@@ -198,30 +247,56 @@ export async function getCategoryRankings({
     playerAggregates.set(playerKey, aggregate);
   }
 
-  let filteredPlayers = Array.from(playerAggregates.values())
-    .filter((data) => RANKING_CATEGORIES.some((category) => data.gamesReported[category] > 0))
+  const allPlayers = Array.from(playerAggregates.values())
+    .filter((data) => activeCategories.some((category) => data.gamesReported[category] > 0))
     .map((data) => ({
       ...data,
-      perGameStats: perCategory((category) =>
-        data.gamesReported[category] > 0
+      perGameStats: perCategory(activeCategories, (category) => {
+        const aggregation = categoryAggregation(category);
+        if (aggregation.kind === 'ratio') {
+          const den = data.ratioDenominators[category];
+          return den > 0 ? (data.ratioNumerators[category] / den) * aggregation.scale : null;
+        }
+        return data.gamesReported[category] > 0
           ? data.totals[category] / data.gamesReported[category]
-          : null
-      ),
+          : null;
+      }),
     }));
 
-  if (position && position !== 'ALL') {
-    const requested = position.toUpperCase();
-    filteredPlayers = filteredPlayers.filter((p) =>
-      p.position.toUpperCase().split('/').includes(requested)
-    );
-  }
+  const leagueAverages = perCategory<number | null>(activeCategories, () => null);
+  const stdDevs = perCategory<number | null>(activeCategories, () => null);
+  const ratioLeagueRates = perCategory<number | null>(activeCategories, () => null);
+  const ratioImpactMeans = perCategory<number | null>(activeCategories, () => null);
 
-  const categories = RANKING_CATEGORIES;
-  const leagueAverages = perCategory<number | null>(() => null);
-  const stdDevs = perCategory<number | null>(() => null);
+  // Compute league-wide means and standard deviations on the full player pool before any position
+  // or search filter, so filtering to a single position never distorts z-scores.
+  activeCategories.forEach((cat) => {
+    const aggregation = categoryAggregation(cat);
+    if (aggregation.kind === 'ratio') {
+      const totalNum = allPlayers.reduce((sum, p) => sum + p.ratioNumerators[cat], 0);
+      const totalDen = allPlayers.reduce((sum, p) => sum + p.ratioDenominators[cat], 0);
+      if (totalDen <= 0) return;
 
-  categories.forEach((cat) => {
-    const values = filteredPlayers
+      const leagueRate = totalNum / totalDen;
+      ratioLeagueRates[cat] = leagueRate;
+      leagueAverages[cat] = leagueRate * aggregation.scale;
+
+      const impacts = allPlayers
+        .filter((p) => p.gamesReported[cat] > 0 && p.ratioDenominators[cat] > 0)
+        .map(
+          (p) =>
+            (p.ratioNumerators[cat] - leagueRate * p.ratioDenominators[cat]) / p.gamesReported[cat]
+        );
+      if (impacts.length === 0) return;
+      const mean = impacts.reduce((sum, val) => sum + val, 0) / impacts.length;
+      const variance =
+        impacts.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / impacts.length;
+      ratioImpactMeans[cat] = mean;
+      stdDevs[cat] = Math.sqrt(variance);
+      return;
+    }
+
+    const values = allPlayers
       .map((p) => p.perGameStats[cat])
       .filter((value): value is number => value !== null);
     if (values.length === 0) return;
@@ -231,18 +306,42 @@ export async function getCategoryRankings({
     stdDevs[cat] = Math.sqrt(variance);
   });
 
-  const rankedPlayers: Omit<PlayerRanking, 'rank'>[] = filteredPlayers.map((player) => {
+  const rankedPlayers: Omit<PlayerRanking, 'rank'>[] = allPlayers.map((player) => {
     let overallScore = 0;
-    const categoryScores = perCategory<CategoryRanking>((cat) => {
+    const categoryScores = perCategory<CategoryRanking>(activeCategories, (cat) => {
       const perGame = player.perGameStats[cat];
-      const mean = leagueAverages[cat];
       const stdDev = stdDevs[cat];
-      if (perGame === null || mean === null || stdDev === null) {
+      if (perGame === null || stdDev === null) {
         return { perGame: null, zScore: null };
       }
 
-      const adjustedRate = shrinkToLeagueAverage(perGame, player.gamesReported[cat], mean, 3);
       const sign = directions[cat] === 'LOW_WINS' ? -1 : 1;
+      const aggregation = categoryAggregation(cat);
+
+      if (aggregation.kind === 'ratio') {
+        const leagueRate = ratioLeagueRates[cat];
+        const impactMean = ratioImpactMeans[cat];
+        if (leagueRate === null || impactMean === null || player.gamesReported[cat] <= 0) {
+          return { perGame: null, zScore: null };
+        }
+        const rawImpact =
+          (player.ratioNumerators[cat] - leagueRate * player.ratioDenominators[cat]) /
+          player.gamesReported[cat];
+        const adjustedImpact = shrinkToLeagueAverage(
+          rawImpact,
+          player.gamesReported[cat],
+          impactMean,
+          3
+        );
+        const zScore = sign * calculateZScore(adjustedImpact, impactMean, stdDev);
+        overallScore += zScore;
+        return { perGame, zScore };
+      }
+
+      const mean = leagueAverages[cat];
+      if (mean === null) return { perGame: null, zScore: null };
+
+      const adjustedRate = shrinkToLeagueAverage(perGame, player.gamesReported[cat], mean, 3);
       const zScore = sign * calculateZScore(adjustedRate, mean, stdDev);
 
       overallScore += zScore;
@@ -262,6 +361,13 @@ export async function getCategoryRankings({
 
   let finalPlayers = rankedPlayers;
 
+  if (position && position !== 'ALL') {
+    const requested = position.toUpperCase();
+    finalPlayers = finalPlayers.filter((p) =>
+      p.position.toUpperCase().split('/').includes(requested)
+    );
+  }
+
   if (search) {
     const query = search.toLowerCase();
     finalPlayers = finalPlayers.filter(
@@ -279,11 +385,11 @@ export async function getCategoryRankings({
         ? a.playerName.localeCompare(b.playerName)
         : b.playerName.localeCompare(a.playerName)
     );
-  } else if (categories.includes(sortBy as RankingCategory)) {
+  } else if (activeCategories.includes(sortBy as RankingCategory)) {
     const cat = sortBy as RankingCategory;
     finalPlayers.sort((a, b) => {
-      const za = a.categories[cat].zScore;
-      const zb = b.categories[cat].zScore;
+      const za = a.categories[cat]?.zScore ?? null;
+      const zb = b.categories[cat]?.zScore ?? null;
       if (za === null || zb === null) return za === zb ? 0 : za === null ? 1 : -1;
       return sortDirection === 'asc' ? za - zb : zb - za;
     });

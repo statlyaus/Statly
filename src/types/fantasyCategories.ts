@@ -93,14 +93,14 @@ export interface LeagueSettings {
 
 export const REAL_DATA_NINE_CATEGORY_PRESET = [
   'goals',
+  'scoreInvolvements',
+  'metresGained',
+  'contestedPossessions',
+  'clearances',
   'tackles',
-  'inside50s',
   'intercepts',
   'contestedMarks',
-  'rebound50s',
-  'contestedPossessions',
-  'effectiveDisposals',
-  'scoreInvolvements',
+  'disposalEffPct',
 ] as const satisfies readonly FantasyCategoryKey[];
 
 export const FANTASY_CATEGORIES: Record<FantasyCategoryKey, FantasyCategory> = {
@@ -370,17 +370,19 @@ export function normalizeFantasyCategoryKeys(
   return categories.length > 0 ? categories : [...fallback];
 }
 
-// Statly value weights: one per league category in the nine-category preset, nothing else.
+// Statly value weights: one per league category in the nine-category preset. Disposal efficiency
+// is a ratio (0-100), not a season counting sum, so its weight stays 0 here and its impact is
+// scored via pooled volume-weighted z-scores in rankings.
 const STATLY_VALUE_WEIGHTS: Record<(typeof REAL_DATA_NINE_CATEGORY_PRESET)[number], number> = {
   goals: 6,
+  scoreInvolvements: 2,
+  metresGained: 0.05,
+  contestedPossessions: 3,
+  clearances: 3,
   tackles: 4,
-  inside50s: 2,
   intercepts: 4,
   contestedMarks: 4,
-  rebound50s: 3,
-  contestedPossessions: 3,
-  effectiveDisposals: 1,
-  scoreInvolvements: 2,
+  disposalEffPct: 0,
 };
 
 /**

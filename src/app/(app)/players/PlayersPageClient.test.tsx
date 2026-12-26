@@ -45,14 +45,14 @@ describe('PlayersPageClient', () => {
       'Player',
       'GP',
       'G',
+      'SI',
+      'MG',
+      'CP',
+      'CL',
       'T',
-      'I50',
       'ITC',
       'CM',
-      'R50',
-      'CP',
-      'ED',
-      'SI',
+      'DE%',
     ]);
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toContain('G Goals');
 
@@ -66,7 +66,7 @@ describe('PlayersPageClient', () => {
       within(row)
         .getAllByRole('cell')
         .map((cell) => cell.textContent)
-    ).toEqual(['2', '1.5', '5', '–', '–', '–', '–', '–', '–', '–']);
+    ).toEqual(['2', '1.5', '–', '–', '–', '–', '5', '–', '–', '–']);
   });
 
   it('reads per-game values as recorded and only divides season totals', () => {
@@ -96,7 +96,7 @@ describe('PlayersPageClient', () => {
     const cells = within(row)
       .getAllByRole('cell')
       .map((cell) => cell.textContent);
-    expect(cells.slice(0, 3)).toEqual(['4', '2', '5.5']);
+    expect([cells[0], cells[1], cells[6]]).toEqual(['4', '2', '5.5']);
   });
 
   it('sorts by a category from its column header, best first', () => {

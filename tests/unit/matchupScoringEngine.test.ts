@@ -15,17 +15,24 @@ describe('matchup scoring engine', () => {
         {
           playerId: 'p1',
           slot: 'FWD',
-          totals: { goals: 2, tackles: 6, inside50s: 3 },
+          totals: { goals: 2, tackles: 6, clearances: 3, effectiveDisposals: 15, disposals: 20 },
         },
         {
           playerId: 'p2',
           slot: 'UTIL',
-          totals: { goals: 1, tackles: 4, rebound50s: 2, scoreInvolvements: 5 },
+          totals: {
+            goals: 1,
+            tackles: 4,
+            metresGained: 320,
+            scoreInvolvements: 5,
+            effectiveDisposals: 5,
+            disposals: 10,
+          },
         },
         {
           playerId: 'p3',
           slot: 'BENCH',
-          totals: { goals: 99, tackles: 99, inside50s: 99 },
+          totals: { goals: 99, tackles: 99, clearances: 99, effectiveDisposals: 30, disposals: 30 },
         },
       ],
     });
@@ -33,10 +40,11 @@ describe('matchup scoring engine', () => {
     expect(totals).toMatchObject({
       goals: 3,
       tackles: 10,
-      inside50s: 3,
-      rebound50s: 2,
+      clearances: 3,
+      metresGained: 320,
       scoreInvolvements: 5,
     });
+    expect(totals.disposalEffPct).toBeCloseTo(66.667, 3);
   });
 
   it('scores each category and supports lower-is-better categories', () => {

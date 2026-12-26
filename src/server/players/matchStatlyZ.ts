@@ -1,25 +1,43 @@
 import 'server-only';
 
 import { prisma } from '@/lib/prisma';
+import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
+import type { CategoryDirection } from '@/server/leagues/scoringTypes';
 import { RANKING_ETL_KEY, type RankingCategory } from '@/server/rankings/getCategoryRankings';
-import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
+import {
+  categoryAggregation,
+  FANTASY_CATEGORY_KEYS,
+  isSelectableFantasyCategory,
+  REAL_DATA_NINE_CATEGORY_PRESET,
+  type ScoringStatKey,
+} from '@/types/fantasyCategories';
 
 const STATLY_Z_CATEGORIES: readonly RankingCategory[] = REAL_DATA_NINE_CATEGORY_PRESET;
+const ALL_SELECTABLE_Z_CATEGORIES: readonly RankingCategory[] = FANTASY_CATEGORY_KEYS.filter(
+  isSelectableFantasyCategory
+);
 const BASELINE_CACHE_TTL_MS = 5 * 60 * 1000;
 
 export type CategoryDistribution = {
   mean: number;
   stdDev: number;
   sampleSize: number;
+  /** Pooled season numerator / denominator for ratio categories (e.g. DE%). */
+  leagueRate?: number;
 };
 
-export type SeasonCategoryBaseline = Record<RankingCategory, CategoryDistribution | null>;
+export type SeasonCategoryBaseline = Partial<Record<RankingCategory, CategoryDistribution | null>>;
 
 export type MatchStatlyZResult = {
   statlyZScore: number | null;
   categoryZScores: Partial<Record<RankingCategory, number>>;
   categoriesScored: number;
 };
+
+export interface ScoreMatchStatlyZOptions {
+  categories?: readonly RankingCategory[];
+  categoryDirections?: Partial<Record<RankingCategory, CategoryDirection>>;
+}
 
 type CachedBaseline = {
   baseline: SeasonCategoryBaseline;
@@ -33,46 +51,110 @@ function roundZ(value: number): number {
   return Object.is(rounded, -0) ? 0 : rounded;
 }
 
-export function readMatchCategoryStat(
-  statsJson: unknown,
-  category: RankingCategory
-): number | null {
+function readRawStat(statsJson: unknown, stat: ScoringStatKey): number | null {
   if (!statsJson || typeof statsJson !== 'object' || Array.isArray(statsJson)) return null;
   const source = statsJson as Record<string, unknown>;
-  const raw = source[RANKING_ETL_KEY[category]] ?? source[category];
+  const raw = source[RANKING_ETL_KEY[stat]] ?? source[stat];
   if (raw === null || raw === undefined || raw === '') return null;
   const numeric = typeof raw === 'number' ? raw : Number(raw);
   return Number.isFinite(numeric) ? numeric : null;
 }
 
+export function readMatchCategoryStat(
+  statsJson: unknown,
+  category: RankingCategory
+): number | null {
+  const aggregation = categoryAggregation(category);
+  if (aggregation.kind === 'ratio') {
+    const num = readRawStat(statsJson, aggregation.numerator);
+    const den = readRawStat(statsJson, aggregation.denominator);
+    if (num === null || den === null || den <= 0) return null;
+    return (num / den) * aggregation.scale;
+  }
+  return readRawStat(statsJson, category);
+}
+
+function readRatioParts(
+  statsJson: unknown,
+  category: RankingCategory
+): { num: number; den: number } | null {
+  const aggregation = categoryAggregation(category);
+  if (aggregation.kind !== 'ratio') return null;
+  const num = readRawStat(statsJson, aggregation.numerator);
+  const den = readRawStat(statsJson, aggregation.denominator);
+  if (num === null || den === null || den <= 0) return null;
+  return { num, den };
+}
+
 export function computeSeasonCategoryBaselines(
-  rows: ReadonlyArray<{ season: number; statsJson: unknown }>
+  rows: ReadonlyArray<{ season: number; statsJson: unknown }>,
+  categories: readonly RankingCategory[] = STATLY_Z_CATEGORIES
 ): Map<number, SeasonCategoryBaseline> {
-  const buckets = new Map<number, Record<RankingCategory, number[]>>();
+  const buckets = new Map<number, Partial<Record<RankingCategory, number[]>>>();
+  const ratioBuckets = new Map<
+    number,
+    Partial<Record<RankingCategory, Array<{ num: number; den: number }>>>
+  >();
 
   for (const row of rows) {
     if (!Number.isFinite(row.season) || row.season <= 0) continue;
     let seasonValues = buckets.get(row.season);
     if (!seasonValues) {
-      seasonValues = Object.fromEntries(
-        STATLY_Z_CATEGORIES.map((category) => [category, [] as number[]])
-      ) as Record<RankingCategory, number[]>;
+      seasonValues = Object.fromEntries(categories.map((category) => [category, [] as number[]]));
       buckets.set(row.season, seasonValues);
     }
+    let seasonRatios = ratioBuckets.get(row.season);
+    if (!seasonRatios) {
+      seasonRatios = Object.fromEntries(
+        categories.map((category) => [category, [] as Array<{ num: number; den: number }>])
+      );
+      ratioBuckets.set(row.season, seasonRatios);
+    }
 
-    for (const category of STATLY_Z_CATEGORIES) {
+    for (const category of categories) {
+      if (categoryAggregation(category).kind === 'ratio') {
+        const parts = readRatioParts(row.statsJson, category);
+        if (parts) {
+          seasonRatios[category]!.push(parts);
+        }
+        continue;
+      }
+
       const value = readMatchCategoryStat(row.statsJson, category);
       if (value !== null) {
-        seasonValues[category].push(value);
+        seasonValues[category]!.push(value);
       }
     }
   }
 
   const baselines = new Map<number, SeasonCategoryBaseline>();
   for (const [season, seasonValues] of buckets.entries()) {
+    const seasonRatios = ratioBuckets.get(season);
     const baseline = Object.fromEntries(
-      STATLY_Z_CATEGORIES.map((category) => {
-        const values = seasonValues[category];
+      categories.map((category) => {
+        if (categoryAggregation(category).kind === 'ratio') {
+          const parts = seasonRatios?.[category] ?? [];
+          if (parts.length === 0) return [category, null];
+          const totalNum = parts.reduce((sum, p) => sum + p.num, 0);
+          const totalDen = parts.reduce((sum, p) => sum + p.den, 0);
+          if (totalDen <= 0) return [category, null];
+          const leagueRate = totalNum / totalDen;
+          const impacts = parts.map((p) => p.num - leagueRate * p.den);
+          const mean = impacts.reduce((sum, val) => sum + val, 0) / impacts.length;
+          const variance =
+            impacts.reduce((sum, val) => sum + (val - mean) ** 2, 0) / impacts.length;
+          return [
+            category,
+            {
+              mean,
+              stdDev: Math.sqrt(variance),
+              sampleSize: impacts.length,
+              leagueRate,
+            },
+          ];
+        }
+
+        const values = seasonValues[category] ?? [];
         if (values.length === 0) return [category, null];
         const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
         const variance =
@@ -96,20 +178,34 @@ export function computeSeasonCategoryBaselines(
 
 export function scoreMatchStatlyZ(
   statsJson: unknown,
-  baseline: SeasonCategoryBaseline | undefined
+  baseline: SeasonCategoryBaseline | undefined,
+  options?: ScoreMatchStatlyZOptions
 ): MatchStatlyZResult {
+  const categories =
+    options?.categories && options.categories.length > 0 ? options.categories : STATLY_Z_CATEGORIES;
+  const directions = normalizeCategoryDirections(categories, options?.categoryDirections);
   const categoryZScores: Partial<Record<RankingCategory, number>> = {};
   let total = 0;
   let categoriesScored = 0;
 
-  for (const category of STATLY_Z_CATEGORIES) {
-    const value = readMatchCategoryStat(statsJson, category);
-    if (value === null) continue;
-
+  for (const category of categories) {
     const distribution = baseline?.[category];
     if (!distribution) continue;
 
-    const rawZ = distribution.stdDev > 0 ? (value - distribution.mean) / distribution.stdDev : 0;
+    let observed: number | null;
+    if (categoryAggregation(category).kind === 'ratio') {
+      if (distribution.leagueRate === undefined) continue;
+      const parts = readRatioParts(statsJson, category);
+      if (!parts) continue;
+      observed = parts.num - distribution.leagueRate * parts.den;
+    } else {
+      observed = readMatchCategoryStat(statsJson, category);
+      if (observed === null) continue;
+    }
+
+    const sign = directions[category] === 'LOW_WINS' ? -1 : 1;
+    const rawZ =
+      distribution.stdDev > 0 ? sign * ((observed - distribution.mean) / distribution.stdDev) : 0;
     total += rawZ;
     categoriesScored += 1;
     categoryZScores[category] = roundZ(rawZ);
@@ -161,7 +257,7 @@ export async function loadSeasonCategoryBaselines(
     },
   });
 
-  const computed = computeSeasonCategoryBaselines(seasonRows);
+  const computed = computeSeasonCategoryBaselines(seasonRows, ALL_SELECTABLE_Z_CATEGORIES);
   for (const season of missingSeasons) {
     const baseline = computed.get(season);
     if (baseline) {

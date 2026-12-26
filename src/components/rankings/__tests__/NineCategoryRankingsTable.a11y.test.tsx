@@ -15,14 +15,14 @@ const player: PlayerCategoryRanking = {
   rank: 1,
   categories: {
     goals: { perGame: 1.1, zScore: 0.5 },
+    scoreInvolvements: { perGame: 5.2, zScore: 0.6 },
+    metresGained: { perGame: 380.4, zScore: 0.8 },
+    contestedPossessions: { perGame: 9.4, zScore: 1.2 },
+    clearances: { perGame: 4.1, zScore: 0.3 },
     tackles: { perGame: 3.2, zScore: 0.7 },
-    inside50s: { perGame: 2.1, zScore: 0.2 },
     intercepts: { perGame: 1.5, zScore: 0.4 },
     contestedMarks: { perGame: 0.8, zScore: 0.9 },
-    rebound50s: { perGame: 0.5, zScore: -0.3 },
-    contestedPossessions: { perGame: 9.4, zScore: 1.2 },
-    effectiveDisposals: { perGame: 17.3, zScore: 0.6 },
-    scoreInvolvements: { perGame: null, zScore: null },
+    disposalEffPct: { perGame: null, zScore: null },
   },
 };
 

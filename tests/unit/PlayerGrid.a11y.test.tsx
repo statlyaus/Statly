@@ -111,14 +111,14 @@ describe('PlayerGrid accessibility', () => {
       'League stats',
       'Actions',
       'G',
+      'SI',
+      'MG',
+      'CP',
+      'CL',
       'T',
-      'I50',
       'ITC',
       'CM',
-      'R50',
-      'CP',
-      'ED',
-      'SI',
+      'DE%',
     ]);
 
     const playerRow = within(table).getByRole('row', { name: /marcus bontempelli/i });
@@ -147,7 +147,7 @@ describe('PlayerGrid accessibility', () => {
     fireEvent.click(screen.getByRole('button', { name: 'G, sort by goals' }));
     expect(defaultProps.filters.onSortChange).toHaveBeenCalledWith('category:goals');
     expect(within(playerRow).getByRole('cell', { name: 'Goals: 1.1' })).toBeInTheDocument();
-    expect(within(playerRow).getByRole('cell', { name: 'Inside 50s: 4.2' })).toBeInTheDocument();
+    expect(within(playerRow).getByRole('cell', { name: 'Tackles: 5.8' })).toBeInTheDocument();
     expect(
       within(playerRow).getByRole('cell', { name: 'Score Involvements: 7.4' })
     ).toBeInTheDocument();

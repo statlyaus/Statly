@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { CategoryPresetChooser } from '@/components/league/setup/CategoryPresetChooser';
 import { fieldStyles } from '@/components/ui/controlStyles';
 import { WholeNumberField } from '@/components/ui/WholeNumberField';
 import { MAX_LINEUP_SLOTS } from '@/lib/leagues/lineupConstants';
@@ -8,7 +9,6 @@ import {
   parseLeagueFormat,
 } from '@/lib/leagueFormatOptions';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
-import { FANTASY_CATEGORIES } from '@/types/fantasyCategories';
 import type {
   CategoryDirection,
   LeagueFixtureGenerationMode,
@@ -210,29 +210,16 @@ export function ScoringSettingsPanel({
         </div>
       </fieldset>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {value.categories.map((category) => (
-          <label key={category} className="flex flex-col gap-2 text-sm font-medium text-foreground">
-            {FANTASY_CATEGORIES[category]?.label ?? category}
-            <select
-              value={value.categoryDirections[category] ?? 'HIGH_WINS'}
-              disabled={disabled || isLocked}
-              onChange={(event) =>
-                onChange({
-                  ...value,
-                  categoryDirections: {
-                    ...value.categoryDirections,
-                    [category]: event.target.value as CategoryDirection,
-                  },
-                })
-              }
-              className={SELECT_CLASS}
-            >
-              <option value="HIGH_WINS">Higher wins</option>
-              <option value="LOW_WINS">Lower wins</option>
-            </select>
-          </label>
-        ))}
+      <div className="mt-5 border-t border-border pt-5">
+        <CategoryPresetChooser
+          compact
+          categories={value.categories}
+          categoryDirections={value.categoryDirections}
+          disabled={disabled || isLocked}
+          onChange={({ categories, categoryDirections }) =>
+            onChange({ ...value, categories, categoryDirections })
+          }
+        />
       </div>
     </section>
   );

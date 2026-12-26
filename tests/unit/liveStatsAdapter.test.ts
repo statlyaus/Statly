@@ -86,6 +86,7 @@ describe('liveStatsAdapter', () => {
         team: 'Carlton',
         opposition: 'Collingwood',
         player_name: 'Test Player',
+        disposals: 25,
         ...raw,
       })
     );

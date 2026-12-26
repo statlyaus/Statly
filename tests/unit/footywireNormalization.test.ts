@@ -5,7 +5,10 @@ import {
   REQUIRED_CATEGORY_FIELDS,
   toProcessedStats,
 } from '../../etl/normalizePlayerRow';
-import { REAL_DATA_NINE_CATEGORY_PRESET } from '../../src/types/fantasyCategories';
+import {
+  categoryStatInputs,
+  REAL_DATA_NINE_CATEGORY_PRESET,
+} from '../../src/types/fantasyCategories';
 
 describe('Footywire row normalization', () => {
   it('converts numeric strings before identifiers, checksums, and persistence use the row', () => {
@@ -73,7 +76,7 @@ describe('Footywire row normalization', () => {
     expect(stats.goals).toBe(0);
     expect(stats.kicks).toBe(14);
     expect(stats.clangers).toBeNull();
-    expect(stats.metres_gained).toBeNull();
+    expect(stats.rebound_50s).toBeNull();
   });
 
   it('refuses a row missing a category stat rather than scoring it as zero', () => {
@@ -91,12 +94,13 @@ describe('Footywire row normalization', () => {
     );
   });
 
-  it('requires exactly the default nine-category preset', () => {
+  it('requires exactly the stat inputs for the default nine-category preset', () => {
     const toCamel = (field: string) =>
       field
         .replace(/_(\w)/g, (_match, letter: string) => letter.toUpperCase())
         .replace('50S', '50s');
 
-    expect(REQUIRED_CATEGORY_FIELDS.map(toCamel)).toEqual([...REAL_DATA_NINE_CATEGORY_PRESET]);
+    const expectedInputs = REAL_DATA_NINE_CATEGORY_PRESET.flatMap((cat) => categoryStatInputs(cat));
+    expect(REQUIRED_CATEGORY_FIELDS.map(toCamel)).toEqual(expectedInputs);
   });
 });

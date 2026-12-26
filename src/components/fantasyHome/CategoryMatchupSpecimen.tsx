@@ -6,6 +6,7 @@ import { badgeStyles, chipStyles, resultTone, tableStyles } from '@/components/u
 import { cn } from '@/lib/utils';
 import {
   FANTASY_CATEGORIES,
+  formatCategoryValue,
   REAL_DATA_NINE_CATEGORY_PRESET,
   type FantasyCategoryKey,
 } from '@/types/fantasyCategories';
@@ -20,14 +21,14 @@ interface SampleCategoryRow {
 
 const SAMPLE_ROWS: readonly SampleCategoryRow[] = [
   { key: 'goals', you: 19, opponent: 15 },
+  { key: 'scoreInvolvements', you: 91, opponent: 83 },
+  { key: 'metresGained', you: 5420, opponent: 5680 },
+  { key: 'contestedPossessions', you: 168, opponent: 156 },
+  { key: 'clearances', you: 52, opponent: 48 },
   { key: 'tackles', you: 84, opponent: 79 },
-  { key: 'inside50s', you: 62, opponent: 68 },
   { key: 'intercepts', you: 54, opponent: 47 },
   { key: 'contestedMarks', you: 21, opponent: 21 },
-  { key: 'rebound50s', you: 49, opponent: 41 },
-  { key: 'contestedPossessions', you: 168, opponent: 156 },
-  { key: 'effectiveDisposals', you: 244, opponent: 259 },
-  { key: 'scoreInvolvements', you: 91, opponent: 83 },
+  { key: 'disposalEffPct', you: 74.8, opponent: 76.2 },
 ];
 
 // Keep the specimen aligned with the canonical 9-category preset.
@@ -175,7 +176,9 @@ export function CategoryMatchupSpecimen() {
                       outcome === 'win' ? 'font-bold text-foreground' : 'text-muted-foreground'
                     )}
                   >
-                    {row.you.toLocaleString('en-AU')}
+                    {category.format === 'percentage'
+                      ? formatCategoryValue(row.you, row.key)
+                      : row.you.toLocaleString('en-AU')}
                   </td>
                   <td
                     className={cn(
@@ -185,7 +188,9 @@ export function CategoryMatchupSpecimen() {
                       outcome === 'loss' ? 'font-bold text-foreground' : 'text-muted-foreground'
                     )}
                   >
-                    {row.opponent.toLocaleString('en-AU')}
+                    {category.format === 'percentage'
+                      ? formatCategoryValue(row.opponent, row.key)
+                      : row.opponent.toLocaleString('en-AU')}
                   </td>
                   <td className={cn(tableStyles.td, 'px-4 py-2.5 text-right')}>
                     <span

@@ -51,8 +51,18 @@ describe('PlayerDetail category profile', () => {
 
   it('shows per-game averages over the match logs', async () => {
     fetchApi.mockResolvedValue([
-      { season: 2026, round: 2, opponent: 'Carlton', stats: { goals: 4, contested_marks: 3 } },
-      { season: 2026, round: 1, opponent: 'Geelong', stats: { goals: 2, contested_marks: 1 } },
+      {
+        season: 2026,
+        round: 2,
+        opponent: 'Carlton',
+        stats: { goals: 4, contested_marks: 3, metres_gained: 420, disposal_efficiency: 82 },
+      },
+      {
+        season: 2026,
+        round: 1,
+        opponent: 'Geelong',
+        stats: { goals: 2, contested_marks: 1, metres_gained: 380, disposal_efficiency: 74 },
+      },
     ]);
 
     render(<PlayerDetail player={player} />);
@@ -60,6 +70,8 @@ describe('PlayerDetail category profile', () => {
     expect(await screen.findByText('Per-game averages')).toBeTruthy();
     expect(within(categoryCell('Goals')).getByText('3.0')).toBeTruthy();
     expect(within(categoryCell('Contested Marks')).getByText('2.0')).toBeTruthy();
+    expect(within(categoryCell('Metres Gained')).getByText('400')).toBeTruthy();
+    expect(within(categoryCell('Disposal Efficiency %')).getByText('78.0%')).toBeTruthy();
   });
 
   it('profiles the nine league categories', async () => {
@@ -70,14 +82,14 @@ describe('PlayerDetail category profile', () => {
     await waitFor(() => expect(screen.getAllByText('No match data')).toHaveLength(2));
     for (const label of [
       'Goals',
+      'Score Involvements',
+      'Metres Gained',
+      'Contested Possessions',
+      'Clearances',
       'Tackles',
-      'Inside 50s',
       'Intercepts',
       'Contested Marks',
-      'Rebound 50s',
-      'Contested Possessions',
-      'Effective Disposals',
-      'Score Involvements',
+      'Disposal Efficiency %',
     ]) {
       expect(categoryCell(label)).toBeTruthy();
     }

@@ -112,6 +112,7 @@ export const PlayerDetail = ({ player }: PlayerDetailProps): ReactElement => {
             marks: readMatchNumber('marks'),
             tackles: readMatchNumber('tackles'),
             clearances: readMatchNumber('clearances'),
+            metresGained: readMatchNumber('metresGained', 'metres_gained'),
             inside50s: readMatchNumber('inside50s', 'inside_50s'),
             rebound50s: readMatchNumber('rebound50s', 'rebound_50s'),
             hitouts: readMatchNumber('hitouts'),
@@ -119,6 +120,11 @@ export const PlayerDetail = ({ player }: PlayerDetailProps): ReactElement => {
             goalAssists: readMatchNumber('goalAssists', 'goal_assists'),
             scoreInvolvements: readMatchNumber('scoreInvolvements', 'score_involvements'),
             effectiveDisposals: readMatchNumber('effectiveDisposals', 'effective_disposals'),
+            disposalEffPct: readMatchNumber(
+              'disposalEffPct',
+              'disposal_efficiency',
+              'disposalEfficiency'
+            ),
             contestedMarks: readMatchNumber('contestedMarks', 'contested_marks'),
             contestedPossessions: readMatchNumber('contestedPossessions', 'contested_possessions'),
             fantasyPoints: (match.fantasyPoints as number) || (match.fantasyScore as number),

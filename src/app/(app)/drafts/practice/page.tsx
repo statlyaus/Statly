@@ -107,7 +107,10 @@ const loadPracticeDraftPool = unstable_cache(
     const [poolPlayers, rankingsResponse, byeRoundsByClub] = await Promise.all([
       listPoolPlayers({ season: statsSeason }),
       statsSeason !== null
-        ? getCategoryRankings({ season: statsSeason }).catch(() => ({ players: [] }))
+        ? getCategoryRankings({
+            season: statsSeason,
+            categories: PRACTICE_NINE_CATEGORIES.map((cat) => cat.key),
+          }).catch(() => ({ players: [] }))
         : Promise.resolve({ players: [] }),
       loadUpcomingClubByeRounds(statsSeason).catch(() => new Map<string, number[]>()),
     ]);
@@ -123,34 +126,39 @@ const loadPracticeDraftPool = unstable_cache(
       const club = player.team ?? '';
       const perGame: PracticeDraftPlayerStats = {
         disposals: perGameFromPoolStats(stats, games, 'disposals'),
-        goals: ranked?.categories.goals.perGame ?? perGameFromPoolStats(stats, games, 'goals'),
+        goals: ranked?.categories.goals?.perGame ?? perGameFromPoolStats(stats, games, 'goals'),
         tackles:
-          ranked?.categories.tackles.perGame ?? perGameFromPoolStats(stats, games, 'tackles'),
+          ranked?.categories.tackles?.perGame ?? perGameFromPoolStats(stats, games, 'tackles'),
         marks: perGameFromPoolStats(stats, games, 'marks'),
         hitouts: perGameFromPoolStats(stats, games, 'hitouts'),
         inside50s:
-          ranked?.categories.inside50s.perGame ?? perGameFromPoolStats(stats, games, 'inside50s'),
+          ranked?.categories.inside50s?.perGame ?? perGameFromPoolStats(stats, games, 'inside50s'),
         intercepts:
-          ranked?.categories.intercepts.perGame ?? perGameFromPoolStats(stats, games, 'intercepts'),
+          ranked?.categories.intercepts?.perGame ??
+          perGameFromPoolStats(stats, games, 'intercepts'),
         contestedMarks:
-          ranked?.categories.contestedMarks.perGame ??
+          ranked?.categories.contestedMarks?.perGame ??
           perGameFromPoolStats(stats, games, 'contestedMarks'),
         rebound50s:
-          ranked?.categories.rebound50s.perGame ?? perGameFromPoolStats(stats, games, 'rebound50s'),
+          ranked?.categories.rebound50s?.perGame ??
+          perGameFromPoolStats(stats, games, 'rebound50s'),
         contestedPossessions:
-          ranked?.categories.contestedPossessions.perGame ??
+          ranked?.categories.contestedPossessions?.perGame ??
           perGameFromPoolStats(stats, games, 'contestedPossessions'),
         effectiveDisposals:
-          ranked?.categories.effectiveDisposals.perGame ??
+          ranked?.categories.effectiveDisposals?.perGame ??
           perGameFromPoolStats(stats, games, 'effectiveDisposals'),
         scoreInvolvements:
-          ranked?.categories.scoreInvolvements.perGame ??
+          ranked?.categories.scoreInvolvements?.perGame ??
           perGameFromPoolStats(stats, games, 'scoreInvolvements'),
       };
 
       const categoryZ: Partial<Record<PracticeCategoryKey, number | null>> = ranked
         ? Object.fromEntries(
-            PRACTICE_NINE_CATEGORIES.map((cat) => [cat.key, ranked.categories[cat.key].zScore])
+            PRACTICE_NINE_CATEGORIES.map((cat) => [
+              cat.key,
+              ranked.categories[cat.key]?.zScore ?? null,
+            ])
           )
         : {};
 

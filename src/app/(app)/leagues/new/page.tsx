@@ -15,7 +15,9 @@ import { disclosureSummary } from '@/components/ui/Disclosure';
 import { Spinner } from '@/components/ui/Spinner';
 
 import { DraftScheduleField } from '@/components/draft/DraftScheduleField';
+import { CategoryPresetChooser } from '@/components/league/setup/CategoryPresetChooser';
 import { formatDraftScheduleSummary } from '@/lib/draftSchedule';
+import { matchCategoryPreset } from '@/lib/leagues/categoryPresets';
 import {
   selectableLeagueFormatOptions,
   NO_LOSERS_EXPLANATION,
@@ -25,7 +27,6 @@ import { cn } from '@/lib/utils';
 
 import {
   LEAGUE_NAME_MAX_LENGTH,
-  NEW_LEAGUE_SCORING_FORMAT,
   NEW_LEAGUE_TEAM_COUNTS,
   useNewLeagueForm,
 } from './useNewLeagueForm';
@@ -45,6 +46,9 @@ export default function NewLeaguePage(): ReactElement {
     setPickOrder,
     leagueFormat,
     setLeagueFormat,
+    categories,
+    categoryDirections,
+    handleScoringCategoriesChange,
     isLoading,
     error,
     validationIssue,
@@ -54,6 +58,8 @@ export default function NewLeaguePage(): ReactElement {
     handleDraftScheduleChange,
     handleSubmit,
   } = useNewLeagueForm();
+
+  const selectedPreset = matchCategoryPreset(categories, categoryDirections);
 
   return (
     <div className="min-h-screen bg-muted text-foreground">
@@ -167,6 +173,15 @@ export default function NewLeaguePage(): ReactElement {
                     ? NO_LOSERS_EXPLANATION
                     : 'Every manager drafts. Works with either scoring mode.'}
               </p>
+            </div>
+
+            <div className="border-t border-border pt-6">
+              <CategoryPresetChooser
+                categories={categories}
+                categoryDirections={categoryDirections}
+                disabled={isLoading}
+                onChange={handleScoringCategoriesChange}
+              />
             </div>
 
             <DraftScheduleField
@@ -284,7 +299,10 @@ export default function NewLeaguePage(): ReactElement {
             {
               icon: Settings2,
               label: 'Scoring',
-              value: NEW_LEAGUE_SCORING_FORMAT.replace('-', ' '),
+              value: selectedPreset
+                ? `${selectedPreset.name} (${categories.length}-cat)`
+                : `Custom (${categories.length} categories)`,
+              preserveCase: true,
             },
             {
               icon: CalendarClock,

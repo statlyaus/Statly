@@ -127,18 +127,20 @@ function normalizePlayerRow(input: unknown): PlayerRow {
   };
 }
 
-// Footywire names for the default nine-category preset (REAL_DATA_NINE_CATEGORY_PRESET in
-// src/types/fantasyCategories.ts). A row missing any of them cannot be scored, so it is refused.
+// Footywire stat inputs required to score the default nine-category preset
+// (REAL_DATA_NINE_CATEGORY_PRESET in src/types/fantasyCategories.ts). Disposal efficiency %
+// derives from effective_disposals / disposals so a 0-disposal player is still valid.
 const REQUIRED_CATEGORY_FIELDS = [
   'goals',
+  'score_involvements',
+  'metres_gained',
+  'contested_possessions',
+  'clearances',
   'tackles',
-  'inside_50s',
   'intercepts',
   'contested_marks',
-  'rebound_50s',
-  'contested_possessions',
   'effective_disposals',
-  'score_involvements',
+  'disposals',
 ] as const satisfies readonly PlayerNumericField[];
 
 type ProcessedStats = Record<PlayerNumericField, number | null>;

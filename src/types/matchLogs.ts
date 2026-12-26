@@ -8,6 +8,7 @@ export interface MatchLog {
   marks?: number;
   tackles?: number;
   clearances?: number;
+  metresGained?: number;
   inside50s?: number;
   rebound50s?: number;
   hitouts?: number;
@@ -15,6 +16,7 @@ export interface MatchLog {
   goalAssists?: number;
   scoreInvolvements?: number;
   effectiveDisposals?: number;
+  disposalEffPct?: number;
   contestedMarks?: number;
   contestedPossessions?: number;
   fantasyPoints?: number;
