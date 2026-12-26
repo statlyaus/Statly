@@ -813,6 +813,20 @@ function requireFactualUniverseCoverage(
 
 const HPN_INPUT_ROW_BATCH_SIZE = 1_000;
 
+/**
+ * Gives the planner statistics on an input set before the same transaction finalizes it. Without
+ * them it expects one row for the new input set and may read the whole season for every match and
+ * club; autovacuum cannot help, because it does not see uncommitted rows.
+ *
+ * ANALYZE locks these tables against another ANALYZE until commit. SKIP_LOCKED never waits for that
+ * lock, so two seasons written at once cannot deadlock on it: the second is finalized without fresh
+ * statistics, which can be slow but has the same outcome.
+ */
+export const ANALYZE_HPN_PAV_INPUT_MEMBERS = `ANALYZE (SKIP_LOCKED)
+  outcome_hpn_pav_input_run,outcome_hpn_pav_input_row,outcome_hpn_pav_input_excluded_source_row,
+  outcome_hpn_pav_input_match,outcome_hpn_pav_input_factual_match_member,
+  outcome_hpn_pav_input_factual_appearance_member,outcome_hpn_pav_input_statistical_selection`;
+
 async function persistInputSet(
   transaction: AflOutcomeSqlTransaction,
   inputSet: AflTradeHpnPavSeasonInputSet,
@@ -1023,6 +1037,7 @@ async function persistInputSet(
       [canonicalizeAflTradeJson(statisticalMembers)]
     );
   }
+  await transaction.query(ANALYZE_HPN_PAV_INPUT_MEMBERS);
   await transaction.query(
     `UPDATE outcome_hpn_pav_input_set SET status='finalized', finalized_at=created_at
       WHERE input_set_id=$1 AND status='building'`,
