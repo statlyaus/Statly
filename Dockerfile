@@ -88,7 +88,6 @@ ARG NEXT_PUBLIC_FIREBASE_PROJECT_ID
 ARG NEXT_PUBLIC_FIREBASE_APP_ID
 ARG NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
 ARG NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
-ARG NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID
 # Optional: league chat shows its GIF button only when this key is built in.
 ARG NEXT_PUBLIC_GIPHY_WEB_SDK_KEY
 # The draft room address is compiled into the browser bundle too. Without it every browser tries its own

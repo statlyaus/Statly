@@ -113,21 +113,7 @@ class PerformanceMonitor {
   }
 
   private sendToAnalytics(metric: PerformanceMetric): void {
-    // Send to Google Analytics if available
-    if (typeof window !== 'undefined' && 'gtag' in window) {
-      const gtag = (window as unknown as { gtag: (...args: unknown[]) => void }).gtag;
-      gtag('event', metric.name, {
-        event_category: 'Web Vitals',
-        value: Math.round(metric.value),
-        metric_rating: metric.rating,
-        custom_map: {
-          metric_id: metric.id,
-          session_id: this.sessionId,
-        },
-      });
-    }
-
-    // The custom endpoint persists Web Vitals only. Application timings remain local/GA metrics.
+    // The custom endpoint persists Web Vitals only. Application timings stay in the browser.
     if (isWebVitalMetricName(metric.name)) {
       this.sendToCustomEndpoint(metric);
     }

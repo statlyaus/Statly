@@ -61,7 +61,11 @@ export class ErrorBoundary extends Component<Props, State> {
       errorId,
       timestamp: new Date().toISOString(),
       userAgent: typeof window !== 'undefined' ? window.navigator.userAgent : 'server',
-      url: typeof window !== 'undefined' ? window.location.href : 'server',
+      // Without the query string, which can hold what someone searched for.
+      url:
+        typeof window !== 'undefined'
+          ? `${window.location.origin}${window.location.pathname}`
+          : 'server',
     };
 
     logger.error('ErrorBoundary caught an error', error, {
@@ -73,15 +77,6 @@ export class ErrorBoundary extends Component<Props, State> {
     // Call custom error handler if provided
     if (onError) {
       onError(error, errorInfo, errorId);
-    }
-
-    // Report to analytics if available
-    if (typeof window !== 'undefined' && (window as any).gtag) {
-      (window as any).gtag('event', 'exception', {
-        description: error.message,
-        fatal: level === 'page',
-        custom_map: { error_id: errorId },
-      });
     }
   }
 
