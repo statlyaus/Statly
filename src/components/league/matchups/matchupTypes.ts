@@ -15,8 +15,11 @@ export interface LeagueMatchupsPanelProps {
   timeZone?: string;
   /** Bloodsucker leagues: who the Bloodsucker is and which team is the viewer's (US-8 AC2). */
   bloodsucker?: { memberId: string; teamName: string } | null;
+  /** The viewer's team in the league, which a phone shows on the left and first. */
   viewerMemberId?: string | null;
 }
+
+export type MatchupSide = 'home' | 'away';
 
 export interface MatchupModel {
   id?: string;

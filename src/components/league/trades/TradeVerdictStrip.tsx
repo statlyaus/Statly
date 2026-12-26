@@ -94,10 +94,14 @@ export function TradeVerdictStrip({
           >
             <span className="inline-flex min-w-0 items-center gap-1.5 sm:justify-end">
               <span className="size-2 shrink-0 bg-foreground" />
-              <span className="truncate">{sendingLabel}</span>
+              <span className="truncate max-md:whitespace-normal max-md:break-words">
+                {sendingLabel}
+              </span>
             </span>
             <span className="inline-flex min-w-0 items-center gap-1.5">
-              <span className="truncate">{receivingLabel}</span>
+              <span className="truncate max-md:whitespace-normal max-md:break-words">
+                {receivingLabel}
+              </span>
               <span className="size-2 shrink-0 bg-primary" />
             </span>
           </div>

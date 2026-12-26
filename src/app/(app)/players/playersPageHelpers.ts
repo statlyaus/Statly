@@ -10,6 +10,7 @@ export type PlayersSortKey = 'name' | 'games' | FantasyCategoryKey;
 export type PlayersSortDir = 'asc' | 'desc';
 
 export const PLAYERS_PAGE_SIZE = 50;
+export const PLAYERS_PHONE_PAGE_SIZE = 25;
 export const PLAYER_POSITION_OPTIONS = ['DEF', 'MID', 'RUC', 'FWD'] as const;
 
 export function matchesPositionFilter(

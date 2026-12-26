@@ -1,9 +1,16 @@
 'use client';
 
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useId, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Search } from 'lucide-react';
+import {
+  categoryOptionLabel,
+  PhoneFiltersButton,
+  ReverseOrderChip,
+} from '@/components/players/PhoneFilters';
+import { CategoryLegend, LegendItem, phoneRow } from '@/components/players/phonePlayerRow';
+import { ClubSquare } from '@/components/ui/ClubSquare';
 import { EmptyState } from '@/components/ui/EmptyState';
 import {
   buttonStyles,
@@ -12,6 +19,8 @@ import {
   focusInset,
   tableStyles,
 } from '@/components/ui/controlStyles';
+import { RowChevron } from '@/components/ui/RowChevron';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import { cn } from '@/lib/utils';
 import type { Player } from '@/types/players';
 
@@ -25,6 +34,7 @@ import {
   PLAYER_POSITION_OPTIONS,
   PLAYERS_CATEGORY_COLUMNS,
   PLAYERS_PAGE_SIZE,
+  PLAYERS_PHONE_PAGE_SIZE,
   type PlayersSortDir,
   type PlayersSortKey,
 } from './playersPageHelpers';
@@ -51,7 +61,11 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
   const [positionFilter, setPositionFilter] = useState(initialPositionFilter);
   const [sortKey, setSortKey] = useState<PlayersSortKey>(initialSortKey);
   const [sortDir, setSortDir] = useState<PlayersSortDir>(initialSortDir);
-  const [visibleCount, setVisibleCount] = useState(PLAYERS_PAGE_SIZE);
+  const [extraPages, setExtraPages] = useState(0);
+  const isPhone = useIsPhone();
+  const pageSize = isPhone ? PLAYERS_PHONE_PAGE_SIZE : PLAYERS_PAGE_SIZE;
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersId = useId();
 
   const buildPlayersUrl = useCallback(
     (next: {
@@ -114,15 +128,23 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
     [players, positionFilter, teamFilter, query, sortDir, sortKey]
   );
 
-  const shownPlayers = visiblePlayers.slice(0, visibleCount);
-  const nextPageCount = Math.min(PLAYERS_PAGE_SIZE, visiblePlayers.length - shownPlayers.length);
+  const shownPlayers = visiblePlayers.slice(0, (extraPages + 1) * pageSize);
+  const nextPageCount = Math.min(pageSize, visiblePlayers.length - shownPlayers.length);
+
+  const firstDir: PlayersSortDir = sortKey === 'name' ? 'asc' : 'desc';
+  const filtersSet = [
+    teamFilter !== 'ALL',
+    positionFilter !== 'ALL',
+    season !== null && season !== seasons[0],
+    sortKey !== 'name' || sortDir !== 'asc',
+  ].filter(Boolean).length;
 
   const sortBy = (key: PlayersSortKey) => {
     const nextDir: PlayersSortDir =
       key === sortKey ? (sortDir === 'asc' ? 'desc' : 'asc') : key === 'name' ? 'asc' : 'desc';
     setSortKey(key);
     setSortDir(nextDir);
-    setVisibleCount(PLAYERS_PAGE_SIZE);
+    setExtraPages(0);
     syncUrl({ sort: key, dir: nextDir });
   };
 
@@ -145,16 +167,17 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-[var(--app-shell-max-width)] flex-col gap-4 px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mx-auto flex w-full max-w-[var(--app-shell-max-width)] flex-col gap-4 px-4 py-6 max-md:gap-3 max-md:py-4 sm:px-6 lg:px-8">
       <header>
         <h1 className="heading-page text-foreground">Players</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Per-game averages in the default scoring categories
-          {season ? `, ${season} season` : ''}. Select a column to rank players by it.
+          {season ? `, ${season} season` : ''}.{' '}
+          <span className="max-md:hidden">Select a column to rank players by it.</span>
         </p>
       </header>
 
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px_150px_140px] sm:items-end">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 max-md:gap-x-2 md:grid-cols-[minmax(0,1fr)_180px_150px_140px]">
         <label className={fieldLabelStyles}>
           <span>Search players</span>
           <span className="relative block">
@@ -169,72 +192,107 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
               onChange={(event) => {
                 const nextQuery = event.target.value;
                 setQuery(nextQuery);
-                setVisibleCount(PLAYERS_PAGE_SIZE);
+                setExtraPages(0);
                 syncUrl({ q: nextQuery });
               }}
-              placeholder="Search player or club"
-              className={cn(fieldStyles(), 'pl-10')}
+              placeholder={isPhone ? 'Player or club' : 'Search player or club'}
+              className={cn(fieldStyles(), 'pl-10 max-md:pr-1')}
             />
           </span>
         </label>
-        <label className={fieldLabelStyles}>
-          <span>Filter by club</span>
-          <select
-            value={teamFilter}
-            onChange={(event) => {
-              const nextClub = event.target.value;
-              setTeamFilter(nextClub);
-              setVisibleCount(PLAYERS_PAGE_SIZE);
-              syncUrl({ club: nextClub });
-            }}
-            className={fieldStyles()}
-          >
-            <option value="ALL">All clubs</option>
-            {teams.map((team) => (
-              <option key={team} value={team}>
-                {team}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={fieldLabelStyles}>
-          <span>Filter by position</span>
-          <select
-            value={positionFilter}
-            onChange={(event) => {
-              const nextPos = event.target.value;
-              setPositionFilter(nextPos);
-              setVisibleCount(PLAYERS_PAGE_SIZE);
-              syncUrl({ pos: nextPos });
-            }}
-            className={fieldStyles()}
-          >
-            <option value="ALL">All positions</option>
-            {PLAYER_POSITION_OPTIONS.map((position) => (
-              <option key={position} value={position}>
-                {position}
-              </option>
-            ))}
-          </select>
-        </label>
-        {seasons.length > 0 ? (
-          <label className={fieldLabelStyles}>
-            <span>Stats season</span>
+        <PhoneFiltersButton
+          open={filtersOpen}
+          count={filtersSet}
+          panelId={filtersId}
+          onToggle={() => setFiltersOpen((open) => !open)}
+        />
+        <div
+          id={filtersId}
+          className={cn(
+            'md:contents',
+            filtersOpen
+              ? 'max-md:col-span-2 max-md:grid max-md:grid-cols-2 max-md:items-end max-md:gap-3'
+              : 'max-md:hidden'
+          )}
+        >
+          <label className={cn(fieldLabelStyles, 'max-md:col-span-2')}>
+            <span>Filter by club</span>
             <select
-              value={season ?? seasons[0]}
-              onChange={(event) =>
-                router.push(buildPlayersUrl({ seasonValue: event.target.value }))
-              }
-              className={fieldStyles()}
+              value={teamFilter}
+              onChange={(event) => {
+                const nextClub = event.target.value;
+                setTeamFilter(nextClub);
+                setExtraPages(0);
+                syncUrl({ club: nextClub });
+              }}
+              className={cn(fieldStyles(), 'max-md:px-2')}
             >
-              {seasons.map((option) => (
-                <option key={option} value={option}>
-                  {option}
+              <option value="ALL">All clubs</option>
+              {teams.map((team) => (
+                <option key={team} value={team}>
+                  {team}
                 </option>
               ))}
             </select>
           </label>
-        ) : null}
+          <label className={fieldLabelStyles}>
+            <span>Filter by position</span>
+            <select
+              value={positionFilter}
+              onChange={(event) => {
+                const nextPos = event.target.value;
+                setPositionFilter(nextPos);
+                setExtraPages(0);
+                syncUrl({ pos: nextPos });
+              }}
+              className={cn(fieldStyles(), 'max-md:px-2')}
+            >
+              <option value="ALL">All positions</option>
+              {PLAYER_POSITION_OPTIONS.map((position) => (
+                <option key={position} value={position}>
+                  {position}
+                </option>
+              ))}
+            </select>
+          </label>
+          {seasons.length > 0 ? (
+            <label className={fieldLabelStyles}>
+              <span>Stats season</span>
+              <select
+                value={season ?? seasons[0]}
+                onChange={(event) =>
+                  router.push(buildPlayersUrl({ seasonValue: event.target.value }))
+                }
+                className={cn(fieldStyles(), 'max-md:px-2')}
+              >
+                {seasons.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <div className="col-span-2 flex items-end gap-3 md:hidden">
+            <label className={cn(fieldLabelStyles, 'min-w-0 flex-1')}>
+              <span>Sort by</span>
+              <select
+                value={sortKey}
+                onChange={(event) => sortBy(event.target.value as PlayersSortKey)}
+                className={cn(fieldStyles(), 'max-md:px-2')}
+              >
+                <option value="name">Name</option>
+                <option value="games">Games played</option>
+                {PLAYERS_CATEGORY_COLUMNS.map(({ key }) => (
+                  <option key={key} value={key}>
+                    {categoryOptionLabel(key)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <ReverseOrderChip reversed={sortDir !== firstDir} onToggle={() => sortBy(sortKey)} />
+          </div>
+        </div>
       </div>
 
       {/* Stays mounted so a search that empties the list is announced too. */}
@@ -249,11 +307,13 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
       {shownPlayers.length > 0 ? (
         <>
           <div className={cn(tableStyles.frame, 'relative bg-background')}>
-            <table className={cn(tableStyles.table, 'min-w-[760px] tabular-nums')}>
+            <table
+              className={cn(tableStyles.table, 'tabular-nums md:min-w-[760px]', phoneRow.table)}
+            >
               <caption className="sr-only">
                 Players with per-game averages in each scoring category
               </caption>
-              <thead>
+              <thead className={phoneRow.head}>
                 <tr className={cn(tableStyles.headRow, 'bg-muted')}>
                   <th
                     scope="col"
@@ -290,31 +350,41 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
                   ))}
                 </tr>
               </thead>
-              <tbody>
+              <tbody className={phoneRow.body}>
                 {shownPlayers.map((player) => (
-                  <tr key={player.id} className={tableStyles.row}>
+                  <tr key={player.id} className={cn(tableStyles.row, phoneRow.row)}>
                     <th
                       scope="row"
                       className={cn(
                         tableStyles.td,
-                        'sticky left-0 z-[1] bg-background px-3 py-2 font-normal shadow-[1px_0_0_0_var(--border)]'
+                        'sticky left-0 z-[1] bg-background px-3 py-2 font-normal shadow-[1px_0_0_0_var(--border)]',
+                        phoneRow.player,
+                        'max-md:pr-8'
                       )}
                     >
                       <Link
                         href={`/players/${player.id}`}
-                        className="font-semibold text-foreground underline decoration-transparent underline-offset-4 hover:decoration-current focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="font-semibold text-foreground underline decoration-transparent underline-offset-4 hover:decoration-current focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:text-base max-md:after:absolute max-md:after:inset-0"
                       >
                         {player.name}
                       </Link>
-                      <span className="block text-xs text-muted-foreground">
+                      <span className="block text-xs text-muted-foreground max-md:hidden">
                         {[player.team, player.position].filter(Boolean).join(' · ') || 'No club'}
                       </span>
+                      <span className="flex items-center gap-2 text-xs text-muted-foreground md:hidden">
+                        {player.position}
+                        {player.team ? <ClubSquare club={player.team} /> : 'No club'}
+                      </span>
+                      <RowChevron className="absolute right-3 top-4 md:hidden" />
                     </th>
                     <td
+                      data-label="GP"
                       className={cn(
                         tableStyles.td,
                         tableStyles.number,
-                        'px-2 py-2 text-muted-foreground'
+                        'px-2 py-2 text-muted-foreground',
+                        phoneRow.stat,
+                        sortKey === 'games' && phoneRow.ranked
                       )}
                     >
                       {getPlayerGamesPlayed(player) || '–'}
@@ -322,10 +392,13 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
                     {PLAYERS_CATEGORY_COLUMNS.map((column) => (
                       <td
                         key={column.key}
+                        data-label={column.shortLabel}
                         className={cn(
                           tableStyles.td,
                           tableStyles.number,
-                          'px-2 py-2 text-foreground'
+                          'px-2 py-2 text-foreground',
+                          phoneRow.stat,
+                          sortKey === column.key && phoneRow.ranked
                         )}
                       >
                         {formatPlayerAverage(getPlayerPerGame(player, column.key))}
@@ -336,19 +409,16 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
               </tbody>
             </table>
           </div>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            {PLAYERS_CATEGORY_COLUMNS.map((column) => (
-              <li key={column.key}>
-                <span className="font-semibold text-foreground">{column.shortLabel}</span>{' '}
-                {column.label}
-              </li>
-            ))}
-          </ul>
+          <CategoryLegend categories={PLAYERS_CATEGORY_COLUMNS.map((column) => column.key)}>
+            <LegendItem short="GP" className="md:hidden">
+              Games played
+            </LegendItem>
+          </CategoryLegend>
           {nextPageCount > 0 ? (
             <button
               type="button"
-              onClick={() => setVisibleCount((count) => count + PLAYERS_PAGE_SIZE)}
-              className={buttonStyles({ className: 'mx-auto' })}
+              onClick={() => setExtraPages((pages) => pages + 1)}
+              className={buttonStyles({ className: 'mx-auto max-md:w-full' })}
             >
               Show {nextPageCount} more {nextPageCount === 1 ? 'player' : 'players'}
             </button>

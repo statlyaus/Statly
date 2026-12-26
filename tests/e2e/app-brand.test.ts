@@ -29,7 +29,9 @@ const PAGES: ReadonlyArray<{
   {
     path: `/leagues/${E2E_LEAGUE_ID}?tab=matchups`,
     ready: async (page) => {
-      await expect(page.getByRole('table', { name: /totals by scoring category/i })).toBeVisible({
+      await expect(
+        page.getByRole('table', { name: /totals by scoring category|^Categories$/i })
+      ).toBeVisible({
         timeout: 30_000,
       });
     },
@@ -60,7 +62,10 @@ const PAGES: ReadonlyArray<{
 
 function text(words: string) {
   return async (page: Page) => {
-    await expect(page.locator('main').getByText(words).first()).toBeVisible({ timeout: 30_000 });
+    // A phone and a wide screen lay a list out differently, and the page carries both.
+    await expect(
+      page.locator('main').getByText(words).filter({ visible: true }).first()
+    ).toBeVisible({ timeout: 30_000 });
   };
 }
 

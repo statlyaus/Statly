@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useCallback, useState, useDeferredValue, useEffect } from 'react';
+import { useMemo, useCallback, useState, useDeferredValue, useEffect, useRef } from 'react';
 
 import Link from 'next/link';
 import { MessagesSquare } from 'lucide-react';
@@ -9,14 +9,17 @@ import DraftWatchlist from '@/components/draft/DraftWatchlist';
 import LivePickHeader from '@/components/draft/LivePickHeader';
 import PickFeed from '@/components/draft/PickFeed';
 import { PickAnnouncer } from '@/components/draft/PickAnnouncer';
+import { ResearchPhoneList } from '@/components/league/players/ResearchPhoneList';
 import { useLeagueSocialWidget } from '@/components/league/social/LeagueSocialWidgetProvider';
 import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import DraftErrorBoundary from '@/components/ui/ErrorBoundary';
 import { useDraft } from '@/contexts/DraftContext';
 import { useFocusTrap } from '@/hooks/useAccessibility';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import { countDraftedByLine } from '@/lib/players/positionalVorp';
 import { cn } from '@/lib/utils';
 import {
+  toDraftPickTrainStateFromHeaderData,
   toLivePickHeaderData,
   toFeedPicks,
   toFeedParticipants,
@@ -26,11 +29,13 @@ import type { DraftPlayer, DraftParticipant, DraftPick } from '@/types/draft';
 import { BloodsuckerDrawPanel } from '@/components/league/bloodsucker/BloodsuckerDrawPanel';
 
 import ConnectionStatus from './ConnectionStatus';
+import { DraftComingUp } from './DraftComingUp';
 import DraftControls from './DraftControls';
-import DraftLeftRail from './DraftLeftRail';
+import DraftLeftRail, { RosterPanel } from './DraftLeftRail';
+import { DraftPhoneHeader, type DraftPhoneView } from './DraftPhoneHeader';
 import DraftQueue from './DraftQueue';
 import DraftStatusBanner from './DraftStatusBanner';
-import PlayerGrid from './PlayerGrid';
+import PlayerGrid, { type PlayerGridProps } from './PlayerGrid';
 import { toggleComparisonPlayerId } from './playerComparisonModel';
 import { isSeasonCachedLocally } from './playerResearchModel';
 import { sortDraftPlayers, type PlayerSortKey } from './sortDraftPlayers';
@@ -65,6 +70,9 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   const [sortBy, setSortBy] = useState<PlayerSortKey>('statlyZ');
   const [isPickFeedOpen, setIsPickFeedOpen] = useState(false);
   const [isMobileRailOpen, setIsMobileRailOpen] = useState(false);
+  const isPhone = useIsPhone();
+  const [pickedPhoneView, setPickedPhoneView] = useState<DraftPhoneView | null>(null);
+  const phonePanelRef = useRef<HTMLDivElement>(null);
   const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(null);
   const [comparedPlayerIds, setComparedPlayerIds] = useState<string[]>([]);
 
@@ -72,17 +80,31 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
     setComparedPlayerIds((current) => toggleComparisonPlayerId(current, playerId));
   }, []);
 
+  // A list picked from the middle of another one opens at its top, just under the strip. So does one
+  // that is off the foot of the screen, as it is below a finished draft's next steps.
+  const showPhoneView = (view: DraftPhoneView) => {
+    setPickedPhoneView(view);
+    const panel = phonePanelRef.current;
+    const strip = panel?.closest('[data-draft-room]')?.querySelector('[data-draft-phone-strip]');
+    if (!panel || !strip) return;
+    const { top } = panel.getBoundingClientRect();
+    const { bottom } = strip.getBoundingClientRect();
+    if (top < bottom || top > window.innerHeight * 0.75) {
+      window.scrollBy({ top: top - bottom, behavior: 'instant' });
+    }
+  };
+
   // The trap moves focus into the mobile pick feed and returns it to the trigger on close.
-  const pickFeedDialogRef = useFocusTrap<HTMLDivElement>(isPickFeedOpen);
+  const pickFeedDialogRef = useFocusTrap<HTMLDivElement>(isPickFeedOpen && !isPhone);
 
   useEffect(() => {
-    if (!isPickFeedOpen) return;
+    if (!isPickFeedOpen || isPhone) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = previous;
     };
-  }, [isPickFeedOpen]);
+  }, [isPhone, isPickFeedOpen]);
 
   // Participants/picks/players are guaranteed arrays by DraftContext
   const participants = draft.participants as DraftParticipant[];
@@ -287,6 +309,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
       onInspectPlayer={setInspectedPlayerId}
       comparedPlayerIds={comparedPlayerIds}
       onToggleCompare={handleToggleComparedPlayer}
+      showAvailableList={!isPhone}
     />
   );
   const watchlistPanel = (
@@ -309,6 +332,73 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
       onToggleCompare={handleToggleComparedPlayer}
     />
   );
+  const livePickData = toLivePickHeaderData(activeDraft, participants, picks, draft.liveState);
+  const pickHeaderProps = {
+    // No clock anchor renders as syncing; a stale anchor would keep counting.
+    draftData: isBoardStale
+      ? { ...livePickData, pickDeadlineAt: null, clock: undefined, clockReceivedAt: undefined }
+      : livePickData,
+    timePerPick,
+    isYourTurn: Boolean(draft.isYourTurn),
+    yourSlot,
+    canMakePick,
+    onMakeOverduePick: isOwner ? draft.forceAutoPick : undefined,
+  };
+  const playerListProps = {
+    players: filteredPlayers,
+    allPlayers: playersList,
+    totalPlayers: playersList.length,
+    selectedCategories,
+    categoryDirections,
+    vorpConfig,
+    selection: {
+      canMakePick,
+      queuedPlayerIds: me?.queue || [],
+      watchedPlayerIds: watchlistItems.map((item) => item.playerId),
+      pendingWatchlistPlayerIds: draft.pendingWatchlistPlayerIds,
+      isLoading: draft.isSaving,
+      isQueueMutationPending,
+    },
+    filters: {
+      searchQuery,
+      onSearchChange: setSearchQuery,
+      positionFilter,
+      onPositionFilterChange: setPositionFilter,
+      availablePositions,
+      sortBy,
+      onSortChange: setSortBy,
+      statSeason: draft.statSeason,
+      statSeasons: draft.statSeasons,
+      onStatSeasonChange: (season) => {
+        if (!isSeasonCachedLocally(playersList, season, draft.statSeasons)) {
+          void draft.setStatSeason(season);
+        }
+      },
+    },
+    actions: {
+      onPlayerSelect: handlePlayerSelect,
+      onAddToQueue: handleAddToQueue,
+      onToggleWatchlist: handleToggleWatchlist,
+    },
+    emptyStateMessage: emptyPlayerMessage,
+    inspectedPlayerId,
+    onInspectedPlayerIdChange: setInspectedPlayerId,
+    comparedPlayerIds,
+    onComparedPlayerIdsChange: setComparedPlayerIds,
+  } satisfies PlayerGridProps;
+  // A finished draft has nobody left to pick, so a phone keeps only the squad and the picks.
+  const phoneViews: { view: DraftPhoneView; count?: number }[] = isCompletedDraft
+    ? [{ view: 'roster' }, { view: 'picks' }]
+    : [
+        { view: 'players' },
+        { view: 'queue', count: queuePlayerIds.length },
+        { view: 'watchlist', count: watchlistItems.length },
+        { view: 'roster' },
+        { view: 'picks' },
+      ];
+  const phoneView = phoneViews.some(({ view }) => view === pickedPhoneView)
+    ? pickedPhoneView!
+    : phoneViews[0].view;
   const pickFeedProps = {
     picks: feedPicks,
     participants: feedParticipants,
@@ -324,9 +414,49 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
     <PickFeed {...pickFeedProps} contentId={`pick-feed-content:${activeDraft.id}:mobile`} />
   );
 
+  // Beside the board, or on a phone under the strip, where a refusal shows however far the list has
+  // been scrolled.
+  const roomFeedback = (
+    <div>
+      {isBoardStale && activeDraft.status === 'LIVE' ? (
+        <p
+          role="status"
+          aria-label="Pick availability"
+          aria-live="polite"
+          className="mt-4 border border-warning-text bg-card px-4 py-3 text-sm font-medium text-foreground max-md:sr-only"
+        >
+          Reconnecting. Picks are paused until the board is up to date.
+        </p>
+      ) : null}
+
+      {!isCompletedDraft && draft.pickFeedback ? (
+        <PickStatusBanner
+          feedback={draft.pickFeedback}
+          canRetry={canMakePick}
+          onRetry={(playerId) => void handlePlayerSelectById(playerId)}
+          onRefresh={() => {
+            draft.dismissPickFeedback();
+            void draft.forceRefresh();
+          }}
+          onDismiss={draft.dismissPickFeedback}
+        />
+      ) : null}
+
+      {!isCompletedDraft ? (
+        <DraftQueueFeedbackBanner
+          feedback={queueMutationFeedback}
+          isPending={isQueueMutationPending}
+          announcement={queueAnnouncement}
+          onRetry={() => void handleRetryQueueUpdate()}
+          onDismiss={dismissQueueFeedback}
+        />
+      ) : null}
+    </div>
+  );
+
   return (
     <DraftErrorBoundary>
-      <div className="ground-stone min-h-[calc(100vh-var(--draft-room-bar))]">
+      <div data-draft-room className="ground-stone min-h-[calc(100vh-var(--draft-room-bar))]">
         {/* Connection Status */}
         <ConnectionStatus
           status={draft.connection.status}
@@ -336,7 +466,19 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
           onReload={() => window.location.reload()}
         />
 
-        <div className="mx-auto max-w-[2100px] space-y-4 pb-4">
+        {isPhone ? (
+          <DraftPhoneHeader
+            {...pickHeaderProps}
+            isStale={isBoardStale}
+            views={phoneViews}
+            view={phoneView}
+            onViewChange={showPhoneView}
+          >
+            {roomFeedback}
+          </DraftPhoneHeader>
+        ) : null}
+
+        <div className="mx-auto max-w-[2100px] space-y-4 pb-4 max-md:pb-3">
           {/* Draft Controls (for league owners) */}
           <DraftControls
             draftId={draftId}
@@ -375,24 +517,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
           ) : null}
 
           {/* Draft Pick Header */}
-          <LivePickHeader
-            draftData={
-              isBoardStale
-                ? // No clock anchor renders as syncing; a stale anchor would keep counting.
-                  {
-                    ...toLivePickHeaderData(activeDraft, participants, picks, draft.liveState),
-                    pickDeadlineAt: null,
-                    clock: undefined,
-                    clockReceivedAt: undefined,
-                  }
-                : toLivePickHeaderData(activeDraft, participants, picks, draft.liveState)
-            }
-            timePerPick={timePerPick}
-            isYourTurn={Boolean(draft.isYourTurn)}
-            yourSlot={yourSlot}
-            canMakePick={canMakePick}
-            onMakeOverduePick={isOwner ? draft.forceAutoPick : undefined}
-          />
+          {isPhone ? null : <LivePickHeader {...pickHeaderProps} />}
           <PickAnnouncer picks={feedPicks} />
         </div>
 
@@ -460,12 +585,12 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
               </div>
             </section>
           ) : (
-            <section className="border border-border bg-card px-4 py-3 text-foreground sm:px-5">
-              <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+            <section className="border border-border bg-card px-4 py-3 text-foreground max-md:py-1.5 max-md:pr-2 sm:px-5">
+              <div className="flex flex-col gap-4 max-md:flex-row max-md:items-center max-md:justify-between max-md:gap-2 xl:flex-row xl:items-center xl:justify-between">
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3 max-md:gap-x-2 max-md:gap-y-1">
                     <span
-                      className={` px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${statusTone}`}
+                      className={` px-2.5 py-1 text-xs font-semibold uppercase tracking-wide max-md:hidden ${statusTone}`}
                     >
                       {draftStatus}
                     </span>
@@ -473,7 +598,9 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                       {displayDraftTitle}
                     </span>
                   </div>
-                  <p className="mt-2 text-sm text-muted-foreground">{displayDraftSubtitle}</p>
+                  <p className="mt-2 text-sm text-muted-foreground max-md:hidden">
+                    {displayDraftSubtitle}
+                  </p>
                 </div>
 
                 <div className="flex flex-wrap gap-3">
@@ -481,7 +608,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                     <button
                       type="button"
                       onClick={() => openLeagueSocial({ view: 'chat' })}
-                      className={buttonStyles()}
+                      className={buttonStyles({ className: 'max-md:hidden' })}
                     >
                       <MessagesSquare className="size-5" aria-hidden="true" />
                       League chat
@@ -495,171 +622,136 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
             </section>
           )}
 
-          <div>
-            {isBoardStale && activeDraft.status === 'LIVE' ? (
-              <p
-                role="status"
-                aria-label="Pick availability"
-                aria-live="polite"
-                className="mt-4 border border-warning-text bg-card px-4 py-3 text-sm font-medium text-foreground"
-              >
-                Reconnecting. Picks are paused until the board is up to date.
-              </p>
-            ) : null}
+          {isPhone ? null : roomFeedback}
 
-            {!isCompletedDraft && draft.pickFeedback ? (
-              <PickStatusBanner
-                feedback={draft.pickFeedback}
-                canRetry={canMakePick}
-                onRetry={(playerId) => void handlePlayerSelectById(playerId)}
-                onRefresh={() => {
-                  draft.dismissPickFeedback();
-                  void draft.forceRefresh();
-                }}
-                onDismiss={draft.dismissPickFeedback}
-              />
-            ) : null}
-
-            {!isCompletedDraft ? (
-              <DraftQueueFeedbackBanner
-                feedback={queueMutationFeedback}
-                isPending={isQueueMutationPending}
-                announcement={queueAnnouncement}
-                onRetry={() => void handleRetryQueueUpdate()}
-                onDismiss={dismissQueueFeedback}
-              />
-            ) : null}
-          </div>
-
-          <section
-            aria-label={isCompletedDraft ? 'Completed draft background' : undefined}
-            // The finished board stays readable (WCAG 1.4.3) but inert: the completion panel above is the way on.
-            className={isCompletedDraft ? 'pointer-events-none select-none' : undefined}
-            inert={isCompletedDraft ? true : undefined}
-          >
-            <section
-              aria-label="Draft board"
-              className="mt-6 grid min-h-[calc(100vh-24rem)] items-stretch gap-4 lg:grid-cols-[minmax(17rem,19rem)_minmax(0,1fr)] xl:min-h-[calc(100vh-20rem)] xl:grid-cols-[minmax(18rem,20rem)_minmax(0,1fr)_minmax(20rem,22rem)] 2xl:grid-cols-[20rem_minmax(0,1fr)_22rem]"
-            >
-              <div className="lg:hidden">
-                <button
-                  type="button"
-                  onClick={() => setIsMobileRailOpen((open) => !open)}
-                  aria-expanded={isMobileRailOpen}
-                  aria-controls="mobile-draft-left-rail"
-                  className={cn(
-                    buttonStyles({ variant: 'outline', size: 'sm' }),
-                    'w-full justify-between'
-                  )}
-                >
-                  <span>
-                    {isMobileRailOpen ? 'Hide' : 'Show'} roster, queue ({queuePlayerIds.length})
-                    &amp; watchlist ({watchlistItems.length})
-                  </span>
-                  <span aria-hidden="true">{isMobileRailOpen ? '−' : '+'}</span>
-                </button>
-              </div>
-
-              <div
-                id="mobile-draft-left-rail"
-                className={isMobileRailOpen ? 'block min-h-0' : 'hidden min-h-0 lg:block'}
-              >
-                <DraftLeftRail
-                  draftStatus={activeDraft.status}
-                  storageKey={`draft-left-rail:${activeDraft.id}:${userMemberId || userId}`}
-                  rosterSlots={rosterSlots}
-                  queueCount={queuePlayerIds.length}
-                  watchlistCount={watchlistItems.length}
-                  queuePanel={queuePanel}
-                  watchlistPanel={watchlistPanel}
-                  className="ground-white h-full min-h-[30rem] border-border bg-card text-foreground lg:sticky lg:top-[calc(var(--draft-room-bar)+1rem)] lg:max-h-[calc(100vh-var(--draft-room-bar)-2rem)]"
-                />
-              </div>
-
-              <div className="flex min-h-0 min-w-0 overflow-x-auto">
-                <PlayerGrid
-                  className="ground-white h-full min-h-[30rem] border-border bg-card text-foreground"
-                  players={filteredPlayers}
-                  allPlayers={playersList}
-                  totalPlayers={playersList.length}
-                  selectedCategories={selectedCategories}
-                  categoryDirections={categoryDirections}
-                  vorpConfig={vorpConfig}
-                  selection={{
-                    canMakePick,
-                    queuedPlayerIds: me?.queue || [],
-                    watchedPlayerIds: watchlistItems.map((item) => item.playerId),
-                    pendingWatchlistPlayerIds: draft.pendingWatchlistPlayerIds,
-                    isLoading: draft.isSaving,
-                    isQueueMutationPending,
-                  }}
-                  filters={{
-                    searchQuery,
-                    onSearchChange: setSearchQuery,
-                    positionFilter,
-                    onPositionFilterChange: setPositionFilter,
-                    availablePositions,
-                    sortBy,
-                    onSortChange: setSortBy,
-                    statSeason: draft.statSeason,
-                    statSeasons: draft.statSeasons,
-                    onStatSeasonChange: (season) => {
-                      if (!isSeasonCachedLocally(playersList, season, draft.statSeasons)) {
-                        void draft.setStatSeason(season);
-                      }
-                    },
-                  }}
-                  actions={{
-                    onPlayerSelect: handlePlayerSelect,
-                    onAddToQueue: handleAddToQueue,
-                    onToggleWatchlist: handleToggleWatchlist,
-                  }}
-                  emptyStateMessage={emptyPlayerMessage}
-                  inspectedPlayerId={inspectedPlayerId}
-                  onInspectedPlayerIdChange={setInspectedPlayerId}
-                  comparedPlayerIds={comparedPlayerIds}
-                  onComparedPlayerIdsChange={setComparedPlayerIds}
-                />
-              </div>
-
-              <aside className="hidden min-h-0 xl:block" aria-label="Desktop pick feed">
-                <div className="ground-white sticky top-[calc(var(--draft-room-bar)+1rem)] flex h-full min-h-[30rem] max-h-[calc(100vh-var(--draft-room-bar)-2rem)] flex-col overflow-hidden border border-border bg-card p-3 text-foreground">
-                  {desktopPickFeed}
+          {isPhone ? (
+            <div ref={phonePanelRef} className="ground-white mt-3 bg-card text-foreground">
+              {phoneView === 'players' ? null : (
+                <div className="border border-border">
+                  {phoneView === 'queue' ? queuePanel : null}
+                  {phoneView === 'watchlist' ? watchlistPanel : null}
+                  {phoneView === 'roster' ? (
+                    <div className="p-3">
+                      <RosterPanel rosterSlots={rosterSlots} />
+                    </div>
+                  ) : null}
+                  {phoneView === 'picks' ? (
+                    <>
+                      <DraftComingUp
+                        state={toDraftPickTrainStateFromHeaderData({
+                          draftData: livePickData,
+                          yourSlot,
+                        })}
+                      />
+                      {mobilePickFeed}
+                    </>
+                  ) : null}
                 </div>
-              </aside>
+              )}
+              {/* Last, because its pinned players leave room for their bar at the foot of the page. */}
+              {isCompletedDraft ? null : (
+                <ResearchPhoneList
+                  {...playerListProps}
+                  isYourTurn={Boolean(draft.isYourTurn)}
+                  listHidden={phoneView !== 'players'}
+                />
+              )}
+            </div>
+          ) : (
+            <section
+              aria-label={isCompletedDraft ? 'Completed draft background' : undefined}
+              // The finished board stays readable (WCAG 1.4.3) but inert: the completion panel above is the way on.
+              className={isCompletedDraft ? 'pointer-events-none select-none' : undefined}
+              inert={isCompletedDraft ? true : undefined}
+            >
+              <section
+                aria-label="Draft board"
+                className="mt-6 grid min-h-[calc(100vh-24rem)] items-stretch gap-4 lg:grid-cols-[minmax(17rem,19rem)_minmax(0,1fr)] xl:min-h-[calc(100vh-20rem)] xl:grid-cols-[minmax(18rem,20rem)_minmax(0,1fr)_minmax(20rem,22rem)] 2xl:grid-cols-[20rem_minmax(0,1fr)_22rem]"
+              >
+                <div className="lg:hidden">
+                  <button
+                    type="button"
+                    onClick={() => setIsMobileRailOpen((open) => !open)}
+                    aria-expanded={isMobileRailOpen}
+                    aria-controls="mobile-draft-left-rail"
+                    className={cn(
+                      buttonStyles({ variant: 'outline', size: 'sm' }),
+                      'w-full justify-between'
+                    )}
+                  >
+                    <span>
+                      {isMobileRailOpen ? 'Hide' : 'Show'} roster, queue ({queuePlayerIds.length})
+                      &amp; watchlist ({watchlistItems.length})
+                    </span>
+                    <span aria-hidden="true">{isMobileRailOpen ? '−' : '+'}</span>
+                  </button>
+                </div>
+
+                <div
+                  id="mobile-draft-left-rail"
+                  className={isMobileRailOpen ? 'block min-h-0' : 'hidden min-h-0 lg:block'}
+                >
+                  <DraftLeftRail
+                    draftStatus={activeDraft.status}
+                    storageKey={`draft-left-rail:${activeDraft.id}:${userMemberId || userId}`}
+                    rosterSlots={rosterSlots}
+                    queueCount={queuePlayerIds.length}
+                    watchlistCount={watchlistItems.length}
+                    queuePanel={queuePanel}
+                    watchlistPanel={watchlistPanel}
+                    className="ground-white h-full min-h-[30rem] border-border bg-card text-foreground lg:sticky lg:top-[calc(var(--draft-room-bar)+1rem)] lg:max-h-[calc(100vh-var(--draft-room-bar)-2rem)]"
+                  />
+                </div>
+
+                <div className="flex min-h-0 min-w-0 overflow-x-auto">
+                  <PlayerGrid
+                    {...playerListProps}
+                    className="ground-white h-full min-h-[30rem] border-border bg-card text-foreground"
+                  />
+                </div>
+
+                <aside className="hidden min-h-0 xl:block" aria-label="Desktop pick feed">
+                  <div className="ground-white sticky top-[calc(var(--draft-room-bar)+1rem)] flex h-full min-h-[30rem] max-h-[calc(100vh-var(--draft-room-bar)-2rem)] flex-col overflow-hidden border border-border bg-card p-3 text-foreground">
+                    {desktopPickFeed}
+                  </div>
+                </aside>
+              </section>
             </section>
-          </section>
+          )}
         </main>
 
-        {/* Mobile pick feed toggle. It floats bottom-left: the league chat launcher owns bottom-right. */}
-        <button
-          type="button"
-          onClick={() => setIsPickFeedOpen(true)}
-          className={cn(
-            buttonStyles({ variant: 'primary' }),
-            'fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-[calc(1.5rem+env(safe-area-inset-left))] z-40 size-14 rounded-cut-float px-0 shadow-hard xl:hidden'
-          )}
-          aria-label="Open pick feed"
-        >
-          <svg
-            aria-hidden="true"
-            focusable="false"
-            className="w-6 h-6"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
+        {/* The pick feed toggle floats bottom-left: the league chat launcher owns bottom-right. A phone
+            has both in its strip. */}
+        {isPhone ? null : (
+          <button
+            type="button"
+            onClick={() => setIsPickFeedOpen(true)}
+            className={cn(
+              buttonStyles({ variant: 'primary' }),
+              'fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-[calc(1.5rem+env(safe-area-inset-left))] z-40 size-14 rounded-cut-float px-0 shadow-hard xl:hidden'
+            )}
+            aria-label="Open pick feed"
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
-            />
-          </svg>
-        </button>
+            <svg
+              aria-hidden="true"
+              focusable="false"
+              className="w-6 h-6"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
+              />
+            </svg>
+          </button>
+        )}
 
         {/* Mobile Pick Feed Modal */}
-        {isPickFeedOpen && (
+        {isPickFeedOpen && !isPhone && (
           <div
             className="fixed inset-0 z-50 bg-overlay xl:hidden"
             role="presentation"

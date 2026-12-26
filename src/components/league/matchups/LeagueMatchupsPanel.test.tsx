@@ -589,6 +589,50 @@ describe('LeagueMatchupsPanel player rows and the league scoreboard', () => {
     expect(home.getByText('Doesn’t count towards the total')).toBeInTheDocument();
   });
 
+  it('gives a phone the viewer’s own team first: score, category rows and one team’s players', async () => {
+    const data = payload({}, [player('h1', 'MID', null, playing)]);
+    data.matchups[0]!.categoryRows = [
+      row('goals', 'Goals', 'G', 0, 3, 'away'),
+      row('clangers', 'Clangers', 'CL', 4, 6, 'home', 'LOW_WINS'),
+    ];
+    authenticatedFetchMock.mockImplementation(answer(data));
+    render(<LeagueMatchupsPanel leagueId="l" currentUserId="u" viewerMemberId="a" />);
+
+    // The viewer is the away team, so theirs is the first column here and the second in the table.
+    const categories = within(await screen.findByRole('table', { name: 'Categories' }));
+    expect(categories.getAllByRole('columnheader').map((heading) => heading.textContent)).toEqual([
+      'Hard Ball Gets',
+      'Category',
+      'Ball Magnets',
+    ]);
+    const goals = within(categories.getByRole('row', { name: /Goals/ })).getAllByRole('cell');
+    expect(goals[0]).toHaveTextContent(/^3W/);
+    expect(goals[1]).toHaveTextContent(/^0L/);
+    expect(categories.getByText(/lower wins/i)).toBeInTheDocument();
+
+    const pick = within(screen.getByRole('group', { name: 'Team' }));
+    const [mine, theirs] = pick.getAllByRole('button');
+    expect(mine).toHaveAccessibleName('Hard Ball Gets');
+    expect(mine).toHaveAttribute('aria-pressed', 'true');
+    const lines = () =>
+      within(pick.getAllByRole('button')[0]!.parentElement!.parentElement!).getAllByRole(
+        'listitem'
+      );
+    expect(lines()[0]).toHaveTextContent(/Player a1/);
+    // Every category is named, even one the provider left out.
+    expect(
+      within(lines()[0]!)
+        .getAllByRole('term')
+        .map((term) => term.textContent)
+    ).toEqual(['G', 'CL']);
+    expect(within(lines()[0]!).getAllByRole('definition')[0]).toHaveTextContent('2');
+
+    fireEvent.click(theirs!);
+    expect(theirs).toHaveAttribute('aria-pressed', 'true');
+    expect(lines()[0]).toHaveTextContent(/Player h1/);
+    expect(lines()[0]).toHaveTextContent('Playing');
+  });
+
   it('opens another matchup of the round from the scoreboard', async () => {
     authenticatedFetchMock.mockImplementation(answer(payload()));
     render(<LeagueMatchupsPanel leagueId="l" currentUserId="u" />);
@@ -686,7 +730,7 @@ describe('LeagueMatchupsPanel player rows and the league scoreboard', () => {
       );
       return render(<LeagueMatchupsPanel leagueId="l" currentUserId="u" />);
     })();
-    await boxScore('Ball Magnets');
+    const table = await boxScore('Ball Magnets');
     expect(screen.queryByText('(changed)')).not.toBeInTheDocument();
     await waitFor(() =>
       expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), LIVE_SCORING_REFRESH_MS)
@@ -696,7 +740,9 @@ describe('LeagueMatchupsPanel player rows and the league scoreboard', () => {
     await act(async () => {
       vi.advanceTimersByTime(LIVE_SCORING_REFRESH_MS);
     });
-    expect(await screen.findAllByText('(changed)')).toHaveLength(1);
+    expect(await table.findAllByText('(changed)')).toHaveLength(1);
+    // The phone list marks it too.
+    expect(screen.getAllByText('(changed)')).toHaveLength(2);
     expect(screen.getByText('Shaded numbers changed in the last update.')).toBeInTheDocument();
     unmount();
     setIntervalSpy.mockRestore();

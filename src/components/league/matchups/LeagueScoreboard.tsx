@@ -16,11 +16,14 @@ const STATUS_LABEL = { SCHEDULED: 'Not started', LIVE: 'Live', FINAL: 'Final' } 
 export function LeagueScoreboard({
   matchups,
   viewerBye,
+  viewerTeamName,
   shownId,
   onPick,
 }: {
   matchups: readonly LeagueMatchupSummary[];
   viewerBye?: LeagueByeSummary;
+  /** The viewer's team, which a phone lists first in its own matchup. */
+  viewerTeamName?: string;
   shownId?: string;
   /** No id is the viewer's own: their matchup, or their bye. */
   onPick: (matchupId?: string) => void;
@@ -56,8 +59,26 @@ export function LeagueScoreboard({
             )}
             {matchup.isViewer ? <span>Your matchup</span> : null}
           </span>
-          <ScoreboardTeam team={matchup.home} side="cobalt" status={matchup.status} />
-          <ScoreboardTeam team={matchup.away} side="ink" status={matchup.status} />
+          {matchup.isViewer && matchup.away.teamName === viewerTeamName ? (
+            <>
+              <span className="md:hidden">
+                <ScoreboardTeams
+                  first={matchup.away}
+                  second={matchup.home}
+                  status={matchup.status}
+                />
+              </span>
+              <span className="max-md:hidden">
+                <ScoreboardTeams
+                  first={matchup.home}
+                  second={matchup.away}
+                  status={matchup.status}
+                />
+              </span>
+            </>
+          ) : (
+            <ScoreboardTeams first={matchup.home} second={matchup.away} status={matchup.status} />
+          )}
         </ScoreboardItem>
       ))}
     </ul>
@@ -80,7 +101,7 @@ function ScoreboardItem({
         aria-pressed={shown}
         onClick={onPick}
         className={cn(
-          'block h-full w-full cursor-pointer border-b-[3px] border-transparent px-3 py-2 text-left hover:bg-muted',
+          'block h-full w-full cursor-pointer border-b-[3px] border-transparent px-3 py-2 text-left hover:bg-muted max-md:flex max-md:flex-col max-md:justify-start',
           shown && 'border-foreground',
           focusInset
         )}
@@ -88,6 +109,23 @@ function ScoreboardItem({
         {children}
       </button>
     </li>
+  );
+}
+
+function ScoreboardTeams({
+  first,
+  second,
+  status,
+}: {
+  first: LeagueMatchupSummaryTeam;
+  second: LeagueMatchupSummaryTeam;
+  status: LeagueMatchupSummary['status'];
+}) {
+  return (
+    <>
+      <ScoreboardTeam team={first} side="cobalt" status={status} />
+      <ScoreboardTeam team={second} side="ink" status={status} />
+    </>
   );
 }
 

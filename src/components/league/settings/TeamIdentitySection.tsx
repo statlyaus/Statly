@@ -6,19 +6,24 @@ import {
   fieldStyles,
   focusOutline,
 } from '@/components/ui/controlStyles';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import { MAX_TEAM_SYMBOL_ZOOM, MIN_TEAM_SYMBOL_ZOOM } from '@/lib/teamSymbol';
 import { getTeamLogoPositionValue, getTeamLogoZoomValue } from '../leagueTabPanelUtils';
+import { TeamSymbolWell } from './TeamSymbolWell';
 import type { TeamSettingsForm } from './useTeamSettings';
 
 /** Team symbol URL or upload, save and clear, and the zoom and centre sliders. */
 export function TeamIdentitySection({
   form,
   league,
+  teamName,
 }: {
   form: TeamSettingsForm;
   league: League;
+  teamName: string;
 }): React.JSX.Element {
   const titleId = useId();
+  const isPhone = useIsPhone();
   const {
     teamSymbolUrl,
     setTeamSymbolUrl,
@@ -43,7 +48,7 @@ export function TeamIdentitySection({
   const positionYId = useId();
 
   return (
-    <section className="border border-border bg-card p-5" aria-labelledby={titleId}>
+    <section className="border border-border bg-card p-5 max-md:p-4" aria-labelledby={titleId}>
       <div className="grid gap-6 lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)] lg:items-start">
         <div>
           <h3 id={titleId} className="heading-card text-foreground">
@@ -92,7 +97,7 @@ export function TeamIdentitySection({
                     accept="image/png,image/jpeg,image/webp"
                     aria-describedby={uploadHintId}
                     onChange={(event) => void handleTeamSymbolUpload(event.target.files?.[0])}
-                    className="block w-full text-sm text-muted-foreground file:mr-4 file:rounded-cut file:border-0 file:bg-muted file:px-4 file:py-2 file:text-sm file:font-semibold file:text-foreground"
+                    className="block w-full text-sm text-muted-foreground file:mr-4 file:rounded-cut file:border-0 file:bg-muted file:px-4 file:py-2 file:text-sm file:font-semibold file:text-foreground max-md:min-h-11 max-md:file:min-h-11"
                   />
                 </label>
                 <span id={uploadHintId} className="text-xs font-normal text-muted-foreground">
@@ -132,6 +137,14 @@ export function TeamIdentitySection({
               </div>
             </div>
           </div>
+
+          {/* On a phone the preview sits here, with the sliders that move it. Never on screen at
+              first paint there, as Team details opens first. */}
+          {isPhone ? (
+            <div className="max-w-56">
+              <TeamSymbolWell form={form} teamName={teamName} />
+            </div>
+          ) : null}
 
           <div className="grid gap-4">
             <div className="flex flex-col gap-2 text-sm font-medium text-foreground">

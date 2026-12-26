@@ -144,7 +144,7 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
                         <span className="text-sm font-semibold text-warning-text">Empty</span>
                       )}
                     </td>
-                    <td className={cn(tableStyles.td, 'whitespace-nowrap px-2 py-0')}>
+                    <td className={cn(tableStyles.td, 'whitespace-nowrap px-2 py-0 max-sm:px-1')}>
                       {spotAction(spot, player, locked)}
                     </td>
                     <td

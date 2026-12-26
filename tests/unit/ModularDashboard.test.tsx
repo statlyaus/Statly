@@ -214,7 +214,17 @@ describe('ModularDashboard', () => {
 
     render(<ModularDashboard user={user} />);
 
-    const rail = await screen.findByRole('region', { name: /Needs you now/ });
+    // Rendered twice and shown once: before the leagues on phones, in the rail from md up.
+    const [onPhones, rail, ...others] = await screen.findAllByRole('region', {
+      name: /Needs you now/,
+    });
+    expect(others).toEqual([]);
+    expect(onPhones.closest('.md\\:hidden')).not.toBeNull();
+    expect(rail.closest('.max-md\\:hidden')).not.toBeNull();
+    const leagues = document.getElementById('leagues') as HTMLElement;
+    expect(onPhones.compareDocumentPosition(leagues)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(within(onPhones).getAllByRole('link')).toHaveLength(4);
+
     expect(within(rail).getAllByRole('link')).toHaveLength(4);
     const toggle = within(rail).getByRole('button', { name: 'Show 2 more tasks' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');

@@ -126,7 +126,7 @@ export default function LeagueWaiversContainer(
             type="button"
             onClick={waivers.handleLoadMoreActivity}
             disabled={waivers.loadingMoreActivity}
-            className={buttonStyles()}
+            className={buttonStyles({ className: 'max-md:w-full' })}
           >
             {waivers.loadingMoreActivity ? 'Loading…' : 'Load older activity'}
           </button>

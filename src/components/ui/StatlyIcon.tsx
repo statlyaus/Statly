@@ -23,6 +23,8 @@ export type StatlyIconName =
   | 'ladder'
   | 'team'
   | 'commissioner'
+  | 'claim'
+  | 'more'
   | 'help';
 
 const cx = (...names: Array<string | undefined | false>) => names.filter(Boolean).join(' ');
@@ -153,6 +155,18 @@ const glyphs: Record<StatlyIconName, ReactNode> = {
       </g>
       <circle cx="12" cy="12" r="2.25" />
     </>
+  ),
+  claim: (
+    <>
+      <circle cx="9.5" cy="8" r="3.25" />
+      <path d="M3 20v-1a6.5 6.5 0 0 1 11.5-4.1" />
+      <path d="M18 14v7M14.5 17.5h7" className={cx(s.part, s.originPivot, s.spin)} />
+    </>
+  ),
+  more: (
+    <g className={cx(s.part, s.bob)}>
+      <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth={3.5} />
+    </g>
   ),
   help: (
     <>

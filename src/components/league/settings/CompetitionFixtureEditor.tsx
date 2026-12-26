@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
@@ -24,6 +25,14 @@ export function CompetitionFixtureEditor({
   const { isSaving, fixtureDrafts, setFixtureDrafts, canManage, saveFixture, deleteFixture } =
     settings;
   const { confirm, dialog } = useConfirmDialog();
+  // A phone shows one round, starting at the first still to be finalised. The rest are only hidden,
+  // so an unsaved change to another round is kept.
+  const [pickedRoundId, setPickedRoundId] = useState<string | null>(null);
+  const phoneRoundId = (
+    snapshot.rounds.find(({ id }) => id === pickedRoundId) ??
+    snapshot.rounds.find(({ status }) => status !== 'FINAL') ??
+    snapshot.rounds.at(-1)
+  )?.id;
   const teamName = (memberId: string) =>
     snapshot.teams.find((team) => team.id === memberId)?.teamName ?? 'To be decided';
 
@@ -53,11 +62,30 @@ export function CompetitionFixtureEditor({
           </p>
         </div>
       </div>
-      <div className="mt-4 divide-y divide-border border-y border-border">
+      <label className="mt-4 flex flex-col gap-2 font-medium text-foreground md:hidden">
+        Round
+        <select
+          value={phoneRoundId}
+          onChange={(event) => setPickedRoundId(event.target.value)}
+          className={fieldStyles()}
+        >
+          {snapshot.rounds.map((competitionRound) => (
+            <option key={competitionRound.id} value={competitionRound.id}>
+              Round {competitionRound.round}
+              {competitionRound.aflRound ? ` · AFL Round ${competitionRound.aflRound}` : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="mt-4 divide-y divide-border border-y border-border max-md:divide-y-0 max-md:border-y-0">
         {snapshot.rounds.map((competitionRound) => {
+          const roundClass = cn(
+            'px-3 py-4 max-md:px-0 max-md:py-0',
+            competitionRound.id !== phoneRoundId && 'max-md:hidden'
+          );
           if (competitionRound.status === 'NO_MATCHUP') {
             return (
-              <div key={competitionRound.id} className="px-3 py-4">
+              <div key={competitionRound.id} className={roundClass}>
                 <p className="font-semibold text-foreground">
                   Round {competitionRound.round}: no matchup week
                 </p>
@@ -82,7 +110,7 @@ export function CompetitionFixtureEditor({
           ];
 
           return (
-            <section key={competitionRound.id} className="px-3 py-4">
+            <section key={competitionRound.id} className={roundClass}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h5 className="font-semibold text-foreground">
                   Round {competitionRound.round}

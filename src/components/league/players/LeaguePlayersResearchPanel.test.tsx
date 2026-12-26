@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { League } from '@/types/leagues';
 
@@ -118,6 +118,80 @@ describe('LeaguePlayersResearchPanel', () => {
 
   beforeEach(() => {
     authenticatedFetchMock.mockReset();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('on a phone lists players with the other filters behind one button', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const payload = makeResearchPayload();
+    const [daicos] = payload.data.players;
+    payload.data.players = [
+      daicos,
+      ...Array.from({ length: 29 }, (_, index) => ({
+        ...daicos,
+        id: `p-${index}`,
+        name: `Rookie ${index}`,
+        club: 'Geelong Cats',
+        statlyZScore: 1,
+        recentSeasons: daicos.recentSeasons.map((entry) => ({ ...entry, statlyZScore: 1 })),
+      })),
+    ];
+    authenticatedFetchMock.mockResolvedValue({ ok: true, json: async () => payload });
+
+    render(<LeaguePlayersResearchPanel league={sampleLeague} currentUserId="user-1" />);
+
+    const list = await screen.findByRole('list', { name: 'Players' });
+    const rows = () => within(list).getAllByRole('listitem');
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(rows()).toHaveLength(25);
+    expect(rows()[0]).toHaveTextContent('Nick Daicos');
+    fireEvent.click(screen.getByRole('button', { name: 'Show 5 more players' }));
+    expect(rows()).toHaveLength(30);
+
+    // Queue is the row's action; Watch, Pin and the comparison open with the player.
+    fireEvent.click(screen.getByRole('button', { name: 'Queue Nick Daicos' }));
+    await waitFor(() => {
+      expect(authenticatedFetchMock).toHaveBeenCalledWith(
+        '/api/drafts/draft-1/pre-queue',
+        expect.objectContaining({ method: 'PUT' }),
+        'user-1'
+      );
+    });
+    fireEvent.click(within(list).getByRole('button', { name: /^Nick Daicos, view/ }));
+    const drawer = screen.getByRole('dialog', { name: 'Nick Daicos' });
+    expect(within(drawer).getByRole('button', { name: 'Watchlist' })).toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Pin to compare' }));
+    fireEvent.click(within(drawer).getByRole('button', { name: /^Close/ }));
+    expect(
+      screen.getByRole('region', { name: 'Pinned players for comparison' })
+    ).toBeInTheDocument();
+
+    expect(screen.queryByRole('combobox', { name: 'AFL club' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'AFL club' }), {
+      target: { value: 'Collingwood' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Season totals' }));
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toHaveTextContent('99');
+    expect(screen.getByText('Showing 1 of 1 player, 2026 season totals')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Filters (2)' })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Stats season' }), {
+      target: { value: '2025' },
+    });
+    expect(rows()[0]).toHaveTextContent('92');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
+    expect(screen.getByText('Showing 25 of 30 players, 2026 per game')).toBeInTheDocument();
   });
 
   it('loads league-scored multi-year player research and syncs Watchlist and Pre-draft queue to the active draft', async () => {

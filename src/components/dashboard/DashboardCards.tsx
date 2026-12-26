@@ -113,6 +113,7 @@ export function Scorecard({
             yourWins={matchup.yourCategoryWins}
             opponentWins={matchup.opponentCategoryWins}
             resultLine={matchupResultLine(matchup)}
+            stackOnPhones
           />
         ) : (
           <p className="text-sm text-muted-foreground">Bye this round.</p>
@@ -153,7 +154,7 @@ export function Scorecard({
             </div>
             <Link
               href={`/leagues/${encodeURIComponent(league.leagueId)}?tab=waivers`}
-              className={`font-semibold text-primary hover:underline ${focusOutline}`}
+              className={`font-semibold text-primary hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center ${focusOutline}`}
             >
               Waiver wire
             </Link>
@@ -350,7 +351,9 @@ export function DraftBody({ league, now }: { league: ManagerHomeLeague; now: Dat
                       logoFraming={member.logoFraming}
                       size="sm"
                     />
-                    <span className="truncate font-medium text-foreground">{member.teamName}</span>
+                    <span className="truncate font-medium text-foreground max-md:whitespace-normal max-md:break-words">
+                      {member.teamName}
+                    </span>
                   </span>
                   <span className="flex shrink-0 items-center gap-1.5">
                     {member.draftSlot ? (
@@ -428,15 +431,16 @@ export function TeamCard({ league, now }: { league: ManagerHomeLeague; now: Date
         />
         <div className="min-w-0 flex-1">
           <h3 id={`team-${league.leagueId}`} className="heading-card text-foreground">
-            {/* The link truncates, not the heading, so the heading cannot cut off its focus ring. */}
+            {/* The link truncates, not the heading, so the heading cannot cut off its focus ring. On
+                phones it wraps, and its padding makes a full-size target without moving anything. */}
             <Link
               href={base}
-              className={`inline-block max-w-full truncate align-top hover:underline ${focusOutline}`}
+              className={`inline-block max-w-full truncate align-top hover:underline max-md:-my-3 max-md:whitespace-normal max-md:break-words max-md:py-3 ${focusOutline}`}
             >
               {league.teamName}
             </Link>
           </h3>
-          <p className="truncate text-sm text-muted-foreground">
+          <p className="truncate text-sm text-muted-foreground max-md:whitespace-normal max-md:break-words">
             {league.leagueName}
             {league.seasonLabel ? ` · ${league.seasonLabel}` : ''}
           </p>
@@ -470,13 +474,13 @@ export function TeamCard({ league, now }: { league: ManagerHomeLeague; now: Date
 
       <nav
         aria-label={`${league.teamName} shortcuts`}
-        className="mt-auto grid auto-cols-fr grid-flow-col border-t border-border bg-muted"
+        className="mt-auto grid auto-cols-fr grid-flow-col border-t border-border bg-muted max-md:grid-flow-row max-md:grid-cols-2"
       >
         {links.map((link) => (
           <Link
             key={link.label}
             href={link.href}
-            className={`inline-flex min-h-11 items-center justify-center whitespace-nowrap px-1 text-xs font-semibold text-foreground hover:bg-accent hover:text-accent-foreground sm:px-2 sm:text-sm ${focusRing}`}
+            className={`inline-flex min-h-11 items-center justify-center whitespace-nowrap px-1 text-xs font-semibold text-foreground hover:bg-accent hover:text-accent-foreground sm:px-2 sm:text-sm max-md:border-border max-md:text-sm max-md:odd:border-r max-md:nth-[n+3]:border-t ${focusRing}`}
           >
             {link.label}
             {link.label === 'Lineup' && league.lineup ? (
@@ -522,17 +526,24 @@ export function RailSection({
 
 export const RAIL_PREVIEW = 4;
 
-export function NeedsYouRail({ items }: { items: NeedsYouItem[] }) {
+export function NeedsYouRail({
+  items,
+  id = 'needs-you',
+}: {
+  items: NeedsYouItem[];
+  /** Starts this list's element ids: a phone has a second copy above the league cards. */
+  id?: string;
+}) {
   const [expanded, setExpanded] = useState(false);
   const visible = expanded ? items : items.slice(0, RAIL_PREVIEW);
   const hidden = items.length - visible.length;
 
   return (
-    <RailSection id="needs-you-heading" title="Needs you now" count={items.length}>
+    <RailSection id={`${id}-heading`} title="Needs you now" count={items.length}>
       {items.length === 0 ? (
         <p className="px-4 py-4 text-sm text-muted-foreground">Nothing needs you right now.</p>
       ) : (
-        <ul id="needs-you-list" className="divide-y divide-border">
+        <ul id={`${id}-list`} className="divide-y divide-border">
           {visible.map((item) => (
             <li key={item.key}>
               <Link
@@ -541,7 +552,7 @@ export function NeedsYouRail({ items }: { items: NeedsYouItem[] }) {
               >
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold text-foreground">{item.title}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
+                  <span className="block truncate text-xs text-muted-foreground max-md:whitespace-normal max-md:break-words">
                     {item.leagueLabel}
                   </span>
                   {item.detail ? (
@@ -561,7 +572,7 @@ export function NeedsYouRail({ items }: { items: NeedsYouItem[] }) {
         <button
           type="button"
           aria-expanded={expanded}
-          aria-controls="needs-you-list"
+          aria-controls={`${id}-list`}
           onClick={() => setExpanded((value) => !value)}
           className={`flex min-h-11 w-full items-center justify-center gap-1.5 border-t border-border text-sm font-semibold text-foreground hover:bg-muted ${focusRing}`}
         >
