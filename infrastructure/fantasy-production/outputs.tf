@@ -13,9 +13,9 @@ output "artifact_registry_repository" {
   value       = "${var.gcp_region}-docker.pkg.dev/${var.gcp_project_id}/${google_artifact_registry_repository.fantasy.repository_id}"
 }
 
-output "web_service_uri" {
-  description = "Default Cloud Run URL for statly-web (map custom domain app_origin in Cloud Run)."
-  value       = google_cloud_run_v2_service.web.uri
+output "web_service_uris" {
+  description = "Default Cloud Run URL of each statly-web copy, by region. Visitors reach one of them through Firebase Hosting."
+  value       = { for region, service in google_cloud_run_v2_service.web : region => service.uri }
 }
 
 output "socket_service_uri" {

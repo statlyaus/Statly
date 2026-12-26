@@ -64,6 +64,31 @@ describe('fantasy production GCP infrastructure policy', () => {
     expect(budget).toContain('prevent_destroy = true');
   });
 
+  it('keeps the live Sydney website when adding a copy in another city', () => {
+    const compute = readInfra('compute.tf');
+    const workflow = readFileSync(
+      join(process.cwd(), '.github/workflows/deploy-fantasy-gcp.yml'),
+      'utf8'
+    );
+    const regions = /variable "web_regions"[\s\S]*?default\s*=\s*\[([^\]]+)\]/.exec(
+      readInfra('variables.tf')
+    )?.[1];
+
+    // Without a move for each, an apply deletes the live service and makes a new one.
+    for (const resource of [
+      'google_cloud_run_v2_service.web',
+      'google_cloud_run_v2_service_iam_member.web_public',
+    ]) {
+      expect(compute).toContain(
+        `  from = ${resource}\n  to   = ${resource}["australia-southeast1"]\n`
+      );
+    }
+    // A city the release does not know about would keep serving an old website.
+    expect(/^ {2}WEB_REGIONS: (.+)$/m.exec(workflow)?.[1].split(' ')).toEqual(
+      regions?.match(/[a-z]+-[a-z]+\d/g)
+    );
+  });
+
   it('keeps Redis Memorystore optional with noeviction and TLS when enabled', () => {
     const variables = readInfra('variables.tf');
     const redis = readInfra('redis.tf');

@@ -39,7 +39,10 @@ permissions:
 env:
   GCP_PROJECT_ID: statly-4cbed
   AR_REGION: australia-southeast2
-  CLOUD_RUN_HTTP_REGION: australia-southeast1
+  # Every city that holds a copy of the website, the same as web_regions in
+  # infrastructure/fantasy-production/variables.tf.
+  WEB_REGIONS: australia-southeast1 australia-southeast2
+  SOCKET_REGION: australia-southeast1
   CLOUD_RUN_BG_REGION: australia-southeast2
   AR_REPO: australia-southeast2-docker.pkg.dev/statly-4cbed/statly-fantasy
 
@@ -132,7 +135,7 @@ jobs:
           # bundle needs the same value at build time, so read it from there; the build refuses an empty one.
           if [ "$DEPLOY_WEB" = "true" ]; then
             NEXT_PUBLIC_SOCKET_URL=$(gcloud run services describe statly-fantasy-web \
-              --project="$GCP_PROJECT_ID" --region="$CLOUD_RUN_HTTP_REGION" --format=json \
+              --project="$GCP_PROJECT_ID" --region="${WEB_REGIONS%% *}" --format=json \
               | python3 -c 'import json,sys; env=json.load(sys.stdin)["spec"]["template"]["spec"]["containers"][0]["env"]; print(next(e["value"] for e in env if e["name"] == "NEXT_PUBLIC_SOCKET_URL"))')
             echo "NEXT_PUBLIC_SOCKET_URL=${NEXT_PUBLIC_SOCKET_URL}" >> "$GITHUB_ENV"
           fi
@@ -216,17 +219,31 @@ jobs:
           DEPLOY_ETL: ${{ needs.detect-targets.outputs.etl }}
         run: |
           if [ "$DEPLOY_WEB" = "true" ]; then
-            gcloud run services update statly-fantasy-web \
-              --project="$GCP_PROJECT_ID" \
-              --region="$CLOUD_RUN_HTTP_REGION" \
-              --image="${AR_REPO}/web:${IMAGE_TAG}" \
-              --quiet
+            updated=0
+            for region in $WEB_REGIONS; do
+              # tofu apply creates each copy, so a release before that apply has nothing to update there.
+              services=$(gcloud run services list \
+                --project="$GCP_PROJECT_ID" \
+                --region="$region" \
+                --format='value(metadata.name)')
+              if grep -qx statly-fantasy-web <<<"$services"; then
+                gcloud run services update statly-fantasy-web \
+                  --project="$GCP_PROJECT_ID" \
+                  --region="$region" \
+                  --image="${AR_REPO}/web:${IMAGE_TAG}" \
+                  --quiet
+                updated=$((updated + 1))
+              else
+                echo "::warning::There is no website copy in ${region} yet, so it was not updated."
+              fi
+            done
+            [ "$updated" -gt 0 ] || { echo "::error::No website copy was found to update."; exit 1; }
           fi
 
           if [ "$DEPLOY_SOCKET" = "true" ]; then
             gcloud run services update statly-fantasy-socket \
               --project="$GCP_PROJECT_ID" \
-              --region="$CLOUD_RUN_HTTP_REGION" \
+              --region="$SOCKET_REGION" \
               --image="${AR_REPO}/socket:${IMAGE_TAG}" \
               --quiet
           fi
@@ -304,27 +321,4 @@ jobs:
         if: needs.detect-targets.outputs.web == 'true'
         timeout-minutes: 8
         continue-on-error: true
-        run: |
-          SITE="https://statly.com.au"
-          if ! curl -sI -m 15 "$SITE/" | tr -d '\r' | grep -qi '^server: Google Frontend$'; then
-            echo "statly.com.au is not yet cut over to Firebase Hosting (Google Frontend); skipping public page warm-up."
-            exit 0
-          fi
-
-          for path in / /afl/trades /afl/trades/method /afl/trades/general-managers /draft/trades; do
-            code=$(curl --silent --retry 2 --max-time 60 --output /tmp/page.html --write-out '%{http_code}' "$SITE$path" || true)
-            if [ "$code" = 200 ] && grep -q '<main' /tmp/page.html; then
-              echo "ok   $code $path"
-            else
-              echo "::warning::$path answered $code on $SITE."
-            fi
-          done
-
-          curl --fail --silent --show-error --max-time 60 "$SITE/sitemap.xml" \
-            | grep -oE '<loc>[^<]+</loc>' | sed -E 's#</?loc>##g' > /tmp/urls.txt || true
-          total=$(wc -l < /tmp/urls.txt | tr -d ' ')
-          [ "$total" -gt 0 ] || { echo "::warning::The sitemap listed no pages to warm."; exit 0; }
-          xargs -P 4 -I {} curl --silent --max-time 60 --output /dev/null \
-            --write-out '%{http_code} %{url}\n' {} < /tmp/urls.txt > /tmp/results.txt || true
-          bad=$(grep -cv '^200 ' /tmp/results.txt || true)
-          echo "Warmed $((total - bad)) of $total public pages into Firebase Hosting CDN."
+        run: bash Scripts/ci/warm-public-pages.sh
