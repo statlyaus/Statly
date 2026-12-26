@@ -1,5 +1,5 @@
 import { DraftTeamLogo } from '@/components/draft/DraftHubState';
-import type { AflTradeStatlyClubGrade } from '@/server/aflTradeIntelligence/valuation/statlyGradePolicy';
+import type { AflTradeStatlyClubGrade } from '@/lib/aflTradeIntelligence/statlyGrade';
 import { tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 

@@ -26,7 +26,7 @@ import MainNavigation from '@/components/navigation/MainNavigation';
 async function signOutFromAccountMenu() {
   const user = userEvent.setup();
   render(<MainNavigation />);
-  await user.click(screen.getAllByRole('button', { name: /manager@example\.com/ })[0]);
+  await user.click((await screen.findAllByRole('button', { name: /manager@example\.com/ }))[0]);
   await user.click(screen.getByText('Sign out'));
 }
 

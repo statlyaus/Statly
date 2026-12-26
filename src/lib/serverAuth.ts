@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { cookies, headers } from 'next/headers';
+import { cache } from 'react';
 import { SESSION_COOKIE_NAME } from '@/lib/authConstants';
 import { adminAuth } from '@/lib/firebaseAdmin';
 import {
@@ -176,8 +177,9 @@ export async function getAuthenticatedUserId(request: NextRequest): Promise<stri
  * Resolve identity from an App Router server component context.
  * Returns null for expected unauthenticated states so callers own redirect or fallback behavior,
  * and rejects when verification could not run so the error boundary shows it.
+ * The layout, the page and its metadata share one check per request.
  */
-export async function getAuthenticatedUserIdFromServerContext(): Promise<string | null> {
+export const getAuthenticatedUserIdFromServerContext = cache(async (): Promise<string | null> => {
   const [headerStore, cookieStore] = await Promise.all([headers(), cookies()]);
 
   return resolveAuthenticatedUserId({
@@ -186,7 +188,7 @@ export async function getAuthenticatedUserIdFromServerContext(): Promise<string 
     developmentCookieUserId: cookieStore.get(DEVELOPMENT_AUTH_COOKIE)?.value,
     sessionCookie: cookieStore.get(SESSION_COOKIE_NAME)?.value,
   });
-}
+});
 
 /** Resolve a presented Firebase credential from an App Router server-component context. */
 export async function getExplicitAuthenticatedUserIdFromServerContext(): Promise<string | null> {

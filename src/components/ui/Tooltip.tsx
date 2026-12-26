@@ -2,7 +2,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import type { ReactNode } from 'react';
-import { motion } from 'framer-motion';
 import { createPortal } from 'react-dom';
 
 import { floatingStyles } from '@/components/ui/controlStyles';
@@ -293,17 +292,14 @@ export default function Tooltip({
   // Unmount the semantic tooltip immediately on dismissal. Retaining it for an
   // exit animation leaves assistive technology associated with stale content.
   const tooltipContent = isVisible ? (
-    <motion.div
+    <div
       id={tooltipId}
       ref={tooltipRef}
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.15, ease: 'easeOut' }}
       // Ink with a cobalt shadow (style guide, "Elevation"). The design's caret is dropped on
       // purpose: the hand-cut edge has no straight side for it to sit on.
       className={cn(
         floatingStyles({ tone: 'ink' }),
-        'fixed z-50 max-w-[260px]',
+        'animate-in fade-in-0 zoom-in-95 fixed z-50 max-w-[260px]',
         sizeConfig,
         maxWidth,
         contentClassName
@@ -326,7 +322,7 @@ export default function Tooltip({
       role="tooltip"
     >
       {content}
-    </motion.div>
+    </div>
   ) : null;
 
   const hasElementTrigger = React.isValidElement<{ 'aria-describedby'?: string }>(children);

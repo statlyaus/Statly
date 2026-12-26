@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { cache } from 'react';
+
 import { logger } from '@/lib/logger';
 import { inActiveSeason } from '@/server/leagues/activeSeason';
 import { prisma } from '@/lib/prisma';
@@ -35,7 +37,8 @@ export type LeagueDetailFailure = {
 
 export type LeagueDetailResult = LeagueDetailSuccess | LeagueDetailFailure;
 
-export async function loadAuthorizedLeagueDetail(
+/** Read once per page render: the page and its title both ask for it. */
+export const loadAuthorizedLeagueDetail = cache(async function loadAuthorizedLeagueDetail(
   leagueId: string,
   userId: string | null
 ): Promise<LeagueDetailResult> {
@@ -49,7 +52,7 @@ export async function loadAuthorizedLeagueDetail(
   }
 
   return loadLeagueDetail(leagueId, userId);
-}
+});
 
 async function loadLeagueDetail(
   leagueId: string,

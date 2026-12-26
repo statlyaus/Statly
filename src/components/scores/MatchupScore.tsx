@@ -188,7 +188,14 @@ export function CategoryBoxScore({
   opponentLabel?: React.ReactNode;
 }) {
   return (
-    <div className="relative overflow-x-auto">
+    <div
+      // A phone scrolls this sideways, so the keyboard has to reach it too.
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+      tabIndex={0}
+      role="group"
+      aria-label={caption}
+      className="relative overflow-x-auto focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2"
+    >
       <table className={cn(tableStyles.table, 'min-w-[20rem] table-fixed text-xs tabular-nums')}>
         <caption className="sr-only">{caption}</caption>
         <thead>

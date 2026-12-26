@@ -1,64 +1,9 @@
-import type { HTMLAttributes, ReactNode } from 'react';
 import { useState } from 'react';
 
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import Modal from '@/components/ui/Modal';
-
-vi.mock('framer-motion', async () => {
-  const React = await vi.importActual<typeof import('react')>('react');
-
-  type MotionDivProps = HTMLAttributes<HTMLDivElement> & {
-    initial?: boolean | string;
-    animate?: string;
-    exit?: string;
-    transition?: { duration?: number; type?: string };
-    variants?: unknown;
-  };
-
-  const MotionDiv = React.forwardRef<HTMLDivElement, MotionDivProps>(
-    ({ initial, animate, exit, transition, variants: _variants, ...props }, ref) => (
-      <div
-        ref={ref}
-        data-motion-initial={initial === undefined ? undefined : String(initial)}
-        data-motion-animate={animate}
-        data-motion-exit={exit}
-        data-motion-duration={transition?.duration}
-        data-motion-type={transition?.type}
-        {...props}
-      />
-    )
-  );
-  MotionDiv.displayName = 'MotionDiv';
-
-  return {
-    AnimatePresence: ({ children }: { children: ReactNode }) => <>{children}</>,
-    motion: { div: MotionDiv },
-  };
-});
-
-function createMatchMediaResult(query: string, matches: boolean): MediaQueryList {
-  return {
-    matches,
-    media: query,
-    onchange: null,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-    dispatchEvent: vi.fn(),
-  } as MediaQueryList;
-}
-
-beforeEach(() => {
-  // jsdom does not implement matchMedia, and Vitest 4 cannot spy on a missing method.
-  window.matchMedia = vi.fn((query: string) => createMatchMediaResult(query, false));
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 function ModalHarness() {
   const [isOpen, setIsOpen] = useState(false);
@@ -147,25 +92,5 @@ describe('Modal accessibility', () => {
     expect(document.getElementById(secondDescriptionId ?? '')).toHaveTextContent(
       'Second description'
     );
-  });
-
-  it('removes entrance and exit motion when reduced motion is requested', async () => {
-    vi.mocked(window.matchMedia).mockImplementation((query) =>
-      createMatchMediaResult(query, query === '(prefers-reduced-motion: reduce)')
-    );
-
-    render(
-      <Modal isOpen onClose={() => undefined} title="Reduced motion modal">
-        <button type="button">Continue</button>
-      </Modal>
-    );
-
-    const dialog = screen.getByRole('dialog', { name: 'Reduced motion modal' });
-    const backdrop = dialog.parentElement?.parentElement?.firstElementChild;
-
-    await waitFor(() => expect(dialog).toHaveAttribute('data-motion-initial', 'false'));
-    expect(dialog).not.toHaveAttribute('data-motion-exit');
-    expect(dialog).toHaveAttribute('data-motion-duration', '0');
-    expect(backdrop).not.toHaveClass('transition-opacity');
   });
 });

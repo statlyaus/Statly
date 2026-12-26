@@ -33,7 +33,7 @@ vi.mock('./LeagueSocialWidget', () => ({
 }));
 
 describe('LeagueSocialAppProvider', () => {
-  it('owns one socket around app routes and the persistent widget for an authenticated user', () => {
+  it('owns one socket around app routes and the persistent widget for an authenticated user', async () => {
     mocks.useAuth.mockReturnValue({ user: { uid: 'user-1' } });
 
     render(
@@ -45,7 +45,7 @@ describe('LeagueSocialAppProvider', () => {
     expect(screen.getAllByTestId('socket-provider')).toHaveLength(1);
     expect(screen.getByTestId('socket-provider')).toHaveAttribute('data-uid', 'user-1');
     expect(screen.getByText('App route')).toBeInTheDocument();
-    expect(screen.getByTestId('social-widget')).toHaveAttribute('data-user-id', 'user-1');
+    expect(await screen.findByTestId('social-widget')).toHaveAttribute('data-user-id', 'user-1');
   });
 
   it('keeps the widget API boundary without opening a socket before authentication', () => {

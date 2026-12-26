@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 import { AflTradeValueUnavailablePanel } from '@/components/draft/AflTradeValueUnavailablePanel';
-import { deriveAflTradeStatlyGrades } from '@/lib/aflTradeIntelligence/statlyGradePolicy';
+import { statlyGradesForSummary } from '@/lib/aflTradeIntelligence/statlyGrade';
 import type {
   AflTradeValueBearingSummary,
   AflTradeValueSummary,
@@ -80,7 +80,7 @@ export function AflTradeValueSummaryCard({
 
   const asOfLabel = formatAsOf(calculationAsOf);
   const isLimited = valuation.availability !== 'available';
-  const statlyGrades = deriveAflTradeStatlyGrades(valuation);
+  const statlyGrades = statlyGradesForSummary(valuation);
 
   return (
     <section

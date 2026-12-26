@@ -3,7 +3,6 @@ import type { ReactElement } from 'react';
 import { redirect } from 'next/navigation';
 
 import { AuthProvider } from '@/contexts/AuthContext';
-import MotionPreferenceProvider from '@/providers/MotionPreferenceProvider';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { logger } from '@/lib/logger';
 import { canUseBasketball } from '@/server/basketball/basketballAccess';
@@ -26,14 +25,12 @@ export default async function DashboardPage(): Promise<ReactElement> {
   }
 
   return (
-    <MotionPreferenceProvider>
-      <AuthProvider initialUserId={userId}>
-        <DashboardClient
-          showBasketball={canUseBasketball(userId)}
-          initialUserId={userId}
-          initialHome={initialHome}
-        />
-      </AuthProvider>
-    </MotionPreferenceProvider>
+    <AuthProvider initialUserId={userId}>
+      <DashboardClient
+        showBasketball={canUseBasketball(userId)}
+        initialUserId={userId}
+        initialHome={initialHome}
+      />
+    </AuthProvider>
   );
 }

@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 import { AflTradeValueDetailPanel } from '@/components/draft/AflTradeValueDetailPanel';
 import { DraftTeamLogo } from '@/components/draft/DraftHubState';
-import { deriveAflTradeStatlyGrades } from '@/lib/aflTradeIntelligence/statlyGradePolicy';
+import { statlyGradesForSummary } from '@/lib/aflTradeIntelligence/statlyGrade';
 import { badgeStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
@@ -48,8 +48,8 @@ export function DraftTradeDetail({
 
   const sectionHeaderPad = isInline ? 'px-4 py-3' : 'px-5 py-3.5';
   const eyebrowClass = 'text-xs font-semibold text-muted-foreground';
-  const atTradeGrades = statlyValues ? deriveAflTradeStatlyGrades(statlyValues.atTrade) : null;
-  const currentGrades = statlyValues ? deriveAflTradeStatlyGrades(statlyValues.current) : null;
+  const atTradeGrades = statlyValues ? statlyGradesForSummary(statlyValues.atTrade) : null;
+  const currentGrades = statlyValues ? statlyGradesForSummary(statlyValues.current) : null;
   const partyGrades = detail.parties
     .slice()
     .sort((a, b) => a.rowOrder - b.rowOrder)

@@ -1,6 +1,5 @@
 'use client';
 
-import { AnimatePresence, motion } from 'framer-motion';
 import { Eye } from 'lucide-react';
 import { ClubSquare } from '@/components/ui/ClubSquare';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
@@ -214,134 +213,126 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
           </tr>
         </thead>
         <tbody className="bg-background">
-          <AnimatePresence>
-            {filteredAndSortedLogs.map((log, index) => (
-              <motion.tr
-                key={`${log.round}-${log.opponent}-${log.matchDate ?? 'no-date'}-${index}`}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                transition={{ delay: index * 0.05 }}
-                className={cn(
-                  tableStyles.linkRow,
-                  'group',
-                  // Separate borders keep the sticky head's rule, so the row rule sits on its cells.
-                  '[&:last-child>td]:border-b-0 [&>td]:border-b [&>td]:border-border',
-                  'cursor-pointer duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
-                )}
-                // The full table has a View button in every row, so only the compact table
-                // makes the row itself a keyboard stop.
-                tabIndex={compact ? 0 : undefined}
-                aria-label={
-                  compact
-                    ? `${log.season ?? 'Unknown season'} round ${formatRound(log.round)} versus ${log.opponent} at ${formatVenue(log.venue)}. Press Enter to review.`
-                    : undefined
-                }
-                aria-rowindex={index + 2}
-                onClick={() => {
+          {filteredAndSortedLogs.map((log, index) => (
+            <tr
+              key={`${log.round}-${log.opponent}-${log.matchDate ?? 'no-date'}-${index}`}
+              className={cn(
+                tableStyles.linkRow,
+                'group',
+                // Separate borders keep the sticky head's rule, so the row rule sits on its cells.
+                '[&:last-child>td]:border-b-0 [&>td]:border-b [&>td]:border-border',
+                'cursor-pointer duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+              )}
+              // The full table has a View button in every row, so only the compact table
+              // makes the row itself a keyboard stop.
+              tabIndex={compact ? 0 : undefined}
+              aria-label={
+                compact
+                  ? `${log.season ?? 'Unknown season'} round ${formatRound(log.round)} versus ${log.opponent} at ${formatVenue(log.venue)}. Press Enter to review.`
+                  : undefined
+              }
+              aria-rowindex={index + 2}
+              onClick={() => {
+                setSelectedMatch(log);
+                onMatchSelect?.(log);
+              }}
+              onKeyDown={(event) => {
+                if (compact && (event.key === 'Enter' || event.key === ' ')) {
+                  event.preventDefault();
                   setSelectedMatch(log);
                   onMatchSelect?.(log);
-                }}
-                onKeyDown={(event) => {
-                  if (compact && (event.key === 'Enter' || event.key === ' ')) {
-                    event.preventDefault();
-                    setSelectedMatch(log);
-                    onMatchSelect?.(log);
-                  }
-                }}
+                }
+              }}
+            >
+              <td
+                className={cn(
+                  tableStyles.td,
+                  'px-3 font-semibold text-foreground tabular-nums',
+                  stickySeason,
+                  stickyBody
+                )}
               >
-                <td
-                  className={cn(
-                    tableStyles.td,
-                    'px-3 font-semibold text-foreground tabular-nums',
-                    stickySeason,
-                    stickyBody
-                  )}
-                >
-                  {log.season ?? '—'}
-                </td>
-                <td
-                  className={cn(
-                    tableStyles.td,
-                    'px-3 font-semibold text-foreground tabular-nums',
-                    stickyRound,
-                    stickyBody
-                  )}
-                >
-                  <div className="inline-flex items-center gap-2 whitespace-nowrap">
-                    <span className="min-w-[1.5rem]">{formatRound(log.round)}</span>
-                    <ClubSquare club={log.opponent} />
-                  </div>
-                </td>
-                {!compact && <td className={numberCell}>{formatNumberCell(log.goals)}</td>}
-                <td className={numberCell}>{formatNumberCell(log.disposals)}</td>
-                <td className={numberCell}>{formatNumberCell(log.marks)}</td>
-                <td className={numberCell}>{formatNumberCell(log.tackles)}</td>
-                <td className={numberCell}>{formatNumberCell(log.clearances)}</td>
-                {!compact && (
-                  <>
-                    <td className={numberCell}>{formatNumberCell(log.inside50s)}</td>
-                    <td className={numberCell}>{formatNumberCell(log.rebound50s)}</td>
-                    <td className={numberCell}>{formatNumberCell(log.hitouts)}</td>
-                  </>
+                {log.season ?? '—'}
+              </td>
+              <td
+                className={cn(
+                  tableStyles.td,
+                  'px-3 font-semibold text-foreground tabular-nums',
+                  stickyRound,
+                  stickyBody
                 )}
-                <td
-                  className={cn(
-                    tableStyles.td,
-                    tableStyles.number,
-                    'px-3 font-semibold',
-                    stats ? getValueColor(log.totalValue, stats.avgStatlyValue) : ''
-                  )}
-                >
-                  {typeof log.totalValue === 'number' && Number.isFinite(log.totalValue)
-                    ? (() => {
-                        const indicator = stats
-                          ? getValueIndicator(log.totalValue, stats.avgStatlyValue)
-                          : null;
-                        return (
-                          <span className="inline-flex items-center justify-end gap-1">
-                            {indicator ? (
-                              <>
-                                <span aria-hidden="true" className="text-[0.6875rem]">
-                                  {indicator.symbol}
-                                </span>
-                                <span className="sr-only">{indicator.label}</span>
-                              </>
-                            ) : null}
-                            <span>{formatStatlyZCell(log.totalValue)}</span>
-                          </span>
-                        );
-                      })()
-                    : '-'}
+              >
+                <div className="inline-flex items-center gap-2 whitespace-nowrap">
+                  <span className="min-w-[1.5rem]">{formatRound(log.round)}</span>
+                  <ClubSquare club={log.opponent} />
+                </div>
+              </td>
+              {!compact && <td className={numberCell}>{formatNumberCell(log.goals)}</td>}
+              <td className={numberCell}>{formatNumberCell(log.disposals)}</td>
+              <td className={numberCell}>{formatNumberCell(log.marks)}</td>
+              <td className={numberCell}>{formatNumberCell(log.tackles)}</td>
+              <td className={numberCell}>{formatNumberCell(log.clearances)}</td>
+              {!compact && (
+                <>
+                  <td className={numberCell}>{formatNumberCell(log.inside50s)}</td>
+                  <td className={numberCell}>{formatNumberCell(log.rebound50s)}</td>
+                  <td className={numberCell}>{formatNumberCell(log.hitouts)}</td>
+                </>
+              )}
+              <td
+                className={cn(
+                  tableStyles.td,
+                  tableStyles.number,
+                  'px-3 font-semibold',
+                  stats ? getValueColor(log.totalValue, stats.avgStatlyValue) : ''
+                )}
+              >
+                {typeof log.totalValue === 'number' && Number.isFinite(log.totalValue)
+                  ? (() => {
+                      const indicator = stats
+                        ? getValueIndicator(log.totalValue, stats.avgStatlyValue)
+                        : null;
+                      return (
+                        <span className="inline-flex items-center justify-end gap-1">
+                          {indicator ? (
+                            <>
+                              <span aria-hidden="true" className="text-[0.6875rem]">
+                                {indicator.symbol}
+                              </span>
+                              <span className="sr-only">{indicator.label}</span>
+                            </>
+                          ) : null}
+                          <span>{formatStatlyZCell(log.totalValue)}</span>
+                        </span>
+                      );
+                    })()
+                  : '-'}
+              </td>
+              {showAdvancedStats && !compact && (
+                <>
+                  <td className={numberCell}>{log.superCoachScore ?? '—'}</td>
+                  <td className={numberCell}>{log.dreamTeamScore ?? '—'}</td>
+                  <td className={numberCell}>{log.timeOnGround ? `${log.timeOnGround}%` : '-'}</td>
+                </>
+              )}
+              {!compact && (
+                <td className={cn(tableStyles.td, tableStyles.number, 'px-3')}>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedMatch(log);
+                    }}
+                    className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 gap-1 px-3 text-xs')}
+                    aria-label={`View ${log.season ?? 'unknown season'} round ${formatRound(log.round)} against ${log.opponent}`}
+                  >
+                    <Eye aria-hidden="true" className="size-4" />
+                    View
+                  </button>
                 </td>
-                {showAdvancedStats && !compact && (
-                  <>
-                    <td className={numberCell}>{log.superCoachScore ?? '—'}</td>
-                    <td className={numberCell}>{log.dreamTeamScore ?? '—'}</td>
-                    <td className={numberCell}>
-                      {log.timeOnGround ? `${log.timeOnGround}%` : '-'}
-                    </td>
-                  </>
-                )}
-                {!compact && (
-                  <td className={cn(tableStyles.td, tableStyles.number, 'px-3')}>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedMatch(log);
-                      }}
-                      className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 gap-1 px-3 text-xs')}
-                      aria-label={`View ${log.season ?? 'unknown season'} round ${formatRound(log.round)} against ${log.opponent}`}
-                    >
-                      <Eye aria-hidden="true" className="size-4" />
-                      View
-                    </button>
-                  </td>
-                )}
-              </motion.tr>
-            ))}
-          </AnimatePresence>
+              )}
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>
