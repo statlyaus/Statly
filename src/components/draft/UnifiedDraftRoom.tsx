@@ -748,6 +748,17 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
               className={isCompletedDraft ? 'pointer-events-none select-none' : undefined}
               inert={isCompletedDraft ? true : undefined}
             >
+              {!isCompletedDraft ? (
+                <SquadBuildAnalyzerPanel
+                  draftedPlayers={myDraftedPlayers}
+                  queuedPlayers={myQueuedPlayers}
+                  watchlistPlayers={myWatchedPlayers}
+                  categories={selectedCategories}
+                  puntedCategories={puntedCategories}
+                  positionLimits={draftPositionLimits}
+                  className="ground-white mt-4"
+                />
+              ) : null}
               <section
                 aria-label="Draft board"
                 className="mt-6 grid min-h-[calc(100vh-24rem)] items-stretch gap-4 lg:grid-cols-[minmax(17rem,19rem)_minmax(0,1fr)] xl:min-h-[calc(100vh-20rem)] xl:grid-cols-[minmax(18rem,20rem)_minmax(0,1fr)_minmax(20rem,22rem)] 2xl:grid-cols-[20rem_minmax(0,1fr)_22rem]"
@@ -787,19 +798,10 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                   />
                 </div>
 
-                <div className="flex min-h-0 min-w-0 flex-col gap-3 overflow-x-auto">
-                  <SquadBuildAnalyzerPanel
-                    draftedPlayers={myDraftedPlayers}
-                    queuedPlayers={myQueuedPlayers}
-                    watchlistPlayers={myWatchedPlayers}
-                    categories={selectedCategories}
-                    puntedCategories={puntedCategories}
-                    positionLimits={draftPositionLimits}
-                    className="ground-white"
-                  />
+                <div className="flex min-h-0 min-w-0 overflow-x-auto">
                   <PlayerGrid
                     {...playerListProps}
-                    className="ground-white h-full min-h-[30rem] flex-1 border-border bg-card text-foreground"
+                    className="ground-white h-full min-h-[30rem] border-border bg-card text-foreground"
                   />
                 </div>
 
