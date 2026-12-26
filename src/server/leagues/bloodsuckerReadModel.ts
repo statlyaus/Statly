@@ -22,6 +22,7 @@ import {
 } from './bloodsuckerBites';
 import { isCommissioner } from './competitionRules';
 import { normalizeLeagueFormat, resolveBloodsuckerMemberId } from './leagueFormat';
+import { loadEarlierRoundGames } from './playerMoveLock';
 
 // What the Bloodsucker screens read (Bloodsucker 9/9, #1286; BR-40, US-6, US-8, NFR-5). Every member
 // sees who the Bloodsucker is, its record and every bite this season. Only the Bloodsucker reads its
@@ -314,7 +315,12 @@ async function currentRefusal(bite: LeagueBite, now: Date) {
   try {
     await assertOldestOpenBite(prisma, bite);
     await assertMatchupFinal(prisma, bite);
-    await assertNoRoundInProgress(prisma, bite.leagueId, now);
+    await assertNoRoundInProgress(
+      prisma,
+      bite.leagueId,
+      now,
+      await loadEarlierRoundGames(bite.leagueId, now)
+    );
     return null;
   } catch (error) {
     if (error instanceof BiteError) return { code: error.code, message: error.message };

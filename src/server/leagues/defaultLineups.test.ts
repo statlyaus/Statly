@@ -2,17 +2,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   getPlayers: vi.fn(),
+  findPlayersInOtherLineups: vi.fn(),
   loadLineupRoundSummaries: vi.fn(),
   loadRoundPlayerFixtures: vi.fn(),
   warn: vi.fn(),
 }));
 
 vi.mock('@/lib/prisma', () => ({ prisma: {} }));
-vi.mock('@/lib/logger', () => ({ logger: { warn: mocks.warn } }));
+vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: mocks.warn } }));
 vi.mock('@/server/players/playerPoolReadModel', () => ({
   listLatestSeasonStatPlayers: mocks.getPlayers,
 }));
 vi.mock('@/server/leagues/lineupService', () => ({
+  findPlayersInOtherLineups: mocks.findPlayersInOtherLineups,
   loadLineupRoundSummaries: mocks.loadLineupRoundSummaries,
   loadRoundPlayerFixtures: mocks.loadRoundPlayerFixtures,
 }));
@@ -21,7 +23,14 @@ import type { InjuryListing } from '@/server/injuries/injuryListReadModel';
 
 import { ensureDefaultLineups, toAutoFillPlayers } from './defaultLineups';
 
-type RosterRow = { memberId: string; playerId: string; position: string; club?: string };
+type RosterRow = {
+  memberId: string;
+  playerId: string;
+  position: string;
+  club?: string;
+  acquiredBy?: string;
+  acquiredAt?: Date;
+};
 type InjuryEntry = { playerId: string; status: string; injuryRaw: string; returnRaw: string };
 
 const NOW = new Date('2026-07-18T00:00:00.000Z');
@@ -42,7 +51,9 @@ function buildClient({
   interchangeSlots = 1,
   injurySnapshot = null as ReturnType<typeof injurySnapshot> | null,
 } = {}) {
-  return {
+  const client = {
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    $transaction: vi.fn(),
     injuryListSnapshot: {
       findFirst: vi
         .fn()
@@ -65,6 +76,7 @@ function buildClient({
     },
     leagueLineup: {
       findMany: vi.fn().mockResolvedValue(existingMemberIds.map((memberId) => ({ memberId }))),
+      findUnique: vi.fn().mockResolvedValue(null),
       findFirst: vi.fn(({ where }: { where: { memberId: string } }) =>
         Promise.resolve(previousByMember[where.memberId] ?? null)
       ),
@@ -75,6 +87,8 @@ function buildClient({
         roster.map((row) => ({
           memberId: row.memberId,
           playerId: row.playerId,
+          acquiredBy: row.acquiredBy ?? 'DRAFT',
+          acquiredAt: row.acquiredAt ?? NOW,
           player: {
             name: row.playerId,
             club: row.club ?? 'Carlton',
@@ -84,6 +98,8 @@ function buildClient({
       ),
     },
   };
+  client.$transaction.mockImplementation((work: (tx: typeof client) => unknown) => work(client));
+  return client;
 }
 
 function createdPlayers(client: ReturnType<typeof buildClient>, call = 0) {
@@ -98,6 +114,7 @@ describe('ensureDefaultLineups', () => {
   beforeEach(() => {
     mocks.warn.mockClear();
     mocks.getPlayers.mockResolvedValue([]);
+    mocks.findPlayersInOtherLineups.mockResolvedValue([]);
     mocks.loadLineupRoundSummaries.mockResolvedValue([{ round: 4, aflRound: 22 }]);
     mocks.loadRoundPlayerFixtures.mockResolvedValue({ ok: true, fixturesByPlayerId: new Map() });
   });
@@ -246,7 +263,6 @@ describe('ensureDefaultLineups', () => {
   });
 
   it('still builds a default when the fixture and player feeds fail', async () => {
-    mocks.loadLineupRoundSummaries.mockRejectedValue(new Error('down'));
     mocks.loadRoundPlayerFixtures.mockRejectedValue(new Error('down'));
     mocks.getPlayers.mockRejectedValue(new Error('down'));
     const client = buildClient({
@@ -263,6 +279,58 @@ describe('ensureDefaultLineups', () => {
         client: client as never,
       })
     ).resolves.toBe(1);
+  });
+
+  it('leaves the rest for the next run when the league is busy', async () => {
+    const client = buildClient({
+      roster: [
+        { memberId: 'member-1', playerId: 'mid', position: 'MID' },
+        { memberId: 'member-2', playerId: 'def', position: 'DEF' },
+      ],
+    });
+    client.$queryRaw
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(Object.assign(new Error('lock timeout'), { meta: { code: '55P03' } }));
+
+    await expect(
+      ensureDefaultLineups({
+        leagueId: 'league-1',
+        round: 4,
+        memberIds: ['member-1', 'member-2'],
+        client: client as never,
+      })
+    ).resolves.toBe(0);
+    expect(client.$transaction).toHaveBeenCalledTimes(1);
+    expect(client.leagueLineup.create).not.toHaveBeenCalled();
+  });
+
+  it("leaves out a player in another lineup, and one who joined after the round's lock", async () => {
+    const lockAt = new Date('2026-07-16T09:00:00.000Z');
+    const after = new Date('2026-07-16T09:10:00.000Z');
+    mocks.loadLineupRoundSummaries.mockResolvedValue([{ round: 4, aflRound: 22, lockAt }]);
+    mocks.findPlayersInOtherLineups.mockResolvedValue([{ playerId: 'elsewhere', name: 'E' }]);
+    const client = buildClient({
+      lineupSlots: { DEF: 0, MID: 4, RUC: 0, FWD: 0, UTIL: 0 },
+      interchangeSlots: 0,
+      roster: [
+        { playerId: 'drafted-late', acquiredBy: 'DRAFT', acquiredAt: after },
+        { playerId: 'elsewhere', acquiredBy: 'DRAFT', acquiredAt: after },
+        { playerId: 'traded-before', acquiredBy: 'TRADE', acquiredAt: lockAt },
+        { playerId: 'traded-after', acquiredBy: 'TRADE', acquiredAt: after },
+      ].map((row) => ({ ...row, memberId: 'member-1', position: 'MID' })),
+    });
+
+    await ensureDefaultLineups({
+      leagueId: 'league-1',
+      round: 4,
+      memberIds: ['member-1'],
+      client: client as never,
+    });
+
+    expect(createdPlayers(client).players.create).toEqual([
+      { playerId: 'drafted-late', slot: 'MID', slotIndex: 0 },
+      { playerId: 'traded-before', slot: 'MID', slotIndex: 1 },
+    ]);
   });
 
   it('picks a player listed as Test, and warns but benches nobody when the list is stale', async () => {

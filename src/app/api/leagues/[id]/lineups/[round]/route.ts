@@ -344,6 +344,26 @@ export async function GET(
     resolvedAt: sub.resolvedAt.toISOString(),
   }));
 
+  const describePlayer = (row: {
+    playerId: string;
+    player: { name: string; position: string | null; club: string };
+  }) => ({
+    playerId: row.playerId,
+    name: row.player.name,
+    position: row.player.position,
+    club: row.player.club,
+    gameStartsAt: toIso(
+      gameStartsByPlayerId.get(row.playerId) ?? fixturesByPlayerId.get(row.playerId)?.startsAt
+    ),
+    opponent: fixturesByPlayerId.get(row.playerId)?.opponent ?? null,
+    isHome: fixturesByPlayerId.get(row.playerId)?.isHome ?? null,
+    bye: fixturesByPlayerId.get(row.playerId)?.bye ?? false,
+    ...(clubRecords ? { clubRecord: clubRecordFor(clubRecords, row.player.club) } : {}),
+    // Shown for every listed player, including a `TEST` listing that does not bench him.
+    injury: injuryFor(row),
+  });
+  const rosterIds = new Set(rosterPlayers.map((row) => row.playerId));
+
   const data = {
     lineup: responseLineup,
     players: lineupPlayers,
@@ -353,21 +373,13 @@ export async function GET(
     savedRound: lineup?.round ?? null,
     carriedFromRound: carriedLineup?.round ?? null,
     timingStatus: timingUnavailable ? ('UNAVAILABLE' as const) : timingResult.timingStatus,
-    rosterPlayers: rosterPlayers.map((row) => ({
-      playerId: row.playerId,
-      name: row.player.name,
-      position: row.player.position,
-      club: row.player.club,
-      gameStartsAt: toIso(
-        gameStartsByPlayerId.get(row.playerId) ?? fixturesByPlayerId.get(row.playerId)?.startsAt
-      ),
-      opponent: fixturesByPlayerId.get(row.playerId)?.opponent ?? null,
-      isHome: fixturesByPlayerId.get(row.playerId)?.isHome ?? null,
-      bye: fixturesByPlayerId.get(row.playerId)?.bye ?? false,
-      ...(clubRecords ? { clubRecord: clubRecordFor(clubRecords, row.player.club) } : {}),
-      // Shown for every listed player, including a `TEST` listing that does not bench him.
-      injury: injuryFor(row),
-    })),
+    rosterPlayers: rosterPlayers.map(describePlayer),
+    // Played for this team in the round, then left the squad: they keep their spot in it.
+    departedPlayers: normalizedPlayers
+      .filter(
+        (player) => effectiveLocksByPlayerId.has(player.playerId) && !rosterIds.has(player.playerId)
+      )
+      .map(describePlayer),
     team: describeTeam(memberId),
     opponentTeam: describeTeam(effectiveContext?.opponent?.id),
     rounds: roundSummaries.map((summary) => ({

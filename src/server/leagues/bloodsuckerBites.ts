@@ -15,7 +15,13 @@ import {
 import { isCommissioner } from './competitionRules';
 import { resolveBloodsuckerMemberId } from './leagueFormat';
 import { INTERACTIVE_LEAGUE_LOCK, LeagueBusyError, lockLeagueRowOrBusy } from './leagueRowLock';
-import { findRoundInProgress, replacePlayerInOpenLineups } from './playerMoveLock';
+import {
+  findRoundInProgress,
+  loadEarlierRoundGames,
+  replacePlayerInOpenLineups,
+  type EarlierRoundGames,
+  type EarlierRoundGamesResult,
+} from './playerMoveLock';
 import { swapRosterPlayers } from './rosterSwap';
 import { publishLeagueSystemMessage } from './social/socialSystemEvents';
 
@@ -36,6 +42,7 @@ export type BiteErrorCode =
   | 'BITE_SUSPENDED'
   | 'EARLIER_BITE_PENDING'
   | 'ROUND_IN_PROGRESS'
+  | 'TIMING_UNAVAILABLE'
   | 'ROSTER_CHANGED'
   | 'LEAGUE_BUSY';
 
@@ -86,13 +93,22 @@ async function loadBite(leagueId: string, biteId: string): Promise<LeagueBite> {
   return bite;
 }
 
-/** E8: no bite moves a player while a round is in progress, from its first lock until it ends. */
-export async function assertNoRoundInProgress(tx: Transaction, leagueId: string, now: Date) {
+/**
+ * E8: no bite moves a player while a round is in progress, from its first lock until it ends, or
+ * while a postponed match of an earlier round is being played. `earlier` is `loadEarlierRoundGames`,
+ * read before the transaction with the same `now`; returns the rounds the swap's cleanup needs.
+ */
+export async function assertNoRoundInProgress(
+  tx: Transaction,
+  leagueId: string,
+  now: Date,
+  earlier: EarlierRoundGamesResult
+): Promise<readonly EarlierRoundGames[]> {
   const settings = await tx.leagueSettings.findFirst({
     where: { league: { id: leagueId } },
     select: { competitionRulesVersion: true },
   });
-  if (!settings || settings.competitionRulesVersion < 1) return;
+  if (!settings || settings.competitionRulesVersion < 1) return [];
   const rounds = await tx.leagueCompetitionRound.findMany({
     where: currentFixtureRoundWhere({
       leagueId,
@@ -109,6 +125,16 @@ export async function assertNoRoundInProgress(tx: Transaction, leagueId: string,
       409
     );
   }
+  if (!earlier.ok) throw new BiteError('TIMING_UNAVAILABLE', earlier.error, 503);
+  const playing = earlier.earlierRounds.find((games) => games.playingClubs.size > 0);
+  if (playing) {
+    throw new BiteError(
+      'ROUND_IN_PROGRESS',
+      `A postponed match from round ${playing.round} is being played. Bites can happen after it ends and its result is in.`,
+      409
+    );
+  }
+  return earlier.earlierRounds;
 }
 
 /** E5: a bite waits while its matchup is not FINAL (a re-score sent it back to LIVE). */
@@ -166,13 +192,20 @@ interface SwapResult {
  * One bite swap: `takenPlayerId` leaves the victim for the Bloodsucker and `returnedPlayerId` goes
  * the other way (BR-21, E2: any player for any player). Inside the caller's transaction, after the
  * League row lock. The incoming player takes the outgoing player's slot in each side's unlocked
- * lineups (BR-25); pending trades with either player are invalidated and pending waiver claims that
+ * lineups (BR-25), but in an earlier round still open for a postponed match players only come out,
+ * nobody goes in; pending trades with either player are invalidated and pending waiver claims that
  * drop either player fail, both with `PLAYER_BITTEN` (BR-26).
  */
 export async function swapBitePlayers(
   tx: Transaction,
   bite: LeagueBite,
-  input: { takenPlayerId: string; returnedPlayerId: string; now: Date }
+  input: {
+    takenPlayerId: string;
+    returnedPlayerId: string;
+    /** From `assertNoRoundInProgress`. */
+    earlierRounds: readonly EarlierRoundGames[];
+    now: Date;
+  }
 ): Promise<SwapResult> {
   const { leagueId } = bite;
   const victim = bite.victimMemberId;
@@ -211,6 +244,7 @@ export async function swapBitePlayers(
     toPlayerIds: [input.returnedPlayerId],
     acquiredBy: BITE_ACQUIRED_BY,
     invalidationReason: PLAYER_BITTEN,
+    earlierRounds: input.earlierRounds,
     now: input.now,
   });
   await failWaiverClaimsDropping(tx, bite, [input.takenPlayerId, input.returnedPlayerId]);
@@ -361,6 +395,7 @@ export async function executeBite(input: {
     throw new BiteError('FORBIDDEN', 'Only the Bloodsucker can bite.', 403);
   }
 
+  const earlier = await loadEarlierRoundGames(input.leagueId, now);
   const executed = await prisma
     .$transaction(async (tx) => {
       const current = await lockBite(tx, bite);
@@ -369,10 +404,10 @@ export async function executeBite(input: {
       }
       await assertOldestOpenBite(tx, current);
       await assertMatchupFinal(tx, current);
-      await assertNoRoundInProgress(tx, current.leagueId, now);
+      const earlierRounds = await assertNoRoundInProgress(tx, current.leagueId, now, earlier);
 
       const takenSlot = await takenSlotOf(tx, current, pair.takenPlayerId);
-      const swap = await swapBitePlayers(tx, current, { ...pair, now });
+      const swap = await swapBitePlayers(tx, current, { ...pair, earlierRounds, now });
       const updated = await tx.leagueBite.update({
         where: { id: current.id },
         data: {
@@ -463,6 +498,7 @@ export async function commissionerBiteAction(input: {
     );
   }
 
+  const earlier = await loadEarlierRoundGames(input.leagueId, now);
   const changed = await prisma
     .$transaction(async (tx) => {
       const current = await lockBite(tx, bite);
@@ -476,18 +512,20 @@ export async function commissionerBiteAction(input: {
       }
 
       const steps: Array<Record<string, unknown>> = [];
+      let earlierRounds: readonly EarlierRoundGames[] = [];
       if (executed && current.takenPlayerId && current.returnedPlayerId) {
-        await assertNoRoundInProgress(tx, current.leagueId, now);
+        earlierRounds = await assertNoRoundInProgress(tx, current.leagueId, now, earlier);
         // The reversal: the taken player goes back to the victim, the returned one to the Bloodsucker.
         const reversal = await swapBitePlayers(tx, current, {
           takenPlayerId: current.returnedPlayerId,
           returnedPlayerId: current.takenPlayerId,
+          earlierRounds,
           now,
         }).catch(reverseRosterError);
         steps.push({ step: 'reversal', ...reversal });
       }
       if (pair) {
-        const swap = await swapBitePlayers(tx, current, { ...pair, now });
+        const swap = await swapBitePlayers(tx, current, { ...pair, earlierRounds, now });
         steps.push({ step: 'swap', ...pair, ...swap });
       }
 

@@ -5,6 +5,7 @@ export interface FieldPlayer extends MyTeamSquadPlayer {
   bye?: boolean;
   /** A Test listing does not block selection: the label still shows, but only as a warning. */
   injury: { label: string; blocksSelection: boolean } | null;
+  departed?: boolean;
 }
 
 function injuryState(
@@ -61,6 +62,7 @@ export function createTokenViews(props: TokenViewSource) {
     const injury = injuryState(player);
     const state = [
       locked ? 'locked' : null,
+      player?.departed ? 'left your squad' : null,
       player?.bye ? 'bye' : null,
       injury?.text,
       outOfPosition ? 'out of position' : null,

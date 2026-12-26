@@ -123,6 +123,7 @@ export async function closeBloodsuckerWindow(
           memberId: bloodsucker.memberId,
           playerId,
           acquiredBy: BLOODSUCKER_AUTO_FILL_ACQUIRED_BY,
+          acquiredAt: now,
         })),
       });
     }

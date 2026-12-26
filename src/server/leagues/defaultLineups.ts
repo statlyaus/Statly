@@ -1,5 +1,3 @@
-import { Prisma } from '@prisma/client';
-
 import {
   buildDefaultLineup,
   scorePlayersByStats,
@@ -13,8 +11,15 @@ import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections
 import { loadInjuryLookup, type InjuryListing } from '@/server/injuries/injuryListReadModel';
 import { normalizeCompetitionRules } from '@/server/leagues/competitionRules';
 import {
+  INTERACTIVE_LEAGUE_LOCK,
+  LeagueBusyError,
+  lockLeagueRowOrBusy,
+} from '@/server/leagues/leagueRowLock';
+import {
+  findPlayersInOtherLineups,
   loadLineupRoundSummaries,
   loadRoundPlayerFixtures,
+  type LineupRoundSummary,
   type RoundPlayerFixture,
 } from '@/server/leagues/lineupService';
 import { normalizeLineupSlots } from '@/server/leagues/lineupSettings';
@@ -31,7 +36,12 @@ import type { Player } from '@/types/players';
 type SourcePlayer = Player;
 type DefaultLineupClient = Pick<
   typeof prisma,
-  'league' | 'leagueLineup' | 'leagueRosterPlayer' | 'injuryListSnapshot' | 'injuryListEntry'
+  | '$transaction'
+  | 'league'
+  | 'leagueLineup'
+  | 'leagueRosterPlayer'
+  | 'injuryListSnapshot'
+  | 'injuryListEntry'
 >;
 
 /** On-field groups in team-sheet order, then interchange. */
@@ -116,12 +126,33 @@ export function scoreRosterPlayers({
 }
 
 /**
+ * The last moment a coach could have picked a player for the round: the round lock, or his own game
+ * when players lock one by one (the round's start while his game time is unknown). Null when nothing
+ * has a time yet, or he has a bye.
+ */
+function lastPickAt(
+  summary: LineupRoundSummary | undefined,
+  locksByGame: boolean,
+  fixture: RoundPlayerFixture | undefined
+): Date | null {
+  const gameLock =
+    locksByGame && !fixture?.bye ? (fixture?.startsAt ?? summary?.startsAt ?? null) : null;
+  const locks = [summary?.lockAt, gameLock].filter((date): date is Date => date instanceof Date);
+  return locks.sort((left, right) => left.getTime() - right.getTime())[0] ?? null;
+}
+
+/**
  * Gives every listed member a lineup for `round` when they have not saved one.
  *
  * The default is the member's previous lineup (players still in the squad and in position), with
  * gaps filled by position from fit players; a member with no earlier lineup gets a team picked
  * by position. Managers only need to confirm changes, and no matchup goes unscored because a
  * team never set a lineup. Members who already have a lineup for the round are left untouched.
+ *
+ * The default stands in for the lineup the coach could have had, so it leaves out a player who is in
+ * another member's lineup for the round, and one who joined the squad (other than by the draft)
+ * after he could last have been picked. Each lineup is written under the League row lock against the
+ * roster of that moment; when the league is busy the rest wait for the next run.
  *
  * Returns the number of lineups created.
  */
@@ -173,10 +204,11 @@ export async function ensureDefaultLineups({
     position: row.player.position,
   }));
 
+  // Its lock times decide who was available, so a failed read stops the run.
+  const roundSummary = (await loadLineupRoundSummaries(leagueId, now)).find(
+    (summary) => summary.round === round
+  );
   // Byes, injuries and form. Each is best effort: without it the default still fills by position.
-  const roundSummary = await loadLineupRoundSummaries(leagueId, now)
-    .then((summaries) => summaries.find((summary) => summary.round === round))
-    .catch(() => undefined);
   const fixtureResult = await loadRoundPlayerFixtures({
     aflRound: roundSummary?.aflRound ?? null,
     season: roundSummary?.seasonYear ?? undefined,
@@ -207,37 +239,70 @@ export async function ensureDefaultLineups({
     logger.warn('Default lineups: player stats unavailable', { leagueId, error });
   }
 
-  let created = 0;
-  for (const memberId of missing) {
-    const memberRoster = roster.filter((player) => player.memberId === memberId);
-    if (memberRoster.length === 0) continue;
-    const previous = await client.leagueLineup.findFirst({
-      where: { leagueId, seasonId, memberId, round: { lt: round } },
-      orderBy: { round: 'desc' },
-      include: { players: true },
-    });
-    const { assignments } = buildDefaultLineup({
-      spots,
-      players: toAutoFillPlayers({
-        roster: memberRoster,
-        fixturesByPlayerId,
-        injuryFor,
-        scores,
-        now,
-        ignoreGameStarts: true,
-      }),
-      previous: (previous?.players ?? [])
-        .filter((player) => player.slot !== 'BENCH')
-        .map((player) => ({
-          playerId: player.playerId,
-          slot: player.slot as AutoFillSpot['slot'],
-          slotIndex: player.slotIndex,
-        })),
-    });
-    if (assignments.length === 0) continue;
+  const locksByGame = rules.lockPolicy === 'INDIVIDUAL_GAME_START';
+  const createFor = (memberId: string) =>
+    client.$transaction(async (tx): Promise<boolean> => {
+      await lockLeagueRowOrBusy(tx, leagueId, INTERACTIVE_LEAGUE_LOCK.waitMs);
+      // A save or another run may have stored one while this one read its feeds; theirs wins.
+      const saved = await tx.leagueLineup.findUnique({
+        where: { leagueId_seasonId_memberId_round: { leagueId, seasonId, memberId, round } },
+        select: { id: true },
+      });
+      if (saved) return false;
 
-    try {
-      await client.leagueLineup.create({
+      const currentRows = await tx.leagueRosterPlayer.findMany({
+        where: { leagueId, memberId },
+        select: { playerId: true, acquiredBy: true, acquiredAt: true },
+      });
+      const elsewhere = await findPlayersInOtherLineups(tx, {
+        leagueId,
+        seasonId,
+        round,
+        memberId,
+        playerIds: currentRows.map((row) => row.playerId),
+      });
+      const takenIds = new Set(elsewhere.map((player) => player.playerId));
+      const eligibleIds = new Set(
+        currentRows
+          .filter((row) => {
+            if (takenIds.has(row.playerId)) return false;
+            if (row.acquiredBy === 'DRAFT') return true;
+            const pickBy = lastPickAt(
+              roundSummary,
+              locksByGame,
+              fixturesByPlayerId.get(row.playerId)
+            );
+            return !pickBy || row.acquiredAt <= pickBy;
+          })
+          .map((row) => row.playerId)
+      );
+
+      const previous = await tx.leagueLineup.findFirst({
+        where: { leagueId, seasonId, memberId, round: { lt: round } },
+        orderBy: { round: 'desc' },
+        include: { players: true },
+      });
+      const { assignments } = buildDefaultLineup({
+        spots,
+        players: toAutoFillPlayers({
+          roster: roster.filter((player) => eligibleIds.has(player.playerId)),
+          fixturesByPlayerId,
+          injuryFor,
+          scores,
+          now,
+          ignoreGameStarts: true,
+        }),
+        previous: (previous?.players ?? [])
+          .filter((player) => player.slot !== 'BENCH')
+          .map((player) => ({
+            playerId: player.playerId,
+            slot: player.slot as AutoFillSpot['slot'],
+            slotIndex: player.slotIndex,
+          })),
+      });
+      if (assignments.length === 0) return false;
+
+      await tx.leagueLineup.create({
         data: {
           leagueId,
           seasonId,
@@ -252,12 +317,21 @@ export async function ensureDefaultLineups({
           },
         },
       });
-      created += 1;
-    } catch (error) {
-      // A concurrent save or default created the lineup first; theirs wins.
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') continue;
-      throw error;
+      return true;
+    }, INTERACTIVE_LEAGUE_LOCK.transaction);
+
+  const memberIdsWithSquad = new Set(roster.map((player) => player.memberId));
+  let created = 0;
+  try {
+    for (const memberId of missing) {
+      if (memberIdsWithSquad.has(memberId) && (await createFor(memberId))) created += 1;
     }
+  } catch (error) {
+    if (!(error instanceof LeagueBusyError)) throw error;
+    logger.info('Default lineups: league busy, the rest wait for the next run', {
+      leagueId,
+      round,
+    });
   }
   return created;
 }

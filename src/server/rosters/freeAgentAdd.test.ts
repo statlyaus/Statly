@@ -103,7 +103,11 @@ async function refusal(promise: Promise<unknown>): Promise<FreeAgentAddError> {
 describe('addFreeAgentToRoster', () => {
   beforeEach(() => {
     moveLock.findPlayersLockedForMove.mockReset();
-    moveLock.findPlayersLockedForMove.mockResolvedValue({ ok: true, lockedPlayers: [] });
+    moveLock.findPlayersLockedForMove.mockResolvedValue({
+      ok: true,
+      lockedPlayers: [],
+      earlierRounds: [],
+    });
   });
 
   it('refuses with 409 a player whose game has started this round, before any write', async () => {

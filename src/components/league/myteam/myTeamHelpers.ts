@@ -34,6 +34,8 @@ export interface SquadPlayer extends MyTeamSquadPlayer {
   clubRecord?: ClubRecord | null;
   /** The injury list's entry, shown even when the player can still be picked (a Test listing). */
   injury: { label: string; blocksSelection: boolean } | null;
+  /** Set for `departedPlayers`: he played for this team in the round, then left the squad. */
+  departed?: boolean;
 }
 
 export interface TeamSummary {
@@ -69,6 +71,8 @@ export interface MyTeamData {
   players: Array<{ playerId: string; slot: string; slotIndex: number; lockedAt: string | null }>;
   autosubs?: LineupAutosubEntry[];
   rosterPlayers: SquadPlayer[];
+  /** No longer in the squad, but they keep the spot they played in; never on the bench. */
+  departedPlayers?: SquadPlayer[];
   rounds: RoundSummary[];
   playerStats: LeaguePlayerStatDatasetDto | null;
   lineupSlots: LineupSlotSettings;

@@ -12,7 +12,9 @@ vi.mock('@/lib/prisma', () => ({
 }));
 
 const moveLock = vi.hoisted(() => ({
-  findPlayersLockedForMove: vi.fn().mockResolvedValue({ ok: true, lockedPlayers: [] }),
+  findPlayersLockedForMove: vi
+    .fn()
+    .mockResolvedValue({ ok: true, lockedPlayers: [], earlierRounds: [] }),
   removePlayersFromOpenLineups: vi.fn().mockResolvedValue(0),
   describeLockedPlayers: (players: Array<{ name: string }>) =>
     `${players[0]?.name}'s game has started; he can be moved after the round ends.`,
@@ -192,7 +194,11 @@ function createSubmitDbMock() {
 describe('WaiverProcessingService', () => {
   beforeEach(() => {
     moveLock.findPlayersLockedForMove.mockReset();
-    moveLock.findPlayersLockedForMove.mockResolvedValue({ ok: true, lockedPlayers: [] });
+    moveLock.findPlayersLockedForMove.mockResolvedValue({
+      ok: true,
+      lockedPlayers: [],
+      earlierRounds: [],
+    });
   });
 
   it('writes successful waiver ownership to canonical Prisma roster tables', async () => {
@@ -576,11 +582,14 @@ describe('WaiverProcessingService', () => {
     expect(moveLock.findPlayersLockedForMove).toHaveBeenCalledWith({
       leagueId: 'league-1',
       playerIds: ['free-player', 'old-player'],
+      now: expect.any(Date),
     });
     expect(moveLock.removePlayersFromOpenLineups).toHaveBeenCalledWith(tx, {
       leagueId: 'league-1',
       memberId: 'member-1',
       playerIds: ['old-player'],
+      earlierRounds: [],
+      now: expect.any(Date),
     });
   });
 
@@ -603,6 +612,7 @@ describe('WaiverProcessingService', () => {
     expect(moveLock.findPlayersLockedForMove).toHaveBeenCalledWith({
       leagueId: 'league-1',
       playerIds: ['free-player', 'old-player', 'other-player', 'third-player'],
+      now: expect.any(Date),
     });
   });
 
@@ -610,7 +620,7 @@ describe('WaiverProcessingService', () => {
     moveLock.findPlayersLockedForMove.mockImplementation(async ({ playerIds }) =>
       playerIds.includes('old-player')
         ? { ok: true, lockedPlayers: [{ playerId: 'old-player', name: 'Old Player' }] }
-        : { ok: true, lockedPlayers: [] }
+        : { ok: true, lockedPlayers: [], earlierRounds: [] }
     );
     const { db, tx } = createDbMock();
     const claimStore = createClaimStoreMock();
@@ -662,7 +672,7 @@ describe('WaiverProcessingService', () => {
     moveLock.findPlayersLockedForMove.mockImplementation(async ({ playerIds }) =>
       playerIds.includes('free-player')
         ? { ok: true, lockedPlayers: [{ playerId: 'free-player', name: 'Free Player' }] }
-        : { ok: true, lockedPlayers: [] }
+        : { ok: true, lockedPlayers: [], earlierRounds: [] }
     );
     const { db } = createDbMock();
     const claimStore = createClaimStoreMock();
