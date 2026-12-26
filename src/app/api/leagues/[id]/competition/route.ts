@@ -100,7 +100,6 @@ type CompetitionAccess = Exclude<
 >;
 
 async function loadCompetition(
-  request: NextRequest,
   id: string,
   authorization: CompetitionAccess
 ): Promise<NextResponse> {
@@ -362,7 +361,7 @@ export async function GET(request: NextRequest, context: RouteContext): Promise<
     const { id } = await context.params;
     const authorization = await authorizeCompetitionRequest(request, id);
     if (authorization.error) return authorization.error;
-    return loadCompetition(request, id, authorization);
+    return loadCompetition(id, authorization);
   });
 }
 
