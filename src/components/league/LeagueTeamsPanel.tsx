@@ -107,6 +107,8 @@ export function LeagueTeamsPanel({
         throw new Error(message);
       }
       setUnclaimedSlots((prev) => prev.filter((item) => item.id !== slot.id));
+      // The overview's invite message counts the teams still to be claimed.
+      router.refresh?.();
       setTeamActionMessage({
         type: 'success',
         text: `${slot.teamName} removed. Its spot is open to anyone with the invite link.`,
@@ -211,7 +213,7 @@ export function LeagueTeamsPanel({
               Open
             </p>
             <p className="mt-1 text-xl font-semibold text-foreground">
-              {Math.max(league.maxTeams - members.length, 0)}
+              {Math.max(league.maxTeams - members.length - unclaimedSlots.length, 0)}
             </p>
           </div>
         </div>

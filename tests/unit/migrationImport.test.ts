@@ -100,6 +100,20 @@ describe('migrationImport', () => {
     ]);
   });
 
+  it.each([
+    [
+      'spreadsheet rows without their header',
+      '1\tFitzroy Press\tSam\t64\n2\tCarlton Draught\tTommo\t60',
+    ],
+    ['a coach after a comma', '1 Fitzroy Press, Sam\n2 Carlton Draught, Tommo'],
+    ['punctuated ranks and a comma', '1. Fitzroy Press, Sam\n2. Carlton Draught, Tommo'],
+  ])('keeps the rank out of the team name: %s', (_, paste) => {
+    expect(parseMigrationPaste(paste)).toMatchObject([
+      { teamName: 'Fitzroy Press', placeholderCoach: 'Sam', prevFinishRank: 1 },
+      { teamName: 'Carlton Draught', placeholderCoach: 'Tommo', prevFinishRank: 2 },
+    ]);
+  });
+
   it('counts emoji as the database does, and never cuts one in half', () => {
     expect(sanitizeMigrationSlots([{ teamName: '🐐🐐' }])).toMatchObject({ ok: false });
     expect(sanitizeMigrationSlots([{ teamName: '🐐🐐🐐' }])).toMatchObject({ ok: true });

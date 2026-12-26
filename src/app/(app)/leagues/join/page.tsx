@@ -40,7 +40,6 @@ interface InvitePreviewData {
   categories: FantasyCategoryKey[];
   categoryDirections: Record<FantasyCategoryKey, CategoryDirection>;
   presetName: string | null;
-  presetTagline: string | null;
   draftDate: string | null;
   timeZone: string;
   slots: MigrationSlotSummary[];
@@ -333,6 +332,8 @@ export default function JoinLeaguePage(): ReactElement {
   const handleSelectSlot = (slot: MigrationSlotSummary) => {
     if (selectedSlotId === slot.id) {
       setSelectedSlotId('');
+      // Joining under an imported team's name claims it, so the name goes with the choice.
+      if (teamName === trimInviteTeamName(slot.teamName)) setTeamName('');
       return;
     }
     setSelectedSlotId(slot.id);

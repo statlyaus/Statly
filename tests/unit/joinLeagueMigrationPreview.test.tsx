@@ -41,10 +41,7 @@ const SAMPLE_PREVIEW = {
     categoryDirections: Object.fromEntries(
       REAL_DATA_NINE_CATEGORY_PRESET.map((k) => [k, 'HIGH_WINS'])
     ),
-    presetId: 'statly_standard',
     presetName: 'Statly Standard',
-    presetTagline:
-      'Modern impact footy — every line matters and clean ball use beats cheap touches.',
     draftDate: '2027-03-01T09:00:00.000Z',
     timeZone: 'Australia/Melbourne',
     slots: [
@@ -99,6 +96,14 @@ describe('JoinLeaguePage invite preview and imported team claim', () => {
     expect(screen.getByText(/Reigning premier/i)).toBeInTheDocument();
     expect(screen.getByText(/Wooden spoon/i)).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole('button', { name: /Claim Bontempelli FC/i }));
+
+    // Changing their mind takes the name back too, or joining would still claim that team.
+    fireEvent.click(screen.getByRole('button', { name: /Bontempelli FC/ }));
+    expect(screen.getByRole('link', { name: /Log in/i })).not.toHaveAttribute(
+      'href',
+      expect.stringContaining('Bontempelli')
+    );
     fireEvent.click(screen.getByRole('button', { name: /Claim Bontempelli FC/i }));
 
     const loginHref = screen.getByRole('link', { name: /Log in/i }).getAttribute('href') ?? '';

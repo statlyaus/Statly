@@ -123,8 +123,10 @@ export function useNewLeagueForm() {
   };
 
   const handleSuggestedTeamCount = (suggestedCount: number) => {
-    const nextOption = NEW_LEAGUE_TEAM_COUNTS.find((option) => option >= suggestedCount);
-    if (nextOption && nextOption > teamCount) {
+    const nextOption =
+      NEW_LEAGUE_TEAM_COUNTS.find((option) => option >= suggestedCount) ??
+      Math.max(...NEW_LEAGUE_TEAM_COUNTS);
+    if (nextOption > teamCount) {
       setTeamCount(nextOption);
     }
   };

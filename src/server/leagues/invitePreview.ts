@@ -2,7 +2,7 @@ import 'server-only';
 
 import type { PrismaClient } from '@prisma/client';
 
-import { matchCategoryPreset, type CategoryPresetId } from '@/lib/leagues/categoryPresets';
+import { matchCategoryPreset } from '@/lib/leagues/categoryPresets';
 import { normalizeCategoryDirections } from '@/lib/leagues/categoryDirections';
 import { prisma as defaultPrisma } from '@/lib/prisma';
 import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
@@ -38,9 +38,7 @@ export interface PublicLeagueInvitePreview {
   leagueFormat: LeagueFormat;
   categories: FantasyCategoryKey[];
   categoryDirections: Record<FantasyCategoryKey, CategoryDirection>;
-  presetId: CategoryPresetId | null;
   presetName: string | null;
-  presetTagline: string | null;
   draftDate: string | null;
   timeZone: string;
   slots: MigrationSlotSummary[];
@@ -168,9 +166,7 @@ export async function getLeagueInvitePreview(
     leagueFormat,
     categories,
     categoryDirections,
-    presetId: matchedPreset?.id ?? null,
     presetName: matchedPreset?.name ?? null,
-    presetTagline: matchedPreset?.tagline ?? null,
     draftDate: league.settings?.startAt?.toISOString() ?? null,
     timeZone: league.settings?.timeZone ?? 'Australia/Melbourne',
     slots,

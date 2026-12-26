@@ -154,8 +154,8 @@ export function LeagueMigrationImportSection({
           Paste teams or last season&apos;s ladder
         </label>
         <p className="mt-1 text-xs leading-5 text-muted-foreground">
-          One team per line, with the coach after a dash if you like. Your mates pick their team
-          from your invite link, so you don&apos;t need their email addresses.
+          One team per line, yours included, with the coach after a dash if you like. Your mates
+          pick their team from your invite link, so you don&apos;t need their email addresses.
         </p>
         <textarea
           id={pasteId}

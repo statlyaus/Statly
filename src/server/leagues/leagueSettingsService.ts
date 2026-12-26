@@ -599,7 +599,9 @@ export async function updateLeagueSettings(input: {
         draftStarted: lockedDraftStarted,
       };
     }
-    if (maxTeams !== undefined) {
+    // Past this point nobody can claim or remove an imported team, so it holds no spot.
+    const stillForming = !lockedDraftStarted && !lockedSettings?.competitionPublishedAt;
+    if (maxTeams !== undefined && stillForming) {
       const [lockedMemberCount, lockedUnclaimedCount] = await Promise.all([
         tx.leagueMember.count({ where: { leagueId: id, isActive: true } }),
         tx.leagueMigrationSlot.count({ where: { leagueId: id, status: 'UNCLAIMED' } }),

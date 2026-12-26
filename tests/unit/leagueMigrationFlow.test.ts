@@ -217,6 +217,13 @@ describe('league migration server flow', () => {
         ),
       },
       leagueMigrationSlot: {
+        update: vi.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) =>
+            Object.assign(
+              slots.find((slot) => slot.id === where.id)!,
+              data
+            )
+        ),
         updateMany: vi.fn(
           async ({
             where,
@@ -351,7 +358,6 @@ describe('league migration server flow', () => {
       maxTeams: 10,
       memberCount: 1,
       joinStatus: 'open',
-      presetId: 'statly_standard',
       presetName: 'Statly Standard',
       slots: [
         {

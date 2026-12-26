@@ -18,7 +18,6 @@ export type LeagueFormat = 'STANDARD' | 'BLOODSUCKER' | 'NO_LOSERS';
 export type ActiveLineupSlot = 'FWD' | 'DEF' | 'MID' | 'RUC' | 'UTIL';
 export type CategoryDirection = 'HIGH_WINS' | 'LOW_WINS';
 export type MigrationLegacyBadge = 'REIGNING_PREMIER' | 'WOODEN_SPOON';
-export type MigrationSlotStatus = 'UNCLAIMED' | 'CLAIMED' | 'REMOVED';
 
 export interface MigrationSlotInput {
   teamName: string;

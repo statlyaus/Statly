@@ -157,7 +157,7 @@ current value is accepted, so the commissioner can still save the rest of the fo
   name, whether it is set on joining, by the owner or by the manager.
 - A commissioner moving a league can paste its teams, or last season's ladder, when creating it. Each
   imported team (`LeagueMigrationSlot`) keeps a spot in the league until its manager joins with the
-  invite link and picks it, or the owner or a co-commissioner removes it. Once every other spot is
+  invite link and picks it, or the owner removes it. Once every other spot is
   taken, a new manager has to pick an imported team, and the league cannot be made smaller than its
   members plus its unclaimed teams. Two people picking the same team are settled under the League row
   lock: the first to join gets it and the other is told it has gone.

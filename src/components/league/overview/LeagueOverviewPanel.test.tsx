@@ -83,6 +83,11 @@ describe('LeagueOverviewPanel first-run checklist', () => {
     Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
   });
 
+  it('does not call a spot held for an imported team open', () => {
+    renderPanel({ league: { ...league, unclaimedMigrationSlotCount: 11 } });
+    expect(screen.getByText('1 of 12 · 11 to be claimed')).toBeInTheDocument();
+  });
+
   it('copies a group chat message for this league, and shows it when copying fails', async () => {
     renderPanel();
     const copy = () =>

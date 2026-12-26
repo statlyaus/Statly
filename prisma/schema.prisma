@@ -815,7 +815,7 @@ enum AflMatchStatus {
 /// AFL match fixture ingested from Footywire (`etl/processFixtureData.ts`).
 /// Source of truth for round lock timing, live scoring windows, and `/matches`.
 model AflMatch {
-  matchUid              String                @id
+  matchUid              String            @id
   season                Int
   roundNumber           Int
   homeTeam              String
@@ -824,8 +824,8 @@ model AflMatch {
   startTimeUtc          DateTime
   status                AflMatchStatus
   confirmedByeTeamsJson Json
-  dataSource            String                @default("footywire_fitzroy")
-  lastUpdatedAt         DateTime              @default(now()) @updatedAt
+  dataSource            String            @default("footywire_fitzroy")
+  lastUpdatedAt         DateTime          @default(now()) @updatedAt
   playerStats           PlayerMatchStat[]
   tips                  Tip[]
   tippingGauntletPicks  TippingGauntletPick[]

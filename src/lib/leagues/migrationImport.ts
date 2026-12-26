@@ -42,8 +42,8 @@ function punctuateBareRanks(lines: readonly string[]): readonly string[] {
   const filled = lines.filter((line) => line.trim());
   const isLadder =
     filled.length >= 2 &&
-    filled.every((line, index) => new RegExp(`^\\s*#?${index + 1}\\s+\\S`).test(line));
-  return isLadder ? filled.map((line) => line.replace(/^(\s*#?\d+)\s+/, '$1. ')) : lines;
+    filled.every((line, index) => new RegExp(`^\\s*#?${index + 1} +\\S`).test(line));
+  return isLadder ? filled.map((line) => line.replace(/^(\s*#?\d+) +/, '$1. ')) : lines;
 }
 
 const HEADER_TOKENS = new Set([
@@ -68,6 +68,14 @@ function looksLikeHeaderRow(cells: readonly string[]): boolean {
   return headerMatches >= 2 || (normalized.length === 1 && HEADER_TOKENS.has(normalized[0]));
 }
 
+function splitLeadingRank(text: string): { rank: number | null; rest: string } {
+  const match = /^#?\s*(\d{1,2})\s*[.):-]\s+(.+)$/.exec(text);
+  if (!match) return { rank: null, rest: text };
+  const rank = Number.parseInt(match[1]!, 10);
+  const inRange = rank >= 1 && rank <= LEAGUE_CONSTRAINTS.maxTeams.max;
+  return { rank: inRange ? rank : null, rest: match[2]!.trim() };
+}
+
 function parseSingleLine(line: string): {
   rank: number | null;
   teamName: string;
@@ -90,6 +98,11 @@ function parseSingleLine(line: string): {
         rank = parsedRank;
       }
       idx = 1;
+    } else {
+      // "1. Bayside Ballers, Lachie": the rank shares the first cell with the name.
+      const ranked = splitLeadingRank(rawCells[0] ?? '');
+      rank = ranked.rank;
+      rawCells[0] = ranked.rest;
     }
     const teamName = rawCells[idx] ?? '';
     if (!teamName) return null;
@@ -100,16 +113,7 @@ function parseSingleLine(line: string): {
   }
 
   // Free-form ladder line: optional leading rank ("1.", "1)", "#1 "), team name, optional coach
-  let working = trimmed;
-  let rank: number | null = null;
-  const rankMatch = /^(?:#?\s*(\d{1,2})\s*[.):-]\s+)(.+)$/.exec(working);
-  if (rankMatch) {
-    const parsedRank = Number.parseInt(rankMatch[1]!, 10);
-    if (parsedRank >= 1 && parsedRank <= LEAGUE_CONSTRAINTS.maxTeams.max) {
-      rank = parsedRank;
-    }
-    working = rankMatch[2]!.trim();
-  }
+  const { rank, rest: working } = splitLeadingRank(trimmed);
 
   if (looksLikeHeaderRow([working])) return null;
 
