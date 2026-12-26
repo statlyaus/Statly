@@ -40,6 +40,8 @@ export default function PlayersPage() {
     <>
       <Stack.Screen
         options={{
+          // iOS 26 left the large title blank above this list and its search box.
+          headerLargeTitle: false,
           headerSearchBarOptions: {
             placeholder: 'Player or club',
             autoCapitalize: 'none',
