@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import type { PlayerGridProps } from '@/components/draft/PlayerGrid';
 import {
@@ -42,8 +42,27 @@ export function useResearchPhoneList({
   const [reversed, setReversed] = useState(false);
   // A season already in the loaded rows is shown from them, with no request.
   const [cachedSeason, setCachedSeason] = useState<number | null>(null);
-  const [rowCount, setRowCount] = useState(PAGE_SIZE);
   const season = cachedSeason ?? statSeason ?? null;
+  // Any filter change starts again at the first page. This resets while rendering because an effect
+  // could run after an early "Show more" and undo it.
+  const filterKey = JSON.stringify([
+    searchQuery,
+    positionFilter,
+    club,
+    movement,
+    bye,
+    minGames,
+    shortlist,
+    sortBy,
+    reversed,
+    season,
+  ]);
+  const [rowCount, setRowCount] = useState(PAGE_SIZE);
+  const [rowsFilterKey, setRowsFilterKey] = useState(filterKey);
+  if (rowsFilterKey !== filterKey) {
+    setRowsFilterKey(filterKey);
+    setRowCount(PAGE_SIZE);
+  }
 
   const pool = useMemo(
     () =>
@@ -86,22 +105,6 @@ export function useResearchPhoneList({
     statBasis,
     watchedIds,
   ]);
-
-  useEffect(
-    () => setRowCount(PAGE_SIZE),
-    [
-      searchQuery,
-      positionFilter,
-      club,
-      movement,
-      bye,
-      minGames,
-      shortlist,
-      sortBy,
-      reversed,
-      season,
-    ]
-  );
 
   const clubs = useMemo(
     () =>
