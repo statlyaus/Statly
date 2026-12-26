@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { REQUEST_FAILED_MESSAGE } from '@/lib/api';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type {
   SocialConversationHideResult,
@@ -14,6 +13,8 @@ import type {
   SocialGif,
   SocialMessage,
 } from '@/types/social';
+
+import { readApiData, sortMessages } from './socialApiData';
 
 export type DirectConversationSummary = Extract<SocialConversationSummary, { kind: 'dm' }>;
 
@@ -31,28 +32,6 @@ interface LoadedMessages {
 }
 
 const NO_MESSAGES: LoadedMessages = { items: [], cursor: null };
-
-async function readApiData<T>(response: Response): Promise<T> {
-  const body = (await response.json().catch(() => null)) as {
-    success?: boolean;
-    data?: T;
-    error?: string | { message?: string };
-  } | null;
-
-  if (!response.ok || body?.success !== true || body.data === undefined) {
-    const errorMessage =
-      typeof body?.error === 'string' ? body.error : body?.error?.message || REQUEST_FAILED_MESSAGE;
-    throw new Error(errorMessage);
-  }
-
-  return body.data;
-}
-
-function sortMessages(messages: SocialMessage[]): SocialMessage[] {
-  return [...messages].sort(
-    (left, right) => new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime()
-  );
-}
 
 function mergeMessages(existing: SocialMessage[], incoming: SocialMessage[]): SocialMessage[] {
   const byId = new Map<string, SocialMessage>();

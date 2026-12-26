@@ -115,8 +115,8 @@ export function usePlayerGridWindow(players: DraftPlayer[], visibleCategoryCount
       window.cancelAnimationFrame(scrollFrameRef.current);
       scrollFrameRef.current = null;
     }
+    // rowRefs stay: a memoized row that stays on screen does not register itself again.
     pendingScrollTopRef.current = 0;
-    rowRefs.current = [];
     setScrollTop(0);
     scrollContainerRef.current?.scrollTo?.({ top: 0, behavior: 'auto' });
   }, []);

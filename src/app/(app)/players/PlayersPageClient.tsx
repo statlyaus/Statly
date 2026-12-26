@@ -108,9 +108,11 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
       sort?: PlayersSortKey;
       dir?: PlayersSortDir;
     }) => {
-      router.replace?.(buildPlayersUrl(next), { scroll: false });
+      // The server page reads only the season, so a filter changes the address without asking it for
+      // the whole player list again.
+      window.history.replaceState(null, '', buildPlayersUrl(next));
     },
-    [buildPlayersUrl, router]
+    [buildPlayersUrl]
   );
 
   const teams = useMemo(
