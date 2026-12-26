@@ -199,9 +199,12 @@ describe('test bots', () => {
   describe('answering a trade', () => {
     async function offerTradeToBot() {
       await addTestBots(leagueId, 1);
-      const [owner, bot] = await prisma.leagueMember.findMany({
-        where: { leagueId },
-        orderBy: { draftSlot: 'asc' },
+      // By user, not by draft slot: a join can shuffle the draft order.
+      const owner = await prisma.leagueMember.findFirstOrThrow({
+        where: { leagueId, userId: ownerId },
+      });
+      const bot = await prisma.leagueMember.findFirstOrThrow({
+        where: { leagueId, userId: { startsWith: 'test-bot-' } },
       });
       await prisma.draft.updateMany({ where: { leagueId }, data: { status: 'COMPLETED' } });
       await prisma.player.createMany({
