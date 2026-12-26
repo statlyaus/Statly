@@ -336,6 +336,10 @@ or a drop since the last run or still inside its waiver period; see `docs/domain
 is listed and claimable there, because free-agent Add refuses him. Free-agent Add also refuses (409)
 a player whose AFL game has started in the round in progress, until the round ends, and refuses (503)
 when match timing cannot be read (see [league competition rules](../product/league-competition-rules.md)).
+The list runs best Statly Z first. A player with no stats in the league's categories has no score: he
+comes after everyone who has one, and the table says "No stats" (`src/lib/waivers/freeAgentOrder.ts`).
+A player page's claim link fills the claim form once; after that the coach's own choice, Cancel or a
+finished claim stands.
 The list's search runs on the server over every available player. A failed search says so and offers a
 retry, never "no free agents match", and an older answer never replaces a newer one. The league overview
 does the same for its trade offers, waiver bids and matchup: a part that did not load says so on its
