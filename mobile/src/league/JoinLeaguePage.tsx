@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -10,13 +10,14 @@ import { useAuth } from '~/auth/AuthProvider';
 import { space } from '~/theme';
 import { Button, confirmHaptic } from '~/ui/Button';
 import { Field } from '~/ui/Field';
+import { Row, Section } from '~/ui/List';
 import { Notice } from '~/ui/Notice';
 import { Screen } from '~/ui/Screen';
 import { errorMessage } from '~/ui/States';
 import { Text } from '~/ui/Text';
 
 import { normalizeInviteCode } from './inviteCode';
-import { joinLeague } from './leagueApi';
+import { fetchInvite, joinLeague } from './leagueApi';
 import { useOpenLeague } from './useOpenLeague';
 
 /** Opened from an invite link or typed by hand. */
@@ -27,12 +28,28 @@ export default function JoinLeaguePage() {
   const open = useOpenLeague();
   const [code, setCode] = useState(() => normalizeInviteCode(params.code ?? ''));
   const [teamName, setTeamName] = useState('');
+  const [slotId, setSlotId] = useState<string | null>(null);
   const codeReady = code.length === LEAGUE_CONSTRAINTS.code.length;
   const trimmed = teamName.trim();
   const nameReady = trimmed.length === 0 || trimmed.length >= LEAGUE_CONSTRAINTS.teamName.minLength;
 
+  // Joining works without this, so a failed read only leaves the teams out.
+  const invite = useQuery({
+    queryKey: ['invite', code],
+    queryFn: ({ signal }) => fetchInvite(code, signal),
+    enabled: codeReady,
+  });
+  const openTeams = invite.data?.slots.filter((slot) => slot.status === 'UNCLAIMED') ?? [];
+  const picked = openTeams.find((slot) => slot.id === slotId);
+  const pick = (slot: (typeof openTeams)[number]) => {
+    setSlotId(slot === picked ? null : slot.id);
+    setTeamName(slot === picked ? '' : slot.teamName);
+  };
+
   const join = useMutation({
-    mutationFn: () => joinLeague(code, trimmed || undefined),
+    mutationFn: () => joinLeague(code, trimmed || undefined, picked?.id),
+    // Someone else may have just taken the team, so show what is left.
+    onError: () => void invite.refetch(),
     onSuccess: async ({ league }) => {
       confirmHaptic();
       await open(league.id);
@@ -80,6 +97,29 @@ export default function JoinLeaguePage() {
           autoCorrect={false}
           autoComplete="off"
         />
+        {invite.data ? (
+          <Text tone="secondary">
+            {`${invite.data.leagueName} has ${invite.data.memberCount} of ${invite.data.maxTeams} teams.`}
+          </Text>
+        ) : null}
+      </View>
+      {openTeams.length ? (
+        <Section
+          title="Which team is yours?"
+          footer="Your commissioner brought these over from another site. Leave them alone if none is yours."
+        >
+          {openTeams.map((slot) => (
+            <Row
+              key={slot.id}
+              title={slot.teamName}
+              subtitle={slot.placeholderCoach ? `Coach: ${slot.placeholderCoach}` : undefined}
+              selected={slot === picked}
+              onPress={() => pick(slot)}
+            />
+          ))}
+        </Section>
+      ) : null}
+      <View style={styles.form}>
         <Field
           label="Team name"
           hint="Leave it empty and pick one later."
