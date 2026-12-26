@@ -85,6 +85,7 @@ export function DraftProvider({
       draftReadiness: snap.draftReadiness,
       selectedCategories: snap.selectedCategories,
       categoryDirections: {},
+      positionLimits: null,
       statSeason: snap.statSeason,
       statSeasons: snap.statSeasons,
       watchlistItems: [],

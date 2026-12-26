@@ -1,3 +1,4 @@
+import { formatInjurySummary } from '@/lib/players/positionalVorp';
 import type { DraftPlayer } from '@/types/draft';
 
 export interface WatchlistItem {
@@ -21,7 +22,10 @@ export type WatchlistRow = {
       Pick<
         DraftPlayer,
         | 'adp'
+        | 'byeRounds'
         | 'injuryStatus'
+        | 'injuryDetail'
+        | 'injuryReturn'
         | 'isAvailable'
         | 'statlyZScore'
         | 'statlyZBreakdown'
@@ -63,6 +67,9 @@ export function getAvailabilityClassName(row: WatchlistRow): string {
 }
 
 export function getInjuryLabel(player: WatchlistRow['player']): string | null {
+  if (player.injuryDetail || player.injuryReturn) {
+    return formatInjurySummary(player);
+  }
   if (player.injuryStatus === 'injured' || player.injuryStatus === 'out') return 'Injured';
   if (player.injuryStatus === 'questionable') return 'Questionable';
 

@@ -1,4 +1,5 @@
 import { fetchApi } from '@/lib/api';
+import { normalizeDraftPositionLimits, type DraftPositionLimits } from '@/lib/draftSettings';
 import { getDraftPickCoordinate } from '@/lib/draftOrder';
 import {
   DraftClockPayloadSchema,
@@ -698,6 +699,8 @@ export type AvailablePlayersHydration = {
   players: DraftPlayer[];
   selectedCategories: FantasyCategoryKey[];
   categoryDirections: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
+  /** The league's starter counts per line, for positional VORP. */
+  positionLimits: DraftPositionLimits | null;
   statSeason: number | null;
   statSeasons: number[];
   draftReadiness: DraftOperationalReadiness | null;
@@ -730,6 +733,7 @@ export async function loadAvailablePlayersHydration({
     players: [],
     selectedCategories: [],
     categoryDirections: {},
+    positionLimits: null,
     statSeason: statSeason ?? null,
     statSeasons: [],
     draftReadiness: null,
@@ -754,6 +758,9 @@ export async function loadAvailablePlayersHydration({
         res?.data?.selectedCategories ?? res?.selectedCategories
       );
       hydration.categoryDirections = toCategoryDirections(res?.data?.categoryDirections);
+      hydration.positionLimits = res?.data?.positionLimits
+        ? normalizeDraftPositionLimits(res.data.positionLimits)
+        : null;
       hydration.statSeason =
         typeof res?.data?.statSeason === 'number' ? res.data.statSeason : hydration.statSeason;
       hydration.statSeasons = toArray<number>(res?.data?.statSeasons);

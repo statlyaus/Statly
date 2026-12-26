@@ -1,4 +1,5 @@
 import { DraftClockPayloadSchema } from '@/services/realtime/draftStateWire';
+import type { DraftPositionLimits } from '@/lib/draftSettings';
 import type { DraftOperationalReadiness } from '@/types/draftReadiness';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { CategoryDirection } from '@/types/leagues';
@@ -41,6 +42,7 @@ export type Action =
       players: DraftPlayer[];
       selectedCategories?: FantasyCategoryKey[];
       categoryDirections?: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
+      positionLimits?: DraftPositionLimits | null;
       statSeason?: number | null;
       statSeasons?: number[];
       draftReadiness?: DraftOperationalReadiness | null;
@@ -530,6 +532,7 @@ export function reducer(state: DraftState, action: Action): DraftState {
         draftReadiness: action.draftReadiness ?? state.draftReadiness,
         selectedCategories: action.selectedCategories ?? state.selectedCategories,
         categoryDirections: action.categoryDirections ?? state.categoryDirections,
+        positionLimits: action.positionLimits ?? state.positionLimits,
         statSeason: action.statSeason ?? state.statSeason,
         statSeasons: action.statSeasons ?? state.statSeasons,
         error: null,

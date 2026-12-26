@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { InjuryReturnStatus } from '@prisma/client';
 
+import { normalizeDraftPositionLimits, type DraftPositionLimits } from '@/lib/draftSettings';
 import { prisma } from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
@@ -20,6 +21,11 @@ import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
 import type { CategoryDirection } from '@/server/leagues/scoringTypes';
+import {
+  loadDraftPoolIntelligence,
+  normalizeInjuryText,
+  resolveClubByeRounds,
+} from '@/server/players/draftPoolIntelligence';
 import type { DraftPlayer } from '@/types/draft';
 import { REAL_DATA_NINE_CATEGORY_PRESET, type FantasyCategoryKey } from '@/types/fantasyCategories';
 
@@ -42,6 +48,8 @@ export interface LeaguePlayerResearchDraftContext {
 export interface LeaguePlayerResearchSnapshot {
   leagueId: string;
   seasonYear: number | null;
+  teamCount: number;
+  positionLimits: DraftPositionLimits;
   selectedCategories: FantasyCategoryKey[];
   categoryDirections: Record<FantasyCategoryKey, CategoryDirection>;
   statSeason: number;
@@ -50,6 +58,12 @@ export interface LeaguePlayerResearchSnapshot {
   queuePlayerIds: string[];
   watchedPlayerIds: string[];
   players: DraftPlayer[];
+}
+
+export interface MatchedPlayerInjury {
+  status: NonNullable<DraftPlayer['injuryStatus']>;
+  detail?: string;
+  returnLabel?: string;
 }
 
 export function mapInjuryReturnStatus(
@@ -73,6 +87,7 @@ export function mapInjuryReturnStatus(
 
 export interface LatestMatchedInjuriesResult {
   byPlayerId: Map<string, NonNullable<DraftPlayer['injuryStatus']>>;
+  detailsByPlayerId: Map<string, MatchedPlayerInjury>;
   confirmedAt: Date | null;
 }
 
@@ -84,7 +99,7 @@ export async function loadLatestMatchedInjuriesWithMeta(): Promise<LatestMatched
   ).injuryListSnapshot?.findFirst;
 
   if (typeof snapshotFinder !== 'function') {
-    return { byPlayerId: new Map(), confirmedAt: null };
+    return { byPlayerId: new Map(), detailsByPlayerId: new Map(), confirmedAt: null };
   }
 
   try {
@@ -95,20 +110,38 @@ export async function loadLatestMatchedInjuriesWithMeta(): Promise<LatestMatched
         confirmedAt: true,
         entries: {
           where: { matchStatus: 'MATCHED', playerId: { not: null } },
-          select: { playerId: true, status: true },
+          select: {
+            playerId: true,
+            status: true,
+            injuryRaw: true,
+            returnRaw: true,
+          },
         },
       },
     })) as {
       confirmedAt?: Date | string | null;
-      entries?: Array<{ playerId: string | null; status: string }>;
+      entries?: Array<{
+        playerId: string | null;
+        status: string;
+        injuryRaw?: string | null;
+        returnRaw?: string | null;
+      }>;
     } | null;
 
     const byPlayerId = new Map<string, NonNullable<DraftPlayer['injuryStatus']>>();
+    const detailsByPlayerId = new Map<string, MatchedPlayerInjury>();
     for (const entry of snapshot?.entries ?? []) {
       if (!entry.playerId) continue;
       const mapped = mapInjuryReturnStatus(entry.status);
       if (mapped && !byPlayerId.has(entry.playerId)) {
         byPlayerId.set(entry.playerId, mapped);
+        const detail = normalizeInjuryText(entry.injuryRaw);
+        const returnLabel = normalizeInjuryText(entry.returnRaw);
+        detailsByPlayerId.set(entry.playerId, {
+          status: mapped,
+          ...(detail ? { detail } : {}),
+          ...(returnLabel ? { returnLabel } : {}),
+        });
       }
     }
     const rawConfirmedAt = snapshot?.confirmedAt;
@@ -118,17 +151,10 @@ export async function loadLatestMatchedInjuriesWithMeta(): Promise<LatestMatched
         : typeof rawConfirmedAt === 'string' && !Number.isNaN(Date.parse(rawConfirmedAt))
           ? new Date(rawConfirmedAt)
           : null;
-    return { byPlayerId, confirmedAt };
+    return { byPlayerId, detailsByPlayerId, confirmedAt };
   } catch {
-    return { byPlayerId: new Map(), confirmedAt: null };
+    return { byPlayerId: new Map(), detailsByPlayerId: new Map(), confirmedAt: null };
   }
-}
-
-export async function loadLatestMatchedInjuries(): Promise<
-  Map<string, NonNullable<DraftPlayer['injuryStatus']>>
-> {
-  const { byPlayerId } = await loadLatestMatchedInjuriesWithMeta();
-  return byPlayerId;
 }
 
 export async function loadLeaguePlayerResearchSnapshot(input: {
@@ -142,14 +168,20 @@ export async function loadLeaguePlayerResearchSnapshot(input: {
     throw new LeaguePlayerResearchAccessError();
   }
 
-  const [league, memberRecord, statSeasonOptions, injuryByPlayerId] = await Promise.all([
+  const [league, memberRecord, statSeasonOptions, injuriesMeta] = await Promise.all([
     prisma.league.findUnique({
       where: { id: input.leagueId },
       select: {
         id: true,
         categoriesJson: true,
         activeSeason: { select: { id: true, year: true, label: true } },
-        settings: { select: { categoryDirectionsJson: true } },
+        settings: {
+          select: {
+            maxTeams: true,
+            positionLimitsJson: true,
+            categoryDirectionsJson: true,
+          },
+        },
         drafts: {
           ...ACTIVE_SEASON_DRAFT,
           select: {
@@ -168,7 +200,7 @@ export async function loadLeaguePlayerResearchSnapshot(input: {
       select: { id: true, isActive: true, status: true },
     }),
     loadDraftStatSeasonOptions(input.requestedStatSeason),
-    loadLatestMatchedInjuries(),
+    loadLatestMatchedInjuriesWithMeta(),
   ]);
 
   if (!league) return null;
@@ -200,7 +232,7 @@ export async function loadLeaguePlayerResearchSnapshot(input: {
   const canQueue = Boolean(canWatchlist && isInDraftOrder);
   const rosteredPlayerIds = new Set(league.rosterPlayers.map((row) => row.playerId));
 
-  const [rawPlayers, queueRows, watchlistRows] = await Promise.all([
+  const [rawPlayers, queueRows, watchlistRows, poolIntelligence] = await Promise.all([
     prisma.player.findMany({
       where: {
         active: true,
@@ -242,18 +274,38 @@ export async function loadLeaguePlayerResearchSnapshot(input: {
           select: { playerId: true },
         })
       : Promise.resolve([]),
+    loadDraftPoolIntelligence({
+      statsSeason: statSeasonOptions.selectedSeason,
+      targetSeasonYear: league.activeSeason?.year ?? null,
+    }),
   ]);
 
   const availableSources: AvailableDraftPlayerSource[] = rawPlayers
     .filter((player) => !(activeDraft?.status === 'COMPLETED' && rosteredPlayerIds.has(player.id)))
-    .map((player) => ({
-      id: player.id,
-      name: player.name,
-      club: player.club,
-      position: player.position,
-      previousPosition: player.previousPosition ?? null,
-      ...(injuryByPlayerId.has(player.id) ? { injuryStatus: injuryByPlayerId.get(player.id) } : {}),
-    }));
+    .map((player) => {
+      const injury = injuriesMeta.detailsByPlayerId.get(player.id);
+      const adpMetric = poolIntelligence.adpByPlayerId.get(player.id);
+      const rosteredPct = poolIntelligence.rosteredPctByPlayerId.get(player.id);
+      const byeRounds = resolveClubByeRounds(poolIntelligence.byeRoundsByClub, player.club);
+
+      return {
+        id: player.id,
+        name: player.name,
+        club: player.club,
+        position: player.position,
+        previousPosition: player.previousPosition ?? null,
+        ...(adpMetric ? { adp: adpMetric.adp, adpDraftCount: adpMetric.draftCount } : {}),
+        ...(rosteredPct !== undefined ? { rosteredPct } : {}),
+        ...(byeRounds.length > 0 ? { byeRounds } : {}),
+        ...(injury
+          ? {
+              injuryStatus: injury.status,
+              ...(injury.detail ? { injuryDetail: injury.detail } : {}),
+              ...(injury.returnLabel ? { injuryReturn: injury.returnLabel } : {}),
+            }
+          : {}),
+      };
+    });
 
   let primaryLookup: DraftPlayerStatsLookup | null = null;
   try {
@@ -299,9 +351,14 @@ export async function loadLeaguePlayerResearchSnapshot(input: {
     };
   });
 
+  const teamCount = Math.min(18, Math.max(2, league.settings?.maxTeams ?? 8));
+  const positionLimits = normalizeDraftPositionLimits(league.settings?.positionLimitsJson);
+
   return {
     leagueId: league.id,
     seasonYear: league.activeSeason?.year ?? null,
+    teamCount,
+    positionLimits,
     selectedCategories,
     categoryDirections,
     statSeason: statSeasonOptions.selectedSeason,

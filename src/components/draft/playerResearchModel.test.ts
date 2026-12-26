@@ -335,4 +335,124 @@ describe('filterResearchPlayers and sortDraftPlayers', () => {
     expect(formatSeasonOptionLabel(2025, 2026)).toBe('2025 (last year)');
     expect(formatSeasonOptionLabel(2024, 2026)).toBe('2024 (2 yrs ago)');
   });
+
+  it('computes live positional VORP, ADP value delta, season TOG%, and bye filters across projected players', () => {
+    const poolWithRucksAndByes: DraftPlayer[] = [
+      {
+        ...samplePlayers[0]!,
+        adp: 3.5,
+        byeRounds: [13],
+        timeOnGroundPct: 88.2,
+        recentSeasons: samplePlayers[0]!.recentSeasons?.map((entry) => ({
+          ...entry,
+          timeOnGroundPct: entry.season === 2025 ? 85.4 : 88.2,
+        })),
+      },
+      {
+        ...samplePlayers[1]!,
+        adp: 24.0,
+        byeRounds: [14],
+        timeOnGroundPct: 81.0,
+      },
+      {
+        id: 'gawn',
+        name: 'Max Gawn',
+        club: 'Melbourne',
+        position: 'RUC',
+        adp: 15.0,
+        byeRounds: [14],
+        timeOnGroundPct: 86.5,
+        isAvailable: true,
+        gamesPlayed: 21,
+        statsSeason: 2026,
+        stats: { goals: 0.6, tackles: 3.5, disposalEffPct: 72.0 },
+        seasonTotals: { goals: 13, tackles: 74, disposalEffPct: 72.0 },
+        statlyZScore: 3.4,
+        statlyZBreakdown: [
+          { category: 'goals', value: 0.6, zScore: 0.4 },
+          { category: 'tackles', value: 3.5, zScore: 1.8 },
+          { category: 'disposalEffPct', value: 72.0, zScore: 1.2 },
+        ],
+        statlyZMissingCategories: [],
+      },
+      {
+        id: 'mid-rep',
+        name: 'Solid Midfielder',
+        club: 'Sydney',
+        position: 'MID',
+        adp: 18.0,
+        byeRounds: [15],
+        timeOnGroundPct: 83.0,
+        isAvailable: true,
+        gamesPlayed: 22,
+        statsSeason: 2026,
+        stats: { goals: 0.7, tackles: 4.0, disposalEffPct: 73.0 },
+        seasonTotals: { goals: 15, tackles: 88, disposalEffPct: 73.0 },
+        statlyZScore: 2.5,
+        statlyZBreakdown: [
+          { category: 'goals', value: 0.7, zScore: 0.6 },
+          { category: 'tackles', value: 4.0, zScore: 1.0 },
+          { category: 'disposalEffPct', value: 73.0, zScore: 0.9 },
+        ],
+        statlyZMissingCategories: [],
+      },
+      {
+        id: 'backup-ruc',
+        name: 'Backup Ruck',
+        club: 'Hawthorn',
+        position: 'RUC',
+        adp: 60.0,
+        byeRounds: [15],
+        timeOnGroundPct: 74.0,
+        isAvailable: true,
+        gamesPlayed: 14,
+        statsSeason: 2026,
+        stats: { goals: 0.2, tackles: 2.0, disposalEffPct: 66.0 },
+        seasonTotals: { goals: 3, tackles: 28, disposalEffPct: 66.0 },
+        statlyZScore: -0.6,
+        statlyZBreakdown: [
+          { category: 'goals', value: 0.2, zScore: -0.4 },
+          { category: 'tackles', value: 2.0, zScore: -0.1 },
+          { category: 'disposalEffPct', value: 66.0, zScore: -0.1 },
+        ],
+        statlyZMissingCategories: [],
+      },
+    ];
+
+    const projected = projectPlayersForResearch(poolWithRucksAndByes, {
+      statSeason: 2026,
+      vorpConfig: {
+        teamCount: 1,
+        positionLimits: { DEF: 1, MID: 1, RUC: 1, FWD: 1 },
+      },
+    });
+
+    const gawn = projected.find((p) => p.id === 'gawn')!;
+    const daicos = projected.find((p) => p.id === 'daicos')!;
+    // Gawn (+3.4 Z) vs #2 RUC (-0.6 Z) -> +4.0 VORP at RUC, beating Daicos (+4.2 Z vs #2 MID +2.5 Z = +1.7 VORP)!
+    expect(gawn.vorpScore).toBe(4);
+    expect(gawn.vorpPosition).toBe('RUC');
+    expect(daicos.vorpScore).toBe(1.7);
+    expect(daicos.vorpPosition).toBe('MID');
+
+    // Sorting by VORP puts Gawn ahead of Daicos, and sorting by ADP value delta puts Houston/Gawn steals ahead
+    expect(sortDraftPlayers(projected, 'vorp')[0]?.id).toBe('gawn');
+    expect(sortDraftPlayers(projected, 'adp')[0]?.id).toBe('daicos');
+    expect(sortDraftPlayers(projected, 'tog')[0]?.id).toBe('daicos');
+    expect(sortDraftPlayers(projected, 'adpDelta')[0]?.id).toBe('houston');
+
+    // Avoiding R13 bye hides Daicos while keeping R14/R15 clubs
+    expect(filterResearchPlayers(projected, { byeFilter: 'AVOID_R13' }).map((p) => p.id)).toEqual([
+      'houston',
+      'gawn',
+      'mid-rep',
+      'backup-ruc',
+    ]);
+
+    // Switching to cached 2025 updates Daicos's season timeOnGroundPct to 85.4
+    const [daicos2025] = projectPlayersForResearch([poolWithRucksAndByes[0]!], {
+      statSeason: 2025,
+    });
+    expect(daicos2025?.timeOnGroundPct).toBe(85.4);
+  });
 });

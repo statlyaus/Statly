@@ -16,6 +16,7 @@ import DraftErrorBoundary from '@/components/ui/ErrorBoundary';
 import { useDraft } from '@/contexts/DraftContext';
 import { useFocusTrap } from '@/hooks/useAccessibility';
 import { useIsPhone } from '@/hooks/useIsPhone';
+import { countDraftedByLine } from '@/lib/players/positionalVorp';
 import { cn } from '@/lib/utils';
 import {
   toDraftPickTrainStateFromHeaderData,
@@ -215,6 +216,17 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
       fallbackRosterSize,
     });
   }, [draftState, participants.length, picks, userId, userMemberId]);
+  // Starters count per drafting team; drafted starters leave the pool, so they shift the baseline.
+  const draftPositionLimits = draft.positionLimits;
+  const vorpConfig = useMemo(
+    () => ({
+      teamCount: participants.length || 8,
+      positionLimits: draftPositionLimits ?? undefined,
+      alreadyDraftedCount: picks.length,
+      draftedCountByLine: countDraftedByLine(picks.map((pick) => pick.player?.position)),
+    }),
+    [draftPositionLimits, participants.length, picks]
+  );
   const statusTone =
     {
       SCHEDULED: 'bg-warning text-warning-foreground ring-1 ring-warning',
@@ -338,6 +350,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
     totalPlayers: playersList.length,
     selectedCategories,
     categoryDirections,
+    vorpConfig,
     selection: {
       canMakePick,
       queuedPlayerIds: me?.queue || [],

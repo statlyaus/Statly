@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/controlStyles';
 import { useFocusTrap } from '@/hooks/useAccessibility';
 import { useIsPhone } from '@/hooks/useIsPhone';
+import type { PositionalVorpConfig } from '@/lib/players/positionalVorp';
 import { cn } from '@/lib/utils';
 import type { DraftPlayer } from '@/types/draft';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
@@ -37,13 +38,6 @@ function formatSignedZ(value: number | null): string {
   const normalized = Object.is(Math.round(value * 100) / 100, -0) ? 0 : value;
   const formatted = normalized.toFixed(2);
   return normalized > 0 ? `+${formatted}` : formatted;
-}
-
-function getInjuryBadgeLabel(status: DraftPlayer['injuryStatus']): string | null {
-  if (!status || status === 'healthy') return null;
-  if (status === 'out') return 'Out';
-  if (status === 'injured') return 'Injured';
-  return 'Questionable';
 }
 
 export interface PlayerComparisonBarProps {
@@ -166,6 +160,8 @@ export interface PlayerComparisonDrawerProps {
   initialStatBasis?: StatDisplayBasis;
   activeSeason?: number | null;
   referenceYear?: number | null;
+  vorpConfig?: PositionalVorpConfig;
+  vorpBaselinePlayers?: readonly DraftPlayer[];
   watchedIds: ReadonlySet<string>;
   queuedIds: ReadonlySet<string>;
   pendingWatchlistIds?: ReadonlySet<string>;
@@ -189,6 +185,8 @@ export function PlayerComparisonDrawer({
   initialStatBasis = 'perGame',
   activeSeason,
   referenceYear,
+  vorpConfig,
+  vorpBaselinePlayers,
   watchedIds,
   queuedIds,
   pendingWatchlistIds = new Set(),
@@ -241,8 +239,10 @@ export function PlayerComparisonDrawer({
       projectPlayersForResearch(players, {
         statSeason: effectiveSeason,
         puntedCategories,
+        vorpConfig,
+        vorpBaselinePlayers,
       }),
-    [effectiveSeason, players, puntedCategories]
+    [effectiveSeason, players, puntedCategories, vorpBaselinePlayers, vorpConfig]
   );
 
   const comparison = useMemo(
@@ -262,8 +262,7 @@ export function PlayerComparisonDrawer({
   const anchorYear = referenceYear ?? seasonChoices[0] ?? effectiveSeason;
 
   const renderPlayer = (entry: ComparisonPlayerSummary) => {
-    const { player, positionChange, clubChange } = entry;
-    const injuryLabel = getInjuryBadgeLabel(player.injuryStatus);
+    const { player, positionChange, clubChange, byeBadge, injurySummary } = entry;
     const isWatched = watchedIds.has(player.id);
     const isQueued = queuedIds.has(player.id);
     const isWatchPending = pendingWatchlistIds.has(player.id);
@@ -326,7 +325,18 @@ export function PlayerComparisonDrawer({
               {clubChange.badgeLabel}
             </span>
           ) : null}
-          {injuryLabel ? (
+          {byeBadge ? (
+            <span
+              className={badgeStyles({
+                tone: 'neutral',
+                size: 'xs',
+                caps: false,
+              })}
+            >
+              {byeBadge}
+            </span>
+          ) : null}
+          {injurySummary ? (
             <span
               className={badgeStyles({
                 tone: 'warning',
@@ -334,7 +344,7 @@ export function PlayerComparisonDrawer({
                 caps: false,
               })}
             >
-              {injuryLabel}
+              {injurySummary}
             </span>
           ) : null}
         </div>
@@ -608,15 +618,83 @@ export function PlayerComparisonDrawer({
                   </tr>
 
                   <tr className={tableStyles.row}>
+                    <th scope="row" className={cn(tableStyles.td, 'font-semibold text-foreground')}>
+                      Positional VORP
+                    </th>
+                    {comparison.players.map((entry) => (
+                      <td
+                        key={entry.player.id}
+                        className={cn(
+                          tableStyles.td,
+                          entry.isVorpLeader && 'ground-tint text-foreground'
+                        )}
+                      >
+                        <span className="font-semibold text-foreground">
+                          {formatSignedZ(entry.vorpScore)}
+                        </span>
+                        {entry.vorpPosition ? (
+                          <span className="ml-1.5 text-xs font-medium text-muted-foreground">
+                            ({entry.vorpPosition})
+                          </span>
+                        ) : null}
+                        {entry.isVorpLeader ? (
+                          <span
+                            className={cn(
+                              badgeStyles({ tone: 'neutral', size: 'xs', caps: false }),
+                              'ml-2'
+                            )}
+                          >
+                            Top VORP
+                          </span>
+                        ) : null}
+                      </td>
+                    ))}
+                  </tr>
+
+                  <tr className={tableStyles.row}>
                     <th scope="row" className={cn(tableStyles.td, 'font-medium text-foreground')}>
                       Games played
                     </th>
                     {comparison.players.map((entry) => (
                       <td key={entry.player.id} className={cn(tableStyles.td, 'text-foreground')}>
-                        {entry.gamesPlayed}
+                        <span>{entry.gamesPlayed}</span>
+                        {entry.timeOnGroundPct !== null ? (
+                          <span className="ml-2 text-xs text-muted-foreground">
+                            ({entry.timeOnGroundPct.toFixed(1)}% TOG)
+                          </span>
+                        ) : null}
                       </td>
                     ))}
                   </tr>
+
+                  {comparison.players.some(
+                    (entry) => entry.adp !== null || entry.rosteredPct !== null
+                  ) ? (
+                    <tr className={tableStyles.row}>
+                      <th scope="row" className={cn(tableStyles.td, 'font-medium text-foreground')}>
+                        Consensus ADP
+                      </th>
+                      {comparison.players.map((entry) => (
+                        <td key={entry.player.id} className={cn(tableStyles.td, 'text-foreground')}>
+                          {entry.adp !== null ? (
+                            <span>
+                              ADP {entry.adp}
+                              {entry.adpValueDelta !== null && Math.abs(entry.adpValueDelta) >= 4
+                                ? ` (${entry.adpValueDelta > 0 ? `+${entry.adpValueDelta.toFixed(1)}` : entry.adpValueDelta.toFixed(1)})`
+                                : ''}
+                            </span>
+                          ) : (
+                            '—'
+                          )}
+                          {entry.rosteredPct !== null ? (
+                            <span className="ml-2 text-xs text-muted-foreground">
+                              · {entry.rosteredPct}% owned
+                            </span>
+                          ) : null}
+                        </td>
+                      ))}
+                    </tr>
+                  ) : null}
 
                   {comparison.rows.map((row) => (
                     <tr key={row.category} className={tableStyles.row}>

@@ -13,6 +13,7 @@ export type PlayerMatchRecord = {
   statlyZScore: number | null;
   totalValue: number | null;
   categoryZScores: Record<string, number>;
+  togPct?: number | null;
   stats: Record<string, number>;
   season: number;
   matchDate: string | null;
@@ -41,16 +42,20 @@ function buildNameCandidates(id: string): string[] {
   return Array.from(candidates).filter(Boolean);
 }
 
-function readStat(statsJson: unknown, keys: string[]): number {
-  if (!statsJson || typeof statsJson !== 'object' || Array.isArray(statsJson)) return 0;
+function readOptionalStat(statsJson: unknown, keys: string[]): number | null {
+  if (!statsJson || typeof statsJson !== 'object' || Array.isArray(statsJson)) return null;
   const source = statsJson as Record<string, unknown>;
   for (const key of keys) {
     const value = source[key];
-    if (value !== null && value !== undefined && Number.isFinite(Number(value))) {
+    if (value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))) {
       return Number(value);
     }
   }
-  return 0;
+  return null;
+}
+
+function readStat(statsJson: unknown, keys: string[]): number {
+  return readOptionalStat(statsJson, keys) ?? 0;
 }
 
 async function resolvePlayerLookup(id: string): Promise<{
@@ -161,6 +166,7 @@ function mergeMatchRows(
       Object.keys(primary.categoryZScores).length > 0
         ? primary.categoryZScores
         : secondary.categoryZScores,
+    togPct: primary.togPct ?? secondary.togPct ?? null,
     stats: mergeStats(primary.stats, secondary.stats),
     matchDate: primary.matchDate || secondary.matchDate,
     venue: primary.venue || secondary.venue,
@@ -230,6 +236,10 @@ export async function loadPlayerMatches(requestedId: string): Promise<PlayerMatc
     const season = Number.isFinite(row.season) && row.season > 0 ? row.season : currentSeason;
 
     const stat = (...keys: string[]) => readStat(row.statsJson, keys);
+    const reportedTogPct =
+      typeof row.togPct === 'number' && Number.isFinite(row.togPct)
+        ? row.togPct
+        : readOptionalStat(row.statsJson, ['time_on_ground_percentage', 'tog_pct']);
 
     const playerStats: PlayerStats = {
       games: 1,
@@ -249,7 +259,7 @@ export async function loadPlayerMatches(requestedId: string): Promise<PlayerMatc
       freesAgainst: stat('frees_against'),
       onePercenters: stat('one_percenters'),
       goalAssists: stat('goal_assists'),
-      timeOnGroundPct: stat('time_on_ground_percentage', 'tog_pct'),
+      timeOnGroundPct: reportedTogPct ?? 0,
       disposalEffPct: stat('disposal_efficiency'),
       turnovers: stat('turnovers'),
       intercepts: stat('intercepts'),
@@ -299,8 +309,9 @@ export async function loadPlayerMatches(requestedId: string): Promise<PlayerMatc
         frees_against: stat('frees_against'),
         one_percenters: stat('one_percenters'),
         turnovers: stat('turnovers'),
-        time_on_ground_percentage: stat('time_on_ground_percentage', 'tog_pct'),
+        ...(reportedTogPct !== null ? { time_on_ground_percentage: reportedTogPct } : {}),
       },
+      togPct: reportedTogPct,
       season,
       matchDate: row.match?.startTimeUtc ? row.match.startTimeUtc.toISOString() : null,
       venue: row.match?.venue ?? null,

@@ -100,4 +100,75 @@ describe('buildPlayerSeasonMatchAnalysis', () => {
 
     expect(readSingleMatchCategoryValue(lateBreakoutRounds[0]!, 'disposalEffPct')).toBe(60);
   });
+
+  it('surfaces average TOG%, adds an automatic >=50% TOG split when sub-affected games exist, and supports excluding <50% TOG games', () => {
+    const vestMatches = [1, 2].map((round) => ({
+      ...makeMatch(round, {
+        opponent: 'Hawthorn',
+        tackles: 1,
+        clearances: 0,
+        effective_disposals: 3,
+        disposals: 4,
+        statlyZScore: -1.4,
+      }),
+      stats: {
+        tackles: 1,
+        clearances: 0,
+        effective_disposals: 3,
+        disposals: 4,
+        time_on_ground_percentage: 28,
+      },
+    }));
+
+    const fullMatches = [3, 4, 5, 6].map((round) => ({
+      ...makeMatch(round, {
+        opponent: 'Melbourne',
+        tackles: 6,
+        clearances: 5,
+        effective_disposals: 16,
+        disposals: 20,
+        statlyZScore: 1.3,
+      }),
+      stats: {
+        tackles: 6,
+        clearances: 5,
+        effective_disposals: 16,
+        disposals: 20,
+        time_on_ground_percentage: 84,
+      },
+    }));
+
+    const withVest = buildPlayerSeasonMatchAnalysis({
+      matches: [...vestMatches, ...fullMatches],
+      season: 2025,
+      categories: ['tackles', 'clearances', 'disposalEffPct'],
+    })!;
+
+    expect(withVest.subAffectedGames).toBe(2);
+    const fullTogSplit = withVest.splits.find((s) => s.id === 'fullTog')!;
+    expect(fullTogSplit).toBeDefined();
+    expect(fullTogSplit.games).toBe(4);
+    expect(fullTogSplit.avgTogPct).toBe(84);
+    expect(fullTogSplit.avgMatchZ).toBe(1.3);
+    // Season avgMatchZ = (2*-1.4 + 4*1.3) / 6 = 2.4 / 6 = 0.4 -> delta = +0.9
+    expect(fullTogSplit.zDeltaVsSeason).toBe(0.9);
+    expect(fullTogSplit.values).toEqual({
+      tackles: 6,
+      clearances: 5,
+      disposalEffPct: 80,
+    });
+
+    const excluded = buildPlayerSeasonMatchAnalysis({
+      matches: [...vestMatches, ...fullMatches],
+      season: 2025,
+      categories: ['tackles', 'clearances', 'disposalEffPct'],
+      excludeSubAffected: true,
+    })!;
+
+    expect(excluded.subAffectedGames).toBe(2);
+    expect(excluded.consistency.games).toBe(4);
+    expect(excluded.consistency.positiveZGames).toBe(4);
+    expect(excluded.consistency.floorMatch?.zScore).toBe(1.3);
+    expect(excluded.splits[0]?.avgMatchZ).toBe(1.3);
+  });
 });
