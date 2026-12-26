@@ -4603,7 +4603,7 @@ trade modules.
 **Projected trades.** A trade no season has been played since (no `season_end` point in its value
 lines, `aflTradeValueLineProjected`; the 2026 trades until 2027 is played) is a projection (owner,
 2026-11-21): each player is valued from his PAV before the trade, each pick from its slot. Its page
-says "ahead on projection" (headline, collage, share card), the list and club chains label its result
+says "ahead on projection" (headline, collage, share card), the list and club pages label its result
 "projected", and the ladder and biggest wins leave it out until a season has been played. It is read
 at request time, so no stored bundle changes.
 
@@ -4630,10 +4630,30 @@ A public trade page has one Share button at the end of its breadcrumb bar
 (`components/ui/ShareButton.tsx`, after Apple's Collaboration and sharing guidance). It opens the
 browser's share sheet with the page title, the headline as text and the page link, and copies the
 link where there is no sheet; the link then shows the share card in chats and feeds. Private pages
-have no Share button. The trades list (its filters, not an open trade), club chain pages, the
+have no Share button. The trades list (its filters, not an open trade), club pages, the
 general managers ladder and the Jeremy Cameron story carry the same button, sharing the page's own
 title, description and address. League invites use the same button, with one line saying who the
 link lets in (`lib/leagues/inviteAccess.ts`).
+
+**Club page.** Every club's page (`components/aflClubTrades/ClubTradesPage.tsx`; owner, 2026-12-26) is
+one layout filled from the served bundle by `buildAflTradeClubPage` (`valuation/clubTradePage.ts`),
+which adds no value of its own: nets and chains come from `buildAflTradeClubChains`, and each asset is
+read as its trade's own page reads it. No club has hand-written copy. The page has five parts:
+
+- A poster of the club's best trade, with a switch to its worst. The headline names only players the
+  club itself had; the sentence under it says where its other picks went.
+- Its total, trade ladder place and record. "No result yet" counts trades too early to call and
+  projected ones, so the record matches the ladder's.
+- One chart of every trade by year, with the picked trade beside it.
+- Its result against each other club. In a trade of three or more clubs, each club's row is named and
+  valued by what passed between the two.
+- Its six largest pick chains, played trade by trade. A pick can be valued at one date in the trade that
+  got it and another in the trade that passed it on, so the last step says how much of the chain's net
+  comes from that (`redated`).
+
+A folded list of every trade closes the page. Before serving a new bundle, run
+`tests/e2e/public-club-addresses.test.ts` with `PLAYWRIGHT_TRADE_BUNDLE_PATH` set to it: the test opens
+every club's page, and a trade the builder cannot read fails there instead of on the site.
 
 **Trade tree.** On public trade pages the lineage map is "Where the trade went" (`TradeTree.tsx`,
 `tradeTreeModel.ts`; owner's design, 2026-11-17): the trade branches to each club and then to a lane

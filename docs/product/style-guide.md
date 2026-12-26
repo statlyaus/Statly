@@ -167,6 +167,7 @@ rule still applies unless the last column says otherwise.
 | Home club badges (`ClubLogoRow`)   | `data-illustration`   | Large round club squares under "Pick your club", linking to the club pages. The abbreviation sits beneath in ink, on hover, and always on touch                  |
 | Home Season by season chart        | `data-illustration`   | Bars in the winning club's guernsey with a 2px ink edge. A projected year keeps full colour, with a dashed cobalt edge and the word "projected"                  |
 | Home Trades worth a look strip     | `data-illustration`   | Four round lockups with both clubs' guernseys and a cobalt PAV line. Words sit off the club colours                                                              |
+| Club trades page jumpers           | `data-illustration`   | Rendered guernseys of all 18 clubs (`public/brand/jumpers`), with no logo or text on them. A club's name or net always sits beside its jumper, never on it       |
 | Masthead, sign-in panel, wins deck | `data-illustration`   | Line drawings and round shapes, no club colour on text                                                                                                           |
 | Google and Facebook marks          | `data-provider-logo`  | Their owners' colours on the mark only, not the button                                                                                                           |
 
@@ -256,7 +257,8 @@ One primitive per job, in `src/components/ui/`.
 - **Badges:** `badgeStyles`, crisp straight 4px tags. Always a word or letter, three per row at most.
   Uppercase 11px, except that a name, a query or someone's own words pass `caps: false`.
 - **Chips and segmented controls:** `chipStyles`, crisp 6px edge with a 1px `--input` border, turning
-  sun when picked.
+  sun when picked. `tone: 'ink'` picks in the text colour instead, for a view whose sun area is
+  elsewhere, and `onGround` leaves unpicked chips clear on a cobalt or ink ground.
 - **Menus, dialogs, sheets, toasts and tooltips:** `floatingStyles`, white with a hairline edge and
   soft elevation, or ink for toasts and tooltips. In a menu the current row gets the sun
   `highlighter`, and the pointer or keyboard position a quiet fill with an inset solid outline

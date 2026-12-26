@@ -56,7 +56,7 @@ vi.mock('next/navigation', () => ({
 import PublicTradeStoryPage, {
   generateMetadata as storyMetadata,
 } from '../../src/app/(public)/afl/trades/[tradeId]/page';
-import PublicClubChainsPage, {
+import PublicClubTradesPage, {
   generateMetadata as clubMetadata,
 } from '../../src/app/(public)/afl/trades/clubs/[clubSlug]/page';
 import TradeMethodPage from '../../src/app/(public)/afl/trades/method/page';
@@ -74,7 +74,7 @@ const available = <T,>(value: T) => ({ available: true as const, value });
 const UNAVAILABLE = { available: false as const, reason: 'off' as const };
 const FAILED = { available: false as const, reason: 'failed' as const };
 const params = <T,>(value: T) => ({ params: Promise.resolve(value) });
-/** The club pages read the list to find a club by its address word, then that club's chains. */
+/** The club pages read the list to find a club by its address word, then that club's trades. */
 const serveClubs = (stories = list) => {
   listStoriesMock.mockResolvedValue(available(stories));
   loadClubChainsMock.mockImplementation(async (clubId: string) =>
@@ -213,7 +213,7 @@ describe('public trade pages', () => {
     expect(railLink(String(newest))).toHaveAttribute('href', `/afl/trades?year=${newest}`);
   });
 
-  it('filters by club and year together, and offers that club’s chains', async () => {
+  it('filters by club and year together, and offers that club’s trades', async () => {
     listStoriesMock.mockResolvedValue(available(list));
     const clubName = first.clubNames[0]!;
     const slug = clubName.toLowerCase().replace(/[^a-z0-9]+/gu, '-');
@@ -222,7 +222,7 @@ describe('public trade pages', () => {
       (story) => story.year === first.year && story.clubNames.includes(clubName)
     );
     expect(tradeLinksOnPage()).toHaveLength(expected.length);
-    expect(screen.getByRole('link', { name: `${clubName}’s trade chains` })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: `${clubName}’s trades` })).toHaveAttribute(
       'href',
       expect.stringContaining('/afl/trades/clubs/')
     );
@@ -322,10 +322,14 @@ describe('public trade pages', () => {
     expect(tree.compareDocumentPosition(gave) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('shows a club’s chains with public links', async () => {
+  it('shows a club’s trades with public links', async () => {
     serveClubs();
-    render(await PublicClubChainsPage(params({ clubSlug: firstClub.slug })));
+    render(await PublicClubTradesPage(params({ clubSlug: firstClub.slug })));
     expect(loadClubChainsMock).toHaveBeenCalledWith(firstClub.id);
+    expect(
+      screen.getByRole('heading', { level: 1, name: `${first.clubNames[0]} trades` })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'AFL trades' })).toHaveAttribute('href', '/afl/trades');
     expect(document.body.innerHTML).not.toMatch(/\/dev\/afl-trade-stories|Private page/u);
     expect(document.querySelector('main')).toBeNull();
   });
@@ -333,7 +337,7 @@ describe('public trade pages', () => {
   it('moves a club page’s old id address to its name for good', async () => {
     serveClubs();
     await expect(
-      PublicClubChainsPage(params({ clubSlug: encodeURIComponent(firstClub.id) }))
+      PublicClubTradesPage(params({ clubSlug: encodeURIComponent(firstClub.id) }))
     ).rejects.toThrow(`NEXT_PERMANENT_REDIRECT /afl/trades/clubs/${firstClub.slug}`);
     expect(notFoundMock).not.toHaveBeenCalled();
   });
@@ -341,7 +345,7 @@ describe('public trade pages', () => {
   it('moves a club address in any letter case to its lower-case one', async () => {
     serveClubs();
     for (const typed of [firstClub.slug.toUpperCase(), first.clubNames[0]!])
-      await expect(PublicClubChainsPage(params({ clubSlug: typed }))).rejects.toThrow(
+      await expect(PublicClubTradesPage(params({ clubSlug: typed }))).rejects.toThrow(
         `NEXT_PERMANENT_REDIRECT /afl/trades/clubs/${firstClub.slug}`
       );
     expect(notFoundMock).not.toHaveBeenCalled();
@@ -352,11 +356,11 @@ describe('public trade pages', () => {
       ...list,
       stories: [{ ...first, clubNames: ['Geelong', 'Geelong'], clubIds: ['club:a', 'club:b'] }],
     });
-    await expect(PublicClubChainsPage(params({ clubSlug: 'geelong' }))).rejects.toThrow(
+    await expect(PublicClubTradesPage(params({ clubSlug: 'geelong' }))).rejects.toThrow(
       'NEXT_NOT_FOUND'
     );
     serveClubs();
-    await expect(PublicClubChainsPage(params({ clubSlug: 'richmond-tigers' }))).rejects.toThrow(
+    await expect(PublicClubTradesPage(params({ clubSlug: 'richmond-tigers' }))).rejects.toThrow(
       'NEXT_NOT_FOUND'
     );
     expect(permanentRedirectMock).not.toHaveBeenCalled();
@@ -369,7 +373,7 @@ describe('public trade pages', () => {
     for (const page of [
       await PublicTradesPage({ searchParams: Promise.resolve({}) }),
       await PublicTradeStoryPage(params({ tradeId: 'x' })),
-      await PublicClubChainsPage(params({ clubSlug: 'x' })),
+      await PublicClubTradesPage(params({ clubSlug: 'x' })),
     ]) {
       const { unmount } = render(page);
       expect(
@@ -391,7 +395,7 @@ describe('public trade pages', () => {
     await expect(PublicTradeStoryPage(params({ tradeId: 'x' }))).rejects.toThrow(
       'could not be loaded'
     );
-    await expect(PublicClubChainsPage(params({ clubSlug: 'x' }))).rejects.toThrow(
+    await expect(PublicClubTradesPage(params({ clubSlug: 'x' }))).rejects.toThrow(
       'could not be loaded'
     );
     expect(notFoundMock).not.toHaveBeenCalled();
@@ -415,7 +419,7 @@ describe('public trade pages', () => {
     await expect(PublicTradeStoryPage(params({ tradeId: 'unknown' }))).rejects.toThrow(
       'NEXT_NOT_FOUND'
     );
-    await expect(PublicClubChainsPage(params({ clubSlug: 'unknown' }))).rejects.toThrow(
+    await expect(PublicClubTradesPage(params({ clubSlug: 'unknown' }))).rejects.toThrow(
       'NEXT_NOT_FOUND'
     );
     await expect(PublicTradeStoryPage(params({ tradeId: '%E0%A4%A' }))).rejects.toThrow(
@@ -433,8 +437,8 @@ describe('public trade pages', () => {
     expect(story.title).toContain(String(first.year));
     expect(story.robots).toBeUndefined();
     serveClubs();
-    expect((await clubMetadata(params({ clubSlug: firstClub.slug }))).title).toContain(
-      'trade chains'
+    expect((await clubMetadata(params({ clubSlug: firstClub.slug }))).title).toBe(
+      `${first.clubNames[0]} trades | Statly`
     );
     loadStoryMock.mockResolvedValue(UNAVAILABLE);
     expect((await storyMetadata(params({ tradeId: first.tradeId }))).robots).toEqual({

@@ -11,6 +11,7 @@ import type {
   AflTradePageModel,
 } from '../valuation/realizedTradePageContracts';
 import { buildAflTradeClubChains } from '../valuation/clubTradeChains';
+import { buildAflTradeClubPage } from '../valuation/clubTradePage';
 import { buildAflTradeStory } from '../valuation/realizedTradeStory';
 import type { AflTradeStoryNames } from '../valuation/realizedTradeStoryContracts';
 import {
@@ -346,6 +347,25 @@ export function verifyAflTradeStoryBundle(value: unknown): AflTradeStoryBundle {
   return bundle;
 }
 
+/** The players each bid's partly used pick also became through its leftover pick, by pick id. */
+export function aflTradeStoryLeftoverPlayers(
+  bidMatches: readonly AflTradePageBidMatch[]
+): ReadonlyMap<string, readonly string[]> {
+  const players = new Map<string, readonly string[]>();
+  for (const { match, leftoverPlayers } of bidMatches) {
+    const leftover = match.pricing.status === 'shared' ? match.pricing.leftover : null;
+    const pickId = match.spentPicks.find(
+      ({ nativePickId }) => nativePickId === leftover?.spentNativePickId
+    )?.pickId;
+    if (pickId && leftoverPlayers?.length)
+      players.set(
+        pickId,
+        leftoverPlayers.map(({ name }) => name)
+      );
+  }
+  return players;
+}
+
 /**
  * The page source over one verified bundle: the same list and load shape as the samples. The label
  * says "private" unless the caller is the public reader showing an owner-approved bundle.
@@ -403,6 +423,12 @@ export function createAflTradeStoryBundleSource(
       clubs.has(clubId)
         ? remember(builtClubs, clubId, () => ({
             chains: buildAflTradeClubChains({ structure, valueLines }, clubId, storyNames),
+            page: buildAflTradeClubPage(
+              { structure, valueLines },
+              clubId,
+              storyNames,
+              aflTradeStoryLeftoverPlayers(bidMatches)
+            ),
             source,
           }))
         : null,

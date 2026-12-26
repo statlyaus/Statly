@@ -1,0 +1,90 @@
+/*
+ * The poster's two jumpers (owner, 2026-12-26). The club ahead in the trade hangs in front; switching
+ * between the best and worst trade swaps them. Positions are shares of the box, so they keep their
+ * arrangement at any width.
+ */
+.ct-jumpers {
+  position: relative;
+  height: 300px;
+  margin-top: 24px;
+}
+.ct-jumpers img {
+  position: absolute;
+  height: auto;
+  max-width: none;
+  transform-origin: 50% 40%;
+  filter: drop-shadow(0 18px 22px color-mix(in srgb, var(--brand-ink) 45%, transparent));
+}
+.ct-jumpers [data-spot='front'] {
+  left: 0;
+  top: 0;
+  width: 212px;
+  z-index: 2;
+  transform: rotate(-5deg);
+}
+.ct-jumpers [data-spot='back'],
+.ct-jumpers [data-spot='off'] {
+  left: calc(100% - 200px);
+  top: 22px;
+  width: 196px;
+  z-index: 1;
+  transform: rotate(6deg);
+}
+.ct-jumpers [data-spot='off'] {
+  z-index: 0;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(70%) rotate(20deg);
+}
+/* The poster's words, sized from their longest line (`--len`, in characters) to fill the column. */
+.ct-lines {
+  font-size: min(5.5rem, 14.2vw, calc(160vw / var(--len)));
+}
+
+@media (min-width: 640px) {
+  .ct-jumpers {
+    height: 420px;
+  }
+  .ct-jumpers [data-spot='front'] {
+    left: 8%;
+    width: 300px;
+  }
+  .ct-jumpers [data-spot='back'],
+  .ct-jumpers [data-spot='off'] {
+    left: calc(100% - 330px);
+    width: 280px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .ct-jumpers {
+    height: auto;
+    margin: 0;
+  }
+  .ct-jumpers [data-spot='front'] {
+    left: 2%;
+    top: 20px;
+    width: 370px;
+  }
+  .ct-jumpers [data-spot='back'],
+  .ct-jumpers [data-spot='off'] {
+    left: 50%;
+    top: 70px;
+    width: 340px;
+  }
+  .ct-lines {
+    font-size: min(5.75rem, 7.1vw, calc(66rem / var(--len)), calc(84vw / var(--len)));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ct-jumpers img {
+    transition:
+      left 0.65s cubic-bezier(0.3, 0.7, 0.2, 1),
+      top 0.65s,
+      width 0.65s,
+      transform 0.65s cubic-bezier(0.3, 0.7, 0.2, 1),
+      opacity 0.4s,
+      visibility 0.65s;
+  }
+}
