@@ -228,6 +228,19 @@ describe('GET /api/leagues/[id]/waivers available players', () => {
     expect(body.claims[0]).not.toHaveProperty('settlesAt');
   });
 
+  it('does not load player stats when no players are asked for', async () => {
+    vi.mocked(loadDraftPlayerStatsLookup).mockClear();
+
+    const response = await GET(
+      new NextRequest('http://localhost/api/leagues/league-1/waivers?playersLimit=0'),
+      { params: Promise.resolve({ id: 'league-1' }) }
+    );
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).availablePlayers).toEqual([]);
+    expect(loadDraftPlayerStatsLookup).not.toHaveBeenCalled();
+  });
+
   it('says why adds and claims are closed for this member, and says nothing while they are open', async () => {
     const get = () =>
       GET(new NextRequest('http://localhost/api/leagues/league-1/waivers'), {

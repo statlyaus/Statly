@@ -30,7 +30,12 @@ import {
   LEAGUE_CONVERSATION_KEY,
 } from './socialConversations';
 import { SocialError } from './socialErrors';
-import { decodeSocialCursor, encodeSocialCursor, type SocialPageCursor } from './socialValidation';
+import {
+  afterSocialCursor,
+  decodeSocialCursor,
+  toSocialPage,
+  type SocialPageCursor,
+} from './socialValidation';
 
 interface ListSocialOptions {
   cursor?: string | null;
@@ -262,41 +267,29 @@ async function countUnreadPrivateConversationEvents({
 export async function listSocialMessages(
   leagueId: string,
   userId: string,
-  options: ListSocialOptions
+  options: ListSocialOptions,
+  /** Pass it only after `requireLeagueSocialAccess` for this league and user returned it. */
+  knownSeasonId?: string
 ): Promise<SocialCursorPage<SocialMessage>> {
-  const access = await requireLeagueSocialAccess(leagueId, userId);
+  const seasonId = knownSeasonId ?? (await requireLeagueSocialAccess(leagueId, userId)).seasonId;
   const cursor = decodeSocialCursor(options.cursor ?? null);
   if (options.cursor && !cursor) {
     throw new SocialError('VALIDATION', 'Invalid message cursor');
   }
 
-  const records = await prisma.socialMessage.findMany({
+  const rows = await prisma.socialMessage.findMany({
     where: {
       leagueId,
-      seasonId: access.seasonId,
+      seasonId,
       type: 'MEMBER',
-      AND: [
-        LEAGUE_CHAT_MESSAGES,
-        ...(cursor
-          ? [
-              {
-                OR: [
-                  { createdAt: { lt: new Date(cursor.createdAt) } },
-                  { createdAt: new Date(cursor.createdAt), id: { lt: cursor.id } },
-                ],
-              },
-            ]
-          : []),
-      ],
+      AND: [LEAGUE_CHAT_MESSAGES, ...(cursor ? [afterSocialCursor(cursor)] : [])],
     },
     include: socialMessageInclude,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: options.limit + 1,
   });
 
-  const hasMore = records.length > options.limit;
-  if (hasMore) records.pop();
-  const oldest = records.at(-1);
+  const { records, nextCursor } = toSocialPage(rows, options.limit);
   const mentionNames = await loadMentionNames(
     prisma,
     leagueId,
@@ -305,13 +298,7 @@ export async function listSocialMessages(
 
   return {
     items: records.reverse().map((record) => toSocialMessage(record, userId, mentionNames)),
-    nextCursor:
-      hasMore && oldest
-        ? encodeSocialCursor({
-            createdAt: oldest.createdAt.toISOString(),
-            id: oldest.id,
-          })
-        : null,
+    nextCursor,
   };
 }
 
@@ -326,38 +313,23 @@ export async function listSocialActivity(
     throw new SocialError('VALIDATION', 'Invalid activity cursor');
   }
 
-  const records = await prisma.socialMessage.findMany({
+  const rows = await prisma.socialMessage.findMany({
     where: {
       leagueId,
       seasonId: access.seasonId,
       type: 'SYSTEM',
-      ...(cursor
-        ? {
-            OR: [
-              { createdAt: { lt: new Date(cursor.createdAt) } },
-              { createdAt: new Date(cursor.createdAt), id: { lt: cursor.id } },
-            ],
-          }
-        : {}),
+      ...(cursor ? afterSocialCursor(cursor) : {}),
     },
     include: socialMessageInclude,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: options.limit + 1,
   });
 
-  const hasMore = records.length > options.limit;
-  if (hasMore) records.pop();
-  const oldest = records.at(-1);
+  const { records, nextCursor } = toSocialPage(rows, options.limit);
 
   return {
     items: records.map((record) => toSocialMessage(record, '')),
-    nextCursor:
-      hasMore && oldest
-        ? encodeSocialCursor({
-            createdAt: oldest.createdAt.toISOString(),
-            id: oldest.id,
-          })
-        : null,
+    nextCursor,
   };
 }
 
@@ -449,38 +421,23 @@ export async function listSocialReplies(
     throw new SocialError('VALIDATION', 'Invalid reply cursor');
   }
 
-  const records = await prisma.socialReply.findMany({
+  const rows = await prisma.socialReply.findMany({
     where: {
       postId,
       leagueId,
       seasonId,
-      ...(cursor
-        ? {
-            OR: [
-              { createdAt: { lt: new Date(cursor.createdAt) } },
-              { createdAt: new Date(cursor.createdAt), id: { lt: cursor.id } },
-            ],
-          }
-        : {}),
+      ...(cursor ? afterSocialCursor(cursor) : {}),
     },
     include: socialReplyInclude,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: options.limit + 1,
   });
 
-  const hasMore = records.length > options.limit;
-  if (hasMore) records.pop();
-  const oldest = records.at(-1);
+  const { records, nextCursor } = toSocialPage(rows, options.limit);
 
   return {
     items: records.reverse().map((record) => toSocialReply(record, userId)),
-    nextCursor:
-      hasMore && oldest
-        ? encodeSocialCursor({
-            createdAt: oldest.createdAt.toISOString(),
-            id: oldest.id,
-          })
-        : null,
+    nextCursor,
   };
 }
 

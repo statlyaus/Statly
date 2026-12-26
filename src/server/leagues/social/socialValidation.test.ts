@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import {
   SOCIAL_REPLY_MAX_LENGTH,
+  afterSocialCursor,
   createDirectMessageSchema,
   createMessageSchema,
+  decodeSocialCursor,
   editMessageSchema,
   editReplySchema,
   markConversationReadSchema,
   openDirectConversationSchema,
+  toSocialPage,
 } from './socialValidation';
 
 describe('social text validation', () => {
@@ -94,5 +97,37 @@ describe('direct message validation', () => {
     expect(markConversationReadSchema.safeParse({ sequence: -1 }).success).toBe(false);
     expect(markConversationReadSchema.safeParse({ sequence: 1.5 }).success).toBe(false);
     expect(markConversationReadSchema.safeParse({ channel: 'chat' }).success).toBe(false);
+  });
+});
+
+describe('social paging', () => {
+  const rows = ['c', 'b', 'a'].map((id, index) => ({
+    id,
+    createdAt: new Date(Date.UTC(2026, 0, 3 - index)),
+  }));
+
+  it('drops the extra row and points the cursor at the oldest row kept', () => {
+    const { records, nextCursor } = toSocialPage(rows, 2);
+
+    expect(records.map((row) => row.id)).toEqual(['c', 'b']);
+    expect(decodeSocialCursor(nextCursor)).toEqual({
+      createdAt: '2026-01-02T00:00:00.000Z',
+      id: 'b',
+    });
+  });
+
+  it('has no cursor on the last page or an empty one', () => {
+    expect(toSocialPage(rows, 3)).toEqual({ records: rows, nextCursor: null });
+    expect(toSocialPage([], 3)).toEqual({ records: [], nextCursor: null });
+  });
+
+  it('continues after the cursor, with the id settling equal times', () => {
+    const createdAt = '2026-01-02T00:00:00.000Z';
+    expect(afterSocialCursor({ createdAt, id: 'b' })).toEqual({
+      OR: [
+        { createdAt: { lt: new Date(createdAt) } },
+        { createdAt: new Date(createdAt), id: { lt: 'b' } },
+      ],
+    });
   });
 });
