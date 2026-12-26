@@ -2,7 +2,6 @@ import type { ReactElement } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
-import { ClubSquare } from '@/components/ui/ClubSquare';
 import { EmptyState } from '@/components/ui/EmptyState';
 import {
   badgeStyles,
@@ -11,8 +10,10 @@ import {
   textLinkStyles,
 } from '@/components/ui/controlStyles';
 import type { TippingCompSummary, TippingRoundView } from '@/server/tipping/readModels';
+import { STATLY_PUBLIC_ORIGIN } from '@/lib/statlyOrigins';
 import { cn } from '@/lib/utils';
 
+import { HubRoundMatches } from './HubRoundMatches';
 import { formatBounce, roundLabel } from './tippingFormat';
 
 export interface TippingHubProps {
@@ -155,52 +156,18 @@ export function TippingHub({ round, comps, displayName }: TippingHubProps): Reac
                 Your picks apply to every comp you belong to.
               </p>
             </div>
-            <Link href="/tipping/play" className={textLinkStyles}>
-              Edit tips
-            </Link>
+            <div className="flex gap-4">
+              <Link href={`${STATLY_PUBLIC_ORIGIN}/fixture`} className={textLinkStyles}>
+                Full fixture
+              </Link>
+              <Link href="/tipping/play" className={textLinkStyles}>
+                Edit tips
+              </Link>
+            </div>
           </div>
 
           {round && round.matches.length > 0 ? (
-            <ul className="mt-2 divide-y divide-border">
-              {round.matches.map((match) => (
-                <li
-                  key={match.matchUid}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3.5"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2 font-display text-sm font-bold text-foreground">
-                      <ClubSquare club={match.homeTeam} />
-                      <span className="font-sans text-xs font-normal text-muted-foreground">v</span>
-                      <ClubSquare club={match.awayTeam} />
-                      {match.isMarginMatch ? (
-                        <span className={badgeStyles({ tone: 'muted', size: 'sm' })}>Margin</span>
-                      ) : null}
-                    </div>
-                    <p className="font-sans text-xs text-muted-foreground">
-                      {formatBounce(match.startTimeUtc)}
-                      {match.venue ? ` · ${match.venue}` : ''}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    {match.myTip ? (
-                      <span className={badgeStyles({ tone: 'neutral', size: 'sm', caps: false })}>
-                        Tip: {match.myTip.pickedClub}
-                        {match.isMarginMatch && match.myTip.margin !== null
-                          ? ` by ${match.myTip.margin}`
-                          : ''}
-                      </span>
-                    ) : match.locked ? (
-                      <span className={badgeStyles({ tone: 'muted', size: 'sm' })}>No tip</span>
-                    ) : (
-                      <span className={badgeStyles({ tone: 'warning', size: 'sm' })}>
-                        Not tipped
-                      </span>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <HubRoundMatches matches={round.matches} />
           ) : (
             <div className="pt-4">
               <EmptyState

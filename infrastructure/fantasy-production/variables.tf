@@ -260,3 +260,9 @@ variable "labels" {
     error_message = "GCP labels must use lowercase letters, digits, underscores, or hyphens."
   }
 }
+
+variable "squiggle_contact_email" {
+  description = "Contact email sent to Squiggle, the live AFL score source, as its terms require. Empty keeps live scores off."
+  type        = string
+  default     = ""
+}
