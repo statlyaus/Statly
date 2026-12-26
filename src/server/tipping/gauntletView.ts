@@ -96,7 +96,10 @@ export interface GauntletResult {
   readonly winners: readonly GauntletWinner[];
   readonly margin: number;
   readonly roundsSurvived: number;
-  /** The winners' picks by round, one winner's only: the viewer's if they won, else the first's. */
+  /**
+   * The winners' picks by round, one winner's only: the viewer's if they won, else the first's. Empty
+   * when that winner has deleted their account.
+   */
   readonly winnerHistory: readonly GauntletHistoryEntry[];
   /** How many went out in the deciding round (`margin`) or were still in (`season-end`). */
   readonly contenders: number;
@@ -122,9 +125,11 @@ export interface GauntletResult {
  * - `in`: the viewer is entered and still in (before Round 1 starts too).
  * - `out`: the viewer went out.
  * - `closed`: the viewer never entered and entries have closed.
- * - `finished`: the Gauntlet has a winner.
+ * - `deciding`: a round has decided it and the result is not stored yet, so no winner is named.
+ * - `finished`: the winner is announced, and that is final.
  */
-export type GauntletPhase = 'no-fixture' | 'entry' | 'in' | 'out' | 'closed' | 'finished';
+export type GauntletPhase =
+  'no-fixture' | 'entry' | 'in' | 'out' | 'closed' | 'deciding' | 'finished';
 
 export interface GauntletCard {
   readonly season: number;
@@ -145,7 +150,7 @@ export interface GauntletCard {
   } | null;
   /** When the viewer must have picked by for `round`; null once there is nothing left to pick. */
   readonly pickBy: string | null;
-  /** The viewer's knockout, for `out`. */
+  /** The viewer's knockout, for `out` and `deciding`. */
   readonly out: GauntletHistoryEntry | null;
   readonly winners: readonly GauntletWinner[];
 }
@@ -173,14 +178,15 @@ export interface GauntletView extends GauntletCard {
   readonly clubsLeft: number;
   readonly clubsTotal: number;
   readonly history: readonly GauntletHistoryEntry[];
-  /** Players left after each round that has been decided, from `firstRound`. */
+  /** Players left after each round that is over, from `firstRound`; not the last while `deciding`. */
   readonly leftAfter: readonly { readonly round: number; readonly left: number }[];
   /** The round `players[].pick` is for; null before the first round starts. */
   readonly shownRound: number | null;
-  /** Still in, by margin then name; once `finished`, everyone in final order. Capped at 200. */
+  /** Still in, by margin then name; once `finished`, everyone in final order. Capped at 200.
+   * Empty while `deciding`. */
   readonly players: readonly GauntletPlayerRow[];
   readonly playersTotal: number;
-  /** Players who went out in `round` so far. Capped at 200. Empty once `finished`. */
+  /** Players who went out in `round` so far. Capped at 200. Empty once it is decided. */
   readonly outThisRound: readonly GauntletPlayerRow[];
   readonly outThisRoundTotal: number;
   /** The matches with a late result that the whole Gauntlet waits on; null when none is. */

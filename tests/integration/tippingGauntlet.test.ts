@@ -3,7 +3,14 @@
  * late, changing one, two saves at once for one club, using a club again, what a rival's view gives
  * away, names, and account deletion.
  */
-import { DraftType, LeagueRole, PickOrder, WaiverRule } from '@prisma/client';
+import {
+  DraftType,
+  LeagueRole,
+  PickOrder,
+  WaiverRule,
+  type Prisma,
+  type PrismaClient,
+} from '@prisma/client';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
@@ -14,14 +21,16 @@ vi.mock('@/lib/firebaseAdmin', () => ({
 
 import { prisma } from '@/lib/prisma';
 import { deleteAccountForUser } from '@/server/account/deleteAccount';
-import { loadGauntletView, saveGauntletPick } from '@/server/tipping/gauntlet';
+import { loadGauntletCard, loadGauntletView, saveGauntletPick } from '@/server/tipping/gauntlet';
+import { announceGauntletResults, removeGauntletPlayer } from '@/server/tipping/gauntletResult';
 
 const SEASON = 1906;
 const P = 'gauntlet-int';
 const ANN = `${P}-ann`;
 const BOB = `${P}-bob`;
 const NEW_USER = `${P}-new`;
-const USERS = [ANN, BOB, NEW_USER];
+const CY = `${P}-cy`;
+const USERS = [ANN, BOB, NEW_USER, CY];
 const LEAGUE = `${P}-league`;
 
 const HOUR = 3_600_000;
@@ -78,7 +87,113 @@ async function playMatch(round: number, home: string, margin: number | 'abandone
   });
 }
 
+/** The AFL corrects a result: a new row takes over from the current one, as the results ETL does. */
+async function correctResult(round: number, home: string, margin: number) {
+  const current = await prisma.aflMatchResult.findFirstOrThrow({
+    where: { matchUid: uid(round, home), supersededById: null },
+  });
+  const { createdAt: _createdAt, supersedeReason: _reason, ...row } = current;
+  const id = `${current.id}-corrected`;
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`UPDATE "AflMatchResult" SET "supersededById" = ${id},
+      "supersedeReason" = 'corrected' WHERE "id" = ${current.id}`;
+    await tx.aflMatchResult.create({
+      data: { ...row, id, homePoints: 80 + margin, margin, contentHash: `${id}-${margin}` },
+    });
+  });
+}
+
+const announce = async (now: number) => {
+  const { announced, failed } = await announceGauntletResults(at(now));
+  expect(failed).toEqual([]);
+  return announced;
+};
+
+/** A client whose pick save runs `before` after everything is judged and just before the write. */
+const pausedBeforeWrite = (before: () => Promise<unknown>): Pick<PrismaClient, '$transaction'> => {
+  const pausing = <T extends object>(target: T, key: string, value: (own: never) => unknown): T =>
+    new Proxy(target, {
+      get: (from, name) => {
+        const own = Reflect.get(from, name);
+        return name === key ? value(own as never) : own;
+      },
+    });
+  return {
+    $transaction: ((work: (tx: Prisma.TransactionClient) => Promise<unknown>) =>
+      prisma.$transaction((tx) =>
+        work(
+          pausing(
+            tx,
+            'tippingGauntletPick',
+            (picks: Prisma.TransactionClient['tippingGauntletPick']) =>
+              pausing(picks, 'upsert', () => async (args: Prisma.TippingGauntletPickUpsertArgs) => {
+                await before();
+                return picks.upsert(args);
+              })
+          )
+        )
+      )) as PrismaClient['$transaction'],
+  };
+};
+
+const save = (
+  userId: string,
+  round: number,
+  pickedClub: string,
+  now: number,
+  client: Pick<PrismaClient, '$transaction'>
+) =>
+  saveGauntletPick(
+    { userId, season: SEASON, round, matchUid: uid(round, pickedClub), pickedClub, now: at(now) },
+    client
+  );
+const pause = (ms = 300) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Rounds count as started by the clock too, for a deletion, which goes by it. */
+const startRounds = (last: number) =>
+  prisma.aflMatch.updateMany({
+    where: { season: SEASON, roundNumber: { lte: last } },
+    data: { status: 'final' },
+  });
+const winnersFor = async (userId: string, now: number) => {
+  const card = await loadGauntletCard({ userId, season: SEASON, now: at(now) });
+  const page = await view(userId, now);
+  expect(page.winners).toEqual(card.winners);
+  expect(page.result?.winners ?? []).toEqual(card.winners);
+  return card.winners.map((winner) => winner.name);
+};
+
+/** Gives an account a fantasy league, so deleting it anonymises its row instead. */
+async function giveLeague(ownerId: string) {
+  await prisma.leagueSettings.create({
+    data: {
+      id: LEAGUE,
+      rosterSize: 2,
+      benchSize: 0,
+      maxTeams: 2,
+      pickSeconds: 60,
+      positionLimitsJson: {},
+      draftType: DraftType.SNAKE,
+      pickOrder: PickOrder.MANUAL,
+      waiverRule: WaiverRule.ROLLING,
+      startAt: new Date(),
+      timeZone: 'Australia/Melbourne',
+    },
+  });
+  await prisma.league.create({
+    data: {
+      id: LEAGUE,
+      name: 'Gauntlet league',
+      inviteCode: 'INTGAUN1',
+      ownerId,
+      settingsId: LEAGUE,
+      categoriesJson: [],
+      members: { create: { userId: ownerId, teamName: 'Ann FC', role: LeagueRole.OWNER } },
+    },
+  });
+}
+
 async function cleanup() {
+  await prisma.tippingGauntletResult.deleteMany({ where: { season: SEASON } });
   await prisma.leagueMember.deleteMany({ where: { leagueId: LEAGUE } });
   await prisma.league.deleteMany({ where: { id: LEAGUE } });
   await prisma.leagueSettings.deleteMany({ where: { id: LEAGUE } });
@@ -346,34 +461,273 @@ describe('the Gauntlet', () => {
   it('takes an account out of the pool when it is deleted but kept for its leagues', async () => {
     await pick(ANN, 1, 'Sydney');
     await pick(BOB, 1, 'Carlton');
-    await prisma.leagueSettings.create({
-      data: {
-        id: LEAGUE,
-        rosterSize: 2,
-        benchSize: 0,
-        maxTeams: 2,
-        pickSeconds: 60,
-        positionLimitsJson: {},
-        draftType: DraftType.SNAKE,
-        pickOrder: PickOrder.MANUAL,
-        waiverRule: WaiverRule.ROLLING,
-        startAt: new Date(),
-        timeZone: 'Australia/Melbourne',
-      },
-    });
-    await prisma.league.create({
-      data: {
-        id: LEAGUE,
-        name: 'Gauntlet league',
-        inviteCode: 'INTGAUN1',
-        ownerId: ANN,
-        settingsId: LEAGUE,
-        categoriesJson: [],
-        members: { create: { userId: ANN, teamName: 'Ann FC', role: LeagueRole.OWNER } },
-      },
-    });
+    await giveLeague(ANN);
+    await prisma.tippingJokerRound.create({ data: { userId: ANN, season: SEASON, round: 2 } });
     await expect(deleteAccountForUser(ANN)).resolves.toMatchObject({ prismaOutcome: 'anonymised' });
     expect(await stored(ANN)).toEqual([]);
+    expect(await prisma.tippingJokerRound.count({ where: { userId: ANN } })).toBe(0);
     expect(await view(BOB, startOf(1) - HOUR)).toMatchObject({ entrants: 1, playersTotal: 1 });
+  });
+
+  describe('an announced result', () => {
+    /** Ann beats Bob in Round 1 and Cy in Round 2. */
+    async function decide() {
+      await prisma.user.create({
+        data: { id: CY, email: `${CY}@statly.local`, passwordHash: 'x', displayName: 'Cy' },
+      });
+      await pick(ANN, 1, 'Carlton');
+      await pick(CY, 1, 'Geelong');
+      await pick(BOB, 1, 'Richmond');
+      await pick(ANN, 2, 'Geelong');
+      await pick(CY, 2, 'Richmond');
+      await playMatch(1, 'Carlton', 10);
+      await playMatch(1, 'Geelong', 5);
+      await playMatch(2, 'Geelong', 20);
+      await playMatch(2, 'Carlton', 30);
+    }
+    const after = startOf(3) - HOUR;
+
+    it('names nobody until it is stored, then says so on the page and the card', async () => {
+      await decide();
+      expect(await winnersFor(BOB, after)).toEqual([]);
+      expect((await view(BOB, after)).phase).toBe('deciding');
+      // Reading the page stores nothing.
+      expect(await prisma.tippingGauntletResult.count({ where: { season: SEASON } })).toBe(0);
+      expect(await announce(after)).toEqual([SEASON]);
+      expect(await winnersFor(BOB, after)).toEqual(['Ann']);
+      expect(await view(BOB, after)).toMatchObject({
+        phase: 'finished',
+        entrants: 3,
+        stillIn: 1,
+        leftAfter: [
+          { round: 1, left: 2 },
+          { round: 2, left: 1 },
+        ],
+        result: { how: 'last-in', margin: 30, roundsSurvived: 2, lastOut: { name: 'Cy' } },
+      });
+    });
+
+    it('takes a correction made before it, and none after it', async () => {
+      await decide();
+      await correctResult(2, 'Geelong', 21);
+      await announce(after);
+      // The match cards carry the AFL ladder, which a correction does change; a finished page has none.
+      const shown = async () => ({ ...(await view(BOB, after)), matches: [] });
+      const announced = await shown();
+      expect(announced.result).toMatchObject({ margin: 31 });
+      // Ann would have gone out in Round 1, and Bob would have stayed in.
+      await correctResult(1, 'Carlton', -10);
+      expect(await announce(after)).toEqual([]);
+      expect(await shown()).toEqual(announced);
+      await expect(pick(BOB, 3, 'Sydney', after)).resolves.toMatchObject({
+        ok: false,
+        code: 'finished',
+      });
+    });
+
+    it.each(['deleted', 'anonymised'] as const)(
+      'stays with a winner whose account is %s, without their name or id',
+      async (prismaOutcome) => {
+        await decide();
+        await announce(after);
+        if (prismaOutcome === 'anonymised') await giveLeague(ANN);
+        await expect(deleteAccountForUser(ANN)).resolves.toMatchObject({ prismaOutcome });
+        expect(await winnersFor(BOB, after)).toEqual(['Deleted user']);
+        const page = await view(BOB, after);
+        expect(page.result).toMatchObject({
+          margin: 30,
+          roundsSurvived: 2,
+          winnerHistory: [],
+          lastOut: { name: 'Cy' },
+        });
+        expect(page.players.map((row) => [row.rank, row.name, row.outRound])).toEqual([
+          [1, 'Deleted user', null],
+          [2, 'Cy', 2],
+          [3, 'Bob', 1],
+        ]);
+        expect(await announce(after)).toEqual([]);
+        const kept = await prisma.tippingGauntletResult.findUnique({
+          where: { season: SEASON },
+          include: { winners: true },
+        });
+        expect(kept?.winners).toMatchObject([{ userId: null, margin: 30 }]);
+        expect(JSON.stringify(kept)).not.toMatch(/gauntlet-int|Ann/);
+      }
+    );
+
+    it('is stored first when the winner deletes their account before the hourly check', async () => {
+      await decide();
+      // The deletion goes by the clock, so these rounds have to be over by it.
+      await startRounds(2);
+      await deleteAccountForUser(ANN);
+      expect(await winnersFor(BOB, after)).toEqual(['Deleted user']);
+    });
+
+    it('keeps the counts, and makes nobody else the runner-up, when a player who lost is deleted', async () => {
+      await decide();
+      await correctResult(2, 'Geelong', -20);
+      await announce(after);
+      // Ann and Cy both went out in Round 2, and Ann had the higher margin.
+      const before = await view(BOB, after);
+      expect(before.result).toMatchObject({
+        how: 'margin',
+        contenders: 2,
+        runnerUp: { name: 'Cy', behind: 5 },
+      });
+      await deleteAccountForUser(CY);
+      const page = await view(BOB, after);
+      expect(page).toMatchObject({ entrants: 3, leftAfter: before.leftAfter, playersTotal: 2 });
+      expect(page.result).toMatchObject({ contenders: 2, runnerUp: null, margin: 10 });
+      expect(await winnersFor(BOB, after)).toEqual(['Ann']);
+    });
+
+    it('keeps a shared win shared when one of the winners is deleted', async () => {
+      await pick(ANN, 1, 'Carlton');
+      await pick(BOB, 1, 'Carlton');
+      await playMatch(1, 'Carlton', -10);
+      await announce(after);
+      expect(await winnersFor(BOB, after)).toEqual(['Ann', 'Bob']);
+      await deleteAccountForUser(ANN);
+      expect(await winnersFor(BOB, after)).toEqual(['Bob', 'Deleted user']);
+      expect((await view(BOB, after)).players.map((row) => row.rank)).toEqual([1, 1]);
+    });
+
+    it('is stored once by checks that overlap each other and a deletion', async () => {
+      await decide();
+      const [first, second, third] = await Promise.all([
+        announce(after),
+        announce(after),
+        announce(after),
+        deleteAccountForUser(BOB),
+      ]);
+      expect([...first, ...second, ...third]).toEqual([SEASON]);
+      expect(await prisma.tippingGauntletWinner.count({ where: { season: SEASON } })).toBe(1);
+      expect(await winnersFor(CY, after)).toEqual(['Ann']);
+    });
+
+    it('never stores an account that was deleted while the check waited', async () => {
+      await decide();
+      let checking!: Promise<number[]>;
+      await prisma.$transaction(async (tx) => {
+        await removeGauntletPlayer(tx, ANN);
+        await tx.user.delete({ where: { id: ANN } });
+        checking = announce(after);
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      });
+      await expect(checking).resolves.toEqual([SEASON]);
+      const winners = await prisma.tippingGauntletWinner.findMany({ where: { season: SEASON } });
+      expect(winners.map((winner) => winner.userId)).not.toContain(ANN);
+    });
+
+    it('keeps the rounds played when a deletion leaves one player, whose win outlasts their account', async () => {
+      await prisma.user.create({
+        data: { id: CY, email: `${CY}@statly.local`, passwordHash: 'x', displayName: 'Cy' },
+      });
+      await pick(ANN, 1, 'Carlton');
+      await pick(BOB, 1, 'Carlton');
+      await pick(CY, 1, 'Richmond');
+      await pick(ANN, 2, 'Geelong');
+      await pick(BOB, 2, 'Geelong');
+      await playMatch(1, 'Carlton', 10);
+      await playMatch(2, 'Geelong', 5);
+      await startRounds(2);
+      expect(await announce(after)).toEqual([]);
+
+      await deleteAccountForUser(BOB);
+      expect(await winnersFor(CY, after)).toEqual(['Ann']);
+      const page = await view(CY, after);
+      expect(page).toMatchObject({
+        round: 2,
+        entrants: 2,
+        leftAfter: [
+          { round: 1, left: 1 },
+          { round: 2, left: 1 },
+        ],
+        result: { how: 'last-in', round: 2, margin: 15, roundsSurvived: 2, lastOut: null },
+      });
+      expect(page.result?.winnerHistory.map((entry) => entry.club)).toEqual(['Carlton', 'Geelong']);
+
+      await deleteAccountForUser(ANN);
+      expect(await winnersFor(CY, after)).toEqual(['Deleted user']);
+      expect((await view(CY, after)).result).toMatchObject({ margin: 15, roundsSurvived: 2 });
+    });
+  });
+
+  describe('a pick saved at the same moment', () => {
+    const early = startOf(1) - HOUR;
+
+    it.each([
+      ['a new pick', 2],
+      ['a changed pick', 1],
+    ] as const)('as the account is deleted: %s is gone too', async (_name, round) => {
+      await pick(ANN, 1, 'Carlton');
+      await giveLeague(ANN);
+      let deleting!: ReturnType<typeof deleteAccountForUser>;
+      const client = pausedBeforeWrite(async () => {
+        deleting = deleteAccountForUser(ANN);
+        deleting.catch(() => undefined);
+        await pause();
+      });
+      await expect(save(ANN, round, 'Sydney', early, client)).resolves.toMatchObject({ ok: true });
+      await expect(deleting).resolves.toMatchObject({ prismaOutcome: 'anonymised' });
+      expect(await stored(ANN)).toEqual([]);
+    });
+
+    it('is refused once the account is deleted', async () => {
+      await pick(ANN, 1, 'Carlton');
+      await giveLeague(ANN);
+      await deleteAccountForUser(ANN);
+      await expect(pick(ANN, 1, 'Sydney')).resolves.toMatchObject({
+        ok: false,
+        code: 'account-deleted',
+      });
+      expect(await stored(ANN)).toEqual([]);
+    });
+
+    it('does not wait for a deletion that is passing this player a comp', async () => {
+      await prisma.$transaction(async (tx) => {
+        // What making them the owner holds on their row, before the deletion asks for the results lock.
+        await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${ANN} FOR KEY SHARE`;
+        await expect(
+          Promise.race([pick(ANN, 1, 'Carlton'), pause(1_500).then(() => 'waited')])
+        ).resolves.toMatchObject({ ok: true });
+      });
+    });
+
+    it('as the result is announced: the pick lands first, and none after it', async () => {
+      await pick(ANN, 1, 'Carlton');
+      await pick(BOB, 1, 'Richmond');
+      const roundTwo = startOf(2) - HOUR;
+      let checking!: Promise<number[]>;
+      let announcedBeforeWrite: number | undefined;
+      const client = pausedBeforeWrite(async () => {
+        await playMatch(1, 'Carlton', 10);
+        checking = announce(roundTwo);
+        await pause();
+        announcedBeforeWrite = await prisma.tippingGauntletResult.count({
+          where: { season: SEASON },
+        });
+      });
+      await expect(save(ANN, 2, 'Sydney', startOf(1, 1) - HOUR, client)).resolves.toMatchObject({
+        ok: true,
+      });
+      expect(announcedBeforeWrite).toBe(0);
+      await expect(checking).resolves.toEqual([SEASON]);
+      await expect(pick(ANN, 2, 'Geelong', roundTwo)).resolves.toMatchObject({
+        ok: false,
+        code: 'finished',
+        message: 'This season’s Gauntlet is over.',
+      });
+    });
+
+    it('says the result is being checked, not that it is over, until it is announced', async () => {
+      await pick(ANN, 1, 'Carlton');
+      await playMatch(1, 'Carlton', 10);
+      await expect(pick(ANN, 2, 'Geelong', startOf(2) - HOUR)).resolves.toMatchObject({
+        ok: false,
+        code: 'finished',
+        message: 'The Gauntlet’s result is being checked, so picks are closed.',
+      });
+    });
   });
 });

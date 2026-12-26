@@ -67,6 +67,7 @@ async function main() {
   await prisma.tippingComp.deleteMany({ where: { id: COMP_ID } });
   await prisma.tip.deleteMany({ where: { season: SEASON } });
   await prisma.tippingGauntletPick.deleteMany({ where: { season: SEASON } });
+  await prisma.tippingGauntletResult.deleteMany({ where: { season: SEASON } });
   await prisma.$executeRaw`DELETE FROM "AflMatchResult" WHERE "season" = ${SEASON}`;
   await prisma.aflMatch.deleteMany({ where: { season: SEASON } });
 

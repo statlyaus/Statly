@@ -57,6 +57,15 @@ async function totalsTable() {
   return within(await screen.findByRole('table', { name: /totals by scoring category/i }));
 }
 
+// The table appears at commit, but polling starts in a passive effect that React runs on a later
+// real task (RTL turns the act environment off inside findBy/waitFor). Advancing the fake clock
+// before that effect runs would skip the first tick, so wait until polling is installed.
+async function livePollingStarted(setIntervalSpy: ReturnType<typeof vi.spyOn>) {
+  await waitFor(() =>
+    expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), LIVE_SCORING_REFRESH_MS)
+  );
+}
+
 describe('LeagueMatchupsPanel failed load', () => {
   it('says so in plain words when the reply has no body', async () => {
     authenticatedFetchMock.mockReset().mockResolvedValue(new Response(null, { status: 500 }));
@@ -241,15 +250,6 @@ describe('LeagueMatchupsPanel live refresh', () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
-
-  // The table appears at commit, but polling starts in a passive effect that React runs on a later
-  // real task (RTL turns the act environment off inside findBy/waitFor). Advancing the fake clock
-  // before that effect runs would skip the first tick, so wait until polling is installed.
-  async function livePollingStarted(setIntervalSpy: ReturnType<typeof vi.spyOn>) {
-    await waitFor(() =>
-      expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), LIVE_SCORING_REFRESH_MS)
-    );
-  }
 
   it('refreshes the scores while a matchup is live, without blanking the page', async () => {
     const setIntervalSpy = vi.spyOn(window, 'setInterval');
@@ -736,9 +736,11 @@ describe('LeagueMatchupsPanel player rows and the league scoreboard', () => {
   });
 
   it('keeps refreshing the scoreboard for a manager whose own round is not live', async () => {
+    const setIntervalSpy = vi.spyOn(window, 'setInterval');
     authenticatedFetchMock.mockImplementation(answer(payload({ matchups: [] })));
     render(<LeagueMatchupsPanel leagueId="l" currentUserId="u" />);
     await screen.findByText(/You have no matchup this round/);
+    await livePollingStarted(setIntervalSpy);
 
     const calls = authenticatedFetchMock.mock.calls.length;
     fireEvent(document, new Event('visibilitychange'));

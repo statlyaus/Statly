@@ -95,8 +95,15 @@ scored is stored, so a corrected result re-scores every comp the next time it is
   after a renew does not change the renewal. Carried tipsters are not
   notified; the new comp shows at the top of their comps list with a note that they can leave.
   Deleting either comp keeps the other.
-- Deleting a Statly account removes its tips, Gauntlet picks and memberships. Each comp it owned passes to the
+- Deleting a Statly account removes its tips, Joker rounds, Gauntlet picks and memberships. Each comp it owned passes to the
   tipster who joined next, or is deleted when nobody else is in it.
+- Saving a tip or a Joker, and making or joining a comp, lock the player's `User` row before they write
+  (`src/server/account/accountRow.ts`), as saving a Gauntlet pick or a display name does. A save under way is removed
+  by the deletion that waited for it, and one that waited for the deletion is refused
+  (`account-deleted`).
+- Leaving, removing a tipster and deleting an account lock the comp row before they read who owns it or
+  who is in it. Deleting an account locks every comp it is in, in id order, so an owner's comp never
+  passes to someone who is leaving or being deleted at the same moment.
 - A comp is visible only to its members; to anyone else it reads as not found.
 
 ## Privacy before the bounce
@@ -143,7 +150,8 @@ its round. A Gauntlet pick on it is treated as in "How a round goes" below.
 Everyone on Statly Tipping plays in one Gauntlet a season (`/tipping/gauntlet`,
 `TippingGauntletPick`). Pick one club to win each round. Win or draw and you stay in; lose or miss a
 pick and you are out. The last player in wins. The rules are in `src/server/tipping/gauntletRules.ts`
-and are worked out on read, like tipping scores: nothing about who is in, out or has won is stored.
+and are worked out on read, like tipping scores: nothing about who is in or out is stored. Only the
+result is, once the Gauntlet is decided ("The result is final" below).
 
 ### Rounds and entries
 
@@ -172,7 +180,7 @@ and are worked out on read, like tipping scores: nothing about who is in, out or
 - A club can be picked once until every club in the season has been used, and then they all come back.
   A pick made ahead uses its club for saving other picks. Once a round is under way, going out for no
   pick depends only on the clubs used in earlier rounds.
-- `saveGauntletPick` locks the account's `User` row, reads the season again and checks the time after
+- `saveGauntletPick` locks the result and then the account's `User` row, reads the season again and checks the time after
   that, so two saves at once cannot use one club twice. A pick is found by its match, or else by its
   club in that round, in the save and on the page alike.
 
@@ -183,6 +191,34 @@ and are worked out on read, like tipping scores: nothing about who is in, out or
   margin share it.
 - If several are still in after the last home and away round, the highest margin among them wins.
 - Nothing after the deciding round counts.
+
+### The result is final
+
+Owner decision, 26 December 2026: once the winner is announced, a corrected AFL score or a deleted
+account never changes the result, and nobody else is made the winner.
+
+- Announced means stored (`TippingGauntletResult`, `src/server/tipping/gauntletResult.ts`). The page and
+  the card name a winner only from there. The hourly `/api/cron/afl-results` run stores it
+  (`announceGauntletResults`); reading a page never does.
+- From the deciding round being over until that run, both say which round it finished in and that the
+  result is shown after the next hourly check (phase `deciding`). They name nobody, leave out who was
+  still in after that round, still tell a player who is out when they went out, and picks are closed. A
+  correction made in that time still counts, and can put the Gauntlet back in play.
+- The stored row holds the number of entrants, how many were left after each round, and the fixture and
+  match results it was decided on. The finished page is worked out from those, so the standings, the
+  margins and the winner stay as they were. `TippingGauntletWinner` has one row for each winner, or
+  several when they share it. A Gauntlet nobody entered has no result and stores nothing.
+- Runs and account deletions take one lock (`lockResults`), and a season's result is written once, so
+  overlapping runs store one result. Saving a pick shares that lock, so no pick lands after a result or
+  for an account that is being deleted. The order is always comps by id, the
+  owner's comp lock, this result lock, then the player's `User` row.
+- Deleting an account that played first stores the result if the Gauntlet is already decided, then
+  removes its picks. If it won, its winner row stays with no user id, and it shows first as "Deleted
+  user" with its margin and rounds survived but no picks. If it did not win, it leaves the standings,
+  and the counts do not change. The page then leaves out the runner-up line if one of the players the
+  win was between is gone, and the last-one-out line if that player is.
+- A Gauntlet decided before results were stored is announced by the first run after the release, on the
+  results current then.
 
 ### What other players see
 
@@ -213,11 +249,16 @@ it then stay in and get their club back, as in the table above.
   and who never picked again stays in.
 - The row a moved match leaves behind can be picked until the next fixture refresh. A pick on it has no
   match to lose, so that player stays in.
-- If a result is corrected after the next round has started, a player it brings back may have no pick
+- If a result is corrected after the next round has started and before the winner is announced, a player it brings back may have no pick
   for that round, and goes out for missing it.
 - A match put back for weeks holds up the winner until it is played, if a player still in has picked
   from it or can.
 - A player who has gone out can still win on margin if everyone else goes out in the same round.
+- Before the Gauntlet is decided, a deleted account drops out of it as if it had never entered, and is
+  not in the count of entrants. If that leaves one player still in after the last round that is over,
+  they win at once, with that round as the last and every round they played counted. That holds even if
+  they have just lost in the round under way. If they then delete their account the win stays theirs, as
+  "Deleted user", and goes to nobody who was already out.
 
 ## Side-games and match intel
 

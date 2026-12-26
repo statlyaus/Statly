@@ -261,6 +261,25 @@ SELECT count(*) FROM "TippingGauntletPick" p JOIN "User" u ON u."id" = p."userId
   WHERE u."email" LIKE 'deleted+%@deleted.statly.invalid';
 ```
 
+### The final Gauntlet result
+
+`20261226000000_gauntlet_final_result` creates two empty tables, `TippingGauntletResult` and
+`TippingGauntletWinner`, and changes no existing table or row. Apply it the same way, from the pull
+request's branch before merging. The release before it never reads them. This release fails without them
+when it opens the Gauntlet, saves a Gauntlet pick, runs `/api/cron/afl-results` or deletes an account.
+If the merge comes first, the migration gate stops the deploy and the running version stays up; see
+[When the migration gate fails](#when-the-migration-gate-fails). Its foreign key waits for open
+transactions on `User` and blocks writes to that table while it waits, so apply it at a quiet time, and
+cancel it and try again if it is not done within a few seconds. To roll the release back, leave both
+tables in place: the release before ignores them and works the winner out on read again, and stored
+results count again when this release returns. The release before does not clear a deleted winner's id,
+so run this once this release is back:
+
+```sql
+UPDATE "TippingGauntletWinner" w SET "userId" = NULL FROM "User" u
+  WHERE u."id" = w."userId" AND u."email" LIKE 'deleted+%@deleted.statly.invalid';
+```
+
 ## 7. Watch the first week
 
 Monitor connection use and pool waits, query latency and lock waits, transaction failures, 5xx rates,

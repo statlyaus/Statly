@@ -2,6 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
 import { loadGauntletCard, loadGauntletView } from './gauntlet';
+import { announceGauntletResults } from './gauntletResult';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -57,26 +58,60 @@ interface Player {
 }
 type Players = Record<string, Player>;
 
-function setup(players: Players, resultRows: ReturnType<typeof results> = [], fixture = FIXTURE) {
+/** A game whose results check runs before every read, unless `announce` is false. */
+function setup(
+  players: Players,
+  resultRows: ReturnType<typeof results> = [],
+  fixture = FIXTURE,
+  announce = true
+) {
   const users = Object.entries(players).map(([id, { name }]) => ({ id, displayName: name }));
   const picks = Object.entries(players).flatMap(([userId, player]) =>
     player.picks.flatMap((pickedClub, index) =>
       pickedClub
-        ? [{ userId, round: index + 1, matchUid: uid(index + 1, pickedClub), pickedClub }]
+        ? [
+            {
+              userId,
+              season: 2026,
+              round: index + 1,
+              matchUid: uid(index + 1, pickedClub),
+              pickedClub,
+            },
+          ]
         : []
     )
   );
+  let stored: Record<string, unknown> | null = null;
   const client = {
+    $transaction: (work: (tx: unknown) => unknown) => work(client),
+    $executeRaw: async () => 0,
+    tippingGauntletResult: {
+      findUnique: async () => stored,
+      create: async ({ data }: { data: { winners: { create: object[] } } }) => {
+        const winners = data.winners.create.map((row, index) => ({ id: `w${index}`, ...row }));
+        stored = { ...data, winners };
+      },
+    },
     aflMatch: { findMany: async () => fixture },
     aflMatchResult: { findMany: async () => resultRows },
-    tippingGauntletPick: { findMany: async () => picks },
+    tippingGauntletPick: {
+      findMany: async () => picks,
+      groupBy: async () => (picks.length > 0 ? [{ season: 2026 }] : []),
+    },
     user: { findMany: async () => users },
   } as unknown as PrismaClient;
+  const check = async (now: number) => {
+    if (announce) await announceGauntletResults(new Date(now), client);
+  };
   return {
-    view: (userId: string, now: number, round?: number) =>
-      loadGauntletView({ userId, season: 2026, round, now: new Date(now) }, client),
-    card: (userId: string, now: number) =>
-      loadGauntletCard({ userId, season: 2026, now: new Date(now) }, client),
+    view: async (userId: string, now: number, round?: number) => {
+      await check(now);
+      return loadGauntletView({ userId, season: 2026, round, now: new Date(now) }, client);
+    },
+    card: async (userId: string, now: number) => {
+      await check(now);
+      return loadGauntletCard({ userId, season: 2026, now: new Date(now) }, client);
+    },
   };
 }
 
@@ -387,6 +422,42 @@ describe('the result', () => {
       contenders: 2,
       runnerUp: { name: 'Lou', isYou: false, behind: 10 },
       lastOut: null,
+    });
+  });
+
+  it('names nobody, and gives nothing away, until the result is stored', async () => {
+    const game = setup(PLAYERS, [...ROUND_ONE, ...results(2, -7, 3, 1)], FIXTURE, false);
+    const view = await game.view('uid-dan', afterTwo);
+    expect(view).toMatchObject({
+      phase: 'deciding',
+      round: 2,
+      entrants: 4,
+      stillIn: 3,
+      winners: [],
+      result: null,
+      players: [],
+      outThisRound: [],
+      nextRound: null,
+      leftAfter: [{ round: 1, left: 3 }],
+    });
+    expect(JSON.stringify(view)).not.toContain('Ann');
+    expect(await game.card('uid-dan', afterTwo)).toMatchObject({
+      phase: 'deciding',
+      winners: [],
+      out: { round: 1, outcome: 'lost' },
+    });
+  });
+
+  it('reports a season that fails, and still announces the others', async () => {
+    const failure = new Error('bad season');
+    const runs = [() => Promise.reject(failure), async () => ({ isNew: true })];
+    const client = {
+      tippingGauntletPick: { groupBy: async () => [{ season: 2025 }, { season: 2026 }] },
+      $transaction: () => runs.shift()!(),
+    } as unknown as PrismaClient;
+    await expect(announceGauntletResults(new Date(afterTwo), client)).resolves.toEqual({
+      announced: [2026],
+      failed: [{ season: 2025, error: failure }],
     });
   });
 
