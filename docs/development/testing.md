@@ -515,8 +515,9 @@ triggers' recursive JSON queries have high estimates on tiny fixtures, so compil
 running. On PostgreSQL 16 the capacity case of `afl-reviewed-session-subset-promotion` took 18 seconds
 with JIT and 6 without.
 
-The suite runs two files at a time, each in its own database. Four saturated the 4-core runner: the
-heaviest files ran two to three times slower than alone and passed their timeouts. The outcomes SQL takes transaction
+CI runs four files at a time, one per runner core, each in its own database. This depends on
+`jit=off`: with JIT on, two files already kept the runner busy, and four pushed the heaviest past
+their timeouts. The local harness runs two. The outcomes SQL takes transaction
 advisory locks keyed by `hashtextextended(<text key>, 0)` with no schema component, and advisory locks
 are scoped to the database, not the schema. Fixtures are content-addressed, so two files in different
 schemas of one database produce identical lock keys. A four-worker run on one database (PR #763) failed
@@ -604,6 +605,11 @@ database. The synthetic source data under that fixture is expensive to build, so
 it throws instead of changing the next test's input. Locally, `npm run test:unit` runs every file and
 does not shard.
 
+Every CI job that needs the root packages gets them from `.github/actions/install`, which restores
+`node_modules` from a cache instead of running `npm ci`. The key covers `package.json`, the lockfile and
+the Prisma schema, so a change to any of them runs a real `npm ci`, and the `Typecheck and docs` job
+stores the result.
+
 CI already owns a disposable PostgreSQL service and therefore runs
 `npm run test:outcomes:int:provisioned` with explicit test URLs. That command is not the supported local
 entry point. Never point either `AFL_OUTCOMES_TEST_DATABASE_URL` or `AFL_OUTCOMES_DATABASE_URL` at a
@@ -666,7 +672,8 @@ and reports in ignored output directories. The suite exercises the full flow in 
 deliberately smaller smoke contract in Firefox and WebKit, so CI installs all three browsers; this is
 intentional cross-browser coverage rather than an unused browser download.
 
-CI splits the browser suite across four matrix jobs by the same duration rule. Playwright's own
+CI splits the browser suite across five matrix jobs by the same duration rule. WebKit's files all go to
+the last one, because WebKit needs about 190 system packages that take 25 seconds to install. Playwright's own
 `--shard` balances by test count, but one file (`app-brand.test.ts`) takes about a fifth of the time,
 so `playwright.config.ts` reads `PLAYWRIGHT_SHARD=<n>/<total>` instead and gives each browser project the
 files of that shard. A malformed value or an empty shard stops the run. Unset, as it is locally, the
@@ -744,7 +751,7 @@ Adding an entry:
    entry selects the test.
 
 Removing an entry: delete it in the pull request that fixes the flake, or when the issue closes.
-The `Documentation` job runs `check --issues`, which fails while an entry references a closed issue,
+The `Typecheck and docs` job runs `check --issues`, which fails while an entry references a closed issue,
 so a fixed flake cannot stay quarantined. Renaming or deleting a quarantined test also fails the
 check until the entry is updated.
 

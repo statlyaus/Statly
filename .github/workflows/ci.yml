@@ -15,29 +15,6 @@ permissions:
   contents: read
 
 jobs:
-  documentation:
-    name: Documentation
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci
-      - run: npm run skills:check
-      - run: npm run docs:check
-      - run: npm run spell
-      - name: Quarantine entries reference open issues
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node Scripts/ci/quarantine.mjs check --issues
-
   lint:
     name: Lint
     runs-on: ubuntu-latest
@@ -45,16 +22,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/install
       - run: npm run lint:ci
 
+  # The documentation checks take a few seconds, so they share this job rather than hold a runner of
+  # their own. Every step runs even when an earlier one fails, so one run reports everything.
   typecheck:
-    name: Typecheck
+    name: Typecheck and docs
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
     env:
       DATABASE_URL: postgresql://statly_test:statly_test@localhost:5432/statly_fantasy_test
       DIRECT_DATABASE_URL: postgresql://statly_test:statly_test@localhost:5432/statly_fantasy_test
@@ -62,14 +40,26 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: ./.github/actions/install
+        id: install
         with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci
-      - run: npm run prisma:generate
-      - run: npm run typecheck
-      - run: npm run typecheck:tests
+          save: 'true'
+      - run: npm run skills:check
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run docs:check
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run spell
+      - name: Quarantine entries reference open issues
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node Scripts/ci/quarantine.mjs check --issues
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run prisma:generate
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run typecheck
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run typecheck:tests
 
   etl:
     name: ETL
@@ -99,16 +89,23 @@ jobs:
         run: npm run build
       - name: Test
         run: npm run test:compiled
-      - name: Build live ETL runtime image
-        run: docker build --tag statly-etl:ci --file Dockerfile .
+      # Neither image needs the other and both mostly wait on downloads, so they build side by side.
+      - name: Build the live ETL and pinned AFL trade capture images
+        run: |
+          docker build --tag statly-etl:ci --file Dockerfile . &
+          live=$!
+          docker build --tag statly-afl-trade-capture:ci --file afl-trade-intelligence/Dockerfile afl-trade-intelligence &
+          capture=$!
+          status=0
+          wait "$live" || { echo "::error::The live ETL image failed to build."; status=1; }
+          wait "$capture" || { echo "::error::The AFL trade capture image failed to build."; status=1; }
+          exit "$status"
       - name: Verify live ETL image runtimes
         run: >-
           docker run --rm --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m statly-etl:ci
           bash -c "node -e \"require.resolve('/etl/dist/liveGuard.js'); require.resolve('/etl/dist/processFootywireData.js'); require.resolve('/etl/dist/processResultData.js'); require.resolve('pg')\"
           && Rscript --vanilla -e \"for (p in c('fitzRoy', 'jsonlite', 'janitor', 'dplyr', 'stringr')) library(p, character.only = TRUE)\"
           && test -r /etl/fetch_fw_round.R && test -r /etl/fetch_fw_results.R"
-      - name: Build pinned AFL trade capture runtime
-        run: docker build --tag statly-afl-trade-capture:ci --file afl-trade-intelligence/Dockerfile afl-trade-intelligence
       - name: Verify offline fitzRoy decoder contract
         run: >-
           docker run --rm --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m
@@ -147,9 +144,9 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U statly_test -d statly_outcomes_test"
-          --health-interval 5s
+          --health-interval 1s
           --health-timeout 5s
-          --health-retries 12
+          --health-retries 60
     env:
       NODE_ENV: test
       AFL_OUTCOMES_TEST_DATABASE_URL: postgresql://statly_test:statly_test@localhost:5432/statly_outcomes_test
@@ -158,12 +155,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-          cache: npm
-      - name: Install
-        run: npm ci
+      - uses: ./.github/actions/install
       - name: Validate isolated outcomes schema
         run: npm run outcomes:prisma:validate
       - name: Generate isolated outcomes client
@@ -210,12 +202,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-          cache: npm
-      - name: Install
-        run: npm ci
+      - uses: ./.github/actions/install
       - name: Unit tests
         run: node Scripts/ci/quarantine.mjs run unit blocking -- --shard=${{ matrix.shard }}/3
       - name: Quarantined unit tests (non-blocking)
@@ -235,18 +222,18 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U statly_test -d statly_fantasy_test"
-          --health-interval 5s
+          --health-interval 1s
           --health-timeout 5s
-          --health-retries 12
+          --health-retries 60
       redis:
         image: redis:7-alpine
         ports:
           - 6379:6379
         options: >-
           --health-cmd "redis-cli ping"
-          --health-interval 5s
+          --health-interval 1s
           --health-timeout 5s
-          --health-retries 12
+          --health-retries 60
     env:
       NODE_ENV: test
       DATABASE_URL: postgresql://statly_test:statly_test@localhost:5432/statly_fantasy_test
@@ -263,12 +250,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-          cache: npm
-      - name: Install
-        run: npm ci
+      - uses: ./.github/actions/install
       - name: Migrate disposable test database
         run: npx prisma migrate deploy
       - name: Integration tests
@@ -277,14 +259,14 @@ jobs:
         run: node Scripts/ci/quarantine.mjs run int quarantined
 
   browser-tests:
-    name: Browser tests (shard ${{ matrix.shard }}/4)
+    name: Browser tests (shard ${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
     # playwright.config.ts splits the files by measured duration (tests/testUtils/e2eShard.ts). Each
     # shard has its own database, Redis and dev server, so tests still run one at a time against them.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     services:
       postgres:
         image: postgres:16-alpine
@@ -296,21 +278,21 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U statly_test -d statly_fantasy_test"
-          --health-interval 5s
+          --health-interval 1s
           --health-timeout 5s
-          --health-retries 12
+          --health-retries 60
       redis:
         image: redis:7-alpine
         ports:
           - 6379:6379
         options: >-
           --health-cmd "redis-cli ping"
-          --health-interval 5s
+          --health-interval 1s
           --health-timeout 5s
-          --health-retries 12
+          --health-retries 60
     env:
       NODE_ENV: test
-      PLAYWRIGHT_SHARD: ${{ matrix.shard }}/4
+      PLAYWRIGHT_SHARD: ${{ matrix.shard }}/5
       DATABASE_URL: postgresql://statly_test:statly_test@localhost:5432/statly_fantasy_test
       DIRECT_DATABASE_URL: postgresql://statly_test:statly_test@localhost:5432/statly_fantasy_test
       DATABASE_URL_TEST: postgresql://statly_test:statly_test@localhost:5432/statly_fantasy_test
@@ -325,14 +307,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-          cache: npm
-      - name: Install
-        run: npm ci
+      - uses: ./.github/actions/install
+      # Every WebKit test is in the last shard (tests/testUtils/e2eShard.ts). WebKit needs about 190
+      # system packages the runner lacks; Chromium and Firefox need none.
       - name: Install Playwright browsers for cross-browser smoke coverage
-        run: npx playwright install --with-deps chromium firefox webkit
+        run: >-
+          npx playwright install --only-shell
+          ${{ matrix.shard == 5 && '--with-deps chromium firefox webkit' || 'chromium firefox' }}
       - name: Migrate disposable test database
         run: npx prisma migrate deploy
       - name: Browser tests
@@ -362,18 +343,18 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U statly_test -d statly_fantasy_test"
-          --health-interval 5s
+          --health-interval 1s
           --health-timeout 5s
-          --health-retries 12
+          --health-retries 60
       redis:
         image: redis:7-alpine
         ports:
           - 6379:6379
         options: >-
           --health-cmd "redis-cli ping"
-          --health-interval 5s
+          --health-interval 1s
           --health-timeout 5s
-          --health-retries 12
+          --health-retries 60
     env:
       NODE_ENV: test
       DATABASE_URL: postgresql://statly_test:statly_test@localhost:5432/statly_fantasy_test
@@ -393,14 +374,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-          cache: npm
-      - name: Install
-        run: npm ci
+      - uses: ./.github/actions/install
       - name: Install Chromium for draft worker coverage
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --only-shell chromium
       - name: Migrate disposable draft worker database
         run: npx prisma migrate deploy
       - name: Draft worker browser tests
@@ -432,11 +408,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/install
       - run: npm run build
 
   container-images:
@@ -457,18 +429,18 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U statly_test -d statly_fantasy_test"
-          --health-interval 5s
+          --health-interval 1s
           --health-timeout 5s
-          --health-retries 12
+          --health-retries 60
       redis:
         image: redis:7-alpine
         ports:
           - 6379:6379
         options: >-
           --health-cmd "redis-cli ping"
-          --health-interval 5s
+          --health-interval 1s
           --health-timeout 5s
-          --health-retries 12
+          --health-retries 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -548,7 +520,6 @@ jobs:
     name: CI Gate
     if: ${{ always() }}
     needs:
-      - documentation
       - lint
       - typecheck
       - etl
