@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   makePick: vi.fn(),
   getAuthenticatedUserId: vi.fn(),
   isServerDevelopmentAuthEnabled: vi.fn(),
+  wakeDraftWorker: vi.fn(),
 }));
 
 vi.mock('@/server/draft/services/DraftApplicationService', () => ({
@@ -14,6 +15,7 @@ vi.mock('@/server/draft/services/DraftApplicationService', () => ({
 vi.mock('@/server/draft/services/DraftRealtimePublisher', () => ({
   draftRealtimePublisher: { publishCommandResult: vi.fn().mockResolvedValue(undefined) },
 }));
+vi.mock('@/server/draft/draftWorkerSwitch', () => ({ wakeDraftWorker: mocks.wakeDraftWorker }));
 vi.mock('@/server/players/playerIdentityService', () => ({
   resolveCanonicalPlayerId: vi.fn(async (id: string) => id),
 }));
@@ -49,6 +51,7 @@ describe('handlePickCommand development identity', () => {
       currentPick: 2,
       isComplete: false,
     });
+    mocks.wakeDraftWorker.mockReset();
     mocks.getAuthenticatedUserId.mockReset();
     mocks.isServerDevelopmentAuthEnabled.mockReset();
     mocks.isServerDevelopmentAuthEnabled.mockReturnValue(true);
@@ -205,6 +208,8 @@ describe('handlePickCommand expected pick', () => {
       'Your pick window closed and the pick was made for you.'
     );
     expect(draftRealtimePublisher.publishCommandResult).toHaveBeenCalledWith(autoPick);
+    // No worker made the overdue pick, so one is started for the next.
+    expect(mocks.wakeDraftWorker).toHaveBeenCalledExactlyOnceWith('draft-1');
   });
 
   describe('telling the room', () => {

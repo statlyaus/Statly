@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic';
  * robots.txt. The trade pages are listed only while they are available.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const paths = ['/', '/afl', '/afl/stories/jeremy-cameron'];
+  const paths = ['/', '/fixture', '/afl', '/afl/stories/jeremy-cameron'];
   const read = await publicTradeStoryReads.listStories();
   if (!read.available && read.reason === 'failed') tradeBundleLoadFailed();
   if (read.available) {

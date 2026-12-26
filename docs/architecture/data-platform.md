@@ -21,6 +21,7 @@ it has been deployed. Go-live remains blocked until the
 | Leagues, seasons, membership, drafts, rosters, lineups, matchups, trades, waivers | Prisma services                               | Canonical protected state; every operation is league- and season-scoped.   |
 | Live AFL stat evidence                                                            | Footywire/fitzRoy ETL and Firestore ingestion | External data is normalized before fantasy calculations.                   |
 | AFL match results                                                                 | Prisma `AflMatchResult`, written by the ETL   | Season-scoped shared data; supersede, never update; fails closed.          |
+| AFL live scores                                                                   | Prisma `AflLiveScore`, written by the ETL     | Display only; a result, tip or fantasy point never reads it.               |
 | Player season stat totals                                                         | Prisma `PlayerSeasonStat`, filled from ETL    | Canonical `Player.id` by reviewed Footywire link; unlinked rows reported.  |
 | AFL injury list                                                                   | Prisma snapshots of the Footywire list        | Append-only, 48-hour freshness, exact name-and-club identity match only.   |
 | NBA reference data for fantasy basketball                                         | Prisma `Nba*` tables, written by NBA ingest   | Provider-ID identity only; bounded jobs fail closed; licensing guard.      |
@@ -249,6 +250,21 @@ A result still missing 6 hours after a game's scheduled end raises a Sentry erro
 hourly `/api/cron/afl-results` check, as does a stored result that no fixture game joins (see the
 [monitoring runbook](../runbooks/monitoring-and-alerts.md#missing-afl-match-result), which also says
 how to re-run the ingest).
+
+### AFL fixture and live scores
+
+`src/server/aflFixture` reads `AflMatch`, `AflMatchResult` and `AflLiveScore` for the public fixture page
+(`/fixture`), the home page and the tipping hub. An official result always replaces a live score.
+
+`etl/liveScores.ts` runs inside the live guard, so scores arrive only while the stats import is on. It
+listens to Squiggle's event stream, matches a game to the fixture by its two clubs and start time, and
+keeps one row per match in `AflLiveScore`. Browsers ask `/api/afl-scores` every 30 seconds while a game
+may be in play; the answer is shared from the CDN for 20 seconds, and no browser calls Squiggle. A score
+not confirmed for 3 minutes is labelled "Score delayed". Squiggle is a hobby service with no warranty,
+so nothing scored or locked may depend on it.
+
+A round of five or more matches listed on one day is shown without days or times: that is how a source
+lists a round the AFL has not timed yet.
 
 ### Injury list snapshots
 

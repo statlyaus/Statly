@@ -4862,9 +4862,11 @@ against the whole array. Two indexes serve corroboration:
 `outcome_hpn_pav_input_row_match_club_idx` (an expression index, absent from `schema.prisma`) and
 `outcome_provider_appearance_match_club_idx`. The repository inserts rows in batches of 1,000 and
 parses the season JSON once. Every check, exception and content hash is unchanged.
-`afl-hpn-input-finalization-memory-postgres.test.ts` compares the outcome of the deployed and exact
-pre-0240 finalizers for a valid input and each tampering. It also finalizes a 20,000-row season
-within a 1 GiB peak resident set and ten minutes, which the pre-0240 finalizer exceeds.
+`afl-hpn-input-finalization-identity-postgres.test.ts` compares the outcome of the deployed and exact
+pre-0240 finalizers for a valid input and each tampering.
+`afl-hpn-input-finalization-memory-postgres.test.ts` finalizes a 20,000-row season within a 1 GiB peak
+resident set and ten minutes, which the pre-0240 finalizer exceeds. It analyses the season first;
+production finalizes in the writing transaction, without those statistics.
 
 In CI, on a 20,093-row input with 73.6 MB of canonical content, the 0240 finalization peaked at
 580 MB resident and took about 4.4 minutes. The pre-0240 finalization passed 1 GiB within about one

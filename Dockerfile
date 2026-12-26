@@ -3,7 +3,7 @@ FROM node:22-alpine AS base
 
 # Targets (see docs/runbooks/postgresql-cutover.md, "Container images"):
 #   docker build --target socket .   Socket.IO draft room server (Cloud Run service)
-#   docker build --target worker .   BullMQ draft worker (Cloud Run worker pool)
+#   docker build --target worker .   BullMQ draft worker (Cloud Run job or worker pool)
 #   docker build .                   Next.js web image (default, last stage)
 #   docker build --target afl-trade-external-dispatcher .   outcomes capture operator
 
@@ -67,12 +67,9 @@ CMD ["node", "--import", "tsx", "src/server/socketioServer.ts"]
 FROM server-runtime AS worker
 CMD ["node", "--import", "tsx", "src/server/workers/enhancedDraftWorker.ts"]
 
-# Build source
-FROM base AS builder
-WORKDIR /app
-
-# Copy node_modules and source
-COPY --from=deps /app/node_modules ./node_modules
+# Build source, on top of the installed dependencies: copying node_modules into a fresh stage took
+# about 20 seconds, and nothing from this stage ships except the files copied out below.
+FROM deps AS builder
 COPY . .
 
 # Generate both application authorities inside the image; generated local output is excluded from the

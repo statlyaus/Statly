@@ -217,6 +217,13 @@ cleared, moved more than 5 seconds later, or is more than 15 minutes past. The l
 the start job before publishing the opened lobby, so a failed publish cannot lose the start.
 Creating a draft never sets `startedAt`; only the start does.
 
+In production the worker runs only while a draft needs it. `/api/cron/draft-worker` starts it for a live
+draft, or for one with at least `MIN_LEAGUE_TEAMS` teams due within 15 minutes, and Start, Resume and an overdue pick made by hand start
+it at once; it stops itself 10 minutes after the last one
+([runbook](../runbooks/postgresql-cutover.md#turn-the-draft-worker-on-and-off)). The same route runs the
+start pass itself every five minutes, so a league with too few teams still gets its
+`DRAFT_START_REFUSED` post although no worker runs for it.
+
 Draft structure (position limits and bench, draft type, pick order) can change only while the draft
 is `SCHEDULED`; the league settings API refuses a change after that with 409
 `DRAFT_STRUCTURE_LOCKED`. See [settings locks](../product/league-competition-rules.md#settings-locks).
@@ -269,7 +276,9 @@ clock has not run out or the draft has moved on, and 403 for anyone who does not
 
 The clock always auto-picks when it runs out, as ESPN and Yahoo do (owner decision, 2026-12-13), so an
 absent manager never stalls the draft. There is no league setting to turn it off, and every live clock
-gets an expiry job. A late or missing worker does not turn the deadline into extra time: a manual pick
+gets an expiry job. The one limit is an outage of more than an hour: a clock that far overdue no longer
+starts a worker, so the draft waits for someone to make the overdue pick or press Resume. A late or
+missing worker does not turn the deadline into extra time: a manual pick
 that arrives after the deadline is not saved. The server makes the auto-pick for that turn instead,
 through the same `autoPick` command and scheduling-version fence the expiry job uses, and answers 409
 "Your pick window closed and the pick was made for you." The route publishes the committed auto-pick.

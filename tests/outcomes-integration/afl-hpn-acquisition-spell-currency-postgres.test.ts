@@ -386,10 +386,17 @@ it('costs one spell-currency derivation per spell instead of one per player-stat
   expect(spells).toHaveLength(CLUBS.length * PLAYERS_PER_CLUB);
   const sample = spells.slice(0, 4).map(({ spellVersionId }) => spellVersionId);
   const rows = sample.length * ROWS_PER_SPELL;
+  // The fastest of three runs: other test files share the CPU, which can only add time.
   const timed = async (sql: string, values: unknown[]) => {
-    const started = performance.now();
-    const result = await pool.query<{ current: number }>(sql, values);
-    return { current: result.rows[0]!.current, milliseconds: performance.now() - started };
+    let current: number | undefined;
+    let milliseconds = Infinity;
+    for (let run = 0; run < 3; run += 1) {
+      const started = performance.now();
+      const result = await pool.query<{ current: number }>(sql, values);
+      milliseconds = Math.min(milliseconds, performance.now() - started);
+      current = result.rows[0]!.current;
+    }
+    return { current, milliseconds };
   };
   // Before 0236: the per-row HPN check re-derived the original (0233) currency for every row.
   const original = await timed(

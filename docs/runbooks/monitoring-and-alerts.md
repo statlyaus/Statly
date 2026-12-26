@@ -42,7 +42,7 @@ On fantasy production (Cloud Run, since 2026-12-14) Cloud Scheduler calls these 
 `compute.tf` sets `SENTRY_CRON_MONITORS_DISABLED=true`, so no route checks in there: Sentry Developer
 Free includes one cron monitor. A failed run still shows in Cloud Scheduler's job status and logs,
 and anything a route logs as an error still reaches Sentry. Turning monitors back on, or adding them
-for the other seven scheduled routes, is a Sentry plan decision for the owner.
+for the other eight scheduled routes, is a Sentry plan decision for the owner.
 
 `tests/unit/fantasyProductionSchedulerRoutes.test.ts` reads every job in
 `infrastructure/fantasy-production/scheduler.tf` and fails when its route file is missing, does not
