@@ -94,6 +94,10 @@ resource "google_cloud_run_v2_service" "web" {
         value = "true"
       }
       env {
+        name  = "DRAFT_WORKER_JOB"
+        value = google_cloud_run_v2_job.draft_worker.id
+      }
+      env {
         name  = "RATE_LIMIT_TRUSTED_PROXY_COUNT"
         value = "2"
       }
@@ -343,6 +347,7 @@ resource "google_cloud_run_v2_service_iam_member" "socket_public" {
   member   = "allUsers"
 }
 
+# The same worker as an always-on pool, kept at 0 as the switch to use by hand if the job fails.
 resource "google_cloud_run_v2_worker_pool" "draft_worker" {
   provider = google-beta
   project  = var.gcp_project_id
@@ -416,6 +421,99 @@ resource "google_cloud_run_v2_worker_pool" "draft_worker" {
           secret_key_ref {
             secret  = google_secret_manager_secret.fantasy["sentry_dsn"].secret_id
             version = "latest"
+          }
+        }
+      }
+    }
+  }
+
+  depends_on = [
+    google_project_service.required,
+    google_project_iam_member.cloudsql_client,
+    google_secret_manager_secret_iam_member.workload_secret_access,
+  ]
+}
+
+# The draft worker as a job, so it costs money only while a draft needs it. /api/cron/draft-worker
+# starts it 15 minutes before a scheduled draft (and Start and Resume at once), and it stops itself
+# 10 minutes after the last draft that needs it (src/server/draft/draftWorkerSwitch.ts).
+resource "google_cloud_run_v2_job" "draft_worker" {
+  project  = var.gcp_project_id
+  name     = "${local.name_prefix}-draft-worker-job"
+  location = var.gcp_region
+
+  template {
+    task_count = 1
+
+    template {
+      service_account = google_service_account.workload["draft_worker"].email
+      max_retries     = 1
+      timeout         = "86400s" # A backstop for a worker that never goes idle.
+
+      volumes {
+        name = "cloudsql"
+        cloud_sql_instance {
+          instances = [google_sql_database_instance.fantasy.connection_name]
+        }
+      }
+
+      containers {
+        image = var.worker_image
+
+        resources {
+          limits = {
+            cpu    = "1"
+            memory = "512Mi"
+          }
+        }
+
+        volume_mounts {
+          name       = "cloudsql"
+          mount_path = "/cloudsql"
+        }
+
+        env {
+          name  = "NODE_ENV"
+          value = "production"
+        }
+        env {
+          name  = "DRAFT_WORKER_EXIT_WHEN_IDLE"
+          value = "true"
+        }
+        env {
+          name  = "PRISMA_CONNECTION_LIMIT"
+          value = "5"
+        }
+        env {
+          name  = "SENTRY_ENVIRONMENT"
+          value = "production"
+        }
+
+        env {
+          name = "DATABASE_URL"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.fantasy["database_url"].secret_id
+              version = "latest"
+            }
+          }
+        }
+        env {
+          name = "REDIS_URL"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.fantasy["redis_url"].secret_id
+              version = "latest"
+            }
+          }
+        }
+        env {
+          name = "SENTRY_DSN"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.fantasy["sentry_dsn"].secret_id
+              version = "latest"
+            }
           }
         }
       }

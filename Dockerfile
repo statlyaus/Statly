@@ -3,7 +3,7 @@ FROM node:22-alpine AS base
 
 # Targets (see docs/runbooks/postgresql-cutover.md, "Container images"):
 #   docker build --target socket .   Socket.IO draft room server (Cloud Run service)
-#   docker build --target worker .   BullMQ draft worker (Cloud Run worker pool)
+#   docker build --target worker .   BullMQ draft worker (Cloud Run job or worker pool)
 #   docker build .                   Next.js web image (default, last stage)
 #   docker build --target afl-trade-external-dispatcher .   outcomes capture operator
 

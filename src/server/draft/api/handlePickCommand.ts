@@ -9,6 +9,7 @@ import { isServerDevelopmentAuthEnabled } from '@/lib/devAuth';
 import { logger } from '@/lib/logger';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { PickWindowClosedError } from '@/server/draft/domain/pickWindowClosed';
+import { wakeDraftWorker } from '@/server/draft/draftWorkerSwitch';
 import { draftApplicationService } from '@/server/draft/services/DraftApplicationService';
 import { draftRealtimePublisher } from '@/server/draft/services/DraftRealtimePublisher';
 import { resolveCanonicalPlayerId } from '@/server/players/playerIdentityService';
@@ -148,9 +149,11 @@ export async function handlePickCommand(
       idempotent: Boolean(result.data.idempotent),
     });
   } catch (error) {
-    // The manual pick came after the deadline and the auto-pick was committed in its place.
+    // The manual pick came after the deadline and the auto-pick was committed in its place. No worker
+    // had made it, so there may be none for the next pick either.
     if (error instanceof PickWindowClosedError) {
       await publishPickToRoom(requestContext.draftId, 'auto-pick', error.autoPick);
+      if (!error.autoPick.isComplete) await wakeDraftWorker(error.autoPick.draftId);
     }
     const msg = error instanceof Error ? error.message : String(error);
     const [kind, detail] = isSerializationFailure(error)

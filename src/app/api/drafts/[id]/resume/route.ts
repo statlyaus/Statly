@@ -4,6 +4,7 @@ import { commonErrors, errorResponse, successResponse } from '@/lib/apiResponse'
 import { logger } from '@/lib/logger';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { splitDraftCommandError } from '@/server/draft/api/handlePickCommand';
+import { wakeDraftWorker } from '@/server/draft/draftWorkerSwitch';
 import { draftApplicationService } from '@/server/draft/services/DraftApplicationService';
 import { draftRealtimePublisher } from '@/server/draft/services/DraftRealtimePublisher';
 
@@ -49,6 +50,7 @@ export async function POST(
     } catch (publishError) {
       logger.warn('Failed to publish draft resume side effects', { draftId, error: publishError });
     }
+    await wakeDraftWorker(draftId);
 
     return successResponse({
       message: 'Draft resumed successfully',

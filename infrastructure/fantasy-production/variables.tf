@@ -205,7 +205,7 @@ variable "socket_max_instances" {
 }
 
 variable "worker_instance_count" {
-  description = "Manual instance count for the BullMQ draft worker pool. Defaults to 0, because it costs money whenever it is up; set 1 while drafts run."
+  description = "Manual instance count for the always-on BullMQ draft worker pool. Defaults to 0, because the draft worker job runs drafts; set 1 only if that job fails."
   type        = number
   default     = 0
 

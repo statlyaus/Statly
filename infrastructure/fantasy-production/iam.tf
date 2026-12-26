@@ -110,3 +110,13 @@ resource "google_cloud_run_v2_job_iam_member" "scheduler_invokes_etl" {
   role     = "roles/run.invoker"
   member   = "serviceAccount:${google_service_account.workload["scheduler"].email}"
 }
+
+# The web service may start the draft worker job, and nothing else: run.invoker on this one job
+# cannot change its image, command or settings, and cannot start any other job.
+resource "google_cloud_run_v2_job_iam_member" "web_starts_draft_worker" {
+  project  = var.gcp_project_id
+  location = var.gcp_region
+  name     = google_cloud_run_v2_job.draft_worker.name
+  role     = "roles/run.invoker"
+  member   = "serviceAccount:${google_service_account.workload["web"].email}"
+}

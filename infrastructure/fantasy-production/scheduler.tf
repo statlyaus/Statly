@@ -1,4 +1,4 @@
-# Cloud Scheduler triggers for all 10 fantasy cron routes + AFL game-window ETL executions.
+# Cloud Scheduler triggers for all 11 fantasy cron routes + AFL game-window ETL executions.
 # All jobs default to paused = true until post-deploy smoke checks pass. enable_schedules turns on the
 # cron routes and enable_etl_schedule the ETL, so one can run without the other.
 # Authentication uses short-lived Google OIDC ID tokens minted for statly-fantasy-scheduler — zero
@@ -47,6 +47,12 @@ locals {
       schedule    = "0 * * * *"
       time_zone   = "UTC"
       description = "Hourly check posting 24h and 2h draft reminders."
+    }
+    draft_worker = {
+      path        = "/api/cron/draft-worker"
+      schedule    = "*/5 * * * *"
+      time_zone   = "UTC"
+      description = "Every 5 minutes: start the draft worker job when a draft is live or about to start."
     }
     notifications_email = {
       path        = "/api/cron/notifications/email"
