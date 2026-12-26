@@ -11,13 +11,16 @@ import { clearDevice, createChannels, pushAvailable, registerDevice, removeDevic
 import { pushTarget } from './pushModel';
 import { usePush } from './usePush';
 
-let pageShowing = '';
+let showing: { path: string; leagueId: string | null } = { path: '', leagueId: null };
 
 if (pushAvailable) {
   Notifications.setNotificationHandler({
     // The page it leads to is already open and updates itself.
     handleNotification: async ({ request }) => {
-      const show = pushTarget(request.content.data)?.path !== pageShowing;
+      const target = pushTarget(request.content.data);
+      const show =
+        target?.path !== showing.path ||
+        (target.leagueId !== null && target.leagueId !== showing.leagueId);
       return {
         shouldShowBanner: show,
         shouldShowList: show,
@@ -79,12 +82,13 @@ function Connected() {
 function useOpenTapped(signedIn: boolean) {
   const router = useRouter();
   const pathname = usePathname();
-  const { home, selectLeague } = useLeague();
+  const { home, league, selectLeague } = useLeague();
+  const leagueId = league?.leagueId ?? null;
   const tapped = Notifications.useLastNotificationResponse();
 
   useEffect(() => {
-    pageShowing = pathname;
-  }, [pathname]);
+    showing = { path: pathname, leagueId };
+  }, [pathname, leagueId]);
 
   // A cold start waits for the first page and for the leagues, so the right one is in view.
   const ready = signedIn && pathname !== '/' && !home.isPending;

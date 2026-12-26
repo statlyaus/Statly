@@ -19,6 +19,9 @@ if (process.env.EAS_BUILD_PROFILE === 'production') {
     process.env.EXPO_PUBLIC_AUTH_EMULATOR_URL && 'EXPO_PUBLIC_AUTH_EMULATOR_URL is set',
     !process.env.EXPO_PUBLIC_FIREBASE_API_KEY && 'EXPO_PUBLIC_FIREBASE_API_KEY is missing',
     !easProjectId && 'EAS_PROJECT_ID is missing, so notifications would not work',
+    process.env.EAS_BUILD_PLATFORM === 'android' &&
+      !googleServicesFile &&
+      'GOOGLE_SERVICES_JSON is missing, so notifications would not work',
   ].filter(Boolean);
   if (problems.length) throw new Error(`Not a store build: ${problems.join('; ')}.`);
 }

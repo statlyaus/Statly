@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { api } from '~/api/client';
@@ -18,7 +19,7 @@ let registration: Promise<string> | null = null;
 /** Android shows these in its own settings, and asks nothing before at least one exists. */
 export async function createChannels(): Promise<void> {
   if (Platform.OS !== 'android') return;
-  const { DEFAULT, HIGH } = Notifications.AndroidImportance;
+  const { DEFAULT, HIGH } = AndroidImportance;
   await Promise.all([
     Notifications.setNotificationChannelAsync('drafts', { name: 'Drafts', importance: HIGH }),
     Notifications.setNotificationChannelAsync('trades', {

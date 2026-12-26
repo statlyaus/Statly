@@ -48,10 +48,13 @@ jest.mock('~/league/LeagueProvider', () => ({ useLeague: () => mockLeague }));
 const mockRouter = { push: mockPush };
 const mockLeague = {
   selectLeague: mockSelect,
+  league: { leagueId: 'mine' },
   home: { isPending: false, data: { leagues: [{ leagueId: 'mine' }] }, refetch: mockRefetch },
 };
 
 const native = jest.mocked(Notifications);
+/** Set as the module loads, before any test clears the mock. */
+const handler = native.setNotificationHandler.mock.calls[0]?.[0];
 const permission = (granted: boolean, canAskAgain = true) =>
   ({ granted, canAskAgain }) as Notifications.NotificationPermissionsStatus;
 const tap = (data: Record<string, string>) =>
@@ -115,6 +118,18 @@ it('opens a tapped page in its own league', async () => {
   await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/trades/t1'));
   expect(mockSelect).toHaveBeenCalledWith('mine');
   expect(native.clearLastNotificationResponse).toHaveBeenCalled();
+});
+
+it.each([
+  ['the page showing', { path: '/home', leagueId: 'mine' }, false],
+  ['the same page of another league', { path: '/home', leagueId: 'other' }, true],
+  ['another page', { path: '/waivers', leagueId: 'mine' }, true],
+])('decides on a banner for %s', async (_case, data, shown) => {
+  await render(wrap(<PushClient />));
+  const behaviour = await handler?.handleNotification({
+    request: { content: { data } },
+  } as unknown as Notifications.Notification);
+  expect(behaviour?.shouldShowBanner).toBe(shown);
 });
 
 it('goes Home when the league is no longer the coach’s', async () => {

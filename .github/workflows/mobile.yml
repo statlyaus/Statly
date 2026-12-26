@@ -7,6 +7,9 @@ on:
       - 'mobile/**'
       - '.github/workflows/mobile.yml'
       # The app compiles these shared modules in.
+      - 'src/components/league/myteam/**'
+      - 'src/components/league/trades/**'
+      - 'src/lib/*.ts'
       - 'src/lib/leagues/**'
       - 'src/lib/trades/**'
       - 'src/types/**'
