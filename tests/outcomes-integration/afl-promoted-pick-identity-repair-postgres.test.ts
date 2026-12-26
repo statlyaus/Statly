@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import { PostgresAflTradePromotedDraftSelectionReader } from '@/server/aflTradeIntelligence/source/postgresPromotedDraftSelectionReader';
 import { createSyntheticAcquisitionPlayerPromotion } from '../testUtils/acquisitionPlayerPromotionFixture';
-import { deployOutcomesHistoryBefore } from './outcomesPreMigrationWorkspace';
+import { createOutcomesDatabaseBefore } from './outcomesWorkspaceDatabase';
 
 /**
  * Migration 0274 (statlyaus/Statly#853, docs/architecture/afl-draft-pick-identity-rules.md, "Repairing
@@ -16,14 +16,11 @@ import { deployOutcomesHistoryBefore } from './outcomesPreMigrationWorkspace';
  * written again as a superseding version; and it leaves custody already canonical with its facts to
  * the promotion that wrote it, so the second promotion of the same evidence does not collide.
  */
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL ?? '';
-if (!databaseUrl) throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-
 const MIGRATION = '0274_deferred_candidate_promoted_custody';
-const admin = new Pool({ connectionString: databaseUrl, max: 2 });
+const SCHEMA = `afl_promoted_pick_identity_${process.pid}_${Date.now()}`;
 
 /**
- * One disposable schema per case: the history deployed just before 0274, then 0274 applied as
+ * One disposable database per case: the history deployed just before 0274, then 0274 applied as
  * `prisma migrate deploy` will, then every later migration: the repository reader these cases
  * prepare through reads functions they add (0277's current canonical transaction players). Two
  * promotions share a schema only under different namespaces.
@@ -34,30 +31,21 @@ interface Workspace {
   dispose: () => Promise<void>;
 }
 const workspaces: Workspace[] = [];
-let ordinal = 0;
 
 async function workspace(): Promise<Workspace> {
-  const schemaName = `afl_promoted_pick_identity_${process.pid}_${Date.now()}_${ordinal++}`;
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
+  const { databaseUrl, migrationSql } = await createOutcomesDatabaseBefore(MIGRATION, SCHEMA);
   const pool = new Pool({
     connectionString: databaseUrl,
-    options: `-c search_path=${schemaName}`,
+    options: `-c search_path=${SCHEMA}`,
     max: 4,
   });
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  const history = await deployOutcomesHistoryBefore(MIGRATION, scoped.toString(), pool);
   const built: Workspace = {
     pool,
-    migrationSql: history.migrationSql,
-    dispose: async () => {
-      await history.cleanup();
-      await pool.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-    },
+    migrationSql,
+    dispose: () => pool.end(),
   };
   workspaces.push(built);
-  await pool.query(history.migrationSql);
+  await pool.query(migrationSql);
   const root = join(
     dirname(fileURLToPath(import.meta.url)),
     '..',
@@ -76,11 +64,7 @@ async function workspace(): Promise<Workspace> {
 }
 
 afterAll(async () => {
-  try {
-    for (const built of workspaces) await built.dispose();
-  } finally {
-    await admin.end();
-  }
+  for (const built of workspaces) await built.dispose();
 });
 
 const SEED_EVENT = '2024-seed-alpha';

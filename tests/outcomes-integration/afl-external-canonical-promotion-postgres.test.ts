@@ -57,6 +57,7 @@ import { PostgresAflTradeExternalCanonicalPromotionRepository } from '@/server/a
 import { PostgresAflTradeExternalCanonicalPromotionReviewRepository } from '@/server/aflTradeIntelligence/source/postgresExternalCanonicalPromotionReviewRepository';
 import { PostgresAflTradeExternalReconciliationRepository } from '@/server/aflTradeIntelligence/source/postgresExternalReconciliationRepository';
 import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { createOutcomesWorkspaceDatabase } from './outcomesWorkspaceDatabase';
 
 /**
  * Two identical writes started together store the fact once. The loser waits on the custody lock
@@ -87,32 +88,10 @@ describe.each(['instant', 'day', 'year', 'rookie', 'future'] as const)(
   (precision) => {
     const pickDraftYear = precision === 'future' ? 2026 : 2025;
     const reviewedDate = precision === 'day' ? '2025-10-15' : null;
-    const databaseUrl =
-      process.env.AFL_OUTCOMES_TEST_DATABASE_URL ??
-      (() => {
-        throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-      })();
     const schemaName = `afl_external_promotion_${precision}_${process.pid}_${Date.now()}`;
-    const adminPool = new Pool({ connectionString: databaseUrl });
-    const outcomesPool = new Pool({
-      connectionString: databaseUrl,
-      options: `-c search_path=${schemaName}`,
-      max: 4,
-    });
-    // pg-pool destroys a client whose query failed and opens a new one for the next query. PostgreSQL
-    // reports an error before it aborts the statement's transaction, so the dying backend can still
-    // hold an advisory key the failed read try-locked, and the next read then fails with 40001 (#819).
-    // Releasing the client normally keeps it: its next statement waits for the abort to finish.
-    outcomesPool.query = (async (text: string, values?: unknown[]) => {
-      const client = await outcomesPool.connect();
-      try {
-        return await client.query(text, values);
-      } finally {
-        client.release();
-      }
-    }) as unknown as Pool['query'];
+    let outcomesPool: Pool;
 
-    function scopedDatabaseUrl(): string {
+    function scopedDatabaseUrl(databaseUrl: string): string {
       const scoped = new URL(databaseUrl);
       scoped.searchParams.set('schema', schemaName);
       return scoped.toString();
@@ -569,20 +548,32 @@ describe.each(['instant', 'day', 'year', 'rookie', 'future'] as const)(
     }
 
     beforeAll(async () => {
-      await adminPool.query(`CREATE SCHEMA "${schemaName}"`);
+      const databaseUrl = await createOutcomesWorkspaceDatabase();
+      outcomesPool = new Pool({
+        connectionString: databaseUrl,
+        options: `-c search_path=${schemaName}`,
+        max: 4,
+      });
+      // pg-pool destroys a client whose query failed and opens a new one for the next query. PostgreSQL
+      // reports an error before it aborts the statement's transaction, so the dying backend can still
+      // hold an advisory key the failed read try-locked, and the next read then fails with 40001 (#819).
+      // Releasing the client normally keeps it: its next statement waits for the abort to finish.
+      outcomesPool.query = (async (text: string, values?: unknown[]) => {
+        const client = await outcomesPool.connect();
+        try {
+          return await client.query(text, values);
+        } finally {
+          client.release();
+        }
+      }) as unknown as Pool['query'];
       runOutcomesPrismaTestCommand(['migrate', 'deploy'], {
-        databaseUrl: scopedDatabaseUrl(),
+        databaseUrl: scopedDatabaseUrl(databaseUrl),
       });
       await seedCaptureAndEvidence();
     });
 
     afterAll(async () => {
       await outcomesPool.end();
-      try {
-        await adminPool.query(`DROP SCHEMA "${schemaName}" CASCADE`);
-      } finally {
-        await adminPool.end();
-      }
     });
 
     describe('PostgreSQL external candidate canonical promotion', () => {

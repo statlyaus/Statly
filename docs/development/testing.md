@@ -507,8 +507,13 @@ complete ordered migration history, about 1,200 relations, and `DROP SCHEMA ... 
 every one of them. At the image default of 64 the teardown fails with `out of shared memory`, which
 appears either as that error or as a per-test timeout once several suites run together. CI starts its
 own service container with the same setting, and additionally with `fsync`, `synchronous_commit` and
-`full_page_writes` off, because the database is disposable and each suite replays about 250 migration
+`full_page_writes` off, because the database is disposable and a migration replay is about 250
 transactions.
+
+Both run with `jit=off`. PostgreSQL compiles a plan whose estimated cost is high, and the review
+triggers' recursive JSON queries have high estimates on tiny fixtures, so compiling cost more than
+running. On PostgreSQL 16 the capacity case of `afl-reviewed-session-subset-promotion` took 18 seconds
+with JIT and 6 without.
 
 The suite runs two files at a time, each in its own database. Four saturated the 4-core runner: the
 heaviest files ran two to three times slower than alone and passed their timeouts. The outcomes SQL takes transaction
@@ -518,7 +523,7 @@ schemas of one database produce identical lock keys. A four-worker run on one da
 seven tests this way: lock waits past the test budget, a try-lock raising `changed concurrently` for a
 row in another schema, and a cancelled statement landing on the wrong finalizer.
 
-CI splits the suite across five matrix jobs with `vitest --shard=<n>/5`. Each shard has its own
+CI splits the suite across four matrix jobs with `vitest --shard=<n>/4`. Each shard has its own
 runner and PostgreSQL service, so shards share no database, role or CPU. Vitest's own sharding
 assigns files by a hash of their path, and with three shards it put the four heaviest files in one
 shard: on PR #977's run that shard took 9m45s and the other two 6m28s and 4m44s.
@@ -566,6 +571,14 @@ whose migrations embedded the schema name in their body (0135 and 0139 build `%I
 Everything else refers to the schema by OID. Any other deploy, including a file's second schema, runs
 the real command.
 
+A file that needs several schemas should therefore give each one its own database, from
+`tests/outcomes-integration/outcomesWorkspaceDatabase.ts`. `createOutcomesWorkspaceDatabase()` returns
+the URL of a new template clone, so the next `migrate deploy` adopts. `createOutcomesDatabaseBefore()`
+is for migration tests: it deploys the history before one migration once per file and clones that for
+each case. Every case still starts from its own untouched database, and the helper drops them all
+after the file. A migrated database takes about 29 MB of the local harness's 1 GB, so a file with more
+than about ten cases should drop each one as it finishes with `dropOutcomesWorkspaceDatabase()`.
+
 The global setup proves adoption on every run before enabling it: it deploys into one fresh database,
 adopts into a template clone under the same schema name, and compares every routine definition and
 privilege, relation, column, constraint, index, trigger, view, policy, type, sequence value, row count
@@ -582,7 +595,7 @@ files in jsdom. Starting jsdom for the thousand or so `.test.ts` files, nearly a
 DOM, often took longer than their tests. A `.test.ts` file that does need a DOM starts with
 `// @vitest-environment jsdom`.
 
-CI splits the unit tests across two matrix jobs with `vitest --shard=<n>/2`, by the duration rule
+CI splits the unit tests across three matrix jobs with `vitest --shard=<n>/3`, by the duration rule
 above. The list holds only files that take five seconds or more. The heaviest are three native-PAV
 files (`native-pav-candidate-checkpoint`, `native-pav-final-test-checkpoint` and
 `native-pav-final-execution`), which refit the model against an in-memory SQL fixture and use no

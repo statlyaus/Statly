@@ -48,6 +48,7 @@ import { deriveReviewedSessionCanonicalPromotionProposal } from '@/server/aflTra
 import { createAflTradeExternalCanonicalPromotionReviewDecision } from '@/server/aflTradeIntelligence/source/externalCanonicalPromotionReviewContracts';
 import { createRetainedExternalCaptureFixture } from '../testUtils/retainedExternalCaptureFixture';
 import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { createOutcomesWorkspaceDatabase } from './outcomesWorkspaceDatabase';
 describe.each([
   'consecutive',
   'enumerated',
@@ -69,12 +70,9 @@ describe.each([
   const multiDocument = mode === 'multi_document' || mode === 'rookie_exclusion';
   const rookieExclusion = mode === 'rookie_exclusion';
   const supplementalSelection = mode === 'supplemental_selection';
-  const url = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-  if (!url) throw new Error('Disposable PostgreSQL required.');
   const schema = `reviewed_subset_${mode}_${process.pid}_${Date.now()}`;
-  const admin = new Pool({ connectionString: url });
-  const pool = new Pool({ connectionString: url, options: `-c search_path=${schema}` });
-  const sql = createPgAflOutcomeSqlClient(pool);
+  let pool: Pool;
+  let sql: ReturnType<typeof createPgAflOutcomeSqlClient>;
   let windowExerciseInput: Parameters<typeof verifyWindowSpecialExercise>[1] | undefined;
   const databaseInstant = async () =>
     (
@@ -84,15 +82,15 @@ describe.each([
       )
     ).rows[0]!.at;
   beforeAll(async () => {
-    await admin.query(`CREATE SCHEMA "${schema}"`);
+    const url = await createOutcomesWorkspaceDatabase();
+    pool = new Pool({ connectionString: url, options: `-c search_path=${schema}` });
+    sql = createPgAflOutcomeSqlClient(pool);
     const scoped = new URL(url);
     scoped.searchParams.set('schema', schema);
     runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
   }, 120000);
   afterAll(async () => {
     await pool.end();
-    await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
-    await admin.end();
   });
 
   it(
