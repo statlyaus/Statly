@@ -5,10 +5,10 @@ import type {
   GET as getLineup,
   PATCH as saveLineup,
 } from '@/app/api/leagues/[id]/lineups/[round]/route';
-import type { GET as getMatchups } from '@/app/api/leagues/[id]/matchups/route';
-import type { GET as getStandings } from '@/app/api/leagues/[id]/standings/route';
 import type { GET as getWaivers } from '@/app/api/leagues/[id]/waivers/route';
 import type { ManagerHome } from '@/server/dashboard/managerHome';
+import type { LeagueMatchupReadModel } from '@/server/leagues/matchupReadModel';
+import type { LeagueStandingsHistory } from '@/server/leagues/standingsHistoryLoader';
 import type { LeagueTeamRoster } from '@/server/leagues/teamRosterReadModel';
 import type { loadPlayerMatches } from '@/server/players/playerMatchesReadModel';
 import type { LeaguePlayerDetail, LeaguePlayersPage } from '@/server/players/leaguePlayers';
@@ -62,10 +62,9 @@ describe('answers the phone app reads', () => {
   });
 
   it('matchup and ladder', () => {
-    expectTypeOf<Data<typeof getMatchups>>().not.toBeNever();
-    expectTypeOf<Data<typeof getMatchups>>().toExtend<MatchupAnswer>();
-    expectTypeOf<Data<typeof getStandings>>().not.toBeNever();
-    expectTypeOf<Data<typeof getStandings>>().toExtend<StandingsAnswer>();
+    expectTypeOf<LeagueMatchupReadModel>().toExtend<MatchupAnswer>();
+    // The route adds the coach's own member id.
+    expectTypeOf<LeagueStandingsHistory>().toExtend<Omit<StandingsAnswer, 'viewerMemberId'>>();
     expectTypeOf<LeagueTeamRoster>().toExtend<TeamRosterAnswer>();
   });
 
