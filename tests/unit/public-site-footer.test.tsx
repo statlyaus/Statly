@@ -40,6 +40,7 @@ describe('PublicSiteShell footer', () => {
       ['AFL Trades', '/afl'],
       ['Statly Fantasy', 'https://fantasy.statly.com.au'],
       ['Statly Tipping', 'https://tipping.statly.com.au'],
+      ['AFL fixture', '/fixture'],
     ]);
 
     const trades = within(footer).getByRole('navigation', { name: 'AFL Trades' });

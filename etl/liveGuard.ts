@@ -4,6 +4,8 @@ import { Pool } from 'pg';
 import { runFetchPipeline, runFixturePipeline, runResultPipeline } from './fetchPipeline';
 import { FINAL_STATS_WINDOW_MS, statsWindowOpen } from './fixtureIngest';
 import { pgFixtureStore, type FixtureStore } from './fixtureStore';
+import { pgLiveScoreStore } from './liveScoreStore';
+import { startLiveScores } from './liveScores';
 import {
   dueResultRefresh,
   fullSweepTimerDue,
@@ -24,7 +26,7 @@ function getFixtureStore(): FixtureStore {
   // A stalled connection must fail, not hang the loop past the end of its run.
   sharedPool = new Pool({
     connectionString,
-    max: 2,
+    max: 3,
     connectionTimeoutMillis: 30_000,
     query_timeout: 60_000,
   });
@@ -258,8 +260,21 @@ process.on('SIGTERM', () => {
   void closePool().finally(() => process.exit(0));
 });
 
+/** The guard loop, with live scores kept beside it for as long as it runs. */
+async function run(): Promise<void> {
+  getFixtureStore();
+  const stopLiveScores = sharedPool
+    ? startLiveScores({ store: pgLiveScoreStore(sharedPool) })
+    : async () => undefined;
+  try {
+    await runGuardLoop();
+  } finally {
+    await stopLiveScores();
+  }
+}
+
 if (require.main === module) {
-  runGuardLoop().then(
+  run().then(
     () => closePool().finally(() => process.exit(0)),
     (error) => {
       console.error('Fatal error in guard loop:', error);
