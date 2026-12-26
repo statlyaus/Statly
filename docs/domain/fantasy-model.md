@@ -228,7 +228,11 @@ league when a team's counted players are all zeroed. The player totals therefore
 category.
 
 A season DE% follows the same rule: season effective disposals / season disposals x 100, never a
-sum or mean of round percentages. Each round's stored category row for a ratio category
+sum or mean of round percentages. One player's season DE% is pooled the same way, by
+`src/lib/players/ratioStats.ts`, for Rankings, the draft list, auto-pick, free agents, lineup and
+trade stats and the player page. A Statly Z scores it by volume: how many more effective disposals a
+game he has than the pool's rate would give him from the same disposals, so a good percentage from
+few disposals counts for little. Each round's stored category row for a ratio category
 (`LeagueMatchupScore.categoriesJson`) keeps both sides' numerator and denominator as `homeRatio` and
 `awayRatio` (`{ numerator, denominator }`), so no schema change is needed. The standings tie-break
 total and the team category profile pool these (`aggregateFinalizedCategoryTotals` in

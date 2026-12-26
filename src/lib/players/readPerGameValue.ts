@@ -1,4 +1,5 @@
-import type { FantasyCategoryKey } from '@/types/fantasyCategories';
+import type { RatioTotals } from '@/lib/players/ratioStats';
+import { categoryAggregation, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { PlayerSeasonStatSource } from '@/types/players';
 
 const SOURCE_KEYS_BY_CATEGORY: Partial<Record<FantasyCategoryKey, readonly string[]>> = {
@@ -36,4 +37,18 @@ export function readPerGameValue(
   category: FantasyCategoryKey
 ): number | null {
   return readPlayerSeasonStatAverage(source, sourceKeysFor(category));
+}
+
+/** The season totals behind a ratio category (DE%); null for a counting category or without them. */
+export function readSeasonRatioTotals(
+  source: PlayerSeasonStatSource,
+  category: FantasyCategoryKey
+): RatioTotals | null {
+  const aggregation = categoryAggregation(category);
+  if (aggregation.kind !== 'ratio') return null;
+  const numerator = readPlayerSeasonStatAverage(source, [aggregation.numerator]);
+  const denominator = readPlayerSeasonStatAverage(source, [aggregation.denominator]);
+  if (numerator === null || denominator === null || denominator <= 0) return null;
+  const { games } = source;
+  return { numerator: numerator * games, denominator: denominator * games, games };
 }

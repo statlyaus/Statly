@@ -82,7 +82,8 @@ values are draws. Screens follow the stored direction: the draft
 room's category sort puts the best value first (lowest for `LOW_WINS`), and the matchup totals mark
 each `LOW_WINS` category as "lower wins". Statly Z, the default draft and waiver ranking and the
 auto-pick choice, sums each selected category's z-score against the available pool, negated for a
-`LOW_WINS` category, so a higher value there lowers the score. Its breakdown shows the raw stat and
+`LOW_WINS` category, so a higher value there lowers the score. Disposal efficiency is scored by volume,
+as on Rankings (see [fantasy model](../domain/fantasy-model.md#matchup-calculation)). Its breakdown shows the raw stat and
 the signed z-score, so the entries add up to the total.
 
 A `LOW_WINS` counting category is summed like any other: an empty lineup slot or a starter who did not
