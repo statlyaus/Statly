@@ -87,8 +87,18 @@ export function TradeOfferCard({
   const opponentParty =
     perspectiveParty.memberId === trade.memberOne.memberId ? trade.memberTwo : trade.memberOne;
   const perspectiveMemberId = perspectiveParty.memberId;
-  const sendingHeading = viewerParty ? 'You send' : `${perspectiveParty.teamName} sends`;
-  const receivingHeading = viewerParty ? 'You receive' : `${opponentParty.teamName} sends`;
+  const completed = trade.status === 'COMPLETED';
+  const sends = completed ? 'sent' : 'sends';
+  const sendingHeading = viewerParty
+    ? completed
+      ? 'You sent'
+      : 'You send'
+    : `${perspectiveParty.teamName} ${sends}`;
+  const receivingHeading = viewerParty
+    ? completed
+      ? 'You received'
+      : 'You receive'
+    : `${opponentParty.teamName} ${sends}`;
   const sendingPlayers = offer.players.filter(
     (player) => player.fromMemberId === perspectiveMemberId
   );
@@ -105,8 +115,11 @@ export function TradeOfferCard({
     ),
     youLabel
   );
+  // Squads are today's. Once a trade is decided they may already hold its players, so "after trade"
+  // would count them twice.
+  const undecided = trade.status === 'PENDING' || trade.status === 'ACCEPTED_PENDING_REVIEW';
   const perspectiveSquad =
-    teams.find((team) => team.memberId === perspectiveMemberId)?.players ?? null;
+    (undecided && teams.find((team) => team.memberId === perspectiveMemberId)?.players) || null;
   const timestampMeta = getTradeTimestampMeta(trade);
 
   return (
@@ -206,8 +219,7 @@ function fromPerspective(verdict: TradeVerdict, youLabel: string): TradeVerdict 
   if (youLabel === 'you') return verdict;
   return {
     ...verdict,
-    headline: verdict.headline.replace('for you', `for ${youLabel}`),
-    short: verdict.short.replace(/\byou\b/, youLabel),
+    headline: verdict.headline.replace(/^You (win|lose)/, (_, verb) => `${youLabel} ${verb}s`),
   };
 }
 

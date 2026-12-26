@@ -301,7 +301,6 @@ export function TradeComposer({
             </div>
           ) : (
             <TradeBuildPanel
-              partnerTeamName={partner?.teamName ?? 'your trade partner'}
               give={sendingPlayers}
               get={receivingPlayers}
               playerStats={playerStats}

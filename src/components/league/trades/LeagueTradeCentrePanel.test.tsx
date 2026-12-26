@@ -231,6 +231,82 @@ describe('LeagueTradeCentrePanel', () => {
     expect(screen.getByRole('button', { name: 'Discuss trade: Alpha ↔ Beta' })).toBeInTheDocument();
   });
 
+  it("shows each side's own average in every category", () => {
+    renderOffersPanel();
+
+    const row = screen.getByRole('listitem', {
+      name: 'Kicks: You send 20.0, You receive 24.0, better for you',
+    });
+    expect(within(row).getByText('24.0')).toHaveClass('font-bold');
+    expect(within(row).getByText('20.0')).not.toHaveClass('font-bold');
+  });
+
+  it('prints enough decimals to tell apart averages that round to the same number', () => {
+    renderOffersPanel({
+      ...snapshot,
+      playerStats: {
+        ...snapshot.playerStats,
+        playersById: {
+          'player-1': { gamesPlayed: 22, values: { kicks: 0 } },
+          'player-2': { gamesPlayed: 22, values: { kicks: 1 / 22 } },
+        },
+      },
+    });
+
+    expect(
+      screen.getByRole('listitem', {
+        name: 'Kicks: You send 0.00, You receive 0.05, better for you',
+      })
+    ).toBeInTheDocument();
+  });
+
+  it('marks the lower average as the better one where lower wins', () => {
+    renderOffersPanel({
+      ...snapshot,
+      playerStats: {
+        ...snapshot.playerStats,
+        columns: [{ ...snapshot.playerStats.columns[0], direction: 'LOW_WINS' }],
+      },
+    });
+
+    const row = screen.getByRole('listitem', {
+      name: 'Kicks: You send 20.0, You receive 24.0, worse for you',
+    });
+    expect(within(row).getByText('20.0')).toHaveClass('font-bold');
+    expect(within(row).getByText('(lower is better)')).toBeInTheDocument();
+  });
+
+  it('names the team in the verdict a commissioner reads, whatever its name holds', () => {
+    renderOffersPanel({
+      ...snapshot,
+      isCommissioner: true,
+      teams: snapshot.teams.map((team) => ({ ...team, isViewer: false })),
+      trades: snapshot.trades.map((trade) => ({
+        ...trade,
+        memberOne: { ...trade.memberOne, teamName: 'Big $$ Ballers' },
+      })),
+    });
+
+    expect(screen.getByText('Big $$ Ballers loses 1 of 1 categories')).toBeInTheDocument();
+  });
+
+  // The squads are today's, so a completed trade's players would be counted a second time.
+  it('looks back on a completed trade and claims no squad change', () => {
+    renderOffersPanel({
+      ...snapshot,
+      trades: snapshot.trades.map((trade) => ({
+        ...trade,
+        status: 'COMPLETED',
+        completedAt: '2026-07-22T10:00:00.000Z',
+        allowedActions: [],
+      })),
+    });
+
+    expect(screen.getByRole('heading', { name: 'You sent' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'You received' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Your squad after trade' })).toBeNull();
+  });
+
   it('says a trade is on hold while a bite waits and offers no accept', () => {
     renderOffersPanel({
       ...snapshot,
