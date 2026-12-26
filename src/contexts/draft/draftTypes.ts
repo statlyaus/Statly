@@ -73,6 +73,8 @@ export interface DraftState {
   participants: DraftParticipant[];
   picks: DraftPick[];
   availablePlayers: DraftPlayer[];
+  /** Hydrated player records retained across picks so drafted squads keep Z-score & bye data. */
+  playerDirectory?: Record<string, DraftPlayer>;
   draftReadiness: DraftOperationalReadiness | null;
   selectedCategories: FantasyCategoryKey[];
   /** The league's direction per selected category, from the player pool response. */
@@ -130,6 +132,7 @@ export interface DraftContextValue extends DraftState {
   forceAutoPick: () => Promise<void>;
   updateQueue: (queue: string[]) => Promise<void>;
   addToWatchlist: (playerId: string) => Promise<void>;
+  saveWatchlistNote?: (playerId: string, notes: string) => Promise<void>;
   removeFromWatchlist: (playerId: string) => Promise<void>;
   toggleWatchlist: (playerId: string) => Promise<void>;
   isInWatchlist: (playerId: string) => boolean;

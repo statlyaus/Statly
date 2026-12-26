@@ -260,6 +260,24 @@ export class DraftPrivateStateService {
       throw new DraftPrivateStateNotFoundError('Player not found');
     }
 
+    const normalizedNotes = input.notes !== undefined ? input.notes.trim() || null : undefined;
+
+    let createPriority = input.priority;
+    if (createPriority === undefined) {
+      const existingRows = await prisma.draftWatchlist.findMany({
+        where: { draftId: input.draftId, memberId },
+        select: { priority: true },
+      });
+      const maxPriority = Array.isArray(existingRows)
+        ? existingRows.reduce(
+            (max, row) =>
+              typeof row.priority === 'number' && row.priority > max ? row.priority : max,
+            0
+          )
+        : 0;
+      createPriority = maxPriority + 1;
+    }
+
     const watchlistItem = await prisma.draftWatchlist.upsert({
       where: {
         draftId_memberId_playerId: {
@@ -269,15 +287,15 @@ export class DraftPrivateStateService {
         },
       },
       update: {
-        priority: input.priority ?? 1,
-        notes: input.notes,
+        ...(input.priority !== undefined ? { priority: input.priority } : {}),
+        ...(normalizedNotes !== undefined ? { notes: normalizedNotes } : {}),
       },
       create: {
         draftId: input.draftId,
         memberId,
         playerId: canonicalPlayerId,
-        priority: input.priority ?? 1,
-        notes: input.notes,
+        priority: createPriority,
+        notes: normalizedNotes ?? null,
       },
       include: { player: { select: privatePlayerSelect } },
     });
@@ -289,7 +307,7 @@ export class DraftPrivateStateService {
       details: {
         playerId: canonicalPlayerId,
         action: 'added',
-        priority: input.priority ?? 1,
+        priority: watchlistItem.priority,
       },
     });
 

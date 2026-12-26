@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { commonErrors, errorResponse, successResponse } from '@/lib/apiResponse';
 import { logger } from '@/lib/logger';
+import { MAX_WATCHLIST_NOTE_LENGTH } from '@/lib/players/watchlistNotes';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import {
   DraftPrivateStateAccessError,
@@ -19,7 +20,7 @@ export const revalidate = 0;
 const AddWatchlistItemSchema = z.object({
   playerId: z.string().trim().min(1),
   priority: z.coerce.number().int().positive().optional(),
-  notes: z.string().optional(),
+  notes: z.string().max(MAX_WATCHLIST_NOTE_LENGTH).optional(),
 });
 
 const RemoveWatchlistItemSchema = z.object({

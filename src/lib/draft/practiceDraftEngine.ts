@@ -309,9 +309,7 @@ export function canTeamDraftPlayer(
   return createTeamDraftFitChecker(team, positionLimits)(playerPosition);
 }
 
-function countPrimaryLineCoverage(
-  team: PracticeDraftTeam
-): Record<StartingLine, number> {
+function countPrimaryLineCoverage(team: PracticeDraftTeam): Record<StartingLine, number> {
   const counts: Record<StartingLine, number> = { DEF: 0, MID: 0, RUC: 0, FWD: 0 };
   for (const pick of team.picks) {
     const matched = STARTING_LINES.filter((line) => positionSuitsSlot(pick.player.position, line));
@@ -363,9 +361,7 @@ export function chooseBotPick(
 
   const scored = legalCandidates.map((player) => {
     let score = baseValueForPlayer(player, allPlayers.length);
-    const eligibleLines = STARTING_LINES.filter((line) =>
-      positionSuitsSlot(player.position, line)
-    );
+    const eligibleLines = STARTING_LINES.filter((line) => positionSuitsSlot(player.position, line));
 
     // Reward filling unfilled starting lines, with stronger urgency later in the draft.
     let bestNeedBoost = -0.35;
@@ -445,9 +441,7 @@ export function chooseUserAutoPick(
     if (queued && fits(queued.position)) return queued;
   }
 
-  return (
-    allPlayers.find((player) => !draftedSet.has(player.id) && fits(player.position)) ?? null
-  );
+  return allPlayers.find((player) => !draftedSet.has(player.id) && fits(player.position)) ?? null;
 }
 
 export function applyPracticePick(
@@ -555,9 +549,10 @@ export function getPicksUntilUserTurn(state: PracticeDraftState): number | null 
 export function computeTeamCategoryProfile(
   team: PracticeDraftTeam | null
 ): Record<PracticeCategoryKey, number> {
-  const totals = Object.fromEntries(
-    PRACTICE_NINE_CATEGORIES.map((cat) => [cat.key, 0])
-  ) as Record<PracticeCategoryKey, number>;
+  const totals = Object.fromEntries(PRACTICE_NINE_CATEGORIES.map((cat) => [cat.key, 0])) as Record<
+    PracticeCategoryKey,
+    number
+  >;
   if (!team) return totals;
   for (const pick of team.picks) {
     const zMap = pick.player.categoryZ;
@@ -596,7 +591,9 @@ export function computeRecommendedPicks(
   const scored = legal.slice(0, 40).map((player) => {
     const base = baseValueForPlayer(player, allPlayers.length);
     const eligibleLines = STARTING_LINES.filter((line) => positionSuitsSlot(player.position, line));
-    const openLine = eligibleLines.find((line) => lineCounts[line] < state.config.positionLimits[line]);
+    const openLine = eligibleLines.find(
+      (line) => lineCounts[line] < state.config.positionLimits[line]
+    );
     const needBonus = openLine ? 0.8 : 0;
 
     let catBoost = 0;
@@ -656,6 +653,7 @@ export interface PracticeLeaguePreset {
   teamCount: number;
   positionLimits: DraftPositionLimits;
   format: PracticeDraftFormat;
+  userDraftSlot?: number | null;
 }
 
 export interface PracticePositionalCliff {
@@ -770,9 +768,7 @@ export interface PracticeByeStackWarning {
 /**
  * Flags mid-season bye rounds (rounds 11–16) where a team has 3 or more players out simultaneously.
  */
-export function computeByeStackWarnings(
-  team: PracticeDraftTeam | null
-): PracticeByeStackWarning[] {
+export function computeByeStackWarnings(team: PracticeDraftTeam | null): PracticeByeStackWarning[] {
   if (!team || team.picks.length < 3) return [];
   const byRound = new Map<number, string[]>();
   for (const pick of team.picks) {
@@ -790,9 +786,7 @@ export function computeByeStackWarnings(
     .sort((a, b) => b.count - a.count || a.round - b.round);
 }
 
-export function buildPracticeDraftReportCard(
-  state: PracticeDraftState
-): PracticeReportCard | null {
+export function buildPracticeDraftReportCard(state: PracticeDraftState): PracticeReportCard | null {
   const summaries = buildPracticeDraftSummary(state);
   const userSummary = summaries.find((s) => s.isUser);
   const userTeam = state.teams.find((t) => t.isUser);
@@ -817,9 +811,7 @@ export function buildPracticeDraftReportCard(
   });
 
   const percentile =
-    state.teams.length > 1
-      ? 1 - (userSummary.rank - 1) / (state.teams.length - 1)
-      : 1;
+    state.teams.length > 1 ? 1 - (userSummary.rank - 1) / (state.teams.length - 1) : 1;
   let grade = 'B';
   if (userSummary.rank === 1) grade = 'A+';
   else if (percentile >= 0.85) grade = 'A';

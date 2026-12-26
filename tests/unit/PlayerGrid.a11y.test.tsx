@@ -923,4 +923,79 @@ describe('PlayerGrid accessibility', () => {
     expect(excludeSubBtn).toHaveAttribute('aria-pressed', 'true');
     expect(within(drawer).getByText('2 of 2')).toBeInTheDocument();
   });
+
+  it('supports private tier/fade tags, Avoid filtering, saving scouting notes, and CSV export', async () => {
+    const onSaveWatchlistNote = vi.fn().mockResolvedValue(undefined);
+    const twoPlayers: DraftPlayer[] = [
+      {
+        ...players[0],
+        id: 'p-1',
+        name: 'Nick Daicos',
+        club: 'Collingwood',
+        position: 'DEF/MID',
+      },
+      {
+        ...players[0],
+        id: 'p-2',
+        name: 'Max Gawn',
+        club: 'Melbourne',
+        position: 'RUC',
+      },
+    ];
+
+    render(
+      <PlayerGrid
+        {...defaultProps}
+        players={twoPlayers}
+        allPlayers={twoPlayers}
+        totalPlayers={2}
+        selection={{
+          ...defaultProps.selection,
+          watchedPlayerIds: ['p-1', 'p-2'],
+          notesByPlayerId: new Map([
+            ['p-1', '[Tier 1] Lock at pick 1'],
+            ['p-2', '[Avoid] Soft tissue risk'],
+          ]),
+        }}
+        actions={{
+          ...defaultProps.actions,
+          onSaveWatchlistNote,
+        }}
+      />
+    );
+
+    const table = screen.getByRole('table', { name: /available draft players/i });
+    expect(within(table).getByText('Tier 1')).toBeInTheDocument();
+    expect(within(table).getByText('Avoid')).toBeInTheDocument();
+
+    // Hide Avoid / Fade hides Max Gawn while keeping Nick Daicos
+    fireEvent.change(screen.getByLabelText('Shortlist'), {
+      target: { value: 'HIDE_AVOID' },
+    });
+    expect(within(table).getByText('Nick Daicos')).toBeInTheDocument();
+    expect(within(table).queryByText('Max Gawn')).not.toBeInTheDocument();
+
+    // Avoid / Fade only isolates Max Gawn
+    fireEvent.change(screen.getByLabelText('Shortlist'), {
+      target: { value: 'AVOID' },
+    });
+    expect(within(table).queryByText('Nick Daicos')).not.toBeInTheDocument();
+    expect(within(table).getByText('Max Gawn')).toBeInTheDocument();
+
+    // Export CSV button is accessible and present
+    expect(screen.getByRole('button', { name: 'Export CSV' })).toBeInTheDocument();
+
+    // Open Max Gawn's drawer, switch tag to Sleeper, edit note, and save
+    fireEvent.click(screen.getByRole('button', { name: 'Max Gawn, view multi-year stats' }));
+    const drawer = screen.getByRole('dialog', { name: 'Max Gawn' });
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Sleeper' }));
+    fireEvent.change(within(drawer).getByLabelText('Scouting note'), {
+      target: { value: 'Value if he falls to R3' },
+    });
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Save note' }));
+
+    await waitFor(() => {
+      expect(onSaveWatchlistNote).toHaveBeenCalledWith('p-2', '[Sleeper] Value if he falls to R3');
+    });
+  });
 });

@@ -393,6 +393,91 @@ export function useDraftCommands({
     ]
   );
 
+  const saveWatchlistNote = useCallback(
+    async (playerId: string, notes: string) => {
+      const normalizedPlayerId = String(playerId);
+      if (!memberId) return;
+      if (state.pendingWatchlistPlayerIds.some((id) => String(id) === normalizedPlayerId)) {
+        return;
+      }
+
+      const existing = state.watchlistItems.find(
+        (item) => String(item.playerId) === normalizedPlayerId
+      );
+      const player = state.availablePlayers.find(
+        (entry) => String(entry.id) === normalizedPlayerId
+      );
+      const priority =
+        existing?.priority ??
+        Math.max(0, ...state.watchlistItems.map((item) => Number(item.priority ?? 0))) + 1;
+      const trimmedNotes = notes.trim();
+      const optimisticItem = normalizeWatchlistItem(
+        {
+          id: existing?.id ?? `optimistic-watchlist-${normalizedPlayerId}`,
+          playerId: normalizedPlayerId,
+          priority,
+          notes: trimmedNotes || undefined,
+          addedAt: existing?.addedAt ?? new Date().toISOString(),
+          player: existing?.player,
+        },
+        player,
+        priority
+      );
+
+      dispatch({ type: 'SET_WATCHLIST_PENDING', playerId: normalizedPlayerId, pending: true });
+      invalidatePrivateStateHydration();
+      if (optimisticItem) {
+        dispatch({ type: 'MERGE_WATCHLIST_ITEM', item: optimisticItem });
+      }
+
+      try {
+        const res = await fetchApi(`drafts/${draftId}/watchlist`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            playerId: normalizedPlayerId,
+            ...(existing ? {} : { priority }),
+            notes: trimmedNotes,
+          }),
+        });
+
+        const persistedItem = normalizeWatchlistItem(
+          res?.data?.watchlistItem ?? res?.watchlistItem,
+          player,
+          priority
+        );
+        if (persistedItem) {
+          dispatch({ type: 'MERGE_WATCHLIST_ITEM', item: persistedItem });
+        } else {
+          await hydratePrivateDraftState(memberId);
+        }
+      } catch (err: any) {
+        console.warn('Failed to save watchlist note', err);
+        if (existing) {
+          dispatch({ type: 'MERGE_WATCHLIST_ITEM', item: existing });
+        } else {
+          dispatch({ type: 'REMOVE_WATCHLIST_ITEM', playerId: normalizedPlayerId });
+        }
+        throw err instanceof Error ? err : new Error('Failed to save watchlist note');
+      } finally {
+        if (isMounted.current) {
+          dispatch({ type: 'SET_WATCHLIST_PENDING', playerId: normalizedPlayerId, pending: false });
+        }
+      }
+    },
+    [
+      dispatch,
+      draftId,
+      hydratePrivateDraftState,
+      invalidatePrivateStateHydration,
+      isMounted,
+      memberId,
+      state.availablePlayers,
+      state.pendingWatchlistPlayerIds,
+      state.watchlistItems,
+    ]
+  );
+
   const removeFromWatchlist = useCallback(
     async (playerId: string) => {
       const normalizedPlayerId = String(playerId);
@@ -470,6 +555,7 @@ export function useDraftCommands({
     makePick,
     updateQueue,
     addToWatchlist,
+    saveWatchlistNote,
     removeFromWatchlist,
     toggleWatchlist,
     isInWatchlist,

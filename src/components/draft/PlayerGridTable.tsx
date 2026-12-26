@@ -54,6 +54,7 @@ export interface PlayerGridTableSelection {
   selectedPlayerId: string | null;
   queuedIds: ReadonlySet<string>;
   watchedIds: ReadonlySet<string>;
+  notesByPlayerId?: ReadonlyMap<string, string>;
   comparedIds?: ReadonlySet<string>;
   isCompareFull?: boolean;
   pendingWatchlistIds: ReadonlySet<string>;
@@ -126,6 +127,7 @@ export function PlayerGridTable({
     selectedPlayerId,
     queuedIds,
     watchedIds,
+    notesByPlayerId,
     comparedIds,
     isCompareFull = false,
     pendingWatchlistIds,
@@ -384,6 +386,7 @@ export function PlayerGridTable({
                       isSelected={selectedPlayerId === player.id}
                       isQueued={queuedIds.has(player.id)}
                       isWatched={watchedIds.has(player.id)}
+                      watchlistNote={notesByPlayerId?.get(player.id)}
                       isCompared={comparedIds?.has(player.id) ?? false}
                       isCompareFull={isCompareFull}
                       isWatchlistPending={pendingWatchlistIds.has(player.id)}

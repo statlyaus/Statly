@@ -15,6 +15,7 @@ import DraftErrorBoundary from '@/components/ui/ErrorBoundary';
 import { useDraft } from '@/contexts/DraftContext';
 import { useFocusTrap } from '@/hooks/useAccessibility';
 import { countDraftedByLine } from '@/lib/players/positionalVorp';
+import { isAvoidWatchlistNote } from '@/lib/players/watchlistNotes';
 import { cn } from '@/lib/utils';
 import {
   toLivePickHeaderData,
@@ -22,6 +23,7 @@ import {
   toFeedParticipants,
 } from '@/lib/mappers/draftUiMappers';
 import type { DraftPlayer, DraftParticipant, DraftPick } from '@/types/draft';
+import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 
 import { BloodsuckerDrawPanel } from '@/components/league/bloodsucker/BloodsuckerDrawPanel';
 
@@ -31,6 +33,7 @@ import DraftLeftRail from './DraftLeftRail';
 import DraftQueue from './DraftQueue';
 import DraftStatusBanner from './DraftStatusBanner';
 import PlayerGrid from './PlayerGrid';
+import { SquadBuildAnalyzerPanel } from './SquadBuildAnalyzerPanel';
 import { toggleComparisonPlayerId } from './playerComparisonModel';
 import { isSeasonCachedLocally } from './playerResearchModel';
 import { sortDraftPlayers, type PlayerSortKey } from './sortDraftPlayers';
@@ -67,6 +70,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   const [isMobileRailOpen, setIsMobileRailOpen] = useState(false);
   const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(null);
   const [comparedPlayerIds, setComparedPlayerIds] = useState<string[]>([]);
+  const [puntedCategories, setPuntedCategories] = useState<FantasyCategoryKey[]>([]);
 
   const handleToggleComparedPlayer = useCallback((playerId: string) => {
     setComparedPlayerIds((current) => toggleComparisonPlayerId(current, playerId));
@@ -204,6 +208,66 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
       draftedCountByLine: countDraftedByLine(picks.map((pick) => pick.player?.position)),
     }),
     [draftPositionLimits, participants.length, picks]
+  );
+
+  const notesByPlayerId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of watchlistItems) {
+      if (item.notes) map.set(String(item.playerId), item.notes);
+    }
+    return map;
+  }, [watchlistItems]);
+
+  const playersById = useMemo(
+    () => new Map(playersList.map((player) => [player.id, player])),
+    [playersList]
+  );
+
+  const playerDirectory = draft.playerDirectory;
+
+  const myDraftedPlayers = useMemo(
+    () =>
+      picks
+        .filter(
+          (pick) =>
+            (userMemberId && String(pick.member?.id ?? '') === String(userMemberId)) ||
+            (userId && String(pick.member?.userId ?? '') === String(userId))
+        )
+        .map((pick) => {
+          const raw = pick.player;
+          if (!raw) return null;
+          const hydrated = playerDirectory?.[String(raw.id)] ?? playersById.get(String(raw.id));
+          return hydrated
+            ? {
+                ...hydrated,
+                ...raw,
+                statlyZScore: hydrated.statlyZScore ?? raw.statlyZScore,
+                statlyZBreakdown: hydrated.statlyZBreakdown ?? raw.statlyZBreakdown,
+                statlyZMissingCategories:
+                  hydrated.statlyZMissingCategories ?? raw.statlyZMissingCategories,
+                byeRounds: hydrated.byeRounds ?? raw.byeRounds,
+              }
+            : raw;
+        })
+        .filter((player): player is DraftPlayer => Boolean(player)),
+    [picks, playerDirectory, playersById, userId, userMemberId]
+  );
+
+  const myQueuedPlayers = useMemo(
+    () =>
+      queuePlayerIds
+        .map((id) => playersById.get(id))
+        .filter((player): player is DraftPlayer => Boolean(player)),
+    [playersById, queuePlayerIds]
+  );
+
+  const myWatchedPlayers = useMemo(
+    () =>
+      watchlistItems
+        .filter((item) => !isAvoidWatchlistNote(item.notes))
+        .map((item) => playersById.get(String(item.playerId)))
+        .filter((player): player is DraftPlayer => Boolean(player)),
+    [playersById, watchlistItems]
   );
   const statusTone =
     {
@@ -477,6 +541,14 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                 </div>
 
                 <div className="flex flex-wrap gap-3">
+                  {activeDraft.leagueId && activeDraft.status !== 'LIVE' ? (
+                    <Link
+                      href={`/drafts/practice?leagueId=${encodeURIComponent(String(activeDraft.leagueId))}`}
+                      className={buttonStyles()}
+                    >
+                      Practice mock draft
+                    </Link>
+                  ) : null}
                   {activeDraft.leagueId ? (
                     <button
                       type="button"
@@ -576,19 +648,30 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                 />
               </div>
 
-              <div className="flex min-h-0 min-w-0 overflow-x-auto">
+              <div className="flex min-h-0 min-w-0 flex-col gap-3 overflow-x-auto">
+                <SquadBuildAnalyzerPanel
+                  draftedPlayers={myDraftedPlayers}
+                  queuedPlayers={myQueuedPlayers}
+                  watchlistPlayers={myWatchedPlayers}
+                  categories={selectedCategories}
+                  puntedCategories={puntedCategories}
+                  positionLimits={draftPositionLimits}
+                  className="ground-white"
+                />
                 <PlayerGrid
-                  className="ground-white h-full min-h-[30rem] border-border bg-card text-foreground"
+                  className="ground-white h-full min-h-[30rem] flex-1 border-border bg-card text-foreground"
                   players={filteredPlayers}
                   allPlayers={playersList}
                   totalPlayers={playersList.length}
                   selectedCategories={selectedCategories}
                   categoryDirections={categoryDirections}
                   vorpConfig={vorpConfig}
+                  onPuntedCategoriesChange={setPuntedCategories}
                   selection={{
                     canMakePick,
                     queuedPlayerIds: me?.queue || [],
                     watchedPlayerIds: watchlistItems.map((item) => item.playerId),
+                    notesByPlayerId,
                     pendingWatchlistPlayerIds: draft.pendingWatchlistPlayerIds,
                     isLoading: draft.isSaving,
                     isQueueMutationPending,
@@ -613,6 +696,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                     onPlayerSelect: handlePlayerSelect,
                     onAddToQueue: handleAddToQueue,
                     onToggleWatchlist: handleToggleWatchlist,
+                    onSaveWatchlistNote: draft.saveWatchlistNote,
                   }}
                   emptyStateMessage={emptyPlayerMessage}
                   inspectedPlayerId={inspectedPlayerId}
