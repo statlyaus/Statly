@@ -281,4 +281,83 @@ describe('WaiverFAABSystem claim submission', () => {
 
     expect(screen.getByText('Unavailable')).toBeInTheDocument();
   });
+  describe('opened from a player page link', () => {
+    const other = { ...player, id: 'player-2', name: 'Nick Daicos', position: 'MID' };
+    const onSubmitClaim = vi.fn(async (): Promise<WaiverClaimSubmitResult> => ({
+      ok: true,
+      claim: { id: 'claim-1', playerName: 'Darcy Cameron', bidAmount: 9 },
+    }));
+    const page = (initialPlayerId = player.id, availablePlayers = [player, other]) => (
+      <WaiverFAABSystem
+        playerPool={{
+          availablePlayers,
+          selectedCategories: ['goals'],
+          initialPlayerId,
+        }}
+        budget={{ currentBalance: 75, totalBudget: 100 }}
+        actions={{ onSubmitClaim }}
+      />
+    );
+    const claimFor = (name: string) =>
+      screen.queryByRole('button', { name: `Submit claim for ${name}` });
+
+    it('fills the form with the linked player once he is in the list', () => {
+      const { rerender } = render(page(player.id, []));
+      rerender(page());
+
+      expect(claimFor('Darcy Cameron')).toBeInTheDocument();
+      expect(screen.getByLabelText('Search players')).toHaveValue('Darcy Cameron');
+    });
+
+    it('lets the coach choose somebody else', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(page());
+      await user.clear(screen.getByLabelText('Search players'));
+      await user.click(screen.getByRole('button', { name: 'Claim Nick Daicos' }));
+      // A refresh hands the page a new list; it is not a new link.
+      rerender(page(player.id, [{ ...player }, { ...other }]));
+
+      expect(claimFor('Nick Daicos')).toBeInTheDocument();
+      expect(claimFor('Darcy Cameron')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Search players')).toHaveValue('');
+    });
+
+    it('keeps a choice made before the linked player had loaded', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(page(player.id, [other]));
+      await user.click(screen.getByRole('button', { name: 'Claim Nick Daicos' }));
+      rerender(page());
+
+      expect(claimFor('Nick Daicos')).toBeInTheDocument();
+    });
+
+    it('stays closed after Cancel', async () => {
+      const user = userEvent.setup();
+      render(page());
+      await user.click(
+        screen.getByRole('button', { name: 'Cancel claim setup for Darcy Cameron' })
+      );
+
+      expect(claimFor('Darcy Cameron')).not.toBeInTheDocument();
+    });
+
+    it('stays closed after the claim is stored', async () => {
+      const user = userEvent.setup();
+      render(page());
+      await user.click(screen.getByRole('button', { name: 'Submit claim for Darcy Cameron' }));
+      await user.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Place bid' })
+      );
+
+      expect(await screen.findByRole('status')).toHaveTextContent('Claim stored: Darcy Cameron');
+      expect(claimFor('Darcy Cameron')).not.toBeInTheDocument();
+    });
+
+    it('fills the form again for a different link', () => {
+      const { rerender } = render(page());
+      rerender(page(other.id));
+
+      expect(claimFor('Nick Daicos')).toBeInTheDocument();
+    });
+  });
 });

@@ -25,6 +25,7 @@ import {
 import { normalizeCategoryDirections } from './categoryDirections';
 import { parseLeagueCategories } from './defaultLineups';
 import { LeagueBusyError, SCHEDULED_LEAGUE_LOCK } from './leagueRowLock';
+import { loadEarlierRoundGames, type EarlierRoundGamesResult } from './playerMoveLock';
 import { publishLeagueSystemMessage } from './social/socialSystemEvents';
 
 /**
@@ -168,9 +169,14 @@ async function rosterIds(tx: Transaction, leagueId: string, memberId: string) {
   return rows.map((row) => row.playerId);
 }
 
-/** E8: from a round's first lock until it ends, no bite runs. */
-function roundInProgress(tx: Transaction, bite: LeagueBite, now: Date): Promise<boolean> {
-  return assertNoRoundInProgress(tx, bite.leagueId, now).then(
+/** E8: from a round's first lock until it ends, or during a postponed match, no bite runs. */
+function roundInProgress(
+  tx: Transaction,
+  bite: LeagueBite,
+  now: Date,
+  earlier: EarlierRoundGamesResult
+): Promise<boolean> {
+  return assertNoRoundInProgress(tx, bite.leagueId, now, earlier).then(
     () => false,
     (error: unknown) => {
       if (error instanceof BiteError && error.code === 'ROUND_IN_PROGRESS') return true;
@@ -185,8 +191,16 @@ export async function autoBite(
   scores: () => Promise<LeagueScores>,
   now: Date
 ): Promise<AutoBiteOutcome> {
+  const earlier = await loadEarlierRoundGames(candidate.leagueId, now);
+  if (!earlier.ok) {
+    logger.warn('Bloodsucker auto-bite waits for match timing', { biteId: candidate.id });
+    return { kind: 'SKIPPED', reason: 'TIMING_UNAVAILABLE' };
+  }
   // A bite already waiting skips the stats read while its round is still in progress.
-  if (candidate.status === 'WAITING_LOCK' && (await roundInProgress(prisma, candidate, now))) {
+  if (
+    candidate.status === 'WAITING_LOCK' &&
+    (await roundInProgress(prisma, candidate, now, earlier))
+  ) {
     return { kind: 'SKIPPED', reason: 'ROUND_IN_PROGRESS' };
   }
   // Loaded before the transaction so the League lock is never held across the stats read.
@@ -200,7 +214,7 @@ export async function autoBite(
       await assertOldestOpenBite(tx, bite);
       await assertMatchupFinal(tx, bite);
 
-      if (await roundInProgress(tx, bite, now)) {
+      if (await roundInProgress(tx, bite, now, earlier)) {
         if (bite.status === 'WAITING_LOCK') {
           return { kind: 'SKIPPED', reason: 'ROUND_IN_PROGRESS' } as const;
         }
@@ -273,7 +287,11 @@ export async function autoBite(
       const reason = bite.status === 'WAITING_LOCK' ? 'LOCK_RELEASED' : 'DEADLINE';
 
       const takenSlot = await takenSlotOf(tx, bite, pair.takenPlayerId);
-      const swap = await swapBitePlayers(tx, bite, { ...pair, now });
+      const swap = await swapBitePlayers(tx, bite, {
+        ...pair,
+        earlierRounds: earlier.earlierRounds,
+        now,
+      });
       const updated = await tx.leagueBite.update({
         where: { id: bite.id },
         data: {

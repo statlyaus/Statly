@@ -1,6 +1,12 @@
 import type { Player } from '@/types/players';
 import type { MatchLog } from '@/types/matchLogs';
-import { FANTASY_CATEGORIES, REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
+import {
+  categoryAggregation,
+  FANTASY_CATEGORIES,
+  REAL_DATA_NINE_CATEGORY_PRESET,
+  type FantasyCategoryKey,
+} from '@/types/fantasyCategories';
+import { pooledRatio, sumRatioGames } from '@/lib/players/ratioStats';
 
 export const categoryProfile = REAL_DATA_NINE_CATEGORY_PRESET.map((key) => ({
   key,
@@ -121,7 +127,15 @@ export function average(values: number[]): number | null {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
-export function averageMatchCategory(matchLogs: MatchLog[], key: string): number | null {
+/** A category's per-game average over these matches; DE% is pooled by disposals, as Rankings has it. */
+export function averageMatchCategory(
+  matchLogs: MatchLog[],
+  key: FantasyCategoryKey
+): number | null {
+  const aggregation = categoryAggregation(key);
+  if (aggregation.kind === 'ratio') {
+    return pooledRatio(sumRatioGames(matchLogs, aggregation, readMatchCategory), aggregation.scale);
+  }
   const values = matchLogs
     .map((log) => readMatchCategory(log, key))
     .filter((value): value is number => value !== null);

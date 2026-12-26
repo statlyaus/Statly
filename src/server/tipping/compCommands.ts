@@ -5,7 +5,7 @@ import { Prisma, type PrismaClient, type TippingMissedTipRule } from '@prisma/cl
 import { buildExternalUserEmail } from '@/lib/externalUserEmail';
 import { prisma } from '@/lib/prisma';
 
-import { currentTippingSeason, loadSeasonFixture } from './fixture';
+import { compSeason, loadSeasonFixture } from './fixture';
 
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const TIPPING_INVITE_CODE_LENGTH = 8;
@@ -40,7 +40,7 @@ export type CompCommandResult<T> =
 
 type CompClient = Pick<
   PrismaClient,
-  '$transaction' | 'tippingComp' | 'tippingCompMember' | 'aflMatch'
+  '$transaction' | 'tippingComp' | 'tippingCompMember' | 'aflMatch' | 'aflMatchResult'
 >;
 
 function fail(
@@ -167,7 +167,7 @@ export async function createTippingComp(
   if (!rules.ok) return fail('invalid-input', 'Choose a missed-tip rule and a bonus from 0 to 9.');
 
   const now = input.now ?? new Date();
-  const season = input.season ?? (await currentTippingSeason(now, client, 'next'));
+  const season = input.season ?? (await compSeason(now, client));
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const inviteCode = generateTippingInviteCode();
@@ -439,8 +439,7 @@ export async function renewTippingComp(
   if (input.name !== undefined && input.name !== null && !name) {
     return fail('invalid-input', 'Give the comp a name of up to 60 characters.');
   }
-  const target =
-    input.season ?? (await currentTippingSeason(input.now ?? new Date(), client, 'next'));
+  const target = input.season ?? (await compSeason(input.now ?? new Date(), client));
   const renewalSelect = {
     id: true,
     inviteCode: true,

@@ -74,7 +74,11 @@ describe('team action drop commit', () => {
     tx.leagueRosterPlayer.deleteMany.mockResolvedValue({ count: 1 });
     tx.leagueBite.findFirst.mockResolvedValue(null);
     tx.teamAction.create.mockResolvedValue({ id: 'action-1' });
-    moveLock.findPlayersLockedForMove.mockResolvedValue({ ok: true, lockedPlayers: [] });
+    moveLock.findPlayersLockedForMove.mockResolvedValue({
+      ok: true,
+      lockedPlayers: [],
+      earlierRounds: [],
+    });
     moveLock.removePlayersFromOpenLineups.mockResolvedValue(1);
     transactionWindow.getTransactionWindow.mockResolvedValue({ open: true });
   });
@@ -158,11 +162,13 @@ describe('team action drop commit', () => {
     expect(moveLock.findPlayersLockedForMove).toHaveBeenCalledWith({
       leagueId: 'league-1',
       playerIds: ['player-1'],
+      now: expect.any(Date),
     });
     expect(moveLock.removePlayersFromOpenLineups).toHaveBeenCalledWith(tx, {
       leagueId: 'league-1',
       memberId: 'member-1',
       playerIds: ['player-1'],
+      earlierRounds: [],
       now: expect.any(Date),
     });
   });

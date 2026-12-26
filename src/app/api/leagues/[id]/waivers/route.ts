@@ -187,6 +187,11 @@ async function loadAvailablePlayers(input: {
     input.selectedCategories,
     input.categoryDirections
   );
+  // With no category to score him on, the total is an empty sum, not an average player's 0.
+  const readScore = (playerId: string): number | undefined => {
+    const statlyZ = statlyZScores.get(playerId);
+    return statlyZ?.breakdown.length ? statlyZ.score : undefined;
+  };
   const {
     page: players,
     nextCursor,
@@ -194,7 +199,7 @@ async function loadAvailablePlayers(input: {
   } = pageAvailablePlayers(
     normalizedPlayers.map((player) => ({
       ...player,
-      statlyZScore: statlyZScores.get(player.id)?.score ?? 0,
+      statlyZScore: readScore(player.id),
     })),
     input
   );
@@ -221,7 +226,7 @@ async function loadAvailablePlayers(input: {
       gamesPlayed: draftPlayer.gamesPlayed,
       stats: draftPlayer.stats,
       statsTotal: draftPlayer.statsTotal,
-      statlyZScore: statlyZScore?.score ?? 0,
+      statlyZScore: readScore(player.id),
       statlyZBreakdown: statlyZScore?.breakdown ?? [],
       statlyZMissingCategories: statlyZScore?.missingCategories ?? input.selectedCategories,
       waiverOnly: Boolean(hold),

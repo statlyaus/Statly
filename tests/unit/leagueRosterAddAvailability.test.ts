@@ -77,7 +77,11 @@ describe('league roster free-agent add eligibility', () => {
     vi.clearAllMocks();
 
     authMocks.getAuthenticatedUserId.mockResolvedValue('user-1');
-    moveLock.findPlayersLockedForMove.mockResolvedValue({ ok: true, lockedPlayers: [] });
+    moveLock.findPlayersLockedForMove.mockResolvedValue({
+      ok: true,
+      lockedPlayers: [],
+      earlierRounds: [],
+    });
     prismaMocks.$executeRaw.mockResolvedValue(1);
     prismaMocks.draft.findFirst.mockResolvedValue({ status: 'COMPLETED' });
     prismaMocks.league.findUnique.mockResolvedValue({ activeSeasonId: 'season-1' });

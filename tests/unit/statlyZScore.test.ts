@@ -6,6 +6,7 @@ import {
   calculateStatlyZScores,
   type StatlyZPlayerInput,
 } from '@/server/draft/readModels/draftPlayerReadModel';
+import { toSeasonStatSource } from '@/server/players/playerPoolReadModel';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 
 const categories = ['goals', 'tackles', 'inside50s'] satisfies FantasyCategoryKey[];
@@ -176,5 +177,36 @@ describe('calculateStatlyZScores', () => {
     expect(player.stats?.goals).toBe(1.4);
     expect(player.stats?.marks).toBe(2.7);
     expect(player.stats?.tackles).toBe(3.4);
+  });
+  it('scores disposal efficiency by volume, as Rankings does', () => {
+    const season = (id: string, effectiveDisposals: number, disposals: number) => ({
+      id,
+      name: id,
+      team: 'Carlton',
+      position: 'MID',
+      stats: {},
+      statsBySeason: {
+        '2026': toSeasonStatSource({
+          season: 2026,
+          games: 10,
+          totalsJson: { effective_disposals: effectiveDisposals, disposals },
+          gamesByStatJson: { effective_disposals: 10, disposals: 10 },
+        }),
+      },
+    });
+    const source = [season('few', 27, 30), season('many', 240, 300), season('loose', 120, 200)];
+    const lookup = buildDraftPlayerStatsLookup(source, { season: 2026 });
+    const scores = calculateStatlyZScores(
+      source.map(({ id, name, team, position }) =>
+        buildAvailableDraftPlayer({ id, name, position, club: team }, lookup)
+      ),
+      ['disposalEffPct']
+    );
+
+    // 90% of 3 a game helps a team's DE% less than 80% of 30.
+    expect(scores.get('few')?.breakdown[0].value).toBe(90);
+    expect(scores.get('many')?.breakdown[0].value).toBe(80);
+    expect(scores.get('many')?.score).toBeGreaterThan(scores.get('few')?.score ?? NaN);
+    expect(scores.get('few')?.score).toBeGreaterThan(scores.get('loose')?.score ?? NaN);
   });
 });

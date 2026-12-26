@@ -58,6 +58,13 @@ describe('round in progress', () => {
     expect(findFirstOpenRound([roundOne, roundThree], NOW)).toBe(3);
     expect(findFirstOpenRound([roundOne], NOW)).toBeNull();
   });
+
+  it('never goes back to an older round a postponed match has kept open', () => {
+    const openRoundOne = { ...roundOne, status: 'LOCKED' as const, endsAt: null };
+    const finalRoundTwo = { ...roundTwo, status: 'FINAL' as const };
+    expect(findRoundInProgress([openRoundOne, finalRoundTwo, roundThree], NOW)).toBeNull();
+    expect(findFirstOpenRound([openRoundOne, finalRoundTwo, roundThree], NOW)).toBe(3);
+  });
 });
 
 describe('findPlayersLockedForMove', () => {
@@ -94,6 +101,7 @@ describe('findPlayersLockedForMove', () => {
     expect(result).toEqual({
       ok: true,
       lockedPlayers: [{ playerId: 'started', name: 'Started Player' }],
+      earlierRounds: [],
     });
     expect(getRoundMatchesResult).toHaveBeenCalledWith(2026, 2);
     expect(prismaMocks.leagueCompetitionRound.findMany).toHaveBeenCalledWith(
@@ -108,7 +116,7 @@ describe('findPlayersLockedForMove', () => {
 
     await expect(
       findPlayersLockedForMove({ leagueId: 'league-1', playerIds: ['started'], now: NOW })
-    ).resolves.toEqual({ ok: true, lockedPlayers: [] });
+    ).resolves.toEqual({ ok: true, lockedPlayers: [], earlierRounds: [] });
     expect(getRoundMatchesResult).not.toHaveBeenCalled();
   });
 
@@ -117,7 +125,7 @@ describe('findPlayersLockedForMove', () => {
 
     await expect(
       findPlayersLockedForMove({ leagueId: 'league-1', playerIds: ['started'], now: NOW })
-    ).resolves.toEqual({ ok: true, lockedPlayers: [] });
+    ).resolves.toEqual({ ok: true, lockedPlayers: [], earlierRounds: [] });
     expect(prismaMocks.leagueCompetitionRound.findMany).not.toHaveBeenCalled();
   });
 
@@ -131,6 +139,7 @@ describe('findPlayersLockedForMove', () => {
     ).resolves.toEqual({
       ok: true,
       lockedPlayers: [{ playerId: 'unknown', name: 'Unknown Club' }],
+      earlierRounds: [],
     });
   });
 
@@ -139,6 +148,62 @@ describe('findPlayersLockedForMove', () => {
 
     await expect(
       findPlayersLockedForMove({ leagueId: 'league-1', playerIds: ['later'], now: NOW })
+    ).resolves.toEqual({
+      ok: false,
+      error: 'Official AFL match timing is temporarily unavailable.',
+    });
+  });
+});
+
+describe('an earlier round a postponed match has kept open', () => {
+  const openRoundOne = { ...roundOne, status: 'SCHEDULED' as const, endsAt: null };
+  const finalRoundTwo = { ...roundTwo, status: 'FINAL' as const };
+  const lockedAt = async (now: string, start: string) => {
+    getRoundMatchesResult.mockResolvedValue({
+      ok: true,
+      matches: [
+        match('Carlton', 'Collingwood', '2026-07-09T09:30:00.000Z'),
+        match('Geelong', 'Hawthorn', start),
+      ],
+    });
+    const result = await findPlayersLockedForMove({
+      leagueId: 'league-1',
+      playerIds: ['played', 'postponed'],
+      now: new Date(now),
+    });
+    if (!result.ok) throw new Error(result.error);
+    return result.lockedPlayers.map((player) => player.playerId);
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prismaMocks.league.findUnique.mockResolvedValue({ activeSeasonId: 'season-1' });
+    prismaMocks.leagueSettings.findFirst.mockResolvedValue({ competitionRulesVersion: 1 });
+    prismaMocks.leagueCompetitionRound.findMany.mockResolvedValue([openRoundOne, finalRoundTwo]);
+    prismaMocks.player.findMany.mockResolvedValue([
+      { id: 'played', name: 'Played', club: 'Carlton' },
+      { id: 'postponed', name: 'Postponed', club: 'Geelong' },
+    ]);
+  });
+
+  it("holds only the players of the postponed match, for a game's length from its start", async () => {
+    const start = '2026-07-21T09:00:00.000Z';
+    await expect(lockedAt('2026-07-21T08:59:00.000Z', start)).resolves.toEqual([]);
+    await expect(lockedAt('2026-07-21T09:00:00.000Z', start)).resolves.toEqual(['postponed']);
+    await expect(lockedAt('2026-07-21T11:59:00.000Z', start)).resolves.toEqual(['postponed']);
+    await expect(lockedAt('2026-07-21T12:00:00.000Z', start)).resolves.toEqual([]);
+  });
+
+  it("holds a match that the next round's start overlaps for a game's length", async () => {
+    const start = '2026-07-16T08:00:00.000Z';
+    await expect(lockedAt('2026-07-16T10:59:00.000Z', start)).resolves.toEqual(['postponed']);
+    await expect(lockedAt('2026-07-16T11:00:00.000Z', start)).resolves.toEqual([]);
+  });
+
+  it('fails closed when its match times cannot be read', async () => {
+    getRoundMatchesResult.mockResolvedValue({ ok: false, error: new Error('down') });
+    await expect(
+      findPlayersLockedForMove({ leagueId: 'league-1', playerIds: ['played'], now: NOW })
     ).resolves.toEqual({
       ok: false,
       error: 'Official AFL match timing is temporarily unavailable.',

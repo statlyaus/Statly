@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 
+import { pooledRatio } from '@/lib/players/ratioStats';
 import { prisma } from '@/lib/prisma';
 import type { Player, PlayerSeasonStatBasis, PlayerSeasonStatSource } from '@/types/players';
 
@@ -43,8 +44,8 @@ export const APP_STAT_KEY: Record<string, string> = {
   tog_pct: 'timeOnGroundPct',
 };
 
-/** Percentages: a season figure is the mean of the games, never a sum. */
-const PER_GAME_ONLY = new Set(['disposal_efficiency', 'tog_pct']);
+/** A percentage with no volume to pool it by: its season figure is the mean of the games. */
+const PER_GAME_ONLY = new Set(['tog_pct']);
 
 type StoredSeasonStat = {
   season: number;
@@ -67,7 +68,8 @@ const asNumberRecord = (value: Prisma.JsonValue): Record<string, number> =>
  * A stored season as the app's stat source. Counts are season totals; a count some games did not
  * report is scaled to all the games, so its per-game value is its mean over the games that did
  * (readers divide totals by `games`). A scaled count is therefore not a true season total.
- * Percentages are the mean of the games, read per game.
+ * Time on ground is the mean of the games. Disposal efficiency is effective disposals over disposals,
+ * as Rankings has it; the stored sum of its match percentages is never read.
  */
 export function toSeasonStatSource(row: StoredSeasonStat): PlayerSeasonStatSource {
   const totals = asNumberRecord(row.totalsJson);
@@ -77,7 +79,7 @@ export function toSeasonStatSource(row: StoredSeasonStat): PlayerSeasonStatSourc
   for (const [etlKey, total] of Object.entries(totals)) {
     const key = APP_STAT_KEY[etlKey];
     const reported = gamesByStat[etlKey] ?? 0;
-    if (!key || reported <= 0) continue;
+    if (!key || key === 'disposalEfficiency' || reported <= 0) continue;
     if (PER_GAME_ONLY.has(etlKey)) {
       stats[key] = total / reported;
       basisByStat[key] = 'PER_GAME';
@@ -85,6 +87,15 @@ export function toSeasonStatSource(row: StoredSeasonStat): PlayerSeasonStatSourc
       stats[key] = reported < row.games ? (total * row.games) / reported : total;
       basisByStat[key] = 'TOTAL';
     }
+  }
+  const effective: number | undefined = stats.effectiveDisposals;
+  const efficiency =
+    effective === undefined
+      ? null
+      : pooledRatio({ numerator: effective, denominator: stats.disposals ?? 0 }, 100);
+  if (efficiency !== null) {
+    stats.disposalEfficiency = efficiency;
+    basisByStat.disposalEfficiency = 'PER_GAME';
   }
   return { games: row.games, dataThrough: null, stats, basisByStat };
 }

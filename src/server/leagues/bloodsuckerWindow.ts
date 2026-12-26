@@ -6,6 +6,9 @@ import { findActiveSeasonDraft } from '@/server/draft/activeSeasonDraft';
 import { isActivePrismaMembership } from './activeMembership';
 import { currentFixtureRoundWhere } from './activeSeason';
 
+/** `acquiredBy` of the players who fill the Bloodsucker's empty spots when its window closes. */
+export const BLOODSUCKER_AUTO_FILL_ACQUIRED_BY = 'BLOODSUCKER_AUTO_FILL';
+
 // The Bloodsucker's exclusive free-agency window (Bloodsucker 3/9, #1280; BR-11, E6). The one place
 // the window is computed: the transaction guard (`transactionWindow.ts`) and the close-time auto-fill
 // (`bloodsuckerAutoFill.ts`) both read it from here. No `server-only` import, so the draft service

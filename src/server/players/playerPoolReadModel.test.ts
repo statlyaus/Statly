@@ -32,11 +32,37 @@ describe('toSeasonStatSource', () => {
     expect(readPerGameValue(source, 'goals')).toBe(2);
   });
 
-  it('averages percentages and partly reported stats over the games that reported them', () => {
+  it('averages partly reported stats over the games that reported them', () => {
     const source = toSeasonStatSource(season2026);
-    expect(source.stats).toMatchObject({ disposalEfficiency: 75, tackles: 50 });
-    expect(source.basisByStat).toMatchObject({ disposalEfficiency: 'PER_GAME', tackles: 'TOTAL' });
+    expect(source.stats).toMatchObject({ tackles: 50 });
+    expect(source.basisByStat).toMatchObject({ tackles: 'TOTAL' });
     expect(readPerGameValue(source, 'tackles')).toBe(5);
+  });
+
+  it('pools disposal efficiency by volume and never averages the match percentages', () => {
+    // 4 of 4 one week, 10 of 20 the next: 14 of 24, not the 75% the two weeks average to.
+    const source = toSeasonStatSource({
+      season: 2026,
+      games: 2,
+      totalsJson: { effective_disposals: 14, disposals: 24, disposal_efficiency: 150 },
+      gamesByStatJson: { effective_disposals: 2, disposals: 2, disposal_efficiency: 2 },
+    });
+    expect(readPerGameValue(source, 'disposalEffPct')).toBeCloseTo(58.33, 2);
+  });
+
+  it('gives no disposal efficiency without disposals, or without how many were effective', () => {
+    const efficiency = (totalsJson: Record<string, number>) =>
+      readPerGameValue(
+        toSeasonStatSource({
+          season: 2026,
+          games: 1,
+          totalsJson,
+          gamesByStatJson: Object.fromEntries(Object.keys(totalsJson).map((key) => [key, 1])),
+        }),
+        'disposalEffPct'
+      );
+    expect(efficiency({ effective_disposals: 0, disposals: 0 })).toBeNull();
+    expect(efficiency({ disposals: 12, disposal_efficiency: 75 })).toBeNull();
   });
 
   it('maps every stat the ETL stores, and nothing else', () => {

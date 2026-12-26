@@ -86,8 +86,11 @@ export async function saveTips(
   const storedTipOn = tipLookup(storedTips);
   const ownMarginMatch = tipsterMarginMatch(roundMatches, storedTipOn);
   const marginMatchUids = new Set([roundMarginMatch?.matchUid, ownMarginMatch?.matchUid]);
+  // A page opened before a match left the round still sends it, margin and all. That tip is refused
+  // on its own below, so the rest of the round still saves.
   const misplacedMargin = tips.find(
-    (tip) => tip.margin !== null && !marginMatchUids.has(tip.matchUid)
+    (tip) =>
+      tip.margin !== null && liveMatchUids.has(tip.matchUid) && !marginMatchUids.has(tip.matchUid)
   );
   if (misplacedMargin) {
     return {
@@ -155,6 +158,8 @@ export async function saveTips(
                AND m."status" = 'scheduled'
                AND m."startTimeUtc" > (now() AT TIME ZONE 'UTC')
                AND t.picked_club IN (m."homeTeam", m."awayTeam")
+             -- One lock order, so two tabs saving the same matches cannot deadlock.
+             ORDER BY m."matchUid"
             ON CONFLICT ("userId", "matchUid") DO UPDATE
                SET "pickedClub" = EXCLUDED."pickedClub",
                    "margin" = EXCLUDED."margin",

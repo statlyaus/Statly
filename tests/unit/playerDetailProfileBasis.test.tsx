@@ -55,13 +55,27 @@ describe('PlayerDetail category profile', () => {
         season: 2026,
         round: 2,
         opponent: 'Carlton',
-        stats: { goals: 4, contested_marks: 3, metres_gained: 420, disposal_efficiency: 82 },
+        stats: {
+          goals: 4,
+          contested_marks: 3,
+          metres_gained: 420,
+          disposals: 30,
+          effective_disposals: 24,
+          disposal_efficiency: 80,
+        },
       },
       {
         season: 2026,
         round: 1,
         opponent: 'Geelong',
-        stats: { goals: 2, contested_marks: 1, metres_gained: 380, disposal_efficiency: 74 },
+        stats: {
+          goals: 2,
+          contested_marks: 1,
+          metres_gained: 380,
+          disposals: 10,
+          effective_disposals: 5,
+          disposal_efficiency: 50,
+        },
       },
     ]);
 
@@ -71,7 +85,8 @@ describe('PlayerDetail category profile', () => {
     expect(within(categoryCell('Goals')).getByText('3.0')).toBeTruthy();
     expect(within(categoryCell('Contested Marks')).getByText('2.0')).toBeTruthy();
     expect(within(categoryCell('Metres Gained')).getByText('400')).toBeTruthy();
-    expect(within(categoryCell('Disposal Efficiency %')).getByText('78.0%')).toBeTruthy();
+    // 29 effective from 40 disposals, not the 65% the two games average to.
+    expect(within(categoryCell('Disposal Efficiency %')).getByText('72.5%')).toBeTruthy();
   });
 
   it('profiles the nine league categories', async () => {

@@ -17,7 +17,7 @@ import {
   renewTippingComp,
   updateTippingComp,
 } from '@/server/tipping/compCommands';
-import { currentTippingSeason } from '@/server/tipping/fixture';
+import { compSeason, currentTippingSeason } from '@/server/tipping/fixture';
 import {
   loadMyTippingComps,
   loadTippingCompView,
@@ -38,6 +38,8 @@ const THIRD = 'tipping-int-third';
 const USERS = [OWNER, MEMBER, OUTSIDER, THIRD];
 
 const hoursFromNow = (hours: number) => new Date(Date.now() + hours * 3_600_000);
+/** A season after every other in the test database, for what follows a season's last match. */
+const LAST_SEASON = 2098;
 const PLAYED = `${SEASON}-R1-GEE-HAW`;
 const OPEN = `${SEASON}-R1-CAR-RIC`;
 
@@ -45,7 +47,8 @@ async function cleanup() {
   await prisma.tippingComp.deleteMany({ where: { ownerId: { in: USERS } } });
   await prisma.tip.deleteMany({ where: { season: SEASON } });
   await prisma.$executeRaw`DELETE FROM "AflMatchResult" WHERE "season" = ${SEASON}`;
-  await prisma.aflMatch.deleteMany({ where: { season: SEASON } });
+  await prisma.$executeRaw`DELETE FROM "AflMatchResult" WHERE "season" = ${LAST_SEASON}`;
+  await prisma.aflMatch.deleteMany({ where: { season: { in: [SEASON, LAST_SEASON] } } });
   await prisma.user.deleteMany({ where: { id: { in: USERS } } });
 }
 
@@ -505,6 +508,92 @@ describe('tipping comps', () => {
         await renewTippingComp({ userId: OWNER, compId: old.id, season: SEASON })
       ).toMatchObject({ ok: false, code: 'season-not-over' });
       expect(await prisma.tippingComp.count({ where: { renewedFromCompId: old.id } })).toBe(0);
+    });
+
+    it('opens once the Grand Final has a result, not in a gap before the next final is listed', async () => {
+      const list = (round: number, start: string, games: [string, string][]) =>
+        prisma.aflMatch.createMany({
+          data: games.map(([home, away]) => ({
+            matchUid:
+              `${LAST_SEASON}-R${round}-${home.slice(0, 3)}-${away.slice(0, 3)}`.toUpperCase(),
+            season: LAST_SEASON,
+            roundNumber: round,
+            homeTeam: home,
+            awayTeam: away,
+            venue: 'M.C.G.',
+            startTimeUtc: new Date(start),
+            status: 'final' as const,
+            confirmedByeTeamsJson: [],
+          })),
+        });
+      const next = async (compId: string, now: Date) => {
+        const view = await loadTippingCompView({ userId: OWNER, compId, now });
+        const made = await createTippingComp({ userId: THIRD, name: 'New', displayName: 'T', now });
+        return [view?.renewal?.nextSeason, made.ok && made.data.season];
+      };
+      await list(24, '2098-08-24T06:00:00Z', [
+        ['Geelong', 'Hawthorn'],
+        ['Carlton', 'Richmond'],
+        ['Sydney', 'Collingwood'],
+      ]);
+      const comp = await createTippingComp({
+        userId: OWNER,
+        name: 'Office',
+        displayName: 'Robbo',
+        season: LAST_SEASON,
+      });
+      if (!comp.ok) throw new Error(comp.message);
+      const compId = comp.data.id;
+      const roundOver = new Date('2098-08-24T12:00:00Z');
+      expect(await next(compId, roundOver)).toEqual([null, LAST_SEASON]);
+      expect(await renewTippingComp({ userId: OWNER, compId, now: roundOver })).toMatchObject({
+        ok: false,
+        code: 'season-not-over',
+      });
+
+      await list(28, '2098-09-27T04:30:00Z', [['Geelong', 'Carlton']]);
+      const siren = new Date('2098-09-27T07:30:00Z');
+      expect(await next(compId, siren)).toEqual([null, LAST_SEASON]);
+      await prisma.aflMatchResult.create({
+        data: {
+          season: LAST_SEASON,
+          round: 28,
+          matchId: '2098028',
+          matchUid: `${LAST_SEASON}-R28-GEE-CAR`,
+          homeClub: 'Geelong',
+          awayClub: 'Carlton',
+          homePoints: 90,
+          awayPoints: 80,
+          margin: 10,
+          status: 'FINAL',
+          fetchedAt: new Date(),
+          contentHash: 'hash-2098',
+        },
+      });
+      expect(await next(compId, siren)).toEqual([LAST_SEASON + 1, LAST_SEASON + 1]);
+      expect(await renewTippingComp({ userId: OWNER, compId, now: siren })).toMatchObject({
+        ok: true,
+        data: { season: LAST_SEASON + 1 },
+      });
+    });
+
+    it('opens ten days after the last match when the Grand Final has no result', async () => {
+      await prisma.aflMatch.create({
+        data: {
+          matchUid: `${LAST_SEASON}-R28-GEE-CAR`,
+          season: LAST_SEASON,
+          roundNumber: 28,
+          homeTeam: 'Geelong',
+          awayTeam: 'Carlton',
+          venue: 'M.C.G.',
+          startTimeUtc: new Date('2098-09-27T04:30:00Z'),
+          status: 'in_progress',
+          confirmedByeTeamsJson: [],
+        },
+      });
+      const on = (now: string) => compSeason(new Date(now));
+      expect(await on('2098-10-07T04:00:00Z')).toBe(LAST_SEASON);
+      expect(await on('2098-10-07T05:00:00Z')).toBe(LAST_SEASON + 1);
     });
 
     it('renews once, even when asked several times at the same moment', async () => {

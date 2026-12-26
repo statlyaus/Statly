@@ -10,6 +10,7 @@ export interface RankedFreeAgent {
   name: string;
   club?: string | null;
   position?: string | null;
+  /** Missing when he has no stats in the league's categories; 0 is an average player. */
   statlyZScore?: number | null;
 }
 
@@ -43,14 +44,22 @@ export function matchesFreeAgentFilters(
   );
 }
 
-/** Best Statly Z first, or A to Z; ties fall back to name, then id, so a page boundary never moves. */
+function compareStatlyZ(left?: number | null, right?: number | null): number {
+  if (left == null || right == null) return Number(left == null) - Number(right == null);
+  return right - left;
+}
+
+/**
+ * Best Statly Z first with players who have no stats last, or A to Z; ties fall back to name, then
+ * id, so a page boundary never moves.
+ */
 export function compareFreeAgents(
   sort: FreeAgentSort
 ): (left: RankedFreeAgent, right: RankedFreeAgent) => number {
   return (left, right) => {
     const byKey =
       sort === 'statlyZ'
-        ? (right.statlyZScore ?? 0) - (left.statlyZScore ?? 0)
+        ? compareStatlyZ(left.statlyZScore, right.statlyZScore)
         : sort === 'name'
           ? 0
           : (left[sort] || 'ZZZ').localeCompare(right[sort] || 'ZZZ');

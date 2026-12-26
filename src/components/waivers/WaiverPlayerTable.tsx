@@ -12,6 +12,7 @@ import {
   tableStyles,
 } from '@/components/ui/controlStyles';
 import { StatlyZInfoPopover } from '@/components/ui/StatlyZInfoPopover';
+import { getStatlyZPresentation } from '@/lib/statlyZPresentation';
 import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import {
@@ -22,7 +23,6 @@ import {
   PROFILE_COLUMN_WIDTH,
   readCategoryAverage,
   readPlayerTeam,
-  readStatlyZ,
   STAT_COLUMN_WIDTH,
   type PlayerOption,
 } from './waiverHelpers';
@@ -173,7 +173,7 @@ export function WaiverPlayerTable({
             {players.map((player) => {
               const team = readPlayerTeam(player);
               const isSelected = selectedPlayerId === player.id;
-              const statlyZ = readStatlyZ(player);
+              const statlyZ = getStatlyZPresentation(player);
 
               return (
                 <tr
@@ -231,7 +231,7 @@ export function WaiverPlayerTable({
                     </div>
                   </th>
                   <td className={cn(tableStyles.td, tableStyles.number, 'font-semibold')}>
-                    {statlyZ === null ? 'Pending' : statlyZ.toFixed(2)}
+                    {statlyZ.state === 'no-data' ? 'No stats' : statlyZ.value}
                   </td>
                   {visibleCategories.length > 0 ? (
                     visibleCategories.map((category) => (

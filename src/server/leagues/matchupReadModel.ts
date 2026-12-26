@@ -1724,9 +1724,11 @@ export async function recalculateLeagueRoundMatchups({
   // Managers only confirm changes: anyone without a saved lineup for this round gets their
   // default (last round's team, gaps filled by position, or a team picked by position). A FINAL
   // matchup is left alone: a team that forfeited it and has since added players gets no lineup for it.
+  const nobodyEligible = new Set<string>();
   const carriedCount = await ensureDefaultLineups({
     leagueId,
     round,
+    nobodyEligible,
     memberIds: twoTeamMatchups.flatMap((matchup) =>
       matchup.status === 'FINAL' ? [] : [matchup.homeMemberId, matchup.awayMemberId]
     ),
@@ -1747,6 +1749,7 @@ export async function recalculateLeagueRoundMatchups({
     matchups: twoTeamMatchups,
     hasLineupPlayers,
     isInLeague: (memberId) => memberIdsInLeague.has(memberId),
+    nobodyEligible,
   });
   /** The matchup's teams that are scored on their players: both, or a forfeit's opponent. */
   const playingMemberIds = (matchup: (typeof twoTeamMatchups)[number]) => {

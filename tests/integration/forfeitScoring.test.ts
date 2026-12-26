@@ -250,6 +250,30 @@ describe('scoring a round with a team that has no players', () => {
     });
   });
 
+  it('forfeits a team whose only players joined after the round locked', async () => {
+    const lockedAt = new Date('2026-03-19T08:00:00.000Z');
+    await prisma.leagueCompetitionRound.update({
+      where: { id: 'int-forfeit-r1' },
+      data: { startsAt: lockedAt, lockedAt },
+    });
+    await dropSquad(M4);
+    await prisma.leagueRosterPlayer.create({
+      data: {
+        leagueId: LEAGUE,
+        memberId: M4,
+        playerId: playerOf(M4),
+        acquiredBy: 'FREE_AGENT',
+        acquiredAt: new Date('2026-03-20T00:00:00.000Z'),
+      },
+    });
+
+    await expect(score()).resolves.toMatchObject({ status: 'FINAL', unresolvedMatchupIds: [] });
+    expect(await matchup(MATCHUPS[1])).toMatchObject({ status: 'FINAL', winnerMemberId: M3 });
+    expect(
+      await prisma.leagueLineup.count({ where: { leagueId: LEAGUE, memberId: M4, round: ROUND } })
+    ).toBe(0);
+  });
+
   it('waits for the round to end before anyone forfeits', async () => {
     await dropSquad(M4);
     provider.status = 'live';

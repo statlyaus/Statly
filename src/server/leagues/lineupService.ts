@@ -446,7 +446,8 @@ export async function resolveCurrentCompetitionRoundNumber(
   return resolveCurrentCompetitionRound(rounds, now)?.round ?? null;
 }
 
-function clubKey(club: string) {
+/** One spelling per AFL club, the key of every club lookup in a round's matches. */
+export function clubKey(club: string) {
   return getTeamName(club).toUpperCase();
 }
 
@@ -471,6 +472,22 @@ function indexRoundMatchStarts(matches: readonly RoundMatch[]) {
     startsByClub.set(clubKey(match.away_team), startsAt);
   }
   return { startsByClub, byeClubs, firstGameStartsAt };
+}
+
+const TIMING_UNAVAILABLE_MESSAGE = 'Official AFL match timing is temporarily unavailable.';
+
+/** Each club's game start in one AFL round, by `clubKey`. */
+export async function loadRoundClubStarts({
+  aflRound,
+  season = new Date().getFullYear(),
+}: {
+  aflRound: number | null;
+  season?: number;
+}): Promise<{ ok: true; startsByClub: Map<string, Date> } | { ok: false; error: string }> {
+  if (!aflRound) return { ok: true, startsByClub: new Map() };
+  const result = await getRoundMatchesResult(season, aflRound);
+  if (!result.ok) return { ok: false, error: TIMING_UNAVAILABLE_MESSAGE };
+  return { ok: true, startsByClub: indexRoundMatchStarts(result.matches).startsByClub };
 }
 
 /**
@@ -511,7 +528,7 @@ export async function loadRoundPlayerGameStarts({
 
   const result = await getRoundMatchesResult(season, aflRound);
   if (!result.ok) {
-    return { ok: false, error: 'Official AFL match timing is temporarily unavailable.' };
+    return { ok: false, error: TIMING_UNAVAILABLE_MESSAGE };
   }
 
   const { startsByClub, byeClubs, firstGameStartsAt } = indexRoundMatchStarts(result.matches);
@@ -861,6 +878,60 @@ export async function loadMemberLineup({
   });
 }
 
+/** The listed players who are in another member's lineup for the round: each scores for one team. */
+export async function findPlayersInOtherLineups(
+  tx: Pick<Prisma.TransactionClient, 'leagueLineupPlayer'>,
+  {
+    leagueId,
+    seasonId,
+    round,
+    memberId,
+    playerIds,
+  }: {
+    leagueId: string;
+    seasonId: string;
+    round: number;
+    memberId: string;
+    playerIds: readonly string[];
+  }
+): Promise<Array<{ playerId: string; name: string }>> {
+  if (playerIds.length === 0) return [];
+  const rows = await tx.leagueLineupPlayer.findMany({
+    where: {
+      playerId: { in: [...playerIds] },
+      lineup: { leagueId, seasonId, round, memberId: { not: memberId } },
+    },
+    select: { playerId: true, player: { select: { name: true } } },
+  });
+  return rows.map((row) => ({ playerId: row.playerId, name: row.player.name }));
+}
+
+/**
+ * Splits off the players who already played for this team in the round and then left the squad. Their
+ * rows stay whatever is submitted, so a submission may leave them out or name them where they are,
+ * but it cannot move them or use their slot.
+ */
+function splitDepartedPlayers(
+  submittedPlayers: readonly SubmittedLineupPlayer[],
+  departedPlayers: ReadonlyArray<SubmittedLineupPlayer & { name: string }>
+): { submitted: SubmittedLineupPlayer[]; errors: string[] } {
+  const slotKey = (player: SubmittedLineupPlayer) => `${player.slot}:${player.slotIndex}`;
+  const conflicts = departedPlayers.filter((departed) =>
+    submittedPlayers.some(
+      (player) =>
+        (player.playerId === departed.playerId) !== (slotKey(player) === slotKey(departed))
+    )
+  );
+  const departedIds = new Set(departedPlayers.map((player) => player.playerId));
+  return {
+    submitted: submittedPlayers.filter((player) => !departedIds.has(player.playerId)),
+    errors: conflicts.map(
+      ({ name }) =>
+        `${name} played for your team this round before leaving your squad, so that spot stays taken.`
+    ),
+  };
+}
+
 export async function saveMemberLineup({
   leagueId,
   memberId,
@@ -942,15 +1013,22 @@ export async function saveMemberLineup({
     return { ok: false, code: 'INVALID_LINEUP', errors: ['This round is locked.'] };
   }
 
+  // Players no longer in the squad keep their row once they have played, so their games count too.
+  const savedRows = await prisma.leagueLineupPlayer.findMany({
+    where: { lineup: { leagueId, seasonId: activeSeasonIdOf(league), memberId, round } },
+    select: { playerId: true, player: { select: { name: true, club: true } } },
+  });
+  const savedNames = new Map(savedRows.map((row) => [row.playerId, row.player.name]));
+  const clubByPlayerId = new Map(
+    [...savedRows, ...initialRosterPlayers].map((row) => [row.playerId, row.player.club])
+  );
+
   const timingResult: RoundPlayerGameStartsResult =
     initialRules.lockPolicy === 'INDIVIDUAL_GAME_START'
       ? await loadRoundPlayerGameStarts({
           aflRound: initialCompetitionRound?.aflRound ?? null,
           season: initialCompetitionRound?.season?.year ?? undefined,
-          players: initialRosterPlayers.map((row) => ({
-            playerId: row.playerId,
-            club: row.player.club,
-          })),
+          players: [...clubByPlayerId].map(([playerId, club]) => ({ playerId, club })),
         })
       : {
           ok: true,
@@ -1080,13 +1158,24 @@ export async function saveMemberLineup({
         return { ...player, lockedAt: gameStartsAt };
       })
     );
-    const existingLockedPlayers = existingPlayersWithLocks
+    const lockedPlayers = existingPlayersWithLocks
       .filter((player) => player.lockedAt || startUnknownPlayerIds.has(player.playerId))
       .map((player) => ({
         playerId: player.playerId,
         slot: player.slot,
         slotIndex: player.slotIndex,
       }));
+    const rosterIds = new Set(currentRosterPlayers.map((row) => row.playerId));
+    const existingLockedPlayers = lockedPlayers.filter((player) => rosterIds.has(player.playerId));
+    const departed = splitDepartedPlayers(
+      submittedPlayers,
+      lockedPlayers
+        .filter((player) => !rosterIds.has(player.playerId))
+        .map((player) => ({ ...player, name: savedNames.get(player.playerId) ?? 'A player' }))
+    );
+    if (departed.errors.length > 0) {
+      return { ok: false, code: 'INVALID_LINEUP', errors: departed.errors };
+    }
 
     const validationResult = validateLineupSubmission({
       lineupSlots: normalizeLineupSlots(currentLeague.settings.lineupSlotsJson),
@@ -1098,7 +1187,7 @@ export async function saveMemberLineup({
         startTimeUnknown: startUnknownPlayerIds.has(row.playerId),
       })),
       existingLockedPlayers,
-      submittedPlayers,
+      submittedPlayers: departed.submitted,
       interchangeSlots: currentRules.interchangeSlots,
       now: saveNow,
     });
@@ -1110,22 +1199,38 @@ export async function saveMemberLineup({
       };
     }
 
+    const lockedPlayerIds = new Set(lockedPlayers.map((player) => player.playerId));
+    const mutableSubmittedPlayers = departed.submitted.filter(
+      (player) => !lockedPlayerIds.has(player.playerId)
+    );
+    const elsewhere = await findPlayersInOtherLineups(tx, {
+      leagueId,
+      seasonId,
+      round,
+      memberId,
+      playerIds: mutableSubmittedPlayers.map((player) => player.playerId),
+    });
+    if (elsewhere.length > 0) {
+      return {
+        ok: false,
+        code: 'INVALID_LINEUP',
+        errors: elsewhere.map(
+          ({ name }) => `${name} is in another team's lineup for this round, so pick someone else.`
+        ),
+      };
+    }
+
     const upserted = await tx.leagueLineup.upsert({
       where: { leagueId_seasonId_memberId_round: { leagueId, seasonId, memberId, round } },
       create: { leagueId, seasonId, memberId, round },
       update: {},
     });
-
-    const lockedPlayerIds = new Set(existingLockedPlayers.map((player) => player.playerId));
     await tx.leagueLineupPlayer.deleteMany({
       where: {
         lineupId: upserted.id,
         playerId: { notIn: [...lockedPlayerIds] },
       },
     });
-    const mutableSubmittedPlayers = submittedPlayers.filter(
-      (player) => !lockedPlayerIds.has(player.playerId)
-    );
     if (mutableSubmittedPlayers.length > 0) {
       await tx.leagueLineupPlayer.createMany({
         data: mutableSubmittedPlayers.map((player) => ({

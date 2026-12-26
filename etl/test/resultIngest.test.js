@@ -54,11 +54,11 @@ function memoryStore() {
     async transaction(season, work) {
       const draft = rows.map((row) => ({ ...row }));
       const tx = {
-        async read(readSeason, matchIds) {
+        async read(readSeason, matchIds, matchUids) {
           return draft.filter(
             (row) =>
               row.season === readSeason &&
-              matchIds.includes(row.matchId) &&
+              (matchIds.includes(row.matchId) || matchUids.includes(row.matchUid)) &&
               row.supersededById === null
           );
         },
@@ -282,7 +282,7 @@ test('builds an operator-recorded ABANDONED result with no scores (#1315)', () =
     '11234'
   );
   assert.throws(
-    () => buildAbandonedResult({ season: 2026, round: 0, homeTeam: 'Geelong', awayTeam: 'GWS' }),
+    () => buildAbandonedResult({ season: 2026, round: -1, homeTeam: 'Geelong', awayTeam: 'GWS' }),
     /Unreadable round/
   );
   assert.throws(
