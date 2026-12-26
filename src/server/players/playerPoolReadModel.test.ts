@@ -4,6 +4,7 @@ const seasonStat = vi.hoisted(() => ({ groupBy: vi.fn(), findMany: vi.fn() }));
 vi.mock('@/lib/prisma', () => ({ prisma: { playerSeasonStat: seasonStat } }));
 
 import { PLAYER_NUMERIC_FIELDS } from '../../../etl/normalizePlayerRow';
+import { readSeasonTotalValue } from '@/lib/players/readPerGameValue';
 import { readPerGameValue } from '@/server/players/readModels/leaguePlayerStatReadModel';
 
 import {
@@ -35,8 +36,11 @@ describe('toSeasonStatSource', () => {
   it('averages percentages and partly reported stats over the games that reported them', () => {
     const source = toSeasonStatSource(season2026);
     expect(source.stats).toMatchObject({ disposalEfficiency: 75, tackles: 50 });
+    expect(source.rawTotals).toMatchObject({ tackles: 45, goals: 20 });
     expect(source.basisByStat).toMatchObject({ disposalEfficiency: 'PER_GAME', tackles: 'TOTAL' });
     expect(readPerGameValue(source, 'tackles')).toBe(5);
+    expect(readSeasonTotalValue(source, 'tackles')).toBe(45);
+    expect(readSeasonTotalValue(source, 'disposalEffPct')).toBe(75);
   });
 
   it('maps every stat the ETL stores, and nothing else', () => {

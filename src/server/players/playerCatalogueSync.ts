@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 
 import { getTeamName } from '@/lib/teamLogos';
+import { describePositionChange } from '@/lib/players/positionChange';
 
 import {
   combineFootywirePositions,
@@ -131,6 +132,7 @@ export interface PlayerCataloguePlan {
     name: string;
     club: string;
     position: string;
+    previousPosition?: string;
     active: boolean;
   }>;
   deactivate: Array<{ playerId: string; name: string }>;
@@ -656,11 +658,13 @@ export function planPlayerCatalogueOperations(input: {
       continue;
     }
 
+    const eligibilityChanged = describePositionChange(entry.position, existing.position).hasChanged;
     update.push({
       playerId: existing.id,
       name: existing.name,
       club: entry.club,
       position: entry.position,
+      ...(eligibilityChanged ? { previousPosition: existing.position } : {}),
       active: entry.active,
     });
   }
@@ -758,6 +762,9 @@ export function applyPlayerCatalogueManifest(
           data: {
             club: entry.club,
             position: entry.position,
+            ...(entry.previousPosition !== undefined
+              ? { previousPosition: entry.previousPosition }
+              : {}),
             active: entry.active,
           },
         });

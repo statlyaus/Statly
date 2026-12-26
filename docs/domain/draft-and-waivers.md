@@ -149,6 +149,20 @@ league or season column. `/api/cron/prune-lobby` runs it synchronously and retur
 once a day at 17:30 UTC (owner decision, 2026-11-20); like every cron it does nothing in trades-only
 mode. Picks live in `Pick` and are never pruned, so the draft history page is unaffected. By hand, `tsx Scripts/prune-lobby-activity.ts` only counts unless given `--apply`.
 
+### Pre-draft player research
+
+Coaches research players in both the league's `Players` tab (`/leagues/<id>?tab=players`, promoted into
+the primary pre-draft navigation alongside `Overview` and `Draft`) and the draft room (`PlayerGrid`).
+Both read league-scoped `Statly Z` scores (`src/server/draft/readModels/draftPlayerReadModel.ts` and
+`GET /api/leagues/[id]/players`), respecting the league's selected categories and `HIGH_WINS` or
+`LOW_WINS` directions. Each player carries up to three recent stored seasons (this year, last year, and
+2 years ago) with per-game averages and season totals, year-over-year `Statly Z` change, club
+transfers from `PlayerSeasonStat.club`, and fantasy lineup position changes from
+`Player.previousPosition`. Before a commissioner creates the active season's draft, the league
+`Players` tab still serves the full multi-year research board; once the active season's draft exists
+and is not `COMPLETED`, its Watchlist and Queue actions write to the same authenticated
+`/api/drafts/[id]/watchlist` and `/api/drafts/[id]/pre-queue` endpoints as the draft room.
+
 ## Scheduling
 
 A draft needs at least `MIN_LEAGUE_TEAMS` (4) teams to start (owner decision 2026-11-15). The Draft tab,

@@ -1,22 +1,38 @@
 'use client';
 
 import React from 'react';
-import { CheckCircle2, ListPlus, Star, X } from 'lucide-react';
+import { BarChart3, CheckCircle2, ListPlus, Star, X } from 'lucide-react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
-import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import {
+  badgeStyles,
+  buttonStyles,
+  noTilt,
+  tableStyles,
+  textLinkStyles,
+} from '@/components/ui/controlStyles';
+import { describeClubChange, describePositionChange } from '@/lib/players/positionChange';
 import { getStatlyZPresentation } from '@/lib/statlyZPresentation';
 import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { DraftPlayer } from '@/types/draft';
 
+import type { ProjectedResearchPlayer, StatDisplayBasis } from './playerResearchModel';
+
+export type PlayerGridMode = 'draft' | 'research';
+
 // Row actions sit in a dense row (small recipe) but keep a 44px tap target and fit three across.
 const ROW_ACTION_LAYOUT_CLASS = 'min-h-11 w-full gap-1 px-1.5 text-xs';
 const ROW_ACTION_OUTLINE_CLASS = cn(buttonStyles({ size: 'sm' }), ROW_ACTION_LAYOUT_CLASS);
 
-function formatLeagueStat(player: DraftPlayer, category: FantasyCategoryKey): string {
+function formatLeagueStat(
+  player: DraftPlayer,
+  category: FantasyCategoryKey,
+  statBasis: StatDisplayBasis
+): string {
   const categoryData = FANTASY_CATEGORIES[category];
-  const value = player.stats?.[category];
+  const source = statBasis === 'totals' ? (player.seasonTotals ?? player.stats) : player.stats;
+  const value = source?.[category];
 
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     return '—';
@@ -24,6 +40,12 @@ function formatLeagueStat(player: DraftPlayer, category: FantasyCategoryKey): st
 
   if (categoryData.format === 'percentage') {
     return `${value.toFixed(1)}%`;
+  }
+
+  if (statBasis === 'totals') {
+    return Number.isInteger(value)
+      ? value.toLocaleString('en-AU')
+      : value.toLocaleString('en-AU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   }
 
   return value.toFixed(categoryData.format === 'decimal' ? 2 : 1);
@@ -47,17 +69,24 @@ export interface PickControls {
 }
 
 interface PlayerIdentityCellProps {
-  player: DraftPlayer;
+  player: ProjectedResearchPlayer;
   isQueued: boolean;
   isWatched: boolean;
+  onInspectPlayer?: (player: ProjectedResearchPlayer) => void;
 }
 
 function PlayerIdentityCell({
   player,
   isQueued,
   isWatched,
+  onInspectPlayer,
 }: PlayerIdentityCellProps): React.JSX.Element {
   const showInjury = player.injuryStatus && player.injuryStatus !== 'healthy';
+  const positionChange = describePositionChange(player.position, player.previousPosition);
+  const clubChange = describeClubChange(
+    player.club,
+    player.previousClubForTransfer ?? player.seasonClub
+  );
 
   return (
     <th
@@ -69,14 +98,42 @@ function PlayerIdentityCell({
     >
       <div className="flex min-w-0 items-center gap-3">
         <div className="min-w-0">
-          <div className="break-words text-base font-semibold leading-snug text-foreground">
-            {player.name}
-          </div>
+          {onInspectPlayer ? (
+            <button
+              type="button"
+              data-row-slot="inspect"
+              onClick={(event) => {
+                event.stopPropagation();
+                onInspectPlayer(player);
+              }}
+              aria-label={`${player.name}, view multi-year stats`}
+              className={cn(
+                textLinkStyles,
+                'cursor-pointer break-words text-left text-base leading-snug'
+              )}
+            >
+              {player.name}
+            </button>
+          ) : (
+            <div className="break-words text-base font-semibold leading-snug text-foreground">
+              {player.name}
+            </div>
+          )}
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             <span className="border border-border bg-field px-2 py-0.5 font-semibold text-foreground">
               {player.position}
             </span>
             <ClubSquare club={player.club} />
+            {positionChange.hasChanged && positionChange.badgeLabel ? (
+              <span className={badgeStyles({ tone: 'brand', size: 'xs', caps: false })}>
+                {positionChange.badgeLabel}
+              </span>
+            ) : null}
+            {clubChange ? (
+              <span className={badgeStyles({ tone: 'neutral', size: 'xs', caps: false })}>
+                {clubChange.badgeLabel}
+              </span>
+            ) : null}
             {player.adp && <span className="bg-muted px-2 py-0.5">ADP {player.adp}</span>}
             {isQueued && (
               <span className="border border-primary/30 bg-primary/15 px-2 py-0.5 font-medium text-primary">
@@ -106,8 +163,14 @@ function getInjuryLabel(status: DraftPlayer['injuryStatus']): string {
   return 'Questionable';
 }
 
-function PlayerStatlyZCell({ player }: { player: DraftPlayer }): React.JSX.Element {
+function formatYoyDelta(delta: number): string {
+  const formatted = Math.abs(delta) < 0.005 ? '0.00' : delta.toFixed(2);
+  return delta > 0.005 ? `+${formatted}` : formatted;
+}
+
+function PlayerStatlyZCell({ player }: { player: ProjectedResearchPlayer }): React.JSX.Element {
   const statlyZ = getStatlyZPresentation(player);
+  const yoy = typeof player.yoyZDelta === 'number' ? player.yoyZDelta : null;
 
   return (
     <td className={cn(tableStyles.td, tableStyles.number, 'border-l border-border/60')}>
@@ -118,6 +181,20 @@ function PlayerStatlyZCell({ player }: { player: DraftPlayer }): React.JSX.Eleme
         >
           {statlyZ.value}
         </span>
+        {yoy !== null ? (
+          <span
+            className={cn(
+              'text-[0.6875rem] font-semibold tabular-nums',
+              yoy >= 0.3
+                ? 'text-success'
+                : yoy <= -0.3
+                  ? 'text-warning-text'
+                  : 'text-muted-foreground'
+            )}
+          >
+            {formatYoyDelta(yoy)} YoY
+          </span>
+        ) : null}
         {statlyZ.state === 'partial' && (
           <span className="border border-border bg-muted px-1.5 py-0.5 text-[0.6875rem] font-medium uppercase text-muted-foreground">
             Partial
@@ -128,12 +205,39 @@ function PlayerStatlyZCell({ player }: { player: DraftPlayer }): React.JSX.Eleme
   );
 }
 
+function PlayerGamesCell({ player }: { player: DraftPlayer }): React.JSX.Element {
+  const games =
+    typeof player.gamesPlayed === 'number' && Number.isFinite(player.gamesPlayed)
+      ? String(player.gamesPlayed)
+      : '—';
+
+  return (
+    <td
+      className={cn(
+        tableStyles.td,
+        tableStyles.number,
+        'border-l border-border/60 px-3 text-muted-foreground'
+      )}
+      aria-label={`Games played: ${games}`}
+    >
+      <span className="inline-flex min-w-8 justify-end tabular-nums">{games}</span>
+    </td>
+  );
+}
+
 interface PlayerStatCellsProps {
   player: DraftPlayer;
   visibleCategories: FantasyCategoryKey[];
+  statBasis: StatDisplayBasis;
+  puntedSet: ReadonlySet<FantasyCategoryKey>;
 }
 
-function PlayerStatCells({ player, visibleCategories }: PlayerStatCellsProps): React.JSX.Element {
+function PlayerStatCells({
+  player,
+  visibleCategories,
+  statBasis,
+  puntedSet,
+}: PlayerStatCellsProps): React.JSX.Element {
   if (visibleCategories.length === 0) {
     return (
       <td className={cn(tableStyles.td, 'border-l border-border/60 text-muted-foreground')}>
@@ -146,7 +250,8 @@ function PlayerStatCells({ player, visibleCategories }: PlayerStatCellsProps): R
     <>
       {visibleCategories.map((category) => {
         const categoryData = FANTASY_CATEGORIES[category];
-        const displayValue = formatLeagueStat(player, category);
+        const displayValue = formatLeagueStat(player, category, statBasis);
+        const isPunted = puntedSet.has(category);
 
         return (
           <td
@@ -154,7 +259,8 @@ function PlayerStatCells({ player, visibleCategories }: PlayerStatCellsProps): R
             className={cn(
               tableStyles.td,
               tableStyles.number,
-              'border-l border-border/60 px-3 font-semibold text-foreground'
+              'border-l border-border/60 px-3 font-semibold',
+              isPunted ? 'text-muted-foreground line-through' : 'text-foreground'
             )}
             aria-label={`${categoryData.label}: ${displayValue}`}
           >
@@ -167,7 +273,10 @@ function PlayerStatCells({ player, visibleCategories }: PlayerStatCellsProps): R
 }
 
 interface PlayerRowActionsProps {
-  player: DraftPlayer;
+  player: ProjectedResearchPlayer;
+  mode: PlayerGridMode;
+  canManageShortlist: boolean;
+  canManageQueue: boolean;
   isWatched: boolean;
   isQueued: boolean;
   isLoading: boolean;
@@ -178,11 +287,15 @@ interface PlayerRowActionsProps {
   pendingSelectionId: string | null;
   onToggleWatchlist: (player: DraftPlayer) => void;
   onAddToQueue: (player: DraftPlayer) => void;
+  onInspectPlayer?: (player: ProjectedResearchPlayer) => void;
   pickControls: PickControls;
 }
 
 function PlayerRowActions({
   player,
+  mode,
+  canManageShortlist,
+  canManageQueue,
   isWatched,
   isQueued,
   isLoading,
@@ -193,6 +306,7 @@ function PlayerRowActions({
   pendingSelectionId,
   onToggleWatchlist,
   onAddToQueue,
+  onInspectPlayer,
   pickControls,
 }: PlayerRowActionsProps): React.JSX.Element {
   const isArmed = pickControls.armedPlayerId === player.id;
@@ -200,6 +314,77 @@ function PlayerRowActions({
   const watchlistDisabled = isWatchlistPending;
   const queueDisabled = isQueueMutationPending || isQueued;
   const selectDisabled = !canMakePick || actionDisabled;
+
+  if (mode === 'research' && !canManageShortlist) {
+    return (
+      <td
+        className={cn(
+          tableStyles.td,
+          'sticky right-0 z-[1] bg-card px-3 shadow-[-1px_0_0_0_var(--border)] transition-colors group-hover:bg-muted'
+        )}
+      >
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onInspectPlayer?.(player);
+          }}
+          className={cn(buttonStyles({ size: 'sm' }), noTilt, ROW_ACTION_LAYOUT_CLASS)}
+          data-row-slot="compare"
+          aria-label={`Compare ${player.name} across seasons`}
+        >
+          <BarChart3 className="h-4 w-4" aria-hidden="true" />
+          <span>Compare</span>
+        </button>
+      </td>
+    );
+  }
+
+  if (mode === 'research' && !canManageQueue) {
+    return (
+      <td
+        className={cn(
+          tableStyles.td,
+          'sticky right-0 z-[1] bg-card px-3 shadow-[-1px_0_0_0_var(--border)] transition-colors group-hover:bg-muted'
+        )}
+      >
+        <div className="grid grid-cols-[44px_1fr] items-center gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggleWatchlist(player);
+            }}
+            disabled={watchlistDisabled}
+            className={ROW_ACTION_OUTLINE_CLASS}
+            data-row-slot="watch"
+            aria-pressed={isWatched}
+            aria-label={`Watch ${player.name}`}
+          >
+            <Star
+              className="h-4 w-4"
+              aria-hidden="true"
+              fill={isWatched ? 'currentColor' : 'none'}
+            />
+            <span className="sr-only sm:not-sr-only">Watch</span>
+          </button>
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onInspectPlayer?.(player);
+            }}
+            className={ROW_ACTION_OUTLINE_CLASS}
+            data-row-slot="compare"
+            aria-label={`Compare ${player.name} across seasons`}
+          >
+            <BarChart3 className="hidden h-4 w-4 sm:block" aria-hidden="true" />
+            <span>Compare</span>
+          </button>
+        </div>
+      </td>
+    );
+  }
 
   return (
     <td
@@ -209,7 +394,7 @@ function PlayerRowActions({
       )}
     >
       <div className="grid grid-cols-[44px_44px_1fr] items-center gap-2 sm:grid-cols-3">
-        {isArmed ? (
+        {mode === 'draft' && isArmed ? (
           <button
             type="button"
             onClick={(event) => {
@@ -259,37 +444,58 @@ function PlayerRowActions({
           <ListPlus className="h-4 w-4" aria-hidden="true" />
           <span className="sr-only sm:not-sr-only">Queue</span>
         </button>
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            if (isArmed) {
-              pickControls.onConfirm(player);
-            } else {
-              pickControls.onArm(player);
-            }
-          }}
-          disabled={selectDisabled}
-          className={getSelectActionClass(isArmed)}
-          data-row-slot="select"
-          aria-label={isArmed ? `Confirm pick: ${player.name}` : `Select ${player.name}`}
-        >
-          <CheckCircle2 className="hidden h-4 w-4 sm:block" aria-hidden="true" />
-          <span>
-            {isLoading || pendingSelectionId === player.id
-              ? 'Selecting'
-              : isArmed
-                ? 'Confirm pick'
-                : 'Select'}
-          </span>
-        </button>
+        {mode === 'research' ? (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onInspectPlayer?.(player);
+            }}
+            className={ROW_ACTION_OUTLINE_CLASS}
+            data-row-slot="compare"
+            aria-label={`Compare ${player.name} across seasons`}
+          >
+            <BarChart3 className="hidden h-4 w-4 sm:block" aria-hidden="true" />
+            <span>Compare</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              if (isArmed) {
+                pickControls.onConfirm(player);
+              } else {
+                pickControls.onArm(player);
+              }
+            }}
+            disabled={selectDisabled}
+            className={getSelectActionClass(isArmed)}
+            data-row-slot="select"
+            aria-label={isArmed ? `Confirm pick: ${player.name}` : `Select ${player.name}`}
+          >
+            <CheckCircle2 className="hidden h-4 w-4 sm:block" aria-hidden="true" />
+            <span>
+              {isLoading || pendingSelectionId === player.id
+                ? 'Selecting'
+                : isArmed
+                  ? 'Confirm pick'
+                  : 'Select'}
+            </span>
+          </button>
+        )}
       </div>
     </td>
   );
 }
 
 interface PlayerTableRowProps {
-  player: DraftPlayer;
+  player: ProjectedResearchPlayer;
+  mode?: PlayerGridMode;
+  canManageShortlist?: boolean;
+  canManageQueue?: boolean;
+  statBasis?: StatDisplayBasis;
+  puntedSet?: ReadonlySet<FantasyCategoryKey>;
   index: number;
   isFocused: boolean;
   isSelected: boolean;
@@ -307,11 +513,19 @@ interface PlayerTableRowProps {
   pickControls: PickControls;
   onAddToQueue: (player: DraftPlayer) => void;
   onToggleWatchlist: (player: DraftPlayer) => void;
+  onInspectPlayer?: (player: ProjectedResearchPlayer) => void;
   registerRow: (index: number, element: HTMLTableRowElement | null) => void;
 }
 
+const EMPTY_PUNTED_SET = new Set<FantasyCategoryKey>();
+
 export function PlayerTableRow({
   player,
+  mode = 'draft',
+  canManageShortlist = true,
+  canManageQueue = canManageShortlist,
+  statBasis = 'perGame',
+  puntedSet = EMPTY_PUNTED_SET,
   index,
   isFocused,
   isSelected,
@@ -329,6 +543,7 @@ export function PlayerTableRow({
   pickControls,
   onAddToQueue,
   onToggleWatchlist,
+  onInspectPlayer,
   registerRow,
 }: PlayerTableRowProps): React.JSX.Element {
   const rowClassName = cn(
@@ -340,7 +555,8 @@ export function PlayerTableRow({
 
   // The row is not a control of its own (Apple, Lockups: one unit): its Watch, Queue and Select
   // buttons are the keyboard and screen reader targets. A click anywhere else on the row is a mouse
-  // shortcut for Select, and the arrow keys move between rows from whichever button has focus.
+  // shortcut for Select (or opening the research drawer in research mode), and the arrow keys move
+  // between rows from whichever button has focus.
   return (
     <tr
       key={player.id}
@@ -353,16 +569,36 @@ export function PlayerTableRow({
           onFocusChange(null);
         }
       }}
-      onClick={() => pickControls.onArm(player)}
+      onClick={() => {
+        if (mode === 'research' && onInspectPlayer) {
+          onInspectPlayer(player);
+        } else {
+          pickControls.onArm(player);
+        }
+      }}
       aria-rowindex={index + (visibleCategories.length > 0 ? 3 : 2)}
       data-selected={isSelected ? 'true' : undefined}
       data-player-row="true"
     >
-      <PlayerIdentityCell player={player} isQueued={isQueued} isWatched={isWatched} />
+      <PlayerIdentityCell
+        player={player}
+        isQueued={isQueued}
+        isWatched={isWatched}
+        onInspectPlayer={onInspectPlayer}
+      />
       <PlayerStatlyZCell player={player} />
-      <PlayerStatCells player={player} visibleCategories={visibleCategories} />
+      <PlayerGamesCell player={player} />
+      <PlayerStatCells
+        player={player}
+        visibleCategories={visibleCategories}
+        statBasis={statBasis}
+        puntedSet={puntedSet}
+      />
       <PlayerRowActions
         player={player}
+        mode={mode}
+        canManageShortlist={canManageShortlist}
+        canManageQueue={canManageQueue}
         isWatched={isWatched}
         isQueued={isQueued}
         isLoading={isLoading}
@@ -373,6 +609,7 @@ export function PlayerTableRow({
         pendingSelectionId={pendingSelectionId}
         onToggleWatchlist={onToggleWatchlist}
         onAddToQueue={onAddToQueue}
+        onInspectPlayer={onInspectPlayer}
         pickControls={pickControls}
       />
     </tr>

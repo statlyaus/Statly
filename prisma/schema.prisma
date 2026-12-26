@@ -577,6 +577,8 @@ model Player {
   name               String
   club               String
   position           String
+  /// Prior listed position before the most recent fantasy-eligibility change (e.g. MID before DEF/MID).
+  previousPosition   String?
   active             Boolean                  @default(true)
   externalIdentities PlayerExternalIdentity[]
   picks              Pick[]

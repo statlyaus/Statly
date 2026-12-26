@@ -69,6 +69,10 @@ export function LeaguePanelError({
   );
 }
 
+const loadPlayersPanel = () =>
+  import('./players/LeaguePlayersResearchPanel').then(
+    (module) => module.LeaguePlayersResearchPanel
+  );
 const loadMatchupsPanel = () =>
   import('./matchups/LeagueMatchupsPanel').then((module) => module.LeagueMatchupsPanel);
 const loadLineupPanel = () =>
@@ -84,6 +88,15 @@ const loadTeamSettingsPanel = () =>
 const loadLeagueSettingsPanel = () =>
   import('./LeagueSettingsPanels').then((module) => module.LeagueSettingsPanel);
 
+export const LeaguePlayersResearchPanel = dynamic(
+  () =>
+    import('./players/LeaguePlayersResearchPanel').then(
+      (module) => module.LeaguePlayersResearchPanel
+    ),
+  {
+    loading: () => <LeaguePanelLoading label="player research" />,
+  }
+);
 export const LeagueMatchupsPanel = dynamic(
   () => import('./matchups/LeagueMatchupsPanel').then((module) => module.LeagueMatchupsPanel),
   {
@@ -131,6 +144,7 @@ export const LeagueSettingsPanel = dynamic(
 );
 
 const TAB_PANEL_PRELOADERS: Partial<Record<TabType, () => Promise<unknown>>> = {
+  players: loadPlayersPanel,
   roster: loadLineupPanel,
   matchups: loadMatchupsPanel,
   lineup: loadLineupPanel,

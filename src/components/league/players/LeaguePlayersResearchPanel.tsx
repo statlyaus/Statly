@@ -1,0 +1,435 @@
+'use client';
+
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+
+import DraftQueue from '@/components/draft/DraftQueue';
+import PlayerGrid from '@/components/draft/PlayerGrid';
+import type { PlayerGridSortKey } from '@/components/draft/PlayerGridControls';
+import { sortDraftPlayers, type CategoryDirections } from '@/components/draft/sortDraftPlayers';
+import { filterDraftPlayers } from '@/components/draft/unifiedDraftRoomHelpers';
+import { disclosureSummary } from '@/components/ui/Disclosure';
+import { Spinner } from '@/components/ui/Spinner';
+import { alertStyles, badgeStyles, buttonStyles } from '@/components/ui/controlStyles';
+import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { cn } from '@/lib/utils';
+import type { DraftPlayer } from '@/types/draft';
+import type { FantasyCategoryKey } from '@/types/fantasyCategories';
+import type { League } from '@/types/leagues';
+
+interface LeaguePlayersApiPayload {
+  leagueId: string;
+  seasonYear: number | null;
+  selectedCategories: FantasyCategoryKey[];
+  categoryDirections: CategoryDirections;
+  statSeason: number;
+  statSeasons: number[];
+  draft: {
+    id: string;
+    status: string;
+    canWatchlist?: boolean;
+    canQueue?: boolean;
+  } | null;
+  queuePlayerIds: string[];
+  watchedPlayerIds: string[];
+  players: DraftPlayer[];
+}
+
+export interface LeaguePlayersResearchPanelProps {
+  league: League;
+  currentUserId?: string;
+  onOpenDraft?: () => void;
+}
+
+const AVAILABLE_POSITIONS = ['ALL', 'DEF', 'MID', 'RUC', 'FWD', 'DPP'];
+
+export function LeaguePlayersResearchPanel({
+  league,
+  currentUserId,
+  onOpenDraft,
+}: LeaguePlayersResearchPanelProps): React.JSX.Element {
+  const [snapshot, setSnapshot] = useState<LeaguePlayersApiPayload | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+  const [mutationFeedback, setMutationFeedback] = useState<string | null>(null);
+
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const deferredQuery = useDeferredValue(searchQuery);
+  const [positionFilter, setPositionFilter] = useState<string>('ALL');
+  const [sortBy, setSortBy] = useState<PlayerGridSortKey>('statlyZ');
+
+  const [queuePlayerIds, setQueuePlayerIds] = useState<string[]>([]);
+  const [watchedPlayerIds, setWatchedPlayerIds] = useState<string[]>([]);
+  const [pendingWatchlistIds, setPendingWatchlistIds] = useState<string[]>([]);
+  const [isQueuePending, setIsQueuePending] = useState<boolean>(false);
+
+  const requestIdRef = useRef<number>(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const lastRequestedSeasonRef = useRef<number | null | undefined>(undefined);
+
+  const loadResearchPool = useCallback(
+    async (requestedSeason?: number | null) => {
+      if (!currentUserId) {
+        setLoading(false);
+        return;
+      }
+
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      const requestId = ++requestIdRef.current;
+      lastRequestedSeasonRef.current = requestedSeason;
+
+      setLoading(true);
+      setError(null);
+      try {
+        const seasonParam =
+          typeof requestedSeason === 'number'
+            ? `?statSeason=${encodeURIComponent(requestedSeason)}`
+            : '';
+        const response = await authenticatedFetch(
+          `/api/leagues/${encodeURIComponent(league.id)}/players${seasonParam}`,
+          { signal: controller.signal },
+          currentUserId
+        );
+        if (controller.signal.aborted || requestId !== requestIdRef.current) {
+          return;
+        }
+        const body = (await response.json().catch(() => null)) as {
+          success?: boolean;
+          data?: LeaguePlayersApiPayload;
+          error?: { message?: string };
+        } | null;
+        if (controller.signal.aborted || requestId !== requestIdRef.current) {
+          return;
+        }
+
+        if (!response.ok || !body?.success || !body.data) {
+          throw new Error(
+            body?.error?.message ?? 'Player research data could not be loaded. Try again.'
+          );
+        }
+
+        setSnapshot(body.data);
+        setQueuePlayerIds(body.data.queuePlayerIds);
+        setWatchedPlayerIds(body.data.watchedPlayerIds);
+      } catch (err) {
+        if (controller.signal.aborted || requestId !== requestIdRef.current) {
+          return;
+        }
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Player research data could not be loaded. Try again.'
+        );
+      } finally {
+        if (requestId === requestIdRef.current) {
+          setLoading(false);
+        }
+      }
+    },
+    [currentUserId, league.id]
+  );
+
+  useEffect(() => {
+    void loadResearchPool();
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, [loadResearchPool]);
+
+  const draft = snapshot?.draft ?? null;
+  const canManageShortlist = Boolean(
+    currentUserId && draft && (draft.canWatchlist ?? draft.status.toUpperCase() !== 'COMPLETED')
+  );
+  const canManageQueue = Boolean(canManageShortlist && (draft?.canQueue ?? true));
+
+  const handleStatSeasonChange = useCallback(
+    (nextSeason: number) => {
+      if (!snapshot) return;
+      // Seasons already present in recentSeasons project synchronously in PlayerGrid; only fetch
+      // older seasons outside the cached 3-year window.
+      const cachedInRecent = snapshot.players.some((player) =>
+        player.recentSeasons?.some((entry) => entry.season === nextSeason)
+      );
+      if (!cachedInRecent) {
+        void loadResearchPool(nextSeason);
+      }
+    },
+    [loadResearchPool, snapshot]
+  );
+
+  const handleToggleWatchlist = useCallback(
+    async (player: DraftPlayer) => {
+      if (!draft || !currentUserId || !canManageShortlist) return;
+      const isWatched = watchedPlayerIds.includes(player.id);
+      setMutationFeedback(null);
+      setPendingWatchlistIds((current) => [...current, player.id]);
+      setWatchedPlayerIds((current) =>
+        isWatched ? current.filter((id) => id !== player.id) : [...current, player.id]
+      );
+
+      try {
+        const endpoint = isWatched
+          ? `/api/drafts/${encodeURIComponent(draft.id)}/watchlist?playerId=${encodeURIComponent(player.id)}`
+          : `/api/drafts/${encodeURIComponent(draft.id)}/watchlist`;
+        const response = await authenticatedFetch(
+          endpoint,
+          isWatched
+            ? { method: 'DELETE' }
+            : {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ playerId: player.id }),
+              },
+          currentUserId
+        );
+        if (!response.ok) {
+          throw new Error('Watchlist update could not be saved.');
+        }
+      } catch {
+        setWatchedPlayerIds((current) =>
+          isWatched ? [...current, player.id] : current.filter((id) => id !== player.id)
+        );
+        setMutationFeedback('Watchlist not updated. Check your connection and try again.');
+      } finally {
+        setPendingWatchlistIds((current) => current.filter((id) => id !== player.id));
+      }
+    },
+    [canManageShortlist, currentUserId, draft, watchedPlayerIds]
+  );
+
+  const persistQueue = useCallback(
+    async (nextQueueIds: string[]) => {
+      if (!draft || !currentUserId || !canManageQueue) return;
+      const previousQueue = queuePlayerIds;
+      setMutationFeedback(null);
+      setIsQueuePending(true);
+      setQueuePlayerIds(nextQueueIds);
+
+      try {
+        const response = await authenticatedFetch(
+          `/api/drafts/${encodeURIComponent(draft.id)}/pre-queue`,
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              queue: nextQueueIds.map((playerId, index) => ({
+                playerId,
+                rank: index + 1,
+              })),
+            }),
+          },
+          currentUserId
+        );
+        if (!response.ok) {
+          throw new Error('Pre-draft queue could not be saved.');
+        }
+      } catch {
+        setQueuePlayerIds(previousQueue);
+        setMutationFeedback('Pre-draft queue not saved. Check your connection and try again.');
+      } finally {
+        setIsQueuePending(false);
+      }
+    },
+    [canManageQueue, currentUserId, draft, queuePlayerIds]
+  );
+
+  const handleAddToQueue = useCallback(
+    (player: DraftPlayer) => {
+      if (queuePlayerIds.includes(player.id)) return;
+      void persistQueue([...queuePlayerIds, player.id]);
+    },
+    [persistQueue, queuePlayerIds]
+  );
+
+  const allPlayers = useMemo(() => snapshot?.players ?? [], [snapshot?.players]);
+  const selectedCategories = useMemo(
+    () => snapshot?.selectedCategories ?? league.categories,
+    [league.categories, snapshot?.selectedCategories]
+  );
+  const categoryDirections = useMemo(
+    () => snapshot?.categoryDirections ?? {},
+    [snapshot?.categoryDirections]
+  );
+
+  const filteredAndSortedPlayers = useMemo(
+    () =>
+      sortDraftPlayers(
+        filterDraftPlayers(allPlayers, deferredQuery, positionFilter),
+        sortBy,
+        categoryDirections
+      ),
+    [allPlayers, categoryDirections, deferredQuery, positionFilter, sortBy]
+  );
+
+  if (!currentUserId) {
+    return (
+      <div className="border border-border bg-card p-6 text-sm text-muted-foreground" role="status">
+        Sign in to research players for this league.
+      </div>
+    );
+  }
+
+  if (loading && !snapshot) {
+    return (
+      <div className="flex min-h-48 items-center justify-center border border-border bg-card p-8">
+        <Spinner label="Loading player research" />
+      </div>
+    );
+  }
+
+  if (error && !snapshot) {
+    return (
+      <div role="alert" className={cn(alertStyles({ tone: 'error' }), 'p-5 text-sm')}>
+        <p className="font-semibold">Player research did not load.</p>
+        <p className="mt-1 text-muted-foreground">{error}</p>
+        <button
+          type="button"
+          onClick={() => void loadResearchPool()}
+          className={buttonStyles({ variant: 'primary', size: 'sm', className: 'mt-4' })}
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
+
+  const draftRoomHref =
+    draft && draft.status.toUpperCase() !== 'COMPLETED'
+      ? `/drafts/${encodeURIComponent(draft.id)}`
+      : null;
+
+  return (
+    <div className="space-y-4">
+      <section className="border border-border bg-card px-4 py-4 sm:px-6">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0">
+            <h2 className="heading-section text-foreground">Player research</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Every AFL player scored against {league.name}&apos;s categories across this year, last
+              year, and 2 years ago, including position and club changes.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {canManageShortlist ? (
+              <span className={badgeStyles({ tone: 'neutral', caps: false })}>
+                {watchedPlayerIds.length} watched
+              </span>
+            ) : null}
+            {canManageQueue ? (
+              <span className={badgeStyles({ tone: 'brand', caps: false })}>
+                {queuePlayerIds.length} queued
+              </span>
+            ) : null}
+            {draftRoomHref ? (
+              <Link
+                href={draftRoomHref}
+                className={buttonStyles({ variant: 'primary', size: 'sm' })}
+              >
+                Open draft lobby
+              </Link>
+            ) : onOpenDraft ? (
+              <button type="button" onClick={onOpenDraft} className={buttonStyles({ size: 'sm' })}>
+                Draft setup
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        {!draft ? (
+          <p className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">
+            Watchlist and pre-draft queue unlock once your commissioner schedules the draft. Select
+            any player name or Compare to inspect multi-year stats and Z-score breakdowns now.
+          </p>
+        ) : null}
+
+        {canManageQueue ? (
+          <details className="mt-3 border-t border-border pt-2">
+            <summary className={cn(disclosureSummary, 'text-sm font-semibold text-foreground')}>
+              Manage pre-draft queue ({queuePlayerIds.length})
+            </summary>
+            <div className="mt-2 border border-border bg-background">
+              <DraftQueue
+                queue={queuePlayerIds}
+                availablePlayers={allPlayers}
+                onQueueUpdate={persistQueue}
+                isLoading={isQueuePending}
+                showAvailableList={false}
+              />
+            </div>
+          </details>
+        ) : null}
+      </section>
+
+      {error && snapshot ? (
+        <div
+          role="alert"
+          className={cn(
+            alertStyles({ tone: 'error' }),
+            'flex flex-wrap items-center justify-between gap-3 p-3 text-sm'
+          )}
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => void loadResearchPool(lastRequestedSeasonRef.current)}
+            className={buttonStyles({ variant: 'outline', size: 'sm' })}
+          >
+            Try again
+          </button>
+        </div>
+      ) : null}
+
+      {mutationFeedback ? (
+        <div role="alert" className={cn(alertStyles({ tone: 'error' }), 'p-3 text-sm')}>
+          {mutationFeedback}
+        </div>
+      ) : null}
+
+      <div className="min-h-[38rem]">
+        <PlayerGrid
+          className="ground-white h-[75vh] min-h-[36rem] border-border bg-card text-foreground"
+          mode="research"
+          canManageShortlist={canManageShortlist}
+          canManageQueue={canManageQueue}
+          referenceYear={snapshot?.seasonYear ?? snapshot?.statSeasons[0] ?? null}
+          players={filteredAndSortedPlayers}
+          allPlayers={allPlayers}
+          totalPlayers={allPlayers.length}
+          selectedCategories={selectedCategories}
+          categoryDirections={categoryDirections}
+          selection={{
+            canMakePick: false,
+            queuedPlayerIds: queuePlayerIds,
+            watchedPlayerIds,
+            pendingWatchlistPlayerIds: pendingWatchlistIds,
+            isLoading: loading,
+            isQueueMutationPending: isQueuePending,
+          }}
+          filters={{
+            searchQuery,
+            onSearchChange: setSearchQuery,
+            positionFilter,
+            onPositionFilterChange: setPositionFilter,
+            availablePositions: AVAILABLE_POSITIONS,
+            sortBy,
+            onSortChange: setSortBy,
+            statSeason: snapshot?.statSeason ?? null,
+            statSeasons: snapshot?.statSeasons ?? [],
+            onStatSeasonChange: handleStatSeasonChange,
+          }}
+          actions={{
+            onPlayerSelect: () => {},
+            onAddToQueue: handleAddToQueue,
+            onToggleWatchlist: (player) => {
+              void handleToggleWatchlist(player);
+            },
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+export default LeaguePlayersResearchPanel;

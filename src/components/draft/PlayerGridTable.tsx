@@ -8,11 +8,13 @@ import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { DraftPlayer } from '@/types/draft';
 
+import type { ProjectedResearchPlayer, StatDisplayBasis } from './playerResearchModel';
 import type { CategoryDirections } from './sortDraftPlayers';
 import type { PlayerGridSortKey } from './PlayerGridControls';
-import { PlayerTableRow, type PickControls } from './PlayerGridRow';
+import { PlayerTableRow, type PickControls, type PlayerGridMode } from './PlayerGridRow';
 import {
   ACTIONS_COLUMN_WIDTH,
+  GAMES_COLUMN_WIDTH,
   MOBILE_ACTIONS_COLUMN_WIDTH,
   MOBILE_PLAYER_COLUMN_WIDTH,
   PLAYER_COLUMN_WIDTH,
@@ -23,8 +25,8 @@ import {
 } from './playerGridLayout';
 
 export interface PlayerGridTableRows {
-  filteredPlayers: DraftPlayer[];
-  visiblePlayers: DraftPlayer[];
+  filteredPlayers: ProjectedResearchPlayer[];
+  visiblePlayers: ProjectedResearchPlayer[];
   visibleRange: VisibleRowRange;
   shouldWindowRows: boolean;
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
@@ -37,11 +39,17 @@ export interface PlayerGridTableColumns {
   tableMinWidth: { mobile: number; desktop: number };
   statColumnCount: number;
   sortBy: PlayerGridSortKey;
+  sortReversed?: boolean;
+  statBasis?: StatDisplayBasis;
+  puntedSet?: ReadonlySet<FantasyCategoryKey>;
   onSortChange: (sort: PlayerGridSortKey) => void;
   categoryDirections: CategoryDirections;
 }
 
 export interface PlayerGridTableSelection {
+  mode?: PlayerGridMode;
+  canManageShortlist?: boolean;
+  canManageQueue?: boolean;
   focusedRow: number | null;
   selectedPlayerId: string | null;
   queuedIds: ReadonlySet<string>;
@@ -61,6 +69,7 @@ export interface PlayerGridTableInteractions {
   pickControls: PickControls;
   onAddToQueue: (player: DraftPlayer) => void;
   onToggleWatchlist: (player: DraftPlayer) => void;
+  onInspectPlayer?: (player: ProjectedResearchPlayer) => void;
 }
 
 export interface PlayerGridTableProps {
@@ -68,6 +77,16 @@ export interface PlayerGridTableProps {
   columns: PlayerGridTableColumns;
   selection: PlayerGridTableSelection;
   interactions: PlayerGridTableInteractions;
+}
+
+function resolveAriaSort(
+  isSorted: boolean,
+  defaultAscending: boolean,
+  sortReversed: boolean
+): 'ascending' | 'descending' | undefined {
+  if (!isSorted) return undefined;
+  const ascending = sortReversed ? !defaultAscending : defaultAscending;
+  return ascending ? 'ascending' : 'descending';
 }
 
 export function PlayerGridTable({
@@ -90,10 +109,16 @@ export function PlayerGridTable({
     tableMinWidth,
     statColumnCount,
     sortBy,
+    sortReversed = false,
+    statBasis = 'perGame',
+    puntedSet,
     onSortChange,
     categoryDirections,
   } = columns;
   const {
+    mode = 'draft',
+    canManageShortlist = true,
+    canManageQueue = canManageShortlist,
     focusedRow,
     selectedPlayerId,
     queuedIds,
@@ -106,7 +131,14 @@ export function PlayerGridTable({
     canMakePick,
     pendingSelectionId,
   } = selection;
-  const { onKeyDown, onFocusChange, pickControls, onAddToQueue, onToggleWatchlist } = interactions;
+  const {
+    onKeyDown,
+    onFocusChange,
+    pickControls,
+    onAddToQueue,
+    onToggleWatchlist,
+    onInspectPlayer,
+  } = interactions;
   const statusLabel =
     loadingLabel ??
     (selectionInFlight
@@ -114,6 +146,10 @@ export function PlayerGridTable({
       : isQueueMutationPending
         ? 'Updating queue…'
         : 'Updating draft board…');
+
+  const statlyZSortOrder = resolveAriaSort(sortBy === 'statlyZ', false, sortReversed);
+  const gamesSortOrder = resolveAriaSort(sortBy === 'games', false, sortReversed);
+  const nameSortOrder = resolveAriaSort(sortBy === 'name', true, sortReversed);
 
   return (
     <div className="relative min-h-0 flex-1">
@@ -157,11 +193,13 @@ export function PlayerGridTable({
               aria-label="Available draft players"
             >
               <caption className="sr-only">
-                Available draft players with Statly Z, league stats, and draft actions.
+                Available draft players with Statly Z, games played, league stats, and draft
+                actions.
               </caption>
               <colgroup>
                 <col className="w-[var(--draft-player-col)] sm:w-[var(--draft-player-col-sm)]" />
                 <col style={{ width: Z_SCORE_COLUMN_WIDTH }} />
+                <col style={{ width: GAMES_COLUMN_WIDTH }} />
                 {visibleCategories.length > 0 ? (
                   visibleCategories.map((category) => (
                     <col key={category} style={{ width: STAT_COLUMN_WIDTH }} />
@@ -176,17 +214,28 @@ export function PlayerGridTable({
                   <th
                     scope="col"
                     rowSpan={visibleCategories.length > 0 ? 2 : 1}
+                    aria-sort={nameSortOrder}
                     className={cn(
                       tableStyles.th,
                       'sticky left-0 z-20 bg-muted shadow-[1px_0_0_0_var(--border)] sm:px-5'
                     )}
                   >
-                    Player
+                    <button
+                      type="button"
+                      onClick={() => onSortChange('name')}
+                      className={`inline-flex items-center gap-0.5 rounded-cut px-1 py-1 text-xs font-semibold uppercase text-foreground transition-colors hover:bg-background ${focusOutline}`}
+                      aria-label="Player, sort by player name"
+                    >
+                      Player
+                      {nameSortOrder ? (
+                        <span aria-hidden="true">{nameSortOrder === 'ascending' ? '▲' : '▼'}</span>
+                      ) : null}
+                    </button>
                   </th>
                   <th
                     scope="col"
                     rowSpan={visibleCategories.length > 0 ? 2 : 1}
-                    aria-sort={sortBy === 'statlyZ' ? 'descending' : undefined}
+                    aria-sort={statlyZSortOrder}
                     className={cn(
                       tableStyles.th,
                       tableStyles.number,
@@ -201,17 +250,46 @@ export function PlayerGridTable({
                         className={`inline-flex items-center justify-center rounded-cut px-1 py-1 text-xs font-semibold uppercase text-foreground transition-colors hover:bg-background ${focusOutline}`}
                         aria-label="Statly Z, sort by Statly Z"
                       >
-                        Statly Z{sortBy === 'statlyZ' ? <span aria-hidden="true">▼</span> : null}
+                        Statly Z
+                        {statlyZSortOrder ? (
+                          <span aria-hidden="true">
+                            {statlyZSortOrder === 'ascending' ? '▲' : '▼'}
+                          </span>
+                        ) : null}
                       </button>
                       <StatlyZInfoPopover align="end" />
                     </div>
+                  </th>
+                  <th
+                    scope="col"
+                    rowSpan={visibleCategories.length > 0 ? 2 : 1}
+                    aria-sort={gamesSortOrder}
+                    className={cn(
+                      tableStyles.th,
+                      tableStyles.number,
+                      'border-l border-border/70 px-2'
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onSortChange('games')}
+                      className={`ml-auto inline-flex min-h-7 items-center justify-center gap-0.5 rounded-cut px-1.5 py-1 text-xs font-semibold uppercase text-foreground transition-colors hover:bg-background ${focusOutline}`}
+                      aria-label="GP, sort by games played"
+                    >
+                      <abbr title="Games played" className="no-underline">
+                        GP
+                      </abbr>
+                      {gamesSortOrder ? (
+                        <span aria-hidden="true">{gamesSortOrder === 'ascending' ? '▲' : '▼'}</span>
+                      ) : null}
+                    </button>
                   </th>
                   <th
                     scope={visibleCategories.length > 0 ? 'colgroup' : 'col'}
                     colSpan={visibleCategories.length > 0 ? visibleCategories.length : 1}
                     className={cn(tableStyles.th, 'border-x border-border/70')}
                   >
-                    League stats
+                    {statBasis === 'totals' ? 'League stats (season totals)' : 'League stats'}
                   </th>
                   <th
                     scope="col"
@@ -228,19 +306,21 @@ export function PlayerGridTable({
                   <tr className={cn(tableStyles.headRow, 'border-t border-border/70 bg-muted')}>
                     {visibleCategories.map((category) => {
                       const categoryData = FANTASY_CATEGORIES[category];
+                      const categoryKey = getCategorySortKey(category);
+                      const isLowWins = categoryDirections[category] === 'LOW_WINS';
+                      const categorySortOrder = resolveAriaSort(
+                        sortBy === categoryKey,
+                        isLowWins,
+                        sortReversed
+                      );
+                      const isPunted = puntedSet?.has(category) ?? false;
 
                       return (
                         <th
                           key={category}
                           scope="col"
                           aria-label={categoryData.label}
-                          aria-sort={
-                            sortBy !== getCategorySortKey(category)
-                              ? undefined
-                              : categoryDirections[category] === 'LOW_WINS'
-                                ? 'ascending'
-                                : 'descending'
-                          }
+                          aria-sort={categorySortOrder}
                           className={cn(
                             tableStyles.th,
                             tableStyles.number,
@@ -253,16 +333,15 @@ export function PlayerGridTable({
                             onClick={() => onSortChange(getCategorySortKey(category))}
                             className={cn(
                               `ml-auto inline-flex min-h-7 min-w-10 items-center justify-center gap-0.5 rounded-cut px-2 text-[0.6875rem] font-semibold uppercase transition-colors hover:bg-background hover:text-foreground ${focusOutline}`,
-                              sortBy === getCategorySortKey(category)
-                                ? 'text-foreground'
-                                : 'text-muted-foreground'
+                              sortBy === categoryKey ? 'text-foreground' : 'text-muted-foreground',
+                              isPunted && 'line-through'
                             )}
                             aria-label={`${categoryData.abbrev}, sort by ${categoryData.label.toLowerCase()}`}
                           >
                             {categoryData.abbrev}
-                            {sortBy === getCategorySortKey(category) ? (
+                            {categorySortOrder ? (
                               <span aria-hidden="true">
-                                {categoryDirections[category] === 'LOW_WINS' ? '▲' : '▼'}
+                                {categorySortOrder === 'ascending' ? '▲' : '▼'}
                               </span>
                             ) : null}
                           </button>
@@ -276,7 +355,7 @@ export function PlayerGridTable({
                 {shouldWindowRows && visibleRange.topSpacerHeight > 0 && (
                   <tr aria-hidden="true" role="presentation">
                     <td
-                      colSpan={2 + statColumnCount + 1}
+                      colSpan={3 + statColumnCount + 1}
                       className="border-0 p-0"
                       style={{ height: visibleRange.topSpacerHeight }}
                     />
@@ -289,6 +368,11 @@ export function PlayerGridTable({
                     <PlayerTableRow
                       key={player.id}
                       player={player}
+                      mode={mode}
+                      canManageShortlist={canManageShortlist}
+                      canManageQueue={canManageQueue}
+                      statBasis={statBasis}
+                      puntedSet={puntedSet}
                       index={index}
                       isFocused={focusedRow === index}
                       isSelected={selectedPlayerId === player.id}
@@ -306,6 +390,7 @@ export function PlayerGridTable({
                       pickControls={pickControls}
                       onAddToQueue={onAddToQueue}
                       onToggleWatchlist={onToggleWatchlist}
+                      onInspectPlayer={onInspectPlayer}
                       registerRow={registerRow}
                     />
                   );
@@ -313,7 +398,7 @@ export function PlayerGridTable({
                 {shouldWindowRows && visibleRange.bottomSpacerHeight > 0 && (
                   <tr aria-hidden="true" role="presentation">
                     <td
-                      colSpan={2 + statColumnCount + 1}
+                      colSpan={3 + statColumnCount + 1}
                       className="border-0 p-0"
                       style={{ height: visibleRange.bottomSpacerHeight }}
                     />

@@ -48,6 +48,7 @@ const PER_GAME_ONLY = new Set(['disposal_efficiency', 'tog_pct']);
 
 type StoredSeasonStat = {
   season: number;
+  club?: string | null;
   games: number;
   totalsJson: Prisma.JsonValue;
   gamesByStatJson: Prisma.JsonValue;
@@ -73,6 +74,7 @@ export function toSeasonStatSource(row: StoredSeasonStat): PlayerSeasonStatSourc
   const totals = asNumberRecord(row.totalsJson);
   const gamesByStat = asNumberRecord(row.gamesByStatJson);
   const stats: Record<string, number> = {};
+  const rawTotals: Record<string, number> = {};
   const basisByStat: Record<string, PlayerSeasonStatBasis> = {};
   for (const [etlKey, total] of Object.entries(totals)) {
     const key = APP_STAT_KEY[etlKey];
@@ -83,10 +85,18 @@ export function toSeasonStatSource(row: StoredSeasonStat): PlayerSeasonStatSourc
       basisByStat[key] = 'PER_GAME';
     } else {
       stats[key] = reported < row.games ? (total * row.games) / reported : total;
+      rawTotals[key] = total;
       basisByStat[key] = 'TOTAL';
     }
   }
-  return { games: row.games, dataThrough: null, stats, basisByStat };
+  return {
+    ...(row.club ? { club: row.club } : {}),
+    games: row.games,
+    dataThrough: null,
+    stats,
+    rawTotals,
+    basisByStat,
+  };
 }
 
 type PoolPlayer = {
@@ -94,6 +104,7 @@ type PoolPlayer = {
   name: string;
   club: string;
   position: string;
+  previousPosition?: string | null;
   seasonStats: StoredSeasonStat[];
 };
 
@@ -110,6 +121,7 @@ export function toPoolPlayer(player: PoolPlayer, season?: number): Player {
     name: player.name,
     team: player.club,
     position: player.position,
+    ...(player.previousPosition !== undefined ? { previousPosition: player.previousPosition } : {}),
     games: shown?.games ?? 0,
     stats: shown?.stats ?? {},
     statsBySeason,
@@ -129,6 +141,7 @@ export interface PlayerPoolFilters {
 
 const seasonStatSelect = {
   season: true,
+  club: true,
   games: true,
   totalsJson: true,
   gamesByStatJson: true,
@@ -173,6 +186,7 @@ export async function listPoolPlayers(
       name: true,
       club: true,
       position: true,
+      previousPosition: true,
       // One season only: every season of every player would bloat the page and its cache.
       seasonStats: {
         where: { season: { in: season === null ? [] : [season] } },
@@ -196,6 +210,7 @@ export async function getPoolPlayer(
       name: true,
       club: true,
       position: true,
+      previousPosition: true,
       seasonStats: { select: seasonStatSelect },
     },
   });
@@ -216,7 +231,9 @@ export async function listSeasonStatPlayers(
     where: { season, ...(ids ? { playerId: { in: [...ids] } } : {}) },
     select: {
       ...seasonStatSelect,
-      player: { select: { id: true, name: true, club: true, position: true } },
+      player: {
+        select: { id: true, name: true, club: true, position: true, previousPosition: true },
+      },
     },
   });
   return rows.map(({ player, ...row }) => toPoolPlayer({ ...player, seasonStats: [row] }, season));
