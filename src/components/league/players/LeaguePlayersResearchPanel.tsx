@@ -6,6 +6,8 @@ import Link from 'next/link';
 import DraftQueue from '@/components/draft/DraftQueue';
 import PlayerGrid from '@/components/draft/PlayerGrid';
 import type { PlayerGridSortKey } from '@/components/draft/PlayerGridControls';
+import { toggleComparisonPlayerId } from '@/components/draft/playerComparisonModel';
+import { isSeasonCachedLocally } from '@/components/draft/playerResearchModel';
 import { sortDraftPlayers, type CategoryDirections } from '@/components/draft/sortDraftPlayers';
 import { filterDraftPlayers } from '@/components/draft/unifiedDraftRoomHelpers';
 import { disclosureSummary } from '@/components/ui/Disclosure';
@@ -62,6 +64,12 @@ export function LeaguePlayersResearchPanel({
   const [watchedPlayerIds, setWatchedPlayerIds] = useState<string[]>([]);
   const [pendingWatchlistIds, setPendingWatchlistIds] = useState<string[]>([]);
   const [isQueuePending, setIsQueuePending] = useState<boolean>(false);
+  const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(null);
+  const [comparedPlayerIds, setComparedPlayerIds] = useState<string[]>([]);
+
+  const handleToggleComparedPlayer = useCallback((playerId: string) => {
+    setComparedPlayerIds((current) => toggleComparisonPlayerId(current, playerId));
+  }, []);
 
   const requestIdRef = useRef<number>(0);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -147,12 +155,9 @@ export function LeaguePlayersResearchPanel({
   const handleStatSeasonChange = useCallback(
     (nextSeason: number) => {
       if (!snapshot) return;
-      // Seasons already present in recentSeasons project synchronously in PlayerGrid; only fetch
-      // older seasons outside the cached 3-year window.
-      const cachedInRecent = snapshot.players.some((player) =>
-        player.recentSeasons?.some((entry) => entry.season === nextSeason)
-      );
-      if (!cachedInRecent) {
+      // Seasons already present in recentSeasons (along with their YoY baseline) project
+      // synchronously in PlayerGrid; only fetch older seasons outside the cached window.
+      if (!isSeasonCachedLocally(snapshot.players, nextSeason, snapshot.statSeasons)) {
         void loadResearchPool(nextSeason);
       }
     },
@@ -244,6 +249,15 @@ export function LeaguePlayersResearchPanel({
   );
 
   const allPlayers = useMemo(() => snapshot?.players ?? [], [snapshot?.players]);
+
+  useEffect(() => {
+    if (allPlayers.length === 0) return;
+    const availableIdSet = new Set(allPlayers.map((player) => player.id));
+    setComparedPlayerIds((current) => {
+      const next = current.filter((id) => availableIdSet.has(id));
+      return next.length === current.length ? current : next;
+    });
+  }, [allPlayers]);
   const selectedCategories = useMemo(
     () => snapshot?.selectedCategories ?? league.categories,
     [league.categories, snapshot?.selectedCategories]
@@ -356,6 +370,9 @@ export function LeaguePlayersResearchPanel({
                 onQueueUpdate={persistQueue}
                 isLoading={isQueuePending}
                 showAvailableList={false}
+                onInspectPlayer={setInspectedPlayerId}
+                comparedPlayerIds={comparedPlayerIds}
+                onToggleCompare={handleToggleComparedPlayer}
               />
             </div>
           </details>
@@ -426,6 +443,10 @@ export function LeaguePlayersResearchPanel({
               void handleToggleWatchlist(player);
             },
           }}
+          inspectedPlayerId={inspectedPlayerId}
+          onInspectedPlayerIdChange={setInspectedPlayerId}
+          comparedPlayerIds={comparedPlayerIds}
+          onComparedPlayerIdsChange={setComparedPlayerIds}
         />
       </div>
     </div>

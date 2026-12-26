@@ -1,6 +1,5 @@
-# Free GCP Billing Budget Alert protecting the $40/mo Google AI Ultra 5x credit ceiling.
-# Sends alert emails to the billing account administrator at 25% ($10), 62.5% ($25), and 95% ($38)
-# before usage ever crosses the free monthly credit.
+# Free GCP Billing Budget Alert. Emails the billing account administrator at 25%, 62.5% and 95% of
+# monthly_budget_usd, which is billed in AUD.
 
 data "google_project" "current" {
   project_id = var.gcp_project_id
@@ -37,6 +36,11 @@ resource "google_billing_budget" "fantasy_credit_guard" {
   threshold_rules {
     threshold_percent = 0.95
     spend_basis       = "CURRENT_SPEND"
+  }
+
+  # Without billing_account_id the count above is 0, which would delete the live alert.
+  lifecycle {
+    prevent_destroy = true
   }
 
   depends_on = [google_project_service.required]

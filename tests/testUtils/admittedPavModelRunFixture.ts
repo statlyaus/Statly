@@ -20,9 +20,12 @@ import {
 } from '@/server/aflTradeIntelligence/governance/gateDecisionTypes';
 import { createAflTradeGate0AReceipt } from '@/server/aflTradeIntelligence/source/gate0aReceipt';
 import { fullPlayerPavDatasetAdmissionFixture } from './playerPavDatasetAdmissionFixture';
+import { sharedFixture } from './sharedFixture';
 
 /** Synthetic run-start authority only; no fitted model, execution or genuine approval. */
-export async function admittedPavModelRunFixture() {
+export const admittedPavModelRunFixture = sharedFixture(buildAdmittedPavModelRun);
+
+async function buildAdmittedPavModelRun() {
   const base = await fullPlayerPavDatasetAdmissionFixture();
   const parent = base.evidence;
   const scope = {

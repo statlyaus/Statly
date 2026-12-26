@@ -1,9 +1,17 @@
-import { AlertCircle, Clock, ListPlus, Trash2, X, Zap } from 'lucide-react';
+import { AlertCircle, Clock, ListPlus, Pin, Trash2, X, Zap } from 'lucide-react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import {
+  badgeStyles,
+  buttonStyles,
+  chipStyles,
+  textLinkStyles,
+} from '@/components/ui/controlStyles';
+import { describeClubChange, describePositionChange } from '@/lib/players/positionChange';
 import type { DraftPlayer } from '@/types/draft';
 import { getStatlyZPresentation } from '@/lib/statlyZPresentation';
 import { cn } from '@/lib/utils';
+
+import { resolveTransferSourceClub } from './playerResearchModel';
 
 import {
   getAvailabilityClassName,
@@ -20,6 +28,14 @@ function WatchlistPlayerMeta({ row }: { row: WatchlistRow }) {
         value: '—',
         accessibleLabel: 'Statly Z unavailable for this drafted or unavailable player',
       };
+  const draftable = row.draftablePlayer;
+  const positionChange = describePositionChange(
+    row.player.position,
+    draftable?.previousPosition ?? null
+  );
+  const clubChange = draftable
+    ? describeClubChange(draftable.club, resolveTransferSourceClub(draftable))
+    : null;
 
   return (
     <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
@@ -27,6 +43,16 @@ function WatchlistPlayerMeta({ row }: { row: WatchlistRow }) {
         {row.player.position}
       </span>
       <span className="truncate">{row.player.club}</span>
+      {positionChange.hasChanged && positionChange.badgeLabel ? (
+        <span className={badgeStyles({ tone: 'brand', size: 'xs', caps: false })}>
+          {positionChange.badgeLabel}
+        </span>
+      ) : null}
+      {clubChange ? (
+        <span className={badgeStyles({ tone: 'neutral', size: 'xs', caps: false })}>
+          {clubChange.badgeLabel}
+        </span>
+      ) : null}
       {typeof row.player.adp === 'number' && <span className="shrink-0">ADP {row.player.adp}</span>}
       <span className="shrink-0" aria-label={statlyZ.accessibleLabel}>
         Statly Z {statlyZ.value}
@@ -180,6 +206,10 @@ export interface WatchlistPlayerRowProps {
   onAddToQueue?: (player: DraftPlayer) => void | Promise<void>;
   onDraftPlayer: (player: DraftPlayer) => void | Promise<void>;
   onRemoveFromWatchlist: (playerId: string) => void | Promise<void>;
+  onInspectPlayer?: (playerId: string) => void;
+  isCompared?: boolean;
+  isCompareFull?: boolean;
+  onToggleCompare?: (playerId: string) => void;
 }
 
 export function WatchlistPlayerRow({
@@ -193,6 +223,10 @@ export function WatchlistPlayerRow({
   onAddToQueue,
   onDraftPlayer,
   onRemoveFromWatchlist,
+  onInspectPlayer,
+  isCompared = false,
+  isCompareFull = false,
+  onToggleCompare,
 }: WatchlistPlayerRowProps) {
   const availabilityLabel = getAvailabilityLabel(row);
   const canActOnPlayer = Boolean(row.draftablePlayer) && !row.isDrafted && !row.isUnavailable;
@@ -214,7 +248,21 @@ export function WatchlistPlayerRow({
           <div className="flex min-w-0 items-start justify-between gap-2">
             <div className="min-w-0">
               <h3 className="break-words text-sm font-semibold text-foreground">
-                {row.player.name}
+                {onInspectPlayer && row.draftablePlayer ? (
+                  <button
+                    type="button"
+                    onClick={() => onInspectPlayer(row.draftablePlayer!.id)}
+                    aria-label={`${row.player.name}, view multi-year stats`}
+                    className={cn(
+                      textLinkStyles,
+                      'inline-flex min-h-6 max-sm:min-h-11 cursor-pointer items-center break-words text-left text-sm leading-snug'
+                    )}
+                  >
+                    {row.player.name}
+                  </button>
+                ) : (
+                  row.player.name
+                )}
               </h3>
               <WatchlistPlayerMeta row={row} />
             </div>
@@ -230,6 +278,24 @@ export function WatchlistPlayerRow({
           </div>
 
           <WatchlistPlayerSignals row={row} />
+          {onToggleCompare && canActOnPlayer && row.draftablePlayer ? (
+            <div className="mt-2">
+              <button
+                type="button"
+                aria-pressed={isCompared}
+                disabled={!isCompared && isCompareFull}
+                aria-label={`Pin ${row.player.name} to comparison`}
+                onClick={() => onToggleCompare(row.draftablePlayer!.id)}
+                className={cn(
+                  chipStyles({ picked: isCompared }),
+                  'min-h-11 gap-1 px-2.5 text-xs disabled:cursor-not-allowed disabled:border-dashed disabled:border-muted-foreground disabled:bg-transparent disabled:text-muted-foreground disabled:hover:bg-transparent'
+                )}
+              >
+                <Pin className="size-3.5" aria-hidden="true" />
+                Pin
+              </button>
+            </div>
+          ) : null}
           <WatchlistRowActions
             row={row}
             canActOnPlayer={canActOnPlayer}

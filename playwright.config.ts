@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 import { sampleTradeStoryBundle } from './tests/fixtures/aflTradeStorySampleBundle';
+import { browserShard } from './tests/testUtils/e2eShard';
 
 const port = Number(process.env.PLAYWRIGHT_PORT ?? 3100);
 const socketPort = Number(process.env.PLAYWRIGHT_SOCKET_PORT ?? 4102);
@@ -112,6 +113,26 @@ const webServerCommand = useSocketWebServer
       ].join(' ')
   : nextCommand;
 
+const projects = [
+  {
+    name: 'chromium',
+    testMatch: /\.(test|spec)\.[cm]?[jt]sx?$/,
+    use: { ...devices['Desktop Chrome'] },
+  },
+  {
+    name: 'firefox-smoke',
+    testMatch: /\.smoke\.test\.ts$/,
+    use: { ...devices['Desktop Firefox'] },
+  },
+  {
+    name: 'webkit-smoke',
+    testMatch: /\.smoke\.test\.ts$/,
+    use: { ...devices['Desktop Safari'] },
+  },
+];
+// CI runs one shard per job, split by measured duration. Unset, every project runs all its files.
+const shard = process.env.PLAYWRIGHT_SHARD;
+
 export default defineConfig({
   testDir: './tests/e2e',
   globalSetup: './tests/e2e/global.setup.ts',
@@ -136,20 +157,5 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 120_000,
   },
-  projects: [
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
-    },
-    {
-      name: 'firefox-smoke',
-      testMatch: /.*\.smoke\.test\.ts/,
-      use: { ...devices['Desktop Firefox'] },
-    },
-    {
-      name: 'webkit-smoke',
-      testMatch: /.*\.smoke\.test\.ts/,
-      use: { ...devices['Desktop Safari'] },
-    },
-  ],
+  projects: shard ? browserShard(projects, shard) : projects,
 });

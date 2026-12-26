@@ -17,12 +17,15 @@ import {
   playerPavDatasetAdmissionFixture,
 } from './playerPavDatasetAdmissionFixture';
 import { playerPavSourceAuthorityDocuments } from './playerPavSourceAuthorityFixture';
+import { sharedFixture } from './sharedFixture';
 
 type Numerical = Awaited<ReturnType<typeof playerPavDatasetAdmissionFixture>>;
 type SqlRow = Record<string, unknown>;
 
 /** Coherent synthetic database responses, not SQL execution or genuine source/review authority. */
-export async function currentAdmittedPavSourceFixture() {
+export const currentAdmittedPavSourceFixture = sharedFixture(buildCurrentAdmittedPavSource);
+
+async function buildCurrentAdmittedPavSource() {
   const numerical = await playerPavDatasetAdmissionFixture({ environment: 'non_production' });
   const source = await playerPavSourceAuthorityDocuments(numerical);
   const byRun = new Map(

@@ -1,33 +1,30 @@
 'use client';
 
 import type { ReactElement } from 'react';
-import { Check, Lock, Minus, Plus } from 'lucide-react';
+import { Lock, Minus, Plus } from 'lucide-react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
 import {
   badgeStyles,
   buttonStyles,
-  chipStyles,
   fieldLabelStyles,
   fieldStyles,
-  noTilt,
   resultTone,
 } from '@/components/ui/controlStyles';
 import { WholeNumberField } from '@/components/ui/WholeNumberField';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 import { cn } from '@/lib/utils';
-import type { TeamFormPip, TeamLadderStanding } from '@/server/tipping/matchIntel';
 import type { TippingRoundMatch } from '@/server/tipping/readModels';
 import type { TipOutcome } from '@/server/tipping/scoring';
 
+import { percent } from '../tippingFormat';
 import {
-  formatCountdown,
-  formatLadderRecord,
-  formatMatchTime,
-  isLockImminent,
-  percent,
-} from '../tippingFormat';
-import { TeamFormPips } from './TeamFormPips';
+  matchCardStyles,
+  LockCountdown,
+  MatchIntelFooter,
+  MatchTimeAndVenue,
+  TeamPicker,
+} from './matchCardParts';
 
 const MARGIN_PRESETS = [6, 12, 18, 24, 36] as const;
 
@@ -51,89 +48,6 @@ interface MatchTipCardProps {
   readonly onMarginErrorChange: (error: string | null) => void;
 }
 
-function LadderMeta({
-  standing,
-  season,
-}: {
-  readonly standing: TeamLadderStanding | null;
-  readonly season: number;
-}): ReactElement | null {
-  if (!standing) return null;
-  const prefix = standing.ladderSeason < season ? `${standing.ladderSeason} ` : '';
-  return (
-    <span className="font-sans text-xs tabular-nums text-muted-foreground">
-      {prefix}#{standing.rank} · {formatLadderRecord(standing)}
-    </span>
-  );
-}
-
-function TeamPickerTile({
-  club,
-  side,
-  picked,
-  otherPicked,
-  standing,
-  form,
-  season,
-  onSelect,
-}: {
-  readonly club: string;
-  readonly side: 'Home' | 'Away';
-  readonly picked: boolean;
-  readonly otherPicked: boolean;
-  readonly standing: TeamLadderStanding | null;
-  readonly form: readonly TeamFormPip[];
-  readonly season: number;
-  readonly onSelect: () => void;
-}): ReactElement {
-  return (
-    <button
-      type="button"
-      aria-pressed={picked}
-      onClick={onSelect}
-      className={cn(
-        chipStyles({ picked }),
-        noTilt,
-        'flex h-auto min-h-[4.75rem] w-full flex-col items-stretch justify-between gap-2 px-4 py-3 text-left',
-        picked && 'shadow-hard',
-        !picked && otherPicked && 'border-border bg-muted text-foreground hover:border-foreground'
-      )}
-    >
-      <span className="flex items-center justify-between gap-2">
-        <span className="flex min-w-0 items-center gap-2.5">
-          <ClubSquare club={club} />
-          <span className="truncate font-display text-base font-extrabold">{club}</span>
-        </span>
-        <span className="flex shrink-0 items-center gap-1.5">
-          <span
-            className={cn(
-              'font-display text-[0.6875rem] font-bold uppercase tracking-[0.08em]',
-              picked ? 'text-warning-foreground' : 'text-muted-foreground'
-            )}
-          >
-            {side}
-          </span>
-          {picked ? (
-            <span
-              aria-hidden="true"
-              className="inline-flex size-5 items-center justify-center bg-foreground text-background"
-            >
-              <Check className="size-3.5" strokeWidth={3} />
-            </span>
-          ) : null}
-        </span>
-      </span>
-
-      {standing || form.length > 0 ? (
-        <span className="flex flex-wrap items-center justify-between gap-2">
-          <LadderMeta standing={standing} season={season} />
-          <TeamFormPips form={form} club={club} />
-        </span>
-      ) : null}
-    </button>
-  );
-}
-
 export function MatchTipCard({
   match,
   pickedClub,
@@ -146,9 +60,6 @@ export function MatchTipCard({
 }: MatchTipCardProps): ReactElement {
   const intel = match.intel ?? null;
   const badge = match.locked ? OUTCOME_BADGE[match.outcome] : undefined;
-  const countdown =
-    !match.locked && nowMs !== null ? formatCountdown(match.startTimeUtc, nowMs) : null;
-  const imminent = !match.locked && nowMs !== null && isLockImminent(match.startTimeUtc, nowMs);
   const homePicked = pickedClub === match.homeTeam;
   const awayPicked = pickedClub === match.awayTeam;
   const marginMissingWarning =
@@ -162,27 +73,12 @@ export function MatchTipCard({
   };
 
   return (
-    <li
-      className={cn(
-        'ground-white border border-border bg-card',
-        match.isMarginMatch && 'border-l-[6px] border-l-warning'
-      )}
-    >
+    <li className={cn(matchCardStyles, match.isMarginMatch && 'border-l-[6px] border-l-warning')}>
       <div className="space-y-4 p-4 sm:p-5">
         {/* Card metadata header */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-display text-xs font-extrabold text-foreground">
-              {formatMatchTime(match.startTimeUtc)}
-            </span>
-            {match.venue ? (
-              <>
-                <span aria-hidden="true" className="text-muted-foreground">
-                  ·
-                </span>
-                <span className="font-sans text-xs text-muted-foreground">{match.venue}</span>
-              </>
-            ) : null}
+            <MatchTimeAndVenue startTimeUtc={match.startTimeUtc} venue={match.venue} />
             {match.isMarginMatch ? (
               <span className={badgeStyles({ tone: 'accent', size: 'xs' })}>Margin match</span>
             ) : null}
@@ -201,16 +97,9 @@ export function MatchTipCard({
                   </span>
                 ) : null}
               </>
-            ) : countdown ? (
-              <span
-                className={cn(
-                  'font-sans text-xs tabular-nums',
-                  imminent ? 'font-semibold text-warning-text' : 'text-muted-foreground'
-                )}
-              >
-                {countdown}
-              </span>
-            ) : null}
+            ) : (
+              <LockCountdown startTimeUtc={match.startTimeUtc} nowMs={nowMs} />
+            )}
           </div>
         </div>
 
@@ -326,70 +215,24 @@ export function MatchTipCard({
             <legend className="sr-only">
               Tip the winner of {match.homeTeam} v {match.awayTeam}
             </legend>
-            <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-              <TeamPickerTile
-                club={match.homeTeam}
-                side="Home"
-                picked={homePicked}
-                otherPicked={awayPicked}
-                standing={intel?.homeLadder ?? null}
-                form={intel?.homeForm ?? []}
-                season={season}
-                onSelect={() => onPickClub(match.homeTeam)}
-              />
-
-              <div className="hidden items-center justify-center sm:flex" aria-hidden="true">
-                <span className="inline-flex size-7 items-center justify-center border border-border bg-muted font-display text-xs font-extrabold text-muted-foreground">
-                  v
-                </span>
-              </div>
-
-              <TeamPickerTile
-                club={match.awayTeam}
-                side="Away"
-                picked={awayPicked}
-                otherPicked={homePicked}
-                standing={intel?.awayLadder ?? null}
-                form={intel?.awayForm ?? []}
-                season={season}
-                onSelect={() => onPickClub(match.awayTeam)}
-              />
-            </div>
+            <TeamPicker
+              season={season}
+              intel={intel}
+              home={{
+                club: match.homeTeam,
+                picked: homePicked,
+                onSelect: () => onPickClub(match.homeTeam),
+              }}
+              away={{
+                club: match.awayTeam,
+                picked: awayPicked,
+                onSelect: () => onPickClub(match.awayTeam),
+              }}
+            />
           </fieldset>
         )}
 
-        {/* Objective match intel footer (H2H & Venue record) */}
-        {intel && (intel.h2h || intel.homeVenueRecord) ? (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-2.5 font-sans text-xs text-muted-foreground">
-            {intel.h2h ? (
-              <span>
-                <strong className="font-semibold text-foreground">
-                  Last {intel.h2h.total} H2H:
-                </strong>{' '}
-                {getTeamAbbreviation(match.homeTeam)} {intel.h2h.homeWins}–{intel.h2h.awayWins}
-                {intel.h2h.draws > 0 ? `–${intel.h2h.draws}` : ''}{' '}
-                {getTeamAbbreviation(match.awayTeam)}
-                {intel.h2h.lastMeeting
-                  ? ` · Last: ${
-                      intel.h2h.lastMeeting.winner
-                        ? `${getTeamAbbreviation(intel.h2h.lastMeeting.winner)} by ${intel.h2h.lastMeeting.margin}`
-                        : 'Draw'
-                    }`
-                  : ''}
-              </span>
-            ) : null}
-            {intel.homeVenueRecord ? (
-              <span>
-                <strong className="font-semibold text-foreground">
-                  At {intel.homeVenueRecord.venue}:
-                </strong>{' '}
-                {getTeamAbbreviation(match.homeTeam)} {intel.homeVenueRecord.wins}–
-                {intel.homeVenueRecord.losses}
-                {intel.homeVenueRecord.draws > 0 ? `–${intel.homeVenueRecord.draws}` : ''}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
+        <MatchIntelFooter homeTeam={match.homeTeam} awayTeam={match.awayTeam} intel={intel} />
       </div>
 
       {/* Integrated Margin Match Bar */}

@@ -243,6 +243,30 @@ export async function prepareOutcomesTemplate(sharedUrl: string): Promise<boolea
   return true;
 }
 
+/** A disposable name that dropLeftoverOutcomesDatabases also finds after a crash. */
+export function disposableOutcomesDatabaseName(): string {
+  const suffix = String(Math.floor(Math.random() * 1000)).padStart(3, '0');
+  return `statly_outcomes_test_${process.pid}_${Date.now()}${suffix}`;
+}
+
+/**
+ * Drops a test's own database. pg Pool.end() resolves before its clients' sockets close. Forcing the
+ * drop while one is still closing terminates it, and its 57P01 surfaces as an uncaught error that
+ * fails the file (#1034). Wait for the file's own disconnects first; FORCE is only for pools left
+ * open.
+ */
+export async function dropDisposableOutcomesDatabase(admin: Pool, name: string): Promise<void> {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const open = await admin.query(
+      'SELECT 1 FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()',
+      [name]
+    );
+    if (open.rowCount === 0) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+}
+
 /** Drops per-file databases a crashed or interrupted file left behind, and the template. */
 export async function dropLeftoverOutcomesDatabases(
   sharedUrl: string,

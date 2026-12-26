@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Response } from '@playwright/test';
 
 import {
   E2E_BOT_MEMBER_ID,
@@ -19,6 +19,8 @@ const socketServerRunning =
   process.env.PLAYWRIGHT_WITH_SOCKET === 'true' ||
   (process.env.PLAYWRIGHT_WITH_SOCKET !== 'false' && !process.env.CI);
 const revisionPath = `/api/leagues/${E2E_LEAGUE_ID}/trades/revision`;
+// TRADE_CATCH_UP_INTERVAL_MS in useTradeCentreLiveRefresh.ts.
+const CATCH_UP_TICK_MS = 10_000;
 const SOCKET_IO_URL = /\/socket\.io\//;
 
 // Both tests observe the delivery mechanism, not just the result: a dev-server Fast Refresh
@@ -64,8 +66,9 @@ test('with a live league room, another manager’s offer arrives over Socket.IO'
 test('without Socket.IO, another manager’s offer arrives by polling the trade revision', async ({
   page,
 }) => {
-  // Page load, then up to two 10-second catch-up ticks.
   test.setTimeout(90_000);
+  // The page's own clock, so a tick can be brought forward instead of waited out.
+  await page.clock.install();
   const runtimeErrors = collectRuntimeErrors(page);
   // As on the Netlify deployment: no realtime room ever answers.
   await page.routeWebSocket(SOCKET_IO_URL, (socket) => socket.close());
@@ -76,19 +79,25 @@ test('without Socket.IO, another manager’s offer arrives by polling the trade 
     page,
     async () => {
       // One tick before the offer exists proves the panel is polling.
-      const response = await page.waitForResponse(
-        (candidate) => candidate.url().endsWith(revisionPath) && candidate.ok(),
-        { timeout: 25_000 }
+      const response = await skipTicksUntil(
+        page,
+        page.waitForResponse(
+          (candidate) => candidate.url().endsWith(revisionPath) && candidate.ok(),
+          { timeout: 25_000 }
+        )
       );
       baseline = ((await response.json()) as { revision: string }).revision;
     },
     async () => {
-      await page.waitForResponse(
-        async (candidate) =>
-          candidate.url().endsWith(revisionPath) &&
-          candidate.ok() &&
-          ((await candidate.json()) as { revision: string }).revision !== baseline,
-        { timeout: 25_000 }
+      await skipTicksUntil(
+        page,
+        page.waitForResponse(
+          async (candidate) =>
+            candidate.url().endsWith(revisionPath) &&
+            candidate.ok() &&
+            ((await candidate.json()) as { revision: string }).revision !== baseline,
+          { timeout: 25_000 }
+        )
       );
     }
   );
@@ -97,6 +106,24 @@ test('without Socket.IO, another manager’s offer arrives by polling the trade 
   // The blocked socket logs connection errors; everything else must be clean.
   expect(runtimeErrors.filter((error) => !/socket|websocket/i.test(String(error)))).toEqual([]);
 });
+
+/**
+ * Moves the page's clock on a tick at a time until `response` arrives. One jump is not enough: it is
+ * lost when the panel has not started polling yet. Three at most, so a much slower poll still fails;
+ * after that the page's clock runs on as normal.
+ */
+async function skipTicksUntil(page: Page, response: Promise<Response>): Promise<Response> {
+  let arrived = false;
+  const arrival = response.then((value) => {
+    arrived = true;
+    return value;
+  });
+  for (let jump = 0; jump < 3 && !arrived; jump += 1) {
+    await page.clock.fastForward(CATCH_UP_TICK_MS);
+    await Promise.race([arrival, new Promise((resolve) => setTimeout(resolve, 500))]);
+  }
+  return arrival;
+}
 
 /**
  * Opens the dev user's Trade Centre, waits until `ready`, has the bot propose an offer (the rows

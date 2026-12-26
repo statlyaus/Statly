@@ -54,6 +54,8 @@ export interface PlayerGridTableSelection {
   selectedPlayerId: string | null;
   queuedIds: ReadonlySet<string>;
   watchedIds: ReadonlySet<string>;
+  comparedIds?: ReadonlySet<string>;
+  isCompareFull?: boolean;
   pendingWatchlistIds: ReadonlySet<string>;
   isLoading: boolean;
   loadingLabel?: string;
@@ -70,6 +72,7 @@ export interface PlayerGridTableInteractions {
   onAddToQueue: (player: DraftPlayer) => void;
   onToggleWatchlist: (player: DraftPlayer) => void;
   onInspectPlayer?: (player: ProjectedResearchPlayer) => void;
+  onToggleCompare?: (playerId: string) => void;
 }
 
 export interface PlayerGridTableProps {
@@ -123,6 +126,8 @@ export function PlayerGridTable({
     selectedPlayerId,
     queuedIds,
     watchedIds,
+    comparedIds,
+    isCompareFull = false,
     pendingWatchlistIds,
     isLoading,
     loadingLabel,
@@ -138,6 +143,7 @@ export function PlayerGridTable({
     onAddToQueue,
     onToggleWatchlist,
     onInspectPlayer,
+    onToggleCompare,
   } = interactions;
   const statusLabel =
     loadingLabel ??
@@ -378,6 +384,8 @@ export function PlayerGridTable({
                       isSelected={selectedPlayerId === player.id}
                       isQueued={queuedIds.has(player.id)}
                       isWatched={watchedIds.has(player.id)}
+                      isCompared={comparedIds?.has(player.id) ?? false}
+                      isCompareFull={isCompareFull}
                       isWatchlistPending={pendingWatchlistIds.has(player.id)}
                       isLoading={isLoading}
                       isQueueMutationPending={isQueueMutationPending}
@@ -391,6 +399,7 @@ export function PlayerGridTable({
                       onAddToQueue={onAddToQueue}
                       onToggleWatchlist={onToggleWatchlist}
                       onInspectPlayer={onInspectPlayer}
+                      onToggleCompare={onToggleCompare}
                       registerRow={registerRow}
                     />
                   );

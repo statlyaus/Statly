@@ -300,6 +300,9 @@ export async function withDisposableAflTradeOutcomesPostgres<Result>(
           // per-test timeout once several suites run together.
           '-c',
           'max_locks_per_transaction=2048',
+          // Compiling the review triggers' plans takes longer than running them on fixture-sized data.
+          '-c',
+          'jit=off',
         ],
         output: 'pipe',
         timeoutMs: 60_000,

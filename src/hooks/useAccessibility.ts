@@ -12,11 +12,29 @@ export function useFocusTrap<T extends HTMLElement = HTMLElement>(isActive: bool
     const container = containerRef.current;
     const previouslyFocusedElement =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    // Read the focusable elements on every Tab: live content (a pick feed) changes while open.
+    const isInsideClosedDetails = (element: HTMLElement): boolean => {
+      let current: HTMLElement | null = element;
+      while (current && current !== container) {
+        const parentEl: HTMLElement | null = current.parentElement;
+        if (
+          parentEl instanceof HTMLDetailsElement &&
+          !parentEl.open &&
+          !(current.tagName === 'SUMMARY' && parentEl.querySelector('summary') === current)
+        ) {
+          return true;
+        }
+        current = parentEl;
+      }
+      return false;
+    };
+
+    // Read the focusable elements on every Tab: live content (a pick feed or disclosure) changes while open.
     const getFocusableElements = () =>
-      container.querySelectorAll<HTMLElement>(
-        'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
-      );
+      Array.from(
+        container.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), details > summary:first-of-type, [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((element) => !isInsideClosedDetails(element));
 
     function handleTabKey(e: KeyboardEvent) {
       if (e.key !== 'Tab') return;

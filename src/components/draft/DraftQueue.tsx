@@ -1,12 +1,21 @@
 'use client';
 
 import React, { useCallback, useId, useState } from 'react';
-import { ListPlus, Pencil, Trash2, X } from 'lucide-react';
+import { ListPlus, Pencil, Pin, Trash2, X } from 'lucide-react';
 import type { DraftPlayer } from '@/types/draft';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import {
+  badgeStyles,
+  buttonStyles,
+  chipStyles,
+  textLinkStyles,
+} from '@/components/ui/controlStyles';
 import { MoveButtons, SortableList, moveItem } from '@/components/ui/SortableList';
+import { describeClubChange, describePositionChange } from '@/lib/players/positionChange';
 import { cn } from '@/lib/utils';
+
+import { MAX_COMPARISON_PLAYERS } from './playerComparisonModel';
+import { resolveTransferSourceClub } from './playerResearchModel';
 
 interface DraftQueueProps {
   queue: string[];
@@ -14,6 +23,9 @@ interface DraftQueueProps {
   onQueueUpdate: (queue: string[]) => Promise<void>;
   isLoading: boolean;
   showAvailableList?: boolean;
+  onInspectPlayer?: (playerId: string) => void;
+  comparedPlayerIds?: readonly string[];
+  onToggleCompare?: (playerId: string) => void;
 }
 
 export default function DraftQueue({
@@ -22,8 +34,12 @@ export default function DraftQueue({
   onQueueUpdate,
   isLoading,
   showAvailableList = true,
+  onInspectPlayer,
+  comparedPlayerIds = [],
+  onToggleCompare,
 }: DraftQueueProps) {
   const [isEditing, setIsEditing] = useState(false);
+  const isCompareFull = comparedPlayerIds.length >= MAX_COMPARISON_PLAYERS;
   const queueTitleId = useId();
   const addTitleId = useId();
   const { confirm: confirmInPage, dialog: confirmDialog } = useConfirmDialog();
@@ -157,58 +173,117 @@ export default function DraftQueue({
             label="Queued players"
             className="mt-3 flex max-h-72 flex-col gap-2 overflow-y-auto pr-3 [scrollbar-gutter:stable]"
             rowClassName="rounded-md border border-border bg-card px-3 py-2 text-card-foreground transition-colors"
-            renderRow={({ playerId, player }, index, handle) => (
-              <>
-                <div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
-                    {index + 1}
-                  </span>
+            renderRow={({ playerId, player }, index, handle) => {
+              const posChange = player
+                ? describePositionChange(player.position, player.previousPosition)
+                : null;
+              const clubChange = player
+                ? describeClubChange(player.club, resolveTransferSourceClub(player))
+                : null;
+              const isCompared = player ? comparedPlayerIds.includes(player.id) : false;
 
-                  <div className="min-w-0 flex-1">
-                    <h3 className="break-words text-sm font-semibold text-foreground">
-                      {player?.name ?? 'Queued player'}
-                    </h3>
-                    <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                      {player ? (
-                        <>
-                          <span className="rounded-md bg-muted px-1.5 py-0.5 font-medium text-muted-foreground">
-                            {player.position}
-                          </span>
-                          <span className="truncate">{player.club}</span>
-                          {player.adp && <span className="shrink-0">ADP {player.adp}</span>}
-                        </>
-                      ) : (
-                        <span>Player details loading</span>
-                      )}
+              return (
+                <>
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
+                      {index + 1}
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                      <h3 className="break-words text-sm font-semibold text-foreground">
+                        {onInspectPlayer && player ? (
+                          <button
+                            type="button"
+                            onClick={() => onInspectPlayer(player.id)}
+                            aria-label={`${player.name}, view multi-year stats`}
+                            className={cn(
+                              textLinkStyles,
+                              'inline-flex min-h-6 max-sm:min-h-11 cursor-pointer items-center break-words text-left text-sm leading-snug'
+                            )}
+                          >
+                            {player.name}
+                          </button>
+                        ) : (
+                          (player?.name ?? 'Queued player')
+                        )}
+                      </h3>
+                      <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                        {player ? (
+                          <>
+                            <span className="rounded-md bg-muted px-1.5 py-0.5 font-medium text-muted-foreground">
+                              {player.position}
+                            </span>
+                            <span className="truncate">{player.club}</span>
+                            {posChange?.hasChanged && posChange.badgeLabel ? (
+                              <span
+                                className={badgeStyles({ tone: 'brand', size: 'xs', caps: false })}
+                              >
+                                {posChange.badgeLabel}
+                              </span>
+                            ) : null}
+                            {clubChange ? (
+                              <span
+                                className={badgeStyles({
+                                  tone: 'neutral',
+                                  size: 'xs',
+                                  caps: false,
+                                })}
+                              >
+                                {clubChange.badgeLabel}
+                              </span>
+                            ) : null}
+                            {player.adp && <span className="shrink-0">ADP {player.adp}</span>}
+                          </>
+                        ) : (
+                          <span>Player details loading</span>
+                        )}
+                      </div>
                     </div>
+
+                    {onToggleCompare && player ? (
+                      <button
+                        type="button"
+                        aria-pressed={isCompared}
+                        disabled={!isCompared && isCompareFull}
+                        aria-label={`Pin ${player.name} to comparison`}
+                        onClick={() => onToggleCompare(player.id)}
+                        className={cn(
+                          chipStyles({ picked: isCompared }),
+                          'min-h-11 shrink-0 gap-1 px-2.5 text-xs disabled:cursor-not-allowed disabled:border-dashed disabled:border-muted-foreground disabled:bg-transparent disabled:text-muted-foreground disabled:hover:bg-transparent'
+                        )}
+                      >
+                        <Pin className="size-3.5" aria-hidden="true" />
+                        Pin
+                      </button>
+                    ) : null}
+
+                    {handle}
                   </div>
 
-                  {handle}
-                </div>
-
-                {isEditing && (
-                  <div className="mt-2 flex justify-end gap-2">
-                    <MoveButtons
-                      name={player?.name ?? 'queued player'}
-                      index={index}
-                      count={queueEntries.length}
-                      listName="queue"
-                      busy={controlsDisabled}
-                      onMove={handleMovePlayer}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleRemovePlayer(playerId)}
-                      disabled={controlsDisabled}
-                      className={cn(buttonStyles(), 'size-11 shrink-0 px-0')}
-                      aria-label={`Remove ${player?.name ?? 'queued player'} from queue`}
-                    >
-                      <X aria-hidden="true" className="size-5" />
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
+                  {isEditing && (
+                    <div className="mt-2 flex justify-end gap-2">
+                      <MoveButtons
+                        name={player?.name ?? 'queued player'}
+                        index={index}
+                        count={queueEntries.length}
+                        listName="queue"
+                        busy={controlsDisabled}
+                        onMove={handleMovePlayer}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePlayer(playerId)}
+                        disabled={controlsDisabled}
+                        className={cn(buttonStyles(), 'size-11 shrink-0 px-0')}
+                        aria-label={`Remove ${player?.name ?? 'queued player'} from queue`}
+                      >
+                        <X aria-hidden="true" className="size-5" />
+                      </button>
+                    </div>
+                  )}
+                </>
+              );
+            }}
           />
         )}
       </section>

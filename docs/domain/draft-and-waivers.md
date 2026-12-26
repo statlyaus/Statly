@@ -158,7 +158,12 @@ Both read league-scoped `Statly Z` scores (`src/server/draft/readModels/draftPla
 `LOW_WINS` directions. Each player carries up to three recent stored seasons (this year, last year, and
 2 years ago) with per-game averages and season totals, year-over-year `Statly Z` change, club
 transfers from `PlayerSeasonStat.club`, and fantasy lineup position changes from
-`Player.previousPosition`. Before a commissioner creates the active season's draft, the league
+`Player.previousPosition`. Coaches can also pin up to four targets into a side-by-side head-to-head
+comparison drawer (`PlayerComparisonDrawer`, scoring category wins, ties, and punted `Statly Z` across
+either per-game averages or season totals), expand round-by-round role splits (`Full season`, `From R13`,
+and `Last 5 games` with volume-pooled `DE%` and match `Statly Z` consistency from
+`GET /api/players/[id]/matches`) inside `PlayerResearchDrawer`, and open player research directly from
+their `DraftWatchlist` or `DraftQueue` rows. Before a commissioner creates the active season's draft, the league
 `Players` tab still serves the full multi-year research board; once the active season's draft exists
 and is not `COMPLETED`, its Watchlist and Queue actions write to the same authenticated
 `/api/drafts/[id]/watchlist` and `/api/drafts/[id]/pre-queue` endpoints as the draft room.

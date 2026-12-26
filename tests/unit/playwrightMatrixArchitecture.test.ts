@@ -1,6 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+
+import { browserShard } from '../testUtils/e2eShard';
 
 const root = process.cwd();
 
@@ -24,7 +26,7 @@ describe('Playwright browser matrix', () => {
     expect(config).toContain("name: 'chromium'");
     expect(config).toContain("name: 'firefox-smoke'");
     expect(config).toContain("name: 'webkit-smoke'");
-    expect(config.match(/testMatch: \/\.\*\\\.smoke\\\.test\\\.ts\//g)).toHaveLength(2);
+    expect(config.match(/testMatch: \/\\\.smoke\\\.test\\\.ts\$\//g)).toHaveLength(2);
     expect(config).toContain("devices['Desktop Firefox']");
     expect(config).toContain("devices['Desktop Safari']");
   });
@@ -64,6 +66,47 @@ describe('Playwright browser matrix', () => {
     expect(lifecycleTest).toContain("getByRole('region', { name: 'Lineup readiness' })");
     expect(existsSync(join(root, 'tests/e2e/draft-full-soak.test.ts'))).toBe(false);
     expect(existsSync(join(root, 'tests/e2e/helpers/fullDraftSoakFixture.ts'))).toBe(false);
+  });
+
+  it('runs every browser test file of every project in exactly one shard', () => {
+    const projects = [
+      { name: 'chromium', testMatch: /\.test\.ts$/ },
+      { name: 'firefox-smoke', testMatch: /\.smoke\.test\.ts$/ },
+    ];
+    const split = (count: number) =>
+      Array.from({ length: count }, (_, index) =>
+        browserShard(projects, `${index + 1}/${count}`).flatMap(({ name, testMatch }) =>
+          testMatch.map((file) => `${name} ${file}`)
+        )
+      );
+    const everything = split(1).flat().sort();
+    const e2eFiles = readdirSync(join(root, 'tests/e2e')).filter((file) =>
+      file.endsWith('.test.ts')
+    );
+
+    expect(everything.filter((unit) => unit.startsWith('chromium '))).toHaveLength(e2eFiles.length);
+    expect(split(4).flat().sort()).toEqual(everything);
+    expect(split(4).every((shard) => shard.length > 0)).toBe(true);
+    for (const shard of ['', '0/4', '5/4', '1/0', '1', '999/999']) {
+      expect(() => browserShard(projects, shard)).toThrow('PLAYWRIGHT_SHARD');
+    }
+  });
+
+  it.each([
+    ['unit-tests', 'integration-tests'],
+    ['outcomes-postgres', 'unit-tests'],
+    ['browser-tests', 'draft-worker-e2e'],
+  ])('starts every shard the %s job splits into', (job, nextJob) => {
+    const definition = workflowJob(read('.github/workflows/ci.yml'), job, nextJob);
+    const shards = /shard: \[([\d, ]+)\]/.exec(definition)?.[1].split(', ').map(Number) ?? [];
+    const totals = [...definition.matchAll(/matrix\.shard \}\}\/(\d+)/g)].map((match) =>
+      Number(match[1])
+    );
+
+    // A matrix shorter than the total would pass without running the missing shards' tests.
+    expect(shards).toEqual(shards.map((_, index) => index + 1));
+    expect(totals.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(totals)).toEqual(new Set([shards.length]));
   });
 
   it('isolates the standard browser matrix from required draft-worker coverage in CI', () => {

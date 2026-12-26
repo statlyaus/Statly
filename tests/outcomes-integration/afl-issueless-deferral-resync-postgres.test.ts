@@ -8,7 +8,7 @@ import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outco
 import { deriveAflTradeExternalCanonicalPromotionProposal } from '@/server/aflTradeIntelligence/source/externalCanonicalPromotionContracts';
 import { PostgresAflTradeExternalCanonicalPromotionReviewRepository } from '@/server/aflTradeIntelligence/source/postgresExternalCanonicalPromotionReviewRepository';
 import { createSyntheticAcquisitionPlayerPromotion } from '../testUtils/acquisitionPlayerPromotionFixture';
-import { deployOutcomesHistoryBefore } from './outcomesPreMigrationWorkspace';
+import { createOutcomesDatabaseBefore } from './outcomesWorkspaceDatabase';
 
 /**
  * Migration 0282 (statlyaus/Statly#853, docs/architecture/afl-draft-pick-identity-rules.md,
@@ -17,41 +17,29 @@ import { deployOutcomesHistoryBefore } from './outcomesPreMigrationWorkspace';
  * candidate that defers nothing now keeps the decision when it lists something and writes no draft
  * whole, so a re-targeted draftee of such a completion is re-promoted alone like any other.
  */
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL ?? '';
-if (!databaseUrl) throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-
 const MIGRATION = '0282_issueless_deferral_resync';
-const admin = new Pool({ connectionString: databaseUrl, max: 2 });
+const SCHEMA = `afl_issueless_deferral_${process.pid}_${Date.now()}`;
 
 interface Workspace {
   pool: Pool;
   dispose: () => Promise<void>;
 }
 const workspaces: Workspace[] = [];
-let ordinal = 0;
 
-/** One disposable schema per case: the history before 0282, then 0282 and every later migration. */
+/** One disposable database per case: the history before 0282, then 0282 and every later migration. */
 async function workspace(): Promise<Workspace> {
-  const schemaName = `afl_issueless_deferral_${process.pid}_${Date.now()}_${ordinal++}`;
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
+  const { databaseUrl, migrationSql } = await createOutcomesDatabaseBefore(MIGRATION, SCHEMA);
   const pool = new Pool({
     connectionString: databaseUrl,
-    options: `-c search_path=${schemaName}`,
+    options: `-c search_path=${SCHEMA}`,
     max: 4,
   });
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  const history = await deployOutcomesHistoryBefore(MIGRATION, scoped.toString(), pool);
   const built: Workspace = {
     pool,
-    dispose: async () => {
-      await history.cleanup();
-      await pool.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-    },
+    dispose: () => pool.end(),
   };
   workspaces.push(built);
-  await pool.query(history.migrationSql);
+  await pool.query(migrationSql);
   const root = join(
     dirname(fileURLToPath(import.meta.url)),
     '..',
@@ -70,11 +58,7 @@ async function workspace(): Promise<Workspace> {
 }
 
 afterAll(async () => {
-  try {
-    for (const built of workspaces) await built.dispose();
-  } finally {
-    await admin.end();
-  }
+  for (const built of workspaces) await built.dispose();
 });
 
 const TWIN = { playerId: 'afl-tables-twin', playerName: 'Synthetic Draftee (AFL Tables)' };

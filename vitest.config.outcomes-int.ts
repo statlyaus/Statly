@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { defineConfig } from 'vitest/config';
 
-import OutcomesShardSequencer from './tests/testUtils/outcomesShardSequencer';
+import { OutcomesShardSequencer } from './tests/testUtils/durationShardSequencer';
 
 const root = import.meta.dirname;
 

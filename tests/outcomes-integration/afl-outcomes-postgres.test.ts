@@ -43,6 +43,7 @@ import {
   createAflDraftTradeOutcomeReleaseFixture,
 } from '../fixtures/aflDraftTradeOutcomeReleaseFixture';
 import { OUTCOMES_PRISMA_SCHEMA_PATH, runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { createOutcomesWorkspaceDatabase } from './outcomesWorkspaceDatabase';
 
 interface QueryResultLike<Row = Record<string, unknown>> {
   rows: readonly Row[];
@@ -71,15 +72,15 @@ async function query<Row = Record<string, unknown>>(
   return (await outcomesPool.query(sql, [...parameters])) as QueryResultLike<Row>;
 }
 
-function scopedDatabaseUrl(targetSchema: string) {
-  const scoped = new URL(databaseUrl);
+function scopedDatabaseUrl(targetSchema: string, targetDatabaseUrl = databaseUrl) {
+  const scoped = new URL(targetDatabaseUrl);
   scoped.searchParams.set('schema', targetSchema);
   return scoped.toString();
 }
 
-function deployOutcomeMigrations(targetSchema: string) {
+function deployOutcomeMigrations(targetSchema: string, targetDatabaseUrl = databaseUrl) {
   runOutcomesPrismaTestCommand(['migrate', 'deploy'], {
-    databaseUrl: scopedDatabaseUrl(targetSchema),
+    databaseUrl: scopedDatabaseUrl(targetSchema, targetDatabaseUrl),
   });
 }
 
@@ -3380,13 +3381,13 @@ describe('isolated AFL outcomes PostgreSQL migration', () => {
 
   it('admits one real repository registration and preserves exact head/event/manifest parity', async () => {
     const raceSchemaName = `${schemaName}_repository_race`;
-    await adminPool.query(`CREATE SCHEMA "${raceSchemaName}"`);
+    const raceDatabaseUrl = await createOutcomesWorkspaceDatabase();
     const racePool = new Pool({
-      connectionString: databaseUrl,
+      connectionString: raceDatabaseUrl,
       options: `-c search_path=${raceSchemaName}`,
     });
     try {
-      deployOutcomeMigrations(raceSchemaName);
+      deployOutcomeMigrations(raceSchemaName, raceDatabaseUrl);
       const afterHeadLoad = createTwoPartyBarrier();
       const beforeHeadLock = createTwoPartyBarrier();
       const firstRepository = createPostgresAflDraftTradeOutcomeReleaseRepository(
@@ -3476,7 +3477,6 @@ describe('isolated AFL outcomes PostgreSQL migration', () => {
       ]);
     } finally {
       await racePool.end();
-      await adminPool.query(`DROP SCHEMA "${raceSchemaName}" CASCADE`);
     }
   });
 

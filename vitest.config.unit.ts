@@ -3,6 +3,8 @@ import path from 'node:path';
 
 import { defineConfig } from 'vitest/config';
 
+import { UnitShardSequencer } from './tests/testUtils/durationShardSequencer';
+
 export default defineConfig({
   resolve: {
     alias: {
@@ -13,15 +15,26 @@ export default defineConfig({
     jsx: { runtime: 'automatic' },
   },
   test: {
-    name: 'unit',
-    environment: 'jsdom',
-    include: [
-      'tests/unit/**/*.test.ts',
-      'tests/unit/**/*.test.tsx',
-      // Colocated source tests were previously excluded, so 67 of them had never executed in CI.
-      // Mirror the base config's patterns instead of listing individual app directories.
-      'src/**/*.{test,spec}.{ts,tsx,js,jsx,mjs,cjs,mts,cts}',
-      'src/**/__tests__/**/*.{test,spec}.{ts,tsx,js,jsx,mjs,cjs,mts,cts}',
+    // Building a jsdom window costs about 0.45 seconds a file, and most .ts files never touch one.
+    // JSX files get jsdom and the rest get Node; a .ts file that needs a DOM starts with
+    // `// @vitest-environment jsdom`. Colocated source tests run in both projects.
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'unit',
+          environment: 'node',
+          include: ['tests/unit/**/*.test.ts', 'src/**/*.{test,spec}.{ts,js,mjs,cjs,mts,cts}'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'unit-dom',
+          environment: 'jsdom',
+          include: ['tests/unit/**/*.test.tsx', 'src/**/*.{test,spec}.{tsx,jsx}'],
+        },
+      },
     ],
     exclude: ['**/node_modules/**', '**/tmp/**'],
     globals: true,
@@ -32,6 +45,7 @@ export default defineConfig({
     pool: 'threads',
     // The CI runner has four cores. The heaviest files peak under 400 MB of heap each.
     maxWorkers: 4,
+    sequence: { sequencer: UnitShardSequencer },
     setupFiles: ['tests/setup/unit.setup.ts'],
     // Coverage is off by default: V8 instrumentation measured a 66% slowdown on the heavy
     // native-PAV files and no gate reads the report. Opt in with --coverage.enabled=true.

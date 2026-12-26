@@ -1,5 +1,5 @@
 import { Pool } from 'pg';
-import { afterAll, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { createAflTradeCanonicalJsonArtifactRef } from '@/server/aflTradeIntelligence/artifacts/artifactReference';
 import { sha256AflTradeCanonicalJson } from '@/server/aflTradeIntelligence/artifacts/contentAddress';
@@ -17,12 +17,8 @@ import { PostgresAflTradeHpnProjectedFieldMapAuthority } from '@/server/aflTrade
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import { stageLocalAflTradeFitzRoyFixture } from '../testUtils/localFitzRoyStagingFixture';
 import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { createOutcomesWorkspaceDatabase } from './outcomesWorkspaceDatabase';
 import { appendRehearsalSourceAuthority } from '../testUtils/rehearsalSourceAuthority';
-
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-const admin = new Pool({ connectionString: databaseUrl, max: 2 });
-afterAll(async () => admin.end());
 
 it.each([
   { year: 2018, scope: 'cameron-2018-private-pilot', expected: true },
@@ -37,6 +33,7 @@ it.each([
   'authenticates only the exact Cameron statistical season: $year / $scope',
   async ({ year, scope, expected }) => {
     const schema = `afl_cameron_scope_${process.pid}_${year}_${expected ? 'permitted' : 'rejected'}`;
+    const databaseUrl = await createOutcomesWorkspaceDatabase();
     const scoped = new URL(databaseUrl);
     scoped.searchParams.set('schema', schema);
     const pool = new Pool({
@@ -45,18 +42,17 @@ it.each([
       max: 3,
     });
     const client = createPgAflOutcomeSqlClient(pool);
-    await admin.query(`CREATE SCHEMA "${schema}"`);
     try {
       runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
-      await admin.query(`DO $$ BEGIN
+      await pool.query(`DO $$ BEGIN
       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='afl_trade_nonproduction_governance_registry_writer') THEN
         CREATE ROLE afl_trade_nonproduction_governance_registry_writer NOLOGIN;
       END IF;
     END $$`);
-      await admin.query(
+      await pool.query(
         `GRANT USAGE ON SCHEMA "${schema}" TO afl_trade_nonproduction_governance_registry_writer`
       );
-      await admin.query(`GRANT SELECT ON "${schema}".outcome_review_decision,
+      await pool.query(`GRANT SELECT ON "${schema}".outcome_review_decision,
       "${schema}".outcome_governed_evidence_reference TO afl_trade_nonproduction_governance_registry_writer`);
 
       const options = { profile: 'completed_match_result' as const, seasonYear: year };
@@ -176,7 +172,6 @@ it.each([
       }
     } finally {
       await pool.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
     }
   }
 );

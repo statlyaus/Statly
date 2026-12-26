@@ -266,8 +266,9 @@ it then stay in and get their club back, as in the table above.
 - **Match intel (`src/server/tipping/matchIntel.ts`):** Every match card on the tip sheet
   derives objective AFL ladder rank, W–L–D record (falling back to the prior season's ladder before
   Round 1 results land), last-5 form pips, last-5 head-to-head results, and home venue record purely
-  from stored `AflMatch` and `AflMatchResult` rows. The Gauntlet uses only the ladder place and record,
-  and only this season's. Pre-bounce privacy is preserved: other tipsters'
+  from stored `AflMatch` and `AflMatchResult` rows. The Gauntlet's
+  picker shows the same details, from the same card parts
+  (`src/components/tipping/sheet/matchCardParts.tsx`). Pre-bounce privacy is preserved: other tipsters'
   picks and tip splits still appear only once a match has locked.
 - **Joker round (`TippingJokerRound`, `TippingComp.jokerEnabled`):** Each tipster may activate one
   2× Joker round per season before that round's first match bounces. Comps can opt in to Joker

@@ -40,7 +40,12 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Every package fetch_fw_round.R and fetch_fw_positions.R load; the build fails if one is missing.
-RUN Rscript --vanilla -e "repos <- '${R_REPOSITORY}'; \
+# Posit serves prebuilt binaries only to a user agent that names the R version and platform. The base
+# image sets one in Rprofile.site, which --vanilla skips, and without it every package compiles from
+# source (about five minutes).
+RUN Rscript --vanilla -e "options(HTTPUserAgent = sprintf('R/%s R (%s)', getRversion(), \
+    paste(getRversion(), R.version[['platform']], R.version[['arch']], R.version[['os']]))); \
+  repos <- '${R_REPOSITORY}'; \
   install.packages(c('remotes', 'jsonlite', 'janitor', 'dplyr', 'stringr', 'data.table'), repos = repos); \
   remotes::install_version('fitzRoy', version = '${FITZROY_VERSION}', repos = repos, upgrade = 'never'); \
   stopifnot(as.character(packageVersion('fitzRoy')) == '${FITZROY_VERSION}'); \

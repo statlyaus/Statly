@@ -29,7 +29,6 @@ import {
 import type {
   GauntletCard,
   GauntletHistoryEntry,
-  GauntletLadderSpot,
   GauntletMatchOption,
   GauntletPhase,
   GauntletPlayerRow,
@@ -37,7 +36,7 @@ import type {
   GauntletView,
   GauntletWinner,
 } from './gauntletView';
-import { loadRoundMatchIntel, type MatchIntel, type TeamLadderStanding } from './matchIntel';
+import { loadRoundMatchIntel, type MatchIntel } from './matchIntel';
 import { ACCOUNT_DELETED } from '@/server/account/accountRow';
 
 export type {
@@ -324,12 +323,6 @@ function toOptions(
   intel: ReadonlyMap<string, MatchIntel>
 ): GauntletMatchOption[] {
   const picks = picksByUser.get(userId) ?? [];
-  // Match intel falls back to last season's ladder; the Gauntlet shows this season's or none.
-  const spot = (standing: TeamLadderStanding | null | undefined): GauntletLadderSpot | null => {
-    if (!standing || standing.ladderSeason !== round.matches[0].season) return null;
-    const { rank, wins, losses, draws } = standing;
-    return { rank, wins, losses, draws };
-  };
   return round.matches.map((match) => ({
     matchUid: match.matchUid,
     homeTeam: match.homeTeam,
@@ -339,8 +332,7 @@ function toOptions(
     started: match.started,
     homeUsedInRound: clubConflict(season, picks, round.round, match.homeTeam),
     awayUsedInRound: clubConflict(season, picks, round.round, match.awayTeam),
-    homeLadder: spot(intel.get(match.matchUid)?.homeLadder),
-    awayLadder: spot(intel.get(match.matchUid)?.awayLadder),
+    intel: intel.get(match.matchUid) ?? null,
     score: match.score,
     abandoned: match.abandoned,
   }));

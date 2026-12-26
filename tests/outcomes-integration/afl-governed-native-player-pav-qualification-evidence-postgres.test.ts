@@ -1,5 +1,5 @@
 import { Pool } from 'pg';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   createAflTradeCanonicalJsonArtifactRef,
@@ -17,17 +17,11 @@ import { PostgresGovernedNativePlayerPavQualificationEvidenceRepository } from '
 import { PostgresGovernedValuationComponentRunRepository } from '@/server/aflTradeIntelligence/valuation/internal/postgresGovernedValuationComponentRunRepository';
 
 import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { createOutcomesWorkspaceDatabase } from './outcomesWorkspaceDatabase';
 import { governedNativePlayerPavComponentFixture } from '../testUtils/governedNativePlayerPavComponentFixture';
 import { nativePavModelRunSqlFixture } from '../testUtils/nativePavModelRunSqlFixture';
 
-const databaseUrl =
-  process.env.AFL_OUTCOMES_TEST_DATABASE_URL ??
-  (() => {
-    throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-  })();
-const adminPool = new Pool({ connectionString: databaseUrl });
-
-function scopedDatabaseUrl(schemaName: string) {
+function scopedDatabaseUrl(databaseUrl: string, schemaName: string) {
   const scoped = new URL(databaseUrl);
   scoped.searchParams.set('schema', schemaName);
   return scoped.toString();
@@ -39,7 +33,7 @@ async function withDatabase<T>(
   maximumConnections = 1
 ): Promise<T> {
   const schemaName = `afl_native_pav_qualification_${name}_${process.pid}_${Date.now()}`;
-  await adminPool.query(`CREATE SCHEMA "${schemaName}"`);
+  const databaseUrl = await createOutcomesWorkspaceDatabase();
   const pool = new Pool({
     connectionString: databaseUrl,
     options: `-c search_path=${schemaName}`,
@@ -47,18 +41,13 @@ async function withDatabase<T>(
   });
   try {
     runOutcomesPrismaTestCommand(['migrate', 'deploy'], {
-      databaseUrl: scopedDatabaseUrl(schemaName),
+      databaseUrl: scopedDatabaseUrl(databaseUrl, schemaName),
     });
     return await work(pool);
   } finally {
     await pool.end();
-    await adminPool.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
   }
 }
-
-afterAll(async () => {
-  await adminPool.end();
-});
 
 async function registerCustody(
   client: AflOutcomeSqlTransaction,

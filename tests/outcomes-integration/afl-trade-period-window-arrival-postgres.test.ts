@@ -9,13 +9,11 @@ import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outco
 import { PostgresAflTradeAcquisitionSpellRegistrationRepository } from '@/server/aflTradeIntelligence/outcomes/postgresAcquisitionSpellRegistrationRepository';
 import { createSyntheticAcquisitionPlayerPromotion } from '../testUtils/acquisitionPlayerPromotionFixture';
 import { bindTestEvidenceStore } from '../testUtils/testEvidenceStore';
-import { deployOutcomesHistoryBefore } from './outcomesPreMigrationWorkspace';
-
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL ?? '';
-if (!databaseUrl) throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
+import { createOutcomesDatabaseBefore } from './outcomesWorkspaceDatabase';
 
 const MIGRATION = '0261_trade_period_window_arrivals';
-const admin = new Pool({ connectionString: databaseUrl, max: 2 });
+// The local fitzRoy rehearsal owners only run inside a schema with this disposable naming pattern.
+const SCHEMA = `afl_fitzroy_factual_rehearsal_${process.pid}_${Date.now()}`;
 const scope = { environment: 'non_production' as const, competition: 'AFLM' as const };
 // The fixture's synthetic trade season is 2024; this is a reviewed trade-period window inside it.
 const tradePeriodWindow = { earliestDate: '2024-10-07', latestDate: '2024-10-16' };
@@ -34,47 +32,33 @@ interface Workspace {
   dispose: () => Promise<void>;
 }
 const workspaces: Workspace[] = [];
-let ordinal = 0;
 
 async function workspace(): Promise<Workspace> {
-  // The local fitzRoy rehearsal owners only run inside a schema with this disposable naming pattern.
-  const schemaName = `afl_fitzroy_factual_rehearsal_${process.pid}_${Date.now()}_${ordinal++}`;
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
+  const { databaseUrl, migrationSql } = await createOutcomesDatabaseBefore(MIGRATION, SCHEMA);
   const pool = new Pool({
     connectionString: databaseUrl,
-    options: `-c search_path=${schemaName}`,
+    options: `-c search_path=${SCHEMA}`,
     max: 4,
   });
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  const history = await deployOutcomesHistoryBefore(MIGRATION, scoped.toString(), pool);
-  await admin.query(
-    `GRANT USAGE ON SCHEMA "${schemaName}" TO afl_trade_nonproduction_governance_registry_writer`
+  await pool.query(
+    `GRANT USAGE ON SCHEMA "${SCHEMA}" TO afl_trade_nonproduction_governance_registry_writer`
   );
-  await admin.query(
-    `GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA "${schemaName}"
+  await pool.query(
+    `GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA "${SCHEMA}"
        TO afl_trade_nonproduction_governance_registry_writer`
   );
   const built: Workspace = {
     pool,
     client: createPgAflOutcomeSqlClient(pool),
-    migrationSql: history.migrationSql,
-    dispose: async () => {
-      await history.cleanup();
-      await pool.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-    },
+    migrationSql,
+    dispose: () => pool.end(),
   };
   workspaces.push(built);
   return built;
 }
 
 afterAll(async () => {
-  try {
-    for (const built of workspaces) await built.dispose();
-  } finally {
-    await admin.end();
-  }
+  for (const built of workspaces) await built.dispose();
 });
 
 const instant = async (ws: Workspace) => {

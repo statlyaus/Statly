@@ -380,4 +380,59 @@ describe('DraftQueue component', () => {
     expect(row).not.toHaveAttribute('role');
     expect(row).not.toHaveAttribute('tabindex');
   });
+
+  it('surfaces position changes and opens player research when a queued player name is selected', async () => {
+    const user = userEvent.setup();
+    const onInspectPlayer = vi.fn();
+    const onToggleCompare = vi.fn();
+    const changedPlayer: DraftPlayer = {
+      ...knownPlayer,
+      club: 'Collingwood',
+      position: 'DEF/MID',
+      previousPosition: 'MID',
+      statsSeason: 2026,
+      recentSeasons: [
+        {
+          season: 2026,
+          club: 'Collingwood',
+          gamesPlayed: 10,
+          stats: {},
+          seasonTotals: {},
+          statlyZScore: 1,
+          statlyZBreakdown: [],
+          statlyZMissingCategories: [],
+        },
+        {
+          season: 2025,
+          club: 'Port Adelaide',
+          gamesPlayed: 21,
+          stats: {},
+          seasonTotals: {},
+          statlyZScore: 1,
+          statlyZBreakdown: [],
+          statlyZMissingCategories: [],
+        },
+      ],
+    };
+
+    render(
+      <DraftQueue
+        queue={[changedPlayer.id]}
+        availablePlayers={[changedPlayer]}
+        onQueueUpdate={vi.fn()}
+        isLoading={false}
+        onInspectPlayer={onInspectPlayer}
+        onToggleCompare={onToggleCompare}
+      />
+    );
+
+    expect(screen.getByText('Was MID')).toBeInTheDocument();
+    expect(screen.getByText('Ex-PA')).toBeInTheDocument();
+    expect(queuedNames()).toEqual(['Known Player']);
+    await user.click(screen.getByRole('button', { name: 'Known Player, view multi-year stats' }));
+    expect(onInspectPlayer).toHaveBeenCalledWith('player-known');
+
+    await user.click(screen.getByRole('button', { name: 'Pin Known Player to comparison' }));
+    expect(onToggleCompare).toHaveBeenCalledWith('player-known');
+  });
 });
