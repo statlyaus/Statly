@@ -7,6 +7,7 @@ import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { ACCOUNT_DELETED } from '@/server/account/accountRow';
 import { deleteAccountForUser } from '@/server/account/deleteAccount';
 import { saveAccountDisplayName } from '@/server/account/saveDisplayName';
+import { containsObjectionableWord } from '@/server/moderation/objectionableWords';
 
 const isProduction = process.env.NODE_ENV === 'production';
 const MIN_DISPLAY_NAME_LENGTH = 2;
@@ -49,6 +50,13 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
         {
           error: `Display name must be between ${MIN_DISPLAY_NAME_LENGTH} and ${MAX_DISPLAY_NAME_LENGTH} characters.`,
         },
+        { status: 400, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+
+    if (containsObjectionableWord(rawName)) {
+      return NextResponse.json(
+        { error: 'That name has a word Statly does not allow. Choose another name.' },
         { status: 400, headers: { 'Cache-Control': 'no-store' } }
       );
     }

@@ -62,6 +62,13 @@ never be replayed).
   [rate limits](../architecture/data-platform.md#rate-limits).
 - `NEXT_PUBLIC_GIPHY_WEB_SDK_KEY`: optional browser-only GIPHY key for GIFs in league chat and
   direct messages; the GIF button is hidden while it is unset.
+- `MODERATION_EMAIL`: optional server-only address that gets a copy of every
+  [report](../architecture/realtime.md#reports-blocks-and-refused-words); unset, reports go to the
+  published contact address in `src/lib/publicContact.ts`. Like all email they send only with
+  `RESEND_API_KEY` set.
+- `EXPO_ACCESS_TOKEN`: optional server-only Expo token for sending
+  [phone notifications](../runbooks/monitoring-and-alerts.md#phone-notifications). They send without
+  it unless the Expo project requires a token.
 - `INTERNAL_TASK_SECRET` and cron/metrics credentials: server-only; use deployment secret storage.
 
 Variables prefixed `NEXT_PUBLIC_` are included in browser bundles. Never put a private key, service

@@ -47,6 +47,7 @@ const controller = {
   deleteMessage: vi.fn(),
   moderateContent: vi.fn(),
   reportContent: vi.fn(),
+  blockCoach: vi.fn(),
   markRead: vi.fn().mockResolvedValue(undefined),
   postSort: 'latestActivity' as const,
   setPostSort: vi.fn(),
@@ -58,6 +59,23 @@ vi.mock('./useLeagueSocial', () => ({
 
 const { authenticatedFetch } = vi.hoisted(() => ({ authenticatedFetch: vi.fn() }));
 vi.mock('@/lib/authenticatedFetch', () => ({ authenticatedFetch }));
+
+const theirMessage = {
+  id: 'message-1',
+  leagueId: 'league-1',
+  seasonId: 'season-1',
+  type: 'member',
+  content: 'Rude',
+  author: {
+    userId: 'user-2',
+    memberId: 'member-2',
+    displayName: 'Alex Coach',
+    teamName: 'Magpies',
+  },
+  createdAt: '2026-04-10T10:00:00.000Z',
+  moderationStatus: 'active',
+  isOwn: false,
+};
 
 describe('LeagueSocialShell', () => {
   it('shows only the view it is given, with no tab bar', () => {
@@ -111,6 +129,48 @@ describe('LeagueSocialShell', () => {
       );
     } finally {
       controller.summary.canManage = false;
+    }
+  });
+
+  it('blocks the coach behind a message, then says so and where to undo it', async () => {
+    const user = userEvent.setup();
+    controller.blockCoach.mockResolvedValue(undefined);
+    controller.messages = [theirMessage] as never;
+    try {
+      render(<LeagueSocialShell leagueId="league-1" currentUserId="user-1" />);
+      await user.click(screen.getByRole('button', { name: /^Message options/ }));
+      await user.click(screen.getByRole('button', { name: 'Block Magpies' }));
+      await user.click(screen.getByRole('button', { name: 'Block coach' }));
+
+      const notice = await screen.findByText(/^Magpies is blocked\./);
+      expect(controller.blockCoach).toHaveBeenCalledWith('member-2');
+      await waitFor(() => expect(notice).toHaveFocus());
+      expect(screen.getByRole('link', { name: 'your account page' })).toHaveAttribute(
+        'href',
+        '/account#blocked-coaches'
+      );
+    } finally {
+      controller.messages = [];
+    }
+  });
+
+  it('lets a commissioner confirm the removal of a chat message', async () => {
+    const user = userEvent.setup();
+    controller.summary.canManage = true;
+    controller.moderateContent.mockResolvedValue(undefined);
+    controller.messages = [theirMessage] as never;
+    try {
+      render(<LeagueSocialShell leagueId="league-1" currentUserId="user-1" />);
+      await user.click(screen.getByRole('button', { name: /^Message options/ }));
+      await user.click(screen.getByRole('button', { name: 'Remove message' }));
+      await user.type(screen.getByLabelText('Moderation reason'), 'Rude');
+      await user.click(screen.getAllByRole('button', { name: 'Remove message' }).at(-1)!);
+      await waitFor(() =>
+        expect(controller.moderateContent).toHaveBeenCalledWith('message', 'message-1', 'Rude')
+      );
+    } finally {
+      controller.summary.canManage = false;
+      controller.messages = [];
     }
   });
 

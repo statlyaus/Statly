@@ -16,6 +16,9 @@ import { deleteLeagueFixtures } from './helpers/deleteLeagueFixtures';
 vi.mock('server-only', () => ({}));
 
 const INVITE_CODE = 'INTMIGR1';
+const SLUR = [...'snttbg']
+  .map((letter) => String.fromCharCode(((letter.charCodeAt(0) - 84) % 26) + 97))
+  .join('');
 const userIds = ['owner', 'alpha', 'bravo', 'charlie'].map(
   (name) => `integration-migration-${name}`
 );
@@ -148,5 +151,16 @@ describe('moving a league: imported teams on PostgreSQL', () => {
     // Two goats are four UTF-16 units and two characters, and PostgreSQL counts characters.
     await expect(createMovedLeague([{ teamName: '🐐🐐' }])).rejects.toMatchObject({ status: 400 });
     await expect(createMovedLeague([{ teamName: '🐐🐐🐐' }])).resolves.toEqual(expect.any(String));
+  });
+
+  it('refuses an imported team or coach name with a word Statly does not allow', async () => {
+    const refusal = {
+      status: 400,
+      message: expect.stringContaining('has a word Statly does not allow'),
+    };
+    await expect(createMovedLeague([{ teamName: `The ${SLUR}s` }])).rejects.toMatchObject(refusal);
+    await expect(
+      createMovedLeague([{ teamName: 'Team One', placeholderCoach: SLUR }])
+    ).rejects.toMatchObject(refusal);
   });
 });

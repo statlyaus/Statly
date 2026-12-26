@@ -709,6 +709,35 @@ describe('useLeagueSocial', () => {
     expect(result.current.messages[0].moderationStatus).toBe('removed');
   });
 
+  it('takes a blocked coach’s messages off the screen once the server has the block', async () => {
+    let blocked = false;
+    const theirs = {
+      ...memberMessage,
+      author: { ...memberMessage.author!, memberId: 'member-2' },
+    };
+    mocks.authenticatedFetch.mockImplementation((url: string) => {
+      if (url.endsWith('/social/blocks')) {
+        blocked = true;
+        return Promise.resolve(response({ id: 'block-1' }));
+      }
+      return Promise.resolve(
+        url.includes('/messages?')
+          ? response({ items: blocked ? [] : [theirs], nextCursor: null })
+          : initialResponse(url)
+      );
+    });
+    const { result } = renderHook(() => useLeagueSocial('league-1'));
+    await waitFor(() => expect(result.current.messages).toHaveLength(1));
+
+    await act(() => result.current.blockCoach('member-2'));
+
+    const [, init] = mocks.authenticatedFetch.mock.calls.find(([url]) =>
+      String(url).endsWith('/social/blocks')
+    )!;
+    expect(JSON.parse(init.body)).toEqual({ memberId: 'member-2' });
+    expect(result.current.messages).toEqual([]);
+  });
+
   it('applies another member’s edit in place without reloading the snapshot', async () => {
     const { result } = renderHook(() => useLeagueSocial('league-1', 'user-1'));
     await waitFor(() => expect(result.current.loading).toBe(false));

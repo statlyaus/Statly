@@ -181,6 +181,9 @@ Edits and restores never notify, and removing the message deletes its rows. DMs 
 mentions. Each row points at exactly one source: a post, a reply or a message (CHECK-enforced). The
 two in-app badge switches are not wired yet.
 
+A coach who has blocked another gets none of these notices for what that coach writes; see
+[blocks](../architecture/realtime.md#reports-blocks-and-refused-words).
+
 For the owner and co-commissioners the league header's bell also shows one item for the reports
 waiting for them ("2 reports to review"), which opens the reports page. It is counted from the open
 `SocialReport` rows and has no `LeagueNotification` row, so marking everything read leaves it; it

@@ -6,6 +6,7 @@ import { closeBloodsuckerWindowAfterDraft } from '@/server/leagues/bloodsuckerAu
 import { findLeagueFormatStartBlocker } from '@/server/leagues/leagueFormat';
 import { MIN_LEAGUE_TEAMS } from '@/server/leagues/leagueCapacity';
 import { lockLeagueRow } from '@/server/leagues/leagueRowLock';
+import { enqueuePushOrSkip, onTheClockPushKey } from '@/server/notifications/pushOutbox';
 import { resolveDraftStartPickTotal } from './draftStartPickTotal';
 import { createAutoPickRosterFit, noOpenRosterSpotMessage } from '../domain/autoPickRosterFit';
 import { PickWindowClosedError } from '../domain/pickWindowClosed';
@@ -286,6 +287,33 @@ function buildClockTransitionEvents(input: {
   }));
 }
 
+// Tells the coach whose turn has just come, on their phone. It never fails the draft command.
+// `pickingMemberId` made the pick before by hand: with two turns in a row they are already here.
+async function enqueueOnTheClockPush(
+  tx: TxClient,
+  draft: DraftAggregate,
+  pick: number,
+  pickingMemberId?: string
+): Promise<void> {
+  let participant: DraftAggregate['participants'][number];
+  try {
+    ({ participant } = calculateDraftTurn(draft.settings.draftType, pick, draft.participants));
+  } catch {
+    return; // An order nobody can be read from has nobody to tell. The command's own checks judge it.
+  }
+  if (participant.memberId === pickingMemberId) return;
+  await enqueuePushOrSkip(tx, {
+    leagueId: draft.leagueId,
+    userIds: [participant.userId],
+    preferenceKey: 'draftReminder',
+    eventKey: onTheClockPushKey(draft.id, pick),
+    eventType: 'DRAFT_ON_THE_CLOCK',
+    title: 'You are on the clock',
+    body: ({ league }) => `Pick ${pick} in ${league} is yours. Make it before the clock runs out.`,
+    path: `/draft/${encodeURIComponent(draft.id)}`,
+  });
+}
+
 // Writes the pick, clears it from every queue and moves the clock on, fenced on the scheduling version
 // and pick number. A unique violation becomes PickSlotTakenError so transactPick can replay or refuse it.
 async function commitPickInTx(
@@ -358,6 +386,9 @@ async function commitPickInTx(
     });
     if (transition.count !== 1) {
       throw new Error('conflict:Draft scheduling changed');
+    }
+    if (!nextState.isComplete) {
+      await enqueueOnTheClockPush(tx, draft, nextState.nextPick, auto ? undefined : memberId);
     }
 
     return {
@@ -547,6 +578,7 @@ export class DraftApplicationService {
       if (transition.count !== 1) {
         throw new Error('conflict:Draft scheduling changed');
       }
+      await enqueueOnTheClockPush(tx, draft, draft.currentPick);
       const outboxEventIds = transition.events.map((event) => event.id);
 
       return {

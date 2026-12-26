@@ -103,6 +103,9 @@ export const createDirectMessageSchema = z
 
 export const conversationIdParamSchema = socialIdSchema;
 
+/** Blocking a coach, by their league member id. */
+export const blockCoachSchema = z.object({ memberId: socialIdSchema }).strict();
+
 /** Reopening an existing DM with a coach, by their league member id. */
 export const openDirectConversationSchema = z.object({ memberId: socialIdSchema }).strict();
 
@@ -144,7 +147,7 @@ export const markReadSchema = z.object({
 });
 
 export const reportContentSchema = z.object({
-  contentType: z.enum(['message', 'post', 'reply']),
+  contentType: z.enum(['message', 'post', 'reply', 'member']),
   contentId: z.string().trim().min(1).max(128),
   reason: z.enum(['harassment', 'hate', 'spam', 'threats', 'unsafe-link', 'other']),
   details: z.string().trim().max(2_000).optional(),
@@ -152,7 +155,7 @@ export const reportContentSchema = z.object({
 
 export const resolveReportCaseSchema = z
   .object({
-    contentType: z.enum(['message', 'post', 'reply']),
+    contentType: z.enum(['message', 'post', 'reply', 'member']),
     contentId: z.string().trim().min(1).max(128),
     action: z.enum(['remove', 'dismiss']),
     note: z.string().trim().max(2_000).optional(),

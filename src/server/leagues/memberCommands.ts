@@ -11,6 +11,7 @@ import { hasDraftStarted } from './draftStarted';
 import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
 import { placeNewDrafters } from '@/server/draft/domain/draftOrderPlacement';
 import { writeDraftOrder } from '@/server/draft/draftOrderWriter';
+import { containsObjectionableWord } from '@/server/moderation/objectionableWords';
 
 import { withdrawPublishedFixture } from './fixtureWithdrawal';
 import { clearBloodsuckerOnDeparture, splitDraftingMembers } from './leagueFormat';
@@ -29,6 +30,9 @@ export type MemberCommandFailureCode =
   | 'draft-started'
   | 'competition-published';
 
+const TEAM_NAME_NOT_ALLOWED =
+  'That team name has a word Statly does not allow. Choose another name.';
+
 export type JoinLeagueFailureCode =
   | 'league-not-found'
   | 'draft-started'
@@ -36,6 +40,7 @@ export type JoinLeagueFailureCode =
   | 'league-full'
   | 'already-member'
   | 'team-name-taken'
+  | 'team-name-not-allowed'
   | 'slot-already-claimed'
   | 'slot-selection-required';
 
@@ -276,7 +281,11 @@ export async function removeLeagueMember(
 }
 
 export type UpdateMemberFailureCode =
-  'league-not-found' | 'forbidden' | 'member-not-found' | 'team-name-taken';
+  | 'league-not-found'
+  | 'forbidden'
+  | 'member-not-found'
+  | 'team-name-taken'
+  | 'team-name-not-allowed';
 
 export interface UpdateLeagueMemberInput extends MemberCommandInput {
   teamName?: string;
@@ -338,6 +347,9 @@ export async function updateLeagueMember(
     const teamName = input.teamName?.trim();
     // An unchanged name is not a rename, so a team that already shares its name can save other changes.
     if (teamName && teamName !== target.teamName.trim()) {
+      if (containsObjectionableWord(teamName)) {
+        return fail('team-name-not-allowed', TEAM_NAME_NOT_ALLOWED);
+      }
       const taken = activeMembers.some(
         (member) =>
           member.id !== target.id && member.teamName.trim().toLowerCase() === teamName.toLowerCase()
@@ -696,6 +708,9 @@ export async function joinLeague(
       input.teamName?.trim() ||
       targetSlot?.teamName.trim() ||
       nextDefaultTeamName(league.name, activeMembers, draftSlot);
+    if (containsObjectionableWord(teamName)) {
+      return fail('team-name-not-allowed', TEAM_NAME_NOT_ALLOWED);
+    }
     const normalizedTeamName = teamName.toLowerCase();
     if (
       activeMembers.some((member) => member.teamName.trim().toLowerCase() === normalizedTeamName)

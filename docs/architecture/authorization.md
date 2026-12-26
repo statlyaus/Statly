@@ -95,6 +95,11 @@ everyone else, members included. Its API refuses them with 403 like the rest of 
 manager who wrote the reported content is left out of that one case: it is missing from their list
 and count, and resolving it answers 404.
 
+Blocking a coach (`POST /api/leagues/[id]/social/blocks`) needs an active membership of the league the
+member id belongs to, and the block then holds between the two accounts in every league. An account
+lists and lifts only its own blocks (`/api/account/blocks`); someone else's block id answers 404. What a
+block hides is in [realtime](realtime.md#reports-blocks-and-refused-words).
+
 One further implementation of the same decision exists and must stay consistent:
 
 - `src/server/leagues/trades/tradeService.ts` computes `isCommissioner` inline as

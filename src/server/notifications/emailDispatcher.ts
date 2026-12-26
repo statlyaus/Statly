@@ -4,6 +4,7 @@ import { STATLY_FANTASY_ORIGIN } from '@/lib/statlyOrigins';
 
 import { isEmailEnabledForSettings } from './emailPreferences';
 import { resolveEmailRecipients, type EmailRecipient } from './emailRecipients';
+import { MODERATION_REPORT_EVENT, moderationEmailAddress } from './moderationEmail';
 import { createUnsubscribeToken } from './unsubscribeToken';
 
 export const RESEND_API_URL = 'https://api.resend.com/emails';
@@ -196,7 +197,8 @@ export async function sendViaResend(
  * the row. A row with nowhere to send is SKIPPED for good; a failed send is retried up to
  * `MAX_EMAIL_DELIVERY_ATTEMPTS`, `EMAIL_RETRY_DELAY_MS` apart; if Firebase cannot be reached this throws and leaves rows as they
  * were. Rows older than `MAX_EMAIL_AGE_MS` are retired first, so a stopped schedule or a backlog
- * never ends in a burst of old news.
+ * never ends in a burst of old news. A chat report never goes stale, and goes to Statly's moderators
+ * instead of the account its row hangs off.
  *
  * Counting the attempt before the send claims the row, so two runs at once never both send it. A
  * coach who left the league or turned its emails off after the row was queued is not emailed.
@@ -236,7 +238,11 @@ export async function dispatchPendingEmailNotifications(
     ],
   };
   const expired = await prisma.notificationDelivery.updateMany({
-    where: { ...unfinished, createdAt: { lt: new Date(now.getTime() - MAX_EMAIL_AGE_MS) } },
+    where: {
+      ...unfinished,
+      eventType: { not: MODERATION_REPORT_EVENT },
+      createdAt: { lt: new Date(now.getTime() - MAX_EMAIL_AGE_MS) },
+    },
     data: { status: 'SKIPPED', lastError: 'Too old to send' },
   });
 
@@ -256,16 +262,23 @@ export async function dispatchPendingEmailNotifications(
   let skipped = expired.count;
 
   const recipients = apiKey
-    ? await resolveEmailRecipients(pending.map((delivery) => delivery.userId))
+    ? await resolveEmailRecipients(
+        pending
+          .filter((delivery) => delivery.eventType !== MODERATION_REPORT_EVENT)
+          .map((delivery) => delivery.userId)
+      )
     : new Map<string, EmailRecipient>();
 
   for (const delivery of pending) {
     // Matches nothing once another run has claimed, sent or skipped the row.
     const unchanged = { id: delivery.id, status: delivery.status, attempts: delivery.attempts };
     const optOutReason = await findOptOutReason(prisma, delivery);
+    const isReport = delivery.eventType === MODERATION_REPORT_EVENT;
     const recipient = optOutReason
       ? { skipReason: optOutReason }
-      : (recipients.get(delivery.userId) ?? { skipReason: 'RESEND_API_KEY not configured' });
+      : apiKey && isReport
+        ? { email: moderationEmailAddress() }
+        : (recipients.get(delivery.userId) ?? { skipReason: 'RESEND_API_KEY not configured' });
     if ('skipReason' in recipient) {
       const retired = await prisma.notificationDelivery.updateMany({
         where: unchanged,
@@ -284,14 +297,17 @@ export async function dispatchPendingEmailNotifications(
 
     let unsubscribeUrl: string | undefined;
     try {
-      unsubscribeUrl = buildUnsubscribeUrl({
-        baseUrl,
-        userId: delivery.userId,
-        leagueId: delivery.leagueId ?? undefined,
-        secret: options.unsubscribeSecret,
-        // Dated from the row, so a retry sends the same bytes: Resend refuses a reused key otherwise.
-        nowMs: delivery.createdAt.getTime(),
-      });
+      // The moderators must never hold a link that turns the reporter's own emails off.
+      if (!isReport) {
+        unsubscribeUrl = buildUnsubscribeUrl({
+          baseUrl,
+          userId: delivery.userId,
+          leagueId: delivery.leagueId ?? undefined,
+          secret: options.unsubscribeSecret,
+          // Dated from the row, so a retry sends the same bytes: Resend refuses a reused key otherwise.
+          nowMs: delivery.createdAt.getTime(),
+        });
+      }
     } catch {
       unsubscribeUrl = undefined;
     }

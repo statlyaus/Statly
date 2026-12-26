@@ -15,6 +15,7 @@ involvements.
 - `src/types`: cross-boundary domain and API types.
 - `prisma`: relational schema and migrations.
 - `etl`: Footywire/fitzRoy ingestion into the live-stat boundary.
+- `mobile`: the Statly Fantasy app for iOS and Android (Expo), its own npm package on the same API.
 - `tests` and colocated `*.test.*`: regression and browser coverage.
 - `docs`: canonical architecture, domain, development, product, and runbook documentation.
 

@@ -11,14 +11,15 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     leagueTradeThread: { findFirst: mocks.findThread },
     leagueMember: { findFirst: mocks.findMember },
-    notificationDelivery: { createMany: mocks.createMany },
+    notificationDelivery: { createMany: mocks.createMany, findMany: async () => [] },
+    pushDevice: { findMany: async () => [] },
   },
 }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/firebaseAdmin', () => ({ adminAuth: {}, firebaseAdminIsDisabled: () => true }));
 
 import { isEmailEnabledForSettings } from './emailPreferences';
-import { notifyTradeOutcomeEmail } from './fantasyEmailEvents';
+import { notifyTradeOutcome } from './fantasyEmailEvents';
 
 const OFFERED_BY = { userId: 'user-hawks', teamName: 'Hawks Nest' };
 const OFFERED_TO = { userId: 'user-cats', teamName: 'Cats Pyjamas' };
@@ -34,7 +35,7 @@ function queued() {
 }
 
 const notify = (status: string, action: string | null, actorUserId: string | null) =>
-  notifyTradeOutcomeEmail({
+  notifyTradeOutcome({
     leagueId: 'league-1',
     tradeId: 'trade-1',
     status,
@@ -43,7 +44,7 @@ const notify = (status: string, action: string | null, actorUserId: string | nul
     actorUserId,
   });
 
-describe('notifyTradeOutcomeEmail', () => {
+describe('notifyTradeOutcome', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv('NOTIFICATION_UNSUBSCRIBE_SECRET', 'test-secret');

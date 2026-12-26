@@ -1,0 +1,227 @@
+name: Mobile app
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/mobile.yml'
+      # The app compiles these shared modules in.
+      - 'src/components/league/myteam/**'
+      - 'src/components/league/trades/**'
+      - 'src/lib/*.ts'
+      - 'src/lib/leagues/**'
+      - 'src/lib/trades/**'
+      - 'src/types/**'
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  MAESTRO_VERSION: 2.14.0
+  MAESTRO_CLI_NO_ANALYTICS: '1'
+  # Milliseconds. A new iPad simulator can need more than the default two minutes.
+  MAESTRO_DRIVER_STARTUP_TIMEOUT: '360000'
+  SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+  # Placeholders for the Auth emulator, not credentials.
+  EXPO_PUBLIC_FIREBASE_API_KEY: local-app-tests
+  EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: statly-4cbed.firebaseapp.com
+  EXPO_PUBLIC_FIREBASE_PROJECT_ID: statly-4cbed
+  EXPO_PUBLIC_FIREBASE_APP_ID: '1:000000000000:web:local'
+
+jobs:
+  check:
+    name: App lint, types and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test -- --ci
+      - name: Expo's own project checks
+        run: npx expo-doctor
+
+  android:
+    name: Android build and walk-through
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: statly
+          POSTGRES_PASSWORD: statly
+          POSTGRES_DB: statly_app_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U statly" --health-interval 5s --health-timeout 5s
+          --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    env:
+      DATABASE_URL: postgresql://statly:statly@localhost:5432/statly_app_test
+      # 10.0.2.2 is the emulator's name for this machine.
+      EXPO_PUBLIC_API_ORIGIN: http://10.0.2.2:3000
+      EXPO_PUBLIC_SOCKET_URL: http://10.0.2.2:3002
+      EXPO_PUBLIC_AUTH_EMULATOR_URL: http://10.0.2.2:9099
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@d9d69bd53b82c40a04b07db222e699e178d0a04e # v6.5.0
+      - name: Install
+        run: npm ci && npm ci --prefix mobile
+      - name: Make the Android project
+        working-directory: mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: Build the release app
+        working-directory: mobile/android
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+      - name: Check what the store will read
+        working-directory: mobile
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/aapt2" dump badging "$apk" | tee badging.txt | grep -E 'package:|targetSdk|permission'
+          target=$(sed -n "s/^targetSdkVersion:'\([0-9]*\)'/\1/p" badging.txt)
+          test "$target" -ge 36
+          "$tools/zipalign" -c -P 16 4 "$apk"
+      - name: Start the Statly server on made-up data
+        run: STATLY_TEST_LOGS="$RUNNER_TEMP" mobile/scripts/test-backend.sh
+      - name: Install Maestro
+        run: |
+          curl --fail --silent --show-error --location https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Let the emulator use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Walk through the app
+        uses: ReactiveCircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          working-directory: mobile
+          script: |
+            adb install android/app/build/outputs/apk/release/app-release.apk
+            scripts/walk-through.sh emulator-5554 Android
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-walk-through
+          path: |
+            mobile/walk-through
+            ${{ runner.temp }}/*.log
+          if-no-files-found: ignore
+
+  ios:
+    name: iOS build and walk-through
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      DATABASE_URL: postgresql://statly:statly@localhost:5432/statly_app_test
+      EXPO_PUBLIC_API_ORIGIN: http://localhost:3000
+      EXPO_PUBLIC_SOCKET_URL: http://localhost:3002
+      EXPO_PUBLIC_AUTH_EMULATOR_URL: http://localhost:9099
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install
+        run: npm ci && npm ci --prefix mobile
+      - name: Make the iOS project
+        working-directory: mobile
+        run: npx expo prebuild --platform ios
+      - name: Build the release app for the simulator
+        working-directory: mobile/ios
+        run: |
+          set -o pipefail
+          workspace=$(ls -d *.xcworkspace)
+          xcodebuild -version
+          xcodebuild -workspace "$workspace" -scheme "${workspace%.xcworkspace}" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            > "$RUNNER_TEMP/xcodebuild.log" || { grep -E 'error:|FAILED' "$RUNNER_TEMP/xcodebuild.log" | head -40; exit 1; }
+      - name: Start the Statly server on made-up data
+        run: |
+          brew install postgresql@16 redis
+          brew services start redis
+          pg="$(brew --prefix postgresql@16)/bin"
+          "$pg/initdb" --username=statly --auth=trust "$RUNNER_TEMP/pg"
+          "$pg/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" start
+          "$pg/createdb" --host=localhost --username=statly statly_app_test
+          STATLY_TEST_LOGS="$RUNNER_TEMP" mobile/scripts/test-backend.sh
+      - name: Install Maestro
+        run: |
+          curl --fail --silent --show-error --location https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Walk through the app on an iPhone and an iPad
+        working-directory: mobile
+        run: |
+          app=$(ls -d ios/build/Build/Products/Release-iphonesimulator/*.app)
+          runtime=$(xcrun simctl list runtimes --json | jq -r '[.runtimes[] | select(.isAvailable and .platform=="iOS")] | last | .identifier')
+          failed=0
+          for device in 'iPhone:iPhone-[0-9]+-Pro$' 'iPad:iPad-Pro-13'; do
+            name=${device%%:*}
+            type=$(xcrun simctl list devicetypes --json | jq -r --arg p "${device##*:}" '[.devicetypes[] | select(.identifier | test($p))] | last | .identifier')
+            udid=$(xcrun simctl create "Statly $name" "$type" "$runtime")
+            xcrun simctl bootstatus "$udid" -b
+            xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100
+            xcrun simctl install "$udid" "$app"
+            scripts/walk-through.sh "$udid" "$name" || failed=1
+            xcrun simctl shutdown "$udid"
+          done
+          exit $failed
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-walk-through
+          path: |
+            mobile/walk-through
+            ${{ runner.temp }}/*.log
+          if-no-files-found: ignore

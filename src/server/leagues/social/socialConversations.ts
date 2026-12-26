@@ -1,6 +1,7 @@
 // No 'server-only' here: the Socket.IO server imports this module outside Next.js.
 import type { Prisma, SocialConversationKind } from '@prisma/client';
 
+import { isBlockedBetween } from './socialBlocks';
 import { SocialError } from './socialErrors';
 
 /** `uniqueKey` of a season's league chat; a DM's is `dm:<memberId>:<memberId>`, a group has none. */
@@ -105,6 +106,24 @@ export async function requireMessageConversationAccess(
     }
   }
   return conversation.kind;
+}
+
+/** The same words whoever blocked whom, so a blocked coach is never told they were blocked. */
+export function directMessageRefused(): SocialError {
+  return new SocialError('FORBIDDEN', 'You cannot message this coach.');
+}
+
+/** Refuses new writing in a DM once either of its coaches has blocked the other. */
+export async function requireUnblockedDirectMessage(
+  client: Pick<Prisma.TransactionClient, 'socialConversationMember' | 'socialBlock'>,
+  conversationId: string,
+  userId: string
+): Promise<void> {
+  const other = await client.socialConversationMember.findFirst({
+    where: { conversationId, userId: { not: userId } },
+    select: { userId: true },
+  });
+  if (other && (await isBlockedBetween(userId, other.userId, client))) throw directMessageRefused();
 }
 
 /** The kind of a message's conversation, with no access check; a message with none is league chat. */

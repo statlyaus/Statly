@@ -4,6 +4,7 @@ import type { Server as SocketIOServer, Socket as SocketIOSocket } from 'socket.
 import type { SocialRealtimeEnvelope } from '@/types/social';
 
 const mocks = vi.hoisted(() => ({
+  listUsersBlocking: vi.fn(async () => new Set<string>()),
   ensureActiveLeagueSeason: vi.fn(),
   getLeagueMembershipAccess: vi.fn(),
   loggerError: vi.fn(),
@@ -15,6 +16,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/prisma', () => ({ prisma: {} }));
+
+vi.mock('./socialBlocks', () => ({ listUsersBlocking: mocks.listUsersBlocking }));
 
 vi.mock('./socialConversations', () => ({
   privateConversationAudience: mocks.privateConversationAudience,
@@ -505,6 +508,34 @@ describe('league social socket sidecar', () => {
     expect(mocks.privateConversationAudience).toHaveBeenCalledWith(expect.anything(), 'dm-1');
     expect(member.emit).toHaveBeenCalledWith('social:message', envelope);
     expect(outsider.emit).not.toHaveBeenCalled();
+  });
+
+  it('keeps a coach’s chat and board content from anyone who has blocked them', async () => {
+    const blocker = createSocket('user-1');
+    const other = createSocket('user-2');
+    const base = {
+      id: 'event-1',
+      sequence: 9,
+      leagueId: 'league-1',
+      seasonId: 'season-2026',
+      occurredAt: '2026-07-19T10:00:00.000Z',
+    } as const;
+    const author = { userId: 'user-9', memberId: 'member-9' };
+    const written = [
+      { channel: 'chat', event: 'social:message', payload: { content: 'Hello', author } },
+      { channel: 'board', event: 'social:post', payload: { title: 'Hello', author } },
+      { channel: 'board', event: 'social:reply', payload: { body: 'Hello', author } },
+    ].map((event) => ({ ...base, ...event }) as unknown as SocialRealtimeEnvelope);
+    mocks.listUsersBlocking.mockResolvedValue(new Set(['user-1']));
+
+    for (const envelope of written) {
+      await broadcastLeagueSocialEvent(localIo([blocker.socket, other.socket]), envelope);
+    }
+
+    expect(mocks.listUsersBlocking).toHaveBeenCalledWith('user-9', ['user-1', 'user-2']);
+    expect(blocker.emit).not.toHaveBeenCalled();
+    expect(other.emit).toHaveBeenCalledTimes(written.length);
+    mocks.listUsersBlocking.mockResolvedValue(new Set());
   });
 
   it('delivers a private trade update only to the two teams in the trade', async () => {

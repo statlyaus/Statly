@@ -26,6 +26,7 @@ import {
   SCHEDULED_LEAGUE_LOCK,
 } from '@/server/leagues/leagueRowLock';
 import { getTransactionWindow } from '@/server/leagues/transactionWindow';
+import { containsObjectionableWord } from '@/server/moderation/objectionableWords';
 import { resolveCanonicalPlayerIds } from '@/server/players/playerIdentityService';
 import {
   evaluateRosterExchangeCapacity,
@@ -94,6 +95,16 @@ export async function authorizeLeagueTradeAccess(
   return access.leagueId;
 }
 
+/** The words a coach sends with a trade meet the same rule as chat. */
+function requireAllowedNote(note: string | undefined): void {
+  if (note && containsObjectionableWord(note)) {
+    throw new TradeServiceError(
+      'INVALID_INPUT',
+      'That was not sent. Your note has a word Statly does not allow.'
+    );
+  }
+}
+
 export async function createLeagueTrade(
   leagueId: string,
   userId: string,
@@ -104,6 +115,7 @@ export async function createLeagueTrade(
   if (!parsed.success) {
     throw new TradeServiceError('INVALID_INPUT', 'Trade proposal is invalid.');
   }
+  requireAllowedNote(parsed.data.message);
   const canonicalSelection = await resolveTradePlayerSelection(
     leagueId,
     parsed.data.sendingPlayerIds,
@@ -146,6 +158,8 @@ export async function executeLeagueTradeAction(
   if (!parsed.success) {
     throw new TradeServiceError('INVALID_INPUT', 'Trade action is invalid.');
   }
+  if (parsed.data.action === 'counter') requireAllowedNote(parsed.data.message);
+  if (parsed.data.action === 'reject') requireAllowedNote(parsed.data.reason);
   let canonicalInput: TradeActionInput = parsed.data;
   if (parsed.data.action === 'counter') {
     canonicalInput = {

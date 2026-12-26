@@ -22,6 +22,7 @@ const PLACE: Record<SocialReportPlace, { title: string; noun: string }> = {
   group: { title: 'Group message', noun: 'message' },
   post: { title: 'Post', noun: 'post' },
   reply: { title: 'Reply', noun: 'reply' },
+  coach: { title: 'Coach', noun: 'coach' },
 };
 
 const STATE_LABEL: Record<SocialReportState, string | null> = {
@@ -142,7 +143,7 @@ export default function SocialReportsPanel({
     );
     const { noun } = PLACE[item.place];
     if (action === 'remove') announce(`${capitalise(noun)} removed and its reports closed.`);
-    else if (isGone(item)) announce('Report closed.');
+    else if (isGone(item) || item.place === 'coach') announce('Report closed.');
     else announce(`Report dismissed. The ${noun} stays up.`);
   }
 
@@ -158,8 +159,8 @@ export default function SocialReportsPanel({
           Reports
         </h1>
         <p className="mt-1 max-w-prose text-sm text-muted-foreground">
-          Messages and posts that coaches have reported. Only commissioners see this page, and the
-          coach who wrote something is not told who reported it.
+          Messages, posts and coaches that have been reported. Only commissioners see this page, and
+          the coach who wrote something is not told who reported it.
         </p>
       </div>
       <p role="status" className="text-sm font-medium text-foreground">
@@ -213,7 +214,9 @@ function ReportCard({
   const [error, setError] = useState<string | null>(null);
   const { title, noun } = PLACE[item.place];
   const stateLabel = STATE_LABEL[item.state];
-  const gone = isGone(item);
+  // There is nothing here to take down; a coach is removed in league settings.
+  const isCoach = item.place === 'coach';
+  const gone = isGone(item) || isCoach;
 
   // The buttons were disabled while the request ran, which drops their focus.
   useEffect(() => {
@@ -256,7 +259,7 @@ function ReportCard({
     >
       <div className="flex flex-wrap items-center gap-2">
         <h2 id={titleId} className="heading-card min-w-0 break-words text-foreground">
-          {title} from {item.authorName}
+          {isCoach ? `${title}: ${item.authorName}` : `${title} from ${item.authorName}`}
         </h2>
         {stateLabel ? <span className={badgeStyles({ caps: false })}>{stateLabel}</span> : null}
       </div>
@@ -308,6 +311,13 @@ function ReportCard({
           ))}
         </ul>
       </div>
+
+      {isCoach ? (
+        <p className="text-sm text-muted-foreground">
+          The name above is their team when they were reported. To remove a coach, go to league
+          settings.
+        </p>
+      ) : null}
 
       {error ? (
         <p

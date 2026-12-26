@@ -54,6 +54,18 @@ updates:
         update-types:
           - patch
 
+  # The phone app is a third npm project. Expo pins the version of every native package it supports, so
+  # upgrades go through `npx expo install --fix` and only security updates open on their own.
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    labels:
+      - dependencies
+    commit-message:
+      prefix: chore
+
   - package-ecosystem: github-actions
     directories:
       - /

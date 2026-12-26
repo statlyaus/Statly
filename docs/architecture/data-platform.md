@@ -51,6 +51,10 @@ rejoining reuses their member row. A coach hides a DM by setting their own `left
 sending clears it on both rows. Each coach's unread count comes from their own `lastReadSequence`,
 which only moves forward. Groups come later.
 
+`SocialBlock` holds one row per blocker and blocked account, with no league, because a block holds in
+every league. It has no foreign key to `User`, so `deleteAccount` removes an account's blocks in both
+directions, along with its `PushDevice` rows.
+
 Authentication is not authorization. A valid Firebase UID does not imply membership, commissioner
 rights, roster ownership, draft participation, or waiver eligibility.
 

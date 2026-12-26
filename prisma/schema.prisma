@@ -1425,6 +1425,18 @@ model SocialReport {
   @@index([reporterUserId, createdAt])
 }
 
+/// One coach hides another everywhere, in every league. No foreign key: `User` rows are created
+/// lazily, and account deletion removes the rows.
+model SocialBlock {
+  id            String   @id @default(cuid())
+  blockerUserId String
+  blockedUserId String
+  createdAt     DateTime @default(now())
+
+  @@unique([blockerUserId, blockedUserId])
+  @@index([blockedUserId])
+}
+
 model SocialMute {
   id                String        @id @default(cuid())
   leagueId          String
@@ -1627,6 +1639,21 @@ model LeagueNotification {
 enum NotificationChannel {
   IN_APP
   EMAIL
+  PUSH
+}
+
+/// A phone signed in to the Statly Fantasy app. The token belongs to one coach at a time: a phone
+/// that changes hands moves its row. `User` rows are created lazily, so there is no foreign key;
+/// account deletion removes the rows.
+model PushDevice {
+  id         String   @id @default(cuid())
+  userId     String
+  token      String   @unique
+  platform   String
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 enum NotificationDeliveryStatus {
@@ -1636,8 +1663,8 @@ enum NotificationDeliveryStatus {
   SKIPPED
 }
 
-/// Durable idempotent notification outbox powering transactional email delivery (Resend) and
-/// cross-league fan-out. Unique per `(userId, eventKey, channel)`. `recipientEmail` is no longer
+/// Durable idempotent notification outbox powering transactional email (Resend) and phone
+/// notifications (Expo). Unique per `(userId, eventKey, channel)`. `recipientEmail` is no longer
 /// written or read: the sender looks the address up in Firebase when it sends.
 model NotificationDelivery {
   id                String                     @id @default(cuid())
@@ -1651,6 +1678,9 @@ model NotificationDelivery {
   subject           String
   textBody          String
   htmlBody          String?
+  /// The app route a tap on a phone notification opens. Null for emails.
+  path              String?
+  /// Resend's message id. For a phone notification, Expo's ticket ids until its receipts are read.
   providerMessageId String?
   attempts          Int                        @default(0)
   lastError         String?

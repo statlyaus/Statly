@@ -8,6 +8,7 @@ import { formatLeagueTime } from '@/lib/leagueTime';
 import { cn } from '@/lib/utils';
 import type {
   CreateSocialMessageInput,
+  SocialAuthor,
   SocialDiscussionContext,
   SocialMention,
   SocialMessage,
@@ -49,6 +50,7 @@ export interface LeagueChatActions {
   onLoadEarlier: () => Promise<void> | void;
   onSend: (input: CreateSocialMessageInput) => Promise<void>;
   onReport: (messageId: string, reason: SocialReportReason, details?: string) => Promise<void>;
+  onBlock: (author: SocialAuthor) => Promise<void>;
   onRemove: (messageId: string, reason: string) => Promise<void>;
   /** Saves an edit to the member's own message. Omit to hide the control. */
   onEdit?: (messageId: string, content: string) => Promise<void>;
@@ -123,6 +125,7 @@ export default function LeagueChatPanel({
     onLoadEarlier,
     onSend,
     onReport,
+    onBlock,
     onRemove,
     onEdit,
     onDelete,
@@ -284,6 +287,7 @@ export default function LeagueChatPanel({
                     canManage={canManage}
                     canEdit={Boolean(onEdit && canPublish && !muted)}
                     onReport={onReport}
+                    onBlock={onBlock}
                     onRemove={onRemove}
                     onEdit={onEdit}
                     onDelete={onDelete}

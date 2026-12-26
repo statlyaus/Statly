@@ -1,0 +1,30 @@
+import type { Href } from 'expo-router';
+
+import type { LeagueNotificationKind } from '@/types/social';
+
+import type { NotificationItem } from './notificationsTypes';
+
+export const KIND_LABELS: Record<LeagueNotificationKind, string> = {
+  ANNOUNCEMENT: 'Announcement',
+  TRADE_TALK: 'New trade post',
+  BOARD_POST: 'New post',
+  REPLY: 'Reply to your post',
+  MENTION: 'Mentioned you',
+  REPORT: 'Report to review',
+};
+
+/** Where a notice opens in the app. The server names the page on the site. */
+export function noticeHref({ href }: Pick<NotificationItem, 'href'>): Href {
+  const query = new Map(
+    (href.split('?')[1] ?? '').split('&').map((pair) => {
+      const [name, value = ''] = pair.split('=');
+      return [name, decodeURIComponent(value)] as const;
+    })
+  );
+  const postId = query.get('post');
+  if (postId) return { pathname: '/chat/posts/[postId]', params: { postId } };
+  if (query.get('view') === 'chat') {
+    return { pathname: '/chat/[conversationId]', params: { conversationId: 'league' } };
+  }
+  return '/home';
+}

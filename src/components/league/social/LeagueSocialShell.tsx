@@ -14,6 +14,7 @@ import {
 import { TabText } from '@/components/navigation/TabText';
 import { cn } from '@/lib/utils';
 import type {
+  SocialAuthor,
   SocialChannel,
   SocialDiscussionContext,
   SocialMessage,
@@ -99,6 +100,11 @@ export default function LeagueSocialShell({
   const [showPreferences, setShowPreferences] = useState(false);
   const preferencesId = useId();
   const [acceptingStandards, setAcceptingStandards] = useState(false);
+  const [blocked, setBlocked] = useState<{ count: number; name: string | null }>({
+    count: 0,
+    name: null,
+  });
+  const blockedNoticeRef = useRef<HTMLParagraphElement>(null);
   const [standardsError, setStandardsError] = useState<string | null>(null);
   const [documentVisible, setDocumentVisible] = useState(
     () => typeof document === 'undefined' || document.visibilityState === 'visible'
@@ -146,6 +152,20 @@ export default function LeagueSocialShell({
     setSelectedPostId(post.id);
     void controller.loadReplies(post.id);
   }
+
+  async function blockCoach(coach: SocialAuthor): Promise<void> {
+    if (!coach.memberId) return;
+    await controller.blockCoach(coach.memberId);
+    setBlocked(({ count }) => ({
+      count: count + 1,
+      name: coach.teamName || coach.displayName,
+    }));
+  }
+
+  // The button that was pressed left the screen with the message it sat on.
+  useEffect(() => {
+    if (blocked.count > 0) blockedNoticeRef.current?.focus();
+  }, [blocked.count]);
 
   const settingsButton = (
     <button
@@ -264,6 +284,34 @@ export default function LeagueSocialShell({
         ) : null}
       </div>
 
+      {blocked.name ? (
+        <div className="flex items-start justify-between gap-3 border-b border-border bg-secondary px-4 py-2">
+          <p
+            ref={blockedNoticeRef}
+            role="status"
+            tabIndex={-1}
+            className="min-w-0 break-words py-1 text-sm text-foreground outline-none"
+          >
+            {blocked.name} is blocked. You can unblock them on{' '}
+            <Link href="/account#blocked-coaches" className={textLinkStyles}>
+              your account page
+            </Link>
+            .
+          </p>
+          <button
+            type="button"
+            onClick={() => setBlocked(({ count }) => ({ count, name: null }))}
+            className={buttonStyles({
+              variant: 'ghost',
+              size: 'sm',
+              className: 'shrink-0',
+            })}
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+
       <div
         hidden={activeView !== 'chat'}
         className={cn(
@@ -309,6 +357,8 @@ export default function LeagueSocialShell({
 
         {chatMode === 'dm' ? (
           <DirectMessagesPanel
+            // A block closes the open thread and loads the list without that coach.
+            key={blocked.count}
             leagueId={leagueId}
             currentUserId={currentUserId}
             canPublish={controller.summary?.canPublish ?? false}
@@ -318,6 +368,10 @@ export default function LeagueSocialShell({
             onReportMessage={(messageId, reason, details) =>
               controller.reportContent('message', messageId, reason, details)
             }
+            onReportCoach={(memberId, reason, details) =>
+              controller.reportContent('member', memberId, reason, details)
+            }
+            onBlockCoach={blockCoach}
             compact={compact}
             active={visible && activeView === 'chat' && chatMode === 'dm'}
           />
@@ -368,6 +422,7 @@ export default function LeagueSocialShell({
               onSend: controller.sendMessage,
               onReport: (messageId, reason, details) =>
                 controller.reportContent('message', messageId, reason, details),
+              onBlock: blockCoach,
               onRemove: (messageId, reason) =>
                 controller.moderateContent('message', messageId, reason),
               onEdit: controller.editMessage,
@@ -420,6 +475,7 @@ export default function LeagueSocialShell({
                 controller.moderateContent('reply', replyId, reason),
               onReport: (contentType, contentId, reason, details) =>
                 controller.reportContent(contentType, contentId, reason, details),
+              onBlock: blockCoach,
             }}
             visible={visible && activeView === 'board'}
             compact={compact}

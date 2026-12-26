@@ -6,7 +6,11 @@ export type SocialModerationStatus = 'active' | 'removed';
 export type SocialReportReason =
   'harassment' | 'hate' | 'spam' | 'threats' | 'unsafe-link' | 'other';
 
-export type SocialReportContentType = 'message' | 'post' | 'reply';
+/** What a commissioner can take down. */
+export type SocialContentType = 'message' | 'post' | 'reply';
+
+/** What a coach can report: content, or another coach (`member`: their name, symbol or behaviour). */
+export type SocialReportContentType = SocialContentType | 'member';
 
 export type SocialAuthor = {
   userId: string;
@@ -188,6 +192,20 @@ export type SocialConversationReadResult = {
   sequence: number;
 };
 
+/** A block as it was just made; its id lifts it again. */
+export type SocialBlockResult = {
+  id: string;
+};
+
+/** A coach this account has blocked, in every league at once. */
+export interface BlockedCoach {
+  id: string;
+  displayName: string;
+  /** Their teams in leagues this account is also in; empty when no league is shared any more. */
+  teamNames: string[];
+  blockedAt: string;
+}
+
 /** Null when the coaches have no DM yet: opening never creates one. */
 export type SocialConversationOpenResult = {
   conversationId: string | null;
@@ -247,8 +265,9 @@ export interface LeagueNotificationList {
   items: LeagueNotificationItem[];
 }
 
-/** Where reported content was posted. */
-export type SocialReportPlace = 'league-chat' | 'direct-message' | 'group' | 'post' | 'reply';
+/** Where reported content was posted; `coach` when the report is about a coach, not something posted. */
+export type SocialReportPlace =
+  'league-chat' | 'direct-message' | 'group' | 'post' | 'reply' | 'coach';
 
 /** What has happened to reported content since the last report on it. */
 export type SocialReportState = 'unchanged' | 'edited' | 'deleted-by-author' | 'removed';
@@ -261,7 +280,7 @@ export interface SocialReportedCopy {
 }
 
 /**
- * Every open report on one message, post or reply. It never names the conversation a message came
+ * Every open report on one message, post, reply or coach. It never names the conversation a message came
  * from, or carries anything else from it.
  */
 export interface SocialReportCase {

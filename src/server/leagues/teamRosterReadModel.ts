@@ -1,6 +1,11 @@
 import 'server-only';
 
 import { prisma } from '@/lib/prisma';
+import {
+  TEAM_SYMBOL_FRAMING_SELECT,
+  teamLogoFramingFields,
+  type TeamSymbolFraming,
+} from '@/lib/teamSymbol';
 
 import { getLeagueMembershipAccess, isActivePrismaMembership } from './membership';
 
@@ -15,6 +20,10 @@ export interface LeagueTeamRoster {
   memberId: string;
   teamName: string;
   teamLogoUrl: string | null;
+  /** Only when the owner moved or zoomed the symbol in team settings. */
+  teamLogoFraming?: TeamSymbolFraming;
+  /** The viewer coaches this team. */
+  isYours: boolean;
   players: LeagueTeamRosterPlayer[];
 }
 
@@ -42,6 +51,7 @@ export async function loadAuthorizedLeagueTeamRoster({
       id: true,
       teamName: true,
       teamLogoUrl: true,
+      ...TEAM_SYMBOL_FRAMING_SELECT,
       isActive: true,
       status: true,
       rosterPlayers: {
@@ -62,6 +72,8 @@ export async function loadAuthorizedLeagueTeamRoster({
       memberId: member.id,
       teamName: member.teamName,
       teamLogoUrl: member.teamLogoUrl,
+      ...teamLogoFramingFields(member),
+      isYours: member.id === access.memberId,
       players,
     },
   };
