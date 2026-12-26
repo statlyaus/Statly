@@ -205,9 +205,9 @@ variable "socket_max_instances" {
 }
 
 variable "worker_instance_count" {
-  description = "Manual instance count for the BullMQ draft worker pool (set 0 during off-season, 1 during draft/season)."
+  description = "Manual instance count for the BullMQ draft worker pool. Defaults to 0, because it costs money whenever it is up; set 1 while drafts run."
   type        = number
-  default     = 1
+  default     = 0
 
   validation {
     condition     = var.worker_instance_count >= 0 && var.worker_instance_count <= 2
@@ -216,7 +216,13 @@ variable "worker_instance_count" {
 }
 
 variable "enable_schedules" {
-  description = "Enable Cloud Scheduler triggers. Defaults to false so schedules stay paused until post-deploy smoke checks pass."
+  description = "Enable the Cloud Scheduler triggers for the /api/cron routes. Defaults to false so schedules stay paused until post-deploy smoke checks pass."
+  type        = bool
+  default     = false
+}
+
+variable "enable_etl_schedule" {
+  description = "Enable the Cloud Scheduler triggers for the AFL stats ETL. Separate from enable_schedules so the ETL can stay off out of season while the crons run."
   type        = bool
   default     = false
 }

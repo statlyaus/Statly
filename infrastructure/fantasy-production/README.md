@@ -18,16 +18,17 @@ for the separate public AFL Trades site).
     `PRISMA_CONNECTION_LIMIT = 5`, native Cloud SQL Auth Proxy)
   - `statly-fantasy-socket` (`Dockerfile --target socket`, `session_affinity = true`, 1h WebSocket
     timeout, hard cap `max_instances = 2`, `PRISMA_CONNECTION_LIMIT = 5`)
-  - `statly-fantasy-draft-worker` (`Dockerfile --target worker`, manual instance count `1` in
-    season / `0` off-season, `PRISMA_CONNECTION_LIMIT = 5`)
+  - `statly-fantasy-draft-worker` (`Dockerfile --target worker`, manual instance count, default `0`;
+    set `1` while drafts run, `PRISMA_CONNECTION_LIMIT = 5`)
   - `statly-etl` Cloud Run Job (`etl/Dockerfile`, `1Gi` RAM, stops itself after 6 to 11 hours,
     12h timeout, runs only on AFL match days)
   - `statly-fantasy-migration-gate` Cloud Run Job: not in OpenTofu. `deploy-fantasy-gcp.yml` creates
     and updates it on every deploy to check the live migrations with the draft worker's service
     account ([what to do when it fails](../../docs/runbooks/postgresql-cutover.md#when-the-migration-gate-fails)).
 - **Cloud Scheduler** (`scheduler.tf`): All 10 `/api/cron/*` schedules (authenticated with short-lived
-  Google OIDC ID tokens — no `CRON_SECRET` stored in OpenTofu state) plus the match-day ETL trigger.
-  All schedules deploy **paused** (`enable_schedules = false`) until smoke checks pass.
+  Google OIDC ID tokens — no `CRON_SECRET` stored in OpenTofu state) plus the match-day ETL trigger
+  and one dated run for the Wednesday opener on 17 March 2027. All schedules deploy **paused** until
+  smoke checks pass: `enable_schedules` turns on the crons and `enable_etl_schedule` the ETL.
   `tests/unit/fantasyProductionSchedulerRoutes.test.ts` fails if a job's route is missing, does not
   export the job's `http_method`, or skips `isCronOrSchedulerAuthorized` (the helper that accepts the
   scheduler's OIDC token). Add a new job and its route in the same change.
@@ -52,8 +53,12 @@ tofu validate
 Applied and live on `statly-4cbed` since 2026-12-14 (#1874). State is in the GCS bucket
 `statly-4cbed-tofu-state`, so every `tofu apply` from here changes production: run `tofu plan` first
 and get the owner's go-ahead for anything that replaces or deletes a resource. Pass
-`-var enable_schedules=true` (the default is `false`); without it an apply pauses every live schedule. The live resources and
-the open go-live evidence are in the [PostgreSQL Go-Live Checklist](../../docs/runbooks/postgresql-cutover.md).
+`-var enable_schedules=true` (the default is `false`); without it an apply pauses every live cron.
+The stats ETL (`enable_etl_schedule`) and the draft worker (`worker_instance_count`) were turned off on
+2026-12-24 to save money, and both default to off. While either is on, pass its variable on every apply or
+it turns off again. The ETL has to be on before 18:00 on 17 March 2027, or the opening game's stats are
+missed: `tofu apply -var enable_schedules=true -var enable_etl_schedule=true`, with
+`-var worker_instance_count=1` as well if drafts are running. The live resources and the open go-live evidence are in the [PostgreSQL Go-Live Checklist](../../docs/runbooks/postgresql-cutover.md).
 
 ## Bring-up order (as planned)
 
@@ -66,4 +71,5 @@ Evidence for each step is tracked in the go-live checklist; unticked there means
 4. Populate the 8 Secret Manager secret versions out of band (`secret_ids_to_populate` output).
 5. Run `npx prisma migrate deploy` against `DIRECT_DATABASE_URL` (`statly_migrate` user).
 6. Run `tofu apply` with `enable_schedules = false`, verify `/api/health` and the smoke checklist,
-   then re-apply with `enable_schedules = true`.
+   then re-apply with `enable_schedules = true`, `enable_etl_schedule = true` and
+   `worker_instance_count = 1`.
