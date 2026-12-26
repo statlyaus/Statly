@@ -41,7 +41,8 @@ appId: au.com.statly.fantasy
 - takeScreenshot: 03-my-team
 - tapOn: Matchup
 - extendedWaitUntil:
-    visible: Tackles
+    # iOS reads a category as one phrase: "Tackles. You 4, won. ..."
+    visible: Tackles.*
     timeout: 60000
 - takeScreenshot: 04-matchup
 - tapOn: Players
