@@ -4,6 +4,7 @@ import type {
   AflTradePageModel,
 } from '../valuation/realizedTradePageContracts';
 import { buildAflTradeClubChains, type AflTradeClubChains } from '../valuation/clubTradeChains';
+import { buildAflTradeClubPage, type AflTradeClubPage } from '../valuation/clubTradePage';
 import { buildAflTradeStory } from '../valuation/realizedTradeStory';
 import {
   CAMERON_CHAIN_THROUGH_SEASON,
@@ -112,6 +113,8 @@ export interface AflTradeStorySampleSource {
 
 export interface AflTradeClubChainsModel {
   readonly chains: AflTradeClubChains;
+  /** The club's trades with what moved, for its page. */
+  readonly page: AflTradeClubPage;
   readonly source: AflTradePageModel['source'];
 }
 
@@ -131,6 +134,7 @@ export const aflTradeStorySamples: AflTradeStorySampleSource = {
     cameronChainNames.clubs.has(clubId)
       ? {
           chains: buildAflTradeClubChains(cameronChainLines, clubId, cameronChainNames),
+          page: buildAflTradeClubPage(cameronChainLines, clubId, cameronChainNames),
           source: SOURCE,
         }
       : null,

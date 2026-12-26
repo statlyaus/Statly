@@ -48,7 +48,7 @@ import PrivateTradeStoryPage, {
 import PrivateTradeStoriesPage, {
   metadata as indexMetadata,
 } from '../../src/app/dev/afl-trade-stories/page';
-import PrivateClubChainsPage, {
+import PrivateClubTradesPage, {
   metadata as clubMetadata,
 } from '../../src/app/dev/afl-trade-stories/clubs/[clubId]/page';
 
@@ -116,12 +116,12 @@ describe('private trade story routes', () => {
   it('serve a club page only when the reader admits it, and refuse a malformed club id', async () => {
     loadClubChainsMock.mockResolvedValue(null);
     await expect(
-      PrivateClubChainsPage({ params: Promise.resolve({ clubId: 'club%3Agws' }) })
+      PrivateClubTradesPage({ params: Promise.resolve({ clubId: 'club%3Agws' }) })
     ).rejects.toThrow('NEXT_NOT_FOUND');
     expect(loadClubChainsMock).toHaveBeenCalledWith('club:gws');
     loadClubChainsMock.mockReset();
     await expect(
-      PrivateClubChainsPage({ params: Promise.resolve({ clubId: '..%2F..%2Fsecrets' }) })
+      PrivateClubTradesPage({ params: Promise.resolve({ clubId: '..%2F..%2Fsecrets' }) })
     ).rejects.toThrow('NEXT_NOT_FOUND');
     expect(loadClubChainsMock).not.toHaveBeenCalled();
   });
@@ -171,18 +171,20 @@ describe('publication boundary', () => {
     );
   /** The private page's modules. Only each other and the private route may import them. */
   const PRIVATE_MODULE =
-    /from ['"][^'"]*(components\/aflTradeStory|privateTradeStoryReads|tradeStoryBundle|tradeStorySamples|tradeStorySampleChain|tradeStorySampleLines|realizedTradePageContracts|realizedTradeStory|valuation\/valueLine)[^'"]*['"]/u;
+    /from ['"][^'"]*(components\/aflTradeStory|components\/aflClubTrades|privateTradeStoryReads|tradeStoryBundle|tradeStorySamples|tradeStorySampleChain|tradeStorySampleLines|realizedTradePageContracts|realizedTradeStory|valuation\/valueLine|valuation\/clubTradePage)[^'"]*['"]/u;
   const ALLOWED = [
     /^app\/dev\/afl-trade-stories\//u,
     /^components\/aflTradeStory\//u,
+    // One club's page (owner, 2026-12-26), drawn from the same readers' model.
+    /^components\/aflClubTrades\//u,
     /^server\/aflTradeIntelligence\/development\/(privateTradeStoryReads|tradeStorySamples|tradeStorySampleChain|tradeStorySampleLines|tradeStoryListResults)\.ts$/u,
     // The genuine bundle (#1052): read only by privateTradeStoryReads, exported by its own command.
     /^server\/aflTradeIntelligence\/development\/tradeStoryBundle\.ts$/u,
     // Corrects an exported bundle file; only its own command (Scripts/) runs it.
     /^server\/aflTradeIntelligence\/development\/tradeStoryBundleTradedOn\.ts$/u,
     /^server\/aflTradeIntelligence\/valuation\/realizedTrade(Story|StoryAssets|StoryContracts|PageContracts)\.ts$/u,
-    // Every chain of one club (#1051), read only by the private sources.
-    /^server\/aflTradeIntelligence\/valuation\/clubTradeChains\.ts$/u,
+    // Every chain and trade of one club (#1051), read only by the private sources.
+    /^server\/aflTradeIntelligence\/valuation\/clubTrade(Chains|Page)\.ts$/u,
     // The value lines (#789 step 3) are private output; the story (step 5) reads them.
     /^server\/aflTradeIntelligence\/valuation\/valueLine(s|Specs|Assets|Contracts|Slots)\.ts$/u,
     // The one public way in (owner, 2026-11-15): it shows only the bundle whose exact id the owner
@@ -219,7 +221,7 @@ describe('publication boundary', () => {
     ]);
     const clubRoutes = files(join(root, 'app'))
       .map((file) => relative(join(root, 'app'), file))
-      .filter((file) => readFileSync(join(root, 'app', file), 'utf8').includes('ClubChainsPage'));
+      .filter((file) => readFileSync(join(root, 'app', file), 'utf8').includes('ClubTradesPage'));
     expect(clubRoutes.sort()).toEqual([
       join('(public)', 'afl', 'trades', 'clubs', '[clubSlug]', 'page.tsx'),
       join('dev', 'afl-trade-stories', 'clubs', '[clubId]', 'page.tsx'),

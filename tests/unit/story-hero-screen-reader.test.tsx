@@ -3,9 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { CameronTimeline } from '@/components/aflStories/CameronTimeline';
-import { ClubChainsPage } from '@/components/aflTradeStory/ClubChainsPage';
 import { TradeMarketHero } from '@/components/aflTradesHome/TradeMarketHero';
-import type { AflTradeClubChainTrade } from '@/server/aflTradeIntelligence/valuation/clubTradeChains';
 
 // Screen reader pass, 2026-12-02: what a listener hears on the story band, the home hero and a
 // club page.
@@ -74,45 +72,5 @@ describe('the home hero', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Every October, footy goes to market.' })
     ).toBeInTheDocument();
-  });
-});
-
-describe('a club page', () => {
-  const trade = (tradeId: string, year: number): AflTradeClubChainTrade => ({
-    tradeId,
-    year,
-    withClubs: ['Geelong'],
-    net: 1,
-    provisional: false,
-    projected: false,
-  });
-  const chain = (trades: AflTradeClubChainTrade[]) => ({
-    trades,
-    net: 2,
-    provisional: false,
-    projected: false,
-  });
-
-  it('prints one year for a chain that starts and ends in it, and a range otherwise', () => {
-    render(
-      <ClubChainsPage
-        model={{
-          source: { kind: 'sample', label: 'Sample data' },
-          chains: {
-            clubId: 'club:wce',
-            clubName: 'West Coast',
-            chains: [
-              chain([trade('a', 2024), trade('b', 2024)]),
-              chain([trade('c', 2021), trade('d', 2023)]),
-            ],
-            standalone: [],
-            throughSeason: 2025,
-          },
-        }}
-      />
-    );
-    expect(screen.getByText('2 trades, 2024')).toBeInTheDocument();
-    expect(screen.getByText('2 trades, 2021–2023')).toBeInTheDocument();
-    expect(screen.queryByText(/2024–2024/u)).toBeNull();
   });
 });
