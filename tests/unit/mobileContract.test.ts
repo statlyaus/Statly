@@ -7,6 +7,7 @@ import type {
 } from '@/app/api/leagues/[id]/lineups/[round]/route';
 import type { GET as getWaivers } from '@/app/api/leagues/[id]/waivers/route';
 import type { ManagerHome } from '@/server/dashboard/managerHome';
+import type { PublicLeagueInvitePreview } from '@/server/leagues/invitePreview';
 import type { LeagueMatchupReadModel } from '@/server/leagues/matchupReadModel';
 import type { LeagueStandingsHistory } from '@/server/leagues/standingsHistoryLoader';
 import type { LeagueTeamRoster } from '@/server/leagues/teamRosterReadModel';
@@ -17,6 +18,7 @@ import type { LeagueTradeCentreSnapshot } from '@/server/leagues/trades/tradeCon
 
 import type { ManagerHome as AppManagerHome } from '../../mobile/src/api/types';
 import type { StandingsAnswer, TeamRosterAnswer } from '../../mobile/src/ladder/ladderTypes';
+import type { InvitePreview } from '../../mobile/src/league/leagueTypes';
 import type { MatchupAnswer } from '../../mobile/src/matchup/matchupTypes';
 import type { NotificationList } from '../../mobile/src/notifications/notificationsTypes';
 import type {
@@ -52,6 +54,10 @@ type Data<Handler extends (...args: never[]) => unknown> =
 describe('answers the phone app reads', () => {
   it('home', () => {
     expectTypeOf<ManagerHome>().toExtend<AppManagerHome>();
+  });
+
+  it('invite', () => {
+    expectTypeOf<PublicLeagueInvitePreview>().toExtend<InvitePreview>();
   });
 
   it('line-up', () => {
