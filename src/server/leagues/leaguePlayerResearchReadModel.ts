@@ -164,6 +164,28 @@ export async function loadLatestMatchedInjuriesWithMeta(): Promise<LatestMatched
   }
 }
 
+/** The selected season's stats, null when they cannot be read, then the recent seasons beside it. */
+async function loadResearchStatLookups(
+  leagueId: string,
+  { selectedSeason, availableSeasons }: Awaited<ReturnType<typeof loadDraftStatSeasonOptions>>
+) {
+  let primaryLookup: DraftPlayerStatsLookup | null = null;
+  try {
+    primaryLookup = await loadDraftPlayerStatsLookup({ season: selectedSeason });
+  } catch (error) {
+    logger.warn('League player research stat enrichment unavailable', {
+      leagueId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+  const recent = await loadRecentDraftSeasonLookups({
+    selectedSeason,
+    availableSeasons,
+    primaryLookup,
+  });
+  return { primaryLookup, ...recent };
+}
+
 export async function loadLeaguePlayerResearchSnapshot(input: {
   leagueId: string;
   userId: string;
@@ -239,7 +261,13 @@ export async function loadLeaguePlayerResearchSnapshot(input: {
   const canQueue = Boolean(canWatchlist && isInDraftOrder);
   const rosteredPlayerIds = new Set(league.rosterPlayers.map((row) => row.playerId));
 
-  const [rawPlayers, queueRows, watchlistRows, poolIntelligence] = await Promise.all([
+  const [
+    rawPlayers,
+    queueRows,
+    watchlistRows,
+    poolIntelligence,
+    { primaryLookup, recentSeasonYears, lookupsBySeason },
+  ] = await Promise.all([
     prisma.player.findMany({
       where: {
         active: true,
@@ -285,6 +313,7 @@ export async function loadLeaguePlayerResearchSnapshot(input: {
       statsSeason: statSeasonOptions.selectedSeason,
       targetSeasonYear: league.activeSeason?.year ?? null,
     }),
+    loadResearchStatLookups(input.leagueId, statSeasonOptions),
   ]);
 
   const availableSources: AvailableDraftPlayerSource[] = rawPlayers
@@ -313,22 +342,6 @@ export async function loadLeaguePlayerResearchSnapshot(input: {
           : {}),
       };
     });
-
-  let primaryLookup: DraftPlayerStatsLookup | null = null;
-  try {
-    primaryLookup = await loadDraftPlayerStatsLookup({ season: statSeasonOptions.selectedSeason });
-  } catch (error) {
-    logger.warn('League player research stat enrichment unavailable', {
-      leagueId: input.leagueId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
-
-  const { recentSeasonYears, lookupsBySeason } = await loadRecentDraftSeasonLookups({
-    selectedSeason: statSeasonOptions.selectedSeason,
-    availableSeasons: statSeasonOptions.availableSeasons,
-    primaryLookup,
-  });
 
   const cohortPlayers = availableSources.map((player) =>
     buildAvailableDraftPlayer(player, primaryLookup)

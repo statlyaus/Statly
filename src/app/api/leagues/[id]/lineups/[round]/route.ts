@@ -143,22 +143,89 @@ export async function GET(
   for (const player of normalizedPlayers) {
     timingPlayers.set(player.playerId, { playerId: player.playerId, club: player.player.club });
   }
-  const timingResult =
-    rules.lockPolicy === 'INDIVIDUAL_GAME_START'
-      ? await loadRoundPlayerGameStarts({
-          aflRound: effectiveContext?.aflRound ?? null,
-          season: effectiveContext?.seasonYear ?? undefined,
-          players: [...timingPlayers.values()],
-        })
-      : {
-          ok: true as const,
-          gameStartsByPlayerId: new Map<string, Date>(),
-          timingStatus: 'AVAILABLE' as const,
-        };
+  const loadTimingAndLocks = async () => {
+    const timingResult =
+      rules.lockPolicy === 'INDIVIDUAL_GAME_START'
+        ? await loadRoundPlayerGameStarts({
+            aflRound: effectiveContext?.aflRound ?? null,
+            season: effectiveContext?.seasonYear ?? undefined,
+            players: [...timingPlayers.values()],
+          })
+        : {
+            ok: true as const,
+            gameStartsByPlayerId: new Map<string, Date>(),
+            timingStatus: 'AVAILABLE' as const,
+          };
+    const gameStartsByPlayerId = timingResult.ok
+      ? timingResult.gameStartsByPlayerId
+      : new Map<string, Date>();
+    const effectiveLocksByPlayerId = !lineup
+      ? new Map<string, Date>()
+      : !timingResult.ok
+        ? new Map(
+            normalizedPlayers
+              .filter((player) => player.lockedAt)
+              .map((player) => [player.playerId, player.lockedAt as Date])
+          )
+        : await synchronizeLineupPlayerLocks({
+            players: normalizedPlayers,
+            gameStartsByPlayerId,
+          });
+    return { timingResult, gameStartsByPlayerId, effectiveLocksByPlayerId };
+  };
+  const [
+    { timingResult, gameStartsByPlayerId, effectiveLocksByPlayerId },
+    fixtureResult,
+    clubRecords,
+    standingRows,
+    activeMembers,
+    sourcePlayers,
+    injuryFor,
+  ] = await Promise.all([
+    // The lock write follows the timing read alone, so a failed read below never stops it.
+    loadTimingAndLocks(),
+    // Fixture context for every squad row: AFL opponent, home or away, start time and byes.
+    loadRoundPlayerFixtures({
+      aflRound: effectiveContext?.aflRound ?? null,
+      season: effectiveContext?.seasonYear ?? undefined,
+      players: [...timingPlayers.values()],
+    }).catch(() => ({ ok: false as const })),
+    // BR-42: a No Losers squad row also shows its club's season W-L-D, from stored results.
+    league.settings.leagueFormat === 'NO_LOSERS'
+      ? loadClubSeasonRecords(effectiveContext?.seasonYear ?? now.getFullYear()).catch(
+          (error: unknown) => {
+            logger.warn('No Losers club records unavailable', { leagueId: id, error });
+            return null;
+          }
+        )
+      : null,
+    // Record and ladder position for this team and this round's opponent.
+    prisma.leagueStanding.findMany({ where: { leagueId: id, seasonId: activeSeasonIdOf(league) } }),
+    prisma.leagueMember.findMany({
+      where: { leagueId: id, isActive: true },
+      select: {
+        id: true,
+        teamName: true,
+        teamLogoUrl: true,
+        ...TEAM_SYMBOL_FRAMING_SELECT,
+        draftSlot: true,
+      },
+    }),
+    listLatestSeasonStatPlayers(rosterPlayers.map((row) => row.playerId)).catch(
+      (error: unknown) => {
+        logger.warn('Lineup player stats unavailable', { leagueId: id, error });
+        return null;
+      }
+    ),
+    // The injury list is not league- or season-scoped: every league reads the same snapshot.
+    loadInjuryLookup({
+      prisma,
+      now,
+      logContext: { leagueId: id, round: roundNumber, scope: 'lineup page' },
+    }),
+  ]);
   const timingUnavailable = !timingResult.ok;
-  const gameStartsByPlayerId = timingResult.ok
-    ? timingResult.gameStartsByPlayerId
-    : new Map<string, Date>();
+  const fixturesByPlayerId = fixtureResult.ok ? fixtureResult.fixturesByPlayerId : new Map();
 
   // Without official game times we cannot tell which players have started, so an in-progress
   // round is shown read-only rather than presented as unlocked.
@@ -168,18 +235,6 @@ export async function GET(
       ? 'TIMING_UNAVAILABLE'
       : (effectiveContext?.lockState ?? null);
 
-  const effectiveLocksByPlayerId = !lineup
-    ? new Map<string, Date>()
-    : timingUnavailable
-      ? new Map(
-          normalizedPlayers
-            .filter((player) => player.lockedAt)
-            .map((player) => [player.playerId, player.lockedAt as Date])
-        )
-      : await synchronizeLineupPlayerLocks({
-          players: normalizedPlayers,
-          gameStartsByPlayerId,
-        });
   const responsePlayers = normalizedPlayers.map((player) => ({
     ...player,
     lockedAt: lineup ? toIso(effectiveLocksByPlayerId.get(player.playerId)) : null,
@@ -192,38 +247,6 @@ export async function GET(
       }
     : null;
 
-  // Fixture context for every squad row: AFL opponent, home or away, start time and byes.
-  const fixtureResult = await loadRoundPlayerFixtures({
-    aflRound: effectiveContext?.aflRound ?? null,
-    season: effectiveContext?.seasonYear ?? undefined,
-    players: [...timingPlayers.values()],
-  }).catch(() => ({ ok: false as const }));
-  const fixturesByPlayerId = fixtureResult.ok ? fixtureResult.fixturesByPlayerId : new Map();
-  // BR-42: a No Losers squad row also shows its club's season W-L-D, from stored results.
-  const clubRecords =
-    league.settings.leagueFormat === 'NO_LOSERS'
-      ? await loadClubSeasonRecords(effectiveContext?.seasonYear ?? now.getFullYear()).catch(
-          (error: unknown) => {
-            logger.warn('No Losers club records unavailable', { leagueId: id, error });
-            return null;
-          }
-        )
-      : null;
-
-  // Record and ladder position for this team and this round's opponent.
-  const [standingRows, activeMembers] = await Promise.all([
-    prisma.leagueStanding.findMany({ where: { leagueId: id, seasonId: activeSeasonIdOf(league) } }),
-    prisma.leagueMember.findMany({
-      where: { leagueId: id, isActive: true },
-      select: {
-        id: true,
-        teamName: true,
-        teamLogoUrl: true,
-        ...TEAM_SYMBOL_FRAMING_SELECT,
-        draftSlot: true,
-      },
-    }),
-  ]);
   const ladder =
     standingRows.length > 0
       ? buildLeagueStandings({ members: activeMembers, standings: standingRows })
@@ -247,20 +270,6 @@ export async function GET(
 
   const categories = parseLeagueCategories(league.categoriesJson);
   let playerStats: ReturnType<typeof buildLeaguePlayerStatDatasetForTargets> | null = null;
-  // The injury list is not league- or season-scoped: every league reads the same snapshot.
-  const [sourcePlayers, injuryFor] = await Promise.all([
-    listLatestSeasonStatPlayers(rosterPlayers.map((row) => row.playerId)).catch(
-      (error: unknown) => {
-        logger.warn('Lineup player stats unavailable', { leagueId: id, error });
-        return null;
-      }
-    ),
-    loadInjuryLookup({
-      prisma,
-      now,
-      logContext: { leagueId: id, round: roundNumber, scope: 'lineup page' },
-    }),
-  ]);
   let scores = new Map<string, number>();
   if (sourcePlayers) {
     try {

@@ -190,6 +190,39 @@ describe('lineup round route timing failures', () => {
     );
   });
 
+  it('still saves player locks when the ladder cannot be read', async () => {
+    mocks.leagueFindUnique.mockResolvedValue({
+      activeSeasonId: 'season-1',
+      id: 'league-1',
+      ownerId: 'owner-1',
+      settings: {
+        competitionStatus: 'ACTIVE',
+        competitionRulesJson: { lockPolicy: 'INDIVIDUAL_GAME_START' },
+        lineupSlotsJson: null,
+      },
+      members: [{ isCoCommissioner: false }],
+    });
+    mocks.loadMemberLineup.mockResolvedValue({ id: 'lineup-1', round: 2, players: [] });
+    const gameStartsByPlayerId = new Map([['player-1', new Date('2026-07-18T09:00:00.000Z')]]);
+    mocks.loadRoundPlayerGameStarts.mockImplementation(async () => {
+      // The ladder read has already failed by the time the game times arrive.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return { ok: true, gameStartsByPlayerId, timingStatus: 'AVAILABLE' };
+    });
+    mocks.standingFindMany.mockRejectedValue(new Error('connection refused'));
+
+    await expect(
+      GET(new NextRequest('http://localhost/api/leagues/league-1/lineups/2'), params)
+    ).rejects.toThrow('connection refused');
+
+    await vi.waitFor(() =>
+      expect(mocks.synchronizeLineupPlayerLocks).toHaveBeenCalledWith({
+        players: [],
+        gameStartsByPlayerId,
+      })
+    );
+  });
+
   it('returns 503 when a PATCH cannot verify official timing', async () => {
     mocks.saveMemberLineup.mockResolvedValue({
       ok: false,
