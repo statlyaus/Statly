@@ -1,9 +1,11 @@
 import {
   describeClubChange,
   describePositionChange,
+  type AflLineupPosition,
   type ClubChangeSummary,
   type PositionChangeSummary,
 } from '@/lib/players/positionChange';
+import { formatByeRoundsBadge, formatInjurySummary } from '@/lib/players/positionalVorp';
 import type { CategoryDirection } from '@/server/leagues/scoringTypes';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 
@@ -53,9 +55,18 @@ export function formatComparisonStatValue(
 export interface ComparisonPlayerSummary {
   player: ProjectedResearchPlayer;
   gamesPlayed: number;
+  timeOnGroundPct: number | null;
   statlyZScore: number | null;
+  vorpScore: number | null;
+  vorpPosition: AflLineupPosition | null;
   yoyZDelta: number | null;
+  adp: number | null;
+  adpValueDelta: number | null;
+  rosteredPct: number | null;
+  byeBadge: string | null;
+  injurySummary: string | null;
   isOverallLeader: boolean;
+  isVorpLeader: boolean;
   categoryWins: number;
   categoryTies: number;
   positionChange: PositionChangeSummary;
@@ -193,18 +204,59 @@ export function buildHeadToHeadComparison(input: {
     .filter((value): value is number => value !== null);
   const bestZ = input.players.length >= 2 && finiteZ.length > 0 ? Math.max(...finiteZ) : null;
 
+  const finiteVorp = input.players
+    .map((player) =>
+      (player.gamesPlayed ?? 0) > 0 &&
+      typeof player.vorpScore === 'number' &&
+      Number.isFinite(player.vorpScore)
+        ? player.vorpScore
+        : null
+    )
+    .filter((value): value is number => value !== null);
+  const bestVorp =
+    input.players.length >= 2 && finiteVorp.length > 0 ? Math.max(...finiteVorp) : null;
+
   const players: ComparisonPlayerSummary[] = input.players.map((player) => {
     const zEntry = scoredZEntries.find((entry) => entry.playerId === player.id);
     const statlyZScore = zEntry?.zScore ?? null;
+    const vorpScore =
+      (player.gamesPlayed ?? 0) > 0 &&
+      typeof player.vorpScore === 'number' &&
+      Number.isFinite(player.vorpScore)
+        ? player.vorpScore
+        : null;
     return {
       player,
       gamesPlayed: player.gamesPlayed ?? 0,
+      timeOnGroundPct:
+        (player.gamesPlayed ?? 0) > 0 &&
+        typeof player.timeOnGroundPct === 'number' &&
+        Number.isFinite(player.timeOnGroundPct)
+          ? player.timeOnGroundPct
+          : null,
       statlyZScore,
+      vorpScore,
+      vorpPosition: vorpScore !== null ? (player.vorpPosition ?? null) : null,
       yoyZDelta: typeof player.yoyZDelta === 'number' ? player.yoyZDelta : null,
+      adp: typeof player.adp === 'number' && Number.isFinite(player.adp) ? player.adp : null,
+      adpValueDelta:
+        typeof player.adpValueDelta === 'number' && Number.isFinite(player.adpValueDelta)
+          ? player.adpValueDelta
+          : null,
+      rosteredPct:
+        typeof player.rosteredPct === 'number' && Number.isFinite(player.rosteredPct)
+          ? player.rosteredPct
+          : null,
+      byeBadge: formatByeRoundsBadge(player.byeRounds),
+      injurySummary: formatInjurySummary(player),
       isOverallLeader:
         bestZ !== null &&
         statlyZScore !== null &&
         Math.abs(statlyZScore - bestZ) <= COMPARISON_EPSILON,
+      isVorpLeader:
+        bestVorp !== null &&
+        vorpScore !== null &&
+        Math.abs(vorpScore - bestVorp) <= COMPARISON_EPSILON,
       categoryWins: winsByPlayerId.get(player.id) ?? 0,
       categoryTies: tiesByPlayerId.get(player.id) ?? 0,
       positionChange: describePositionChange(player.position, player.previousPosition),

@@ -5,6 +5,7 @@ import { ListPlus, Pencil, Pin, Trash2, X } from 'lucide-react';
 import type { DraftPlayer } from '@/types/draft';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import {
+  alertStyles,
   badgeStyles,
   buttonStyles,
   chipStyles,
@@ -12,6 +13,11 @@ import {
 } from '@/components/ui/controlStyles';
 import { MoveButtons, SortableList, moveItem } from '@/components/ui/SortableList';
 import { describeClubChange, describePositionChange } from '@/lib/players/positionChange';
+import {
+  computeByeStackWarningsForPlayers,
+  formatByeRoundsBadge,
+  formatInjurySummary,
+} from '@/lib/players/positionalVorp';
 import { cn } from '@/lib/utils';
 
 import { MAX_COMPARISON_PLAYERS } from './playerComparisonModel';
@@ -53,6 +59,11 @@ export default function DraftQueue({
     playerId,
     player: availablePlayers.find((player) => player.id === playerId),
   }));
+  const byeStackWarnings = computeByeStackWarningsForPlayers(
+    queueEntries
+      .map((entry) => entry.player)
+      .filter((player): player is DraftPlayer => Boolean(player))
+  );
 
   const commitQueue = useCallback(
     async (nextQueue: string[]) => {
@@ -155,6 +166,23 @@ export default function DraftQueue({
           </div>
         </div>
 
+        {byeStackWarnings.length > 0 ? (
+          <div
+            role="status"
+            className={cn(alertStyles({ tone: 'info' }), 'mt-3 space-y-1 p-2.5 text-xs')}
+          >
+            {byeStackWarnings.map((warning) => (
+              <p key={warning.round}>
+                <span className="font-semibold">
+                  Bye stack: {warning.count} queued players share the R{warning.round} bye
+                </span>{' '}
+                ({warning.playerNames.slice(0, 4).join(', ')}
+                {warning.playerNames.length > 4 ? ` +${warning.playerNames.length - 4}` : ''}).
+              </p>
+            ))}
+          </div>
+        ) : null}
+
         {queueEntries.length === 0 ? (
           <div className="mt-3 px-3 py-5 text-center">
             <ListPlus className="mx-auto h-6 w-6 text-muted-foreground" aria-hidden="true" />
@@ -180,6 +208,8 @@ export default function DraftQueue({
               const clubChange = player
                 ? describeClubChange(player.club, resolveTransferSourceClub(player))
                 : null;
+              const byeBadge = player ? formatByeRoundsBadge(player.byeRounds) : null;
+              const injurySummary = player ? formatInjurySummary(player) : null;
               const isCompared = player ? comparedPlayerIds.includes(player.id) : false;
 
               return (
@@ -232,7 +262,31 @@ export default function DraftQueue({
                                 {clubChange.badgeLabel}
                               </span>
                             ) : null}
-                            {player.adp && <span className="shrink-0">ADP {player.adp}</span>}
+                            {byeBadge ? (
+                              <span
+                                className={badgeStyles({
+                                  tone: 'neutral',
+                                  size: 'xs',
+                                  caps: false,
+                                })}
+                              >
+                                {byeBadge}
+                              </span>
+                            ) : null}
+                            {typeof player.adp === 'number' ? (
+                              <span className="shrink-0">ADP {player.adp}</span>
+                            ) : null}
+                            {injurySummary ? (
+                              <span
+                                className={badgeStyles({
+                                  tone: 'warning',
+                                  size: 'xs',
+                                  caps: false,
+                                })}
+                              >
+                                {injurySummary}
+                              </span>
+                            ) : null}
                           </>
                         ) : (
                           <span>Player details loading</span>

@@ -18,7 +18,10 @@ import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCate
 import { formatComparisonStatValue } from './playerComparisonModel';
 import {
   buildPlayerSeasonMatchAnalysis,
+  isSubAffectedMatch,
+  readMatchTogPct,
   readSingleMatchCategoryValue,
+  SUB_AFFECTED_TOG_THRESHOLD,
   type PlayerMatchLogItem,
 } from './playerMatchSplits';
 
@@ -71,6 +74,7 @@ export function PlayerMatchSplitsSection({
   const [isOpen, setIsOpen] = useState<boolean>(Boolean(initialMatches));
   const [matches, setMatches] = useState<PlayerMatchLogItem[] | null>(cachedInitial);
   const [selectedSeason, setSelectedSeason] = useState<number | null>(defaultSeason ?? null);
+  const [excludeSubAffected, setExcludeSubAffected] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -78,6 +82,7 @@ export function PlayerMatchSplitsSection({
 
   useEffect(() => {
     setSelectedSeason(defaultSeason ?? null);
+    setExcludeSubAffected(false);
   }, [defaultSeason, playerId]);
 
   useEffect(() => {
@@ -152,8 +157,9 @@ export function PlayerMatchSplitsSection({
       matches,
       season: selectedSeason ?? defaultSeason ?? null,
       categories: visibleCategories,
+      excludeSubAffected,
     });
-  }, [defaultSeason, matches, selectedSeason, visibleCategories]);
+  }, [defaultSeason, excludeSubAffected, matches, selectedSeason, visibleCategories]);
 
   const puntedSet = useMemo(
     () => new Set<FantasyCategoryKey>(puntedCategories),
@@ -210,28 +216,51 @@ export function PlayerMatchSplitsSection({
               </p>
             ) : (
               <>
-                {availableSeasons.length > 1 ? (
-                  <div
-                    className="flex flex-wrap items-center gap-2"
-                    role="group"
-                    aria-label="Match log season"
-                  >
-                    {availableSeasons.map((season) => {
-                      const isPicked = analysis.season === season;
-                      return (
-                        <button
-                          key={season}
-                          type="button"
-                          aria-pressed={isPicked}
-                          onClick={() => setSelectedSeason(season)}
-                          className={cn(chipStyles({ picked: isPicked }), 'px-3 text-xs')}
-                        >
-                          {season}
-                        </button>
-                      );
-                    })}
+                {(availableSeasons.length > 1 || analysis.subAffectedGames > 0) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {availableSeasons.length > 1 ? (
+                      <div
+                        className="flex flex-wrap items-center gap-2"
+                        role="group"
+                        aria-label="Match log season"
+                      >
+                        {availableSeasons.map((season) => {
+                          const isPicked = analysis.season === season;
+                          return (
+                            <button
+                              key={season}
+                              type="button"
+                              aria-pressed={isPicked}
+                              onClick={() => {
+                                setSelectedSeason(season);
+                                setExcludeSubAffected(false);
+                              }}
+                              className={cn(chipStyles({ picked: isPicked }), 'px-3 text-xs')}
+                            >
+                              {season}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div />
+                    )}
+
+                    {analysis.subAffectedGames > 0 ? (
+                      <button
+                        type="button"
+                        aria-pressed={analysis.excludeSubAffected}
+                        onClick={() => setExcludeSubAffected((current) => !current)}
+                        className={cn(
+                          chipStyles({ picked: analysis.excludeSubAffected }),
+                          'px-3 text-xs'
+                        )}
+                      >
+                        Exclude &lt;{SUB_AFFECTED_TOG_THRESHOLD}% TOG ({analysis.subAffectedGames})
+                      </button>
+                    ) : null}
                   </div>
-                ) : null}
+                )}
 
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <div className="border border-border bg-muted px-3 py-2.5">
@@ -271,6 +300,9 @@ export function PlayerMatchSplitsSection({
                       <tr className={cn(tableStyles.headRow, 'bg-muted')}>
                         <th scope="col" className={tableStyles.th}>
                           Split ({analysis.season})
+                        </th>
+                        <th scope="col" className={cn(tableStyles.th, tableStyles.number)}>
+                          TOG%
                         </th>
                         <th scope="col" className={cn(tableStyles.th, tableStyles.number)}>
                           9-cat Z
@@ -326,6 +358,17 @@ export function PlayerMatchSplitsSection({
                             className={cn(
                               tableStyles.td,
                               tableStyles.number,
+                              'text-muted-foreground'
+                            )}
+                          >
+                            {typeof split.avgTogPct === 'number'
+                              ? `${split.avgTogPct.toFixed(0)}%`
+                              : '—'}
+                          </td>
+                          <td
+                            className={cn(
+                              tableStyles.td,
+                              tableStyles.number,
                               'font-bold text-foreground'
                             )}
                           >
@@ -374,6 +417,9 @@ export function PlayerMatchSplitsSection({
                               Opp
                             </th>
                             <th scope="col" className={cn(tableStyles.th, tableStyles.number)}>
+                              TOG%
+                            </th>
+                            <th scope="col" className={cn(tableStyles.th, tableStyles.number)}>
                               Match Z
                             </th>
                             {visibleCategories.map((category) => {
@@ -410,6 +456,34 @@ export function PlayerMatchSplitsSection({
                               </th>
                               <td className={cn(tableStyles.td, 'text-muted-foreground')}>
                                 {getTeamAbbreviation(game.opponent)}
+                              </td>
+                              <td
+                                className={cn(
+                                  tableStyles.td,
+                                  tableStyles.number,
+                                  'text-muted-foreground'
+                                )}
+                              >
+                                {(() => {
+                                  const tog = readMatchTogPct(game);
+                                  if (tog === null) return '—';
+                                  return (
+                                    <span className="inline-flex items-center gap-1">
+                                      <span>{Math.round(tog)}%</span>
+                                      {isSubAffectedMatch(game) ? (
+                                        <span
+                                          className={badgeStyles({
+                                            tone: 'warning',
+                                            size: 'xs',
+                                            caps: false,
+                                          })}
+                                        >
+                                          Sub
+                                        </span>
+                                      ) : null}
+                                    </span>
+                                  );
+                                })()}
                               </td>
                               <td
                                 className={cn(

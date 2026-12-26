@@ -1,9 +1,11 @@
 'use client';
 
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { Bookmark, Search } from 'lucide-react';
 
+import { alertStyles } from '@/components/ui/controlStyles';
 import { SearchClearButton } from '@/components/ui/SearchClearButton';
+import { computeByeStackWarningsForPlayers } from '@/lib/players/positionalVorp';
 
 import type { DraftPlayer } from '@/types/draft';
 import { cn } from '@/lib/utils';
@@ -73,6 +75,13 @@ export default function DraftWatchlist({
     pendingWatchlistPlayerIds,
     canDraft,
   });
+
+  const byeStackWarnings = useMemo(() => {
+    const activePlayers = rows
+      .filter((row) => !row.isDrafted && !row.isUnavailable && Boolean(row.draftablePlayer))
+      .map((row) => row.draftablePlayer!);
+    return computeByeStackWarningsForPlayers(activePlayers);
+  }, [rows]);
 
   return (
     <section className={cn('flex min-h-0 flex-1 flex-col gap-3', className)} aria-label="Watchlist">
@@ -144,6 +153,23 @@ export default function DraftWatchlist({
             Available only
           </label>
         </div>
+
+        {byeStackWarnings.length > 0 ? (
+          <div
+            role="status"
+            className={cn(alertStyles({ tone: 'info' }), 'mt-3 space-y-1 p-2.5 text-xs')}
+          >
+            {byeStackWarnings.map((warning) => (
+              <p key={warning.round}>
+                <span className="font-semibold">
+                  Bye stack: {warning.count} watched targets share the R{warning.round} bye
+                </span>{' '}
+                ({warning.playerNames.slice(0, 4).join(', ')}
+                {warning.playerNames.length > 4 ? ` +${warning.playerNames.length - 4}` : ''}).
+              </p>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       {filteredRows.length === 0 ? (

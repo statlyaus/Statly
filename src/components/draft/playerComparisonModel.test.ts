@@ -121,4 +121,113 @@ describe('buildHeadToHeadComparison', () => {
     expect(daicosTotals.categoryWins).toBe(2); // goals (22 vs 17), scoreInvolvements (165 vs 105)
     expect(houstonTotals.categoryWins).toBe(1); // turnovers LOW_WINS (29 vs 92)
   });
+
+  it('tracks positional VORP leaders, TOG%, ADP delta, rostered share, bye badges, and injury diagnosis summaries', () => {
+    const projected = projectPlayersForResearch(
+      [
+        {
+          ...rawPlayers[0]!,
+          adp: 3.0,
+          rosteredPct: 98,
+          byeRounds: [13],
+          timeOnGroundPct: 87.5,
+        },
+        {
+          id: 'gawn',
+          name: 'Max Gawn',
+          club: 'Melbourne',
+          position: 'RUC',
+          adp: 16.0,
+          rosteredPct: 94,
+          byeRounds: [14],
+          timeOnGroundPct: 85.0,
+          injuryStatus: 'questionable' as const,
+          injuryDetail: 'Ankle soreness',
+          injuryReturn: 'Test',
+          isAvailable: true,
+          gamesPlayed: 21,
+          statsSeason: 2026,
+          stats: { goals: 0.6, tackles: 3.5, turnovers: 2.0, scoreInvolvements: 5.5 },
+          seasonTotals: { goals: 13, tackles: 74, turnovers: 42, scoreInvolvements: 116 },
+          statlyZScore: 3.4,
+          statlyZBreakdown: [
+            { category: 'goals' as const, value: 0.6, zScore: 0.4 },
+            { category: 'tackles' as const, value: 3.5, zScore: 1.5 },
+            { category: 'turnovers' as const, value: 2.0, zScore: 1.0 },
+            { category: 'scoreInvolvements' as const, value: 5.5, zScore: 0.5 },
+          ],
+          statlyZMissingCategories: [],
+        },
+        {
+          id: 'mid-rep',
+          name: 'Mid Replacement',
+          club: 'Sydney',
+          position: 'MID',
+          isAvailable: true,
+          gamesPlayed: 20,
+          statsSeason: 2026,
+          stats: { goals: 0.5 },
+          seasonTotals: { goals: 10 },
+          statlyZScore: 2.5,
+          statlyZBreakdown: [{ category: 'goals' as const, value: 0.5, zScore: 2.5 }],
+          statlyZMissingCategories: [],
+        },
+        {
+          id: 'def-rep',
+          name: 'Def Replacement',
+          club: 'Carlton',
+          position: 'DEF',
+          isAvailable: true,
+          gamesPlayed: 20,
+          statsSeason: 2026,
+          stats: { goals: 0.4 },
+          seasonTotals: { goals: 8 },
+          statlyZScore: 2.2,
+          statlyZBreakdown: [{ category: 'goals' as const, value: 0.4, zScore: 2.2 }],
+          statlyZMissingCategories: [],
+        },
+        {
+          id: 'ruc-rep',
+          name: 'Ruc Replacement',
+          club: 'Hawthorn',
+          position: 'RUC',
+          isAvailable: true,
+          gamesPlayed: 15,
+          statsSeason: 2026,
+          stats: { goals: 0.1 },
+          seasonTotals: { goals: 2 },
+          statlyZScore: -0.8,
+          statlyZBreakdown: [{ category: 'goals' as const, value: 0.1, zScore: -0.8 }],
+          statlyZMissingCategories: [],
+        },
+      ],
+      {
+        statSeason: 2026,
+        vorpConfig: {
+          teamCount: 1,
+          positionLimits: { DEF: 1, MID: 1, RUC: 1, FWD: 1 },
+        },
+      }
+    );
+
+    const compared = buildHeadToHeadComparison({
+      players: [projected[0]!, projected[1]!],
+      categories: ['goals', 'tackles'],
+      statBasis: 'perGame',
+    });
+
+    const daicos = compared.players.find((p) => p.player.id === 'daicos')!;
+    const gawn = compared.players.find((p) => p.player.id === 'gawn')!;
+
+    // Daicos leads raw Z (4.1 > 3.4), while Gawn leads VORP (4.2 > 1.9)!
+    expect(daicos.isOverallLeader).toBe(true);
+    expect(gawn.isVorpLeader).toBe(true);
+    expect(daicos.isVorpLeader).toBe(false);
+    expect(gawn.vorpScore).toBe(4.2);
+    expect(gawn.byeBadge).toBe('Bye R14');
+    expect(gawn.injurySummary).toBe('Test: Ankle soreness');
+    expect(gawn.timeOnGroundPct).toBe(85);
+    expect(gawn.adp).toBe(16);
+    expect(gawn.rosteredPct).toBe(94);
+  });
 });

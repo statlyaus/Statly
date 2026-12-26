@@ -435,4 +435,47 @@ describe('DraftQueue component', () => {
     await user.click(screen.getByRole('button', { name: 'Pin Known Player to comparison' }));
     expect(onToggleCompare).toHaveBeenCalledWith('player-known');
   });
+
+  it('displays club bye rounds, injury diagnosis, and a 3+ mid-season bye-stack warning', () => {
+    const r13Players: DraftPlayer[] = [
+      {
+        ...knownPlayer,
+        id: 'p1',
+        name: 'Nick Daicos',
+        club: 'Collingwood',
+        byeRounds: [3, 13],
+      },
+      {
+        ...knownPlayer,
+        id: 'p2',
+        name: 'Dan Houston',
+        club: 'Collingwood',
+        byeRounds: [13],
+        injuryStatus: 'injured',
+        injuryDetail: 'Hamstring',
+        injuryReturn: '2-3 weeks',
+      },
+      {
+        ...knownPlayer,
+        id: 'p3',
+        name: 'Isaac Heeney',
+        club: 'Sydney',
+        byeRounds: [13],
+      },
+    ];
+
+    render(
+      <DraftQueue
+        queue={['p1', 'p2', 'p3']}
+        availablePlayers={r13Players}
+        onQueueUpdate={vi.fn()}
+        isLoading={false}
+      />
+    );
+
+    expect(queuedNames()).toEqual(['Nick Daicos', 'Dan Houston', 'Isaac Heeney']);
+    expect(screen.getAllByText('Bye R13').length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByText('Injured: Hamstring (2-3 weeks)')).toBeInTheDocument();
+    expect(screen.getByText(/3 queued players share the R13 bye/i)).toBeInTheDocument();
+  });
 });
