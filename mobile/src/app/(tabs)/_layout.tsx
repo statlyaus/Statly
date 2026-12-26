@@ -2,6 +2,8 @@ import { NativeTabs } from 'expo-router/native-tabs';
 
 import { colors } from '~/theme';
 
+export const unstable_settings = { anchor: 'home' };
+
 /** The system tab bar: SF Symbols on iOS, Material icons on Android. */
 export default function TabsLayout() {
   return (

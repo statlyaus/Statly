@@ -1,7 +1,9 @@
 import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
+import { View } from 'react-native';
 
 import type { HomeLeague } from '~/api/types';
+import { Button } from '~/ui/Button';
 import { Screen } from '~/ui/Screen';
 import { Empty, QueryView } from '~/ui/States';
 
@@ -16,11 +18,18 @@ export function LeagueGate({ children }: { children: (league: HomeLeague) => Rea
     <Screen onRefresh={() => void home.refetch()} refreshing={home.isRefetching}>
       <QueryView query={home}>
         {() => (
-          <Empty
-            title="No league yet"
-            message="Join a mate’s league with the invite code they send you."
-            action={{ title: 'Join a league', onPress: () => router.push('/leagues/join') }}
-          />
+          <View>
+            <Empty
+              title="No league yet"
+              message="Join a mate’s league with the invite code they send you, or start your own."
+              action={{ title: 'Join a league', onPress: () => router.push('/leagues/join') }}
+            />
+            <Button
+              title="Create a league"
+              variant="plain"
+              onPress={() => router.push('/leagues/new')}
+            />
+          </View>
         )}
       </QueryView>
     </Screen>

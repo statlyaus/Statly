@@ -8,11 +8,12 @@ import { connectQueryClient, queryClient } from '~/api/queryClient';
 import { AuthProvider, useAuth } from '~/auth/AuthProvider';
 import { LeagueProvider } from '~/league/LeagueProvider';
 import { startCrashReports, withCrashReports } from '~/lib/crashReports';
+import { PushClient } from '~/push/PushClient';
 import { colors } from '~/theme';
 
 export { RouteError as ErrorBoundary } from '~/ui/RouteError';
 
-export const unstable_settings = { initialRouteName: '(tabs)' };
+export const unstable_settings = { anchor: '(tabs)' };
 
 void SplashScreen.preventAutoHideAsync();
 startCrashReports();
@@ -38,6 +39,7 @@ function RootLayout() {
           <LeagueProvider>
             <StatusBar style="dark" />
             <Pages />
+            <PushClient />
           </LeagueProvider>
         </AuthProvider>
       </ThemeProvider>
@@ -61,16 +63,24 @@ function Pages() {
       }}
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
-      <Stack.Protected guard={user !== null}>
+      <Stack.Protected guard={user !== null} redirectTo="(auth)">
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
           name="leagues/index"
           options={{ title: 'Your leagues', presentation: 'modal' }}
         />
+        <Stack.Screen
+          name="leagues/new"
+          options={{ title: 'Create a league', presentation: 'modal' }}
+        />
         <Stack.Screen name="ladder" options={{ title: 'Ladder' }} />
         <Stack.Screen name="teams/index" options={{ title: 'Teams' }} />
         <Stack.Screen name="teams/[memberId]" options={{ title: 'Team' }} />
         <Stack.Screen name="player/[id]" options={{ title: 'Player' }} />
+        <Stack.Screen
+          name="claim/[playerId]"
+          options={{ title: 'Add player', presentation: 'modal' }}
+        />
         <Stack.Screen name="trades/index" options={{ title: 'Trades' }} />
         <Stack.Screen name="trades/new" options={{ title: 'Offer a trade' }} />
         <Stack.Screen name="trades/[tradeId]" options={{ title: 'Trade offer' }} />
@@ -80,6 +90,12 @@ function Pages() {
         <Stack.Screen name="chat/[conversationId]" options={{ title: '' }} />
         <Stack.Screen name="chat/new" options={{ title: 'New message', presentation: 'modal' }} />
         <Stack.Screen name="chat/standards" options={{ title: 'Chat rules' }} />
+        <Stack.Screen name="chat/report" options={{ title: 'Report', presentation: 'modal' }} />
+        <Stack.Screen name="chat/posts/[postId]" options={{ title: 'Post' }} />
+        <Stack.Screen
+          name="chat/posts/new"
+          options={{ title: 'New post', presentation: 'modal' }}
+        />
         <Stack.Screen name="account/index" options={{ title: 'Account' }} />
         <Stack.Screen name="account/notifications" options={{ title: 'Notification settings' }} />
         <Stack.Screen name="account/blocked" options={{ title: 'Blocked coaches' }} />

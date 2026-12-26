@@ -27,6 +27,11 @@ export async function requestGoogleCredential(): Promise<OAuthCredential | null>
   return GoogleAuthProvider.credential(response.data.idToken);
 }
 
+/** Google's own kit remembers the last account and would sign the next coach in as this one. */
+export async function forgetGoogleAccount(): Promise<void> {
+  if (googleAvailable) await GoogleSignin.signOut().catch(() => undefined);
+}
+
 export interface AppleSignIn {
   credential: OAuthCredential;
   /** Apple gives the name once, on the first sign-in only. */

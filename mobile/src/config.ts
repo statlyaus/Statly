@@ -19,6 +19,8 @@ export const links = {
   terms: `${publicOrigin}/terms`,
   dataDeletion: `${publicOrigin}/data-deletion`,
   help: `${apiOrigin}/help`,
+  /** Two-step sign-in and linked sign-in methods are managed on the website. */
+  account: `${apiOrigin}/account`,
   createLeague: `${apiOrigin}/leagues/new`,
   league: (leagueId: string) => `${apiOrigin}/leagues/${encodeURIComponent(leagueId)}`,
 } as const;

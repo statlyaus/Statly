@@ -1,12 +1,6 @@
-import type { ReactNode } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { HeaderHeightContext } from 'expo-router/react-navigation';
+import { use, type ReactNode } from 'react';
+import { KeyboardAvoidingView, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { colors, maxContentWidth, space } from '~/theme';
 
@@ -21,13 +15,16 @@ interface ScreenProps {
 
 /**
  * A scrolling page. Navigation bars, the notch and the home indicator are left to the system insets,
- * and content keeps a readable width on tablets.
+ * and content keeps a readable width on tablets. Android draws edge to edge, so the keyboard covers the
+ * page there as it does on iOS, and the page makes room for it on both.
  */
 export function Screen({ children, onRefresh, refreshing = false, footer }: ScreenProps) {
+  const headerHeight = use(HeaderHeightContext) ?? 0;
   return (
     <KeyboardAvoidingView
       style={styles.page}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
+      keyboardVerticalOffset={headerHeight}
     >
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"

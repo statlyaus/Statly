@@ -8,6 +8,7 @@ import type { HomeLeague } from '~/api/types';
 import { LeagueGate } from '~/league/LeagueGate';
 import { useLeague } from '~/league/LeagueProvider';
 import { ordinal, plural } from '~/lib/words';
+import { PushCard } from '~/push/PushCard';
 import { Badge } from '~/ui/Badge';
 import { Button } from '~/ui/Button';
 import { Row, Section } from '~/ui/List';
@@ -70,6 +71,8 @@ function LeagueHome({ league }: { league: HomeLeague }) {
           ))}
         </Section>
       ) : null}
+
+      <PushCard />
 
       {matchup ? (
         <Section

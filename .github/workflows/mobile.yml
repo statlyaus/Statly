@@ -133,7 +133,7 @@ jobs:
           working-directory: mobile
           script: |
             adb install android/app/build/outputs/apk/release/app-release.apk
-            maestro test --test-output-dir=walk-through .maestro
+            scripts/walk-through.sh emulator-5554 Android
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -207,7 +207,7 @@ jobs:
             xcrun simctl bootstatus "$udid" -b
             xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100
             xcrun simctl install "$udid" "$app"
-            maestro --device "$udid" test --test-output-dir="walk-through/$name" .maestro
+            scripts/walk-through.sh "$udid" "$name"
             xcrun simctl shutdown "$udid"
           done
       - if: always()

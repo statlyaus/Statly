@@ -12,6 +12,8 @@ interface ButtonProps {
   /** Shows a spinner and ignores further taps. */
   busy?: boolean;
   disabled?: boolean;
+  /** Spoken in place of the title, for a button repeated down a list ("Add Hugo Hatherley"). */
+  accessibilityLabel?: string;
   accessibilityHint?: string;
   style?: ViewStyle;
   testID?: string;
@@ -23,6 +25,7 @@ export function Button({
   variant = 'primary',
   busy = false,
   disabled = false,
+  accessibilityLabel = title,
   accessibilityHint,
   style,
   testID,
@@ -32,7 +35,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy }}
       disabled={inactive}

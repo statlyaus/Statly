@@ -13,6 +13,7 @@ import { auth } from '~/lib/firebase';
 export type LiveStatus = 'off' | 'connecting' | 'connected' | 'failed';
 
 const FAILURES_BEFORE_SAYING_SO = 5;
+const RETURN_AFTER_MS = 1000;
 let socket: Socket | null = null;
 let status: LiveStatus = 'off';
 let users = 0;
@@ -47,7 +48,15 @@ function create(): Socket | null {
     retriedRefusal = false;
     setStatus('connected');
   });
-  created.on('disconnect', () => setStatus(users > 0 ? 'connecting' : 'off'));
+  created.on('disconnect', (reason) => {
+    setStatus(users > 0 ? 'connecting' : 'off');
+    // Socket.IO comes back by itself from every loss but one the server chose.
+    if (reason === 'io server disconnect') {
+      setTimeout(() => {
+        if (users > 0 && socket === created) created.connect();
+      }, RETURN_AFTER_MS);
+    }
+  });
   created.on('connect_error', () => {
     // An inactive socket was refused at the handshake, which Socket.IO does not retry itself.
     if (!created.active && !retriedRefusal) {

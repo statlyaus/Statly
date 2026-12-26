@@ -20,7 +20,7 @@ import { queryClient } from '~/api/queryClient';
 import { auth } from '~/lib/firebase';
 import { closeSocket } from '~/lib/socket';
 
-import { requestAppleSignIn, requestGoogleCredential } from './providers';
+import { forgetGoogleAccount, requestAppleSignIn, requestGoogleCredential } from './providers';
 
 type SignInResult = 'signed-in' | 'needs-code' | 'cancelled';
 
@@ -28,19 +28,24 @@ interface AuthContextValue {
   user: User | null;
   /** True until the stored sign-in has been read, so no signed-out screen flashes first. */
   loading: boolean;
-  /** The server refused the stored sign-in; the sign-in page says so. */
-  sessionEnded: boolean;
+  /** Why the last sign-in ended when the coach did not sign out: the sign-in page says so. */
+  ended: 'refused' | 'deleted' | null;
   signIn: (email: string, password: string) => Promise<SignInResult>;
   signInWithApple: () => Promise<SignInResult>;
   signInWithGoogle: () => Promise<SignInResult>;
-  /** Finishes a sign-in that answered `needs-code`. */
+  /** A sign-in answered `needs-code` and has not been finished. */
+  codeWaiting: boolean;
   submitCode: (code: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Leaves after the server deleted the account, when no credential is left to clean up with. */
+  leaveDeletedAccount: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+/** A phone with no connection still signs out promptly. */
+const CLEANUP_LIMIT_MS = 5_000;
 const cleanups = new Set<() => Promise<void>>();
 
 /** Work that needs the outgoing coach's credential, such as forgetting this phone's push token. */
@@ -57,20 +62,20 @@ function requireAuth() {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(auth !== null);
-  const [sessionEnded, setSessionEnded] = useState(false);
+  const [ended, setEnded] = useState<AuthContextValue['ended']>(null);
   const [resolver, setResolver] = useState<MultiFactorResolver | null>(null);
 
   useEffect(() => {
     if (!auth) return;
     const current = auth;
     setSessionEndedHandler(() => {
-      setSessionEnded(true);
+      setEnded((current) => current ?? 'refused');
       void firebaseSignOut(current);
     });
     return onAuthStateChanged(current, (next) => {
       // One coach's leagues must never show under the next coach's sign-in.
       if (next) {
-        setSessionEnded(false);
+        setEnded(null);
       } else {
         queryClient.clear();
         closeSocket();
@@ -94,7 +99,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return {
       user,
       loading,
-      sessionEnded,
+      ended,
+      codeWaiting: resolver !== null,
       signIn: (email, password) =>
         attempt(() => signInWithEmailAndPassword(requireAuth(), email.trim(), password)),
       signInWithApple: () =>
@@ -126,11 +132,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       resetPassword: (email) => sendPasswordResetEmail(requireAuth(), email.trim()),
       signOut: async () => {
-        await Promise.allSettled([...cleanups].map((cleanup) => cleanup()));
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const longEnough = new Promise((resolve) => {
+          timer = setTimeout(resolve, CLEANUP_LIMIT_MS);
+        });
+        await Promise.race([
+          Promise.allSettled([...cleanups].map((cleanup) => cleanup())),
+          longEnough,
+        ]);
+        clearTimeout(timer);
+        await forgetGoogleAccount();
+        await firebaseSignOut(requireAuth());
+      },
+      leaveDeletedAccount: async () => {
+        setEnded('deleted');
+        await forgetGoogleAccount();
         await firebaseSignOut(requireAuth());
       },
     };
-  }, [user, loading, sessionEnded, resolver]);
+  }, [user, loading, ended, resolver]);
 
   return <AuthContext value={value}>{children}</AuthContext>;
 }
