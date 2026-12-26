@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 
-import { animationsSettled } from './animations';
+import { finishAnimations } from './animations';
 
 /**
  * WCAG 2.2 AA checks with axe (style guide, "Enforcement"). Returns one line
@@ -10,7 +10,7 @@ import { animationsSettled } from './animations';
  * head the owner is redesigning (ticket 06h).
  */
 export async function axeViolations(page: Page): Promise<string[]> {
-  await animationsSettled(page);
+  await finishAnimations(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .exclude('[data-collage]')

@@ -512,7 +512,7 @@ transactions.
 
 Both run with `jit=off`. PostgreSQL compiles a plan whose estimated cost is high, and the review
 triggers' recursive JSON queries have high estimates on tiny fixtures, so compiling cost more than
-running. On PostgreSQL 16 the capacity case of `afl-reviewed-session-subset-promotion` took 18 seconds
+running. On PostgreSQL 16 the capacity case of `afl-reviewed-session-window-correction` took 18 seconds
 with JIT and 6 without.
 
 CI runs four files at a time, one per runner core, each in its own database. This depends on

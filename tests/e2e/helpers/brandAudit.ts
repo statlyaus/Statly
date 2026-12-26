@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { animationsSettled } from './animations';
+import { finishAnimations } from './animations';
 
 /**
  * Brand conformance (docs/product/style-guide.md), checked element by element in the browser: no
@@ -273,6 +273,6 @@ export async function auditPage(
   await expect(main.locator('.animate-pulse')).toHaveCount(0);
   // Fonts change line boxes and measured sizes.
   await page.evaluate(() => document.fonts.ready);
-  await animationsSettled(page);
+  await finishAnimations(page);
   return page.evaluate(audit, exclusions);
 }
