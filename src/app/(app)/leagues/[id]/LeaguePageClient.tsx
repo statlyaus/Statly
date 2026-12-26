@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 import { useAuth } from '@/contexts/AuthContext';
 import Alert from '@/components/ui/Alert';
@@ -39,8 +40,14 @@ export default function LeaguePageClient({
   initialTradeDigest,
   initialTab,
 }: Props) {
-  const { user } = useAuth();
-  const currentUserId = user?.uid ?? initialUserId ?? undefined;
+  const { user, loading: authLoading } = useAuth();
+  const router = useRouter();
+  // The server's viewer stands in only until sign-in loads. After that, a sign-out or another account
+  // (often from a second tab) means this page's data is someone else's: hide it and ask again.
+  const currentUserId = user?.uid ?? (authLoading ? initialUserId : null) ?? undefined;
+  const viewerChanged = Boolean(initialUserId) && currentUserId !== initialUserId;
+  // The server's own refusal names no viewer either, and Retry cannot help with that.
+  const signedOut = !authLoading && !currentUserId;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(errorMsg ?? null);
   const [curLeague, setCurLeague] = useState<League | null>(league);
@@ -51,6 +58,10 @@ export default function LeaguePageClient({
     setCurLeague(league);
     setCurMembers(members);
   }, [errorMsg, league, members]);
+
+  useEffect(() => {
+    if (viewerChanged) router.refresh();
+  }, [currentUserId, router, viewerChanged]);
 
   const fetchLeagueSnapshot = useCallback(
     async (signal?: AbortSignal) => {
@@ -96,7 +107,7 @@ export default function LeaguePageClient({
     };
   }, [curLeague, error, fetchLeagueSnapshot]);
 
-  if (loading) {
+  if (loading || (viewerChanged && !signedOut)) {
     return (
       <div className="flex justify-center items-center h-64">
         <Spinner label="Loading the league" />
@@ -130,6 +141,16 @@ export default function LeaguePageClient({
         : current
     );
   };
+
+  if (signedOut) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-6">
+        <Alert type="warning" title="You are signed out">
+          Sign in to view this league.
+        </Alert>
+      </div>
+    );
+  }
 
   if (error) {
     return (

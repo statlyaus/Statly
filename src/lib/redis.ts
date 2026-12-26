@@ -11,6 +11,15 @@ interface RedisConfig {
   maxRetriesPerRequest?: number;
 }
 
+/**
+ * Limits for this client only, so a Redis that accepts connections and never answers fails its
+ * callers instead of hanging them. Every command here answers at once. BullMQ, Pub/Sub and the
+ * Socket.IO adapter wait on Redis by design and use `ScalableRedisConnection`: never send a blocking
+ * or subscribe command through this client.
+ */
+const CONNECT_TIMEOUT_MS = 5_000;
+const COMMAND_TIMEOUT_MS = 5_000;
+
 function isNextProductionBuild(): boolean {
   return shouldDisableRedisClients();
 }
@@ -50,6 +59,8 @@ class RedisClient {
       this.client = new Redis(url, {
         enableReadyCheck: this.config.enableReadyCheck,
         maxRetriesPerRequest: this.config.maxRetriesPerRequest,
+        connectTimeout: CONNECT_TIMEOUT_MS,
+        commandTimeout: COMMAND_TIMEOUT_MS,
       });
       this.setupEventListeners();
     } catch (error) {
@@ -66,6 +77,8 @@ class RedisClient {
         db: this.config.db,
         enableReadyCheck: this.config.enableReadyCheck,
         maxRetriesPerRequest: this.config.maxRetriesPerRequest,
+        connectTimeout: CONNECT_TIMEOUT_MS,
+        commandTimeout: COMMAND_TIMEOUT_MS,
       });
       this.setupEventListeners();
     } catch (error) {

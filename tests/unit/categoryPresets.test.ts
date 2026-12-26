@@ -84,6 +84,20 @@ describe('categoryPresets', () => {
     ).toBe('two_way_chess');
   });
 
+  it.each([
+    ['points', 'classic_box_score'],
+    ['categories', 'full_field_ruck'],
+  ] as const)(
+    'recommends a preset that scores hitouts whenever a %s league asks for them',
+    (experience, presetId) => {
+      for (const riskStyle of ['counting', 'balanced_ratio', 'punish_errors'] as const) {
+        const recommended = recommendCategoryPreset({ experience, riskStyle, ruckRole: 'hitouts' });
+        expect(recommended).toBe(presetId);
+        expect(getCategoryPreset(recommended).categories).toContain('hitouts');
+      }
+    }
+  );
+
   it('flags missing defensive categories, all-counting builds, and multiple LOW_WINS stats', () => {
     const allAttackWarnings = evaluateCustomCategoryBalance(
       ['goals', 'goalAssists', 'inside50s', 'scoreInvolvements', 'clearances', 'kicks'],

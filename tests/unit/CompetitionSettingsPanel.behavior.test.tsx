@@ -183,6 +183,10 @@ describe('CompetitionSettingsPanel fixture generation', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Save rules' }));
 
-    expect(await screen.findByText('Failed to save competition rules.')).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        'We cannot confirm your change was saved. Reload the page to check, then try again.'
+      )
+    ).toBeInTheDocument();
   });
 });

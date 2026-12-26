@@ -369,4 +369,25 @@ describe('scoreStartedLeagueRounds stalled rounds', () => {
       rounds: [{ round: 4, status: 'LIVE' }],
     });
   });
+
+  it('stands down for another run scoring the same league, without failing or claiming the round', async () => {
+    findManyMock.mockResolvedValue([startedRound('league-1', 1), startedRound('league-1', 2)]);
+    const recalculate = vi.fn().mockResolvedValue({
+      round: 1,
+      status: 'LIVE',
+      recalculated: 0,
+      scores: [],
+      blocked: 'OVERTAKEN_BY_ANOTHER_RUN',
+      roundStatus: { matches: [] },
+    });
+    loggerErrorMock.mockClear();
+
+    const run = await scoreStartedLeagueRounds(ROUND_START, recalculate);
+
+    expect(run.failedLeagueIds).toEqual([]);
+    expect(run.stalledRounds).toEqual([]);
+    expect(run.leagues).toEqual([{ leagueId: 'league-1', rounds: [], stoodDownRound: 1 }]);
+    expect(recalculate).toHaveBeenCalledTimes(1);
+    expect(loggerErrorMock).not.toHaveBeenCalled();
+  });
 });
