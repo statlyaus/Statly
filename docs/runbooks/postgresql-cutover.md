@@ -295,6 +295,18 @@ Give the league a short pick clock first, because every bot pick waits for it to
 the invite code: once another coach has joined, the job refuses both to add bots and to delete the
 league.
 
+A bot can also accept a trade. Once the draft has finished, offer one bot a trade as the league's owner,
+then run the same command with these arguments:
+
+```sh
+  --command=node --args=--conditions=react-server,--import,tsx,src/server/workers/leagueTestBots.ts,accept-trade,LEAGUE_ID \
+```
+
+The job accepts the one open trade offered to a bot, and refuses if there is none or more than one. It
+fails if the trade did not go through. It runs the same command as the Accept button, but not the button
+or its emails. The job takes its image from the draft worker, and a change to `leagueTestBots.ts` alone
+does not rebuild that: run the deploy workflow with the target `worker` first.
+
 Afterwards, run the same command with `delete,LEAGUE_ID` in place of `add,LEAGUE_ID,3`. That permanently
 deletes the league, its draft and its bots, so it needs the owner's go-ahead each time. Then
 remove the job with `gcloud run jobs delete statly-test-bots ${=R}`.

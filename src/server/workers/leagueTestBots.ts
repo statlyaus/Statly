@@ -8,7 +8,7 @@ import { joinLeague } from '@/server/leagues/memberCommands';
 /**
  * Fills a test league with bots so a draft can be rehearsed on the live site, and deletes that league
  * afterwards. A bot is an ordinary member whose user has no Firebase account, so nobody can sign in as
- * it and the draft clock makes its picks.
+ * it: the draft clock makes its picks, and `acceptBotTrade` answers a trade its owner offers it.
  *
  * Operators run this as a one-off Cloud Run job on the draft worker's image; no route reaches it. See
  * docs/runbooks/postgresql-cutover.md, "Rehearse a draft with test bots".
@@ -95,6 +95,53 @@ export async function deleteTestLeague(
   });
 }
 
+/**
+ * Accepts, as the bot, the one open trade the owner has offered to a bot. It runs the same command as
+ * the Accept button, so every trade rule applies. Returns the status the trade ended on: a trade that
+ * can no longer go ahead comes back as INVALIDATED or EXPIRED, not as an error.
+ *
+ * The trade service is `server-only`, so it is loaded here and not at the top: adding and deleting run
+ * without Node's `react-server` condition, and this command needs it.
+ */
+export async function acceptBotTrade(leagueId: string, client: PrismaClient = defaultPrisma) {
+  const { ownerId } = await loadTestLeague(client, leagueId);
+  const offered = await client.leagueTradeThread.findMany({
+    where: {
+      leagueId,
+      status: 'OPEN',
+      currentOffer: {
+        proposer: { userId: ownerId },
+        recipient: { userId: { startsWith: BOT_USER_PREFIX } },
+      },
+    },
+    select: {
+      id: true,
+      version: true,
+      currentOffer: { select: { recipient: { select: { userId: true } } } },
+    },
+  });
+  const [trade] = offered;
+  if (offered.length !== 1 || !trade?.currentOffer) {
+    throw new Error(`Refused: expected one open trade offered to a bot, found ${offered.length}.`);
+  }
+
+  const { executeLeagueTradeAction } = await import('@/server/leagues/trades/tradeService');
+  const result = await executeLeagueTradeAction(
+    leagueId,
+    trade.currentOffer.recipient.userId,
+    trade.id,
+    {
+      action: 'accept',
+      expectedVersion: trade.version,
+      idempotencyKey: `test-bot-accept-${trade.id}-${trade.version}`,
+    }
+  );
+  return { tradeId: trade.id, status: result.status };
+}
+
+/** An accepted trade either completes or waits for the league's review. */
+const ACCEPTED_STATUSES = ['COMPLETED', 'PENDING_ADMIN_REVIEW', 'PENDING_VETO_REVIEW'];
+
 async function main([command, leagueId, count]: string[]): Promise<void> {
   if (command === 'add' && leagueId) {
     const teams = await addTestBots(leagueId, Number(count));
@@ -102,8 +149,16 @@ async function main([command, leagueId, count]: string[]): Promise<void> {
   } else if (command === 'delete' && leagueId) {
     const { name, bots } = await deleteTestLeague(leagueId);
     console.log(`Deleted "${name}" and ${bots} test bots.`);
+  } else if (command === 'accept-trade' && leagueId) {
+    const { tradeId, status } = await acceptBotTrade(leagueId);
+    if (!ACCEPTED_STATUSES.includes(status)) {
+      throw new Error(`The trade ${tradeId} was not accepted: it is ${status}.`);
+    }
+    console.log(`Accepted the trade ${tradeId}. It is ${status}.`);
   } else {
-    throw new Error('Usage: leagueTestBots.ts add <leagueId> <count> | delete <leagueId>');
+    throw new Error(
+      'Usage: leagueTestBots.ts add <leagueId> <count> | accept-trade <leagueId> | delete <leagueId>'
+    );
   }
 }
 
