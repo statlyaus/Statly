@@ -299,6 +299,11 @@ export function createAflTradeStoryBundle(input: {
     publicationEligible: false,
     publicationProhibited: true,
   };
+  return sealAflTradeStoryBundle(content);
+}
+
+/** Seals bundle content under its content address. */
+export function sealAflTradeStoryBundle(content: AflTradeStoryBundleContent): AflTradeStoryBundle {
   return { bundleId: createAflTradeContentAddress(BUNDLE_PREFIX, content), content };
 }
 

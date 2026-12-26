@@ -64,7 +64,7 @@ describe('team symbol file handling', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save team symbol' }));
 
     await waitFor(() => expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument());
-    // The leave warning is removed in an effect, which can run after the text has gone.
+    // The warning comes off in an effect, which can run just after the label has gone.
     await waitFor(() => expect(leaveIsBlocked()).toBe(false));
   });
 

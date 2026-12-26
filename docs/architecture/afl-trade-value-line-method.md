@@ -27,6 +27,11 @@ Every asset a club receives or gives up has a **value line**: one value at each 
 - **State:** `open` while the stint is running (the value is provisional). `closed` when the player leaves
   the club, is delisted or retires. A closed asset's expected PAV still to come is 0, so its value is exactly
   what it produced.
+- **Traded on (Owner, 2026-12-26):** a trade that moves the player on closes his stint at the season end of
+  that year, for a traded player, a drafted one and a matched-bid nominee alike. Until then only a later
+  season's games could show that he had left, so his old club kept what he was expected to add. The rule is
+  `valuation/valueLineTradedOn.ts`. A delisting or a retirement has no such record, so it still shows only
+  through later seasons.
 
 A club's position in a trade at a checkpoint is the sum of the value lines it received, minus the sum of
 those it gave up. The value on trade day is the at-trade view. It is shown, and never subtracted from a

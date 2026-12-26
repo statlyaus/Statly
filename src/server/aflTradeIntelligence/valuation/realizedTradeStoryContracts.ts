@@ -174,9 +174,9 @@ export interface AflTradeStoryPlayer extends AflTradeStoryClub {
   /** True while the player's (or nominee's) first stint at the club is open and he was not traded on. */
   readonly stillAtClub: boolean;
   /**
-   * Where the club traded him while the value lines still hold his stint open: a trade after the last
-   * season they value. His value is sealed, so it keeps what the stint was expected to add until value
-   * lines that know of the trade are computed.
+   * Where the club traded him, when that trade ended the stint. Value lines computed before the
+   * traded-on rule (2026-12-26) still hold the stint open, so his value there keeps what he was
+   * expected to add; `outcome.stint` says which.
    */
   readonly tradedOn: (AflTradeStoryClub & { readonly year: number }) | null;
 }
