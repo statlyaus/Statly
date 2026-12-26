@@ -55,9 +55,11 @@ appId: au.com.statly.fantasy
 - tapOn: Home
 - tapOn: Your account
 - extendedWaitUntil:
-    visible: Sign out
+    visible: Your name
     timeout: 30000
 - takeScreenshot: 07-account
+- scrollUntilVisible:
+    element: Sign out
 - scrollUntilVisible:
     element: Delete account
 - tapOn: Delete account

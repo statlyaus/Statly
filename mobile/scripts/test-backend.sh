@@ -48,7 +48,7 @@ wait_for http://localhost:3000/api/ping
 # app waits. Asking for them here, signed out, gets that done before the walk-through.
 league=http://localhost:3000/api/leagues/local-in-season-league
 for route in http://localhost:3000/api/{dashboard/home,account,notifications} \
-  "$league"/{lineups/next,matchups,players,standings,social/{summary,conversations}}; do
+  "$league"/{lineups/next,matchups,player-pool,standings,social/{summary,conversations}}; do
   curl --silent --output /dev/null "$route"
 done
 echo "test-backend: ready, logs in $logs"
