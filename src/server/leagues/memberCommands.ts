@@ -34,7 +34,9 @@ export type JoinLeagueFailureCode =
   | 'competition-published'
   | 'league-full'
   | 'already-member'
-  | 'team-name-taken';
+  | 'team-name-taken'
+  | 'slot-already-claimed'
+  | 'slot-selection-required';
 
 export type MemberCommandResult<T, Code extends string = MemberCommandFailureCode> =
   { ok: true; data: T } | { ok: false; code: Code; message: string };
@@ -167,6 +169,12 @@ async function endMembership(
     where: { id: target.id },
     data: { isActive: false, status: 'REMOVED', leftAt, ...(beforeDraft && { draftSlot: null }) },
   });
+  if (beforeDraft && tx.leagueMigrationSlot?.updateMany) {
+    await tx.leagueMigrationSlot.updateMany({
+      where: { leagueId: league.id, claimedByMemberId: target.id, status: 'CLAIMED' },
+      data: { status: 'UNCLAIMED', claimedByMemberId: null, claimedAt: null },
+    });
+  }
   const fixtureWithdrawn = beforeDraft && (await withdrawPublishedFixture(tx, league.id));
   await tx.leagueCompetitionAudit.create({
     data: {
@@ -306,6 +314,10 @@ export async function updateLeagueMember(
             isCoCommissioner: true,
           },
         },
+        migrationSlots: {
+          where: { status: 'UNCLAIMED' },
+          select: { teamName: true },
+        },
       },
     });
     if (!league) return fail('league-not-found', 'League not found.');
@@ -328,6 +340,12 @@ export async function updateLeagueMember(
           member.id !== target.id && member.teamName.trim().toLowerCase() === teamName.toLowerCase()
       );
       if (taken) return fail('team-name-taken', 'Team name already taken');
+      const reservedByUnclaimedSlot = (league.migrationSlots ?? []).some(
+        (slot) => slot.teamName.trim().toLowerCase() === teamName.toLowerCase()
+      );
+      if (reservedByUnclaimedSlot) {
+        return fail('team-name-taken', 'That team name is reserved for an unclaimed imported team');
+      }
       data.teamName = teamName;
     }
 
@@ -491,6 +509,8 @@ export interface JoinLeagueInput {
   teamName?: string;
   /** The code the joiner used, checked again under the league lock in case it was just changed. */
   inviteCode?: string;
+  /** Optional imported team slot being claimed by the joining manager. */
+  migrationSlotId?: string;
 }
 
 export interface JoinedLeagueMember {
@@ -539,44 +559,279 @@ function nextDefaultTeamName(
  * slot, and a join that waits for publication sees it. Someone already in the league is told so before
  * anything else, since a closed league does not concern them.
  */
+class SlotClaimConflictError extends Error {}
+
 export async function joinLeague(
   input: JoinLeagueInput,
   client: CommandClient = defaultPrisma
 ): Promise<MemberCommandResult<JoinLeagueData, JoinLeagueFailureCode>> {
-  return client.$transaction(async (tx) => {
-    // A concurrent join, remove or transfer waits here and then sees this one.
-    if (!(await lockLeagueRow(tx, input.leagueId)))
-      return fail('league-not-found', 'League not found.');
+  try {
+    return await client.$transaction(async (tx) => {
+      // A concurrent join, remove or transfer waits here and then sees this one.
+      if (!(await lockLeagueRow(tx, input.leagueId)))
+        return fail('league-not-found', 'League not found.');
 
+      const league = await tx.league.findUnique({
+        where: { id: input.leagueId },
+        select: {
+          id: true,
+          name: true,
+          inviteCode: true,
+          settings: {
+            select: {
+              maxTeams: true,
+              timeZone: true,
+              startAt: true,
+              pickOrder: true,
+              leagueFormat: true,
+              bloodsuckerMemberId: true,
+              competitionStatus: true,
+              competitionPublishedAt: true,
+            },
+          },
+          members: {
+            orderBy: [{ draftSlot: 'asc' }, { joinedAt: 'asc' }],
+            select: {
+              id: true,
+              userId: true,
+              teamName: true,
+              isActive: true,
+              status: true,
+              draftSlot: true,
+            },
+          },
+          migrationSlots: {
+            where: { status: { not: 'REMOVED' } },
+            select: {
+              id: true,
+              teamName: true,
+              status: true,
+              claimedByMemberId: true,
+            },
+          },
+          drafts: {
+            ...ACTIVE_SEASON_DRAFT,
+            select: {
+              id: true,
+              status: true,
+              startedAt: true,
+              lobbyStatus: true,
+              _count: { select: { picks: true } },
+            },
+          },
+        },
+      });
+      if (!league) return fail('league-not-found', 'League not found.');
+      if (input.inviteCode && input.inviteCode !== league.inviteCode) {
+        return fail('league-not-found', 'League not found.');
+      }
+
+      const activeMembers = league.members.filter(isActivePrismaMembership);
+      if (activeMembers.some((member) => member.userId === input.userId)) {
+        return fail('already-member', `You are already in ${league.name}.`);
+      }
+
+      const draft = activeSeasonDraftOf(league);
+      if (hasDraftStarted(draft)) {
+        return fail('draft-started', 'League is no longer accepting new members');
+      }
+      // Publication built fixtures for the teams it had; a team joining later would never play. A
+      // departure before the draft withdraws the fixture, which opens joining again.
+      if (
+        league.settings &&
+        (league.settings.competitionPublishedAt || league.settings.competitionStatus !== 'SETUP')
+      ) {
+        return fail(
+          'competition-published',
+          "This league's fixtures are already set, so it isn't taking new teams."
+        );
+      }
+
+      const maxTeams = league.settings?.maxTeams ?? DEFAULT_MAX_TEAMS;
+      if (
+        isLeagueAtCapacity({
+          activeMemberCount: activeMembers.length,
+          maxTeams,
+        })
+      ) {
+        return fail('league-full', 'League is full');
+      }
+
+      const migrationSlots = league.migrationSlots ?? [];
+      const unclaimedSlots = migrationSlots.filter(
+        (slot) => slot.status === 'UNCLAIMED' && slot.claimedByMemberId === null
+      );
+
+      let targetSlot: (typeof unclaimedSlots)[number] | null = null;
+      if (input.migrationSlotId) {
+        targetSlot = unclaimedSlots.find((slot) => slot.id === input.migrationSlotId) ?? null;
+        if (!targetSlot) {
+          return fail(
+            'slot-already-claimed',
+            'That team has already been claimed. Pick another open team or ask your commissioner.'
+          );
+        }
+      } else {
+        const requestedClean = input.teamName?.trim().toLowerCase();
+        if (requestedClean) {
+          targetSlot =
+            unclaimedSlots.find((slot) => slot.teamName.trim().toLowerCase() === requestedClean) ??
+            null;
+        }
+        if (!targetSlot && activeMembers.length + unclaimedSlots.length >= maxTeams) {
+          return fail(
+            'slot-selection-required',
+            'All remaining spots in this league are reserved for imported teams. Pick your team from the list.'
+          );
+        }
+      }
+
+      const draftSlot = activeMembers.length + 1;
+      const teamName =
+        input.teamName?.trim() ||
+        targetSlot?.teamName.trim() ||
+        nextDefaultTeamName(league.name, activeMembers, draftSlot);
+      const normalizedTeamName = teamName.toLowerCase();
+      if (
+        activeMembers.some((member) => member.teamName.trim().toLowerCase() === normalizedTeamName)
+      ) {
+        return fail('team-name-taken', 'Team name already taken');
+      }
+      if (
+        unclaimedSlots.some(
+          (slot) =>
+            slot.id !== targetSlot?.id && slot.teamName.trim().toLowerCase() === normalizedTeamName
+        )
+      ) {
+        return fail('team-name-taken', 'That team name is reserved for an unclaimed imported team');
+      }
+
+      await tx.user.upsert({
+        where: { id: input.userId },
+        update: {},
+        create: {
+          id: input.userId,
+          email: buildExternalUserEmail(input.userId),
+          passwordHash: 'firebase-auth',
+          displayName: teamName,
+          timeZone: league.settings?.timeZone ?? 'Australia/Melbourne',
+        },
+      });
+
+      const joinedAt = new Date();
+      const membership = {
+        role: LeagueRole.MANAGER,
+        teamName,
+        draftSlot,
+        joinedAt,
+        isActive: true,
+        status: 'ACTIVE' as const,
+        leftAt: null,
+        isCoCommissioner: false,
+      };
+      // A manager who was removed rejoins on their retained history row, as a plain manager.
+      const previous = league.members.find((member) => member.userId === input.userId);
+      const member = previous
+        ? await tx.leagueMember.update({ where: { id: previous.id }, data: membership })
+        : await tx.leagueMember.create({
+            data: {
+              id: generateDeterministicMemberId(league.id, input.userId),
+              leagueId: league.id,
+              userId: input.userId,
+              ...membership,
+            },
+          });
+
+      if (targetSlot) {
+        const claimResult = await tx.leagueMigrationSlot.updateMany({
+          where: {
+            id: targetSlot.id,
+            leagueId: league.id,
+            status: 'UNCLAIMED',
+            claimedByMemberId: null,
+          },
+          data: {
+            status: 'CLAIMED',
+            claimedByMemberId: member.id,
+            claimedAt: joinedAt,
+          },
+        });
+        if (claimResult.count !== 1) {
+          throw new SlotClaimConflictError();
+        }
+      }
+
+      // The new member takes a random place in a random draft order and drafts last in a manual one.
+      // With no draft yet they go last: creating a random draft shuffles everyone. BR-09: a Bloodsucker
+      // stays out of the order, after the drafters.
+      const { drafters, bloodsucker } = splitDraftingMembers(activeMembers, league.settings);
+      const order = placeNewDrafters(
+        drafters,
+        [member],
+        draft && league.settings ? league.settings.pickOrder : PickOrder.MANUAL
+      );
+      await writeDraftOrder(tx, {
+        draftId: draft?.id ?? null,
+        members: bloodsucker ? [...order, bloodsucker] : order,
+        settings: league.settings,
+      });
+
+      return {
+        ok: true,
+        data: {
+          member: {
+            id: member.id,
+            leagueId: league.id,
+            userId: input.userId,
+            role: 'member',
+            teamName,
+            joinedAt: joinedAt.toISOString(),
+            isActive: true,
+          },
+          memberCount: draftSlot,
+          draftSlot: order.indexOf(member) + 1,
+          league: {
+            id: league.id,
+            name: league.name,
+            inviteCode: league.inviteCode,
+            draftDate: league.settings?.startAt?.toISOString() ?? null,
+          },
+        },
+      };
+    });
+  } catch (error) {
+    if (error instanceof SlotClaimConflictError) {
+      return fail(
+        'slot-already-claimed',
+        'That team was just claimed. Pick another open team or ask your commissioner.'
+      );
+    }
+    throw error;
+  }
+}
+
+export type RemoveMigrationSlotFailureCode =
+  | 'league-not-found'
+  | 'forbidden'
+  | 'draft-started'
+  | 'competition-published'
+  | 'slot-not-found'
+  | 'slot-already-claimed';
+
+export async function removeLeagueMigrationSlot(
+  input: { leagueId: string; actorUserId: string; slotId: string },
+  client: CommandClient = defaultPrisma
+): Promise<MemberCommandResult<{ slotId: string }, RemoveMigrationSlotFailureCode>> {
+  return client.$transaction(async (tx) => {
+    if (!(await lockLeagueRow(tx, input.leagueId))) {
+      return fail('league-not-found', 'League not found.');
+    }
     const league = await tx.league.findUnique({
       where: { id: input.leagueId },
       select: {
         id: true,
-        name: true,
-        inviteCode: true,
-        settings: {
-          select: {
-            maxTeams: true,
-            timeZone: true,
-            startAt: true,
-            pickOrder: true,
-            leagueFormat: true,
-            bloodsuckerMemberId: true,
-            competitionStatus: true,
-            competitionPublishedAt: true,
-          },
-        },
-        members: {
-          orderBy: [{ draftSlot: 'asc' }, { joinedAt: 'asc' }],
-          select: {
-            id: true,
-            userId: true,
-            teamName: true,
-            isActive: true,
-            status: true,
-            draftSlot: true,
-          },
-        },
+        ownerId: true,
+        settings: { select: { competitionPublishedAt: true } },
         drafts: {
           ...ACTIVE_SEASON_DRAFT,
           select: {
@@ -590,122 +845,33 @@ export async function joinLeague(
       },
     });
     if (!league) return fail('league-not-found', 'League not found.');
-    if (input.inviteCode && input.inviteCode !== league.inviteCode) {
-      return fail('league-not-found', 'League not found.');
-    }
-
-    const activeMembers = league.members.filter(isActivePrismaMembership);
-    if (activeMembers.some((member) => member.userId === input.userId)) {
-      return fail('already-member', `You are already in ${league.name}.`);
+    if (league.ownerId !== input.actorUserId) {
+      return fail('forbidden', 'Only the league owner can remove unclaimed imported teams.');
     }
 
     const draft = activeSeasonDraftOf(league);
-    if (hasDraftStarted(draft)) {
-      return fail('draft-started', 'League is no longer accepting new members');
+    const block = memberRemovalBlock(draft, league.settings?.competitionPublishedAt);
+    if (block) return fail(block.code, block.message);
+
+    const slot = await tx.leagueMigrationSlot.findFirst({
+      where: { id: input.slotId, leagueId: league.id },
+      select: { id: true, status: true },
+    });
+    if (!slot || slot.status === 'REMOVED') {
+      return fail('slot-not-found', 'That imported team slot no longer exists.');
     }
-    // Publication built fixtures for the teams it had; a team joining later would never play. A
-    // departure before the draft withdraws the fixture, which opens joining again.
-    if (
-      league.settings &&
-      (league.settings.competitionPublishedAt || league.settings.competitionStatus !== 'SETUP')
-    ) {
+    if (slot.status === 'CLAIMED') {
       return fail(
-        'competition-published',
-        "This league's fixtures are already set, so it isn't taking new teams."
+        'slot-already-claimed',
+        'That team has already been claimed — remove the manager from League Teams instead.'
       );
     }
 
-    if (
-      isLeagueAtCapacity({
-        activeMemberCount: activeMembers.length,
-        maxTeams: league.settings?.maxTeams ?? DEFAULT_MAX_TEAMS,
-      })
-    ) {
-      return fail('league-full', 'League is full');
-    }
-
-    const draftSlot = activeMembers.length + 1;
-    const teamName =
-      input.teamName?.trim() || nextDefaultTeamName(league.name, activeMembers, draftSlot);
-    const normalizedTeamName = teamName.toLowerCase();
-    if (
-      activeMembers.some((member) => member.teamName.trim().toLowerCase() === normalizedTeamName)
-    ) {
-      return fail('team-name-taken', 'Team name already taken');
-    }
-
-    await tx.user.upsert({
-      where: { id: input.userId },
-      update: {},
-      create: {
-        id: input.userId,
-        email: buildExternalUserEmail(input.userId),
-        passwordHash: 'firebase-auth',
-        displayName: teamName,
-        timeZone: league.settings?.timeZone ?? 'Australia/Melbourne',
-      },
+    await tx.leagueMigrationSlot.update({
+      where: { id: slot.id },
+      data: { status: 'REMOVED' },
     });
 
-    const joinedAt = new Date();
-    const membership = {
-      role: LeagueRole.MANAGER,
-      teamName,
-      draftSlot,
-      joinedAt,
-      isActive: true,
-      status: 'ACTIVE' as const,
-      leftAt: null,
-      isCoCommissioner: false,
-    };
-    // A manager who was removed rejoins on their retained history row, as a plain manager.
-    const previous = league.members.find((member) => member.userId === input.userId);
-    const member = previous
-      ? await tx.leagueMember.update({ where: { id: previous.id }, data: membership })
-      : await tx.leagueMember.create({
-          data: {
-            id: generateDeterministicMemberId(league.id, input.userId),
-            leagueId: league.id,
-            userId: input.userId,
-            ...membership,
-          },
-        });
-
-    // The new member takes a random place in a random draft order and drafts last in a manual one.
-    // With no draft yet they go last: creating a random draft shuffles everyone. BR-09: a Bloodsucker
-    // stays out of the order, after the drafters.
-    const { drafters, bloodsucker } = splitDraftingMembers(activeMembers, league.settings);
-    const order = placeNewDrafters(
-      drafters,
-      [member],
-      draft && league.settings ? league.settings.pickOrder : PickOrder.MANUAL
-    );
-    await writeDraftOrder(tx, {
-      draftId: draft?.id ?? null,
-      members: bloodsucker ? [...order, bloodsucker] : order,
-      settings: league.settings,
-    });
-
-    return {
-      ok: true,
-      data: {
-        member: {
-          id: member.id,
-          leagueId: league.id,
-          userId: input.userId,
-          role: 'member',
-          teamName,
-          joinedAt: joinedAt.toISOString(),
-          isActive: true,
-        },
-        memberCount: draftSlot,
-        draftSlot: order.indexOf(member) + 1,
-        league: {
-          id: league.id,
-          name: league.name,
-          inviteCode: league.inviteCode,
-          draftDate: league.settings?.startAt?.toISOString() ?? null,
-        },
-      },
-    };
+    return { ok: true, data: { slotId: slot.id } };
   });
 }

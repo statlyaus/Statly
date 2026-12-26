@@ -1,10 +1,12 @@
 'use client';
 
 import { ChevronRight } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
+import { matchCategoryPreset } from '@/lib/leagues/categoryPresets';
 import { INVITE_ACCESS_SUMMARY } from '@/lib/leagues/inviteAccess';
 import { MIN_LEAGUE_TEAMS } from '@/lib/leagues/leagueCapacity';
+import { buildGroupChatPitch } from '@/lib/leagues/migrationImport';
 import { leagueJoinUrl } from '@/lib/statlyOrigins';
 import { CategoryBoxScore, MatchupScoreLine } from '@/components/scores/MatchupScore';
 import { buttonStyles } from '@/components/ui/controlStyles';
@@ -133,6 +135,28 @@ export function SetupChecklist({
 
   const buttonClass = buttonStyles({ className: 'shrink-0' });
   const rowClass = 'flex flex-wrap items-center justify-between gap-3 px-4 py-3';
+  const [pitchCopied, setPitchCopied] = useState(false);
+
+  const matchedPreset = matchCategoryPreset(
+    league.categories ?? [],
+    league.categoryDirections ?? {}
+  );
+  const handleCopyGroupChatPitch = async () => {
+    const pitch = buildGroupChatPitch({
+      leagueName: league.name,
+      inviteUrl: leagueJoinUrl(league.code),
+      inviteCode: league.code,
+      presetName: matchedPreset?.name ?? '9-category',
+      unclaimedCount: league.unclaimedMigrationSlotCount ?? 0,
+    });
+    try {
+      await navigator.clipboard?.writeText(pitch);
+      setPitchCopied(true);
+      setTimeout(() => setPitchCopied(false), 2500);
+    } catch {
+      // Ignore clipboard permission errors silently
+    }
+  };
 
   return (
     <section
@@ -154,13 +178,22 @@ export function SetupChecklist({
             </p>
             <p className="text-muted-foreground">{INVITE_ACCESS_SUMMARY}</p>
           </div>
-          <ShareButton
-            title={`Join ${league.name} on Statly`}
-            text={`Join ${league.name} on Statly with invite code ${league.code}.`}
-            url={leagueJoinUrl(league.code)}
-            label="Share invite"
-            variant="primary"
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleCopyGroupChatPitch()}
+              className={buttonStyles({ variant: 'outline', size: 'sm' })}
+            >
+              {pitchCopied ? 'Pitch copied' : 'Copy group chat pitch'}
+            </button>
+            <ShareButton
+              title={`Join ${league.name} on Statly`}
+              text={`Join ${league.name} on Statly with invite code ${league.code}.`}
+              url={leagueJoinUrl(league.code)}
+              label="Share invite"
+              variant="primary"
+            />
+          </div>
         </li>
         <li className={rowClass}>
           <div>

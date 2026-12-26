@@ -1,13 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { League, LeagueMember } from '@/types/leagues';
+import type { League, LeagueMember, MigrationSlotSummary } from '@/types/leagues';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { REQUEST_FAILED_MESSAGE } from '@/lib/api';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import {
+  badgeStyles,
   buttonStyles,
   focusOutline,
   tableStyles,
@@ -45,8 +46,80 @@ export function LeagueTeamsPanel({
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [teamActionMessage, setTeamActionMessage] = useState<TeamActionMessage | null>(null);
   const [removingUserId, setRemovingUserId] = useState<string | null>(null);
+  const [unclaimedSlots, setUnclaimedSlots] = useState<MigrationSlotSummary[]>([]);
+  const [removingSlotId, setRemovingSlotId] = useState<string | null>(null);
 
   const canRemoveTeams = Boolean(currentUserId) && currentUserId === league.ownerId;
+  const isPreseason = !league.status || league.status === 'preseason';
+
+  useEffect(() => {
+    if (!currentUserId || !isPreseason) {
+      setUnclaimedSlots([]);
+      return;
+    }
+    let cancelled = false;
+    async function loadSlots() {
+      try {
+        const response = await authenticatedFetch(
+          `/api/leagues/${encodeURIComponent(league.id)}/migration-slots`,
+          {},
+          currentUserId
+        );
+        if (!response || !response.ok) {
+          if (!cancelled) setUnclaimedSlots([]);
+          return;
+        }
+        const payload = (await response.json().catch(() => null)) as {
+          success?: boolean;
+          data?: { slots?: MigrationSlotSummary[] };
+        } | null;
+        const slots =
+          payload?.success && Array.isArray(payload.data?.slots)
+            ? payload.data.slots.filter((slot) => slot.status === 'UNCLAIMED')
+            : [];
+        if (!cancelled) setUnclaimedSlots(slots);
+      } catch {
+        if (!cancelled) setUnclaimedSlots([]);
+      }
+    }
+    void loadSlots();
+    return () => {
+      cancelled = true;
+    };
+  }, [league.id, currentUserId, members.length, isPreseason]);
+
+  const handleRemoveSlot = async (slot: MigrationSlotSummary) => {
+    if (!canRemoveTeams) return;
+    try {
+      setRemovingSlotId(slot.id);
+      setTeamActionMessage(null);
+      const response = await authenticatedFetch(
+        `/api/leagues/${encodeURIComponent(league.id)}/migration-slots/${encodeURIComponent(slot.id)}`,
+        { method: 'DELETE' },
+        currentUserId
+      );
+      const payload = (await response.json().catch(() => null)) as unknown;
+      if (!response.ok || !isRecord(payload) || payload.success !== true) {
+        const message =
+          isRecord(payload) && typeof payload.error === 'string'
+            ? payload.error
+            : REQUEST_FAILED_MESSAGE;
+        throw new Error(message);
+      }
+      setUnclaimedSlots((prev) => prev.filter((item) => item.id !== slot.id));
+      setTeamActionMessage({
+        type: 'success',
+        text: `Removed unclaimed slot "${slot.teamName}".`,
+      });
+    } catch (error) {
+      setTeamActionMessage({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Failed to remove unclaimed team slot.',
+      });
+    } finally {
+      setRemovingSlotId(null);
+    }
+  };
 
   const handleRemoveMember = async (member: LeagueMember) => {
     if (!canRemoveTeams || member.userId === league.ownerId) return;
@@ -280,6 +353,61 @@ export function LeagueTeamsPanel({
           </tbody>
         </table>
       </div>
+      {isPreseason && unclaimedSlots.length > 0 && (
+        <div className="space-y-3 border border-border bg-card p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h3 className="heading-card text-foreground">
+                Pre-loaded teams waiting to be claimed ({unclaimedSlots.length})
+              </h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Share your invite link in your group chat so managers can claim their team before
+                the draft starts.
+              </p>
+            </div>
+          </div>
+          <ul className="divide-y divide-border text-sm">
+            {unclaimedSlots.map((slot) => (
+              <li
+                key={slot.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-2.5"
+              >
+                <div className="min-w-0">
+                  <p className="break-words text-sm font-semibold text-foreground">
+                    {slot.teamName}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {slot.placeholderCoach ? `Coach: ${slot.placeholderCoach}` : 'Unclaimed'}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {slot.legacyBadge === 'REIGNING_PREMIER' && (
+                    <span className={badgeStyles({ tone: 'neutral', size: 'xs' })}>
+                      Reigning premier
+                    </span>
+                  )}
+                  {slot.legacyBadge === 'WOODEN_SPOON' && (
+                    <span className={badgeStyles({ tone: 'neutral', size: 'xs' })}>
+                      Wooden spoon
+                    </span>
+                  )}
+                  {canRemoveTeams && (
+                    <button
+                      type="button"
+                      disabled={removingSlotId === slot.id}
+                      aria-label={`Remove unclaimed slot ${slot.teamName}`}
+                      onClick={() => void handleRemoveSlot(slot)}
+                      className={buttonStyles({ variant: 'outline', size: 'sm' })}
+                    >
+                      {removingSlotId === slot.id ? 'Removing…' : 'Remove slot'}
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {confirmDialog}
     </section>
   );

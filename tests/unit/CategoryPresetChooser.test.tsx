@@ -85,4 +85,25 @@ describe('CategoryPresetChooser', () => {
     fireEvent.click(ruckButton);
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it('lets a locked custom league expand and view its selected categories read-only', () => {
+    const onChange = vi.fn();
+
+    render(
+      <CategoryPresetChooser
+        categories={['goals', 'hitouts', 'turnovers']}
+        categoryDirections={{ turnovers: 'LOW_WINS' }}
+        disabled
+        onChange={onChange}
+      />
+    );
+
+    const viewToggle = screen.getByRole('button', { name: /View selected categories/i });
+    expect(viewToggle).toBeEnabled();
+    fireEvent.click(viewToggle);
+
+    const directionSelect = screen.getByLabelText('Turnovers');
+    expect(directionSelect).toBeDisabled();
+    expect(directionSelect).toHaveValue('LOW_WINS');
+  });
 });

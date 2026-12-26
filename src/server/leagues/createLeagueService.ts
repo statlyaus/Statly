@@ -30,6 +30,11 @@ import {
   BLOODSUCKER_UNAVAILABLE_MESSAGE,
   isBloodsuckerSelectable,
 } from '@/lib/leagueFormatOptions';
+import {
+  cleanMigrationText,
+  sanitizeMigrationSlots,
+  type ParsedMigrationSlot,
+} from '@/lib/leagues/migrationImport';
 
 type LeagueCreationClient = Pick<PrismaClient, '$transaction' | 'league'>;
 
@@ -88,6 +93,12 @@ export async function createCanonicalLeague(
   const client = dependencies.prisma ?? prisma;
   const now = command.identity?.createdAt ?? dependencies.now?.() ?? new Date();
   const normalized = normalizeAndValidateInput(command.input);
+  const ownerTeamName = normalizeOwnerTeamName(command.input.ownerTeamName, normalized.name);
+  const migrationSlots = validateMigrationSlotsInput(
+    command.input.migrationSlots,
+    ownerTeamName,
+    normalized.maxTeams
+  );
   const draftStart = parseDraftStart(command.input.draftDate);
   const tradeDeadline = command.input.tradeSettings?.tradeDeadline
     ? parseValidatedDate(command.input.tradeSettings.tradeDeadline, 'Trade deadline')
@@ -138,12 +149,26 @@ export async function createCanonicalLeague(
           leagueId: league.id,
           userId: command.userId,
           role: LeagueRole.OWNER,
-          teamName: `${normalized.name} Owner`,
+          teamName: ownerTeamName,
           joinedAt: now,
           isActive: true,
           status: 'ACTIVE',
         },
       });
+
+      if (migrationSlots.length > 0) {
+        await tx.leagueMigrationSlot.createMany({
+          data: migrationSlots.map((slot) => ({
+            leagueId: league.id,
+            teamName: slot.teamName,
+            placeholderCoach: slot.placeholderCoach,
+            prevFinishRank: slot.prevFinishRank,
+            legacyBadge: slot.legacyBadge,
+            status: 'UNCLAIMED',
+            createdAt: now,
+          })),
+        });
+      }
 
       return {
         league: buildLeagueResponse({
@@ -212,6 +237,37 @@ function normalizeAndValidateInput(input: CreateLeagueRequest): NormalizedCreate
     throw new LeagueCreationError(sizeError, 400, 'BLOODSUCKER_INSUFFICIENT_TEAMS');
   }
   return normalized;
+}
+
+function normalizeOwnerTeamName(raw: string | undefined, leagueName: string): string {
+  if (raw === undefined) return `${leagueName} Owner`;
+  const trimmed = cleanMigrationText(raw);
+  if (!trimmed) return `${leagueName} Owner`;
+  const { minLength, maxLength } = LEAGUE_CONSTRAINTS.teamName;
+  if (trimmed.length < minLength || trimmed.length > maxLength) {
+    throw new LeagueCreationError(
+      `Commissioner team name must be ${minLength}-${maxLength} characters`,
+      400,
+      'VALIDATION'
+    );
+  }
+  return trimmed;
+}
+
+function validateMigrationSlotsInput(
+  slots: CreateLeagueRequest['migrationSlots'],
+  ownerTeamName: string,
+  maxTeams: number
+): ParsedMigrationSlot[] {
+  if (slots === undefined || slots === null) return [];
+  const result = sanitizeMigrationSlots(slots, {
+    ownerTeamName,
+    maxSlots: Math.max(maxTeams - 1, 0),
+  });
+  if (!result.ok) {
+    throw new LeagueCreationError(result.error, 400, 'VALIDATION');
+  }
+  return result.value;
 }
 
 function parseDraftStart(value: string | undefined): Date | null {

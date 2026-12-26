@@ -362,12 +362,17 @@ export function CategoryPresetChooser({
       <div className="border-t border-border pt-4">
         <button
           type="button"
-          disabled={disabled}
           aria-expanded={showCustomPicker}
           onClick={() => setShowCustomPicker((prev) => !prev)}
           className={buttonStyles({ variant: 'ghost', size: 'sm' })}
         >
-          {showCustomPicker ? 'Hide custom category picker' : 'Customise from this preset'}
+          {disabled
+            ? showCustomPicker
+              ? 'Hide selected categories'
+              : 'View selected categories'
+            : showCustomPicker
+              ? 'Hide custom category picker'
+              : 'Customise from this preset'}
         </button>
 
         {showCustomPicker && (

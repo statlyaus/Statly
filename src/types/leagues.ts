@@ -17,6 +17,24 @@ export type LeagueFixtureGenerationMode = 'AUTOMATIC' | 'MANUAL';
 export type LeagueFormat = 'STANDARD' | 'BLOODSUCKER' | 'NO_LOSERS';
 export type ActiveLineupSlot = 'FWD' | 'DEF' | 'MID' | 'RUC' | 'UTIL';
 export type CategoryDirection = 'HIGH_WINS' | 'LOW_WINS';
+export type MigrationLegacyBadge = 'REIGNING_PREMIER' | 'WOODEN_SPOON';
+export type MigrationSlotStatus = 'UNCLAIMED' | 'CLAIMED' | 'REMOVED';
+
+export interface MigrationSlotInput {
+  teamName: string;
+  placeholderCoach?: string | null;
+  prevFinishRank?: number | null;
+  legacyBadge?: MigrationLegacyBadge | null;
+}
+
+export interface MigrationSlotSummary {
+  id: string;
+  teamName: string;
+  placeholderCoach: string | null;
+  prevFinishRank: number | null;
+  legacyBadge: MigrationLegacyBadge | null;
+  status: 'UNCLAIMED' | 'CLAIMED';
+}
 
 export type LeagueLineupSlotSettings = Record<ActiveLineupSlot, number>;
 
@@ -61,6 +79,7 @@ export interface League {
   categoryDirections?: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
   scoringSettingsLockedAt?: string;
   currentTeams?: number; // Computed field for current member count
+  unclaimedMigrationSlotCount?: number; // Pre-loaded Ghost Teams not yet claimed
   draftReadiness?: DraftOperationalReadiness;
 }
 
@@ -113,12 +132,15 @@ export interface CreateLeagueRequest {
   leagueFormat?: LeagueFormat;
   lineupSlots?: LeagueLineupSlotSettings;
   categoryDirections?: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
+  ownerTeamName?: string;
+  migrationSlots?: MigrationSlotInput[];
 }
 
 // League Join Request
 export interface JoinLeagueRequest {
   code?: string; // For private leagues
-  teamName: string;
+  teamName?: string;
+  migrationSlotId?: string;
 }
 
 // Validation Schemas
