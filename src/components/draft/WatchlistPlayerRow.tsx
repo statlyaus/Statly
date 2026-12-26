@@ -7,6 +7,7 @@ import {
   textLinkStyles,
 } from '@/components/ui/controlStyles';
 import { describeClubChange, describePositionChange } from '@/lib/players/positionChange';
+import { formatByeRoundsBadge } from '@/lib/players/positionalVorp';
 import type { DraftPlayer } from '@/types/draft';
 import { getStatlyZPresentation } from '@/lib/statlyZPresentation';
 import { cn } from '@/lib/utils';
@@ -36,6 +37,7 @@ function WatchlistPlayerMeta({ row }: { row: WatchlistRow }) {
   const clubChange = draftable
     ? describeClubChange(draftable.club, resolveTransferSourceClub(draftable))
     : null;
+  const byeBadge = formatByeRoundsBadge(draftable?.byeRounds ?? row.player.byeRounds);
 
   return (
     <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
@@ -51,6 +53,11 @@ function WatchlistPlayerMeta({ row }: { row: WatchlistRow }) {
       {clubChange ? (
         <span className={badgeStyles({ tone: 'neutral', size: 'xs', caps: false })}>
           {clubChange.badgeLabel}
+        </span>
+      ) : null}
+      {byeBadge ? (
+        <span className={badgeStyles({ tone: 'neutral', size: 'xs', caps: false })}>
+          {byeBadge}
         </span>
       ) : null}
       {typeof row.player.adp === 'number' && <span className="shrink-0">ADP {row.player.adp}</span>}

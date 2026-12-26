@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { successResponse, errorResponse } from '@/lib/apiResponse';
+import { normalizeDraftPositionLimits } from '@/lib/draftSettings';
 import { logger } from '@/lib/logger';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { prisma } from '@/lib/prisma';
@@ -16,6 +17,10 @@ import {
   type DraftPlayerStatsLookup,
 } from '@/server/draft/readModels/draftPlayerReadModel';
 import { loadLatestMatchedInjuriesWithMeta } from '@/server/leagues/leaguePlayerResearchReadModel';
+import {
+  loadDraftPoolIntelligence,
+  resolveClubByeRounds,
+} from '@/server/players/draftPoolIntelligence';
 import { getLeagueDraftOperationalReadiness } from '@/server/draft/services/DraftReadinessService';
 import { z } from 'zod';
 import { createHash } from 'crypto';
@@ -93,10 +98,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           startedAt: true,
           completedAt: true,
           leagueId: true,
+          season: { select: { year: true } },
           league: {
             select: {
               categoriesJson: true,
-              settings: { select: { categoryDirectionsJson: true } },
+              settings: { select: { categoryDirectionsJson: true, positionLimitsJson: true } },
             },
           },
         },
@@ -158,7 +164,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       ...(nameFilter ? { name: nameFilter } : {}),
     } as const;
 
-    const [playersFetched, availablePlayersForStatlyZ] = await Promise.all([
+    const [playersFetched, availablePlayersForStatlyZ, poolIntelligence] = await Promise.all([
       prisma.player.findMany({
         where,
         orderBy: [{ position: 'asc' }, { name: 'asc' }],
@@ -169,16 +175,23 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         where: availablePlayerWhere,
         orderBy: [{ position: 'asc' }, { name: 'asc' }],
       }),
+      loadDraftPoolIntelligence({
+        statsSeason: statSeasonOptions.selectedSeason,
+        targetSeasonYear: draftMeta.season?.year ?? null,
+      }),
     ]);
 
-    const injuryByPlayerId = injuriesMeta.byPlayerId;
+    const injuryDetailsByPlayerId = injuriesMeta.detailsByPlayerId;
     const catalogueDigest = createHash('sha1')
       .update(
         availablePlayersForStatlyZ
-          .map(
-            (p) =>
-              `${p.id}:${p.club}:${p.position}:${(p as { previousPosition?: string | null }).previousPosition ?? ''}:${injuryByPlayerId.get(p.id) ?? ''}`
-          )
+          .map((p) => {
+            const injury = injuryDetailsByPlayerId.get(p.id);
+            const adp = poolIntelligence.adpByPlayerId.get(p.id)?.adp ?? '';
+            const rostered = poolIntelligence.rosteredPctByPlayerId.get(p.id) ?? '';
+            const byes = resolveClubByeRounds(poolIntelligence.byeRoundsByClub, p.club).join(',');
+            return `${p.id}:${p.club}:${p.position}:${(p as { previousPosition?: string | null }).previousPosition ?? ''}:${injury?.status ?? ''}:${injury?.detail ?? ''}:${injury?.returnLabel ?? ''}:${adp}:${rostered}:${byes}`;
+          })
           .join('|')
       )
       .digest('hex');
@@ -191,8 +204,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (latestSeasonStatCalculatedAt) timestamps.push(latestSeasonStatCalculatedAt.getTime());
     const lastUpdated = new Date(Math.max(...timestamps));
 
-    // Build weak ETag (v2) covering draft state, multi-year stats, injuries, catalogue positions, and filters
-    const etagBase = `${id}|players:v2|${lastUpdated.toISOString()}|${catalogueDigest}|${draftReadiness.playerPool.availableCount}|${draftReadiness.status}|${selectedCategories.map((category) => `${category}:${categoryDirections[category]}`).join(',')}|${statSeasonOptions.selectedSeason}|${statSeasonOptions.availableSeasons.slice(0, 3).join(',')}|${q || ''}|${position || ''}|${page}|${pageSize}`;
+    // Build weak ETag (v3) covering draft state, multi-year stats, ADP/byes, injuries, catalogue positions, and filters
+    const etagBase = `${id}|players:v3|${lastUpdated.toISOString()}|${catalogueDigest}|${draftReadiness.playerPool.availableCount}|${draftReadiness.status}|${selectedCategories.map((category) => `${category}:${categoryDirections[category]}`).join(',')}|${statSeasonOptions.selectedSeason}|${statSeasonOptions.availableSeasons.slice(0, 3).join(',')}|${JSON.stringify(draftMeta.league?.settings?.positionLimitsJson ?? null)}|${q || ''}|${position || ''}|${page}|${pageSize}`;
     const etag = `W/"${createHash('sha1').update(etagBase).digest('hex')}"`;
 
     // Fast 304 on If-None-Match (supports comma-separated ETags and wildcard "*")
@@ -253,10 +266,27 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       });
     }
 
-    const withInjuries = <T extends { id: string }>(row: T) =>
-      injuryByPlayerId.has(row.id) ? { ...row, injuryStatus: injuryByPlayerId.get(row.id) } : row;
-    const pageSources = players.map(withInjuries);
-    const cohortSources = availablePlayersForStatlyZ.map(withInjuries);
+    const withPoolIntelligence = <T extends { id: string; club: string }>(row: T) => {
+      const injury = injuryDetailsByPlayerId.get(row.id);
+      const adpMetric = poolIntelligence.adpByPlayerId.get(row.id);
+      const rosteredPct = poolIntelligence.rosteredPctByPlayerId.get(row.id);
+      const byeRounds = resolveClubByeRounds(poolIntelligence.byeRoundsByClub, row.club);
+      return {
+        ...row,
+        ...(adpMetric ? { adp: adpMetric.adp, adpDraftCount: adpMetric.draftCount } : {}),
+        ...(rosteredPct !== undefined ? { rosteredPct } : {}),
+        ...(byeRounds.length > 0 ? { byeRounds } : {}),
+        ...(injury
+          ? {
+              injuryStatus: injury.status,
+              ...(injury.detail ? { injuryDetail: injury.detail } : {}),
+              ...(injury.returnLabel ? { injuryReturn: injury.returnLabel } : {}),
+            }
+          : {}),
+      };
+    };
+    const pageSources = players.map(withPoolIntelligence);
+    const cohortSources = availablePlayersForStatlyZ.map(withPoolIntelligence);
 
     const basePlayers = pageSources.map((player) => buildAvailableDraftPlayer(player, statsLookup));
     const statlyZCohortPlayers = cohortSources.map((player) =>
@@ -303,6 +333,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       },
       selectedCategories,
       categoryDirections,
+      positionLimits: normalizeDraftPositionLimits(draftMeta.league?.settings?.positionLimitsJson),
       statSeason: statSeasonOptions.selectedSeason,
       statSeasons: statSeasonOptions.availableSeasons,
       draftReadiness,

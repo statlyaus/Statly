@@ -5,12 +5,15 @@ import type { ProjectedResearchPlayer, StatDisplayBasis } from './playerResearch
 
 export type PlayerSortKey =
   | 'statlyZ'
+  | 'vorp'
   | 'games'
+  | 'tog'
   | 'yoy'
   | 'name'
   | 'position'
   | 'club'
   | 'adp'
+  | 'adpDelta'
   | `category:${FantasyCategoryKey}`;
 
 export type CategoryDirections = Partial<Record<FantasyCategoryKey, CategoryDirection>>;
@@ -62,10 +65,34 @@ export function sortDraftPlayers<T extends DraftPlayer>(
       return compareNullableScores(aScore, bScore, a.name, b.name, 'HIGH_WINS', reverse);
     }
 
+    if (sortBy === 'vorp') {
+      const aVorp =
+        typeof (a as ProjectedResearchPlayer).vorpScore === 'number'
+          ? ((a as ProjectedResearchPlayer).vorpScore ?? null)
+          : null;
+      const bVorp =
+        typeof (b as ProjectedResearchPlayer).vorpScore === 'number'
+          ? ((b as ProjectedResearchPlayer).vorpScore ?? null)
+          : null;
+      return compareNullableScores(aVorp, bVorp, a.name, b.name, 'HIGH_WINS', reverse);
+    }
+
     if (sortBy === 'games') {
       const aGames = typeof a.gamesPlayed === 'number' ? a.gamesPlayed : null;
       const bGames = typeof b.gamesPlayed === 'number' ? b.gamesPlayed : null;
       return compareNullableScores(aGames, bGames, a.name, b.name, 'HIGH_WINS', reverse);
+    }
+
+    if (sortBy === 'tog') {
+      const aTog =
+        typeof a.timeOnGroundPct === 'number' && Number.isFinite(a.timeOnGroundPct)
+          ? a.timeOnGroundPct
+          : null;
+      const bTog =
+        typeof b.timeOnGroundPct === 'number' && Number.isFinite(b.timeOnGroundPct)
+          ? b.timeOnGroundPct
+          : null;
+      return compareNullableScores(aTog, bTog, a.name, b.name, 'HIGH_WINS', reverse);
     }
 
     if (sortBy === 'yoy') {
@@ -84,6 +111,18 @@ export function sortDraftPlayers<T extends DraftPlayer>(
       const aAdp = typeof a.adp === 'number' && Number.isFinite(a.adp) ? a.adp : null;
       const bAdp = typeof b.adp === 'number' && Number.isFinite(b.adp) ? b.adp : null;
       return compareNullableScores(aAdp, bAdp, a.name, b.name, 'LOW_WINS', reverse);
+    }
+
+    if (sortBy === 'adpDelta') {
+      const aDelta =
+        typeof (a as ProjectedResearchPlayer).adpValueDelta === 'number'
+          ? ((a as ProjectedResearchPlayer).adpValueDelta ?? null)
+          : null;
+      const bDelta =
+        typeof (b as ProjectedResearchPlayer).adpValueDelta === 'number'
+          ? ((b as ProjectedResearchPlayer).adpValueDelta ?? null)
+          : null;
+      return compareNullableScores(aDelta, bDelta, a.name, b.name, 'HIGH_WINS', reverse);
     }
 
     if (sortBy.startsWith('category:')) {

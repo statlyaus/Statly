@@ -12,6 +12,7 @@ export interface DraftPlayerSeasonSummary {
   season: number;
   club?: string;
   gamesPlayed: number;
+  timeOnGroundPct?: number;
   stats: Partial<import('@/types/fantasyCategories').PlayerStats>;
   seasonTotals: Partial<import('@/types/fantasyCategories').PlayerStats>;
   statlyZScore: number;
@@ -32,7 +33,13 @@ export interface DraftPlayer {
   averagePoints?: number;
   tier?: number;
   adp?: number; // Average Draft Position
+  adpDraftCount?: number;
+  rosteredPct?: number;
+  byeRounds?: number[];
+  timeOnGroundPct?: number;
   injuryStatus?: 'healthy' | 'questionable' | 'injured' | 'out';
+  injuryDetail?: string;
+  injuryReturn?: string;
   isAvailable: boolean;
   draftedBy?: string;
   pickNumber?: number;
