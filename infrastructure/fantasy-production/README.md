@@ -9,7 +9,8 @@ for the separate public AFL Trades site).
 ## Architecture
 
 - **Cloud SQL PostgreSQL 16** (`database.tf`): Dedicated `statly_fantasy` database with TLS-only
-  connections (`ENCRYPTED_ONLY`), automated daily backups, 7-day PITR, `deletion_protection = true`,
+  connections (`ENCRYPTED_ONLY`), automated daily backups, 7-day PITR, `deletion_protection = true`
+  (stops OpenTofu deleting it) and `deletion_protection_enabled = true` (Google refuses any deletion),
   explicit `max_connections = 50`, and separate non-superuser `statly_app` and `statly_migrate`
   accounts.
 - **Cloud Run Services & Worker Pool** (`compute.tf`):

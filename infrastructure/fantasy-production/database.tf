@@ -13,6 +13,9 @@ resource "google_sql_database_instance" "fantasy" {
     disk_size         = var.database_disk_size_gb
     disk_autoresize   = true
 
+    # Google refuses to delete the instance while this is on. deletion_protection above only stops OpenTofu.
+    deletion_protection_enabled = true
+
     backup_configuration {
       enabled                        = true
       start_time                     = "17:00" # 03:00–04:00 Melbourne time
