@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 import { useAuth } from '@/contexts/AuthContext';
 import Alert from '@/components/ui/Alert';
@@ -39,8 +40,12 @@ export default function LeaguePageClient({
   initialTradeDigest,
   initialTab,
 }: Props) {
-  const { user } = useAuth();
-  const currentUserId = user?.uid ?? initialUserId ?? undefined;
+  const { user, loading: signInLoading } = useAuth();
+  const router = useRouter();
+  // The server's coach stands in only while sign-in loads. After that, signing out or switching
+  // account in another tab must not leave their team and trades on screen.
+  const currentUserId = user?.uid ?? (signInLoading ? initialUserId : null) ?? undefined;
+  const viewerChanged = Boolean(initialUserId) && currentUserId !== initialUserId;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(errorMsg ?? null);
   const [curLeague, setCurLeague] = useState<League | null>(league);
@@ -51,6 +56,10 @@ export default function LeaguePageClient({
     setCurLeague(league);
     setCurMembers(members);
   }, [errorMsg, league, members]);
+
+  useEffect(() => {
+    if (viewerChanged) router.refresh();
+  }, [currentUserId, router, viewerChanged]);
 
   const fetchLeagueSnapshot = useCallback(
     async (signal?: AbortSignal) => {
@@ -185,9 +194,9 @@ export default function LeaguePageClient({
           members={curMembers}
           currentUserId={currentUserId}
           onMembersChange={handleMembersChange}
-          initialTradeCentre={initialTradeCentre}
-          initialTradeCentreError={initialTradeCentreError}
-          initialTradeDigest={initialTradeDigest}
+          initialTradeCentre={viewerChanged ? null : initialTradeCentre}
+          initialTradeCentreError={viewerChanged ? null : initialTradeCentreError}
+          initialTradeDigest={viewerChanged ? null : initialTradeDigest}
           initialTab={initialTab}
         />
       </div>
