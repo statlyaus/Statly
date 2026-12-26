@@ -179,6 +179,18 @@ describe('a club’s trades page', () => {
     expect(chains.getByRole('button', { name: 'Replay' })).toBeInTheDocument();
   });
 
+  it('names each stop of a chain by the words it shows', () => {
+    const essendon = model('Essendon');
+    render(<ClubTradesPage model={essendon} stories={[]} />);
+    const { tradeIds } = essendon.page.chains[0]!;
+    const first = essendon.page.trades.find(({ id }) => id === tradeIds[0])!;
+    const stop = region(/Follow a pick/u).getByRole('button', {
+      name: new RegExp(`^Trade 1 of ${tradeIds.length}, ${first.year} `, 'u'),
+    });
+    expect(stop).not.toHaveAttribute('aria-label');
+    for (const { name } of first.clubs) expect(stop).toHaveAccessibleName(new RegExp(name, 'u'));
+  });
+
   it('lists every trade once with a link to its page', () => {
     const essendon = model('Essendon');
     const { container } = render(<ClubTradesPage model={essendon} stories={[]} />);

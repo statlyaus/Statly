@@ -81,7 +81,6 @@ export function ChainTrack({
                 <button
                   type="button"
                   aria-current={on ? 'step' : undefined}
-                  aria-label={`Trade ${at + 1} of ${count}, ${trade.year} with ${nameList(names)}`}
                   onClick={() => onStep(at)}
                   className={`flex w-full cursor-pointer flex-col items-center pb-2 ${focusInset}`}
                 >
@@ -102,21 +101,21 @@ export function ChainTrack({
                       />
                     ))}
                   </span>
-                  <span
-                    aria-hidden="true"
-                    className="mt-2.5 px-1 text-center font-display text-xs leading-tight sm:text-sm"
-                  >
+                  {/* The button's name is what it shows, so voice control can press it by its words. */}
+                  <span className="mt-2.5 px-1 text-center font-display text-xs leading-tight sm:text-sm">
+                    <span className="sr-only">{`Trade ${at + 1} of ${count}, `}</span>
                     <span
                       className={`mb-1 block tabular-nums ${on ? 'font-bold underline decoration-2 underline-offset-4' : 'text-muted-foreground'}`}
                     >
                       {trade.year}
-                    </span>
+                    </span>{' '}
                     {names.map((name) => (
                       <span key={name} className="block font-bold">
-                        <span className="sm:hidden">{clubStyle(name).abbreviation}</span>
-                        <span className="max-sm:hidden">{name}</span>
+                        <span className="sm:hidden">{clubStyle(name).abbreviation} </span>
+                        <span className="max-sm:hidden">{name} </span>
                       </span>
                     ))}
+                    <span className="sr-only sm:hidden">{`with ${nameList(names)}`}</span>
                   </span>
                 </button>
               </li>
