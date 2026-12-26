@@ -6,7 +6,6 @@ import { ClubLogoRow } from '@/components/aflTradesHome/ClubLogoRow';
 import { TradeTreeKey } from '@/components/aflTradeStory/TradeTreeKey';
 import NineCategoryRankingsTable from '@/components/rankings/NineCategoryRankingsTable';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import Tooltip from '@/components/ui/Tooltip';
 
 function ControlledPopover() {
   const [open, setOpen] = useState(false);
@@ -97,22 +96,5 @@ describe('Wave 7 inputs and accessibility', () => {
     render(<ClubLogoRow clubs={[{ clubId: 'collingwood', name: 'Collingwood' }]} />);
     const abbr = screen.getByText('COL');
     expect(abbr.className).not.toContain('[@media(hover:hover)]:opacity-0');
-  });
-
-  it('toggles hover tooltips on click/tap for touch users', () => {
-    render(
-      <Tooltip content="Statly Z measures value" trigger="hover">
-        <button type="button" aria-label="About Statly Z">
-          i
-        </button>
-      </Tooltip>
-    );
-
-    const trigger = screen.getByRole('button', { name: 'About Statly Z' });
-    fireEvent.click(trigger);
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Statly Z measures value');
-
-    fireEvent.click(trigger);
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 });

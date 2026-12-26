@@ -11,7 +11,7 @@ import {
   createApprovedAflTradeExternalSourcePolicies,
   type ApprovedAflTradeExternalSourcePolicyInput,
 } from '../source/approvedExternalDraftTradeSourcePolicies';
-import type { AflTradeSourceRightsProposal } from '../source/sourceContracts';
+import type { AflTradeSourceRightsProposal } from '../source/sourceRights';
 
 export interface RecordApprovedAflTradeExternalSourcesInput {
   policy: ApprovedAflTradeExternalSourcePolicyInput;

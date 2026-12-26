@@ -8,7 +8,7 @@ import {
   aflTradeSourceRightsProposalSchema,
   type AflTradeSourceFieldUse,
   type AflTradeSourceRightsProposal,
-} from './sourceContracts';
+} from './sourceRights';
 
 export const APPROVED_AFL_TRADE_FITZROY_PLAYER_STAT_CAPABILITIES = [
   'afl-tables-player-stats',

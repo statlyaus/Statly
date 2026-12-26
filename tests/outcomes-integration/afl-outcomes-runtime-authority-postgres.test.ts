@@ -5,7 +5,7 @@ import { createAflTradeContentAddress } from '@/server/aflTradeIntelligence/arti
 import {
   aflTradeProjectionManifestSchema,
   aflTradePublicationManifestSchema,
-} from '@/server/aflTradeIntelligence/artifacts/manifestContracts';
+} from '@/server/aflTradeIntelligence/artifacts/publicationProjectionManifests';
 import { createPostgresAflTradeGateDecisionLedgerRepository } from '@/server/aflTradeIntelligence/governance/postgresGateDecisionLedgerRepository';
 import { recordApprovedAflTradeFitzRoySources } from '@/server/aflTradeIntelligence/governance/recordApprovedFitzRoySources';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';

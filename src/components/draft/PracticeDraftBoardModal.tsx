@@ -1,9 +1,10 @@
 'use client';
 
-import type { ReactElement } from 'react';
+import { useEffect, type ReactElement } from 'react';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { useEscapeKey, useFocusTrap } from '@/hooks/useAccessibility';
 import {
   BOT_PERSONALITY_LABELS,
   getTeamIndexForPick,
@@ -37,6 +38,17 @@ export default function PracticeDraftBoardModal({
   state,
   onClose,
 }: PracticeDraftBoardModalProps): ReactElement {
+  const dialogRef = useFocusTrap<HTMLDivElement>(true);
+  useEscapeKey(onClose, true);
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
+
   const totalRounds = getTotalRounds(state.config.positionLimits);
   const teamCount = state.config.teamCount;
 
@@ -46,13 +58,21 @@ export default function PracticeDraftBoardModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/60 p-3 sm:p-6"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Full draft board"
-    >
-      <div className="flex max-h-[90vh] w-full max-w-[1400px] flex-col overflow-hidden rounded-cut-float border border-border bg-card shadow-hard">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Close draft board"
+        onClick={onClose}
+        className="fixed inset-0 bg-foreground/60"
+      />
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Full draft board"
+        className="relative z-10 flex max-h-[90vh] w-full max-w-[1400px] flex-col overflow-hidden rounded-cut-float border border-border bg-card shadow-hard"
+      >
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
           <div>
             <h2 className="heading-card">Full Draft Board</h2>

@@ -7,14 +7,6 @@ const guardedRoutes = [
     path: 'src/app/api/create-test-draft/route.ts',
     firstSensitiveOperation: 'request.json()',
   },
-  {
-    path: 'src/app/api/test-lobby/route.ts',
-    firstSensitiveOperation: 'loadLobbySchemaDiagnostic()',
-  },
-  {
-    path: 'src/app/api/drafts/[id]/debug/route.ts',
-    firstSensitiveOperation: 'await params',
-  },
 ] as const;
 
 describe('development tools architecture', () => {

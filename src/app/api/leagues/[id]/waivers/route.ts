@@ -206,7 +206,7 @@ async function loadAvailablePlayers(input: {
   const waiverHolds = await loadWaiverOnlyHolds(prisma, {
     leagueIds: [input.leagueId],
     playerIds: players.map((player) => player.id),
-  }).catch(() => []);
+  });
   const holdByPlayerId = new Map(waiverHolds.map((hold) => [hold.playerId, hold]));
   const items = players.map((player) => {
     const draftPlayer = buildAvailableDraftPlayer(player, input.statsLookup);

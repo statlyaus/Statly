@@ -4,7 +4,7 @@ import { createAflTradeContentAddress } from '@/server/aflTradeIntelligence/arti
 import {
   aflTradeProjectionManifestSchema,
   aflTradePublicationManifestSchema,
-} from '@/server/aflTradeIntelligence/artifacts/manifestContracts';
+} from '@/server/aflTradeIntelligence/artifacts/publicationProjectionManifests';
 import type { AflTradeGateDecisionLedger } from '@/server/aflTradeIntelligence/governance/gateDecisionLedger';
 import type { AflTradeGateCode } from '@/server/aflTradeIntelligence/governance/gateDecisionTypes';
 import {

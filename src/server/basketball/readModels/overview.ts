@@ -102,7 +102,10 @@ async function freshness(
   now: Date
 ): Promise<BasketballDataFreshness> {
   const run = await client.nbaIngestRun.findFirst({
-    where: { job, outcome: 'SUCCEEDED' },
+    where: {
+      job: job === 'BOX_SCORES' ? { in: ['BOX_SCORES', 'BACKFILL'] } : job,
+      outcome: 'SUCCEEDED',
+    },
     orderBy: { finishedAt: { sort: 'desc', nulls: 'last' } },
     select: { finishedAt: true },
   });

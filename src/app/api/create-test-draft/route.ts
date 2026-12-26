@@ -220,7 +220,6 @@ export async function GET(_request: NextRequest) {
     endpoints: {
       createDraft: 'POST /api/create-test-draft',
       listDrafts: 'GET /api/drafts/list',
-      testLobby: 'GET /api/test-lobby',
     },
   });
 }
