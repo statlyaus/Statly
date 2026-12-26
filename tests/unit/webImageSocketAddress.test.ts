@@ -20,8 +20,8 @@ describe('draft room address in the web image', () => {
     const lookup = workflow.indexOf('gcloud run services describe statly-fantasy-web');
 
     expect(lookup).toBeGreaterThan(-1);
-    expect(lookup).toBeLessThan(workflow.indexOf('gcloud builds submit'));
-    expect(workflow).toContain('                  "NEXT_PUBLIC_SOCKET_URL",\n');
+    expect(lookup).toBeLessThan(workflow.indexOf('docker/build-push-action'));
+    expect(workflow).toContain('NEXT_PUBLIC_SOCKET_URL=${{ env.NEXT_PUBLIC_SOCKET_URL }}');
   });
 });
 
@@ -34,8 +34,7 @@ describe('GIPHY key in the web image', () => {
 
     const workflow = read('.github/workflows/deploy-fantasy-gcp.yml');
     expect(workflow).toContain(
-      'NEXT_PUBLIC_GIPHY_WEB_SDK_KEY: ${{ vars.NEXT_PUBLIC_GIPHY_WEB_SDK_KEY }}'
+      'NEXT_PUBLIC_GIPHY_WEB_SDK_KEY=${{ vars.NEXT_PUBLIC_GIPHY_WEB_SDK_KEY }}'
     );
-    expect(workflow).toContain('                  "NEXT_PUBLIC_GIPHY_WEB_SDK_KEY",\n');
   });
 });
