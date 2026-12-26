@@ -241,6 +241,9 @@ it('finalizes a genuine-scale season in bounded memory and time where the pre-02
   } finally {
     session.release();
   }
+  // Autovacuum used to analyse the new season before the measurement in some runs and not in others,
+  // and the finalization takes up to twice as long without statistics.
+  await pool.query('ANALYZE');
   const size = await pool.query<{ rows: number; content_bytes: number }>(
     `SELECT (SELECT count(*)::INTEGER FROM outcome_hpn_pav_input_row WHERE input_set_id=$1) AS rows,
             octet_length(input_set_canonical_json) AS content_bytes
