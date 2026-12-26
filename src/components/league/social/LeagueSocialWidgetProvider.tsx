@@ -45,6 +45,9 @@ export interface LeagueSocialWidgetController {
   close: () => void;
   minimize: () => void;
   setLeagueContext: (leagueId: string | null, name?: string) => void;
+  /** Where the app header holds the chat button on phones; null when the page has no header. */
+  launcherSlot: HTMLElement | null;
+  setLauncherSlot: (slot: HTMLElement | null) => void;
   clearComposerContext: () => void;
 }
 
@@ -103,6 +106,7 @@ export function LeagueSocialWidgetProvider({
   const [mode, setMode] = useState<LeagueSocialWidgetMode>('closed');
   const [hasOpened, setHasOpened] = useState(false);
   const [view, setView] = useState<LeagueSocialView>('chat');
+  const [launcherSlot, setLauncherSlot] = useState<HTMLElement | null>(null);
   const [boundComposerContext, setBoundComposerContext] =
     useState<LeagueBoundComposerContext | null>(null);
 
@@ -166,6 +170,8 @@ export function LeagueSocialWidgetProvider({
       close,
       minimize,
       setLeagueContext,
+      launcherSlot,
+      setLauncherSlot,
       clearComposerContext,
     }),
     [
@@ -173,6 +179,7 @@ export function LeagueSocialWidgetProvider({
       close,
       composerContext,
       hasOpened,
+      launcherSlot,
       leagueId,
       leagueName,
       minimize,
@@ -196,4 +203,10 @@ export function useLeagueSocialWidget(): LeagueSocialWidgetController {
     throw new Error('useLeagueSocialWidget must be used within a LeagueSocialWidgetProvider');
   }
   return context;
+}
+
+/** An empty spot in the app header that the chat button moves into on phones. */
+export function LeagueChatLauncherSlot(): React.JSX.Element | null {
+  const setSlot = useContext(LeagueSocialWidgetContext)?.setLauncherSlot;
+  return setSlot ? <span ref={setSlot} className="contents md:hidden" /> : null;
 }

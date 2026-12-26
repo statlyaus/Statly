@@ -169,7 +169,9 @@ function PlayerList({
           <li key={player.id} className="flex min-w-0 items-center gap-2">
             <GuernseyIcon guernsey={guernseyFor(player.club)} className="h-6 w-5 shrink-0" />
             <span className="min-w-0">
-              <span className="block truncate font-bold">{player.name}</span>
+              <span className="block truncate font-bold max-md:whitespace-normal max-md:break-words">
+                {player.name}
+              </span>
               <span className="block text-xs font-medium text-muted-foreground">
                 {getTeamAbbreviation(player.club)} · {player.position}
               </span>

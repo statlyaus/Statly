@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 
 import { ResultChip, TeamMark } from '@/components/scores/MatchupScore';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -31,7 +31,11 @@ export function StandingsResults({
     () => new Map(data.teams.map((team) => [team.memberId, team])),
     [data.teams]
   );
-  const minWidth = `${15 + data.rounds.length * 4.75}rem`;
+  // The team column plus the rounds; it is narrower on a phone, so more rounds show beside it.
+  const widths = {
+    '--results-min': `${15 + data.rounds.length * 4.75}rem`,
+    '--results-min-phone': `${9 + data.rounds.length * 4}rem`,
+  } as CSSProperties;
 
   if (data.rounds.length === 0) {
     return (
@@ -57,7 +61,13 @@ export function StandingsResults({
         aria-label="Results by round table"
         className="relative overflow-x-auto focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2"
       >
-        <table className={cn(tableStyles.table, 'table-fixed')} style={{ minWidth }}>
+        <table
+          className={cn(
+            tableStyles.table,
+            'min-w-[var(--results-min)] table-fixed max-md:min-w-[var(--results-min-phone)]'
+          )}
+          style={widths}
+        >
           <caption className="sr-only">Results by round for every team, in ladder order</caption>
           <thead>
             <tr className={cn(tableStyles.headRow, 'bg-muted')}>
@@ -65,7 +75,7 @@ export function StandingsResults({
                 scope="col"
                 className={cn(
                   tableStyles.th,
-                  'sticky left-0 z-10 w-60 bg-muted py-2 pl-4 pr-2 text-left shadow-[1px_0_0_0_var(--border)]'
+                  'sticky left-0 z-10 w-60 bg-muted py-2 pl-4 pr-2 max-md:w-36 max-md:pl-3 text-left shadow-[1px_0_0_0_var(--border)]'
                 )}
               >
                 Team
@@ -99,21 +109,23 @@ export function StandingsResults({
                     scope="row"
                     className={cn(
                       tableStyles.td,
-                      'sticky left-0 z-10 py-1 pl-4 pr-2 text-left font-normal shadow-[1px_0_0_0_var(--border)]',
+                      'sticky left-0 z-10 py-1 pl-4 pr-2 max-md:pl-3 text-left font-normal shadow-[1px_0_0_0_var(--border)]',
                       rowBg
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-2">
-                      <span className="w-5 text-right text-sm font-bold tabular-nums text-foreground">
+                      <span className="w-5 text-right text-sm font-bold max-md:shrink-0 tabular-nums text-foreground">
                         {team.rank}
                       </span>
-                      <TeamMark
-                        teamName={team.teamName}
-                        logoUrl={team.teamLogoUrl}
-                        logoFraming={team.teamLogoFraming}
-                        size="sm"
-                      />
-                      <span className="truncate font-semibold text-foreground">
+                      <span className="max-md:hidden md:contents">
+                        <TeamMark
+                          teamName={team.teamName}
+                          logoUrl={team.teamLogoUrl}
+                          logoFraming={team.teamLogoFraming}
+                          size="sm"
+                        />
+                      </span>
+                      <span className="min-w-0 break-words font-semibold text-foreground max-md:leading-tight md:truncate">
                         {team.teamName}
                       </span>
                     </span>
@@ -225,7 +237,7 @@ function ResultCell({
     },
     onFocus: () => onShow(label),
     onBlur: onHide,
-    className: `mx-auto flex min-h-10 w-full max-w-16 items-center justify-center rounded-md hover:bg-muted ${focusInset}`,
+    className: `mx-auto flex min-h-10 w-full max-w-16 max-md:min-h-11 items-center justify-center rounded-md hover:bg-muted ${focusInset}`,
   };
   return href ? (
     <Link href={href} {...common}>

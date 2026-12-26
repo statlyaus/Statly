@@ -24,7 +24,7 @@ export function LeagueBasicsSection({
   const { settings, updateLeagueSettings, teamFillPercent, reportFieldError } = form;
 
   return (
-    <section className="border border-border bg-card p-5" aria-labelledby={titleId}>
+    <section className="border border-border bg-card p-5 max-md:p-4" aria-labelledby={titleId}>
       <h3 id={titleId} className="heading-card text-foreground">
         Basic information
       </h3>
@@ -71,12 +71,9 @@ export function LeagueBasicsSection({
               aria-valuenow={memberCount}
               aria-valuemin={0}
               aria-valuemax={settings.league.maxTeams}
-              className="mt-3 h-2 rounded-full bg-muted"
+              className="mt-3 h-2 bg-muted"
             >
-              <div
-                className="h-2 rounded-full bg-product-accent"
-                style={{ width: `${teamFillPercent}%` }}
-              />
+              <div className="h-2 bg-product-accent" style={{ width: `${teamFillPercent}%` }} />
             </div>
           </div>
         </div>

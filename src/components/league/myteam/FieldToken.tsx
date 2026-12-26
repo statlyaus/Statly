@@ -29,7 +29,7 @@ export function StripRow({
 }): React.JSX.Element | null {
   if (views.length === 0 && !empty) return null;
   return (
-    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2 px-3 py-2">
+    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2 max-md:gap-1 px-3 py-2">
       <div>
         <h4 className="text-xs font-semibold text-foreground">{title}</h4>
         <p className="text-[0.6875rem] text-muted-foreground">{note}</p>
@@ -37,7 +37,7 @@ export function StripRow({
       {views.length === 0 ? (
         <p className="text-sm text-muted-foreground">{empty}</p>
       ) : (
-        <ul className="grid grid-cols-4 gap-1">
+        <ul className="grid grid-cols-4 gap-1 max-md:grid-cols-[repeat(auto-fill,minmax(3.25rem,1fr))]">
           {views.map((view) => (
             <li key={view.key}>
               <Token view={view} surface="card" dimmed={dim(view)} />
@@ -129,10 +129,12 @@ export function Token({
         ) : null}
       </span>
       <span
-        className={`mt-0.5 flex w-full min-w-0 items-center justify-center gap-0.5 rounded-sm px-1 text-[0.6875rem] font-semibold leading-[1.125rem] ${pill}`}
+        className={`mt-0.5 flex w-full min-w-0 items-center justify-center gap-0.5 rounded-sm px-1 max-md:px-0 text-[0.6875rem] font-semibold leading-[1.125rem] ${pill}`}
       >
         {view.locked ? <Lock aria-hidden="true" className="size-2.5 shrink-0" /> : null}
-        <span className="truncate">{view.player ? surname(view.player.name) : 'Empty'}</span>
+        <span className="truncate max-md:whitespace-normal max-md:text-center max-md:[overflow-wrap:anywhere] max-[22.4rem]:tracking-tighter">
+          {view.player ? surname(view.player.name) : 'Empty'}
+        </span>
       </span>
     </button>
   );

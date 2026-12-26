@@ -142,7 +142,7 @@ export function StandingsRace({ data }: { data: StandingsData }): React.JSX.Elem
                     </span>
                     <span className="min-w-0">
                       <span
-                        className={`block truncate text-sm text-foreground ${isYou || isActive ? 'font-semibold' : ''}`}
+                        className={`block break-words text-sm md:truncate text-foreground ${isYou || isActive ? 'font-semibold' : ''}`}
                       >
                         {team.teamName}
                       </span>

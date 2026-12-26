@@ -5,45 +5,32 @@ import { focusOutline, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { formatCategoryValue } from '@/types/fantasyCategories';
 
+import { levelRows, PLAYING_GROUND, slotLabel, type BoxScoreRow } from './boxScoreRows';
 import { statKey } from './changedStats';
 import { PlayerCategoryCell } from './MatchupDetailCards';
-import type { MatchupCategoryRow, MatchupModel, MatchupPlayerContribution } from './matchupTypes';
+import type { MatchupCategoryRow, MatchupModel, MatchupSide } from './matchupTypes';
+import { PhonePlayerStats } from './PhonePlayerStats';
 import { PlayerGameLine } from './PlayerGameLine';
 
-const SLOT_LABELS: Record<string, string> = { INTERCHANGE: 'INT', BENCH: 'BN' };
 /** Two tables of nine categories fit beside each other on a 1280px screen; more do not. */
 const SIDE_BY_SIDE_CATEGORIES = 9;
 
-interface BoxScoreRow {
-  slot: string;
-  /** Null keeps the row level with the other team's player in the same position. */
-  player: MatchupPlayerContribution | null;
-}
-
-/** A team's rows, with an empty row wherever only the other team has a player in the position. */
-export function levelRows(
-  players: readonly MatchupPlayerContribution[],
-  opponents: readonly MatchupPlayerContribution[]
-): BoxScoreRow[] {
-  const slots = [...new Set([...players, ...opponents].map((player) => player.slot))];
-  const order = ['DEF', 'MID', 'RUC', 'FWD', 'UTIL', 'INTERCHANGE', 'BENCH'];
-  slots.sort((a, b) => order.indexOf(a) - order.indexOf(b));
-  return slots.flatMap((slot) => {
-    const own = players.filter((player) => player.slot === slot);
-    const length = Math.max(own.length, opponents.filter((player) => player.slot === slot).length);
-    return Array.from({ length }, (_, index) => ({ slot, player: own[index] ?? null }));
-  });
-}
+/** An empty message is a box of its own beside the tables, and plain text inside the phone's card. */
+const emptyBox =
+  'border border-border bg-card px-4 py-5 text-sm text-muted-foreground max-md:border-0 max-md:p-0';
 
 export function TeamBoxScores({
   matchup,
   isViewer,
+  firstSide = 'home',
   changed,
   timeZone,
 }: {
   matchup: MatchupModel;
   /** The viewer plays in it, so he can set a missing lineup. */
   isViewer: boolean;
+  /** The team a phone shows first. */
+  firstSide?: MatchupSide;
   changed: ReadonlySet<string>;
   timeZone?: string;
 }) {
@@ -51,24 +38,16 @@ export function TeamBoxScores({
   const awayPlayers = matchup.awayMember?.players ?? [];
 
   if (!homePlayers.length && !awayPlayers.length && matchup.status === 'FINAL') {
-    return (
-      <p className="border border-border bg-card px-4 py-5 text-sm text-muted-foreground">
-        No players were recorded for this matchup.
-      </p>
-    );
+    return <p className={emptyBox}>No players were recorded for this matchup.</p>;
   }
 
   if (!homePlayers.length && !awayPlayers.length && !isViewer) {
-    return (
-      <p className="border border-border bg-card px-4 py-5 text-sm text-muted-foreground">
-        Neither team has set a lineup yet.
-      </p>
-    );
+    return <p className={emptyBox}>Neither team has set a lineup yet.</p>;
   }
 
   if (!homePlayers.length && !awayPlayers.length) {
     return (
-      <div className="border border-border bg-card px-4 py-5 text-sm text-muted-foreground">
+      <div className={emptyBox}>
         <div className="font-semibold text-foreground">Set your lineup</div>
         <p className="mt-1">
           No players are set for this matchup yet. Open the My Team tab to pick your lineup.
@@ -90,7 +69,13 @@ export function TeamBoxScores({
               : 'A player’s stats arrive after his game ends.'}
         </p>
       </div>
-      <div className={cn('grid gap-4', sideBySide && '@min-[72rem]:grid-cols-2')}>
+      <PhonePlayerStats
+        matchup={matchup}
+        firstSide={firstSide}
+        changed={changed}
+        timeZone={timeZone}
+      />
+      <div className={cn('grid gap-4 max-md:hidden', sideBySide && '@min-[72rem]:grid-cols-2')}>
         {(['home', 'away'] as const).map((side) => (
           <TeamBoxScoreTable
             key={side}
@@ -295,8 +280,7 @@ function PlayerRow({
   timeZone?: string;
 }) {
   const playing = player?.game?.state === 'IN_PROGRESS';
-  // Opaque, because the pinned cells sit over the numbers; paler than a changed number's fill.
-  const ground = playing ? 'bg-[color-mix(in_oklab,var(--accent)_40%,var(--card))]' : 'bg-card';
+  const ground = playing ? PLAYING_GROUND : 'bg-card';
   return (
     <tr className={cn(tableStyles.row, 'h-14', ground)}>
       <td
@@ -306,7 +290,7 @@ function PlayerRow({
           ground
         )}
       >
-        {SLOT_LABELS[slot] ?? slot}
+        {slotLabel(slot)}
       </td>
       {player ? (
         <>

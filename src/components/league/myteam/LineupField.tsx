@@ -150,7 +150,7 @@ export function LineupField(props: LineupFieldProps): React.JSX.Element {
                   {line.spots.map((spot) => {
                     const view = spotView(spot);
                     return (
-                      <li key={view.key} className="flex justify-center px-1">
+                      <li key={view.key} className="flex justify-center px-1 max-md:px-0.5">
                         <div className="w-full max-w-[5.25rem]">
                           <Token view={view} surface="grass" dimmed={dim(view)} />
                         </div>

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -184,10 +184,11 @@ describe('LeagueTabs co-commissioner competition access', () => {
     );
 
     expect(await screen.findByRole('heading', { name: league.name })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Overview' })).toHaveAttribute(
-      'aria-current',
-      'page'
-    );
+    expect(
+      within(screen.getByRole('navigation', { name: 'League sections' })).getByRole('button', {
+        name: 'Overview',
+      })
+    ).toHaveAttribute('aria-current', 'page');
 
     mocks.tab = 'not-a-league-tab';
     view.rerender(
@@ -199,9 +200,10 @@ describe('LeagueTabs co-commissioner competition access', () => {
       />
     );
 
-    expect(screen.getByRole('button', { name: 'Overview' })).toHaveAttribute(
-      'aria-current',
-      'page'
-    );
+    expect(
+      within(screen.getByRole('navigation', { name: 'League sections' })).getByRole('button', {
+        name: 'Overview',
+      })
+    ).toHaveAttribute('aria-current', 'page');
   });
 });

@@ -204,43 +204,70 @@ const loadPracticeDraftPool = unstable_cache(
   { revalidate: 300 }
 );
 
-async function loadUserLeaguePresets(userId: string): Promise<PracticeLeaguePreset[]> {
+async function loadUserLeaguePresets(
+  userId: string,
+  preferredLeagueId?: string | null
+): Promise<PracticeLeaguePreset[]> {
   try {
     const memberships = await prisma.leagueMember.findMany({
       where: { userId },
-      select: { leagueId: true, isActive: true, status: true },
+      select: { leagueId: true, isActive: true, status: true, draftSlot: true },
     });
-    const leagueIds = memberships.filter(isActivePrismaMembership).map((m) => m.leagueId);
+    const activeMemberships = memberships.filter(isActivePrismaMembership);
+    const leagueIds = activeMemberships.map((m) => m.leagueId);
     if (leagueIds.length === 0) return [];
+    const draftSlotByLeagueId = new Map(
+      activeMemberships.map((m) => [m.leagueId, m.draftSlot ?? null] as const)
+    );
+
+    const leagueSelect = {
+      id: true,
+      name: true,
+      settings: {
+        select: {
+          maxTeams: true,
+          draftType: true,
+          positionLimitsJson: true,
+        },
+      },
+    } as const;
 
     const leagues = await prisma.league.findMany({
       where: { id: { in: leagueIds } },
-      select: {
-        id: true,
-        name: true,
-        settings: {
-          select: {
-            maxTeams: true,
-            draftType: true,
-            positionLimitsJson: true,
-          },
-        },
-      },
+      select: leagueSelect,
       orderBy: { createdAt: 'desc' },
       take: 10,
     });
+
+    if (
+      preferredLeagueId &&
+      leagueIds.includes(preferredLeagueId) &&
+      !leagues.some((league) => league.id === preferredLeagueId)
+    ) {
+      const preferred = await prisma.league.findUnique({
+        where: { id: preferredLeagueId },
+        select: leagueSelect,
+      });
+      if (preferred) {
+        leagues.unshift(preferred);
+      }
+    }
 
     return leagues.map((league) => {
       const teamCount = Math.min(12, Math.max(4, league.settings?.maxTeams ?? 8));
       const format: PracticeDraftFormat =
         league.settings?.draftType === 'LINEAR' ? 'LINEAR' : 'SNAKE';
       const positionLimits = normalizeDraftPositionLimits(league.settings?.positionLimitsJson);
+      const rawSlot = draftSlotByLeagueId.get(league.id) ?? null;
+      const userDraftSlot =
+        typeof rawSlot === 'number' && rawSlot >= 1 && rawSlot <= teamCount ? rawSlot : null;
       return {
         leagueId: league.id,
         leagueName: league.name,
         teamCount,
         positionLimits,
         format,
+        userDraftSlot,
       };
     });
   } catch {
@@ -278,12 +305,27 @@ function DraftRoomBar({ isAuthenticated }: { isAuthenticated: boolean }) {
   );
 }
 
-export default async function PracticeDraftPage() {
-  const userId = await getAuthenticatedUserIdFromServerContext();
+interface PracticeDraftPageProps {
+  searchParams?: Promise<{ leagueId?: string | string[] }>;
+}
+
+export default async function PracticeDraftPage({ searchParams }: PracticeDraftPageProps) {
+  const [userId, resolvedSearchParams] = await Promise.all([
+    getAuthenticatedUserIdFromServerContext(),
+    searchParams ?? Promise.resolve({} as { leagueId?: string | string[] }),
+  ]);
+
+  const rawLeagueId = resolvedSearchParams?.leagueId;
+  const initialLeagueId =
+    typeof rawLeagueId === 'string'
+      ? rawLeagueId.trim() || null
+      : Array.isArray(rawLeagueId)
+        ? rawLeagueId[0]?.trim() || null
+        : null;
 
   const [{ players, statsSeason }, leaguePresets] = await Promise.all([
     loadPracticeDraftPool(),
-    userId ? loadUserLeaguePresets(userId) : Promise.resolve([]),
+    userId ? loadUserLeaguePresets(userId, initialLeagueId) : Promise.resolve([]),
   ]);
 
   return (
@@ -293,6 +335,7 @@ export default async function PracticeDraftPage() {
         players={players}
         statsSeason={statsSeason}
         leaguePresets={leaguePresets}
+        initialLeagueId={initialLeagueId}
         isAuthenticated={Boolean(userId)}
       />
     </>

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import LeagueTabs from '@/components/league/LeagueTabs';
@@ -64,7 +64,10 @@ describe('LeagueTabs roster links', () => {
     render(<LeagueTabs league={league} members={members} currentUserId="statly-dev-tester" />);
 
     expect(await screen.findByRole('heading', { level: 2, name: 'My team' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'My Team' })).toHaveAttribute('aria-current', 'page');
+    for (const name of ['League sections', 'League tabs']) {
+      const nav = within(screen.getByRole('navigation', { name }));
+      expect(nav.getByRole('button', { name: 'My Team' })).toHaveAttribute('aria-current', 'page');
+    }
     expect(screen.queryByRole('button', { name: 'My Roster' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'My Lineup' })).not.toBeInTheDocument();
   });

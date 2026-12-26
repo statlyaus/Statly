@@ -45,6 +45,12 @@ export interface LeaguePlayerResearchDraftContext {
   canQueue: boolean;
 }
 
+export interface LeaguePlayerResearchWatchlistEntry {
+  playerId: string;
+  priority: number;
+  notes?: string;
+}
+
 export interface LeaguePlayerResearchSnapshot {
   leagueId: string;
   seasonYear: number | null;
@@ -57,6 +63,7 @@ export interface LeaguePlayerResearchSnapshot {
   draft: LeaguePlayerResearchDraftContext | null;
   queuePlayerIds: string[];
   watchedPlayerIds: string[];
+  watchlistItems: LeaguePlayerResearchWatchlistEntry[];
   players: DraftPlayer[];
 }
 
@@ -271,7 +278,7 @@ export async function loadLeaguePlayerResearchSnapshot(input: {
             player: { active: true },
           },
           orderBy: { priority: 'asc' },
-          select: { playerId: true },
+          select: { playerId: true, priority: true, notes: true },
         })
       : Promise.resolve([]),
     loadDraftPoolIntelligence({
@@ -373,6 +380,11 @@ export async function loadLeaguePlayerResearchSnapshot(input: {
       : null,
     queuePlayerIds: queueRows.map((row) => row.playerId),
     watchedPlayerIds: watchlistRows.map((row) => row.playerId),
+    watchlistItems: watchlistRows.map((row) => ({
+      playerId: row.playerId,
+      priority: row.priority ?? 1,
+      ...(row.notes ? { notes: row.notes } : {}),
+    })),
     players,
   };
 }

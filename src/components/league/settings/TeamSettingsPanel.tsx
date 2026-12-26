@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { cn } from '@/lib/utils';
 import type { League, LeagueMember } from '@/types/leagues';
 import {
   DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES,
@@ -12,8 +13,16 @@ import {
 import { readRefusal } from '../bloodsucker/bloodsuckerDisplay';
 import SocialPreferencesPanel from '../social/SocialPreferencesPanel';
 import { TeamDetailsSection } from './TeamDetailsSection';
+import { SettingsSectionNav } from './SettingsSectionNav';
 import { TeamIdentitySection } from './TeamIdentitySection';
+import { useSettingsSection, type SettingsSectionLink } from './useSettingsSection';
 import { useTeamSettings } from './useTeamSettings';
+
+const SECTIONS: readonly SettingsSectionLink[] = [
+  { id: 'team-details', label: 'Team details' },
+  { id: 'team-identity', label: 'Team identity' },
+  { id: 'social-notifications', label: 'Social notifications' },
+];
 
 export function TeamSettingsPanel({
   league,
@@ -28,6 +37,7 @@ export function TeamSettingsPanel({
 }): React.JSX.Element {
   const form = useTeamSettings({ league, currentUserId, currentMember, onMemberChange });
   const { teamSettingsMessage } = form;
+  const { current, onSelect, sectionClass } = useSettingsSection(SECTIONS);
   const [socialPreferences, setSocialPreferences] = useState<SocialNotificationPreferences>(() => ({
     ...DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES,
     ...(currentMember?.notificationSettings?.social ?? {}),
@@ -123,12 +133,20 @@ export function TeamSettingsPanel({
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 max-md:gap-4">
       <div>
         <h2 className="heading-section text-foreground">Team settings</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Manage your team name, identity, and league notifications.
         </p>
+        {/* A wide screen has room for every section, so only phones choose between them. */}
+        <SettingsSectionNav
+          label="Team settings sections"
+          sections={SECTIONS}
+          current={current}
+          onSelect={onSelect}
+          className="mt-2 md:hidden"
+        />
       </div>
 
       {teamSettingsMessage && (
@@ -143,11 +161,18 @@ export function TeamSettingsPanel({
         </div>
       )}
 
-      <TeamDetailsSection form={form} currentMember={currentMember} />
+      <div id="team-details" className={sectionClass('team-details')}>
+        <TeamDetailsSection form={form} currentMember={currentMember} />
+      </div>
 
-      <TeamIdentitySection form={form} league={league} />
+      <div id="team-identity" className={sectionClass('team-identity')}>
+        <TeamIdentitySection form={form} league={league} teamName={currentMember.teamName} />
+      </div>
 
-      <div className="border border-border bg-card">
+      <div
+        id="social-notifications"
+        className={cn('border border-border bg-card', sectionClass('social-notifications'))}
+      >
         <SocialPreferencesPanel
           key={socialPrefsLoadedKey}
           preferences={socialPreferences}
@@ -158,7 +183,10 @@ export function TeamSettingsPanel({
       {currentUserId && !isOwner ? (
         <section
           aria-labelledby="leave-league-heading"
-          className="border border-destructive-text/30 bg-card p-5"
+          className={cn(
+            'border border-destructive-text/30 bg-card p-5 max-md:p-4',
+            sectionClass('team-details')
+          )}
         >
           <h3 id="leave-league-heading" className="heading-card text-foreground">
             Leave league
@@ -175,7 +203,11 @@ export function TeamSettingsPanel({
             type="button"
             disabled={leavingLeague}
             onClick={() => void handleLeaveLeague()}
-            className={buttonStyles({ variant: 'danger', size: 'sm', className: 'mt-4' })}
+            className={buttonStyles({
+              variant: 'danger',
+              size: 'sm',
+              className: 'mt-4',
+            })}
           >
             {leavingLeague ? 'Leaving…' : 'Leave league'}
           </button>

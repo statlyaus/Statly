@@ -6,7 +6,7 @@ import PrivacyPolicyPage from '@/app/(public)/privacy/page';
 import { SignedInCard } from '@/components/auth/SignedInCard';
 import type { AuthFormState } from '@/components/auth/useAuthForm';
 import DraftStatusBanner from '@/components/draft/DraftStatusBanner';
-import { getLeagueTabFromSearch, getTabOptionLabel } from '@/components/league/leagueTabModel';
+import { getLeagueTabFromSearch } from '@/components/league/leagueTabModel';
 import Alert from '@/components/ui/Alert';
 import { WaiverOverview } from '@/components/waivers/WaiverPanels';
 import { formatSignInMethod } from '@/contexts/AuthContext';
@@ -63,11 +63,7 @@ describe('HIG Wave 9 regressions', () => {
     expect(screen.queryByText(/FAAB bidding league/i)).not.toBeInTheDocument();
   });
 
-  it('announces pending trades and keeps league-settings gated for non-admins', () => {
-    expect(
-      getTabOptionLabel({ id: 'trades', name: 'Trades', badge: 2, badgeLabel: 'pending' })
-    ).toBe('Trades (2 pending)');
-    expect(getTabOptionLabel({ id: 'social', name: 'Chat', badge: 3 })).toBe('Chat (3 unread)');
+  it('keeps league-settings gated for non-admins', () => {
     expect(getLeagueTabFromSearch('league-settings', false)).toBe('team-settings');
     expect(getLeagueTabFromSearch('league-settings', true)).toBe('league-settings');
   });

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useId, useState } from 'react';
-import { ListPlus, Pencil, Pin, Trash2, X } from 'lucide-react';
+import { ListPlus, Pencil, Pin, Trash2, Upload, X } from 'lucide-react';
 import type { DraftPlayer } from '@/types/draft';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import {
@@ -22,11 +22,12 @@ import { cn } from '@/lib/utils';
 
 import { MAX_COMPARISON_PLAYERS } from './playerComparisonModel';
 import { resolveTransferSourceClub } from './playerResearchModel';
+import { QueueBulkImportModal } from './QueueBulkImportModal';
 
 interface DraftQueueProps {
   queue: string[];
   availablePlayers: DraftPlayer[];
-  onQueueUpdate: (queue: string[]) => Promise<void>;
+  onQueueUpdate: (queue: string[]) => Promise<void | boolean>;
   isLoading: boolean;
   showAvailableList?: boolean;
   onInspectPlayer?: (playerId: string) => void;
@@ -45,6 +46,7 @@ export default function DraftQueue({
   onToggleCompare,
 }: DraftQueueProps) {
   const [isEditing, setIsEditing] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const isCompareFull = comparedPlayerIds.length >= MAX_COMPARISON_PLAYERS;
   const queueTitleId = useId();
   const addTitleId = useId();
@@ -75,6 +77,25 @@ export default function DraftQueue({
       } catch {
         // The room-level mutation boundary owns recoverable feedback. Keep this local control
         // resilient when a caller rejects so fire-and-forget queue actions never leak a promise.
+      } finally {
+        setPendingQueue(null);
+      }
+    },
+    [controlsDisabled, onQueueUpdate]
+  );
+
+  const commitQueueForImport = useCallback(
+    async (nextQueue: string[]) => {
+      if (controlsDisabled) {
+        throw new Error('Wait for the current queue save to finish, then try again.');
+      }
+
+      setPendingQueue(nextQueue);
+      try {
+        const result = await onQueueUpdate(nextQueue);
+        if (result === false) {
+          throw new Error('Imported rankings could not be saved. Try again.');
+        }
       } finally {
         setPendingQueue(null);
       }
@@ -123,6 +144,14 @@ export default function DraftQueue({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {confirmDialog}
+      <QueueBulkImportModal
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        availablePlayers={availablePlayers}
+        currentQueue={shownQueue}
+        onCommitQueue={commitQueueForImport}
+        isBusy={controlsDisabled}
+      />
       <section className="p-3" aria-labelledby={queueTitleId} aria-busy={controlsDisabled}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -139,6 +168,16 @@ export default function DraftQueue({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsImportOpen(true)}
+              disabled={controlsDisabled || availablePlayers.length === 0}
+              className={cn(buttonStyles(), 'size-11 px-0')}
+              aria-label="Import custom rankings to draft queue"
+              title="Import rankings"
+            >
+              <Upload aria-hidden="true" className="size-5" />
+            </button>
             <button
               type="button"
               onClick={() => setIsEditing(!isEditing)}
@@ -188,7 +227,9 @@ export default function DraftQueue({
             <ListPlus className="mx-auto h-6 w-6 text-muted-foreground" aria-hidden="true" />
             <p className="mt-2 text-sm font-medium text-foreground">Your queue is empty</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Add players below in the order you want them drafted.
+              {showAvailableList
+                ? 'Add players below in the order you want them drafted.'
+                : 'Queue players from the player list, in the order you want them drafted.'}
             </p>
           </div>
         ) : (
@@ -199,7 +240,7 @@ export default function DraftQueue({
             onMove={handleMovePlayer}
             busy={controlsDisabled}
             label="Queued players"
-            className="mt-3 flex max-h-72 flex-col gap-2 overflow-y-auto pr-3 [scrollbar-gutter:stable]"
+            className="mt-3 flex max-h-72 flex-col gap-2 overflow-y-auto pr-3 max-md:max-h-none max-md:overflow-visible max-md:pr-0 max-md:[scrollbar-gutter:auto] [scrollbar-gutter:stable]"
             rowClassName="rounded-md border border-border bg-card px-3 py-2 text-card-foreground transition-colors"
             renderRow={({ playerId, player }, index, handle) => {
               const posChange = player

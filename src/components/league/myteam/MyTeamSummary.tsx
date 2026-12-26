@@ -32,7 +32,7 @@ export function MatchupStrip({
           side={opponent ? 'cobalt' : 'ink'}
         />
         <div className="min-w-0">
-          <p className="truncate font-display text-lg font-bold leading-tight text-foreground">
+          <p className="truncate font-display text-lg font-bold leading-tight text-foreground max-md:whitespace-normal max-md:break-words">
             {team.teamName}
           </p>
           <p className="text-xs text-muted-foreground">
@@ -44,7 +44,9 @@ export function MatchupStrip({
         <div className="flex min-w-0 items-center gap-3 sm:justify-end">
           <span className="text-xs font-semibold text-muted-foreground">vs</span>
           <div className="min-w-0 sm:text-right">
-            <p className="truncate font-semibold text-foreground">{opponent.teamName}</p>
+            <p className="truncate font-semibold text-foreground max-md:whitespace-normal max-md:break-words">
+              {opponent.teamName}
+            </p>
             <p className="text-xs text-muted-foreground">
               {describeRecord(opponent) ?? 'No results yet'}
             </p>

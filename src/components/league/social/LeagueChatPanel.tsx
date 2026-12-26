@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
+import { cn } from '@/lib/utils';
 import type {
   CreateSocialMessageInput,
   SocialDiscussionContext,
@@ -213,7 +214,7 @@ export default function LeagueChatPanel({
       <div className="relative min-h-0 flex-1">
         <div
           ref={scrollRef}
-          className={`h-full overflow-y-auto px-4 py-4 ${compact ? 'min-h-0' : 'min-h-64'}`}
+          className={`h-full overflow-y-auto px-4 py-4 ${compact ? 'min-h-0' : 'min-h-64 max-md:min-h-0'}`}
           aria-busy={loading || loadingEarlier}
           onScroll={(event) => {
             const latestIsVisible = isNearBottom(event.currentTarget);
@@ -308,7 +309,13 @@ export default function LeagueChatPanel({
         ) : null}
       </div>
 
-      <footer className="bg-card px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1">
+      <footer
+        className={cn(
+          'bg-card px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1',
+          // The tab bar below the page already clears the home indicator.
+          !compact && 'max-md:pb-2'
+        )}
+      >
         {!canPublish && !muted ? (
           <p role="status" className="py-2 text-center text-sm text-muted-foreground">
             Accept the community standards above before sending messages.

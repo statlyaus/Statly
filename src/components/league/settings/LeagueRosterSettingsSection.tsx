@@ -17,7 +17,7 @@ export function LeagueRosterSettingsSection({
   const { settings, updatePositionLimit, draftStructureLock, reportFieldError } = form;
 
   return (
-    <section className="border border-border bg-card p-5" aria-labelledby={titleId}>
+    <section className="border border-border bg-card p-5 max-md:p-4" aria-labelledby={titleId}>
       <h3 id={titleId} className="heading-card text-foreground">
         Roster settings
       </h3>

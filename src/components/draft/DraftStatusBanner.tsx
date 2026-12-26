@@ -144,16 +144,16 @@ export default function DraftStatusBanner({
   };
 
   return (
-    <section className="w-full px-4 pt-4 sm:px-6 lg:px-8">
-      <div className="flex flex-col gap-4 border border-border bg-card px-5 py-4 text-foreground sm:flex-row sm:items-center sm:justify-between">
+    <section className="w-full px-4 pt-4 max-md:pt-3 sm:px-6 lg:px-8">
+      <div className="flex flex-col gap-4 border border-border bg-card px-5 py-4 text-foreground max-md:gap-3 max-md:p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
           <div
-            className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center border ${config.tone}`}
+            className={`mt-0.5 max-md:hidden flex h-10 w-10 shrink-0 items-center justify-center border ${config.tone}`}
           >
             {config.icon}
           </div>
           <div className="min-w-0 space-y-1">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 max-md:hidden">
               <span className="inline-flex items-center rounded-cut border border-border bg-muted px-2.5 py-1 text-[0.6875rem] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
                 {config.label}
               </span>
@@ -166,7 +166,10 @@ export default function DraftStatusBanner({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Link href="/help#draft" className={`${textLinkStyles} text-sm`}>
+          <Link
+            href="/help#draft"
+            className={`${textLinkStyles} text-sm max-md:inline-flex max-md:min-h-11 max-md:items-center`}
+          >
             How the draft works
           </Link>
           {status === 'SCHEDULED' && onStartDraft ? (

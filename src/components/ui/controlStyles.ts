@@ -51,7 +51,7 @@ export const buttonStyles = cva(
       size: {
         lg: 'min-h-12 border text-base',
         md: 'min-h-11 border text-sm',
-        sm: 'min-h-8 border text-[0.8125rem]',
+        sm: 'min-h-8 border text-[0.8125rem] max-md:min-h-11',
         xs: 'min-h-7 border text-xs',
       },
     },
@@ -168,7 +168,7 @@ export const alertStyles = cva('text-foreground', {
 export const fieldStyles = cva(
   `w-full rounded-cut border border-input bg-field px-3 text-sm text-field-foreground transition placeholder:text-field-placeholder ${focusOutline} disabled:cursor-not-allowed disabled:border-dashed disabled:border-field-placeholder disabled:bg-muted disabled:text-field-placeholder`,
   {
-    variants: { size: { md: 'h-11', sm: 'h-9', area: 'min-h-24 py-2' } },
+    variants: { size: { md: 'h-11', sm: 'h-9 max-md:h-11', area: 'min-h-24 py-2' } },
     defaultVariants: { size: 'md' },
   }
 );

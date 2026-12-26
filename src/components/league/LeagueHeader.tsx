@@ -2,6 +2,7 @@ import { LeagueNotificationBell } from '@/components/league/social/LeagueNotific
 import { TeamMark } from '@/components/scores/MatchupScore';
 import type { League, LeagueMember } from '@/types/leagues';
 import { teamSymbolFramingOf } from '@/lib/teamSymbol';
+import { cn } from '@/lib/utils';
 
 interface LeagueHeaderProps {
   league: League;
@@ -30,13 +31,20 @@ export function LeagueHeader({
   ];
 
   return (
-    <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <header className="flex items-center justify-between gap-3 md:items-end">
       <div className="min-w-0">
-        <h1 className="heading-page break-words text-foreground">{league.name}</h1>
-        <p className="mt-0.5 text-sm text-muted-foreground">{meta.join(' · ')}</p>
+        <h1 className="heading-card break-words text-foreground md:heading-page">{league.name}</h1>
+        {viewer ? (
+          <p className="text-sm text-muted-foreground md:hidden">
+            {isCommissioner ? `${viewer.teamName} · Commissioner` : viewer.teamName}
+          </p>
+        ) : null}
+        <p className={cn('mt-0.5 text-sm text-muted-foreground', viewer && 'max-md:hidden')}>
+          {meta.join(' · ')}
+        </p>
       </div>
       {viewer ? (
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="hidden min-w-0 items-center gap-2.5 md:flex">
           <TeamMark
             teamName={viewer.teamName}
             logoUrl={viewer.teamLogoUrl ?? null}

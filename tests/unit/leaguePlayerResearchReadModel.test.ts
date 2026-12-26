@@ -427,4 +427,21 @@ describe('GET /api/leagues/[id]/players', () => {
       injuryReturn: 'Test',
     });
   });
+
+  it('returns private watchlistItems including priority and scouting notes', async () => {
+    prismaMocks.draftWatchlist.findMany.mockResolvedValueOnce([
+      { playerId: 'p-houston', priority: 1, notes: '[Tier 1] Target at pick 20' },
+      { playerId: 'p-daicos', priority: 2, notes: '[Avoid] Injury risk' },
+    ]);
+
+    const response = await GET(makeRequest(), { params: Promise.resolve({ id: 'league-1' }) });
+    expect(response.status).toBe(200);
+    const body = await response.json();
+
+    expect(body.data.watchedPlayerIds).toEqual(['p-houston', 'p-daicos']);
+    expect(body.data.watchlistItems).toEqual([
+      { playerId: 'p-houston', priority: 1, notes: '[Tier 1] Target at pick 20' },
+      { playerId: 'p-daicos', priority: 2, notes: '[Avoid] Injury risk' },
+    ]);
+  });
 });

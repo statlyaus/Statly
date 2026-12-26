@@ -22,7 +22,7 @@ export function CompetitionDeadlineForm({
   } = settings;
 
   return (
-    <div className="grid gap-3 border border-border p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
+    <div className="grid gap-3 border border-border p-4 max-md:grid-cols-1 max-md:border-x-0 max-md:border-b-0 max-md:px-0 max-md:pb-0 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
       <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
         Round-wide fallback deadline
         <select

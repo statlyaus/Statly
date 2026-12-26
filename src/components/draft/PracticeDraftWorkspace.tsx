@@ -13,6 +13,7 @@ interface PracticeDraftWorkspaceProps {
   players: PracticeDraftPlayer[];
   statsSeason: number | null;
   leaguePresets?: PracticeLeaguePreset[];
+  initialLeagueId?: string | null;
   isAuthenticated?: boolean;
 }
 
@@ -20,9 +21,10 @@ export default function PracticeDraftWorkspace({
   players,
   statsSeason,
   leaguePresets = [],
+  initialLeagueId = null,
   isAuthenticated = true,
 }: PracticeDraftWorkspaceProps) {
-  const state = usePracticeDraftState(players);
+  const state = usePracticeDraftState(players, { leaguePresets, initialLeagueId });
 
   if (!state.draftState) {
     return (

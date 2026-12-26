@@ -147,7 +147,7 @@ describe('Wave 5 controls and inputs', () => {
       } as unknown as TeamSettingsForm;
 
       const league = { id: 'l1', name: 'Test League' } as League;
-      render(<TeamIdentitySection form={form} league={league} />);
+      render(<TeamIdentitySection teamName="Tigers" form={form} league={league} />);
 
       const sliders = screen.getAllByRole('slider');
       expect(sliders).toHaveLength(3);

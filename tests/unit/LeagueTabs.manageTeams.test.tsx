@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import LeagueTabs from '@/components/league/LeagueTabs';
@@ -72,59 +72,71 @@ type LeagueTabsWithMemberChange = React.ComponentProps<typeof LeagueTabs> & {
 };
 
 describe('LeagueTabs manage teams tab', () => {
-  it('lets a league owner remove a non-owner team from the teams tab', async () => {
-    const onMembersChange = vi.fn();
-    authenticatedFetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        success: true,
-        data: {
-          removedUserId: removableMember.userId,
-          memberCount: 1,
-          inviteCode: 'NEWCODE2',
-        },
-      }),
-    });
-
-    render(
-      <LeagueTabs
-        {...({
-          league,
-          members: [ownerMember, removableMember],
-          currentUserId: ownerMember.userId,
-          onMembersChange,
-        } satisfies LeagueTabsWithMemberChange)}
-      />
-    );
-
-    expect(screen.getByRole('heading', { name: 'League Teams' })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Fixture Bot 11' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove manager' }));
-
-    await waitFor(() => {
-      expect(authenticatedFetchMock).toHaveBeenCalledWith(
-        '/api/leagues/league-1/members',
-        expect.objectContaining({
-          method: 'POST',
-          body: JSON.stringify({
-            action: 'removeMember',
-            targetUserId: removableMember.userId,
-          }),
+  // jsdom ignores the classes that show one of these at a time: the table from md up, the list below.
+  it.each([
+    ['table', 'region', 'League teams'],
+    ['phone list', 'list', 'League Teams'],
+  ] as const)(
+    'lets a league owner remove a non-owner team from the teams %s',
+    async (_, role, name) => {
+      authenticatedFetchMock.mockReset();
+      navigationMocks.refresh.mockReset();
+      const onMembersChange = vi.fn();
+      authenticatedFetchMock.mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            removedUserId: removableMember.userId,
+            memberCount: 1,
+            inviteCode: 'NEWCODE2',
+          },
         }),
-        ownerMember.userId
-      );
-    });
+      });
 
-    await waitFor(() => {
-      expect(onMembersChange).toHaveBeenCalledWith([ownerMember]);
-    });
-    expect(
-      screen.getByText(
-        'Fixture Bot 11 removed. The new invite code is NEWCODE2. The old code and link no longer work.'
-      )
-    ).toBeInTheDocument();
-    // The league, with its new invite code, is read again.
-    expect(navigationMocks.refresh).toHaveBeenCalled();
-  });
+      render(
+        <LeagueTabs
+          {...({
+            league,
+            members: [ownerMember, removableMember],
+            currentUserId: ownerMember.userId,
+            onMembersChange,
+          } satisfies LeagueTabsWithMemberChange)}
+        />
+      );
+
+      expect(screen.getByRole('heading', { name: 'League Teams' })).toBeInTheDocument();
+
+      const teams = within(screen.getByRole(role, { name }));
+      expect(teams.getByRole('link', { name: /Owner Team/ })).toBeInTheDocument();
+      expect(teams.queryByRole('button', { name: 'Remove Owner Team' })).not.toBeInTheDocument();
+      fireEvent.click(teams.getByRole('button', { name: 'Remove Fixture Bot 11' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Remove manager' }));
+
+      await waitFor(() => {
+        expect(authenticatedFetchMock).toHaveBeenCalledWith(
+          '/api/leagues/league-1/members',
+          expect.objectContaining({
+            method: 'POST',
+            body: JSON.stringify({
+              action: 'removeMember',
+              targetUserId: removableMember.userId,
+            }),
+          }),
+          ownerMember.userId
+        );
+      });
+
+      await waitFor(() => {
+        expect(onMembersChange).toHaveBeenCalledWith([ownerMember]);
+      });
+      expect(
+        screen.getByText(
+          'Fixture Bot 11 removed. The new invite code is NEWCODE2. The old code and link no longer work.'
+        )
+      ).toBeInTheDocument();
+      // The league, with its new invite code, is read again.
+      expect(navigationMocks.refresh).toHaveBeenCalled();
+    }
+  );
 });
