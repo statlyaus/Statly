@@ -65,6 +65,28 @@ export function acquiredText(
     : `${taken}, with ${pick} from ${from}.`;
 }
 
+/**
+ * Where the player is now, and whether his value will move. A trade ends his first stint at the club
+ * (owner, 2026-10-03), but stored values can still count what he was expected to add there.
+ */
+function whereNow(
+  { tradedOn, stillAtClub }: AflTradeStoryPlayer,
+  holder: Extract<AflTradeStoryPlayer['outcome'], { kind: 'player' | 'bid_share' }>
+): string {
+  const share = holder.kind === 'bid_share';
+  if (tradedOn) {
+    const where = `${share ? `${holder.playerName} was traded` : 'Traded'} to ${tradedOn.clubName} in ${tradedOn.year}`;
+    return holder.stint === 'open'
+      ? `${where} · value still includes PAV expected at ${holder.clubName}`
+      : `${where} · value is final`;
+  }
+  const verb = stillAtClub ? 'still at' : 'left';
+  const where = share
+    ? `${holder.playerName} ${verb} ${holder.clubName}`
+    : `${verb[0]!.toUpperCase()}${verb.slice(1)} ${holder.clubName}`;
+  return `${where} · ${stillAtClub ? 'value will move' : 'value is final'}`;
+}
+
 function PlayerCard({
   player,
   tradeYears,
@@ -112,7 +134,7 @@ function PlayerCard({
             )
           ) : outcome.kind === 'pick' ? (
             'PAV at its slot'
-          ) : player.stillAtClub ? (
+          ) : outcome.kind === 'player' && outcome.stint === 'open' ? (
             'PAV, produced plus expected'
           ) : (
             'PAV produced'
@@ -125,10 +147,7 @@ function PlayerCard({
             aria-hidden="true"
             className={`inline-block size-2 rounded-full ${player.stillAtClub ? 'bg-foreground' : 'border border-muted-foreground'}`}
           />
-          {outcome.kind === 'bid_share' ? `${holder.playerName} ` : ''}
-          {player.stillAtClub
-            ? `${outcome.kind === 'bid_share' ? 'still at' : 'Still at'} ${holder.clubName} · value will move`
-            : `${outcome.kind === 'bid_share' ? 'left' : 'Left'} ${holder.clubName} · value is final`}
+          {whereNow(player, holder)}
         </p>
       ) : null}
       {value === null ? null : (

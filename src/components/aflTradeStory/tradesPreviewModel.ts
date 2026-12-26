@@ -1,6 +1,6 @@
 import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 
-import { clubSlug, tradeLadder } from './tradesListQuery';
+import { clubSlug, tooEarly, tradeLadder } from './tradesListQuery';
 
 /**
  * The trade list's rail counts, its rows and the preview's "Where next" links, all from the list's
@@ -78,17 +78,18 @@ export function clubTotals(stories: readonly Summary[], slug: string) {
 }
 
 /**
- * A row's lead side: the chosen club when it is in the trade, else the club ahead. Null when the trade
- * has no results yet.
+ * A row's lead side: the chosen club when it is in the trade, else the club ahead, or simply the
+ * trade's first club while it is too early to call. Null when the trade has no results yet.
  */
 export function rowSides(
   story: Summary,
   club: string | null
-): { lead: Result; others: Result[] } | null {
+): { lead: Result; others: Result[]; tooEarly: boolean } | null {
   const results = story.results ?? [];
   if (results.length === 0) return null;
+  const early = tooEarly(story);
   const lead =
     results.find((result) => club !== null && clubSlug(result.clubName) === club) ??
-    results.reduce((top, result) => (result.net > top.net ? result : top));
-  return { lead, others: results.filter((result) => result !== lead) };
+    results.reduce((top, result) => (!early && result.net > top.net ? result : top));
+  return { lead, others: results.filter((result) => result !== lead), tooEarly: early };
 }

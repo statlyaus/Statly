@@ -70,6 +70,8 @@ export class AflTradeStoryIndex {
   private readonly assets: ReadonlyMap<string, AflTradeValueLineAsset>;
   /** Each onward transfer, by trade and transfer, with the hop that links to it. */
   private readonly inbound = new Map<string, AflTradeStoryHopRef>();
+  /** Every trade that moved a player, by the player and the club that gave him, oldest first. */
+  private readonly departures = new Map<string, { clubId: string; year: number }[]>();
   private readonly resolved = new Map<string, AflTradeStoryAsset>();
   private readonly tradeNets = new Map<string, ReturnType<AflTradeStoryIndex['readNets']>>();
   readonly structureId: string;
@@ -86,9 +88,17 @@ export class AflTradeStoryIndex {
     this.trades = new Map(structure.content.trades.map((trade) => [trade.transactionId, trade]));
     this.valueTrades = new Map(content.trades.map((trade) => [trade.transactionId, trade]));
     this.assets = new Map(content.assets.map((asset) => [asset.assetKey, asset]));
-    for (const trade of content.trades)
-      for (const leg of trade.legs)
+    for (const trade of [...content.trades].sort((left, right) => left.tradeYear - right.tradeYear))
+      for (const leg of trade.legs) {
         this.valueLegs.set(hopKey(trade.transactionId, leg.transferId), leg);
+        const asset = this.assets.get(leg.assetKey);
+        if (asset?.kind !== 'player' || asset.playerId === null) continue;
+        const key = `${asset.playerId}|${leg.sendingClubId}`;
+        this.departures.set(key, [
+          ...(this.departures.get(key) ?? []),
+          { clubId: leg.receivingClubId, year: trade.tradeYear },
+        ]);
+      }
     for (const trade of structure.content.trades)
       for (const leg of trade.legs)
         if (leg.onward)
@@ -143,6 +153,23 @@ export class AflTradeStoryIndex {
   /** The asset's final leg: where it ended up. */
   finalHop(ref: AflTradeStoryHopRef): AflTradeStoryHopRef {
     return this.forward(ref).reduce((_, hop) => hop);
+  }
+
+  /**
+   * The trade that ended the first stint this leg's value counts: the first one his club gave him in
+   * after it got him, and not after a stint that had already closed (he left another way, came back
+   * and was traded later). Null when the structure holds none.
+   */
+  tradedOn(ref: AflTradeStoryHopRef) {
+    const line = this.lineOf(ref);
+    if (line.playerId === null || line.clubId === null) return null;
+    // A draft follows its year's trades, so a drafted player's first possible trade is a year on.
+    const from = line.kind === 'player' ? ref.trade.tradeYear : (line.draftYear ?? 0) + 1;
+    const closed = line.points.find(({ state }) => state === 'closed')?.checkpoint.season;
+    const departure = this.departures
+      .get(`${line.playerId}|${line.clubId}`)
+      ?.find(({ year }) => year >= from && (closed === undefined || year <= closed));
+    return departure ? { ...this.club(departure.clubId), year: departure.year } : null;
   }
 
   /** Every earlier hop the structure holds, oldest first, without this one. */

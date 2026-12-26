@@ -19,6 +19,8 @@ export interface AflTradeClubChainTrade {
   readonly withClubs: readonly string[];
   readonly net: number;
   readonly provisional: boolean;
+  /** Any part of the trade, for any club, has no value yet, so no club is called ahead. */
+  readonly tooEarly: boolean;
   /** No season has been played since the trade, so its net is a projection. */
   readonly projected: boolean;
 }
@@ -82,7 +84,8 @@ export function buildAflTradeClubChains(
 
   const row = (transactionId: string): AflTradeClubChainTrade => {
     const trade = trades.find((candidate) => candidate.transactionId === transactionId)!;
-    const valued = nets.get(transactionId)?.clubs.find((club) => club.clubId === clubId);
+    const clubs = nets.get(transactionId)?.clubs ?? [];
+    const valued = clubs.find((club) => club.clubId === clubId);
     // A trade no draft or season has followed yet is read at the trade.
     const last = valued ? (valued.points.at(-1) ?? valued.atTrade) : undefined;
     if (!last)
@@ -100,6 +103,7 @@ export function buildAflTradeClubChains(
         }),
       net: last.net,
       provisional: last.provisional,
+      tooEarly: clubs.some((club) => (club.points.at(-1) ?? club.atTrade).provisional),
       projected: aflTradeValueLineProjected(valued!.points),
     };
   };

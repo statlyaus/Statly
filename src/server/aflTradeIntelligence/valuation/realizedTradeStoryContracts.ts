@@ -58,7 +58,7 @@ export type AflTradeStoryOutcome =
       readonly playerId: string;
       readonly playerName: string;
       readonly selection: { readonly selectionNumber: number; readonly draftYear: number } | null;
-      /** `open`: still at the club, so the value will move. */
+      /** `open`: the value still counts what he is expected to add at the club, so it will move. */
       readonly stint: 'open' | 'closed';
     })
   | (AflTradeStoryClub & {
@@ -171,8 +171,13 @@ export interface AflTradeStoryPlayer extends AflTradeStoryClub {
   };
   readonly outcome: AflTradeStoryOutcome;
   readonly value: AflTradeStoryValue;
-  /** True while the player's (or nominee's) first stint at the club is open. */
+  /** True while the player's (or nominee's) first stint at the club is open and no trade ended it. */
   readonly stillAtClub: boolean;
+  /**
+   * The trade that ended his first stint at the club, when the structure holds one. The value lines
+   * can still read that stint as open: they learn of a departure from the next season's games.
+   */
+  readonly tradedOn: (AflTradeStoryClub & { readonly year: number }) | null;
 }
 
 export interface AflTradeStoryHop extends AflTradeStoryClub {

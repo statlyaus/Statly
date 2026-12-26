@@ -11,6 +11,7 @@ import { ClubBadge } from './ClubBadge';
 import { TradePageNotice } from './TradePageNotice';
 import {
   formatSigned,
+  TOO_EARLY,
   tradeStoriesHref,
   tradeStoryHref,
   type AflTradePageAudience,
@@ -39,6 +40,9 @@ function TradeRow({
         <span>
           <span className="text-muted-foreground">{trade.year}</span>{' '}
           <span className="font-medium">with {trade.withClubs.join(', ')}</span>
+          {trade.tooEarly ? (
+            <span className="block ts-small text-muted-foreground">{TOO_EARLY}</span>
+          ) : null}
         </span>
         <span className="flex items-center gap-2">
           <span className="font-semibold tabular-nums text-foreground">

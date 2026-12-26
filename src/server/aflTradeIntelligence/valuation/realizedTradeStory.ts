@@ -150,6 +150,7 @@ function storyPlayer(
 ): AflTradeStoryPlayer {
   const asset = index.resolve(final);
   const { outcome } = asset;
+  const tradedOn = index.tradedOn(final);
   return {
     ...index.club(final.leg.receivingClubId),
     group,
@@ -164,7 +165,10 @@ function storyPlayer(
     outcome,
     value: asset.value,
     stillAtClub:
-      (outcome.kind === 'player' || outcome.kind === 'bid_share') && outcome.stint === 'open',
+      (outcome.kind === 'player' || outcome.kind === 'bid_share') &&
+      outcome.stint === 'open' &&
+      tradedOn === null,
+    tradedOn,
   };
 }
 

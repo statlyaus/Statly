@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils';
 import type { AflTradeStory } from '@/server/aflTradeIntelligence/valuation/realizedTradeStory';
 
 import { ClubBadge } from './ClubBadge';
-import { netText } from './tradePageModel';
+import { netText, tooEarlyToCall } from './tradePageModel';
 import {
   END_LABEL_OFFSET,
   checkpointName,
@@ -131,7 +131,7 @@ export function TradeValueLine(
       </p>
       <p id={`${ids}-about`} className="mt-1 max-w-[68ch] text-muted-foreground">
         Each club’s net PAV on this trade at the trade, at each draft and at the end of each season.
-        Above the middle line, the club is ahead.
+        {tooEarlyToCall(nets) ? null : 'Above the middle line, the club is ahead.'}
         {anyPending ? ' A hollow point leaves out values not in yet.' : null}
       </p>
 

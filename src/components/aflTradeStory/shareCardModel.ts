@@ -10,6 +10,8 @@ import {
   isProjection,
   nameList,
   netText,
+  TOO_EARLY,
+  tooEarlyToCall,
   tradeLeader,
 } from './tradePageModel';
 
@@ -47,9 +49,12 @@ export type ShareCardChart =
 export interface ShareCardModel {
   readonly kicker: string;
   readonly title: string;
-  /** "Geelong are ahead", "Level so far", or "… on projection" before a season is played. */
+  /**
+   * "Geelong are ahead", "Level so far", or "… on projection" before a season is played; "Too early
+   * to call" while part of the trade has no value yet.
+   */
   readonly verdict: string;
-  /** The leader's net on the trade, "+18.4" (starred while a value is still to come); null when level. */
+  /** The leader's net on the trade, "+18.4" ; null when level or too early to call. */
   readonly lead: string | null;
   /** What the lead is: "PAV so far", or "PAV projected" before a season is played. */
   readonly leadUnit: string;
@@ -147,6 +152,7 @@ export function tradeShareCardModel(model: AflTradePageModel): ShareCardModel {
   const clubs = story.trade.clubs.map(({ clubName }) => clubName);
   const leader = tradeLeader(story);
   const projection = isProjection(story);
+  const early = tooEarlyToCall(story.nets.tradeAlone);
   const summaries: ShareCardClub[] = story.sides.map(({ clubId, clubName, received }) => ({
     clubId,
     clubName,
@@ -177,18 +183,23 @@ export function tradeShareCardModel(model: AflTradePageModel): ShareCardModel {
 
   const title = clubs.join(clubs.length === 2 ? ' ⇄ ' : ' · ');
   const leadText = leader ? netText(leader) : null;
-  const what = leader
-    ? `${leader.clubName} are ahead by ${formatSigned(leader.net).replace(/^\+/u, '')} PAV`
-    : 'The clubs are level';
+  const what = early
+    ? `${TOO_EARLY}, because part of the trade has no value yet`
+    : leader
+      ? `${leader.clubName} are ahead by ${formatSigned(leader.net).replace(/^\+/u, '')} PAV`
+      : 'The clubs are level';
   // Before a season is played every value is a projection, not a result to the end of a season.
-  const when = projection
-    ? ' on projection, with no season played since the trade'
-    : ` at the end of ${throughSeason}`;
+  const when = early
+    ? ''
+    : projection
+      ? ' on projection, with no season played since the trade'
+      : ` at the end of ${throughSeason}`;
   const gotText = summaries.map(({ clubName, got }) => `${clubName} got ${got}`).join('; ');
   return {
     kicker: `AFL trades · ${story.trade.year}`,
     title,
-    verdict: projection
+    verdict:
+      projection || early
       ? headline(model)
       : leader
         ? `${leader.clubName} are ahead`

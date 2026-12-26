@@ -13,14 +13,15 @@ import { buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
 
 import { ClubBadge } from './ClubBadge';
 import { FilterPending } from './FilterPending';
-import { formatSigned } from './tradePageModel';
+import { formatSigned, TOO_EARLY } from './tradePageModel';
 import { tradesListHref, type TradesListQuery } from './tradesListQuery';
 import { rowSides } from './tradesPreviewModel';
 
 /**
  * One trade: the lead side (the chosen club, else the club ahead) against the others, the lead's
  * result and everything it got, wrapped rather than cut off. One row per trade, so a two-club margin
- * is never shown twice.
+ * is never shown twice. A trade with a part not valued yet is too early to call: no club's result
+ * stands alone, and the values so far are listed for every club.
  */
 function TradeRow({
   story,
@@ -59,18 +60,20 @@ function TradeRow({
                   opens the preview beside the list and is marked as current instead. */}
               <span className="ml-auto flex items-center gap-1">
                 <b className="text-right font-semibold tabular-nums">
-                  {formatSigned(sides.lead.net)}
-                  {sides.lead.provisional ? (
-                    <>
-                      <span aria-hidden="true">*</span>
-                      <span className="sr-only">, part not valued yet</span>
-                    </>
-                  ) : null}
+                  {sides.tooEarly ? TOO_EARLY : formatSigned(sides.lead.net)}
                 </b>
                 <RowChevron className="lg:hidden" />
               </span>
             </span>
             <span className="ts-small text-pretty text-muted-foreground lg:group-aria-[current=true]:text-foreground">
+              {sides.tooEarly
+                ? `${[sides.lead, ...sides.others]
+                    .map(
+                      ({ clubName, net, provisional }) =>
+                        `${clubName} ${formatSigned(net)}${provisional ? '*' : ''}`
+                    )
+                    .join(', ')}. `
+                : null}
               {sides.lead.clubName} got{' '}
               {sides.lead.received.length === 0 ? 'nothing' : sides.lead.received.join(', ')}
               {sides.lead.projected ? ', projected' : ''}

@@ -12,6 +12,7 @@ import {
   headline,
   nameList,
   netText,
+  TOO_EARLY,
   tradeStoryHref,
   type AflTradePageModel,
 } from './tradePageModel';
@@ -110,7 +111,7 @@ export function TradePreview({
         </h3>
         <ul className="mt-1">
           {samePlayer.map(({ player, story: other }) => {
-            const lead = rowSides(other, null)?.lead;
+            const sides = rowSides(other, null);
             return (
               <NextLink
                 key={other.tradeId}
@@ -121,7 +122,13 @@ export function TradePreview({
                   sort: query.sort,
                   trade: other.tradeId,
                 })}
-                meta={lead ? `${lead.clubName} ${formatSigned(lead.net)}` : ''}
+                meta={
+                  sides?.tooEarly
+                    ? TOO_EARLY
+                    : sides
+                      ? `${sides.lead.clubName} ${formatSigned(sides.lead.net)}`
+                      : ''
+                }
               >
                 {player}’s {other.year} trade, {nameList(other.clubNames)}
               </NextLink>

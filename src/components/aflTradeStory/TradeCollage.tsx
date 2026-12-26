@@ -14,6 +14,8 @@ import {
   inSentence,
   isProjection,
   netText,
+  TOO_EARLY,
+  tooEarlyToCall,
   tradeLeader,
   verdictTail,
 } from './tradePageModel';
@@ -61,7 +63,10 @@ function ClubGuernsey({ clubName }: { clubName: string }) {
   );
 }
 
-/** Who was ahead at each checkpoint, left to right, in the leader's colour. */
+/**
+ * Who was ahead at each checkpoint, left to right, in the leader's colour. A checkpoint where part of
+ * the trade had no value names no club.
+ */
 function LeadBand({ story }: { story: AflTradeStory }) {
   const nets = story.nets.tradeAlone;
   const points = nets[0]?.line ?? [];
@@ -71,7 +76,8 @@ function LeadBand({ story }: { story: AflTradeStory }) {
       (club.line[index]?.net ?? -Infinity) > (top.line[index]?.net ?? -Infinity) ? club : top
     );
     const net = leader.line[index]?.net ?? 0;
-    const tied = level(net);
+    const early = tooEarlyToCall(nets.flatMap((club) => club.line[index] ?? []));
+    const tied = !early && level(net);
     return {
       key: `${checkpoint.kind}-${checkpoint.season}`,
       year: checkpoint.season,
@@ -83,10 +89,10 @@ function LeadBand({ story }: { story: AflTradeStory }) {
             : 'Season',
       boxed: checkpoint.kind === 'trade',
       draft: checkpoint.kind === 'draft',
-      text: tied ? 'Level' : `${leader.clubName} ${formatSigned(net)}`,
+      text: early ? TOO_EARLY : tied ? 'Level' : `${leader.clubName} ${formatSigned(net)}`,
       // Read as when, then who led and by how much: the picture puts the year last and drops PAV.
-      spoken: `${checkpointName(checkpoint)}: ${tied ? 'level' : `${leader.clubName} ahead by ${formatPav(net)} PAV`}`,
-      style: tied ? null : clubStyle(leader.clubName),
+      spoken: `${checkpointName(checkpoint)}: ${early ? 'too early to call' : tied ? 'level' : `${leader.clubName} ahead by ${formatPav(net)} PAV`}`,
+      style: early || tied ? null : clubStyle(leader.clubName),
     };
   });
   return (

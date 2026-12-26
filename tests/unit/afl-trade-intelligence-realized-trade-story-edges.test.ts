@@ -204,6 +204,44 @@ describe('trade story edge cases', () => {
     expect(netOf(built.nets.withNextMoves, 'B').net).toBe(13);
   });
 
+  it('says where a player went once his club traded him on, never that he is still there', () => {
+    const { names, selected, player, trade, seal, NOW } = world();
+    const lines = seal([
+      // Drafted by B in 2020, traded to C in 2024 while his line at B is still open.
+      trade('T1', 2020, [
+        selected('t1-p', 'P', 'AB', 2020, 30),
+        // B gave Y up before getting him back: the earlier trade is not the end of this stint.
+        player('t1-y', 'player:Y', 'BA', 2020, at.stint(NOW, 4, 'closed')),
+      ]),
+      trade('T2', 2022, [
+        player('t2-y', 'player:Y', 'AB', 2022, at.stint(NOW, 12)),
+        selected('t2-q', 'Q', 'BA', 2022, 6),
+      ]),
+      trade('T3', 2024, [
+        player('t3-p', 'player:P', 'BC', 2024, at.stint(NOW, 9)),
+        selected('t3-r', 'R', 'CB', 2024, 5),
+      ]),
+    ]);
+    const cards = (tradeId: string) =>
+      new Map(
+        buildAflTradeStory(lines, tradeId, names).players.map((card) => [
+          card.assetId,
+          { stillAtClub: card.stillAtClub, tradedOn: card.tradedOn },
+        ])
+      );
+    expect(cards('T1').get('P')).toEqual({
+      stillAtClub: false,
+      tradedOn: { clubId: 'C', clubName: 'Club C', year: 2024 },
+    });
+    // His first stint at A closed when A traded him back in 2022.
+    expect(cards('T1').get('player:Y')).toEqual({
+      stillAtClub: false,
+      tradedOn: { clubId: 'B', clubName: 'Club B', year: 2022 },
+    });
+    expect(cards('T2').get('player:Y')).toEqual({ stillAtClub: true, tradedOn: null });
+    expect(cards('T3').get('player:P')).toEqual({ stillAtClub: true, tradedOn: null });
+  });
+
   it('values future picks at their slot, signs a negative stint, and keeps a three-club trade zero-sum', () => {
     const { names, line, leg, selected, onward, player, trade, seal, NOW } = world();
     line({

@@ -12,7 +12,7 @@ import type {
   AflTradePageModel,
 } from '@/server/aflTradeIntelligence/valuation/realizedTradePageContracts';
 
-import { TRADE } from '../fixtures/aflTradeStoryCameronChainFixture';
+import { CLUB, TRADE } from '../fixtures/aflTradeStoryCameronChainFixture';
 
 /** The private trade page, rendered from the #965 Cameron chain fixture and the Darcy bid sample. */
 
@@ -127,6 +127,38 @@ describe('private trade page: the Cameron trade (Geelong ⇄ GWS, 2020)', () => 
     const mcmahon = within(players).getByRole('heading', { name: /Liam McMahon/u }).parentElement!;
     expect(textOf(mcmahon)).toContain('0.0 PAV produced');
     expect(textOf(mcmahon)).toContain('Left Collingwood · value is final');
+  });
+
+  it('says where a player traded on went, and that his value still counts the old club', () => {
+    const cameron = model(TRADE.cameron);
+    const tradedOn = { clubId: CLUB.pta, clubName: 'Port Adelaide', year: 2026 };
+    const at = (name: string) =>
+      cameron.story.players.findIndex(
+        ({ outcome }) => outcome.kind === 'player' && outcome.playerName === name
+      );
+    const moved = [at('Jeremy Cameron'), at('Liam McMahon')];
+    render(
+      <AflTradeStoryPage
+        model={{
+          ...cameron,
+          story: {
+            ...cameron.story,
+            players: cameron.story.players.map((player, index) =>
+              moved.includes(index) ? { ...player, stillAtClub: false, tradedOn } : player
+            ),
+          },
+        }}
+      />
+    );
+    const players = section('Who they ended up with');
+    const card = (name: RegExp) =>
+      textOf(within(players).getByRole('heading', { name }).parentElement!);
+    expect(card(/Jeremy Cameron/u)).toContain(
+      'Traded to Port Adelaide in 2026 · value still includes PAV expected at Geelong'
+    );
+    expect(card(/Jeremy Cameron/u)).toContain('95.3 PAV, produced plus expected');
+    expect(card(/Jeremy Cameron/u)).not.toContain('Still at');
+    expect(card(/Liam McMahon/u)).toContain('Traded to Port Adelaide in 2026 · value is final');
   });
 
   it('draws each card’s bar in its side’s colour, with no bar for nothing', () => {

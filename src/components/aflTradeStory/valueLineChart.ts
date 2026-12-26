@@ -3,7 +3,13 @@ import type {
   AflTradeStoryTradeNet,
 } from '@/server/aflTradeIntelligence/valuation/realizedTradeStory';
 
-import { clubStyle, contrastRatio, formatSigned, netText } from './tradePageModel';
+import {
+  clubStyle,
+  contrastRatio,
+  formatSigned,
+  netText,
+  tooEarlyToCall,
+} from './tradePageModel';
 
 /**
  * The geometry of the "This trade over time" chart (value-line method step 7,
@@ -46,7 +52,8 @@ function checkpointPhrase({ kind, season }: Checkpoint): string {
 
 /**
  * The chart's one-line takeaway, from each club's latest net: who is ahead and by how much, in PAV.
- * Level when the top two read the same to one decimal, as the readout shows them.
+ * Level when the top two read the same to one decimal, as the readout shows them. No club is named
+ * while part of the trade has no value yet.
  */
 export function valueLineTakeaway(nets: readonly AflTradeStoryTradeNet[]): string {
   const latest = nets.map((net) => ({ clubName: net.clubName, point: net.line.at(-1)! }));
@@ -54,6 +61,8 @@ export function valueLineTakeaway(nets: readonly AflTradeStoryTradeNet[]): strin
     (typeof latest)[number],
     (typeof latest)[number] | undefined,
   ];
+  if (tooEarlyToCall(latest.map(({ point }) => point)))
+    return 'It is too early to call, because part of this trade has no value yet.';
   const when = checkpointPhrase(first.point.checkpoint);
   const shown = (value: number) => Number(value.toFixed(1));
   if (second && shown(first.point.net) === shown(second.point.net))

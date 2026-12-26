@@ -312,7 +312,8 @@ const CHECKPOINT_WORD = { trade: 'Trade', draft: 'Draft', season_end: 'End of' }
 
 /**
  * The rail's series is the trade's own net (`nets.tradeAlone`), the number the rest of the trade page
- * gives, read from the upper club's side: for two clubs one club's net is the other's, negated.
+ * gives, read from the upper club's side: for two clubs one club's net is the other's, negated. The
+ * rail draws who is ahead, so there is none while part of the trade has no value yet.
  */
 function marginOf(
   story: AflTradeStory,
@@ -320,6 +321,7 @@ function marginOf(
   columns: readonly TreeColumn[]
 ): TreeMargin | null {
   if (story.trade.clubs.length !== 2 || groups.length !== 2) return null;
+  if (tooEarlyToCall(story.nets.tradeAlone)) return null;
   const [upper, lower] = groups as readonly [TreeGroup, TreeGroup];
   const net = story.nets.tradeAlone.find(({ clubId }) => clubId === upper.clubId);
   if (!net || net.line.length === 0) return null;

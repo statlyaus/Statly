@@ -181,6 +181,10 @@ export interface TradeWin {
 const projected = (story: AflTradeStorySampleSummary) =>
   (story.results ?? []).some((result) => result.projected);
 
+/** Part of the trade has no value yet, so it is too early to call (owner, 2026-12-26). */
+export const tooEarly = (story: AflTradeStorySampleSummary) =>
+  (story.results ?? []).some(({ provisional }) => provisional);
+
 /**
  * The largest settled-so-far wins: one per trade, its best club, provisional and projected results
  * left out.
@@ -192,12 +196,7 @@ export function biggestWins(
   return stories
     .flatMap((story) => {
       const results = story.results ?? [];
-      if (
-        results.length === 0 ||
-        projected(story) ||
-        results.some(({ provisional }) => provisional)
-      )
-        return [];
+      if (results.length === 0 || projected(story) || tooEarly(story)) return [];
       const best = results.reduce((top, result) => (result.net > top.net ? result : top));
       return [
         { story, clubName: best.clubName, net: best.net, received: best.received, result: best },
@@ -210,7 +209,7 @@ export function biggestWins(
 export interface TradeLadderRow extends TradesListClub {
   /** The club's combined result over every trade in the list. */
   readonly net: number;
-  /** Trades the club is ahead on, and behind on, so far. */
+  /** Trades the club is ahead on, and behind on, so far. One too early to call is neither. */
   readonly ahead: number;
   readonly behind: number;
   /** A value in one of its trades is not in yet, so the total will move. */
@@ -235,12 +234,12 @@ export function tradeLadder(stories: readonly AflTradeStorySampleSummary[]): Tra
         behind: 0,
         provisional: false,
       };
-      const settled = Number(Math.abs(result.net).toFixed(1)) === 0;
+      const neither = tooEarly(story) || Number(Math.abs(result.net).toFixed(1)) === 0;
       rows.set(result.clubId, {
         ...row,
         net: row.net + result.net,
-        ahead: row.ahead + (!settled && result.net > 0 ? 1 : 0),
-        behind: row.behind + (!settled && result.net < 0 ? 1 : 0),
+        ahead: row.ahead + (!neither && result.net > 0 ? 1 : 0),
+        behind: row.behind + (!neither && result.net < 0 ? 1 : 0),
         provisional: row.provisional || result.provisional,
       });
     }
@@ -290,10 +289,10 @@ interface TradeYearSummary {
   readonly projectedBiggest: TradeWin | null;
 }
 
-/** The biggest projected win among some trades: one per trade, its best club. */
+/** The biggest projected win among some trades with every part valued: one per trade, its best club. */
 const biggestProjectedWin = (stories: readonly AflTradeStorySampleSummary[]): TradeWin | null =>
   stories
-    .filter(projected)
+    .filter((story) => projected(story) && !tooEarly(story))
     .map((story) => {
       const best = (story.results ?? []).reduce((top, result) =>
         result.net > top.net ? result : top
