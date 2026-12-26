@@ -34,12 +34,13 @@ Use these supported routes:
 - Documentation drift: `docs-sweep-loop`.
 - Draft-room reliability: `draft-reliability-loop`.
 - Delivery, from a working change to a merged pull request: the Statly-owned adaptations of
-  `t3dotgg/tstack` in `docs/agents/delivery-skills.md`. `review-loop` ("review loop") before a
-  pull request; `council` for security, auth, data loss, state or architecture; `file-pr` to open
-  one; `pr-findings` on every CI monitor event; `modernize` for an old pull request; `takeover`
-  for another session's work; `leaving-pr-comments` for every GitHub comment; `full-send` and
-  `full-stop` when the user walks away. Offer the fitting one at its moment; run `full-send`,
-  `full-stop`, `council` and a `modernize` update or rebuild only on the user's word.
+  `t3dotgg/tstack` in `docs/agents/delivery-skills.md`. `review-loop` ("review loop") before a pull
+  request; `council` for security, auth, data loss, state or architecture; `file-pr` to open one;
+  `pr-findings` on every CI monitor event; `modernize` for an old pull request; `takeover` for
+  another session's work; `catch-up` to resume or drop an old session's own work;
+  `leaving-pr-comments` for every GitHub comment; `full-send` and `full-stop` when the user walks
+  away. Offer the fitting one at its moment; run `full-send`, `full-stop`, `council`, `catch-up` and
+  a `modernize` update or rebuild only on the user's word.
 
 Statly override: `grilling` asks one question at a time through the AskUserQuestion tool (owner
 preference), not as prose questions inside a reply.
@@ -60,9 +61,9 @@ may narrow these routes further.
 Claude Code loads skills only from `.claude/skills/`, which holds one symlink per registered skill
 into `.agents/skills/`. Registered: `statly-engineering-workflow`, `grilling`, `to-spec`,
 `to-tickets`, `ponytail`, `tdd`, `diagnosing-bugs`, `resolving-merge-conflicts`, `codebase-design`,
-`prototype`, `docs-sweep-loop`, `draft-reliability-loop`, `product-design-review`,
-`unslop-design`, `statly-brand-gate`, `statly-status`, `review-loop`, `council`, `file-pr`,
-`pr-findings`, `modernize`, `takeover`, `leaving-pr-comments`, `full-send`, `full-stop`,
+`prototype`, `docs-sweep-loop`, `draft-reliability-loop`, `product-design-review`, `unslop-design`,
+`statly-brand-gate`, `statly-status`, `review-loop`, `council`, `file-pr`, `pr-findings`,
+`modernize`, `takeover`, `catch-up`, `leaving-pr-comments`, `full-send`, `full-stop`,
 `vercel-react-best-practices`, and `ts-best-practices`.
 
 Every installed skill is registered. To register a new one, add its symlink:
