@@ -65,4 +65,28 @@ describe('WaiverFAABSystem table view', () => {
       within(table).getByRole('button', { name: 'Submit claim for Darcy Cameron' })
     ).toBeInTheDocument();
   });
+  it('says a player has no stats instead of giving him a score', () => {
+    render(
+      <WaiverFAABSystem
+        playerPool={{
+          availablePlayers: [
+            {
+              id: 'player-2',
+              name: 'New Draftee',
+              team: 'COL',
+              position: 'MID',
+              statlyZBreakdown: [],
+              statlyZMissingCategories: ['goals'],
+            },
+          ],
+          selectedCategories: ['goals'],
+        }}
+      />
+    );
+
+    const row = screen.getByRole('row', { name: /New Draftee/ });
+    expect(within(row).getByText('No stats')).toBeInTheDocument();
+    expect(within(row).getByLabelText('Goals: -')).toBeInTheDocument();
+    expect(within(row).queryByText('0.00')).not.toBeInTheDocument();
+  });
 });

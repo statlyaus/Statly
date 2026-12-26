@@ -47,6 +47,7 @@ const bite: RosterSwapInput = {
   toPlayerIds: ['player-given'],
   acquiredBy: 'BLOODSUCKER',
   invalidationReason: 'PLAYER_BITTEN',
+  earlierRounds: [],
   now,
 };
 
@@ -72,12 +73,16 @@ describe('assertRosterPlayersMovable', () => {
     ).rejects.toMatchObject({ code: 'TIMING_UNAVAILABLE', status: 503 });
   });
 
-  it('allows a swap when no player is locked', async () => {
-    lockMocks.findPlayersLockedForMove.mockResolvedValue({ ok: true, lockedPlayers: [] });
+  it('returns the earlier open rounds when no player is locked', async () => {
+    lockMocks.findPlayersLockedForMove.mockResolvedValue({
+      ok: true,
+      lockedPlayers: [],
+      earlierRounds: [],
+    });
 
     await expect(
       assertRosterPlayersMovable({ leagueId: 'league-1', playerIds: ['player-taken'], now })
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual([]);
   });
 });
 
@@ -101,12 +106,14 @@ describe('swapRosterPlayers', () => {
       leagueId: 'league-1',
       memberId: 'loser',
       playerIds: ['player-taken'],
+      earlierRounds: [],
       now,
     });
     expect(lockMocks.removePlayersFromOpenLineups).toHaveBeenCalledWith(tx, {
       leagueId: 'league-1',
       memberId: 'bloodsucker',
       playerIds: ['player-given'],
+      earlierRounds: [],
       now,
     });
   });

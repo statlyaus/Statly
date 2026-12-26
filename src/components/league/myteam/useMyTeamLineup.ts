@@ -108,7 +108,13 @@ export function useMyTeamLineup({
     [data]
   );
   const squadById = useMemo(
-    () => new Map((data?.rosterPlayers ?? []).map((player) => [player.playerId, player])),
+    () =>
+      new Map(
+        [
+          ...(data?.departedPlayers ?? []).map((player) => ({ ...player, departed: true })),
+          ...(data?.rosterPlayers ?? []),
+        ].map((player) => [player.playerId, player])
+      ),
     [data]
   );
   const lockState = data?.context?.lockState ?? null;

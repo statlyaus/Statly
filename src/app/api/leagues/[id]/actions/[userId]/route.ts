@@ -148,7 +148,8 @@ export async function POST(
     const playerId = String(canonicalDetails.playerId);
 
     // A player whose game has started this round stays until the round ends.
-    const lock = await findPlayersLockedForMove({ leagueId, playerIds: [playerId] });
+    const now = new Date();
+    const lock = await findPlayersLockedForMove({ leagueId, playerIds: [playerId], now });
     if (!lock.ok) return errorResponse(lock.error, 503);
     if (lock.lockedPlayers.length > 0) {
       return errorResponse(describeLockedPlayers(lock.lockedPlayers), 409);
@@ -178,6 +179,8 @@ export async function POST(
         memberId: member.id,
         playerId,
         details: canonicalDetails,
+        earlierRounds: lock.earlierRounds,
+        now,
       });
     }, INTERACTIVE_LEAGUE_LOCK.transaction);
     if (dropped === 'LAST_PLAYER_BITE_HELD') {

@@ -272,9 +272,10 @@ correction` and the run answers 500. `FINAL_ROUND_RESULTS_UNJOINED` there means 
    who could still win has picked from it. Record it from `etl/` with `DATABASE_URL`
    naming the fantasy database, clubs as the fixture names them, home first (no hand SQL):
    `npm run record-abandoned -- --season 2026 --round 5 --home Geelong --away Hawthorn`.
-   Add `--match-id {id}` if Footywire has a match id for it; otherwise the row's id is
+   The Opening Round is `--round 0`. Add `--match-id {id}` if Footywire has a match id for it; otherwise the row's id is
    `abandoned-{matchUid}`. It writes one `ABANDONED` row (no scores, no margin), supersedes a stored
-   result of the same match id, and re-running it changes nothing. From then on scoring reads the
+   result of the same game, and re-running it changes nothing. If Footywire posts a score for the game
+   later, the score replaces the record in the same way. From then on scoring reads the
    game as final and its players as did-not-play, so autosubs run and the next scoring run (hourly)
    finalizes the round. Tipping reads the row on the next page load: the match is void, and Gauntlet
    players who picked from it stay in with their club back. The fixture row itself is left alone: the fixture ingest may keep calling

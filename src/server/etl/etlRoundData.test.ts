@@ -8,6 +8,8 @@ const prismaMock = vi.hoisted(() => ({
 
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }));
 
+import { UNLISTED_DATA_SOURCE } from '../../../etl/fixtureIngest';
+
 import { getRoundMatchesResult, getRoundPlayerStatsResult } from './etlRoundData';
 
 describe('etlRoundData (PostgreSQL)', () => {
@@ -78,7 +80,9 @@ describe('etlRoundData (PostgreSQL)', () => {
     const result = await getRoundMatchesResult(2026, 7);
 
     expect(prismaMock.aflMatch.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { season: 2026, roundNumber: 7 } })
+      expect.objectContaining({
+        where: { season: 2026, roundNumber: 7, dataSource: { not: UNLISTED_DATA_SOURCE } },
+      })
     );
     expect(result).toEqual({
       ok: true,

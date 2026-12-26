@@ -3,6 +3,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { ETLMatch } from '@/lib/etlIntegration';
 
 import { aflMatchJoinKey } from './aflMatchJoinKey';
+import { LISTED_AFL_MATCHES } from './listedAflMatches';
 
 /**
  * Finds AFL games whose official result (`AflMatchResult`, written by etl/resultIngest.ts) is still
@@ -129,6 +130,7 @@ export async function readFixtureGamesStartedBetween(
         gte: new Date(fromIso),
         lte: new Date(toIso),
       },
+      ...LISTED_AFL_MATCHES,
     },
     select: {
       matchUid: true,

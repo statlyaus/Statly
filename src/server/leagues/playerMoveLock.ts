@@ -2,12 +2,15 @@ import type { LeagueLineupSlot, Prisma } from '@prisma/client';
 
 import { positionSuitsSlot } from '@/lib/leagues/lineupAutoFill';
 import { prisma } from '@/lib/prisma';
+import { SCHEDULED_GAME_LENGTH_MS } from '@/server/etl/missingAflResults';
 
 import { currentFixtureRoundWhere, requireActiveSeasonId } from './activeSeason';
 import { normalizeCompetitionRules } from './competitionRules';
 import {
+  clubKey,
   isLineupPlayerLocked,
   isRoundLineupLocked,
+  loadRoundClubStarts,
   loadRoundPlayerGameStarts,
   resolveStartUnknownHeldPlayerIds,
 } from './lineupService';
@@ -17,6 +20,10 @@ import {
  * or picked up as a free agent until the round ends (owner decisions 2026-11-08 and 2026-11-11). The lock comes from the official fixture
  * start times, the same source lineup locks use, never from a lineup row's lazily stamped
  * `lockedAt`.
+ *
+ * A postponed AFL match can leave a round open after a later one has started. That earlier round
+ * holds only the players of a match being played now. A move also takes the player out of his old
+ * team's lineup there, unless his match in it has started: those points stay with the old team.
  */
 
 export interface LockedPlayer {
@@ -24,8 +31,22 @@ export interface LockedPlayer {
   name: string;
 }
 
+/** What has happened in one open round behind the newest started one, by club (`clubKey`). */
+export interface EarlierRoundGames {
+  round: number;
+  /** Clubs whose match in that round has started, finished or not. */
+  startedClubs: ReadonlySet<string>;
+  /** Clubs whose match in that round is being played now. */
+  playingClubs: ReadonlySet<string>;
+}
+
+export type EarlierRoundGamesResult =
+  { ok: true; earlierRounds: EarlierRoundGames[] } | { ok: false; error: string };
+
+/** `earlierRounds` goes on to the lineup cleanup of the same move. */
 export type PlayerMoveLockResult =
-  { ok: true; lockedPlayers: LockedPlayer[] } | { ok: false; error: string };
+  | { ok: true; lockedPlayers: LockedPlayer[]; earlierRounds: EarlierRoundGames[] }
+  | { ok: false; error: string };
 
 type RoundWindow = {
   round: number;
@@ -38,51 +59,64 @@ function isPlayableRound(round: RoundWindow): boolean {
   return round.status !== 'NO_MATCHUP';
 }
 
-/** The latest playable round that has started and is neither finalized nor past its end. */
+/** The highest-numbered playable round that has started, finished or not. */
+function findNewestStartedRound<T extends RoundWindow>(
+  rounds: readonly T[],
+  now: Date
+): (T & { startsAt: Date }) | null {
+  return (
+    rounds
+      .filter(
+        (round): round is T & { startsAt: Date } =>
+          isPlayableRound(round) && round.startsAt !== null && round.startsAt <= now
+      )
+      .sort((left, right) => right.round - left.round)[0] ?? null
+  );
+}
+
+/** The rounds a later one has overtaken while they were still open (a postponed match). */
+function findEarlierOpenRounds<T extends RoundWindow>(rounds: readonly T[], now: Date): T[] {
+  const newest = findNewestStartedRound(rounds, now);
+  if (!newest) return [];
+  return rounds.filter(
+    (round) => isPlayableRound(round) && round.status !== 'FINAL' && round.round < newest.round
+  );
+}
+
+/** The newest started round, unless it is finalized or past its end; never an older open one. */
 export function findRoundInProgress<T extends RoundWindow>(
   rounds: readonly T[],
   now: Date
 ): T | null {
-  const inProgress = rounds.filter(
-    (round) =>
-      isPlayableRound(round) &&
-      round.status !== 'FINAL' &&
-      round.startsAt !== null &&
-      round.startsAt <= now &&
-      (!round.endsAt || round.endsAt > now)
-  );
-  return inProgress.sort((left, right) => right.round - left.round)[0] ?? null;
+  const newest = findNewestStartedRound(rounds, now);
+  if (!newest || newest.status === 'FINAL') return null;
+  return newest.endsAt && newest.endsAt <= now ? null : newest;
 }
 
 /** The first round whose lineups can still change: the round in progress, else the next to start. */
 export function findFirstOpenRound(rounds: readonly RoundWindow[], now: Date): number | null {
   const inProgress = findRoundInProgress(rounds, now);
   if (inProgress) return inProgress.round;
+  const newest = findNewestStartedRound(rounds, now);
   const upcoming = rounds
-    .filter((round) => isPlayableRound(round) && (!round.startsAt || round.startsAt > now))
+    .filter((round) => isPlayableRound(round) && (!newest || round.round > newest.round))
     .sort((left, right) => left.round - right.round)[0];
   return upcoming?.round ?? null;
 }
 
-export async function findPlayersLockedForMove({
-  leagueId,
-  playerIds,
-  now = new Date(),
-}: {
-  leagueId: string;
-  playerIds: readonly string[];
-  now?: Date;
-}): Promise<PlayerMoveLockResult> {
-  const uniquePlayerIds = [...new Set(playerIds)];
-  if (uniquePlayerIds.length === 0) return { ok: true, lockedPlayers: [] };
+type FixtureRound = RoundWindow & {
+  aflRound: number | null;
+  season: { year: number | null } | null;
+};
 
+async function loadFixtureRounds(leagueId: string): Promise<FixtureRound[]> {
   const settings = await prisma.leagueSettings.findFirst({
     where: { league: { id: leagueId } },
     select: { competitionRulesVersion: true },
   });
-  if (!settings || settings.competitionRulesVersion < 1) return { ok: true, lockedPlayers: [] };
+  if (!settings || settings.competitionRulesVersion < 1) return [];
 
-  const rounds = await prisma.leagueCompetitionRound.findMany({
+  return prisma.leagueCompetitionRound.findMany({
     where: currentFixtureRoundWhere({
       leagueId,
       seasonId: await requireActiveSeasonId(prisma, leagueId),
@@ -97,29 +131,96 @@ export async function findPlayersLockedForMove({
       season: { select: { year: true } },
     },
   });
+}
+
+/**
+ * A match of an earlier round is being played for a game's length from its start, so one that has
+ * finished holds nobody while another match of its round is still to come. A club with no known
+ * start has not started.
+ */
+async function readEarlierRoundGames(
+  rounds: readonly FixtureRound[],
+  now: Date
+): Promise<EarlierRoundGamesResult> {
+  const earlierRounds: EarlierRoundGames[] = [];
+  for (const round of findEarlierOpenRounds(rounds, now)) {
+    const timing = await loadRoundClubStarts({
+      aflRound: round.aflRound,
+      season: round.season?.year ?? undefined,
+    });
+    if (!timing.ok) return timing;
+    const started = [...timing.startsByClub].filter(([, startsAt]) => startsAt <= now);
+    const isPlaying = (startsAt: Date) =>
+      now.getTime() - startsAt.getTime() < SCHEDULED_GAME_LENGTH_MS;
+    earlierRounds.push({
+      round: round.round,
+      startedClubs: new Set(started.map(([club]) => club)),
+      playingClubs: new Set(
+        started.filter(([, startsAt]) => isPlaying(startsAt)).map(([club]) => club)
+      ),
+    });
+  }
+  return { ok: true, earlierRounds };
+}
+
+/** Reads match timing, so run it before the transaction that moves a player. */
+export async function loadEarlierRoundGames(
+  leagueId: string,
+  now: Date
+): Promise<EarlierRoundGamesResult> {
+  return readEarlierRoundGames(await loadFixtureRounds(leagueId), now);
+}
+
+export async function findPlayersLockedForMove({
+  leagueId,
+  playerIds,
+  now = new Date(),
+}: {
+  leagueId: string;
+  playerIds: readonly string[];
+  now?: Date;
+}): Promise<PlayerMoveLockResult> {
+  const uniquePlayerIds = [...new Set(playerIds)];
+  if (uniquePlayerIds.length === 0) return { ok: true, lockedPlayers: [], earlierRounds: [] };
+
+  const rounds = await loadFixtureRounds(leagueId);
+  const earlier = await readEarlierRoundGames(rounds, now);
+  if (!earlier.ok) return earlier;
+  const { earlierRounds } = earlier;
   const round = findRoundInProgress(rounds, now);
-  if (!round) return { ok: true, lockedPlayers: [] };
+  if (!round && earlierRounds.every((games) => games.playingClubs.size === 0)) {
+    return { ok: true, lockedPlayers: [], earlierRounds };
+  }
 
   const players = await prisma.player.findMany({
     where: { id: { in: uniquePlayerIds } },
     select: { id: true, name: true, club: true },
   });
-  const timing = await loadRoundPlayerGameStarts({
-    aflRound: round.aflRound,
-    season: round.season?.year ?? undefined,
-    players: players.map((player) => ({ playerId: player.id, club: player.club })),
-  });
-  if (!timing.ok) return { ok: false, error: timing.error };
-
-  const heldPlayerIds = resolveStartUnknownHeldPlayerIds(timing, round, now);
+  const lockedPlayerIds = new Set(
+    players
+      .filter(({ club }) =>
+        earlierRounds.some((games) => club && games.playingClubs.has(clubKey(club)))
+      )
+      .map((player) => player.id)
+  );
+  if (round) {
+    const timing = await loadRoundPlayerGameStarts({
+      aflRound: round.aflRound,
+      season: round.season?.year ?? undefined,
+      players: players.map((player) => ({ playerId: player.id, club: player.club })),
+    });
+    if (!timing.ok) return { ok: false, error: timing.error };
+    for (const playerId of resolveStartUnknownHeldPlayerIds(timing, round, now)) {
+      lockedPlayerIds.add(playerId);
+    }
+    for (const [playerId, startsAt] of timing.gameStartsByPlayerId) {
+      if (isLineupPlayerLocked(startsAt, now)) lockedPlayerIds.add(playerId);
+    }
+  }
   const lockedPlayers = players
-    .filter(
-      (player) =>
-        isLineupPlayerLocked(timing.gameStartsByPlayerId.get(player.id), now) ||
-        heldPlayerIds.has(player.id)
-    )
+    .filter((player) => lockedPlayerIds.has(player.id))
     .map((player) => ({ playerId: player.id, name: player.name }));
-  return { ok: true, lockedPlayers };
+  return { ok: true, lockedPlayers, earlierRounds };
 }
 
 export function describeLockedPlayers(
@@ -136,45 +237,70 @@ export function describeLockedPlayers(
 
 type LineupCleanupDb = Pick<
   Prisma.TransactionClient,
-  'league' | 'leagueSettings' | 'leagueCompetitionRound' | 'leagueLineupPlayer'
+  'league' | 'leagueSettings' | 'leagueCompetitionRound' | 'leagueLineupPlayer' | 'player'
 >;
-type LineupReplaceDb = LineupCleanupDb & Pick<Prisma.TransactionClient, 'player'>;
 
 /**
  * Removes players who just left a member's roster from that member's unlocked lineup rows, from the
  * round in progress onward. Scored rounds, rounds whose whole lineup has locked (the Thursday lock or
  * a round deadline) and locked rows are history and stay as they are.
+ *
+ * In an earlier round still open behind the newest one, only a player whose match there has not
+ * started is removed. The fixture decides that, not the row's `lockedAt`, which keeps the match's
+ * old start time after a postponement. Pass the `earlierRounds` and `now` of the move's lock check.
  */
 export async function removePlayersFromOpenLineups(
   tx: LineupCleanupDb,
-  input: { leagueId: string; memberId: string; playerIds: readonly string[]; now?: Date }
+  input: {
+    leagueId: string;
+    memberId: string;
+    playerIds: readonly string[];
+    earlierRounds: readonly EarlierRoundGames[];
+    now?: Date;
+  }
 ): Promise<number> {
   const { leagueId, memberId } = input;
   if (input.playerIds.length === 0) return 0;
 
   const open = await findOpenLineupRounds(tx, leagueId, input.now ?? new Date());
-  if (!open) return 0;
-
-  const removed = await tx.leagueLineupPlayer.deleteMany({
-    where: {
-      lockedAt: null,
-      playerId: { in: [...input.playerIds] },
-      lineup: {
-        leagueId,
-        seasonId: open.seasonId,
-        memberId,
-        round: { gte: open.fromRound, notIn: open.lockedRounds },
+  const lineup = { leagueId, seasonId: open.seasonId, memberId, lockedAt: null };
+  let count = 0;
+  if (open.fromRound !== null) {
+    const removed = await tx.leagueLineupPlayer.deleteMany({
+      where: {
         lockedAt: null,
+        playerId: { in: [...input.playerIds] },
+        lineup: { ...lineup, round: { gte: open.fromRound, notIn: open.lockedRounds } },
       },
-    },
+    });
+    count += removed.count;
+  }
+
+  const earlier = input.earlierRounds.filter((games) => open.earlierRounds.includes(games.round));
+  if (earlier.length === 0) return count;
+  const players = await tx.player.findMany({
+    where: { id: { in: [...input.playerIds] } },
+    select: { id: true, club: true },
   });
-  return removed.count;
+  for (const games of earlier) {
+    const waiting = players.filter(({ club }) => !club || !games.startedClubs.has(clubKey(club)));
+    const removed = await tx.leagueLineupPlayer.deleteMany({
+      where: {
+        playerId: { in: waiting.map((player) => player.id) },
+        lineup: { ...lineup, round: games.round },
+      },
+    });
+    count += removed.count;
+  }
+  return count;
 }
 
 /**
  * Puts `incomingPlayerId` in the slot `outgoingPlayerId` held in a member's unlocked lineup rows,
  * from the round in progress onward (a Bloodsucker bite, BR-25). Scored rounds, rounds whose whole
- * lineup has locked and locked rows stay as they are. Run it before the roster swap, which then finds nothing of the outgoing player to remove.
+ * lineup has locked and locked rows stay as they are. Run it before the roster swap, which then finds
+ * nothing of the outgoing player to remove there; in an earlier open round the swap only removes him
+ * and nobody takes his slot.
  *
  * A lineup save only lets a player into a DEF, MID, RUC or FWD slot he is listed for, and scoring
  * trusts the saved slot. So an incoming player who is not listed for the slot is left out of that
@@ -182,7 +308,7 @@ export async function removePlayersFromOpenLineups(
  * a position he cannot play (#1343). Returns the rows he took over.
  */
 export async function replacePlayerInOpenLineups(
-  tx: LineupReplaceDb,
+  tx: LineupCleanupDb,
   input: {
     leagueId: string;
     memberId: string;
@@ -192,7 +318,7 @@ export async function replacePlayerInOpenLineups(
   }
 ): Promise<number> {
   const open = await findOpenLineupRounds(tx, input.leagueId, input.now ?? new Date());
-  if (!open) return 0;
+  if (open.fromRound === null) return 0;
 
   const rows = await tx.leagueLineupPlayer.findMany({
     where: {
@@ -227,15 +353,20 @@ export async function replacePlayerInOpenLineups(
 }
 
 /**
- * The active season, the first round whose lineups can still change, and the later rounds whose
- * whole lineup has already locked (a lineup save refuses them, so they keep their rows); null when
- * no round can change.
+ * The active season, the first round whose lineups can still change (null when none can), the later
+ * rounds whose whole lineup has already locked (a lineup save refuses them, so they keep their
+ * rows), and the rounds still open behind the newest started one that have not locked as a whole.
  */
 async function findOpenLineupRounds(
   tx: LineupCleanupDb,
   leagueId: string,
   now: Date
-): Promise<{ seasonId: string; fromRound: number; lockedRounds: number[] } | null> {
+): Promise<{
+  seasonId: string;
+  fromRound: number | null;
+  lockedRounds: number[];
+  earlierRounds: number[];
+}> {
   const [seasonId, settings] = await Promise.all([
     requireActiveSeasonId(tx, leagueId),
     tx.leagueSettings.findFirst({
@@ -244,7 +375,7 @@ async function findOpenLineupRounds(
     }),
   ]);
   if (!settings || settings.competitionRulesVersion < 1) {
-    return { seasonId, fromRound: 1, lockedRounds: [] };
+    return { seasonId, fromRound: 1, lockedRounds: [], earlierRounds: [] };
   }
   const rounds = await tx.leagueCompetitionRound.findMany({
     where: currentFixtureRoundWhere({
@@ -262,12 +393,18 @@ async function findOpenLineupRounds(
     },
   });
   // No fixture is published (a new season, or one that was withdrawn): every lineup can change.
-  if (rounds.length === 0) return { seasonId, fromRound: 1, lockedRounds: [] };
+  if (rounds.length === 0) return { seasonId, fromRound: 1, lockedRounds: [], earlierRounds: [] };
   const fromRound = findFirstOpenRound(rounds, now);
-  if (fromRound === null) return null;
   const rules = normalizeCompetitionRules(settings.competitionRulesJson, 'goals');
-  const lockedRounds = rounds
-    .filter((round) => round.round >= fromRound && isRoundLineupLocked(rules, round, now))
-    .map((round) => round.round);
-  return { seasonId, fromRound, lockedRounds };
+  const isLocked = (round: (typeof rounds)[number]) => isRoundLineupLocked(rules, round, now);
+  return {
+    seasonId,
+    fromRound,
+    lockedRounds: rounds
+      .filter((round) => fromRound !== null && round.round >= fromRound && isLocked(round))
+      .map((round) => round.round),
+    earlierRounds: findEarlierOpenRounds(rounds, now)
+      .filter((round) => !isLocked(round))
+      .map((round) => round.round),
+  };
 }

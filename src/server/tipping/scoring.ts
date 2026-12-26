@@ -98,8 +98,9 @@ export interface StoredFixtureMatch extends TippingFixtureMatch {
 
 /**
  * The fixture rows still in the AFL's fixture. The fixture ETL only upserts (etl/fixtureStore.ts),
- * so a match moved to another round, or with home and away swapped, leaves its old row behind.
- * Every refresh rewrites a started match from scheduled to in_progress, so a row still scheduled
+ * so a match moved to another round, or with home and away swapped, leaves its old row behind. The
+ * ETL marks that row when it sees the move and `loadSeasonFixture` leaves it out; this catches one
+ * it could not mark. Every refresh rewrites a started match from scheduled to in_progress, so a row still scheduled
  * after a later refresh of its season is one the source no longer lists. Of two rows for the same
  * clubs in the same round, the one written last stands.
  */
@@ -162,6 +163,31 @@ export function tipsterMarginMatch(
 ): TippingFixtureMatch | null {
   const sorted = [...roundMatches].sort(byStart);
   return sorted.find((match) => tipOn(match.matchUid)?.margin != null) ?? sorted[0] ?? null;
+}
+
+/**
+ * These tips with a margin whose match has left its round put on the round's margin match, because a
+ * margin belongs to the round. It counts there only with the tipster's own tip on that match, and a
+ * margin they have given on a match still in the round wins.
+ */
+export function carryMargins<T extends StoredTip>(
+  tips: readonly T[],
+  fixture: readonly TippingFixtureMatch[]
+): readonly T[] {
+  const live = new Set(fixture.map((match) => aflMatchJoinKey(match.matchUid)));
+  const strays = tips
+    .filter((tip) => tip.margin !== null && !live.has(aflMatchJoinKey(tip.matchUid)))
+    .sort((a, b) => a.matchUid.localeCompare(b.matchUid));
+  return strays.reduce<readonly T[]>((carried, stray) => {
+    const [season, round] = aflMatchJoinKey(stray.matchUid)?.split('|').map(Number) ?? [];
+    const matches = fixture.filter((match) => match.season === season && match.round === round);
+    const tipOn = tipLookup(carried);
+    if (matches.some((match) => tipOn(match.matchUid)?.margin != null)) return carried;
+    const own = tipOn(marginMatchFor(matches)?.matchUid ?? '');
+    return own
+      ? carried.map((tip) => (tip === own ? { ...tip, margin: stray.margin } : tip))
+      : carried;
+  }, tips);
 }
 
 export function resultIndex(results: readonly TippingResult[]): Map<string, TippingResult> {
@@ -230,7 +256,7 @@ export function scoreTipster(input: {
   const { rules, now } = input;
   const index =
     input.results instanceof Map ? input.results : resultIndex(input.results as TippingResult[]);
-  const tipOn = tipLookup(input.tips);
+  const tipOn = tipLookup(carryMargins(input.tips, input.fixture));
 
   const byRound = new Map<number, TippingFixtureMatch[]>();
   for (const match of input.fixture) {

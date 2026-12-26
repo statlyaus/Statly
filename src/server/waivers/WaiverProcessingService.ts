@@ -16,6 +16,7 @@ import {
   describeLockedPlayers,
   findPlayersLockedForMove,
   removePlayersFromOpenLineups,
+  type EarlierRoundGames,
 } from '@/server/leagues/playerMoveLock';
 import { getTransactionWindow, TransactionsClosedError } from '@/server/leagues/transactionWindow';
 import { sendPushesNow } from '@/server/notifications/pushDispatcher';
@@ -338,6 +339,12 @@ async function enqueueWaiverPush(
   });
 }
 
+/** The run's game-lock check, for the lineup cleanup of each claim it settles. */
+interface MoveTiming {
+  earlierRounds: readonly EarlierRoundGames[];
+  now: Date;
+}
+
 export class WaiverProcessingService {
   constructor(
     private readonly db: PrismaLike = prisma,
@@ -409,6 +416,7 @@ export class WaiverProcessingService {
     // locked because their game has started this round (owner decision 2026-11-15). Match timing is
     // read before any settling transaction, so none waits on Firestore. Unreadable timing ends the
     // run before any claim settles; every claim stays PENDING for the next run.
+    const now = new Date();
     const [activePlayers, moveLock] = await Promise.all([
       this.db.player.findMany({
         where: { active: true },
@@ -419,6 +427,7 @@ export class WaiverProcessingService {
         playerIds: remainingClaims.flatMap((claim) =>
           claim.dropPlayerId ? [claim.playerId, claim.dropPlayerId] : [claim.playerId]
         ),
+        now,
       }),
     ]);
     if (!moveLock.ok) throw new Error(moveLock.error);
@@ -462,6 +471,7 @@ export class WaiverProcessingService {
         input.waiverSettings,
         isFAAB,
         aliasIndex,
+        { earlierRounds: moveLock.earlierRounds, now },
         dropLockedReason
       );
       if (settlement.status === 'HELD') {
@@ -520,6 +530,7 @@ export class WaiverProcessingService {
     waiverSettings: WaiverSettings,
     isFAAB: boolean,
     aliasIndex: WaiverAliasIndex,
+    timing: MoveTiming,
     dropLockedReason?: string
   ): Promise<ClaimSettlement> {
     return this.db.$transaction(async (tx: PrismaTransactionClient): Promise<ClaimSettlement> => {
@@ -551,7 +562,7 @@ export class WaiverProcessingService {
         if (!debit.ok) return reject(debit.reason ?? 'FAAB balance unavailable');
       }
 
-      await this.applyCanonicalRosterPlan(tx, leagueId, claim, plan, waiverSettings);
+      await this.applyCanonicalRosterPlan(tx, leagueId, claim, plan, waiverSettings, timing);
       await this.claimStore.completeClaim(tx, claim, isFAAB);
       await enqueueWaiverPush(tx, claim, 'WAIVER_SUCCESSFUL');
       return { status: 'SUCCESSFUL', processedAt };
@@ -563,7 +574,8 @@ export class WaiverProcessingService {
     leagueId: string,
     claim: WaiverClaim,
     plan: Extract<CanonicalRosterPlan, { status: 'READY' }>,
-    waiverSettings: WaiverSettings
+    waiverSettings: WaiverSettings,
+    timing: MoveTiming
   ): Promise<void> {
     if (plan.dropPlayerId) {
       const dropped = await tx.leagueRosterPlayer.deleteMany({
@@ -578,6 +590,7 @@ export class WaiverProcessingService {
         leagueId,
         memberId: plan.memberId,
         playerIds: [plan.dropPlayerId],
+        ...timing,
       });
       const seasonId = await requireActiveSeasonId(tx, leagueId);
       // An offer holding the dropped player can no longer complete.

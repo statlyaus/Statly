@@ -1,8 +1,16 @@
 import type { PrismaClient } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
+import { LISTED_AFL_MATCHES } from '@/server/etl/listedAflMatches';
 
-import { liveFixture, type StoredFixtureMatch, type TippingResult } from './scoring';
+import { countedRounds } from './gauntletRules';
+import {
+  liveFixture,
+  resultFor,
+  resultIndex,
+  type StoredFixtureMatch,
+  type TippingResult,
+} from './scoring';
 
 export interface TippingFixtureRow extends StoredFixtureMatch {
   readonly venue: string;
@@ -16,7 +24,7 @@ export async function loadSeasonFixture(
   client: Pick<PrismaClient, 'aflMatch'> = prisma
 ): Promise<TippingFixtureRow[]> {
   const rows = await client.aflMatch.findMany({
-    where: { season },
+    where: { season, ...LISTED_AFL_MATCHES },
     orderBy: [{ startTimeUtc: 'asc' }, { matchUid: 'asc' }],
     select: {
       matchUid: true,
@@ -68,7 +76,7 @@ const IN_PROGRESS_WINDOW_MS = 6 * 3_600_000;
 /**
  * The season tipping is on: the season of the next match to start (or a recently started match
  * currently in progress), or failing that the latest season with a fixture (the one after it with
- * `offSeason: 'next'`, for the tip sheet and new comps), or failing that the calendar year in
+ * `offSeason: 'next'`, for the tip sheet), or failing that the calendar year in
  * Melbourne.
  */
 export async function currentTippingSeason(
@@ -123,4 +131,28 @@ export async function tipSheetSeason(
     select: { season: true },
   });
   return held?.season ?? season;
+}
+
+/** The fixture ETL numbers the Grand Final this many rounds after the last home and away round. */
+const GRAND_FINAL_WEEK = 4;
+
+/**
+ * The season new comps and renewals go on: `tipSheetSeason`, or the one after it once its Grand Final
+ * has a result. A fixture with no match left to play is no sign that the season is over, because each
+ * week of finals is listed only when the week before is done.
+ */
+export async function compSeason(
+  now: Date = new Date(),
+  client: TippingClient = prisma
+): Promise<number> {
+  const season = await tipSheetSeason(now, client);
+  const [fixture, results] = await Promise.all([
+    loadSeasonFixture(season, client),
+    loadSeasonResults(season, client),
+  ]);
+  const lastRound = countedRounds(fixture).at(-1);
+  const grandFinal =
+    lastRound !== undefined &&
+    fixture.find((match) => match.round === lastRound + GRAND_FINAL_WEEK);
+  return grandFinal && resultFor(resultIndex(results), grandFinal.matchUid) ? season + 1 : season;
 }

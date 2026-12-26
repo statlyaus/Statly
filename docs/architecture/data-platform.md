@@ -233,7 +233,9 @@ Ingestion fails closed. A fitzRoy failure, a missing column, an unknown club or 
 is not a whole number, a duplicate match, or output that ends before the script's end-of-results line
 rejects the whole batch and writes nothing. There is no mock or fallback source. Footywire posts a
 match page only for a played match, so every ingested row is `FINAL`; an abandoned game is recorded
-by an operator with `npm run record-abandoned` in `etl/`. A result still missing 6 hours after a game's scheduled end raises a Sentry error from the
+by an operator with `npm run record-abandoned` in `etl/`, under a match id of its own. A score that
+Footywire posts for the game later is matched to that row by season, round and clubs, and supersedes it.
+A result still missing 6 hours after a game's scheduled end raises a Sentry error from the
 hourly `/api/cron/afl-results` check, as does a stored result that no fixture game joins (see the
 [monitoring runbook](../runbooks/monitoring-and-alerts.md#missing-afl-match-result), which also says
 how to re-run the ingest).

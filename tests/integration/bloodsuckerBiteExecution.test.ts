@@ -500,6 +500,7 @@ describe.sequential('Bloodsucker bite execution', () => {
         toPlayerIds: [O1],
         acquiredBy: 'TRADE',
         invalidationReason: 'TRADE_COMPLETED',
+        earlierRounds: [],
         now: NOW,
       });
     });

@@ -85,6 +85,13 @@ export function PlayerCell({
           {locked ? (
             <Lock aria-label="Locked" className="size-3 shrink-0 text-muted-foreground" />
           ) : null}
+          {player.departed ? (
+            <Tag
+              tone="warn"
+              label="Left squad"
+              title="He was locked in when he left your team, so he keeps this spot for the round"
+            />
+          ) : null}
           {player.bye ? <Tag tone="warn" label="BYE" title="Club has a bye this round" /> : null}
           {player.injury ? (
             <Tag

@@ -285,6 +285,41 @@ describe('scoreTipster', () => {
   });
 });
 
+describe('a margin whose match has left the round', () => {
+  // The margin was saved on Essendon v Adelaide, then Round 1's first match, now in Round 2.
+  const stray = { matchUid: '2027-R1-ESS-ADE', pickedClub: 'Essendon', margin: 15 };
+  const results = [result(GEE_HAW, 90, 70), result(CAR_RIC, 60, 80)];
+  const marginErrorWith = (
+    tips: { matchUid: string; pickedClub: string; margin: number | null }[]
+  ) =>
+    scoreTipster({
+      fixture: FIXTURE,
+      results,
+      tips: [stray, ...tips],
+      rules: AWAY_RULE,
+      now: AFTER_ALL,
+    }).rounds[0]?.marginError;
+  const on = (m: TippingFixtureMatch, pickedClub: string, margin: number | null = null) => ({
+    matchUid: m.matchUid,
+    pickedClub,
+    margin,
+  });
+
+  it('counts on the round’s new first match', () => {
+    // Geelong win by 20: 15 said.
+    expect(marginErrorWith([on(GEE_HAW, 'Geelong')])).toBe(5);
+  });
+
+  it('gives way to a margin given since', () => {
+    expect(marginErrorWith([on(GEE_HAW, 'Geelong', 18)])).toBe(2);
+    expect(marginErrorWith([on(GEE_HAW, 'Geelong'), on(CAR_RIC, 'Richmond', 19)])).toBe(1);
+  });
+
+  it('is not added to a match the tipster never tipped', () => {
+    expect(marginErrorWith([])).toBe(20);
+  });
+});
+
 describe('liveFixture', () => {
   it('drops a stored match the fixture refresh stopped carrying after its start', () => {
     // The real game moved to round 2; the round 1 row was never rewritten, so it is still scheduled.
