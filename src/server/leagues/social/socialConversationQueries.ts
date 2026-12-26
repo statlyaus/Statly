@@ -260,7 +260,7 @@ export async function listConversationMessages(
   const access = await requireLeagueSocialAccess(leagueId, userId);
   const conversation = await findSeasonConversation(prisma, access, conversationId);
   if (conversation.kind === 'LEAGUE') {
-    return listSocialMessages(leagueId, userId, options, access.seasonId);
+    return listSocialMessages(leagueId, userId, options, access);
   }
   await requireConversationAccess(prisma, conversation.id, userId, 'read');
 

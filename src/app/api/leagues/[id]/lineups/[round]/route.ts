@@ -173,23 +173,19 @@ export async function GET(
           });
     return { timingResult, gameStartsByPlayerId, effectiveLocksByPlayerId };
   };
-  const [
-    { timingResult, gameStartsByPlayerId, effectiveLocksByPlayerId },
-    fixtureResult,
-    clubRecords,
-    standingRows,
-    activeMembers,
-    sourcePlayers,
-    injuryFor,
-  ] = await Promise.all([
-    // The lock write follows the timing read alone, so a failed read below never stops it.
-    loadTimingAndLocks(),
-    // Fixture context for every squad row: AFL opponent, home or away, start time and byes.
-    loadRoundPlayerFixtures({
-      aflRound: effectiveContext?.aflRound ?? null,
-      season: effectiveContext?.seasonYear ?? undefined,
-      players: [...timingPlayers.values()],
-    }).catch(() => ({ ok: false as const })),
+  // Two groups, not one: together they would ask for more connections than a server's pool holds.
+  const [{ timingResult, gameStartsByPlayerId, effectiveLocksByPlayerId }, fixtureResult] =
+    await Promise.all([
+      // The lock write follows the timing read alone, so no other failed read stops it.
+      loadTimingAndLocks(),
+      // Fixture context for every squad row: AFL opponent, home or away, start time and byes.
+      loadRoundPlayerFixtures({
+        aflRound: effectiveContext?.aflRound ?? null,
+        season: effectiveContext?.seasonYear ?? undefined,
+        players: [...timingPlayers.values()],
+      }).catch(() => ({ ok: false as const })),
+    ]);
+  const [clubRecords, standingRows, activeMembers, sourcePlayers, injuryFor] = await Promise.all([
     // BR-42: a No Losers squad row also shows its club's season W-L-D, from stored results.
     league.settings.leagueFormat === 'NO_LOSERS'
       ? loadClubSeasonRecords(effectiveContext?.seasonYear ?? now.getFullYear()).catch(

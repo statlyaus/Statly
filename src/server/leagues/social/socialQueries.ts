@@ -10,7 +10,7 @@ import type {
   SocialReply,
 } from '@/types/social';
 
-import { requireLeagueSocialAccess } from './socialAccess';
+import { requireLeagueSocialAccess, type LeagueSocialAccess } from './socialAccess';
 import { isActivePrismaMembership } from '../activeMembership';
 
 import {
@@ -264,14 +264,24 @@ async function countUnreadPrivateConversationEvents({
   });
 }
 
+/** Reuses the caller's own access check, but only when it is for this league and this user. */
+async function reuseLeagueSocialAccess(
+  leagueId: string,
+  userId: string,
+  checkedAccess?: LeagueSocialAccess
+): Promise<LeagueSocialAccess> {
+  return checkedAccess?.leagueId === leagueId && checkedAccess.userId === userId
+    ? checkedAccess
+    : requireLeagueSocialAccess(leagueId, userId);
+}
+
 export async function listSocialMessages(
   leagueId: string,
   userId: string,
   options: ListSocialOptions,
-  /** Pass it only after `requireLeagueSocialAccess` for this league and user returned it. */
-  knownSeasonId?: string
+  checkedAccess?: LeagueSocialAccess
 ): Promise<SocialCursorPage<SocialMessage>> {
-  const seasonId = knownSeasonId ?? (await requireLeagueSocialAccess(leagueId, userId)).seasonId;
+  const { seasonId } = await reuseLeagueSocialAccess(leagueId, userId, checkedAccess);
   const cursor = decodeSocialCursor(options.cursor ?? null);
   if (options.cursor && !cursor) {
     throw new SocialError('VALIDATION', 'Invalid message cursor');
@@ -401,7 +411,7 @@ export async function getSocialPostThread(
   if (!post) throw new SocialError('NOT_FOUND', 'Discussion not found');
 
   await markPostNotificationsRead(access, postId);
-  const replies = await listSocialReplies(leagueId, userId, postId, options, access.seasonId);
+  const replies = await listSocialReplies(leagueId, userId, postId, options, access);
   return {
     post: toSocialPost(post, userId),
     replies,
@@ -413,9 +423,9 @@ export async function listSocialReplies(
   userId: string,
   postId: string,
   options: ListSocialOptions,
-  knownSeasonId?: string
+  checkedAccess?: LeagueSocialAccess
 ): Promise<SocialCursorPage<SocialReply>> {
-  const seasonId = knownSeasonId ?? (await requireLeagueSocialAccess(leagueId, userId)).seasonId;
+  const { seasonId } = await reuseLeagueSocialAccess(leagueId, userId, checkedAccess);
   const cursor = decodeSocialCursor(options.cursor ?? null);
   if (options.cursor && !cursor) {
     throw new SocialError('VALIDATION', 'Invalid reply cursor');
