@@ -3,25 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NotificationToast, useNotification } from '@/hooks/useNotification';
 
-// Exit animations run on animation frames, not the fake clock; render without them.
-vi.mock('framer-motion', async () => {
-  const React = await vi.importActual<typeof import('react')>('react');
-  const MotionDiv = ({
-    initial: _initial,
-    animate: _animate,
-    exit: _exit,
-    ...props
-  }: React.HTMLAttributes<HTMLDivElement> & {
-    initial?: unknown;
-    animate?: unknown;
-    exit?: unknown;
-  }) => React.createElement('div', props);
-  return {
-    AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
-    motion: { div: MotionDiv },
-  };
-});
-
 // Apple HIG, Text views: useful text such as an error message should stay put long enough to be
 // selected and copied. Success and info notices still leave on their own.
 function Harness() {

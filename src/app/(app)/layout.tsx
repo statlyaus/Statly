@@ -8,7 +8,6 @@ import LeagueSocialAppProvider from '@/components/league/social/LeagueSocialAppP
 import AppLayout from '@/components/navigation/AppLayout';
 import PerformanceMonitor from '@/components/PerformanceMonitor';
 import { PageErrorBoundary } from '@/components/ui/ErrorBoundary';
-import MotionPreferenceProvider from '@/providers/MotionPreferenceProvider';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { canUseBasketball } from '@/server/basketball/basketballAccess';
 
@@ -42,16 +41,14 @@ export default async function AppRouteLayout({
 
   return (
     <PageErrorBoundary name="AppRouteLayout">
-      <MotionPreferenceProvider>
-        <PerformanceMonitor />
-        <AuthProvider initialUserId={userId}>
-          <LeagueSocialAppProvider>
-            <AppLayout showBasketball={userId ? canUseBasketball(userId) : false}>
-              {children}
-            </AppLayout>
-          </LeagueSocialAppProvider>
-        </AuthProvider>
-      </MotionPreferenceProvider>
+      <PerformanceMonitor />
+      <AuthProvider initialUserId={userId}>
+        <LeagueSocialAppProvider>
+          <AppLayout showBasketball={userId ? canUseBasketball(userId) : false}>
+            {children}
+          </AppLayout>
+        </LeagueSocialAppProvider>
+      </AuthProvider>
     </PageErrorBoundary>
   );
 }

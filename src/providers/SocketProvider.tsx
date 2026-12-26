@@ -1,10 +1,10 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { io, type Socket } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
 
 import { isDevelopmentAuthEnabled } from '@/lib/devAuth';
-import { auth } from '@/lib/firebase/clientAuth';
+import { loadClientAuth } from '@/lib/firebase/loadClientAuth';
 import { captureException } from '@/lib/sentry-utils';
 
 interface Props {
@@ -34,6 +34,7 @@ export async function resolveSocketAuthToken(
     return `dev:${uid}`;
   }
 
+  const { auth } = await loadClientAuth();
   const currentUser = auth?.currentUser;
   if (currentUser) {
     return forceRefresh ? currentUser.getIdToken(true) : currentUser.getIdToken();
@@ -84,7 +85,11 @@ export function SocketProvider({ uid, children }: Props): React.JSX.Element {
 
     const connectSocket = async () => {
       try {
-        const token = await resolveSocketAuthTokenWithRetry(uid, () => cancelled);
+        // The client library loads here, so a page paints and answers taps without waiting for it.
+        const [token, { io }] = await Promise.all([
+          resolveSocketAuthTokenWithRetry(uid, () => cancelled),
+          import('socket.io-client'),
+        ]);
         if (cancelled) {
           return;
         }

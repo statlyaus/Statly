@@ -7,7 +7,6 @@ import {
   type App,
   type Credential,
 } from 'firebase-admin/app';
-import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 
 import { getServiceAccountFromEnv } from './serviceAccount';
@@ -23,14 +22,14 @@ export function firebaseAdminIsDisabled(): boolean {
   return process.env.FIREBASE_ADMIN_DISABLED?.trim().toLowerCase() === 'true';
 }
 
-function createDisabledService<T extends object>(serviceName: string): T {
-  return new Proxy({} as T, {
+function createDisabledAuth(): Auth {
+  return new Proxy({} as Auth, {
     get(_target, property) {
       if (property === 'then') return undefined;
 
       return () => {
         throw new Error(
-          `[firebaseAdmin] ${serviceName} operation "${String(property)}" is unavailable because Firebase Admin integration is disabled.`
+          `[firebaseAdmin] Auth operation "${String(property)}" is unavailable because Firebase Admin integration is disabled.`
         );
       };
     },
@@ -91,47 +90,12 @@ function getConfiguredAdminApp(credential: Credential, projectId: string): App {
   );
 }
 
-function createLazyFirestore(app: App, projectId: string): Firestore {
-  let instance: Firestore | null = null;
-  const resolve = (): Firestore => {
-    if (!instance) {
-      instance = getFirestore(app);
-      console.log(
-        '[firebaseAdmin] Firestore initialized on demand. Project:',
-        projectId,
-        '| Credential:',
-        credentialSource
-      );
-    }
-    return instance;
-  };
-
-  return new Proxy({} as Firestore, {
-    get(_target, property) {
-      if (property === 'then') return undefined;
-      const target = resolve();
-      const value = Reflect.get(target, property, target);
-      return typeof value === 'function' ? value.bind(target) : value;
-    },
-    has(_target, property) {
-      return property in resolve();
-    },
-    ownKeys() {
-      return Reflect.ownKeys(resolve());
-    },
-    getOwnPropertyDescriptor(_target, property) {
-      return Object.getOwnPropertyDescriptor(resolve(), property);
-    },
-  });
-}
-
-let db: Firestore;
+let app: App | null = null;
 let auth: Auth;
 
 if (firebaseAdminIsDisabled()) {
   console.log('[firebaseAdmin] Firebase Admin integration is disabled.');
-  db = createDisabledService<Firestore>('Firestore');
-  auth = createDisabledService<Auth>('Auth');
+  auth = createDisabledAuth();
 } else {
   const credential = resolveCredential();
   const projectId = serviceAccountProjectId || projectIdFromEnv();
@@ -142,16 +106,15 @@ if (firebaseAdminIsDisabled()) {
     );
   }
 
-  const app = getConfiguredAdminApp(credential, projectId);
+  app = getConfiguredAdminApp(credential, projectId);
   const opts = (app as unknown as { options?: { projectId?: string } })?.options;
   const resolvedProjectId = opts?.projectId || projectId;
 
-  db = createLazyFirestore(app, resolvedProjectId);
   auth = getAuth(app);
 
   try {
     console.log(
-      '[firebaseAdmin] Auth initialized (Firestore lazy). Project:',
+      '[firebaseAdmin] Auth initialized. Project:',
       resolvedProjectId,
       '| Credential:',
       credentialSource
@@ -161,6 +124,5 @@ if (firebaseAdminIsDisabled()) {
   }
 }
 
-// Back-compat exports used around the codebase
-export const adminDb = db;
+export const adminApp = app;
 export const adminAuth = auth;

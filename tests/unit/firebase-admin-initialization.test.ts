@@ -90,7 +90,7 @@ describe('firebaseAdmin initialization', () => {
       getAuth,
     }));
 
-    const { adminDb } = await import('../../src/lib/firebaseAdmin');
+    await import('../../src/lib/firebaseAdmin');
 
     expect(applicationDefault).not.toHaveBeenCalled();
     expect(initializeApp).toHaveBeenCalledWith(
@@ -101,8 +101,10 @@ describe('firebaseAdmin initialization', () => {
       'statly-admin'
     );
     expect(getAuth).toHaveBeenCalledWith(configuredApp);
-    // Firestore is initialized lazily on first adminDb access, not on module load.
+    // Only code that reads Firestore pays for loading it.
     expect(getFirestore).not.toHaveBeenCalled();
+
+    const { adminDb } = await import('../../src/lib/firebaseAdminFirestore');
 
     expect(adminDb.collection('users')).toEqual({ collectionName: 'users' });
     expect(adminDb.collection('leagues')).toEqual({ collectionName: 'leagues' });
@@ -135,7 +137,7 @@ describe('firebaseAdmin initialization', () => {
       getAuth,
     }));
 
-    const { adminAuth, adminDb } = await import('../../src/lib/firebaseAdmin');
+    const { adminAuth } = await import('../../src/lib/firebaseAdmin');
 
     expect(cert).not.toHaveBeenCalled();
     expect(applicationDefault).not.toHaveBeenCalled();
@@ -143,8 +145,8 @@ describe('firebaseAdmin initialization', () => {
     expect(initializeApp).not.toHaveBeenCalled();
     expect(getFirestore).not.toHaveBeenCalled();
     expect(getAuth).not.toHaveBeenCalled();
-    expect(() => adminDb.collection('players')).toThrow(
-      'Firestore operation "collection" is unavailable because Firebase Admin integration is disabled'
+    await expect(import('../../src/lib/firebaseAdminFirestore')).rejects.toThrow(
+      'Firestore is unavailable because Firebase Admin integration is disabled'
     );
     expect(() => adminAuth.verifyIdToken('token')).toThrow(
       'Auth operation "verifyIdToken" is unavailable because Firebase Admin integration is disabled'

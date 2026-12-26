@@ -2,12 +2,10 @@
 
 import Link from 'next/link';
 import { Trophy } from 'lucide-react';
-import { useEffect, useState } from 'react';
 
-import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { cn } from '@/lib/utils';
 import { StandingsLadderCompact } from '@/components/league/standings/StandingsLadderCompact';
-import { premierOf, type StandingsData } from '@/components/league/standings/standingsFormat';
+import { premierOf } from '@/components/league/standings/standingsFormat';
 import { CategoryPreviewScore } from '@/components/scores/CategoryPreviewScore';
 import { TeamMark } from '@/components/scores/MatchupScore';
 import { buttonStyles, focusOutline, tableStyles } from '@/components/ui/controlStyles';
@@ -23,13 +21,13 @@ import {
   ThisRoundCard,
 } from './OverviewCards';
 import { GroupChatReminderCard } from './GroupChatReminderCard';
+import { useLeagueOverviewData } from './useLeagueOverviewData';
 import {
   formatLeagueDateTime,
   parseRoundSnapshot,
   type LeagueOverviewPanelProps,
   type OverviewTarget,
   type OverviewWaiverClaimSummary,
-  type SnapshotState,
   type StandingRow,
 } from './overviewSnapshot';
 
@@ -53,65 +51,16 @@ export function LeagueOverviewPanel({
   waiversStatus,
   onRetryWaivers,
   onNavigate,
+  initialOverview = null,
   isCommissioner = false,
   draftBlockers = [],
 }: LeagueOverviewPanelProps): React.JSX.Element {
-  const [state, setState] = useState<SnapshotState>({ status: 'loading' });
-  const [matchupAttempt, setMatchupAttempt] = useState(0);
-
-  useEffect(() => {
-    if (!currentUserId) {
-      setState({ status: 'signed-out' });
-      return;
-    }
-    let cancelled = false;
-    setState((current) =>
-      current.status === 'failed' ? { ...current, retrying: true } : { status: 'loading' }
-    );
-    authenticatedFetch(`/api/leagues/${encodeURIComponent(league.id)}/matchups`, {}, currentUserId)
-      .then(async (response) => {
-        const payload = (await response.json().catch(() => null)) as unknown;
-        const snapshot = response.ok ? parseRoundSnapshot(payload, currentMember?.id) : null;
-        if (!cancelled)
-          setState(
-            snapshot ? { status: 'ready', snapshot } : { status: 'failed', retrying: false }
-          );
-      })
-      .catch(() => {
-        if (!cancelled) setState({ status: 'failed', retrying: false });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [league.id, currentUserId, currentMember?.id, matchupAttempt]);
-
-  // The ladder comes from the Standings read model, so it matches the Standings tab exactly.
-  const [standings, setStandings] = useState<StandingsData | null>(null);
-  useEffect(() => {
-    if (!currentUserId) {
-      setStandings(null);
-      return;
-    }
-    let cancelled = false;
-    authenticatedFetch(`/api/leagues/${encodeURIComponent(league.id)}/standings`, {}, currentUserId)
-      .then(async (response) => {
-        const payload = (await response.json().catch(() => null)) as {
-          success?: boolean;
-          data?: StandingsData;
-        } | null;
-        const data =
-          response.ok && payload?.success && Array.isArray(payload.data?.teams)
-            ? payload.data
-            : null;
-        if (!cancelled) setStandings(data ?? null);
-      })
-      .catch(() => {
-        if (!cancelled) setStandings(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [league.id, currentUserId]);
+  const { state, standings, retry } = useLeagueOverviewData({
+    leagueId: league.id,
+    currentUserId,
+    currentMemberId: currentMember?.id,
+    initialOverview,
+  });
 
   const snapshot = state.status === 'ready' ? state.snapshot : null;
   const hasResults =
@@ -243,11 +192,7 @@ export function LeagueOverviewPanel({
             />
           ) : state.status === 'failed' ? (
             <OverviewCard id="overview-matchup-failed-heading" title="Your weekly matchup">
-              <OverviewLoadFailure
-                what="matchup"
-                onRetry={() => setMatchupAttempt((attempt) => attempt + 1)}
-                retrying={state.retrying}
-              />
+              <OverviewLoadFailure what="matchup" onRetry={retry} retrying={state.retrying} />
             </OverviewCard>
           ) : state.status !== 'loading' && league.categories.length > 0 ? (
             <OverviewCard id="overview-preview-heading" title="Your weekly matchup">

@@ -1,6 +1,5 @@
 'use client';
 
-import { motion } from 'framer-motion';
 import { CheckCircle2, Play } from 'lucide-react';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
@@ -24,7 +23,7 @@ export function ExistingDraftCard({
     isCommissioner && existingDraft.status === 'SCHEDULED' && existingDraft.order.length > 0;
 
   return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="p-6">
+    <div className="p-6">
       <div className="flex items-center justify-between">
         <div>
           <div className="mb-2 flex items-center space-x-3">
@@ -61,6 +60,6 @@ export function ExistingDraftCard({
           />
         </div>
       )}
-    </motion.div>
+    </div>
   );
 }

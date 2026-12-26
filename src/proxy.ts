@@ -14,7 +14,6 @@ import {
   STATLY_TIPPING_ORIGIN,
 } from '@/lib/statlyOrigins';
 import { isServedInTradesOnlyMode, isTradesOnlyMode } from '@/lib/tradesOnlyMode';
-import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
 
 function getBearerToken(request: NextRequest): string | null {
   const authorization = request.headers.get('authorization');
@@ -234,7 +233,10 @@ const CAMERON_STORY = '/afl/stories/jeremy-cameron';
 /** Whether the page about to render will be without the approved trade bundle because it did not load. */
 async function tradeBundleMissing(pathname: string): Promise<boolean> {
   if (!TRADE_BUNDLE_PAGE_SOURCES.includes(pathname)) return false;
-  const failed = publicTradeStoryReads.status().then((status) => status === 'failed');
+  // Loaded here because every request runs this file and only these pages need the trade reader.
+  const failed = import('@/server/aflTradeIntelligence/publication/publicTradeStoryReads')
+    .then(({ publicTradeStoryReads }) => publicTradeStoryReads.status())
+    .then((status) => status === 'failed');
   if (pathname !== CAMERON_STORY) return failed;
   // The story itself waits up to 3 seconds for the trades, then goes out without their link. A second
   // wait here would add to that, so unless the bundle is already loaded its answer is not cached.

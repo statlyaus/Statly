@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { getLeagueMembership } from '@/lib/leagueMembership';
-import { adminDb } from '@/lib/firebaseAdmin';
+import { adminDb } from '@/lib/firebaseAdminFirestore';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
 
 const scheduleDraftStart = vi.fn();
@@ -22,7 +22,7 @@ vi.mock('@/lib/serverAuth', () => ({
   getAuthenticatedUserId: vi.fn(),
 }));
 
-vi.mock('@/lib/firebaseAdmin', () => ({
+vi.mock('@/lib/firebaseAdminFirestore', () => ({
   adminDb: {
     collection: vi.fn(),
   },

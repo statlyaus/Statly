@@ -17,10 +17,6 @@ vi.mock('next/link', () => ({
   ),
 }));
 
-vi.mock('@/hooks/useAccessibility', () => ({
-  useReducedMotion: () => true,
-}));
-
 describe('Button accessibility', () => {
   it('makes a disabled link-style button inert and removes it from sequential focus', () => {
     const onClick = vi.fn();

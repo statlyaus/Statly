@@ -5,6 +5,7 @@ import { NotLeagueMember } from '@/components/league/NotLeagueMember';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { loadAuthorizedLeagueDetail } from '@/server/leagues/leagueDetail';
 import { loadMemberLeagueOptions } from '@/server/leagues/memberLeagueOptions';
+import { loadAuthorizedLeagueOverview } from '@/server/leagues/overviewReadModel';
 import {
   loadAuthorizedLeagueTradeCentre,
   loadAuthorizedLeagueTradeDigest,
@@ -59,11 +60,14 @@ export default async function LeaguePage({
   }
 
   const activeTradeView = toTradeView(query.tradeView);
-  const [tradeCentreResult, tradeDigestResult] = await Promise.all([
+  const [tradeCentreResult, tradeDigestResult, initialOverview] = await Promise.all([
     query.tab === 'trades'
       ? loadTradeCentre(id, userId, activeTradeView, query.tradeCursor)
       : Promise.resolve({ data: null, error: null }),
     loadTradeDigest(id, userId),
+    userId && (!query.tab || query.tab === 'overview')
+      ? loadOverview(id, userId)
+      : Promise.resolve(null),
   ]);
 
   return (
@@ -76,6 +80,7 @@ export default async function LeaguePage({
       initialTradeCentre={tradeCentreResult.data}
       initialTradeCentreError={tradeCentreResult.error}
       initialTradeDigest={tradeDigestResult.data}
+      initialOverview={initialOverview}
       initialTab={query.tab}
     />
   );
@@ -119,6 +124,19 @@ async function loadTradeDigest(leagueId: string, userId: string | null) {
       });
     }
     return { data: null };
+  }
+}
+
+// Null sends the Overview tab to the API, which shows its own error and retry.
+async function loadOverview(leagueId: string, userId: string) {
+  try {
+    return await loadAuthorizedLeagueOverview({ leagueId, userId });
+  } catch (error) {
+    console.error('Failed to load league overview', {
+      leagueId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
   }
 }
 

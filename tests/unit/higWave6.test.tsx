@@ -52,7 +52,7 @@ describe('Wave 6 HIG regressions', () => {
       const tradesButton = screen.getByRole('button', { name: /Trades/i });
       expect(tradesButton).toHaveTextContent('2 pending');
 
-      const moreButton = screen.getByRole('button', { name: /More/i });
+      const moreButton = await screen.findByRole('button', { name: /More/i });
       expect(moreButton).toHaveTextContent('4 unread');
       await user.click(moreButton);
 

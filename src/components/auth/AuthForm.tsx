@@ -1,7 +1,6 @@
 'use client';
 
 import { useId } from 'react';
-import { motion } from 'framer-motion';
 import { NotificationToast } from '@/hooks/useNotification';
 import {
   alertStyles,
@@ -81,11 +80,7 @@ const AuthForm = (props: AuthFormProps) => {
       <>
         <NotificationToast notification={notification} onDismiss={hideNotification} />
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className={className}
-        >
+        <div className={className}>
           <form onSubmit={handleMfaSubmit} className="space-y-6" noValidate>
             <div className="space-y-2">
               <div className="flex items-center gap-2 text-foreground">
@@ -118,20 +113,18 @@ const AuthForm = (props: AuthFormProps) => {
             </label>
 
             {error && (
-              <motion.div
+              <div
                 ref={errorRef}
                 tabIndex={-1}
                 role="alert"
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className={`flex items-center gap-3 p-4 ${alertStyles({ tone: 'error' })}`}
+                className={`animate-in fade-in-0 zoom-in-95 flex items-center gap-3 p-4 ${alertStyles({ tone: 'error' })}`}
               >
                 <AlertTriangle
                   aria-hidden="true"
                   className="h-5 w-5 flex-shrink-0 text-destructive-text"
                 />
                 <span className="text-sm font-medium">{error}</span>
-              </motion.div>
+              </div>
             )}
 
             <div className="flex flex-wrap gap-3">
@@ -159,7 +152,7 @@ const AuthForm = (props: AuthFormProps) => {
               </button>
             </div>
           </form>
-        </motion.div>
+        </div>
       </>
     );
   }
@@ -168,11 +161,7 @@ const AuthForm = (props: AuthFormProps) => {
     <>
       <NotificationToast notification={notification} onDismiss={hideNotification} />
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className={className}
-      >
+      <div className={className}>
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-6" noValidate>
           <AuthSocialButtons form={form} />
@@ -195,20 +184,18 @@ const AuthForm = (props: AuthFormProps) => {
           <AuthPasswordFields form={form} />
           {/* Error Message */}
           {error && (
-            <motion.div
+            <div
               ref={errorRef}
               tabIndex={-1}
               role="alert"
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className={`flex items-center gap-3 p-4 ${alertStyles({ tone: 'error' })}`}
+              className={`animate-in fade-in-0 zoom-in-95 flex items-center gap-3 p-4 ${alertStyles({ tone: 'error' })}`}
             >
               <AlertTriangle
                 aria-hidden="true"
                 className="w-5 h-5 text-destructive-text flex-shrink-0"
               />
               <span className="text-sm font-medium">{error}</span>
-            </motion.div>
+            </div>
           )}
 
           {/* Submit Button */}
@@ -250,7 +237,7 @@ const AuthForm = (props: AuthFormProps) => {
             </div>
           )}
         </form>
-      </motion.div>
+      </div>
     </>
   );
 };

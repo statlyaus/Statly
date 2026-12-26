@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
 // Hook for managing focus trap
 export function useFocusTrap<T extends HTMLElement = HTMLElement>(isActive: boolean = true) {
@@ -72,26 +72,6 @@ export function useFocusTrap<T extends HTMLElement = HTMLElement>(isActive: bool
   }, [isActive]);
 
   return containerRef;
-}
-
-// Hook for managing reduced motion preferences
-export function useReducedMotion() {
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setPrefersReducedMotion(mediaQuery.matches);
-
-    const handleChange = (e: MediaQueryListEvent) => {
-      setPrefersReducedMotion(e.matches);
-    };
-
-    mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
-  }, []);
-
-  return prefersReducedMotion;
 }
 
 // Hook for managing escape key

@@ -1,7 +1,7 @@
 import type {
   AflTradeStatlyClubGrade,
   AflTradeStatlyGradeResult,
-} from '@/server/aflTradeIntelligence/valuation/statlyGradePolicy';
+} from '@/lib/aflTradeIntelligence/statlyGrade';
 import type {
   AflTradeValueDetailResponse,
   AflTradeValueSummary,

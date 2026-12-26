@@ -2,10 +2,9 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-
-import { AnimatePresence, motion } from 'framer-motion';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
@@ -15,11 +14,9 @@ import { buttonStyles, focusInset, noTilt } from '@/components/ui/controlStyles'
 import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
 
-import { AccountMenu, MobileAccountCard } from './AccountMenu';
 import { GlobalNotificationBell } from './GlobalNotificationBell';
 import LeagueSwitcher from './LeagueSwitcher';
-
-import { NavDropdown } from './NavDropdown';
+import { MobileAccountCard } from './MobileAccountCard';
 import { StatlyProductBar, StatlyProductList } from './StatlyProductNav';
 import { TabText } from './TabText';
 import {
@@ -32,6 +29,14 @@ import {
 } from './navigationConfig';
 
 export { publicNavigationItems };
+
+// Signed-in, wide-window menus. Their library loads after the page works, not before.
+const AccountMenu = dynamic(() => import('./AccountMenu').then((module) => module.AccountMenu), {
+  ssr: false,
+});
+const NavDropdown = dynamic(() => import('./NavDropdown').then((module) => module.NavDropdown), {
+  ssr: false,
+});
 
 export default function MainNavigation({
   showBasketball = false,
@@ -204,165 +209,160 @@ export default function MainNavigation({
           </div>
         </div>
 
-        <AnimatePresence>
-          {isMobileOpen ? (
-            <motion.nav
-              id="mobile-main-navigation"
-              aria-label="Menu"
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className={cn(
-                // Taller than a short window once open, so the menu itself scrolls. 45px is the links
-                // row above the header.
-                'ground-white max-h-[calc(100dvh-4rem-45px)] overflow-y-auto border-t border-border bg-card',
-                barFrom.hide
-              )}
-            >
-              <div className="space-y-4 px-4 py-4">
-                {isAuthenticated ? (
-                  <>
-                    {user ? (
-                      <div className="rounded-lg border border-border bg-muted p-4">
-                        <p className="text-xs font-semibold text-muted-foreground">Quick actions</p>
-                        <div className="mt-3 space-y-3">
-                          <PlayerSearch placeholder="Search players" size="md" variant="default" />
-                          {showLeagueSwitcher ? <LeagueSwitcher /> : null}
-                        </div>
-                      </div>
-                    ) : null}
-
-                    <div className="rounded-lg border border-border bg-card p-2">
-                      <p className="px-3 pt-2 text-xs font-semibold text-muted-foreground">
-                        Navigate
-                      </p>
-                      <div className="mt-2 space-y-1">
-                        {signedInNavigationItems.map((item) => {
-                          const isActive = isNavActive(pathname, item.href);
-                          return (
-                            <Link
-                              key={item.name}
-                              href={item.href}
-                              onClick={() => setIsMobileOpen(false)}
-                              aria-current={isActive ? 'page' : undefined}
-                              className={`flex items-start gap-3 rounded-md px-3 py-3 transition ${
-                                isActive
-                                  ? 'bg-accent text-brand-bar'
-                                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                              }`}
-                            >
-                              <span className="mt-0.5">{item.icon}</span>
-                              <span className="min-w-0">
-                                <span className="block text-sm font-medium">{item.name}</span>
-                                <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                                  {item.description}
-                                </span>
-                              </span>
-                            </Link>
-                          );
-                        })}
+        {isMobileOpen ? (
+          <nav
+            id="mobile-main-navigation"
+            aria-label="Menu"
+            className={cn(
+              // Taller than a short window once open, so the menu itself scrolls. 45px is the links
+              // row above the header.
+              'ground-white animate-in fade-in-0 max-h-[calc(100dvh-4rem-45px)] overflow-y-auto border-t border-border bg-card',
+              barFrom.hide
+            )}
+          >
+            <div className="space-y-4 px-4 py-4">
+              {isAuthenticated ? (
+                <>
+                  {user ? (
+                    <div className="rounded-lg border border-border bg-muted p-4">
+                      <p className="text-xs font-semibold text-muted-foreground">Quick actions</p>
+                      <div className="mt-3 space-y-3">
+                        <PlayerSearch placeholder="Search players" size="md" variant="default" />
+                        {showLeagueSwitcher ? <LeagueSwitcher /> : null}
                       </div>
                     </div>
+                  ) : null}
 
-                    <div className="rounded-lg border border-border bg-card p-2">
-                      <p className="px-3 pt-2 text-xs font-semibold text-muted-foreground">Tools</p>
-                      <div className="mt-2 space-y-1">
-                        {toolsNavigationItem.submenu?.map((item) => {
-                          const isActive = isNavActive(pathname, item.href);
-                          return (
-                            <Link
-                              key={item.name}
-                              href={item.href}
-                              onClick={() => setIsMobileOpen(false)}
-                              aria-current={isActive ? 'page' : undefined}
-                              className={`flex items-start gap-3 rounded-md px-3 py-3 transition ${
-                                isActive
-                                  ? 'bg-accent text-brand-bar'
-                                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                              }`}
-                            >
-                              <span className="mt-0.5">{item.icon}</span>
-                              <span className="min-w-0">
-                                <span className="block text-sm font-medium">{item.name}</span>
-                                <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                                  {item.description}
-                                </span>
-                              </span>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <StatlyProductList current="fantasy" onSelect={() => setIsMobileOpen(false)} />
-
-                    {user ? (
-                      <MobileAccountCard
-                        user={user}
-                        links={[
-                          { href: '/dashboard', label: 'Dashboard' },
-                          { href: '/account', label: 'Account settings' },
-                        ]}
-                        onNavigate={() => setIsMobileOpen(false)}
-                        onSignOut={() => {
-                          void handleLogout();
-                        }}
-                        isLoggingOut={isLoggingOut}
-                        disabled={isLoggingOut || loading}
-                      />
-                    ) : null}
-                  </>
-                ) : (
                   <div className="rounded-lg border border-border bg-card p-2">
-                    {publicNavigationItems.map((item) => {
-                      const isActive = isNavActive(pathname, item.href);
-                      return (
-                        <Link
-                          key={item.name}
-                          href={item.href}
-                          onClick={() => setIsMobileOpen(false)}
-                          aria-current={isActive ? 'page' : undefined}
-                          className={`flex items-start gap-3 rounded-md px-3 py-3 transition ${
-                            isActive
-                              ? 'bg-accent text-brand-bar'
-                              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                          }`}
-                        >
-                          <span className="mt-0.5">{item.icon}</span>
-                          <span className="min-w-0">
-                            <span className="block text-sm font-medium">{item.name}</span>
-                            <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                              {item.description}
+                    <p className="px-3 pt-2 text-xs font-semibold text-muted-foreground">
+                      Navigate
+                    </p>
+                    <div className="mt-2 space-y-1">
+                      {signedInNavigationItems.map((item) => {
+                        const isActive = isNavActive(pathname, item.href);
+                        return (
+                          <Link
+                            key={item.name}
+                            href={item.href}
+                            onClick={() => setIsMobileOpen(false)}
+                            aria-current={isActive ? 'page' : undefined}
+                            className={`flex items-start gap-3 rounded-md px-3 py-3 transition ${
+                              isActive
+                                ? 'bg-accent text-brand-bar'
+                                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                            }`}
+                          >
+                            <span className="mt-0.5">{item.icon}</span>
+                            <span className="min-w-0">
+                              <span className="block text-sm font-medium">{item.name}</span>
+                              <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                                {item.description}
+                              </span>
                             </span>
-                          </span>
-                        </Link>
-                      );
-                    })}
-                    <div className="px-3 pb-3 pt-2">
-                      <Link
-                        href="/dashboard"
-                        onClick={() => setIsMobileOpen(false)}
-                        className={cn(buttonStyles(), noTilt, 'mb-2 flex w-full')}
-                      >
-                        Open Fantasy
-                      </Link>
-                      <Link
-                        href="/login"
-                        onClick={() => setIsMobileOpen(false)}
-                        className={cn(buttonStyles({ variant: 'primary' }), noTilt, 'flex w-full')}
-                      >
-                        Sign in
-                      </Link>
+                          </Link>
+                        );
+                      })}
                     </div>
                   </div>
-                )}
-                {!isAuthenticated ? (
+
+                  <div className="rounded-lg border border-border bg-card p-2">
+                    <p className="px-3 pt-2 text-xs font-semibold text-muted-foreground">Tools</p>
+                    <div className="mt-2 space-y-1">
+                      {toolsNavigationItem.submenu?.map((item) => {
+                        const isActive = isNavActive(pathname, item.href);
+                        return (
+                          <Link
+                            key={item.name}
+                            href={item.href}
+                            onClick={() => setIsMobileOpen(false)}
+                            aria-current={isActive ? 'page' : undefined}
+                            className={`flex items-start gap-3 rounded-md px-3 py-3 transition ${
+                              isActive
+                                ? 'bg-accent text-brand-bar'
+                                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                            }`}
+                          >
+                            <span className="mt-0.5">{item.icon}</span>
+                            <span className="min-w-0">
+                              <span className="block text-sm font-medium">{item.name}</span>
+                              <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                                {item.description}
+                              </span>
+                            </span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <StatlyProductList current="fantasy" onSelect={() => setIsMobileOpen(false)} />
-                ) : null}
-              </div>
-            </motion.nav>
-          ) : null}
-        </AnimatePresence>
+
+                  {user ? (
+                    <MobileAccountCard
+                      user={user}
+                      links={[
+                        { href: '/dashboard', label: 'Dashboard' },
+                        { href: '/account', label: 'Account settings' },
+                      ]}
+                      onNavigate={() => setIsMobileOpen(false)}
+                      onSignOut={() => {
+                        void handleLogout();
+                      }}
+                      isLoggingOut={isLoggingOut}
+                      disabled={isLoggingOut || loading}
+                    />
+                  ) : null}
+                </>
+              ) : (
+                <div className="rounded-lg border border-border bg-card p-2">
+                  {publicNavigationItems.map((item) => {
+                    const isActive = isNavActive(pathname, item.href);
+                    return (
+                      <Link
+                        key={item.name}
+                        href={item.href}
+                        onClick={() => setIsMobileOpen(false)}
+                        aria-current={isActive ? 'page' : undefined}
+                        className={`flex items-start gap-3 rounded-md px-3 py-3 transition ${
+                          isActive
+                            ? 'bg-accent text-brand-bar'
+                            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                        }`}
+                      >
+                        <span className="mt-0.5">{item.icon}</span>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium">{item.name}</span>
+                          <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                            {item.description}
+                          </span>
+                        </span>
+                      </Link>
+                    );
+                  })}
+                  <div className="px-3 pb-3 pt-2">
+                    <Link
+                      href="/dashboard"
+                      onClick={() => setIsMobileOpen(false)}
+                      className={cn(buttonStyles(), noTilt, 'mb-2 flex w-full')}
+                    >
+                      Open Fantasy
+                    </Link>
+                    <Link
+                      href="/login"
+                      onClick={() => setIsMobileOpen(false)}
+                      className={cn(buttonStyles({ variant: 'primary' }), noTilt, 'flex w-full')}
+                    >
+                      Sign in
+                    </Link>
+                  </div>
+                </div>
+              )}
+              {!isAuthenticated ? (
+                <StatlyProductList current="fantasy" onSelect={() => setIsMobileOpen(false)} />
+              ) : null}
+            </div>
+          </nav>
+        ) : null}
       </header>
     </>
   );
