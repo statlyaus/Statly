@@ -9,6 +9,7 @@ import {
   PUBLIC_PAGE_CACHE_CONTROL,
   STATIC_ASSET_CACHE_CONTROL,
   TRADE_BUNDLE_PAGE_SOURCES,
+  UNCACHED_PUBLIC_PAGE_SOURCES,
 } from '../../config/publicPageCaching.mjs';
 
 /**
@@ -62,7 +63,8 @@ describe('public page CDN and browser caching', () => {
   });
 
   it.each(publicPages())('$pathname: Cache-Control override matches render mode', (page) => {
-    expect(cacheControlFor(page.pathname)).toEqual(page.dynamic ? [PUBLIC_PAGE_CACHE_CONTROL] : []);
+    const cached = page.dynamic && !UNCACHED_PUBLIC_PAGE_SOURCES.includes(page.pathname);
+    expect(cacheControlFor(page.pathname)).toEqual(cached ? [PUBLIC_PAGE_CACHE_CONTROL] : []);
   });
 
   it('knows every per-request page that reads the trade bundle, so a failed one is not cached', () => {
@@ -104,6 +106,8 @@ describe('public page CDN and browser caching', () => {
   });
 
   it.each([
+    '/fixture',
+    '/api/afl-scores',
     '/api/draft-trades',
     '/api/admin/afl-trade-story-bundle',
     '/api/cron/trades',

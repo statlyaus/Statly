@@ -2,6 +2,7 @@ import type {
   DraftClockPayload,
   DraftRoomSnapshotPayload,
 } from '@/services/realtime/draftStateWire';
+import type { DraftPositionLimits } from '@/lib/draftSettings';
 import type { DraftOperationalReadiness } from '@/types/draftReadiness';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { CategoryDirection } from '@/types/leagues';
@@ -72,10 +73,14 @@ export interface DraftState {
   participants: DraftParticipant[];
   picks: DraftPick[];
   availablePlayers: DraftPlayer[];
+  /** Hydrated player records retained across picks so drafted squads keep Z-score & bye data. */
+  playerDirectory?: Record<string, DraftPlayer>;
   draftReadiness: DraftOperationalReadiness | null;
   selectedCategories: FantasyCategoryKey[];
   /** The league's direction per selected category, from the player pool response. */
   categoryDirections: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
+  /** The league's starter counts per line, from the player pool response; null until loaded. */
+  positionLimits?: DraftPositionLimits | null;
   statSeason: number | null;
   statSeasons: number[];
   watchlistItems: DraftWatchlistItem[];
@@ -127,6 +132,7 @@ export interface DraftContextValue extends DraftState {
   forceAutoPick: () => Promise<void>;
   updateQueue: (queue: string[]) => Promise<void>;
   addToWatchlist: (playerId: string) => Promise<void>;
+  saveWatchlistNote?: (playerId: string, notes: string) => Promise<void>;
   removeFromWatchlist: (playerId: string) => Promise<void>;
   toggleWatchlist: (playerId: string) => Promise<void>;
   isInWatchlist: (playerId: string) => boolean;

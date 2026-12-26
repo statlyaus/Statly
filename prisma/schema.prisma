@@ -832,10 +832,25 @@ model AflMatch {
   playerStats           PlayerMatchStat[]
   tips                  Tip[]
   tippingGauntletPicks  TippingGauntletPick[]
+  liveScore             AflLiveScore?
 
   @@index([season, roundNumber])
   @@index([status, startTimeUtc])
   @@index([startTimeUtc])
+}
+
+/// A match's score while it is played, from Squiggle's event stream (`etl/liveScores.ts`). For display
+/// only: tips, the Gauntlet and fantasy read `AflMatchResult` and `PlayerMatchStat`, never this.
+model AflLiveScore {
+  matchUid        String   @id
+  homePoints      Int
+  awayPoints      Int
+  homeGoals       Int? // null when Squiggle's goals and behinds do not add up to the points
+  awayGoals       Int?
+  clock           String? // Squiggle's match clock, such as "Q3 17:49" or "Half Time"
+  percentComplete Int // 0 to 100; 100 is full time
+  checkedAt       DateTime // when the stream last vouched for this score
+  match           AflMatch @relation(fields: [matchUid], references: [matchUid], onDelete: Cascade)
 }
 
 /// Per-player match stat row ingested from Footywire (`etl/processFootywireData.ts`).

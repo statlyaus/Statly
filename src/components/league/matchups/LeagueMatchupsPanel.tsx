@@ -17,7 +17,12 @@ import { cn } from '@/lib/utils';
 import { changedStats, NO_CHANGES } from './changedStats';
 import { LeagueScoreboard } from './LeagueScoreboard';
 import { CategoryTotalsGrid, MatchupHeadToHeadCard } from './MatchupDetailCards';
-import { type LeagueMatchupsPanelProps, type MatchupReadModel } from './matchupTypes';
+import {
+  type LeagueMatchupsPanelProps,
+  type MatchupReadModel,
+  type MatchupSide,
+} from './matchupTypes';
+import { PhoneCategoryResults } from './PhoneCategoryResults';
 import { TeamBoxScores } from './TeamBoxScores';
 
 /** How often Live Scoring refetches once the round has started and the tab is visible. */
@@ -45,6 +50,7 @@ export function LeagueMatchupsPanel({
   // feed that is down says how old the scores are instead of passing them off as live.
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
   const [refreshFailed, setRefreshFailed] = useState(false);
+  const [viewerTeamName, setViewerTeamName] = useState<string>();
   // Links such as Standings results open the Match Centre on a given round (?round=N).
   // No round is the current one, and no matchup is the viewer's own. Each choice is a new object, so
   // making the same choice again after a failure asks again.
@@ -139,6 +145,16 @@ export function LeagueMatchupsPanel({
     };
   }, [anyMatchupLive, roundStartsAt, leagueId, currentUserId, wanted]);
 
+  // A phone puts the viewer's own team first, wherever the fixture has it.
+  const firstSideOf = (matchup: MatchupReadModel['matchups'][number]): MatchupSide =>
+    viewerMemberId && matchup.awayMember?.id === viewerMemberId ? 'away' : 'home';
+  // The scoreboard has team names only, so the viewer's is kept from his own matchup, which opens
+  // first in every round.
+  const shownViewerTeam = data?.matchups
+    .flatMap(({ homeMember, awayMember }) => [homeMember, awayMember])
+    .find((member) => viewerMemberId && member?.id === viewerMemberId)?.teamName;
+  if (shownViewerTeam && shownViewerTeam !== viewerTeamName) setViewerTeamName(shownViewerTeam);
+
   // Another round or matchup loads over the one on screen; only the first load has nothing to show.
   if (status === 'loading' && !data) {
     return (
@@ -158,12 +174,12 @@ export function LeagueMatchupsPanel({
       aria-labelledby="league-matchups-heading"
       aria-busy={status === 'loading'}
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 max-md:flex-row max-md:items-center max-md:justify-between sm:flex-row md:items-start sm:justify-between">
         <div>
           <h2 id="league-matchups-heading" className="heading-section text-foreground">
             Matchups
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground max-md:hidden">
             Weekly head-to-head Match Centre across the league scoring categories.
           </p>
         </div>
@@ -173,7 +189,8 @@ export function LeagueMatchupsPanel({
           </p>
           {data?.availableRounds?.length ? (
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
-              Round
+              {/* On a phone the choice itself, "Round 3", is the visible name. */}
+              <span className="max-md:sr-only">Round</span>
               <select
                 value={status === 'loading' ? (wanted.round ?? data.round) : data.round}
                 onChange={(event) => setWanted({ round: Number(event.target.value) })}
@@ -211,6 +228,7 @@ export function LeagueMatchupsPanel({
         <LeagueScoreboard
           matchups={data.leagueMatchups}
           viewerBye={data.viewerBye}
+          viewerTeamName={viewerTeamName}
           shownId={data.matchups[0]?.id}
           onPick={(matchupId) => setWanted({ round: data.round, matchupId })}
         />
@@ -240,7 +258,11 @@ export function LeagueMatchupsPanel({
                   }) ? (
                     <BloodsuckerMatchupWarning bloodsuckerTeamName={bloodsucker.teamName} />
                   ) : null}
-                  <MatchupHeadToHeadCard matchup={matchup} timeZone={timeZone} />
+                  <MatchupHeadToHeadCard
+                    matchup={matchup}
+                    firstSide={firstSideOf(matchup)}
+                    timeZone={timeZone}
+                  />
                   {data.noLosersRound && matchup.noLosersClubCounts ? (
                     <ClubResultStrip
                       games={data.noLosersRound.games}
@@ -250,12 +272,14 @@ export function LeagueMatchupsPanel({
                       timeZone={timeZone}
                     />
                   ) : null}
+                  <PhoneCategoryResults matchup={matchup} firstSide={firstSideOf(matchup)} />
                   <CategoryTotalsGrid matchup={matchup} />
                   <TeamBoxScores
                     matchup={matchup}
                     isViewer={
                       data.leagueMatchups?.find(({ id }) => id === matchup.id)?.isViewer ?? true
                     }
+                    firstSide={firstSideOf(matchup)}
                     changed={changed}
                     timeZone={timeZone}
                   />

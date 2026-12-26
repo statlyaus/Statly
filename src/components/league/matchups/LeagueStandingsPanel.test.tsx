@@ -69,6 +69,14 @@ function respond() {
   });
 }
 
+// jsdom ignores the classes that show one of these at a time: the table from md up, the list below it.
+async function ladderTable() {
+  return within(await screen.findByRole('region', { name: 'League ladder table' }));
+}
+function phoneLadder() {
+  return within(screen.getByRole('list', { name: 'League ladder' }));
+}
+
 // jsdom has no layout, so it leaves scrollIntoView out.
 const scrollIntoViewMock = vi.fn();
 const originalScrollIntoView = Element.prototype.scrollIntoView;
@@ -101,7 +109,8 @@ describe('LeagueStandingsPanel', () => {
     expect(within(yourRow).getByRole('img', { name: 'Last 2: L W' })).toBeInTheDocument();
     expect(within(yourRow).getByText('Live')).toBeInTheDocument();
     expect(within(yourRow).getByText('2–1')).toBeInTheDocument();
-    expect(screen.getByText('Finals', { selector: 'span' })).toBeInTheDocument();
+    const table = await ladderTable();
+    expect(table.getByText('Finals', { selector: 'span' })).toBeInTheDocument();
     expect(within(yourRow).getByText(/^(\d+%|In|Out|>99%|<1%)$/)).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /Finals\s*, sort by finals chance/ })
@@ -110,12 +119,13 @@ describe('LeagueStandingsPanel', () => {
 
   it('sorts by a column and hides the finals line while sorted', async () => {
     render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
-    await screen.findByText('Finals', { selector: 'span' });
+    const table = await ladderTable();
+    expect(table.getByText('Finals', { selector: 'span' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /GB\s*, sort by games back/ }));
     const header = screen.getByRole('columnheader', { name: /GB/ });
     expect(header).toHaveAttribute('aria-sort', 'ascending');
-    expect(screen.queryByText('Finals', { selector: 'span' })).not.toBeInTheDocument();
+    expect(table.queryByText('Finals', { selector: 'span' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /GB\s*, sort by games back/ }));
     expect(header).toHaveAttribute('aria-sort', 'descending');
@@ -125,22 +135,47 @@ describe('LeagueStandingsPanel', () => {
 
   it('expands a team to show its results, linking your matches to the Match Centre', async () => {
     render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
-    const toggle = await screen.findByRole('button', { name: /Delta Dogs/ });
+    const table = await ladderTable();
+    const toggle = table.getByRole('button', { name: /Delta Dogs/ });
 
     fireEvent.click(toggle);
 
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     // Delta v you in round 2 involves you, so it links; round 1 does not.
     expect(
-      screen.getByRole('link', { name: /lost 2–7 v Robbo Rockers\s*, open in Match Centre/ })
+      table.getByRole('link', { name: /lost 2–7 v Robbo Rockers\s*, open in Match Centre/ })
     ).toHaveAttribute('href', '/leagues/league-1?tab=matchups&round=2');
-    expect(screen.getByText('lost 4–5 v Gamma United')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'View Delta Dogs roster' })).toBeInTheDocument();
+    expect(table.getByText('lost 4–5 v Gamma United')).toBeInTheDocument();
+    expect(table.getByRole('link', { name: 'View Delta Dogs roster' })).toBeInTheDocument();
+  });
+
+  it('lists the ladder on a phone with whole names, and opens the other columns in the row', async () => {
+    render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
+    await ladderTable();
+    const list = phoneLadder();
+
+    const rows = list.getAllByRole('button');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/^1.*Alpha FC.*2–0$/),
+      expect.stringMatching(/^2.*Robbo Rockers.*YOU.*1–1$/),
+      expect.stringMatching(/^3.*Gamma United.*1–1$/),
+      expect.stringMatching(/^4.*Delta Dogs.*0–2$/),
+    ]);
+    expect(rows[1]).toHaveClass('ground-sun');
+    expect(list.getByText('Alpha FC')).not.toHaveClass('truncate');
+
+    fireEvent.click(rows[1]!);
+    expect(rows[1]).toHaveAttribute('aria-expanded', 'true');
+    const terms = list.getAllByRole('term').map((term) => term.textContent);
+    expect(terms).toEqual(['Win %', 'Games back', 'Categories', 'Streak', 'Last 5']);
+    expect(list.getByRole('img', { name: 'Last 2: L W' })).toBeInTheDocument();
+    expect(list.getByRole('link', { name: 'View Robbo Rockers roster' })).toBeInTheDocument();
+    expect(document.getElementById(rows[1]!.getAttribute('aria-controls')!)).toBeInTheDocument();
   });
 
   it('shows the race to finals on a wins scale, with a readout per team', async () => {
     render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
-    await screen.findByText('Finals', { selector: 'span' });
+    await ladderTable();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Race' }));
 
@@ -165,7 +200,7 @@ describe('LeagueStandingsPanel', () => {
 
   it('shows every result in the results grid with a readout', async () => {
     render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
-    await screen.findByText('Finals', { selector: 'span' });
+    await ladderTable();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Results' }));
 
@@ -183,7 +218,7 @@ describe('LeagueStandingsPanel', () => {
 
   it('shows projected finals qualifiers before finals start and the bracket + Premier once finals are played', async () => {
     render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
-    await screen.findByText('Finals', { selector: 'span' });
+    await ladderTable();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Finals' }));
     expect(
@@ -241,7 +276,7 @@ describe('LeagueStandingsPanel', () => {
 
     it('has no Past seasons tab in a first season', async () => {
       render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
-      await screen.findByText('Finals', { selector: 'span' });
+      await ladderTable();
 
       expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
         'Ladder',
@@ -312,7 +347,7 @@ describe('LeagueStandingsPanel', () => {
 
       rerender(<LeagueStandingsPanel leagueId="league-2" />);
 
-      expect(await screen.findByText('Finals', { selector: 'span' })).toBeInTheDocument();
+      expect((await ladderTable()).getByText('Alpha FC')).toBeInTheDocument();
       expect(screen.queryByRole('tab', { name: 'Past seasons' })).not.toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Ladder' })).toHaveAttribute('aria-selected', 'true');
     });

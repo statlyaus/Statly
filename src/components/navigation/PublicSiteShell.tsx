@@ -23,6 +23,7 @@ const footerGroups = [
       { href: '/afl', label: 'AFL Trades' },
       { href: STATLY_FANTASY_ORIGIN, label: 'Statly Fantasy' },
       { href: STATLY_TIPPING_ORIGIN, label: 'Statly Tipping' },
+      { href: '/fixture', label: 'AFL fixture' },
     ],
   },
   {

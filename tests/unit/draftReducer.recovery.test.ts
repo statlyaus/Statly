@@ -69,6 +69,18 @@ describe('draft reducer recovery', () => {
     expect(next.connection.needsResync).toBe(false);
   });
 
+  it('keeps the room when a refresh carries no draft', () => {
+    const { draft } = normalizeSnapshot({
+      draft: { id: 'draft-1', currentPick: 3, status: 'LIVE' },
+      participants: [],
+    } as any);
+    const state = makeState({ draft, isLoading: true });
+    const next = reducer(state, { type: 'SET_SNAPSHOT', snapshot: normalizeSnapshot(null) });
+
+    expect(next.draft).toBe(draft);
+    expect(next.isLoading).toBe(false);
+  });
+
   it('clears submitting feedback on a confirm timeout only for the same player', () => {
     const submitting = makeState({
       pickFeedback: { status: 'submitting', playerId: 'player-1' },

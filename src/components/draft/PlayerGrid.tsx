@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { PlayerMovementFilter } from '@/lib/players/positionChange';
+import type { ByeRoundFilter, PositionalVorpConfig } from '@/lib/players/positionalVorp';
 import { getTeamName } from '@/lib/teamLogos';
 import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
@@ -16,6 +17,7 @@ import type { PlayerGridMode } from './PlayerGridRow';
 import { PlayerComparisonBar, PlayerComparisonDrawer } from './PlayerComparisonDrawer';
 import { PlayerGridTable } from './PlayerGridTable';
 import { PlayerResearchDrawer } from './PlayerResearchDrawer';
+import { buildResearchCsv } from './researchCsvAndImport';
 import { MAX_COMPARISON_PLAYERS, toggleComparisonPlayerId } from './playerComparisonModel';
 import type { PlayerMatchLogItem } from './playerMatchSplits';
 import {
@@ -43,6 +45,7 @@ export interface PlayerGridSelection {
   canMakePick: boolean;
   queuedPlayerIds: string[];
   watchedPlayerIds: string[];
+  notesByPlayerId?: ReadonlyMap<string, string>;
   pendingWatchlistPlayerIds?: string[];
   isLoading: boolean;
   isQueueMutationPending?: boolean;
@@ -65,6 +68,7 @@ export interface PlayerGridActions {
   onPlayerSelect: (player: DraftPlayer) => void | Promise<void>;
   onAddToQueue: (player: DraftPlayer) => void;
   onToggleWatchlist: (player: DraftPlayer) => void;
+  onSaveWatchlistNote?: (playerId: string, notes: string) => void | Promise<void>;
 }
 
 export interface PlayerGridProps {
@@ -90,6 +94,10 @@ export interface PlayerGridProps {
   /** Optional external control so Watchlist and Queue rows can pin targets to the comparison tray. */
   comparedPlayerIds?: readonly string[];
   onComparedPlayerIdsChange?: (playerIds: string[]) => void;
+  /** League roster shape so positional VORP reflects starter scarcity in this league. */
+  vorpConfig?: PositionalVorpConfig;
+  /** Optional observer for punted categories so sibling panels (e.g. build analyzer) stay in sync. */
+  onPuntedCategoriesChange?: (categories: FantasyCategoryKey[]) => void;
   /** Optional preloaded match logs keyed by playerId (used in deterministic tests). */
   matchLogsByPlayerId?: Readonly<Record<string, readonly PlayerMatchLogItem[]>>;
 }
@@ -113,12 +121,15 @@ export default function PlayerGrid({
   onInspectedPlayerIdChange,
   comparedPlayerIds: controlledComparedPlayerIds,
   onComparedPlayerIdsChange,
+  vorpConfig,
+  onPuntedCategoriesChange,
   matchLogsByPlayerId,
 }: PlayerGridProps): React.JSX.Element {
   const {
     canMakePick,
     queuedPlayerIds,
     watchedPlayerIds,
+    notesByPlayerId,
     pendingWatchlistPlayerIds = [],
     isLoading,
     isQueueMutationPending = false,
@@ -135,11 +146,12 @@ export default function PlayerGrid({
     statSeasons,
     onStatSeasonChange,
   } = filters;
-  const { onPlayerSelect, onAddToQueue, onToggleWatchlist } = actions;
+  const { onPlayerSelect, onAddToQueue, onToggleWatchlist, onSaveWatchlistNote } = actions;
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [clubFilter, setClubFilter] = useState<string>('ALL');
   const [movementFilter, setMovementFilter] = useState<PlayerMovementFilter>('ALL');
+  const [byeFilter, setByeFilter] = useState<ByeRoundFilter>('ALL');
   const [minGames, setMinGames] = useState<number>(0);
   const [shortlistFilter, setShortlistFilter] = useState<ShortlistFilter>('ALL');
   const [statBasis, setStatBasis] = useState<StatDisplayBasis>('perGame');
@@ -211,6 +223,10 @@ export default function PlayerGrid({
     );
   }, []);
 
+  useEffect(() => {
+    onPuntedCategoriesChange?.(puntedCategories);
+  }, [onPuntedCategoriesChange, puntedCategories]);
+
   const queuedIds = useMemo(() => new Set(queuedPlayerIds), [queuedPlayerIds]);
   const watchedIds = useMemo(() => new Set(watchedPlayerIds), [watchedPlayerIds]);
   const pendingWatchlistIds = useMemo(
@@ -224,6 +240,40 @@ export default function PlayerGrid({
   );
 
   const clubSourcePlayers = allPlayers ?? players;
+  const rawPlayersById = useMemo(() => {
+    const map = new Map<string, DraftPlayer>();
+    for (const player of clubSourcePlayers) {
+      map.set(player.id, player);
+    }
+    for (const player of players) {
+      if (!map.has(player.id)) map.set(player.id, player);
+    }
+    return map;
+  }, [clubSourcePlayers, players]);
+
+  const handlePlayerSelectAction = useCallback(
+    (player: DraftPlayer) => onPlayerSelect(rawPlayersById.get(player.id) ?? player),
+    [onPlayerSelect, rawPlayersById]
+  );
+  const handleAddToQueueAction = useCallback(
+    (player: DraftPlayer) => onAddToQueue(rawPlayersById.get(player.id) ?? player),
+    [onAddToQueue, rawPlayersById]
+  );
+  const handleToggleWatchlistAction = useCallback(
+    (player: DraftPlayer) => onToggleWatchlist(rawPlayersById.get(player.id) ?? player),
+    [onToggleWatchlist, rawPlayersById]
+  );
+
+  const availableByeRounds = useMemo(() => {
+    const rounds = new Set<number>();
+    for (const player of clubSourcePlayers) {
+      for (const round of player.byeRounds ?? []) {
+        if (round >= 11 && round <= 16) rounds.add(round);
+      }
+    }
+    return rounds.size > 0 ? Array.from(rounds).sort((a, b) => a - b) : [12, 13, 14, 15, 16];
+  }, [clubSourcePlayers]);
+
   const availableClubs = useMemo(() => {
     const clubs = new Set<string>();
     for (const player of clubSourcePlayers) {
@@ -235,42 +285,54 @@ export default function PlayerGrid({
 
   const effectiveSeason = localSeasonOverride ?? statSeason ?? null;
 
-  const projectedPlayers = useMemo(
-    () =>
-      projectPlayersForResearch(players, {
-        statSeason: effectiveSeason,
-        puntedCategories,
-      }),
-    [effectiveSeason, players, puntedCategories]
-  );
-
+  // The full pool is projected once; the visible slice reuses those rows, so VORP cut-offs come
+  // from the whole pool and nothing is projected twice.
   const fullPoolProjected = useMemo(
     () =>
-      allPlayers
-        ? projectPlayersForResearch(allPlayers, {
-            statSeason: effectiveSeason,
-            puntedCategories,
-          })
-        : projectedPlayers,
-    [allPlayers, effectiveSeason, projectedPlayers, puntedCategories]
+      projectPlayersForResearch(allPlayers ?? players, {
+        statSeason: effectiveSeason,
+        puntedCategories,
+        vorpConfig,
+      }),
+    [allPlayers, effectiveSeason, players, puntedCategories, vorpConfig]
   );
+
+  const projectedPlayers = useMemo(() => {
+    if (!allPlayers) return fullPoolProjected;
+    const byId = new Map(fullPoolProjected.map((player) => [player.id, player]));
+    const slice = players.map((player) => byId.get(player.id));
+    if (slice.every((player) => player !== undefined)) {
+      return slice as typeof fullPoolProjected;
+    }
+    return projectPlayersForResearch(players, {
+      statSeason: effectiveSeason,
+      puntedCategories,
+      vorpConfig,
+      vorpBaselinePlayers: allPlayers,
+    });
+  }, [allPlayers, effectiveSeason, fullPoolProjected, players, puntedCategories, vorpConfig]);
 
   const filteredPlayers = useMemo(() => {
     const narrowed = filterResearchPlayers(projectedPlayers, {
       clubFilter,
       movementFilter,
+      byeFilter,
       minGames,
       shortlistFilter,
       watchedIds,
       queuedIds,
+      notesByPlayerId,
     });
     const needsGridSort =
       sortReversed ||
       statBasis === 'totals' ||
       puntedCategories.length > 0 ||
       localSeasonOverride !== null ||
+      sortBy === 'vorp' ||
       sortBy === 'games' ||
-      sortBy === 'yoy';
+      sortBy === 'tog' ||
+      sortBy === 'yoy' ||
+      sortBy === 'adpDelta';
 
     return needsGridSort
       ? sortDraftPlayers(narrowed, sortBy, categoryDirections, {
@@ -279,11 +341,13 @@ export default function PlayerGrid({
         })
       : narrowed;
   }, [
+    byeFilter,
     categoryDirections,
     clubFilter,
     localSeasonOverride,
     minGames,
     movementFilter,
+    notesByPlayerId,
     projectedPlayers,
     puntedCategories.length,
     queuedIds,
@@ -361,6 +425,7 @@ export default function PlayerGrid({
     positionFilter !== 'ALL' ||
     clubFilter !== 'ALL' ||
     movementFilter !== 'ALL' ||
+    byeFilter !== 'ALL' ||
     minGames > 0 ||
     shortlistFilter !== 'ALL' ||
     puntedCategories.length > 0 ||
@@ -372,6 +437,7 @@ export default function PlayerGrid({
     onPositionFilterChange('ALL');
     setClubFilter('ALL');
     setMovementFilter('ALL');
+    setByeFilter('ALL');
     setMinGames(0);
     setShortlistFilter('ALL');
     setPuntedCategories([]);
@@ -399,7 +465,7 @@ export default function PlayerGrid({
     resetScroll,
   } = usePlayerGridWindow(filteredPlayers, visibleCategories.length);
   const { selectedPlayerId, pendingSelectionId, selectionInFlight, pickControls, disarm } =
-    usePlayerPickSelection(filteredPlayers, canMakePick, onPlayerSelect);
+    usePlayerPickSelection(filteredPlayers, canMakePick, handlePlayerSelectAction);
   const { focusedRow, setFocusedRow, handleKeyDown } = usePlayerGridKeyboard({
     players: filteredPlayers,
     rowRefs,
@@ -420,12 +486,32 @@ export default function PlayerGrid({
     positionFilter,
     clubFilter,
     movementFilter,
+    byeFilter,
     minGames,
     shortlistFilter,
     statBasis,
     sortBy,
     sortReversed,
   ]);
+
+  const handleExportCsv = useCallback(() => {
+    const csv = buildResearchCsv({
+      players: filteredPlayers,
+      categories: visibleCategories,
+      statBasis,
+      notesByPlayerId,
+    });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    const seasonSuffix = effectiveSeason ? `-${effectiveSeason}` : '';
+    link.download = `statly-players${seasonSuffix}-${statBasis}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }, [effectiveSeason, filteredPlayers, notesByPlayerId, statBasis, visibleCategories]);
 
   if (totalPlayers === 0 && filteredPlayers.length === 0 && !hasActiveFilters) {
     return (
@@ -457,6 +543,9 @@ export default function PlayerGrid({
         onClubFilterChange={setClubFilter}
         movementFilter={movementFilter}
         onMovementFilterChange={setMovementFilter}
+        availableByeRounds={availableByeRounds}
+        byeFilter={byeFilter}
+        onByeFilterChange={setByeFilter}
         minGames={minGames}
         onMinGamesChange={setMinGames}
         shortlistFilter={shortlistFilter}
@@ -477,6 +566,7 @@ export default function PlayerGrid({
         totalPlayers={totalPlayers}
         hasActiveFilters={hasActiveFilters}
         onClearAllFilters={clearAllFilters}
+        onExportCsv={handleExportCsv}
         canManageShortlist={canManageShortlist}
         canManageQueue={canManageQueue}
       />
@@ -520,6 +610,7 @@ export default function PlayerGrid({
             selectedPlayerId,
             queuedIds,
             watchedIds,
+            notesByPlayerId,
             comparedIds,
             isCompareFull,
             pendingWatchlistIds,
@@ -533,8 +624,8 @@ export default function PlayerGrid({
             onKeyDown: handleKeyDown,
             onFocusChange: setFocusedRow,
             pickControls,
-            onAddToQueue,
-            onToggleWatchlist,
+            onAddToQueue: handleAddToQueueAction,
+            onToggleWatchlist: handleToggleWatchlistAction,
             onInspectPlayer: (player) => setInspectedPlayerId(player.id),
             onToggleCompare: handleToggleCompare,
           }}
@@ -557,13 +648,15 @@ export default function PlayerGrid({
         initialStatBasis={statBasis}
         referenceYear={referenceYear ?? statSeasons?.[0] ?? null}
         isWatched={inspectedPlayer ? watchedIds.has(inspectedPlayer.id) : false}
+        watchlistNote={inspectedPlayer ? notesByPlayerId?.get(inspectedPlayer.id) : undefined}
+        onSaveWatchlistNote={onSaveWatchlistNote}
         isQueued={inspectedPlayer ? queuedIds.has(inspectedPlayer.id) : false}
         isWatchlistPending={inspectedPlayer ? pendingWatchlistIds.has(inspectedPlayer.id) : false}
         isQueueMutationPending={isQueueMutationPending}
         canManageShortlist={canManageShortlist}
         canManageQueue={canManageQueue}
-        onToggleWatchlist={onToggleWatchlist}
-        onAddToQueue={onAddToQueue}
+        onToggleWatchlist={handleToggleWatchlistAction}
+        onAddToQueue={handleAddToQueueAction}
         isCompared={inspectedPlayer ? comparedIds.has(inspectedPlayer.id) : false}
         isCompareFull={isCompareFull}
         comparedCount={comparedPlayers.length}
@@ -585,14 +678,16 @@ export default function PlayerGrid({
         initialStatBasis={statBasis}
         activeSeason={effectiveSeason}
         referenceYear={referenceYear ?? statSeasons?.[0] ?? null}
+        vorpConfig={vorpConfig}
+        vorpBaselinePlayers={allPlayers ?? players}
         watchedIds={watchedIds}
         queuedIds={queuedIds}
         pendingWatchlistIds={pendingWatchlistIds}
         isQueueMutationPending={isQueueMutationPending}
         canManageShortlist={canManageShortlist}
         canManageQueue={canManageQueue}
-        onToggleWatchlist={onToggleWatchlist}
-        onAddToQueue={onAddToQueue}
+        onToggleWatchlist={handleToggleWatchlistAction}
+        onAddToQueue={handleAddToQueueAction}
       />
     </div>
   );

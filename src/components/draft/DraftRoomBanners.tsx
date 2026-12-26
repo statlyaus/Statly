@@ -131,7 +131,7 @@ export function DraftQueueFeedbackBanner({
   if (feedback) {
     return (
       <div
-        className={`mt-4 flex flex-col gap-3 border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between ${
+        className={`mt-4 max-md:mt-0 flex flex-col gap-3 border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between ${
           feedback.kind === 'error'
             ? 'border-destructive/40 bg-destructive/10 text-foreground'
             : 'border-border bg-card text-foreground'
@@ -169,7 +169,7 @@ export function DraftQueueFeedbackBanner({
         role="status"
         aria-live="polite"
         aria-atomic="true"
-        className="mt-4 border border-border bg-card px-4 py-3 text-sm font-medium text-foreground"
+        className="mt-4 border border-border bg-card px-4 py-3 text-sm font-medium text-foreground max-md:sr-only"
       >
         Saving queue…
       </div>

@@ -2,18 +2,12 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { fieldStyles, focusInset } from '@/components/ui/controlStyles';
+import { focusInset } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
-import { TabBadge } from './LeagueTabBadge';
 import { preloadLeagueTab } from './leagueTabPanels';
-import {
-  getTabOptionLabel,
-  partitionLeagueTabs,
-  type Tab,
-  type TabGroup,
-  type TabType,
-} from './leagueTabModel';
+import { TabBadge } from './TabBadge';
+import { partitionLeagueTabs, type Tab, type TabGroup, type TabType } from './leagueTabModel';
 
 // The button comes with the page's HTML; the tabs do not wait for its library to respond to taps.
 const LeagueTabOverflowMenu = dynamic(() =>
@@ -27,7 +21,7 @@ interface LeagueTabNavProps {
   preDraft?: boolean;
 }
 
-/** League section menu: a select on small screens, primary tabs plus a More menu from md up. */
+/** League section menu from md up: primary tabs plus a More menu. Phones get `LeaguePhoneTabBar`. */
 export function LeagueTabNav({ activeTab, tabGroups, onTabChange, preDraft }: LeagueTabNavProps) {
   const { primaryTabs, overflowGroups } = partitionLeagueTabs(tabGroups, { preDraft });
   const activeOverflowTab: Tab | undefined = overflowGroups
@@ -35,37 +29,9 @@ export function LeagueTabNav({ activeTab, tabGroups, onTabChange, preDraft }: Le
     .find((tab) => tab.id === activeTab);
 
   return (
-    <div className="border border-border bg-card">
+    <div className="hidden border border-border bg-card md:block">
       <nav className="max-w-full" aria-label="League sections">
-        <div className="p-3 md:hidden">
-          <label
-            htmlFor="league-section-select"
-            className="mb-1.5 block text-sm font-semibold text-foreground"
-          >
-            League section
-          </label>
-          <select
-            id="league-section-select"
-            value={activeTab}
-            onChange={(event) => {
-              const tabId = event.target.value as TabType;
-              onTabChange(tabId);
-            }}
-            className={cn(fieldStyles(), 'block font-semibold')}
-          >
-            {tabGroups.map((group) => (
-              <optgroup key={group.id} label={group.name}>
-                {group.tabs.map((tab) => (
-                  <option key={tab.id} value={tab.id}>
-                    {getTabOptionLabel(tab)}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </div>
-
-        <div className="hidden max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain px-2 md:flex [scrollbar-width:thin]">
+        <div className="flex max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain px-2 [scrollbar-width:thin]">
           {primaryTabs.map((tab) => {
             const isActive = activeTab === tab.id;
             const tabClassName = cn(

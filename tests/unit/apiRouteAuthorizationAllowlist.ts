@@ -22,6 +22,11 @@ export interface PublicRouteEntry {
 }
 
 export const PUBLIC_API_ROUTES: readonly PublicRouteEntry[] = [
+  {
+    route: 'GET /afl-scores',
+    reason:
+      'AFL match scores for the public fixture page; takes no input and reads no user or league data',
+  },
   // Single public handlers in otherwise guarded routes.
   {
     route: 'DELETE /auth/session',

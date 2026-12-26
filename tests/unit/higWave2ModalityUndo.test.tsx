@@ -126,6 +126,7 @@ describe('Wave 2 modality, sheets, alerts, panels and undo regressions', () => {
 
     render(
       <TeamIdentitySection
+        teamName="Cats"
         league={{ id: 'l-1', name: 'Premier League' } as League}
         form={{
           teamName: 'Cats',

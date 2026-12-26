@@ -11,6 +11,7 @@ import {
   fieldStyles,
 } from '@/components/ui/controlStyles';
 import type { PlayerMovementFilter } from '@/lib/players/positionChange';
+import type { ByeRoundFilter } from '@/lib/players/positionalVorp';
 import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 
@@ -23,16 +24,20 @@ import {
 
 export type PlayerGridSortKey =
   | 'statlyZ'
+  | 'vorp'
   | 'games'
+  | 'tog'
   | 'yoy'
   | 'name'
   | 'position'
   | 'club'
   | 'adp'
+  | 'adpDelta'
   | `category:${FantasyCategoryKey}`;
 
 const STANDARD_POSITIONS = ['ALL', 'DEF', 'MID', 'RUC', 'FWD', 'DPP'] as const;
 const MIN_GAMES_OPTIONS = [0, 5, 10, 15, 18] as const;
+const DEFAULT_BYE_ROUNDS = [12, 13, 14, 15, 16] as const;
 
 function positionOptionLabel(position: string): string {
   if (position === 'ALL') return 'All positions';
@@ -63,6 +68,9 @@ interface PlayerGridControlsProps {
   onClubFilterChange?: (club: string) => void;
   movementFilter?: PlayerMovementFilter;
   onMovementFilterChange?: (movement: PlayerMovementFilter) => void;
+  availableByeRounds?: readonly number[];
+  byeFilter?: ByeRoundFilter;
+  onByeFilterChange?: (bye: ByeRoundFilter) => void;
   minGames?: number;
   onMinGamesChange?: (minGames: number) => void;
   shortlistFilter?: ShortlistFilter;
@@ -83,6 +91,7 @@ interface PlayerGridControlsProps {
   totalPlayers: number;
   hasActiveFilters: boolean;
   onClearAllFilters?: () => void;
+  onExportCsv?: () => void;
   canManageShortlist?: boolean;
   canManageQueue?: boolean;
 }
@@ -99,6 +108,9 @@ export function PlayerGridControls({
   onClubFilterChange,
   movementFilter = 'ALL',
   onMovementFilterChange,
+  availableByeRounds = DEFAULT_BYE_ROUNDS,
+  byeFilter = 'ALL',
+  onByeFilterChange,
   minGames = 0,
   onMinGamesChange,
   shortlistFilter = 'ALL',
@@ -119,6 +131,7 @@ export function PlayerGridControls({
   totalPlayers,
   hasActiveFilters,
   onClearAllFilters,
+  onExportCsv,
   canManageShortlist = true,
   canManageQueue = canManageShortlist,
 }: PlayerGridControlsProps): React.JSX.Element {
@@ -293,9 +306,12 @@ export function PlayerGridControls({
             className={cn(fieldStyles(), 'mt-1 block')}
           >
             <option value="statlyZ">Sort by Statly Z</option>
+            <option value="vorp">Sort by VORP (scarcity)</option>
             <option value="yoy">Sort by YoY Z trend</option>
             <option value="games">Sort by games played</option>
+            <option value="tog">Sort by TOG%</option>
             <option value="adp">Sort by ADP</option>
+            <option value="adpDelta">Sort by ADP value</option>
             <option value="name">Sort by name</option>
             <option value="position">Sort by position</option>
             <option value="club">Sort by club</option>
@@ -308,7 +324,7 @@ export function PlayerGridControls({
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {onMovementFilterChange ? (
           <div>
             <label htmlFor="movement-filter" className={fieldLabelStyles}>
@@ -375,6 +391,36 @@ export function PlayerGridControls({
           </div>
         ) : null}
 
+        {onByeFilterChange ? (
+          <div>
+            <label htmlFor="bye-round-filter" className={fieldLabelStyles}>
+              Bye round
+            </label>
+            <select
+              id="bye-round-filter"
+              value={byeFilter}
+              onChange={(event) => onByeFilterChange(event.target.value as ByeRoundFilter)}
+              className={cn(fieldStyles(), 'mt-1 block')}
+            >
+              <option value="ALL">All bye rounds</option>
+              {(availableByeRounds.length > 0 ? availableByeRounds : DEFAULT_BYE_ROUNDS).map(
+                (round) => (
+                  <option key={`avoid-${round}`} value={`AVOID_R${round}`}>
+                    Avoid R{round} bye
+                  </option>
+                )
+              )}
+              {(availableByeRounds.length > 0 ? availableByeRounds : DEFAULT_BYE_ROUNDS).map(
+                (round) => (
+                  <option key={`only-${round}`} value={`ONLY_R${round}`}>
+                    R{round} bye only
+                  </option>
+                )
+              )}
+            </select>
+          </div>
+        ) : null}
+
         {onShortlistFilterChange ? (
           <div>
             <label htmlFor="shortlist-filter" className={fieldLabelStyles}>
@@ -388,6 +434,8 @@ export function PlayerGridControls({
             >
               <option value="ALL">All available players</option>
               {canManageShortlist ? <option value="WATCHLIST">Watchlist only</option> : null}
+              {canManageShortlist ? <option value="HIDE_AVOID">Hide Avoid / Fade</option> : null}
+              {canManageShortlist ? <option value="AVOID">Avoid / Fade only</option> : null}
               {canManageQueue ? <option value="QUEUED">Pre-draft queue only</option> : null}
               <option value="HEALTHY">Healthy only</option>
             </select>
@@ -450,15 +498,34 @@ export function PlayerGridControls({
             <span className="ml-2">Filtered by your current search and sort.</span>
           )}
         </div>
-        {hasActiveFilters && onClearAllFilters ? (
-          <button
-            type="button"
-            onClick={onClearAllFilters}
-            className={buttonStyles({ variant: 'outline', size: 'sm' })}
-          >
-            Reset filters
-          </button>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {onExportCsv && filteredPlayerCount > 0 ? (
+            <button
+              type="button"
+              onClick={onExportCsv}
+              className={buttonStyles({
+                variant: 'outline',
+                size: 'sm',
+                className: 'max-sm:min-h-11',
+              })}
+            >
+              Export CSV
+            </button>
+          ) : null}
+          {hasActiveFilters && onClearAllFilters ? (
+            <button
+              type="button"
+              onClick={onClearAllFilters}
+              className={buttonStyles({
+                variant: 'outline',
+                size: 'sm',
+                className: 'max-sm:min-h-11',
+              })}
+            >
+              Reset filters
+            </button>
+          ) : null}
+        </div>
       </div>
     </div>
   );

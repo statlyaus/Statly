@@ -158,12 +158,28 @@ Both read league-scoped `Statly Z` scores (`src/server/draft/readModels/draftPla
 `LOW_WINS` directions. Each player carries up to three recent stored seasons (this year, last year, and
 2 years ago) with per-game averages and season totals, year-over-year `Statly Z` change, club
 transfers from `PlayerSeasonStat.club`, and fantasy lineup position changes from
-`Player.previousPosition`. Coaches can also pin up to four targets into a side-by-side head-to-head
-comparison drawer (`PlayerComparisonDrawer`, scoring category wins, ties, and punted `Statly Z` across
-either per-game averages or season totals), expand round-by-round role splits (`Full season`, `From R13`,
-and `Last 5 games` with volume-pooled `DE%` and match `Statly Z` consistency from
+`Player.previousPosition`. Both pool endpoints also enrich available players from `src/server/players/draftPoolIntelligence.ts`
+with consensus `ADP` (from completed multi-round `Pick` history), active-league rostered percentage,
+club home-and-away bye rounds from `AflMatch`, season `TOG%`, and matched Footywire injury diagnosis
+and return ETA (`InjuryListEntry.injuryRaw` and `returnRaw`). In the client (`src/lib/players/positionalVorp.ts`),
+`PlayerGrid` computes live positional `VORP` (Value Over Replacement Starter across the league's
+`DEF`/`MID`/`RUC`/`FWD` starter counts and active punts) and Rank-vs-ADP value deltas, supports
+filtering to avoid or target mid-season bye rounds (`R11`–`R16`), and flags 3+ mid-season bye stacks in
+`DraftWatchlist` and `DraftQueue`. Coaches can also pin up to four targets into a side-by-side head-to-head
+comparison drawer (`PlayerComparisonDrawer`, scoring category wins, ties, punted `Statly Z`, and
+positional `VORP` across either per-game averages or season totals), expand round-by-round role splits
+(`Full season`, vest-free `Full games >=50% TOG`, `From R13`, and `Last 5 games` with an interactive
+`Exclude <50% TOG` toggle, volume-pooled `DE%`, and match `Statly Z` consistency from
 `GET /api/players/[id]/matches`) inside `PlayerResearchDrawer`, and open player research directly from
-their `DraftWatchlist` or `DraftQueue` rows. Before a commissioner creates the active season's draft, the league
+their `DraftWatchlist` or `DraftQueue` rows. Coaches can tag targets privately with tier/fade labels
+(`[Tier 1]`–`[Tier 3]`, `[Sleeper]`, `[Avoid]`) and free-text scouting notes stored in
+`DraftWatchlist.notes` (preserving sequential `DraftWatchlist.priority` order), filter the grid to
+hide or isolate `Avoid` players, export the active filtered/punted board to CSV, bulk-import a custom
+ranked player list into `DraftQueue`, inspect a live 9-category squad build analyser (`SquadBuildAnalyzerPanel`)
+across their drafted squad, pre-draft queue, or watchlist (showing positional fill, category strength/weakness,
+mid-season bye distribution, and next-pick focus), and launch a league-matched practice mock draft
+(`/drafts/practice?leagueId=<id>`) directly from the league `Players` tab, `Draft` tab, or pre-draft lobby.
+Before a commissioner creates the active season's draft, the league
 `Players` tab still serves the full multi-year research board; once the active season's draft exists
 and is not `COMPLETED`, its Watchlist and Queue actions write to the same authenticated
 `/api/drafts/[id]/watchlist` and `/api/drafts/[id]/pre-queue` endpoints as the draft room.

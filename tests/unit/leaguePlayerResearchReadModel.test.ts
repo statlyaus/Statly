@@ -24,6 +24,18 @@ const prismaMocks = vi.hoisted(() => ({
   player: {
     findMany: vi.fn(),
   },
+  pick: {
+    groupBy: vi.fn(),
+  },
+  draft: {
+    findMany: vi.fn(),
+  },
+  leagueRosterPlayer: {
+    groupBy: vi.fn(),
+  },
+  aflMatch: {
+    findMany: vi.fn(),
+  },
   preDraftQueue: {
     findMany: vi.fn(),
   },
@@ -129,6 +141,10 @@ describe('GET /api/leagues/[id]/players', () => {
     prismaMocks.preDraftQueue.findMany.mockResolvedValue([{ playerId: 'p-daicos', rank: 1 }]);
     prismaMocks.draftWatchlist.findMany.mockResolvedValue([{ playerId: 'p-houston', priority: 1 }]);
     prismaMocks.injuryListSnapshot.findFirst.mockResolvedValue(null);
+    prismaMocks.pick.groupBy.mockResolvedValue([]);
+    prismaMocks.draft.findMany.mockResolvedValue([]);
+    prismaMocks.leagueRosterPlayer.groupBy.mockResolvedValue([]);
+    prismaMocks.aflMatch.findMany.mockResolvedValue([]);
 
     prismaMocks.player.findMany.mockResolvedValue([
       {
@@ -340,5 +356,92 @@ describe('GET /api/leagues/[id]/players', () => {
     });
     expect(body.data.queuePlayerIds).toEqual([]);
     expect(prismaMocks.preDraftQueue.findMany).not.toHaveBeenCalled();
+  });
+
+  it('includes league roster shape, ADP, rostered share, bye rounds, and detailed Footywire injury diagnosis/ETA', async () => {
+    prismaMocks.league.findUnique.mockResolvedValueOnce({
+      id: 'league-1',
+      categoriesJson: ['goals', 'tackles', 'disposalEffPct'],
+      activeSeason: { id: 'season-2026', year: 2026, label: '2026' },
+      settings: {
+        maxTeams: 10,
+        positionLimitsJson: { DEF: 4, MID: 6, RUC: 1, FWD: 4, BENCH: 4 },
+        categoryDirectionsJson: { goals: 'HIGH_WINS', tackles: 'HIGH_WINS' },
+      },
+      drafts: [{ id: 'draft-2026', status: 'SCHEDULED' }],
+      rosterPlayers: [],
+    });
+    prismaMocks.pick.groupBy.mockResolvedValueOnce([
+      { playerId: 'p-daicos', _avg: { overall: 1.5 }, _count: { _all: 8 } },
+    ]);
+    prismaMocks.draft.findMany.mockResolvedValueOnce([
+      { leagueId: 'league-a' },
+      { leagueId: 'league-b' },
+      { leagueId: 'league-c' },
+      { leagueId: 'league-d' },
+    ]);
+    prismaMocks.leagueRosterPlayer.groupBy.mockResolvedValueOnce([
+      { playerId: 'p-daicos', _count: { _all: 3 } },
+    ]);
+    prismaMocks.aflMatch.findMany.mockImplementation(
+      async ({ where }: { where: { season: number } }) =>
+        where.season === 2026
+          ? [
+              { roundNumber: 13, homeTeam: 'Collingwood', awayTeam: 'Carlton' },
+              { roundNumber: 14, homeTeam: 'Carlton', awayTeam: 'Sydney' },
+            ]
+          : []
+    );
+    prismaMocks.injuryListSnapshot.findFirst.mockResolvedValueOnce({
+      confirmedAt: new Date('2026-06-01T00:00:00.000Z'),
+      entries: [
+        {
+          playerId: 'p-houston',
+          status: 'TEST',
+          injuryRaw: 'Calf tightness',
+          returnRaw: 'Test',
+        },
+      ],
+    });
+
+    const response = await GET(makeRequest(), { params: Promise.resolve({ id: 'league-1' }) });
+    expect(response.status).toBe(200);
+    const body = await response.json();
+
+    expect(body.data.teamCount).toBe(10);
+    expect(body.data.positionLimits).toEqual({ DEF: 4, MID: 6, RUC: 1, FWD: 4, BENCH: 4 });
+
+    const daicos = body.data.players.find((p: { id: string }) => p.id === 'p-daicos');
+    const houston = body.data.players.find((p: { id: string }) => p.id === 'p-houston');
+
+    expect(daicos).toMatchObject({
+      adp: 1.5,
+      adpDraftCount: 8,
+      rosteredPct: 75,
+      byeRounds: [14],
+    });
+    expect(houston).toMatchObject({
+      byeRounds: [14],
+      injuryStatus: 'questionable',
+      injuryDetail: 'Calf tightness',
+      injuryReturn: 'Test',
+    });
+  });
+
+  it('returns private watchlistItems including priority and scouting notes', async () => {
+    prismaMocks.draftWatchlist.findMany.mockResolvedValueOnce([
+      { playerId: 'p-houston', priority: 1, notes: '[Tier 1] Target at pick 20' },
+      { playerId: 'p-daicos', priority: 2, notes: '[Avoid] Injury risk' },
+    ]);
+
+    const response = await GET(makeRequest(), { params: Promise.resolve({ id: 'league-1' }) });
+    expect(response.status).toBe(200);
+    const body = await response.json();
+
+    expect(body.data.watchedPlayerIds).toEqual(['p-houston', 'p-daicos']);
+    expect(body.data.watchlistItems).toEqual([
+      { playerId: 'p-houston', priority: 1, notes: '[Tier 1] Target at pick 20' },
+      { playerId: 'p-daicos', priority: 2, notes: '[Avoid] Injury risk' },
+    ]);
   });
 });

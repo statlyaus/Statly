@@ -35,7 +35,7 @@ export function DraftSetupChecklist({ manager }: { manager: DraftManagerState })
       : 'Randomised unless changed';
 
   return (
-    <div className="grid gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <div className="grid gap-6 p-6 max-md:p-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
       {/* Prerequisites Check */}
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">

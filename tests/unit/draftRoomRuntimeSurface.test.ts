@@ -22,7 +22,7 @@ describe('draft room runtime source of truth', () => {
   it('keeps the unified room wired to the current table and rails', () => {
     const roomSource = read('src/components/draft/UnifiedDraftRoom.tsx');
 
-    expect(roomSource).toContain("import PlayerGrid from './PlayerGrid'");
+    expect(roomSource).toMatch(/import PlayerGrid\b[^;]*from '\.\/PlayerGrid';/);
     expect(roomSource).toMatch(/import DraftLeftRail\b[\s\S]+from '\.\/DraftLeftRail';/);
     expect(roomSource).toContain("import PickFeed from '@/components/draft/PickFeed'");
     expect(roomSource).toContain('<PlayerGrid');

@@ -96,12 +96,12 @@ export default async function DraftsPage() {
               <li key={draft.id}>
                 <Link
                   href={`/leagues/${encodeURIComponent(draft.leagueId)}?tab=draft`}
-                  className="flex flex-col gap-1 rounded-2xl border border-border bg-card p-4 transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-product-ring sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-1 rounded-2xl border border-border bg-card p-4 max-md:rounded-none transition hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-product-ring sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <span className="font-semibold">{draft.leagueName}</span>
+                  <span className="font-semibold max-md:break-words">{draft.leagueName}</span>
                   <span className="flex items-center gap-3 text-sm text-muted-foreground">
                     <span>{formatStart(draft)}</span>
-                    <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-semibold text-foreground">
+                    <span className="rounded-sm border border-border bg-muted px-2.5 py-0.5 text-xs font-semibold text-foreground max-md:ml-auto">
                       {STATUS_LABELS[draft.status]}
                     </span>
                     <RowChevron />

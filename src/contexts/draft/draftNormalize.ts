@@ -1,4 +1,5 @@
 import { fetchApi } from '@/lib/api';
+import { normalizeDraftPositionLimits, type DraftPositionLimits } from '@/lib/draftSettings';
 import { getDraftPickCoordinate } from '@/lib/draftOrder';
 import {
   DraftClockPayloadSchema,
@@ -696,8 +697,11 @@ export function buildDraftStateBackfillDelta(rawDraftState: unknown): DraftDelta
 
 export type AvailablePlayersHydration = {
   players: DraftPlayer[];
+  draftedPlayers?: DraftPlayer[];
   selectedCategories: FantasyCategoryKey[];
   categoryDirections: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
+  /** The league's starter counts per line, for positional VORP. */
+  positionLimits: DraftPositionLimits | null;
   statSeason: number | null;
   statSeasons: number[];
   draftReadiness: DraftOperationalReadiness | null;
@@ -728,8 +732,10 @@ export async function loadAvailablePlayersHydration({
     typeof statSeason === 'number' ? `&statSeason=${encodeURIComponent(statSeason)}` : '';
   const hydration: AvailablePlayersHydration = {
     players: [],
+    draftedPlayers: [],
     selectedCategories: [],
     categoryDirections: {},
+    positionLimits: null,
     statSeason: statSeason ?? null,
     statSeasons: [],
     draftReadiness: null,
@@ -750,10 +756,14 @@ export async function loadAvailablePlayersHydration({
       hydration.draftReadiness;
 
     if (page === 1) {
+      hydration.draftedPlayers = toArray<DraftPlayer>(res?.data?.draftedPlayers);
       hydration.selectedCategories = toArray<FantasyCategoryKey>(
         res?.data?.selectedCategories ?? res?.selectedCategories
       );
       hydration.categoryDirections = toCategoryDirections(res?.data?.categoryDirections);
+      hydration.positionLimits = res?.data?.positionLimits
+        ? normalizeDraftPositionLimits(res.data.positionLimits)
+        : null;
       hydration.statSeason =
         typeof res?.data?.statSeason === 'number' ? res.data.statSeason : hydration.statSeason;
       hydration.statSeasons = toArray<number>(res?.data?.statSeasons);

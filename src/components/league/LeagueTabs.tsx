@@ -25,7 +25,8 @@ import {
   LeagueWaiversContainer,
   TeamSettingsPanel,
 } from './leagueTabPanels';
-import { getDraftStatusLabel } from './leagueTabModel';
+import { getDraftStatusLabel, isLeaguePreDraft } from './leagueTabModel';
+import { LeaguePhoneTabBar } from './LeaguePhoneTabBar';
 import { LeagueTabNav } from './LeagueTabNav';
 import { LeagueDraftTab } from './LeagueDraftTab';
 import { useLeagueOverviewFacts, useLeagueTabs } from './useLeagueTabs';
@@ -92,15 +93,19 @@ export default function LeagueTabs({
     waiverMembersIndex,
   } = useLeagueOverviewFacts(league, members, currentMember);
   const draftReadiness = league.draftReadiness ?? null;
-  const isPreDraft = draftReadiness
-    ? draftReadiness.status !== 'completed' && !draftReadiness.lifecycle.isComplete
-    : league.status === 'preseason';
+  const isPreDraft = isLeaguePreDraft(league);
 
   return (
     <div className="space-y-6">
-      <div className="space-y-5">
+      <div className="space-y-4 md:space-y-5">
         <LeagueHeader league={league} members={members} currentUserId={currentUserId} />
         <LeagueTabNav
+          activeTab={activeTab}
+          tabGroups={tabGroups}
+          onTabChange={handleTabChange}
+          preDraft={isPreDraft}
+        />
+        <LeaguePhoneTabBar
           activeTab={activeTab}
           tabGroups={tabGroups}
           onTabChange={handleTabChange}
@@ -183,7 +188,7 @@ export default function LeagueTabs({
                 onOpenSettings={() => handleTabChange('league-settings')}
                 timeZone={league.timeZone}
                 bloodsucker={bloodsuckerSummary?.bloodsucker ?? null}
-                viewerMemberId={bloodsuckerSummary?.viewer.memberId ?? null}
+                viewerMemberId={bloodsuckerSummary?.viewer.memberId ?? currentMember?.id ?? null}
               />
             )}
 

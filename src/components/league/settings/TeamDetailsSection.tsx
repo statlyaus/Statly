@@ -38,7 +38,7 @@ export function TeamDetailsSection({
   } = form;
 
   return (
-    <section className="border border-border bg-card p-5" aria-labelledby={titleId}>
+    <section className="border border-border bg-card p-5 max-md:p-4" aria-labelledby={titleId}>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)] lg:items-start">
         <div>
           <h3 id={titleId} className="heading-card text-foreground">
@@ -70,7 +70,7 @@ export function TeamDetailsSection({
                       key={key}
                       className="flex min-h-11 items-center justify-between gap-3 border border-border bg-muted px-3 py-2"
                     >
-                      <label className="flex min-h-7 flex-1 cursor-pointer items-center gap-3 text-sm font-medium text-foreground">
+                      <label className="flex min-h-7 flex-1 cursor-pointer max-md:-my-2 max-md:min-h-11 items-center gap-3 text-sm font-medium text-foreground">
                         <input
                           type="checkbox"
                           checked={notificationSettings[key]}
@@ -104,7 +104,10 @@ export function TeamDetailsSection({
           </div>
         </div>
 
-        <TeamSymbolWell form={form} teamName={currentMember.teamName} />
+        {/* On a phone the preview sits with the sliders that move it, in Team identity. */}
+        <div className="max-md:hidden">
+          <TeamSymbolWell form={form} teamName={currentMember.teamName} />
+        </div>
       </div>
     </section>
   );

@@ -99,32 +99,64 @@ export function MatchupScoreLine({
   yourWins,
   opponentWins,
   resultLine,
+  stackOnPhones = false,
 }: {
   you: ScoreTeam;
   opponent: ScoreTeam;
   yourWins: number;
   opponentWins: number;
   resultLine: string;
+  /** Below md, each name sits under its mark, where it has room to wrap instead of being cut. */
+  stackOnPhones?: boolean;
 }) {
+  const nameClamp = stackOnPhones ? 'max-md:max-w-full md:line-clamp-2' : 'line-clamp-2';
   return (
     <div>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-3">
-        <div className="flex min-w-0 items-center gap-2">
+      <div
+        className={cn(
+          'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-3',
+          stackOnPhones && 'max-md:items-start'
+        )}
+      >
+        <div
+          className={cn(
+            'flex min-w-0 items-center gap-2',
+            stackOnPhones && 'max-md:flex-col max-md:items-start'
+          )}
+        >
           <TeamMark {...you} side="cobalt" />
-          <span className="line-clamp-2 break-words text-sm font-semibold leading-tight text-foreground">
+          <span
+            className={cn(
+              nameClamp,
+              'break-words text-sm font-semibold leading-tight text-foreground'
+            )}
+          >
             {you.teamName}
           </span>
         </div>
         <p
-          className="whitespace-nowrap font-display text-3xl font-bold tabular-nums leading-none text-foreground sm:text-4xl"
+          className={cn(
+            'whitespace-nowrap font-display text-3xl font-bold tabular-nums leading-none text-foreground sm:text-4xl',
+            stackOnPhones && 'max-md:mt-1'
+          )}
           aria-label={`${resultLine}. ${yourWins} categories to ${opponentWins}.`}
         >
           {yourWins}
           <span className="mx-1.5 text-muted-foreground sm:mx-2">–</span>
           {opponentWins}
         </p>
-        <div className="flex min-w-0 items-center justify-end gap-2">
-          <span className="line-clamp-2 break-words text-right text-sm font-semibold leading-tight text-foreground">
+        <div
+          className={cn(
+            'flex min-w-0 items-center justify-end gap-2',
+            stackOnPhones && 'max-md:flex-col-reverse max-md:items-end'
+          )}
+        >
+          <span
+            className={cn(
+              nameClamp,
+              'break-words text-right text-sm font-semibold leading-tight text-foreground'
+            )}
+          >
             {opponent.teamName}
           </span>
           <TeamMark {...opponent} />
@@ -156,7 +188,7 @@ export function CategoryBoxScore({
   opponentLabel?: React.ReactNode;
 }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className={cn(tableStyles.table, 'min-w-[20rem] table-fixed text-xs tabular-nums')}>
         <caption className="sr-only">{caption}</caption>
         <thead>

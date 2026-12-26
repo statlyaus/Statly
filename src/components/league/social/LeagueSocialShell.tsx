@@ -55,6 +55,15 @@ const VIEW_DESCRIPTIONS: Record<LeagueSocialView, string> = {
   activity: 'Waivers, trades and other league moves.',
 };
 
+/**
+ * On a phone the shell runs edge to edge and fills the room between the site header (6.875rem: the
+ * 44px product bar, the 4rem bar and their borders) and the league's tab bar, so the message box is
+ * always on screen. Posts and Activity grow past it and scroll with the page.
+ */
+const PHONE_FRAME = 'max-md:border-x-0 max-md:border-y-0';
+const PHONE_CHAT_HEIGHT = 'max-md:h-[calc(100dvh-6.875rem-var(--bottom-edge))]';
+const PHONE_PAGE_HEIGHT = 'max-md:min-h-[calc(100dvh-6.875rem-var(--bottom-edge))]';
+
 /** League chat or Direct messages: text tabs with the current one bold and underlined. */
 function channelTabStyles(current: boolean): string {
   return cn(
@@ -101,6 +110,8 @@ export default function LeagueSocialShell({
   });
   // The panel needs the member's saved preferences, so it opens only once they have loaded.
   const preferencesOpen = showPreferences && controller.summary !== null;
+  const standardsPending = Boolean(controller.summary && !controller.summary.standardsAccepted);
+  const preferencesTakeOver = preferencesOpen && !compact && activeView === 'chat';
   const selectedPost = controller.posts.find((post) => post.id === selectedPostId) ?? null;
   const selectedThread = selectedPostId ? controller.threads[selectedPostId] : undefined;
 
@@ -154,17 +165,39 @@ export default function LeagueSocialShell({
 
   return (
     <section
-      className={`flex min-w-0 flex-col overflow-hidden border border-border bg-card text-foreground ${
-        compact ? 'min-h-0' : 'min-h-[36rem]'
-      } ${className}`}
+      className={cn(
+        'flex min-w-0 flex-col overflow-hidden border border-border bg-card text-foreground',
+        compact
+          ? 'min-h-0'
+          : [
+              'min-h-[36rem]',
+              PHONE_FRAME,
+              activeView === 'chat'
+                ? // Short phones scroll past the standards notice until it is accepted.
+                  [PHONE_CHAT_HEIGHT, standardsPending ? 'max-md:min-h-[36rem]' : 'max-md:min-h-80']
+                : PHONE_PAGE_HEIGHT,
+            ],
+        className
+      )}
       aria-label={title}
     >
-      <div className={compact ? 'bg-card' : 'border-b border-border bg-card px-3 pt-3'}>
+      <div
+        className={cn(
+          compact
+            ? 'bg-card'
+            : 'border-b border-border bg-card px-3 pt-3 max-md:shrink-0 max-md:pt-1',
+          // The panel is taller than a phone, so it scrolls in place of the messages.
+          preferencesTakeOver &&
+            'max-md:min-h-0 max-md:flex-1 max-md:shrink max-md:overflow-y-auto max-md:pb-3'
+        )}
+      >
         {showHeader ? (
-          <div className="flex items-start justify-between gap-3 px-1 pb-3">
-            <div>
-              <h1 className="heading-page text-foreground">{title}</h1>
-              <p className="mt-1 text-sm text-muted-foreground">{VIEW_DESCRIPTIONS[activeView]}</p>
+          <div className="flex items-start justify-between gap-3 px-1 pb-3 max-md:items-center max-md:pb-1">
+            <div className="min-w-0">
+              <h1 className="heading-card break-words text-foreground md:heading-page">{title}</h1>
+              <p className="mt-1 text-sm text-muted-foreground max-md:hidden">
+                {VIEW_DESCRIPTIONS[activeView]}
+              </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {controller.summary?.canManage ? (
@@ -190,7 +223,7 @@ export default function LeagueSocialShell({
             />
           </div>
         ) : null}
-        {controller.summary && !controller.summary.standardsAccepted ? (
+        {standardsPending ? (
           <div
             className={alertStyles({
               tone: 'info',
@@ -233,7 +266,11 @@ export default function LeagueSocialShell({
 
       <div
         hidden={activeView !== 'chat'}
-        className={`${activeView === 'chat' ? 'flex' : 'hidden'} min-h-0 flex-1 flex-col bg-card`}
+        className={cn(
+          activeView === 'chat' ? 'flex' : 'hidden',
+          'min-h-0 flex-1 flex-col bg-card',
+          preferencesTakeOver && 'max-md:hidden'
+        )}
       >
         <div
           className="flex shrink-0 items-center gap-4 border-b border-border px-4"

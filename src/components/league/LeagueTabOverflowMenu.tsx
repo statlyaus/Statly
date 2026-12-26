@@ -7,7 +7,7 @@ import { Menu, MenuButton, MenuItem, MenuItems, MenuSeparator } from '@headlessu
 import { floatingStyles, focusInset, menuItemStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
-import { TabBadge } from './LeagueTabBadge';
+import { TabBadge } from './TabBadge';
 import { preloadLeagueTab } from './leagueTabPanels';
 import type { Tab, TabGroup, TabType } from './leagueTabModel';
 

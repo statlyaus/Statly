@@ -26,6 +26,7 @@ type DraftPlayerStatsProjection = {
   fantasyPoints?: number;
   seasonClub?: string;
   gamesPlayed: number;
+  timeOnGroundPct?: number;
   statsSeason: number;
   availableStatSeasons: number[];
   stats: Partial<PlayerStats>;
@@ -60,7 +61,13 @@ export type AvailableDraftPlayerSource = {
   position: string;
   previousPosition?: string | null;
   club: string;
+  adp?: number;
+  adpDraftCount?: number;
+  rosteredPct?: number;
+  byeRounds?: number[];
   injuryStatus?: 'healthy' | 'questionable' | 'injured' | 'out';
+  injuryDetail?: string;
+  injuryReturn?: string;
 };
 
 export type DraftPlayerStatsLookup = ReturnType<typeof buildDraftPlayerStatsLookup>;
@@ -214,6 +221,13 @@ function projectDraftPlayerStats(
 
   const averageFantasyPoints = readPlayerSeasonStatAverage(seasonSource, ['aflFantasy']);
   const score = averageFantasyPoints === null ? null : roundStat(averageFantasyPoints);
+  const averageTogPct = readPlayerSeasonStatAverage(seasonSource, [
+    'timeOnGroundPct',
+    'time_on_ground_percentage',
+    'tog_pct',
+  ]);
+  const timeOnGroundPct =
+    averageTogPct !== null && averageTogPct > 0 ? roundStat(averageTogPct) : undefined;
 
   return {
     ...(score === null
@@ -224,6 +238,7 @@ function projectDraftPlayerStats(
           fantasyPoints: score,
         }),
     ...(seasonSource.club ? { seasonClub: seasonSource.club } : {}),
+    ...(timeOnGroundPct !== undefined ? { timeOnGroundPct } : {}),
     gamesPlayed: statLine.gamesPlayed,
     statsSeason: selectedSeason,
     availableStatSeasons: seasonOptions.availableSeasons,
@@ -317,7 +332,13 @@ export function buildAvailableDraftPlayer(
     name: player.name,
     position: player.position,
     ...(player.previousPosition !== undefined ? { previousPosition: player.previousPosition } : {}),
+    ...(player.adp !== undefined ? { adp: player.adp } : {}),
+    ...(player.adpDraftCount !== undefined ? { adpDraftCount: player.adpDraftCount } : {}),
+    ...(player.rosteredPct !== undefined ? { rosteredPct: player.rosteredPct } : {}),
+    ...(player.byeRounds && player.byeRounds.length > 0 ? { byeRounds: player.byeRounds } : {}),
     ...(player.injuryStatus ? { injuryStatus: player.injuryStatus } : {}),
+    ...(player.injuryDetail ? { injuryDetail: player.injuryDetail } : {}),
+    ...(player.injuryReturn ? { injuryReturn: player.injuryReturn } : {}),
     club: player.club,
     isAvailable: true,
     // Kept as an undefined compatibility field until roster and waiver adapters stop reading it.
@@ -397,6 +418,9 @@ export function buildMultiSeasonPlayerSummaries(input: {
       list.push({
         season,
         ...(projection?.seasonClub ? { club: projection.seasonClub } : {}),
+        ...(projection?.timeOnGroundPct !== undefined
+          ? { timeOnGroundPct: projection.timeOnGroundPct }
+          : {}),
         gamesPlayed: projection?.gamesPlayed ?? 0,
         stats: projection?.stats ?? {},
         seasonTotals: projection?.seasonTotals ?? {},

@@ -7,6 +7,8 @@ import {
   textLinkStyles,
 } from '@/components/ui/controlStyles';
 import { describeClubChange, describePositionChange } from '@/lib/players/positionChange';
+import { formatByeRoundsBadge } from '@/lib/players/positionalVorp';
+import { getWatchlistTagMeta, parseWatchlistNote } from '@/lib/players/watchlistNotes';
 import type { DraftPlayer } from '@/types/draft';
 import { getStatlyZPresentation } from '@/lib/statlyZPresentation';
 import { cn } from '@/lib/utils';
@@ -36,6 +38,7 @@ function WatchlistPlayerMeta({ row }: { row: WatchlistRow }) {
   const clubChange = draftable
     ? describeClubChange(draftable.club, resolveTransferSourceClub(draftable))
     : null;
+  const byeBadge = formatByeRoundsBadge(draftable?.byeRounds ?? row.player.byeRounds);
 
   return (
     <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
@@ -53,6 +56,11 @@ function WatchlistPlayerMeta({ row }: { row: WatchlistRow }) {
           {clubChange.badgeLabel}
         </span>
       ) : null}
+      {byeBadge ? (
+        <span className={badgeStyles({ tone: 'neutral', size: 'xs', caps: false })}>
+          {byeBadge}
+        </span>
+      ) : null}
       {typeof row.player.adp === 'number' && <span className="shrink-0">ADP {row.player.adp}</span>}
       <span className="shrink-0" aria-label={statlyZ.accessibleLabel}>
         Statly Z {statlyZ.value}
@@ -68,21 +76,28 @@ function WatchlistPlayerMeta({ row }: { row: WatchlistRow }) {
 
 function WatchlistPlayerSignals({ row }: { row: WatchlistRow }) {
   const injuryLabel = getInjuryLabel(row.player);
+  const parsedNote = parseWatchlistNote(row.item.notes);
+  const tagMeta = parsedNote.tag ? getWatchlistTagMeta(parsedNote.tag) : null;
 
-  if (!injuryLabel && !row.item.notes) return null;
+  if (!injuryLabel && !tagMeta && !parsedNote.text) return null;
 
   return (
     <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-muted-foreground">
+      {tagMeta ? (
+        <span className={badgeStyles({ tone: tagMeta.badgeTone, size: 'xs', caps: false })}>
+          {tagMeta.label}
+        </span>
+      ) : null}
       {injuryLabel && (
         <span className="inline-flex items-center gap-1 rounded-cut border border-destructive/30 bg-destructive/10 px-1.5 py-0.5 text-destructive-text">
           <AlertCircle className="h-3 w-3" aria-hidden="true" />
           {injuryLabel}
         </span>
       )}
-      {row.item.notes && (
+      {parsedNote.text && (
         <span className="inline-flex items-center gap-1 rounded-cut border border-border bg-muted px-1.5 py-0.5">
           <Clock className="h-3 w-3" aria-hidden="true" />
-          {row.item.notes}
+          {parsedNote.text}
         </span>
       )}
     </div>

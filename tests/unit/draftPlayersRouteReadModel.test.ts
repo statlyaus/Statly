@@ -6,9 +6,20 @@ import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 const prismaMocks = vi.hoisted(() => ({
   pick: {
     findFirst: vi.fn(),
+    groupBy: vi.fn(),
   },
   draft: {
     findUnique: vi.fn(),
+    findMany: vi.fn(),
+  },
+  leagueRosterPlayer: {
+    groupBy: vi.fn(),
+  },
+  aflMatch: {
+    findMany: vi.fn(),
+  },
+  injuryListSnapshot: {
+    findFirst: vi.fn(),
   },
   player: {
     findMany: vi.fn(),
@@ -74,6 +85,11 @@ describe('draft players read model route', () => {
     });
 
     prismaMocks.pick.findFirst.mockResolvedValue(null);
+    prismaMocks.pick.groupBy.mockResolvedValue([]);
+    prismaMocks.draft.findMany.mockResolvedValue([]);
+    prismaMocks.leagueRosterPlayer.groupBy.mockResolvedValue([]);
+    prismaMocks.aflMatch.findMany.mockResolvedValue([]);
+    prismaMocks.injuryListSnapshot.findFirst.mockResolvedValue(null);
     prismaMocks.draft.findUnique.mockResolvedValue({
       id: 'cmq29ngg50004ux5s39ya2azu',
       createdAt: new Date('2026-06-06T10:00:00.000Z'),
@@ -254,6 +270,8 @@ describe('draft players read model route', () => {
         expect.objectContaining({ category: 'metresGained', value: 300, zScore: 0 }),
       ])
     );
+    expect(calebDaniel.timeOnGroundPct).toBe(84);
+    expect(calebDaniel.recentSeasons?.[0]?.timeOnGroundPct).toBe(84);
     expect(calebDaniel.statlyZMissingCategories).toEqual([]);
     expect(body.data.players[1]).toMatchObject({
       id: 'unknown_player',
@@ -479,5 +497,105 @@ describe('draft players read model route', () => {
     });
     expect(cohortCall?.[0].where).not.toHaveProperty('name');
     expect(cohortCall?.[0].where).not.toHaveProperty('position');
+  });
+
+  it('enriches draft pool rows with consensus ADP, rostered share, club bye rounds, and Footywire injury diagnosis/ETA', async () => {
+    prismaMocks.pick.groupBy.mockResolvedValueOnce([
+      { playerId: 'caleb_daniel', _avg: { overall: 14.44 }, _count: { _all: 5 } },
+    ]);
+    prismaMocks.draft.findMany.mockResolvedValueOnce([
+      { leagueId: 'league-1' },
+      { leagueId: 'league-2' },
+    ]);
+    prismaMocks.leagueRosterPlayer.groupBy.mockResolvedValueOnce([
+      { playerId: 'caleb_daniel', _count: { _all: 2 } },
+    ]);
+    prismaMocks.aflMatch.findMany.mockImplementation(
+      async ({ where }: { where: { season: number } }) =>
+        where.season === 2027
+          ? [
+              { roundNumber: 12, homeTeam: 'North Melbourne', awayTeam: 'Adelaide' },
+              { roundNumber: 13, homeTeam: 'Adelaide', awayTeam: 'Carlton' },
+            ]
+          : []
+    );
+    prismaMocks.injuryListSnapshot.findFirst.mockResolvedValueOnce({
+      confirmedAt: new Date('2026-06-07T01:00:00.000Z'),
+      entries: [
+        {
+          playerId: 'caleb_daniel',
+          status: 'WEEKS',
+          injuryRaw: 'Hamstring',
+          returnRaw: '2-3 weeks',
+        },
+      ],
+    });
+
+    const response = await GET(request(), {
+      params: Promise.resolve({ id: 'cmq29ngg50004ux5s39ya2azu' }),
+    });
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    const caleb = body.data.players.find((p: { id: string }) => p.id === 'caleb_daniel');
+    expect(body.data.positionLimits).toEqual({ DEF: 5, MID: 7, RUC: 2, FWD: 4, BENCH: 4 });
+    expect(caleb).toMatchObject({
+      id: 'caleb_daniel',
+      adp: 14.4,
+      adpDraftCount: 5,
+      rosteredPct: 100,
+      byeRounds: [13],
+      injuryStatus: 'injured',
+      injuryDetail: 'Hamstring',
+      injuryReturn: '2-3 weeks',
+    });
+  });
+
+  it('includes already-drafted players with statlyZBreakdown and byeRounds on page 1 when picks exist', async () => {
+    prismaMocks.pick.findFirst.mockResolvedValueOnce({
+      madeAt: new Date('2026-06-07T02:00:00.000Z'),
+    });
+    prismaMocks.player.findMany.mockImplementation(
+      async ({ where }: { where?: { picks?: { some?: unknown } } }) => {
+        if (where?.picks?.some) {
+          return [
+            {
+              id: 'caleb_daniel',
+              name: 'Caleb Daniel',
+              position: 'DEF',
+              club: 'North Melbourne',
+              active: true,
+            },
+          ];
+        }
+        return [
+          {
+            id: 'unknown_player',
+            name: 'Unknown Player',
+            position: 'MID',
+            club: 'Adelaide',
+            active: true,
+          },
+        ];
+      }
+    );
+    prismaMocks.aflMatch.findMany.mockResolvedValueOnce([
+      { roundNumber: 12, homeTeam: 'North Melbourne', awayTeam: 'Adelaide' },
+      { roundNumber: 13, homeTeam: 'Adelaide', awayTeam: 'Carlton' },
+    ]);
+
+    const response = await GET(request(), {
+      params: Promise.resolve({ id: 'cmq29ngg50004ux5s39ya2azu' }),
+    });
+    expect(response.status).toBe(200);
+    const body = await response.json();
+
+    expect(body.data.draftedPlayers).toHaveLength(1);
+    expect(body.data.draftedPlayers[0]).toMatchObject({
+      id: 'caleb_daniel',
+      isAvailable: false,
+      byeRounds: [13],
+    });
+    expect(body.data.draftedPlayers[0].statlyZBreakdown.length).toBeGreaterThan(0);
   });
 });

@@ -34,7 +34,9 @@ const PUBLIC_HOSTS = new Set(['statly.com.au']);
 const FANTASY_HOSTS = new Set(['fantasy.statly.com.au', 'statly-fantasy.web.app']);
 const TIPPING_HOSTS = new Set(['tipping.statly.com.au']);
 
-const PUBLIC_TRADES_PREFIXES = ['/afl', '/draft'] as const;
+const PUBLIC_TRADES_PREFIXES = ['/afl', '/draft', '/fixture'] as const;
+/** Served on statly.com.au from the fantasy database, so not in trades-only mode, which has none. */
+const PUBLIC_FIXTURE_PREFIXES = ['/fixture', '/api/afl-scores'] as const;
 const FANTASY_ONLY_PREFIXES = [
   '/fantasy',
   '/dashboard',
@@ -114,7 +116,11 @@ export function routeRequest(request: NextRequest): NextResponse {
     if (matchesPrefix(pathname, PUBLIC_HOST_FANTASY_REDIRECT_PREFIXES)) {
       return NextResponse.redirect(new URL(`${pathname}${url.search}`, STATLY_FANTASY_ORIGIN));
     }
-    if (pathname !== '/api/ping' && !isServedInTradesOnlyMode(pathname)) {
+    if (
+      pathname !== '/api/ping' &&
+      !matchesPrefix(pathname, PUBLIC_FIXTURE_PREFIXES) &&
+      !isServedInTradesOnlyMode(pathname)
+    ) {
       if (pathname.startsWith('/api/')) {
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
       }

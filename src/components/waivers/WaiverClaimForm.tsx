@@ -56,7 +56,12 @@ export function WaiverClaimForm({
 
   return (
     <div className="space-y-3">
-      <div className={cn('grid gap-2', isFaab && 'sm:grid-cols-2')}>
+      <div
+        className={cn(
+          'grid gap-2',
+          isFaab && 'max-md:grid-cols-[6.5rem_minmax(0,1fr)] md:grid-cols-2'
+        )}
+      >
         {isFaab ? (
           <div>
             <label htmlFor={bidId} className="text-xs font-medium text-muted-foreground">
@@ -110,7 +115,11 @@ export function WaiverClaimForm({
           onClick={() => onAddFreeAgent(player)}
           disabled={submitting}
           aria-label={`Add ${player.name} as free agent`}
-          className={buttonStyles({ variant: 'primary', size: 'sm', className: 'w-full' })}
+          className={buttonStyles({
+            variant: 'primary',
+            size: 'sm',
+            className: 'w-full',
+          })}
         >
           {submitting ? 'Adding…' : 'Add now (Free agent)'}
         </button>

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import DraftQueue from '@/components/draft/DraftQueue';
 import PlayerGrid from '@/components/draft/PlayerGrid';
 import type { PlayerGridSortKey } from '@/components/draft/PlayerGridControls';
+import { SquadBuildAnalyzerPanel } from '@/components/draft/SquadBuildAnalyzerPanel';
 import { toggleComparisonPlayerId } from '@/components/draft/playerComparisonModel';
 import { isSeasonCachedLocally } from '@/components/draft/playerResearchModel';
 import { sortDraftPlayers, type CategoryDirections } from '@/components/draft/sortDraftPlayers';
@@ -13,15 +14,22 @@ import { filterDraftPlayers } from '@/components/draft/unifiedDraftRoomHelpers';
 import { disclosureSummary } from '@/components/ui/Disclosure';
 import { Spinner } from '@/components/ui/Spinner';
 import { alertStyles, badgeStyles, buttonStyles } from '@/components/ui/controlStyles';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { isAvoidWatchlistNote } from '@/lib/players/watchlistNotes';
 import { cn } from '@/lib/utils';
+import type { DraftPositionLimits } from '@/lib/draftSettings';
 import type { DraftPlayer } from '@/types/draft';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { League } from '@/types/leagues';
 
+import { ResearchPhoneList, type ResearchPhoneListProps } from './ResearchPhoneList';
+
 interface LeaguePlayersApiPayload {
   leagueId: string;
   seasonYear: number | null;
+  teamCount?: number;
+  positionLimits?: DraftPositionLimits;
   selectedCategories: FantasyCategoryKey[];
   categoryDirections: CategoryDirections;
   statSeason: number;
@@ -34,6 +42,11 @@ interface LeaguePlayersApiPayload {
   } | null;
   queuePlayerIds: string[];
   watchedPlayerIds: string[];
+  watchlistItems?: Array<{
+    playerId: string;
+    priority: number;
+    notes: string | null;
+  }>;
   players: DraftPlayer[];
 }
 
@@ -50,6 +63,7 @@ export function LeaguePlayersResearchPanel({
   currentUserId,
   onOpenDraft,
 }: LeaguePlayersResearchPanelProps): React.JSX.Element {
+  const isPhone = useIsPhone();
   const [snapshot, setSnapshot] = useState<LeaguePlayersApiPayload | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -62,10 +76,14 @@ export function LeaguePlayersResearchPanel({
 
   const [queuePlayerIds, setQueuePlayerIds] = useState<string[]>([]);
   const [watchedPlayerIds, setWatchedPlayerIds] = useState<string[]>([]);
+  const [watchlistItems, setWatchlistItems] = useState<
+    Array<{ playerId: string; priority: number; notes: string | null }>
+  >([]);
   const [pendingWatchlistIds, setPendingWatchlistIds] = useState<string[]>([]);
   const [isQueuePending, setIsQueuePending] = useState<boolean>(false);
   const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(null);
   const [comparedPlayerIds, setComparedPlayerIds] = useState<string[]>([]);
+  const [puntedCategories, setPuntedCategories] = useState<FantasyCategoryKey[]>([]);
 
   const handleToggleComparedPlayer = useCallback((playerId: string) => {
     setComparedPlayerIds((current) => toggleComparisonPlayerId(current, playerId));
@@ -121,6 +139,14 @@ export function LeaguePlayersResearchPanel({
         setSnapshot(body.data);
         setQueuePlayerIds(body.data.queuePlayerIds);
         setWatchedPlayerIds(body.data.watchedPlayerIds);
+        setWatchlistItems(
+          body.data.watchlistItems ??
+            body.data.watchedPlayerIds.map((playerId, index) => ({
+              playerId,
+              priority: index + 1,
+              notes: null,
+            }))
+        );
       } catch (err) {
         if (controller.signal.aborted || requestId !== requestIdRef.current) {
           return;
@@ -168,10 +194,18 @@ export function LeaguePlayersResearchPanel({
     async (player: DraftPlayer) => {
       if (!draft || !currentUserId || !canManageShortlist) return;
       const isWatched = watchedPlayerIds.includes(player.id);
+      const previousItems = watchlistItems;
+      const nextPriority =
+        watchlistItems.reduce((max, item) => Math.max(max, item.priority), 0) + 1;
       setMutationFeedback(null);
       setPendingWatchlistIds((current) => [...current, player.id]);
       setWatchedPlayerIds((current) =>
         isWatched ? current.filter((id) => id !== player.id) : [...current, player.id]
+      );
+      setWatchlistItems((current) =>
+        isWatched
+          ? current.filter((item) => item.playerId !== player.id)
+          : [...current, { playerId: player.id, priority: nextPriority, notes: null }]
       );
 
       try {
@@ -185,7 +219,7 @@ export function LeaguePlayersResearchPanel({
             : {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ playerId: player.id }),
+                body: JSON.stringify({ playerId: player.id, priority: nextPriority }),
               },
           currentUserId
         );
@@ -196,17 +230,70 @@ export function LeaguePlayersResearchPanel({
         setWatchedPlayerIds((current) =>
           isWatched ? [...current, player.id] : current.filter((id) => id !== player.id)
         );
+        setWatchlistItems(previousItems);
         setMutationFeedback('Watchlist not updated. Check your connection and try again.');
       } finally {
         setPendingWatchlistIds((current) => current.filter((id) => id !== player.id));
       }
     },
-    [canManageShortlist, currentUserId, draft, watchedPlayerIds]
+    [canManageShortlist, currentUserId, draft, watchedPlayerIds, watchlistItems]
+  );
+
+  const handleSaveWatchlistNote = useCallback(
+    async (playerId: string, notes: string | null) => {
+      if (!draft || !currentUserId || !canManageShortlist) return;
+      const normalized = notes?.trim() ? notes.trim() : null;
+      const previousWatched = watchedPlayerIds;
+      const previousItems = watchlistItems;
+      const existsInWatchlist = watchlistItems.some((item) => item.playerId === playerId);
+      const nextPriority =
+        watchlistItems.reduce((max, item) => Math.max(max, item.priority), 0) + 1;
+      setMutationFeedback(null);
+      setPendingWatchlistIds((current) => [...current, playerId]);
+      if (!watchedPlayerIds.includes(playerId)) {
+        setWatchedPlayerIds((current) => [...current, playerId]);
+      }
+      setWatchlistItems((current) => {
+        if (current.some((item) => item.playerId === playerId)) {
+          return current.map((item) =>
+            item.playerId === playerId ? { ...item, notes: normalized } : item
+          );
+        }
+        return [...current, { playerId, priority: nextPriority, notes: normalized }];
+      });
+
+      try {
+        const response = await authenticatedFetch(
+          `/api/drafts/${encodeURIComponent(draft.id)}/watchlist`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              playerId,
+              ...(existsInWatchlist ? {} : { priority: nextPriority }),
+              notes: normalized ?? '',
+            }),
+          },
+          currentUserId
+        );
+        if (!response.ok) {
+          throw new Error('Player note could not be saved.');
+        }
+      } catch (err) {
+        setWatchedPlayerIds(previousWatched);
+        setWatchlistItems(previousItems);
+        setMutationFeedback('Player note not saved. Check your connection and try again.');
+        throw err instanceof Error ? err : new Error('Player note could not be saved.');
+      } finally {
+        setPendingWatchlistIds((current) => current.filter((id) => id !== playerId));
+      }
+    },
+    [canManageShortlist, currentUserId, draft, watchedPlayerIds, watchlistItems]
   );
 
   const persistQueue = useCallback(
-    async (nextQueueIds: string[]) => {
-      if (!draft || !currentUserId || !canManageQueue) return;
+    async (nextQueueIds: string[]): Promise<boolean> => {
+      if (!draft || !currentUserId || !canManageQueue) return false;
       const previousQueue = queuePlayerIds;
       setMutationFeedback(null);
       setIsQueuePending(true);
@@ -230,9 +317,11 @@ export function LeaguePlayersResearchPanel({
         if (!response.ok) {
           throw new Error('Pre-draft queue could not be saved.');
         }
+        return true;
       } catch {
         setQueuePlayerIds(previousQueue);
         setMutationFeedback('Pre-draft queue not saved. Check your connection and try again.');
+        return false;
       } finally {
         setIsQueuePending(false);
       }
@@ -265,6 +354,45 @@ export function LeaguePlayersResearchPanel({
   const categoryDirections = useMemo(
     () => snapshot?.categoryDirections ?? {},
     [snapshot?.categoryDirections]
+  );
+  const snapshotTeamCount = snapshot?.teamCount;
+  const snapshotPositionLimits = snapshot?.positionLimits;
+  const vorpConfig = useMemo(
+    () => ({
+      teamCount: snapshotTeamCount ?? league.maxTeams,
+      positionLimits: snapshotPositionLimits,
+    }),
+    [league.maxTeams, snapshotPositionLimits, snapshotTeamCount]
+  );
+
+  const notesByPlayerId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of watchlistItems) {
+      if (item.notes) map.set(item.playerId, item.notes);
+    }
+    return map;
+  }, [watchlistItems]);
+
+  const playersById = useMemo(
+    () => new Map(allPlayers.map((player) => [player.id, player])),
+    [allPlayers]
+  );
+
+  const queuedPlayers = useMemo(
+    () =>
+      queuePlayerIds
+        .map((id) => playersById.get(id))
+        .filter((player): player is DraftPlayer => Boolean(player)),
+    [playersById, queuePlayerIds]
+  );
+
+  const watchedTargetPlayers = useMemo(
+    () =>
+      watchlistItems
+        .filter((item) => !isAvoidWatchlistNote(item.notes))
+        .map((item) => playersById.get(item.playerId))
+        .filter((player): player is DraftPlayer => Boolean(player)),
+    [playersById, watchlistItems]
   );
 
   const filteredAndSortedPlayers = useMemo(
@@ -301,7 +429,11 @@ export function LeaguePlayersResearchPanel({
         <button
           type="button"
           onClick={() => void loadResearchPool()}
-          className={buttonStyles({ variant: 'primary', size: 'sm', className: 'mt-4' })}
+          className={buttonStyles({
+            variant: 'primary',
+            size: 'sm',
+            className: 'mt-4 max-md:min-h-11',
+          })}
         >
           Try again
         </button>
@@ -314,13 +446,62 @@ export function LeaguePlayersResearchPanel({
       ? `/drafts/${encodeURIComponent(draft.id)}`
       : null;
 
+  const gridProps: ResearchPhoneListProps = {
+    mode: 'research' as const,
+    canManageShortlist: canManageShortlist,
+    canManageQueue: canManageQueue,
+    referenceYear: snapshot?.seasonYear ?? snapshot?.statSeasons[0] ?? null,
+    players: filteredAndSortedPlayers,
+    allPlayers: allPlayers,
+    totalPlayers: allPlayers.length,
+    selectedCategories: selectedCategories,
+    categoryDirections: categoryDirections,
+    vorpConfig,
+    selection: {
+      canMakePick: false,
+      queuedPlayerIds: queuePlayerIds,
+      watchedPlayerIds,
+      pendingWatchlistPlayerIds: pendingWatchlistIds,
+      notesByPlayerId,
+      isLoading: loading,
+      isQueueMutationPending: isQueuePending,
+    },
+    filters: {
+      searchQuery,
+      onSearchChange: setSearchQuery,
+      positionFilter,
+      onPositionFilterChange: setPositionFilter,
+      availablePositions: AVAILABLE_POSITIONS,
+      sortBy,
+      onSortChange: setSortBy,
+      statSeason: snapshot?.statSeason ?? null,
+      statSeasons: snapshot?.statSeasons ?? [],
+      onStatSeasonChange: handleStatSeasonChange,
+    },
+    actions: {
+      onPlayerSelect: () => {},
+      onAddToQueue: handleAddToQueue,
+      onToggleWatchlist: (player) => {
+        void handleToggleWatchlist(player);
+      },
+      onSaveWatchlistNote: canManageShortlist
+        ? (playerId, notes) => handleSaveWatchlistNote(playerId, notes)
+        : undefined,
+    },
+    onPuntedCategoriesChange: setPuntedCategories,
+    inspectedPlayerId: inspectedPlayerId,
+    onInspectedPlayerIdChange: setInspectedPlayerId,
+    comparedPlayerIds: comparedPlayerIds,
+    onComparedPlayerIdsChange: setComparedPlayerIds,
+  };
+
   return (
-    <div className="space-y-4">
-      <section className="border border-border bg-card px-4 py-4 sm:px-6">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    <div className="space-y-4 max-md:space-y-3">
+      <section className="border border-border bg-card px-4 py-4 max-md:p-3 md:px-6">
+        <div className="flex flex-col gap-3 max-md:flex-row max-md:flex-wrap max-md:items-center max-md:justify-between lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <h2 className="heading-section text-foreground">Player research</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 text-sm text-muted-foreground max-md:hidden">
               Every AFL player scored against {league.name}&apos;s categories across this year, last
               year, and 2 years ago, including position and club changes.
             </p>
@@ -336,15 +517,29 @@ export function LeaguePlayersResearchPanel({
                 {queuePlayerIds.length} queued
               </span>
             ) : null}
+            <Link
+              href={`/drafts/practice?leagueId=${encodeURIComponent(league.id)}`}
+              className={buttonStyles({ variant: 'outline', size: 'sm' })}
+            >
+              Practice mock draft
+            </Link>
             {draftRoomHref ? (
               <Link
                 href={draftRoomHref}
-                className={buttonStyles({ variant: 'primary', size: 'sm' })}
+                className={buttonStyles({
+                  variant: 'primary',
+                  size: 'sm',
+                  className: 'max-md:min-h-11',
+                })}
               >
                 Open draft lobby
               </Link>
             ) : onOpenDraft ? (
-              <button type="button" onClick={onOpenDraft} className={buttonStyles({ size: 'sm' })}>
+              <button
+                type="button"
+                onClick={onOpenDraft}
+                className={buttonStyles({ size: 'sm', className: 'max-md:min-h-11' })}
+              >
                 Draft setup
               </button>
             ) : null}
@@ -391,7 +586,11 @@ export function LeaguePlayersResearchPanel({
           <button
             type="button"
             onClick={() => void loadResearchPool(lastRequestedSeasonRef.current)}
-            className={buttonStyles({ variant: 'outline', size: 'sm' })}
+            className={buttonStyles({
+              variant: 'outline',
+              size: 'sm',
+              className: 'max-md:min-h-11',
+            })}
           >
             Try again
           </button>
@@ -404,51 +603,25 @@ export function LeaguePlayersResearchPanel({
         </div>
       ) : null}
 
-      <div className="min-h-[38rem]">
-        <PlayerGrid
-          className="ground-white h-[75vh] min-h-[36rem] border-border bg-card text-foreground"
-          mode="research"
-          canManageShortlist={canManageShortlist}
-          canManageQueue={canManageQueue}
-          referenceYear={snapshot?.seasonYear ?? snapshot?.statSeasons[0] ?? null}
-          players={filteredAndSortedPlayers}
-          allPlayers={allPlayers}
-          totalPlayers={allPlayers.length}
-          selectedCategories={selectedCategories}
-          categoryDirections={categoryDirections}
-          selection={{
-            canMakePick: false,
-            queuedPlayerIds: queuePlayerIds,
-            watchedPlayerIds,
-            pendingWatchlistPlayerIds: pendingWatchlistIds,
-            isLoading: loading,
-            isQueueMutationPending: isQueuePending,
-          }}
-          filters={{
-            searchQuery,
-            onSearchChange: setSearchQuery,
-            positionFilter,
-            onPositionFilterChange: setPositionFilter,
-            availablePositions: AVAILABLE_POSITIONS,
-            sortBy,
-            onSortChange: setSortBy,
-            statSeason: snapshot?.statSeason ?? null,
-            statSeasons: snapshot?.statSeasons ?? [],
-            onStatSeasonChange: handleStatSeasonChange,
-          }}
-          actions={{
-            onPlayerSelect: () => {},
-            onAddToQueue: handleAddToQueue,
-            onToggleWatchlist: (player) => {
-              void handleToggleWatchlist(player);
-            },
-          }}
-          inspectedPlayerId={inspectedPlayerId}
-          onInspectedPlayerIdChange={setInspectedPlayerId}
-          comparedPlayerIds={comparedPlayerIds}
-          onComparedPlayerIdsChange={setComparedPlayerIds}
-        />
-      </div>
+      <SquadBuildAnalyzerPanel
+        queuedPlayers={queuedPlayers}
+        watchlistPlayers={watchedTargetPlayers}
+        categories={selectedCategories}
+        puntedCategories={puntedCategories}
+        positionLimits={snapshotPositionLimits}
+      />
+
+      {/* The players arrive after the page is up, so choosing here never swaps a painted layout. */}
+      {isPhone ? (
+        <ResearchPhoneList {...gridProps} />
+      ) : (
+        <div className="min-h-[38rem]">
+          <PlayerGrid
+            {...gridProps}
+            className="ground-white h-[75vh] min-h-[36rem] border-border bg-card text-foreground"
+          />
+        </div>
+      )}
     </div>
   );
 }

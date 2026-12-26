@@ -8,15 +8,13 @@ import { cn } from '@/lib/utils';
 import type { StandingsData } from './standingsFormat';
 import { SortHeader } from './StandingsLadderParts';
 import { StandingsLadderRow } from './StandingsLadderRow';
+import { StandingsPhoneLadder } from './StandingsPhoneLadder';
 import { StandingsTeamDetail } from './StandingsTeamDetail';
 import { SORTS, type SortKey } from './standingsLadderSort';
 
 // Minimum widths: rank 5.5rem and the stat columns (56rem with finals), plus the team column (at
-// least 9rem on phones, 13rem from sm). Narrower screens scroll with rank and team pinned.
-const LADDER_MIN_WIDTH_STYLE = {
-  '--ladder-min': '70.5rem',
-  '--ladder-min-sm': '74.5rem',
-} as CSSProperties;
+// least 13rem). Narrower screens scroll with rank and team pinned; phones get StandingsPhoneLadder.
+const LADDER_MIN_WIDTH_STYLE = { '--ladder-min': '74.5rem' } as CSSProperties;
 
 export function StandingsLadder({
   data,
@@ -52,22 +50,29 @@ export function StandingsLadder({
     );
   }
 
+  const toggleTeam = (memberId: string) =>
+    setExpanded((current) => (current === memberId ? null : memberId));
+
   const headerProps = { sort, onSort: toggleSort };
 
   return (
     <div className={cn(tableStyles.frame, 'overflow-hidden')}>
+      <StandingsPhoneLadder
+        data={data}
+        leagueId={leagueId}
+        teamsById={teamsById}
+        expanded={expanded}
+        onToggle={toggleTeam}
+      />
       <div
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Scrollable table needs a keyboard-scroll target.
         tabIndex={0}
         role="region"
         aria-label="League ladder table"
-        className="relative overflow-x-auto focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2"
+        className="relative overflow-x-auto max-md:hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2"
       >
         <table
-          className={cn(
-            tableStyles.table,
-            'min-w-[var(--ladder-min)] table-fixed sm:min-w-[var(--ladder-min-sm)]'
-          )}
+          className={cn(tableStyles.table, 'min-w-[var(--ladder-min)] table-fixed')}
           style={LADDER_MIN_WIDTH_STYLE}
         >
           <caption className="sr-only">
@@ -135,7 +140,7 @@ export function StandingsLadder({
                     teamsById={teamsById}
                     hasOdds={hasOdds}
                     isOpen={isOpen}
-                    onToggle={() => setExpanded(isOpen ? null : team.memberId)}
+                    onToggle={() => toggleTeam(team.memberId)}
                   />
                   {isOpen ? (
                     <tr

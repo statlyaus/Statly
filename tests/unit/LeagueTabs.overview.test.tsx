@@ -202,19 +202,6 @@ describe('LeagueTabs overview snapshot', () => {
     );
 
     const leagueNavigation = screen.getByRole('navigation', { name: 'League sections' });
-    const sectionSelect = within(leagueNavigation).getByRole('combobox', {
-      name: 'League section',
-    });
-    const groupLabels = Array.from(sectionSelect.querySelectorAll('optgroup')).map(
-      (group) => group.label
-    );
-
-    expect(groupLabels).toEqual(['Play', 'League', 'Social', 'Settings']);
-    expect(sectionSelect).toHaveValue('overview');
-    expect(within(sectionSelect).getByRole('option', { name: 'My Team' })).toHaveValue('lineup');
-    expect(
-      within(sectionSelect).queryByRole('option', { name: 'My Roster' })
-    ).not.toBeInTheDocument();
     for (const tabName of ['Overview', 'My Team', 'Matchups', 'Standings', 'Waivers']) {
       expect(within(leagueNavigation).getByRole('button', { name: tabName })).toBeInTheDocument();
     }
@@ -229,9 +216,11 @@ describe('LeagueTabs overview snapshot', () => {
       'page'
     );
 
-    fireEvent.change(sectionSelect, { target: { value: 'teams' } });
+    vi.stubGlobal('scrollTo', vi.fn());
+    const phoneTabs = screen.getByRole('navigation', { name: 'League tabs' });
+    fireEvent.click(within(phoneTabs).getByRole('button', { name: 'Waivers' }));
 
-    expect(routerPushMock).toHaveBeenCalledWith('/leagues/league-1?tab=teams', { scroll: false });
+    expect(routerPushMock).toHaveBeenCalledWith('/leagues/league-1?tab=waivers', { scroll: false });
   });
 
   it('presents room-open, commissioner, and unassigned waiver states without raw or repeated copy', async () => {

@@ -275,6 +275,44 @@ describe('LeagueOverviewPanel first-run checklist', () => {
   });
 });
 
+describe('LeagueOverviewPanel on a phone', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // jsdom applies no CSS, so what a phone hides is known by its class.
+  const shownHeadings = () =>
+    screen
+      .getAllByRole('heading', { level: 2 })
+      .filter((heading) => !heading.closest('.max-md\\:hidden, .sr-only'))
+      .map((heading) => heading.textContent);
+
+  it('puts what waits on the coach before the teams, and the group chat reminder last', () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    renderPanel({
+      activeMembers: members(12),
+      draftBlockers: [],
+      league: { ...league, draftDate: new Date(Date.now() + 864e5).toISOString() },
+      waiverClaims: [{ id: 'claim-1', playerName: 'A Player' }],
+      waiversStatus: 'ready',
+    });
+
+    expect(shownHeadings()).toEqual([
+      'Before the draft',
+      'Your weekly matchup',
+      'Waiver position',
+      'Trade offers',
+      'League details',
+      'Teams',
+      'Group chat reminder',
+    ]);
+    const ids = [...document.querySelectorAll('[id]')].map(({ id }) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
 describe('LeagueOverviewPanel group chat reminder', () => {
   const card = () => screen.getByRole('region', { name: 'Group chat reminder' });
   const noCard = () => screen.queryByRole('region', { name: 'Group chat reminder' });

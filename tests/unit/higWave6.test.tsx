@@ -4,11 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { LeagueTabNav } from '@/components/league/LeagueTabNav';
-import {
-  getSocialTabHref,
-  getTabOptionLabel,
-  groupLeagueTabs,
-} from '@/components/league/leagueTabModel';
+import { getSocialTabHref, groupLeagueTabs } from '@/components/league/leagueTabModel';
 import { StandingsRace } from '@/components/league/standings/StandingsRace';
 import type { StandingsData } from '@/components/league/standings/standingsFormat';
 
@@ -24,15 +20,6 @@ describe('Wave 6 HIG regressions', () => {
   });
 
   describe('LeagueTabNav and leagueTabModel', () => {
-    it('formats badge labels accurately for pending trades and unread social tabs', () => {
-      expect(
-        getTabOptionLabel({ id: 'trades', name: 'Trades', badge: 2, badgeLabel: 'pending' })
-      ).toBe('Trades (2 pending)');
-      expect(
-        getTabOptionLabel({ id: 'social', name: 'Chat', badge: 3, badgeLabel: 'unread' })
-      ).toBe('Chat (3 unread)');
-    });
-
     it('renders social destinations as links in the More menu and exposes sr-only badge labels', async () => {
       const user = userEvent.setup();
       const tabGroups = groupLeagueTabs([

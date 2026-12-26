@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Columns2, ExternalLink, ListPlus, Pin, Star, X } from 'lucide-react';
 
@@ -10,11 +10,20 @@ import {
   badgeStyles,
   buttonStyles,
   chipStyles,
+  fieldLabelStyles,
   floatingStyles,
   tableStyles,
 } from '@/components/ui/controlStyles';
 import { useFocusTrap } from '@/hooks/useAccessibility';
 import { describeClubChange, describePositionChange } from '@/lib/players/positionChange';
+import { formatByeRoundsBadge, formatInjurySummary } from '@/lib/players/positionalVorp';
+import {
+  formatWatchlistNote,
+  MAX_WATCHLIST_NOTE_LENGTH,
+  parseWatchlistNote,
+  WATCHLIST_TAGS,
+  type WatchlistTagKey,
+} from '@/lib/players/watchlistNotes';
 import { getStatlyZPresentation } from '@/lib/statlyZPresentation';
 import { cn } from '@/lib/utils';
 import type { DraftPlayer, DraftPlayerSeasonSummary } from '@/types/draft';
@@ -39,6 +48,8 @@ export interface PlayerResearchDrawerProps {
   initialStatBasis?: StatDisplayBasis;
   referenceYear?: number | null;
   isWatched: boolean;
+  watchlistNote?: string;
+  onSaveWatchlistNote?: (playerId: string, notes: string) => void | Promise<void>;
   isQueued: boolean;
   isWatchlistPending?: boolean;
   isQueueMutationPending?: boolean;
@@ -96,6 +107,9 @@ function buildSeasonColumns(player: ProjectedResearchPlayer): DraftPlayerSeasonS
         season: player.statsSeason,
         club: player.seasonClub ?? player.club,
         gamesPlayed: player.gamesPlayed ?? 0,
+        ...(typeof player.timeOnGroundPct === 'number'
+          ? { timeOnGroundPct: player.timeOnGroundPct }
+          : {}),
         stats: player.stats ?? {},
         seasonTotals: player.seasonTotals ?? {},
         statlyZScore: player.statlyZScore ?? 0,
@@ -107,13 +121,6 @@ function buildSeasonColumns(player: ProjectedResearchPlayer): DraftPlayerSeasonS
   return [];
 }
 
-function getInjuryBadgeLabel(status: DraftPlayer['injuryStatus']): string | null {
-  if (!status || status === 'healthy') return null;
-  if (status === 'out') return 'Out';
-  if (status === 'injured') return 'Injured';
-  return 'Questionable';
-}
-
 export function PlayerResearchDrawer({
   player,
   onClose,
@@ -123,6 +130,8 @@ export function PlayerResearchDrawer({
   initialStatBasis = 'perGame',
   referenceYear,
   isWatched,
+  watchlistNote,
+  onSaveWatchlistNote,
   isQueued,
   isWatchlistPending = false,
   isQueueMutationPending = false,
@@ -138,12 +147,34 @@ export function PlayerResearchDrawer({
   initialMatches,
 }: PlayerResearchDrawerProps): React.JSX.Element | null {
   const titleId = useId();
+  const noteInputId = useId();
   const [statBasis, setStatBasis] = useState<StatDisplayBasis>(initialStatBasis);
+  const parsedInitialNote = parseWatchlistNote(watchlistNote);
+  const [noteTag, setNoteTag] = useState<WatchlistTagKey | null>(parsedInitialNote.tag);
+  const [noteText, setNoteText] = useState<string>(parsedInitialNote.text);
+  const [noteSaving, setNoteSaving] = useState<boolean>(false);
+  const [noteFeedback, setNoteFeedback] = useState<string | null>(null);
+  const lastPlayerIdRef = useRef<string | null>(player?.id ?? null);
+  const preserveLocalNoteRef = useRef<boolean>(false);
   const dialogRef = useFocusTrap<HTMLDivElement>(Boolean(player));
 
   useEffect(() => {
     setStatBasis(initialStatBasis);
   }, [initialStatBasis]);
+
+  useEffect(() => {
+    const nextPlayerId = player?.id ?? null;
+    const switchedPlayer = lastPlayerIdRef.current !== nextPlayerId;
+    lastPlayerIdRef.current = nextPlayerId;
+    if (!switchedPlayer && preserveLocalNoteRef.current) {
+      return;
+    }
+    preserveLocalNoteRef.current = false;
+    const parsed = parseWatchlistNote(watchlistNote);
+    setNoteTag(parsed.tag);
+    setNoteText(parsed.text);
+    setNoteFeedback(null);
+  }, [player?.id, watchlistNote]);
 
   useEffect(() => {
     if (!player) return;
@@ -158,7 +189,8 @@ export function PlayerResearchDrawer({
 
   const positionChange = describePositionChange(player.position, player.previousPosition);
   const clubChange = describeClubChange(player.club, resolveTransferSourceClub(player));
-  const injuryLabel = getInjuryBadgeLabel(player.injuryStatus);
+  const injuryLabel = formatInjurySummary(player);
+  const byeBadge = formatByeRoundsBadge(player.byeRounds);
   const seasonColumns = buildSeasonColumns(player);
   const anchorYear = referenceYear ?? seasonColumns[0]?.season ?? player.statsSeason ?? null;
   const puntedSet = new Set<FantasyCategoryKey>(puntedCategories);
@@ -201,6 +233,9 @@ export function PlayerResearchDrawer({
                   {positionChange.transitionLabel}
                 </span>
               ) : null}
+              {byeBadge ? (
+                <span className={badgeStyles({ tone: 'neutral', caps: false })}>{byeBadge}</span>
+              ) : null}
               {injuryLabel ? (
                 <span className={badgeStyles({ tone: 'warning', caps: false })}>{injuryLabel}</span>
               ) : null}
@@ -211,9 +246,14 @@ export function PlayerResearchDrawer({
             <p className="mt-1 text-sm text-muted-foreground">
               Statly Z {activeStatlyZ.value}
               {typeof player.statsSeason === 'number' ? ` in ${player.statsSeason}` : ''}
-              {typeof player.yoyZDelta === 'number'
-                ? ` (${formatSignedZ(player.yoyZDelta)} Z vs ${(player.statsSeason ?? 0) - 1})`
+              {typeof player.vorpScore === 'number' && (player.gamesPlayed ?? 0) > 0
+                ? ` · VORP ${formatSignedZ(player.vorpScore)}${player.vorpPosition ? ` (${player.vorpPosition})` : ''}`
                 : ''}
+              {typeof player.yoyZDelta === 'number'
+                ? ` · ${formatSignedZ(player.yoyZDelta)} Z vs ${(player.statsSeason ?? 0) - 1}`
+                : ''}
+              {typeof player.adp === 'number' ? ` · ADP ${player.adp}` : ''}
+              {typeof player.rosteredPct === 'number' ? ` · ${player.rosteredPct}% owned` : ''}
             </p>
           </div>
           <button
@@ -343,6 +383,87 @@ export function PlayerResearchDrawer({
             </div>
           </div>
 
+          {canManageShortlist && onSaveWatchlistNote ? (
+            <section
+              aria-labelledby={`${titleId}-notes`}
+              className="space-y-3 border border-border bg-muted p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 id={`${titleId}-notes`} className="text-sm font-semibold text-foreground">
+                  Private tier, tag &amp; notes
+                </h3>
+                <span className="text-xs text-muted-foreground">Visible only to you</span>
+              </div>
+              <div
+                className="flex flex-wrap items-center gap-2"
+                role="group"
+                aria-label="Player tier or fade tag"
+              >
+                {WATCHLIST_TAGS.map((meta) => {
+                  const picked = noteTag === meta.key;
+                  return (
+                    <button
+                      key={meta.key}
+                      type="button"
+                      aria-pressed={picked}
+                      onClick={() => setNoteTag(picked ? null : meta.key)}
+                      className={cn(chipStyles({ picked }), 'px-3 text-xs')}
+                    >
+                      {meta.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <div>
+                <label htmlFor={noteInputId} className={fieldLabelStyles}>
+                  Scouting note
+                </label>
+                <textarea
+                  id={noteInputId}
+                  rows={2}
+                  maxLength={MAX_WATCHLIST_NOTE_LENGTH}
+                  value={noteText}
+                  onChange={(event) => setNoteText(event.target.value)}
+                  placeholder="Role notes, target round, or injury watch..."
+                  className="mt-1 w-full rounded-cut border border-input bg-field p-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {noteFeedback ? (
+                  <p role="status" className="text-xs font-medium text-muted-foreground">
+                    {noteFeedback}
+                  </p>
+                ) : (
+                  <span />
+                )}
+                <button
+                  type="button"
+                  disabled={noteSaving || isWatchlistPending}
+                  onClick={async () => {
+                    setNoteSaving(true);
+                    setNoteFeedback(null);
+                    preserveLocalNoteRef.current = true;
+                    try {
+                      await onSaveWatchlistNote(player.id, formatWatchlistNote(noteTag, noteText));
+                      setNoteFeedback('Saved to your watchlist.');
+                    } catch {
+                      setNoteFeedback('Note could not be saved. Try again.');
+                    } finally {
+                      setNoteSaving(false);
+                    }
+                  }}
+                  className={buttonStyles({
+                    variant: 'outline',
+                    size: 'sm',
+                    className: 'min-h-11',
+                  })}
+                >
+                  {noteSaving ? 'Saving…' : 'Save note'}
+                </button>
+              </div>
+            </section>
+          ) : null}
+
           <section aria-labelledby={`${titleId}-multiyear`}>
             <div className="mb-3 flex items-baseline justify-between gap-3">
               <h3 id={`${titleId}-multiyear`} className="heading-card text-foreground">
@@ -421,6 +542,25 @@ export function PlayerResearchDrawer({
                           )}
                         >
                           {col.gamesPlayed}
+                        </td>
+                      ))}
+                    </tr>
+                    <tr className={tableStyles.row}>
+                      <th scope="row" className={cn(tableStyles.td, 'font-medium text-foreground')}>
+                        Time on ground (TOG%)
+                      </th>
+                      {seasonColumns.map((col) => (
+                        <td
+                          key={col.season}
+                          className={cn(
+                            tableStyles.td,
+                            tableStyles.number,
+                            'text-muted-foreground'
+                          )}
+                        >
+                          {col.gamesPlayed > 0 && typeof col.timeOnGroundPct === 'number'
+                            ? `${col.timeOnGroundPct.toFixed(1)}%`
+                            : '—'}
                         </td>
                       ))}
                     </tr>

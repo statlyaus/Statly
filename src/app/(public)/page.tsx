@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
 import { publicPageMetadata } from '@/app/siteMetadata';
+import { ScoreStrip } from '@/components/aflFixture/ScoreStrip';
 import { FeaturedTradesStrip } from '@/components/aflTradesHome/FeaturedTradesStrip';
 import { selectFeaturedTrades } from '@/components/aflTradesHome/featuredTrades';
 import { BrandMasthead } from '@/components/brand/BrandMasthead';
@@ -13,7 +14,10 @@ import {
   STATLY_TIPPING_ORIGIN,
 } from '@/components/navigation/statlyProducts';
 import { buttonStyles, noTilt, textLinkStyles } from '@/components/ui/controlStyles';
+import { logger } from '@/lib/logger';
+import { isTradesOnlyMode } from '@/lib/tradesOnlyMode';
 import { cn } from '@/lib/utils';
+import { loadUpcomingFixture, type UpcomingFixture } from '@/server/aflFixture/loadFixture';
 import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
 
 export const dynamic = 'force-dynamic';
@@ -102,20 +106,43 @@ const PRODUCT_HUBS: readonly ProductHub[] = [
   },
 ];
 
+const FIXTURE_WAIT_MS = 3_000;
+
+/** The home page never waits long for the fixture, or fails without it. */
+async function readUpcomingFixture(): Promise<UpcomingFixture | null> {
+  if (isTradesOnlyMode({ STATLY_TRADES_ONLY: process.env.STATLY_TRADES_ONLY })) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const tooSlow = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('timed out')), FIXTURE_WAIT_MS);
+  });
+  try {
+    return await Promise.race([loadUpcomingFixture(), tooSlow]);
+  } catch (error) {
+    logger.error('The home page fixture could not be read', error as Error);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Statly’s brand front door. Introduces the three connected AFL spaces — AFL Trades (`/afl`),
  * Statly Fantasy (`fantasy.statly.com.au`), and Statly Tipping (`tipping.statly.com.au`) — and
  * surfaces live trade highlights that lead into the dedicated AFL Trades hub.
  */
 export default async function HomePage(): Promise<ReactElement> {
-  const trades = await publicTradeStoryReads.listStories();
+  const [trades, fixture] = await Promise.all([
+    publicTradeStoryReads.listStories(),
+    readUpcomingFixture(),
+  ]);
   const featuredTrades = trades.available
     ? selectFeaturedTrades(trades.value.stories, { count: 4 })
     : [];
 
   return (
     <div className="bg-muted text-foreground">
-      <BrandMasthead ariaLabelledBy="statly-home-heading">
+      {fixture ? <ScoreStrip fixture={fixture} /> : null}
+      <BrandMasthead ariaLabelledBy="statly-home-heading" lowered={fixture !== null}>
         <div className="mt-4 max-w-2xl space-y-4">
           <h1 id="statly-home-heading" className="heading-hub text-balance">
             afl trades, fantasy and tipping.

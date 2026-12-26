@@ -19,6 +19,8 @@ interface ModalProps {
   description?: string;
   children: ReactNode;
   size?: ModalSize;
+  /** A bottom sheet sits on the bottom edge and slides up from it. */
+  variant?: 'default' | 'bottom-sheet';
   closeOnOverlayClick?: boolean;
   closeOnEscape?: boolean;
   showCloseButton?: boolean;
@@ -47,6 +49,7 @@ export default function Modal({
   description,
   children,
   size = 'md',
+  variant = 'default',
   closeOnOverlayClick = true,
   closeOnEscape = true,
   showCloseButton = true,
@@ -97,6 +100,8 @@ export default function Modal({
 
   if (!isOpen) return null;
 
+  const isSheet = variant === 'bottom-sheet';
+
   const modalContent = (
     <div className={`fixed inset-0 z-${zIndex} ${className}`} style={{ zIndex }}>
       {/* Backdrop */}
@@ -109,7 +114,10 @@ export default function Modal({
       {/* Clicking the backdrop is a pointer shortcut; Escape and the close button cover the keyboard. */}
       {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
       <div
-        className="fixed inset-0 flex items-center justify-center p-4"
+        className={cn(
+          'fixed inset-0 flex justify-center',
+          isSheet ? 'items-end' : 'items-center p-4'
+        )}
         onClick={handleOverlayClick}
       >
         <div
@@ -117,8 +125,10 @@ export default function Modal({
           ref={focusTrapRef}
           className={cn(
             floatingStyles(),
-            'animate-in fade-in-0 zoom-in-95 relative flex max-h-[90dvh] w-full flex-col',
-            SIZE_CONFIG[size],
+            'animate-in fade-in-0 relative flex max-h-[90dvh] w-full flex-col',
+            isSheet
+              ? 'slide-in-from-bottom mx-4 mb-4 max-w-lg'
+              : cn('zoom-in-95', SIZE_CONFIG[size]),
             contentClassName
           )}
           role="dialog"
@@ -128,7 +138,12 @@ export default function Modal({
         >
           {/* Header */}
           {(title || showCloseButton) && (
-            <div className="flex shrink-0 items-start justify-between border-b border-border p-6">
+            <div
+              className={cn(
+                'flex shrink-0 items-start justify-between p-6',
+                isSheet ? 'pb-4' : 'border-b border-border'
+              )}
+            >
               <div className="min-w-0 flex-1">
                 {title && (
                   <h3 id={titleId} className="heading-card text-foreground">

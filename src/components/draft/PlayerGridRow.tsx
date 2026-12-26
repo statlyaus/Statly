@@ -13,6 +13,8 @@ import {
   textLinkStyles,
 } from '@/components/ui/controlStyles';
 import { describeClubChange, describePositionChange } from '@/lib/players/positionChange';
+import { formatByeRoundsBadge, formatInjurySummary } from '@/lib/players/positionalVorp';
+import { getWatchlistTagMeta, parseWatchlistNote } from '@/lib/players/watchlistNotes';
 import { getStatlyZPresentation } from '@/lib/statlyZPresentation';
 import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
@@ -77,6 +79,7 @@ interface PlayerIdentityCellProps {
   player: ProjectedResearchPlayer;
   isQueued: boolean;
   isWatched: boolean;
+  watchlistNote?: string;
   isCompared?: boolean;
   isCompareFull?: boolean;
   onInspectPlayer?: (player: ProjectedResearchPlayer) => void;
@@ -87,14 +90,22 @@ function PlayerIdentityCell({
   player,
   isQueued,
   isWatched,
+  watchlistNote,
   isCompared = false,
   isCompareFull = false,
   onInspectPlayer,
   onToggleCompare,
 }: PlayerIdentityCellProps): React.JSX.Element {
-  const showInjury = player.injuryStatus && player.injuryStatus !== 'healthy';
+  const injurySummary = formatInjurySummary(player);
+  const byeBadge = formatByeRoundsBadge(player.byeRounds);
   const positionChange = describePositionChange(player.position, player.previousPosition);
   const clubChange = describeClubChange(player.club, resolveTransferSourceClub(player));
+  const parsedNote = parseWatchlistNote(watchlistNote);
+  const tagMeta = parsedNote.tag ? getWatchlistTagMeta(parsedNote.tag) : null;
+  const adpDelta =
+    typeof player.adpValueDelta === 'number' && Math.abs(player.adpValueDelta) >= 4
+      ? player.adpValueDelta
+      : null;
 
   return (
     <th
@@ -142,20 +153,55 @@ function PlayerIdentityCell({
                 {clubChange.badgeLabel}
               </span>
             ) : null}
-            {player.adp && <span className="bg-muted px-2 py-0.5">ADP {player.adp}</span>}
+            {byeBadge ? (
+              <span className={badgeStyles({ tone: 'neutral', size: 'xs', caps: false })}>
+                {byeBadge}
+              </span>
+            ) : null}
+            {typeof player.adp === 'number' ? (
+              <span
+                className="bg-muted px-2 py-0.5 tabular-nums"
+                title={
+                  adpDelta !== null
+                    ? `${Math.abs(adpDelta).toFixed(1)} picks ${adpDelta > 0 ? 'of value against' : 'ahead of'} average draft position`
+                    : 'Average draft position'
+                }
+              >
+                ADP {player.adp}
+                {adpDelta !== null
+                  ? ` (${adpDelta > 0 ? `+${adpDelta.toFixed(1)}` : adpDelta.toFixed(1)})`
+                  : ''}
+              </span>
+            ) : null}
+            {typeof player.rosteredPct === 'number' ? (
+              <span className="bg-muted px-2 py-0.5 tabular-nums">{player.rosteredPct}% owned</span>
+            ) : null}
             {isQueued && (
               <span className="border border-primary/30 bg-primary/15 px-2 py-0.5 font-medium text-primary">
                 Queued
               </span>
             )}
-            {isWatched && (
+            {isWatched && !tagMeta && (
               <span className="border border-border bg-accent px-2 py-0.5 font-medium text-accent-foreground">
                 Watchlist
               </span>
             )}
-            {showInjury && (
+            {tagMeta ? (
+              <span className={badgeStyles({ tone: tagMeta.badgeTone, size: 'xs', caps: false })}>
+                {tagMeta.label}
+              </span>
+            ) : null}
+            {parsedNote.text ? (
+              <span
+                title={parsedNote.text}
+                className={badgeStyles({ tone: 'neutral', size: 'xs', caps: false })}
+              >
+                Note
+              </span>
+            ) : null}
+            {injurySummary && (
               <span className="border border-warning/40 bg-warning/15 px-2 py-0.5 font-medium text-warning-foreground">
-                {getInjuryLabel(player.injuryStatus)}
+                {injurySummary}
               </span>
             )}
             {onToggleCompare ? (
@@ -184,10 +230,10 @@ function PlayerIdentityCell({
   );
 }
 
-function getInjuryLabel(status: DraftPlayer['injuryStatus']): string {
-  if (status === 'out') return 'Out';
-  if (status === 'injured') return 'Injured';
-  return 'Questionable';
+function formatSignedScore(value: number): string {
+  const normalized = Object.is(Math.round(value * 100) / 100, -0) ? 0 : value;
+  const formatted = normalized.toFixed(2);
+  return normalized > 0.005 ? `+${formatted}` : formatted;
 }
 
 function formatYoyDelta(delta: number): string {
@@ -198,6 +244,8 @@ function formatYoyDelta(delta: number): string {
 function PlayerStatlyZCell({ player }: { player: ProjectedResearchPlayer }): React.JSX.Element {
   const statlyZ = getStatlyZPresentation(player);
   const yoy = typeof player.yoyZDelta === 'number' ? player.yoyZDelta : null;
+  const vorp =
+    (player.gamesPlayed ?? 0) > 0 && typeof player.vorpScore === 'number' ? player.vorpScore : null;
 
   return (
     <td className={cn(tableStyles.td, tableStyles.number, 'border-l border-border/60')}>
@@ -208,6 +256,11 @@ function PlayerStatlyZCell({ player }: { player: ProjectedResearchPlayer }): Rea
         >
           {statlyZ.value}
         </span>
+        {vorp !== null ? (
+          <span className="text-[0.6875rem] font-semibold tabular-nums text-muted-foreground">
+            VORP {formatSignedScore(vorp)}
+          </span>
+        ) : null}
         {yoy !== null ? (
           <span
             className={cn(
@@ -237,6 +290,12 @@ function PlayerGamesCell({ player }: { player: DraftPlayer }): React.JSX.Element
     typeof player.gamesPlayed === 'number' && Number.isFinite(player.gamesPlayed)
       ? String(player.gamesPlayed)
       : '—';
+  const togPct =
+    typeof player.timeOnGroundPct === 'number' &&
+    Number.isFinite(player.timeOnGroundPct) &&
+    player.timeOnGroundPct > 0
+      ? `${Math.round(player.timeOnGroundPct)}% TOG`
+      : null;
 
   return (
     <td
@@ -245,9 +304,12 @@ function PlayerGamesCell({ player }: { player: DraftPlayer }): React.JSX.Element
         tableStyles.number,
         'border-l border-border/60 px-3 text-muted-foreground'
       )}
-      aria-label={`Games played: ${games}`}
+      aria-label={`Games played: ${games}${togPct ? `, ${togPct}` : ''}`}
     >
-      <span className="inline-flex min-w-8 justify-end tabular-nums">{games}</span>
+      <div className="inline-flex min-w-10 flex-col items-end justify-center gap-0.5 tabular-nums">
+        <span>{games}</span>
+        {togPct ? <span className="text-[0.6875rem] font-medium">{togPct}</span> : null}
+      </div>
     </td>
   );
 }
@@ -528,6 +590,7 @@ interface PlayerTableRowProps {
   isSelected: boolean;
   isQueued: boolean;
   isWatched: boolean;
+  watchlistNote?: string;
   isCompared?: boolean;
   isCompareFull?: boolean;
   isLoading: boolean;
@@ -561,6 +624,7 @@ export function PlayerTableRow({
   isSelected,
   isQueued,
   isWatched,
+  watchlistNote,
   isCompared = false,
   isCompareFull = false,
   isLoading,
@@ -579,9 +643,11 @@ export function PlayerTableRow({
   onToggleCompare,
   registerRow,
 }: PlayerTableRowProps): React.JSX.Element {
+  const isAvoid = parseWatchlistNote(watchlistNote).tag === 'AVOID';
   const rowClassName = cn(
     tableStyles.linkRow,
     'group cursor-pointer bg-card [content-visibility:auto] hover:bg-muted',
+    isAvoid && 'opacity-75',
     isFocused && 'bg-muted',
     isSelected && 'bg-primary/15'
   );
@@ -617,6 +683,7 @@ export function PlayerTableRow({
         player={player}
         isQueued={isQueued}
         isWatched={isWatched}
+        watchlistNote={watchlistNote}
         isCompared={isCompared}
         isCompareFull={isCompareFull}
         onInspectPlayer={onInspectPlayer}

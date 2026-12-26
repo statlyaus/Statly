@@ -268,7 +268,7 @@ export function TradeComposer({
                 } as React.CSSProperties)
               : undefined
           }
-          className={`fixed inset-x-0 bottom-0 max-lg:bottom-[var(--vv-bottom,0px)] z-30 flex flex-col overflow-hidden border-t border-border bg-card shadow-hard lg:sticky lg:top-20 lg:z-auto lg:max-h-[calc(100dvh-11rem)] lg:border lg:border-border lg:shadow-none ${
+          className={`fixed inset-x-0 bottom-0 max-lg:bottom-[max(var(--vv-bottom,0px),var(--phone-tab-bar))] z-30 flex flex-col overflow-hidden border-t border-border bg-card shadow-hard lg:sticky lg:top-20 lg:z-auto lg:max-h-[calc(100dvh-11rem)] lg:border lg:border-border lg:shadow-none ${
             reviewing
               ? 'max-h-[var(--vv-max-h,85dvh)] overflow-y-auto'
               : 'max-h-[var(--vv-max-h,75dvh)]'

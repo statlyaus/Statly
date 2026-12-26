@@ -5,6 +5,8 @@ import {
   type ScoringStatKey,
 } from '@/types/fantasyCategories';
 
+export const SUB_AFFECTED_TOG_THRESHOLD = 50;
+
 export interface PlayerMatchLogItem {
   season: number;
   round: number;
@@ -13,13 +15,15 @@ export interface PlayerMatchLogItem {
   matchDate?: string | null;
   venue?: string | null;
   team?: string;
+  togPct?: number | null;
   stats: Record<string, number>;
 }
 
 export interface PlayerFormSplit {
-  id: 'season' | 'secondHalf' | 'last5';
+  id: 'season' | 'fullTog' | 'secondHalf' | 'last5';
   label: string;
   games: number;
+  avgTogPct: number | null;
   avgMatchZ: number | null;
   /** Difference between this split's mean match Statly Z and the full-season mean match Z. */
   zDeltaVsSeason: number | null;
@@ -37,6 +41,11 @@ export interface PlayerMatchConsistency {
 
 export interface PlayerSeasonMatchAnalysis {
   season: number;
+  /** Total games played in `season` before any sub-vest filter. */
+  totalSeasonGames: number;
+  /** Games in `season` with reported TOG% below `SUB_AFFECTED_TOG_THRESHOLD` (50%). */
+  subAffectedGames: number;
+  excludeSubAffected: boolean;
   matches: PlayerMatchLogItem[];
   splits: PlayerFormSplit[];
   consistency: PlayerMatchConsistency;
@@ -141,6 +150,32 @@ function computeSplitCategoryValues(
   return values;
 }
 
+export function readMatchTogPct(
+  match: Pick<PlayerMatchLogItem, 'stats' | 'togPct'>
+): number | null {
+  if (typeof match.togPct === 'number' && Number.isFinite(match.togPct) && match.togPct > 0) {
+    return roundOneDecimal(match.togPct);
+  }
+  const fromStats = readMatchScoringStat(match, 'timeOnGroundPct');
+  if (fromStats !== null && fromStats > 0 && fromStats <= 100) {
+    return roundOneDecimal(fromStats);
+  }
+  return null;
+}
+
+export function isSubAffectedMatch(match: Pick<PlayerMatchLogItem, 'stats' | 'togPct'>): boolean {
+  const tog = readMatchTogPct(match);
+  return tog !== null && tog < SUB_AFFECTED_TOG_THRESHOLD;
+}
+
+function computeMeanTogPct(matches: readonly PlayerMatchLogItem[]): number | null {
+  const values = matches
+    .map((match) => readMatchTogPct(match))
+    .filter((value): value is number => value !== null);
+  if (values.length === 0) return null;
+  return roundOneDecimal(values.reduce((sum, value) => sum + value, 0) / values.length);
+}
+
 function computeMeanMatchZ(matches: readonly PlayerMatchLogItem[]): number | null {
   const zScores = matches
     .map((match) => match.statlyZScore)
@@ -201,6 +236,7 @@ export function buildPlayerSeasonMatchAnalysis(input: {
   season: number | null | undefined;
   categories: readonly FantasyCategoryKey[];
   secondHalfStartRound?: number;
+  excludeSubAffected?: boolean;
 }): PlayerSeasonMatchAnalysis | null {
   if (input.matches.length === 0) return null;
 
@@ -213,52 +249,82 @@ export function buildPlayerSeasonMatchAnalysis(input: {
       : availableSeasons[0];
   if (typeof targetSeason !== 'number') return null;
 
-  const seasonMatches = input.matches
+  const allSeasonMatches = input.matches
     .filter((match) => match.season === targetSeason)
     .sort((a, b) => b.round - a.round);
 
-  if (seasonMatches.length === 0) return null;
+  if (allSeasonMatches.length === 0) return null;
 
-  const fullSeasonZ = computeMeanMatchZ(seasonMatches);
+  const fullTogMatches = allSeasonMatches.filter((match) => !isSubAffectedMatch(match));
+  const subAffectedGames = allSeasonMatches.length - fullTogMatches.length;
+  const excludeSubAffected = Boolean(
+    input.excludeSubAffected && subAffectedGames > 0 && fullTogMatches.length > 0
+  );
+  const activeMatches = excludeSubAffected ? fullTogMatches : allSeasonMatches;
+
+  const baselineSeasonZ = computeMeanMatchZ(activeMatches);
   const splits: PlayerFormSplit[] = [
     {
       id: 'season',
-      label: `Full season (${seasonMatches.length} GP)`,
-      games: seasonMatches.length,
-      avgMatchZ: fullSeasonZ,
+      label: excludeSubAffected
+        ? `Full games >=${SUB_AFFECTED_TOG_THRESHOLD}% TOG (${activeMatches.length} GP)`
+        : `Full season (${activeMatches.length} GP)`,
+      games: activeMatches.length,
+      avgTogPct: computeMeanTogPct(activeMatches),
+      avgMatchZ: baselineSeasonZ,
       zDeltaVsSeason: null,
-      values: computeSplitCategoryValues(seasonMatches, input.categories),
+      values: computeSplitCategoryValues(activeMatches, input.categories),
     },
   ];
 
+  // When sub-affected (<50% TOG) games exist and the user has not already excluded them globally,
+  // surface the vest-free >=50% TOG split automatically so coaches spot hidden role upside immediately.
+  if (!excludeSubAffected && subAffectedGames > 0 && fullTogMatches.length > 0) {
+    const fullTogZ = computeMeanMatchZ(fullTogMatches);
+    splits.push({
+      id: 'fullTog',
+      label: `Full games >=${SUB_AFFECTED_TOG_THRESHOLD}% TOG (${fullTogMatches.length} GP)`,
+      games: fullTogMatches.length,
+      avgTogPct: computeMeanTogPct(fullTogMatches),
+      avgMatchZ: fullTogZ,
+      zDeltaVsSeason:
+        fullTogZ !== null && baselineSeasonZ !== null
+          ? roundTwoDecimals(fullTogZ - baselineSeasonZ)
+          : null,
+      values: computeSplitCategoryValues(fullTogMatches, input.categories),
+    });
+  }
+
   const secondHalfStart = input.secondHalfStartRound ?? 13;
-  const secondHalfMatches = seasonMatches.filter((match) => match.round >= secondHalfStart);
-  if (secondHalfMatches.length >= 2 && secondHalfMatches.length < seasonMatches.length) {
+  const secondHalfMatches = activeMatches.filter((match) => match.round >= secondHalfStart);
+  if (secondHalfMatches.length >= 2 && secondHalfMatches.length < activeMatches.length) {
     const secondHalfZ = computeMeanMatchZ(secondHalfMatches);
     splits.push({
       id: 'secondHalf',
       label: `From R${secondHalfStart} (${secondHalfMatches.length} GP)`,
       games: secondHalfMatches.length,
+      avgTogPct: computeMeanTogPct(secondHalfMatches),
       avgMatchZ: secondHalfZ,
       zDeltaVsSeason:
-        secondHalfZ !== null && fullSeasonZ !== null
-          ? roundTwoDecimals(secondHalfZ - fullSeasonZ)
+        secondHalfZ !== null && baselineSeasonZ !== null
+          ? roundTwoDecimals(secondHalfZ - baselineSeasonZ)
           : null,
       values: computeSplitCategoryValues(secondHalfMatches, input.categories),
     });
   }
 
-  if (seasonMatches.length > 5) {
-    const lastFive = seasonMatches.slice(0, 5);
+  if (activeMatches.length > 5) {
+    const lastFive = activeMatches.slice(0, 5);
     const lastFiveZ = computeMeanMatchZ(lastFive);
     splits.push({
       id: 'last5',
       label: 'Last 5 games',
       games: lastFive.length,
+      avgTogPct: computeMeanTogPct(lastFive),
       avgMatchZ: lastFiveZ,
       zDeltaVsSeason:
-        lastFiveZ !== null && fullSeasonZ !== null
-          ? roundTwoDecimals(lastFiveZ - fullSeasonZ)
+        lastFiveZ !== null && baselineSeasonZ !== null
+          ? roundTwoDecimals(lastFiveZ - baselineSeasonZ)
           : null,
       values: computeSplitCategoryValues(lastFive, input.categories),
     });
@@ -266,8 +332,11 @@ export function buildPlayerSeasonMatchAnalysis(input: {
 
   return {
     season: targetSeason,
-    matches: seasonMatches,
+    totalSeasonGames: allSeasonMatches.length,
+    subAffectedGames,
+    excludeSubAffected,
+    matches: activeMatches,
     splits,
-    consistency: computeConsistency(seasonMatches),
+    consistency: computeConsistency(activeMatches),
   };
 }

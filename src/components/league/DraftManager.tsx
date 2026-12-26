@@ -21,7 +21,7 @@ export default function DraftManager(props: DraftManagerProps) {
       {error && (
         <div
           role="alert"
-          className={`mx-6 mt-6 flex items-center space-x-2 p-4 ${alertStyles({ tone: 'error' })}`}
+          className={`mx-6 mt-6 max-md:mx-4 max-md:mt-4 flex items-center space-x-2 p-4 ${alertStyles({ tone: 'error' })}`}
         >
           <AlertTriangle aria-hidden="true" className="h-5 w-5 text-destructive-text" />
           <span>{error}</span>
@@ -30,7 +30,7 @@ export default function DraftManager(props: DraftManagerProps) {
 
       {/* Loading Draft Status */}
       {isLoadingDraft && !existingDraft && (
-        <div role="status" aria-busy="true" className="space-y-4 p-6">
+        <div role="status" aria-busy="true" className="space-y-4 p-6 max-md:p-4">
           <p className="text-sm text-muted-foreground">Loading draft details…</p>
           <div className="animate-pulse motion-reduce:animate-none space-y-3">
             <div className="h-6 w-48 bg-muted" />

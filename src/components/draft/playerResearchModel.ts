@@ -2,21 +2,37 @@ import {
   describeClubChange,
   matchesPlayerMovementFilter,
   matchesPlayerPositionFilter,
+  type AflLineupPosition,
   type PlayerMovementFilter,
   type PlayerPositionFilter,
 } from '@/lib/players/positionChange';
+import {
+  computePositionalVorpMap,
+  matchesByeRoundFilter,
+  type ByeRoundFilter,
+  type PositionalVorpConfig,
+} from '@/lib/players/positionalVorp';
+import { isAvoidWatchlistNote } from '@/lib/players/watchlistNotes';
 import { getTeamName } from '@/lib/teamLogos';
 import type { DraftPlayer, DraftPlayerSeasonSummary } from '@/types/draft';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 
 export type StatDisplayBasis = 'perGame' | 'totals';
-export type ShortlistFilter = 'ALL' | 'WATCHLIST' | 'QUEUED' | 'HEALTHY';
+export type ShortlistFilter = 'ALL' | 'WATCHLIST' | 'QUEUED' | 'HEALTHY' | 'HIDE_AVOID' | 'AVOID';
 
 export interface ProjectedResearchPlayer extends DraftPlayer {
   /** Year-over-year Statly Z change vs `statsSeason - 1` when both seasons have games played. */
   yoyZDelta?: number | null;
   /** Prior season club when the player transferred clubs into their current AFL club. */
   previousClubForTransfer?: string | null;
+  /** Positional Value Over Replacement Starter (`statlyZScore` minus replacement starter Z). */
+  vorpScore?: number | null;
+  /** Scarcest eligible AFL line driving `vorpScore`. */
+  vorpPosition?: AflLineupPosition | null;
+  /** 1-based scarcity-adjusted rank in the active pool. */
+  vorpRank?: number | null;
+  /** Positive when `adp > vorpRank` (value/steal vs consensus ADP); negative when overdrafted. */
+  adpValueDelta?: number | null;
 }
 
 /**
@@ -114,28 +130,38 @@ function resolvePreviousClubForTransfer(
 
 /**
  * Projects players for the active research season and optional category punts, computing YoY
- * Statly Z trends and club-transfer context without a server round-trip for cached recent seasons.
+ * Statly Z trends, club-transfer context, and live positional VORP without a server round-trip.
  */
 export function projectPlayersForResearch(
   players: readonly DraftPlayer[],
   options: {
     statSeason?: number | null;
     puntedCategories?: readonly FantasyCategoryKey[];
+    vorpConfig?: PositionalVorpConfig;
+    /** Optional full-pool baseline so search/position slicing does not distort VORP cut-offs. */
+    vorpBaselinePlayers?: readonly DraftPlayer[];
   } = {}
 ): ProjectedResearchPlayer[] {
   const puntedSet = new Set<FantasyCategoryKey>(options.puntedCategories ?? []);
 
-  return players.map((player) => {
+  const projectOne = (player: DraftPlayer): ProjectedResearchPlayer => {
     const requestedSeason = options.statSeason ?? player.statsSeason ?? null;
     const cachedSeason = findSeasonEntry(player.recentSeasons, requestedSeason);
 
-    const { seasonClub: _outerSeasonClub, ...playerWithoutOuterSeasonClub } = player;
+    const {
+      seasonClub: _outerSeasonClub,
+      timeOnGroundPct: _outerTogPct,
+      ...playerWithoutSeasonFields
+    } = player;
     const baseForSeason: DraftPlayer =
       cachedSeason && requestedSeason !== null
         ? {
-            ...playerWithoutOuterSeasonClub,
+            ...playerWithoutSeasonFields,
             statsSeason: cachedSeason.season,
             ...(cachedSeason.club ? { seasonClub: cachedSeason.club } : {}),
+            ...(cachedSeason.timeOnGroundPct !== undefined
+              ? { timeOnGroundPct: cachedSeason.timeOnGroundPct }
+              : {}),
             gamesPlayed: cachedSeason.gamesPlayed,
             stats: cachedSeason.stats,
             seasonTotals: cachedSeason.seasonTotals,
@@ -179,6 +205,26 @@ export function projectPlayersForResearch(
       ...(yoyZDelta !== null ? { yoyZDelta } : {}),
       ...(previousClub !== null ? { previousClubForTransfer: previousClub } : {}),
     };
+  };
+
+  const projectedTarget = players.map(projectOne);
+  const baselineProjected =
+    options.vorpBaselinePlayers && options.vorpBaselinePlayers !== players
+      ? options.vorpBaselinePlayers.map(projectOne)
+      : projectedTarget;
+
+  const vorpByPlayerId = computePositionalVorpMap(baselineProjected, options.vorpConfig);
+
+  return projectedTarget.map((player) => {
+    const vorp = vorpByPlayerId.get(player.id);
+    if (!vorp) return player;
+    return {
+      ...player,
+      vorpScore: vorp.vorpScore,
+      vorpPosition: vorp.vorpPosition,
+      vorpRank: vorp.poolRank,
+      ...(vorp.adpValueDelta !== null ? { adpValueDelta: vorp.adpValueDelta } : {}),
+    };
   });
 }
 
@@ -187,10 +233,12 @@ export interface ResearchFilterCriteria {
   positionFilter?: PlayerPositionFilter;
   clubFilter?: string;
   movementFilter?: PlayerMovementFilter;
+  byeFilter?: ByeRoundFilter;
   minGames?: number;
   shortlistFilter?: ShortlistFilter;
   watchedIds?: ReadonlySet<string>;
   queuedIds?: ReadonlySet<string>;
+  notesByPlayerId?: ReadonlyMap<string, string>;
 }
 
 function normalizeSearchText(value: string | null | undefined): string {
@@ -250,6 +298,10 @@ export function filterResearchPlayers<T extends ProjectedResearchPlayer>(
       return false;
     }
 
+    if (!matchesByeRoundFilter(player.byeRounds, criteria.byeFilter)) {
+      return false;
+    }
+
     if (shortlistFilter === 'WATCHLIST' && !criteria.watchedIds?.has(player.id)) {
       return false;
     }
@@ -257,6 +309,18 @@ export function filterResearchPlayers<T extends ProjectedResearchPlayer>(
       return false;
     }
     if (shortlistFilter === 'HEALTHY' && player.injuryStatus && player.injuryStatus !== 'healthy') {
+      return false;
+    }
+    if (
+      shortlistFilter === 'HIDE_AVOID' &&
+      isAvoidWatchlistNote(criteria.notesByPlayerId?.get(player.id))
+    ) {
+      return false;
+    }
+    if (
+      shortlistFilter === 'AVOID' &&
+      !isAvoidWatchlistNote(criteria.notesByPlayerId?.get(player.id))
+    ) {
       return false;
     }
 

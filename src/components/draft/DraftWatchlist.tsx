@@ -1,9 +1,11 @@
 'use client';
 
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { Bookmark, Search } from 'lucide-react';
 
+import { alertStyles } from '@/components/ui/controlStyles';
 import { SearchClearButton } from '@/components/ui/SearchClearButton';
+import { computeByeStackWarningsForPlayers } from '@/lib/players/positionalVorp';
 
 import type { DraftPlayer } from '@/types/draft';
 import { cn } from '@/lib/utils';
@@ -74,9 +76,19 @@ export default function DraftWatchlist({
     canDraft,
   });
 
+  const byeStackWarnings = useMemo(() => {
+    const activePlayers = rows
+      .filter((row) => !row.isDrafted && !row.isUnavailable && Boolean(row.draftablePlayer))
+      .map((row) => row.draftablePlayer!);
+    return computeByeStackWarningsForPlayers(activePlayers);
+  }, [rows]);
+
   return (
-    <section className={cn('flex min-h-0 flex-1 flex-col gap-3', className)} aria-label="Watchlist">
-      <div className="border border-border bg-background p-3">
+    <section
+      className={cn('flex min-h-0 flex-1 flex-col gap-3 max-md:gap-0', className)}
+      aria-label="Watchlist"
+    >
+      <div className="border border-border bg-background p-3 max-md:border-0 max-md:bg-transparent">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -122,7 +134,7 @@ export default function DraftWatchlist({
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="Search watchlist..."
-              className={`h-10 w-full rounded-cut border border-input bg-field py-2 pl-9 ${searchQuery ? 'pr-11' : 'pr-3'} text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring [&::-webkit-search-cancel-button]:appearance-none`}
+              className={`h-10 max-md:h-11 max-md:text-base w-full rounded-cut border border-input bg-field py-2 pl-9 ${searchQuery ? 'pr-11' : 'pr-3'} text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring [&::-webkit-search-cancel-button]:appearance-none`}
             />
             {searchQuery ? (
               <SearchClearButton
@@ -144,17 +156,34 @@ export default function DraftWatchlist({
             Available only
           </label>
         </div>
+
+        {byeStackWarnings.length > 0 ? (
+          <div
+            role="status"
+            className={cn(alertStyles({ tone: 'info' }), 'mt-3 space-y-1 p-2.5 text-xs')}
+          >
+            {byeStackWarnings.map((warning) => (
+              <p key={warning.round}>
+                <span className="font-semibold">
+                  Bye stack: {warning.count} watched targets share the R{warning.round} bye
+                </span>{' '}
+                ({warning.playerNames.slice(0, 4).join(', ')}
+                {warning.playerNames.length > 4 ? ` +${warning.playerNames.length - 4}` : ''}).
+              </p>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       {filteredRows.length === 0 ? (
-        <div className="flex min-h-52 flex-1 flex-col items-center justify-center border border-dashed border-border bg-muted/30 px-4 py-8 text-center">
+        <div className="flex min-h-52 flex-1 flex-col items-center justify-center border border-dashed border-border bg-muted/30 px-4 py-8 text-center max-md:m-3 max-md:mt-0">
           <Bookmark className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
           <p className="mt-3 text-sm font-semibold text-foreground">{emptyTitle}</p>
           <p className="mt-1 max-w-52 text-xs leading-5 text-muted-foreground">{emptyDetail}</p>
         </div>
       ) : (
         <ol
-          className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1"
+          className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1 max-md:overflow-visible max-md:p-3 max-md:pt-0"
           aria-label="Watchlisted players"
         >
           {filteredRows.map((row) => {

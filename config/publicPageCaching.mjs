@@ -30,6 +30,12 @@ const DYNAMIC_PUBLIC_PAGE_SOURCES = [
 ];
 
 /**
+ * Dynamic public pages left on Next.js's own `no-store`: the fixture's times and scores change without
+ * a deploy, and a failed read must not be kept for an hour.
+ */
+export const UNCACHED_PUBLIC_PAGE_SOURCES = ['/fixture'];
+
+/**
  * The pages above that read the approved trade bundle. The rule cannot see whether a page failed: it
  * is added to every answer from the address, an error or a page without its trades included, and Next.js
  * keeps it. So `src/proxy.ts` replaces it with `UNCACHED_CONTROL` on these addresses while the bundle

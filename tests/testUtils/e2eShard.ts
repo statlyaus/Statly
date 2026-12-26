@@ -4,10 +4,14 @@ import path from 'node:path';
 import { medianSeconds, shardByDuration } from './durationShards';
 import measuredSeconds from './e2eFileDurations.json' with { type: 'json' };
 
+// WebKit's system packages take about 25 seconds to install, so CI installs them in one shard only.
+const WEBKIT_SETUP_SECONDS = 25;
+
 /**
  * Narrows each Playwright project to the files it runs in one CI shard (PLAYWRIGHT_SHARD, for
  * example "2/4"). Playwright's own --shard cuts the file list into runs with equal test counts,
- * which leaves the slowest files together. A project with nothing in the shard is left out.
+ * which leaves the slowest files together. WebKit's files all go to the last shard. A project with
+ * nothing in the shard is left out.
  */
 export function browserShard<T extends { name: string; testMatch: RegExp }>(
   projects: readonly T[],
@@ -27,7 +31,11 @@ export function browserShard<T extends { name: string; testMatch: RegExp }>(
     units,
     ({ project, file }) => `${project.name}/${file}`,
     { measured: measuredSeconds, unmeasuredSeconds: medianSeconds(measuredSeconds) },
-    count
+    count,
+    {
+      matches: ({ project }) => project.name.startsWith('webkit'),
+      setupSeconds: WEBKIT_SETUP_SECONDS,
+    }
   )[index - 1];
   // Playwright reads an empty project list as one default project that runs every file.
   if (mine.length === 0) throw new Error(`PLAYWRIGHT_SHARD="${shard}" has no test files.`);
