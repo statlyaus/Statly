@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
-import { ClubChainsPage } from '@/components/aflTradeStory/ClubChainsPage';
+import { ClubTradesPage } from '@/components/aflClubTrades/ClubTradesPage';
 import { privateTradeStoryReads } from '@/server/aflTradeIntelligence/development/privateTradeStoryReads';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Club trade chains | Statly',
+  title: 'Club trades | Statly',
   robots: { index: false, follow: false },
 };
 
@@ -22,15 +22,18 @@ function parseClubId(value: string): string | null {
   return /^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/u.test(clubId) ? clubId : null;
 }
 
-/** Every chain of one club (#1051). Not found unless the private trade story reader admits the request. */
-export default async function PrivateClubChainsPage({
+/** Every trade of one club (#1051). Not found unless the private trade story reader admits the request. */
+export default async function PrivateClubTradesPage({
   params,
 }: {
   params: Promise<{ clubId: string }>;
 }) {
   const clubId = parseClubId((await params).clubId);
   if (clubId === null) notFound();
-  const model = await privateTradeStoryReads.loadClubChains(clubId);
-  if (model === null) notFound();
-  return <ClubChainsPage model={model} />;
+  const [model, list] = await Promise.all([
+    privateTradeStoryReads.loadClubChains(clubId),
+    privateTradeStoryReads.listStories(),
+  ]);
+  if (model === null || list === null) notFound();
+  return <ClubTradesPage model={model} stories={list.stories} />;
 }
