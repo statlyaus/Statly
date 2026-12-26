@@ -445,7 +445,9 @@ export async function ingestFixtureRows(
   }
 ): Promise<{ matches: number; written: number }> {
   const matches = buildFixtureMatches(rows, deps.now, { round: deps.round });
-  const stored = await deps.readStored(matches[0].season);
+  const stored: ReadonlyMap<string, Record<string, unknown>> = await deps.readStored(
+    matches[0].season
+  );
   const changed = changedFixtureMatches(holdStartedMatches(matches, stored, deps.now), stored);
   // Only a whole-season page can show that a match has left its round.
   if (deps.round === undefined) {
