@@ -304,6 +304,8 @@ one `LeagueBite` row, unique per `(roundId, matchupId)`.
   - `ROUND_IN_PROGRESS`: the newest started round is between its first lock and its end (E8, no
     bites during lock periods; this replaces the per-player lock check for bites), or a postponed
     match of an earlier round is being played.
+  - `MOVE_TIMING_EXPIRED`: a round locked or a match started while the bite waited for the League
+    row. Nothing changed; the same command can be sent again.
   - `TIMING_UNAVAILABLE` (503): an earlier round is still open and its match times cannot be read.
   - `ROSTER_CHANGED`: a player is no longer where the bite expects him.
   - `LEAGUE_BUSY` (503): round scoring or another move still held the League row after 8 seconds.
@@ -583,6 +585,19 @@ member's unlocked lineup rows from the round in progress onward. Scored rounds k
 a round whose whole lineup has locked (the Thursday lock or a round deadline has passed), because
 the manager can no longer fill his slot there; he leaves the later rounds. Owned by
 `src/server/leagues/playerMoveLock.ts`.
+
+Match timing is read before the move takes the League row lock, and the wait for that lock can last
+many seconds. The check therefore also returns the next round lock (the Thursday lock or a round
+deadline) or start, and the move compares it with the clock once it holds the lock, without reading
+match timing again (`src/server/leagues/moveTimingGuard.ts`). If that time has passed, nobody moves:
+
+- A drop, add, bite, trade acceptance or commissioner approval answers 409, "Nobody moved: the round
+  just locked or a match just started. Try again." The next try judges the move afresh: it is
+  refused for the usual reason if one of its own players has started, and otherwise goes ahead and
+  leaves a locked lineup as it is.
+- The trade cron and the auto-bite leave the move for their next run.
+- A waiver run reads the timing again and judges the same claim before any later one, so waiver
+  order holds.
 
 ### Earlier rounds still open
 

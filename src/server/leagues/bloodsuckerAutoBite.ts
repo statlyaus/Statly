@@ -152,7 +152,12 @@ export type AutoBiteOutcome =
   | { kind: 'SKIPPED'; reason: string };
 
 /** Codes that mean "not this sweep": the next sweep looks again. Anything else fails the league. */
-const WAIT_CODES = new Set(['BITE_NOT_OPEN', 'EARLIER_BITE_PENDING', 'BITE_SUSPENDED']);
+const WAIT_CODES = new Set([
+  'BITE_NOT_OPEN',
+  'EARLIER_BITE_PENDING',
+  'BITE_SUSPENDED',
+  'MOVE_TIMING_EXPIRED',
+]);
 
 export const BITE_CANCELLED_NO_PAIR = 'NO_PAIR';
 /**
@@ -189,23 +194,24 @@ function roundInProgress(
 export async function autoBite(
   candidate: LeagueBite,
   scores: () => Promise<LeagueScores>,
-  now: Date
+  now: Date,
+  nowTakenAt = Date.now()
 ): Promise<AutoBiteOutcome> {
-  const earlier = await loadEarlierRoundGames(candidate.leagueId, now);
+  const earlier = await loadEarlierRoundGames(candidate.leagueId, now, nowTakenAt);
   if (!earlier.ok) {
     logger.warn('Bloodsucker auto-bite waits for match timing', { biteId: candidate.id });
     return { kind: 'SKIPPED', reason: 'TIMING_UNAVAILABLE' };
   }
-  // A bite already waiting skips the stats read while its round is still in progress.
-  if (
-    candidate.status === 'WAITING_LOCK' &&
-    (await roundInProgress(prisma, candidate, now, earlier))
-  ) {
-    return { kind: 'SKIPPED', reason: 'ROUND_IN_PROGRESS' };
-  }
-  // Loaded before the transaction so the League lock is never held across the stats read.
-  const leagueScores = await scores();
   try {
+    // A bite already waiting skips the stats read while its round is still in progress.
+    if (
+      candidate.status === 'WAITING_LOCK' &&
+      (await roundInProgress(prisma, candidate, now, earlier))
+    ) {
+      return { kind: 'SKIPPED', reason: 'ROUND_IN_PROGRESS' };
+    }
+    // Loaded before the transaction so the League lock is never held across the stats read.
+    const leagueScores = await scores();
     return await prisma.$transaction(async (tx) => {
       const bite = await lockBite(tx, candidate, SCHEDULED_LEAGUE_LOCK.waitMs);
       const due =
@@ -425,6 +431,7 @@ export async function sweepDueBloodsuckerBites(
   now = new Date(),
   run: typeof autoBite = autoBite
 ): Promise<BloodsuckerBiteSweepResult> {
+  const nowTakenAt = Date.now();
   const candidates = await prisma.leagueBite.findMany({
     where: {
       OR: [{ status: 'OPEN', deadlineAt: { lte: now } }, { status: 'WAITING_LOCK' }],
@@ -470,7 +477,7 @@ export async function sweepDueBloodsuckerBites(
     };
     for (const bite of bites) {
       try {
-        const outcome = await run(bite, scores, now);
+        const outcome = await run(bite, scores, now, nowTakenAt);
         if (outcome.kind === 'AUTO_EXECUTED') {
           result.autoExecutedBiteIds.push(bite.id);
           await afterBiteCommitted(outcome.bite, 'executed', { auto: true });

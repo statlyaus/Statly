@@ -188,6 +188,7 @@ describe('a published round whose first AFL game is moved', () => {
       ok: true,
       lockedPlayers: [{ playerId: PLAYER, name: 'Tiger Player' }],
       earlierRounds: [],
+      validUntil: null,
     });
   });
 

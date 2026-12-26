@@ -12,6 +12,10 @@ import {
   LeagueBusyError,
   lockLeagueRowOrBusy,
 } from '@/server/leagues/leagueRowLock';
+import {
+  hasMoveTimingExpired,
+  MOVE_TIMING_EXPIRED_MESSAGE,
+} from '@/server/leagues/moveTimingGuard';
 import { describeLockedPlayers, findPlayersLockedForMove } from '@/server/leagues/playerMoveLock';
 import { prisma } from '@/lib/prisma';
 import { getTransactionWindow } from '@/server/leagues/transactionWindow';
@@ -161,6 +165,7 @@ export async function POST(
       // grant and the bite take, so a drop never races a bite or a newly opened Bloodsucker window
       // on the same roster.
       await lockLeagueRowOrBusy(tx, leagueId, INTERACTIVE_LEAGUE_LOCK.waitMs);
+      if (hasMoveTimingExpired(lock)) return 'MOVE_TIMING_EXPIRED' as const;
       const lockedWindow = await getTransactionWindow(leagueId, tx, { memberId: member.id });
       if (!lockedWindow.open && lockedWindow.code !== 'DRAFT_NOT_COMPLETE') {
         return { closedWindow: lockedWindow } as const;
@@ -183,6 +188,7 @@ export async function POST(
         now,
       });
     }, INTERACTIVE_LEAGUE_LOCK.transaction);
+    if (dropped === 'MOVE_TIMING_EXPIRED') return errorResponse(MOVE_TIMING_EXPIRED_MESSAGE, 409);
     if (dropped === 'LAST_PLAYER_BITE_HELD') {
       return NextResponse.json(
         { error: LAST_PLAYER_BITE_HELD_MESSAGE, code: 'LAST_PLAYER_BITE_HELD' },
