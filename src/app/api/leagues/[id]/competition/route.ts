@@ -94,14 +94,16 @@ async function authorizeCompetitionRequest(request: NextRequest, leagueId: strin
   return { userId, league, member, canManage };
 }
 
+type CompetitionAccess = Exclude<
+  Awaited<ReturnType<typeof authorizeCompetitionRequest>>,
+  { error: NextResponse }
+>;
+
 async function loadCompetition(
   request: NextRequest,
-  { params }: RouteContext
+  id: string,
+  authorization: CompetitionAccess
 ): Promise<NextResponse> {
-  const { id } = await params;
-  const authorization = await authorizeCompetitionRequest(request, id);
-  if (authorization.error) return authorization.error;
-
   const categories = parseCategories(authorization.league.categoriesJson);
   const rules = normalizeCompetitionRules(
     authorization.league.settings.competitionRulesJson,
@@ -216,10 +218,11 @@ async function loadCompetition(
   );
 }
 
-async function saveRules(request: NextRequest, { params }: RouteContext): Promise<NextResponse> {
-  const { id } = await params;
-  const authorization = await authorizeCompetitionRequest(request, id);
-  if (authorization.error) return authorization.error;
+async function saveRules(
+  request: NextRequest,
+  id: string,
+  authorization: CompetitionAccess
+): Promise<NextResponse> {
   if (!authorization.canManage) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   if (authorization.league.settings.competitionStatus !== 'SETUP') {
     return publishedRulesLockedResponse();
@@ -241,10 +244,11 @@ async function saveRules(request: NextRequest, { params }: RouteContext): Promis
   return NextResponse.json({ success: true, data: { rules } });
 }
 
-async function publishRules(request: NextRequest, { params }: RouteContext): Promise<NextResponse> {
-  const { id } = await params;
-  const authorization = await authorizeCompetitionRequest(request, id);
-  if (authorization.error) return authorization.error;
+async function publishRules(
+  request: NextRequest,
+  id: string,
+  authorization: CompetitionAccess
+): Promise<NextResponse> {
   if (!authorization.canManage) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   if (!authorization.member) return missingActorMemberResponse();
   if (authorization.league.settings.competitionStatus !== 'SETUP') {
@@ -282,10 +286,11 @@ async function publishRules(request: NextRequest, { params }: RouteContext): Pro
   return NextResponse.json({ success: true, data: result });
 }
 
-async function changeRound(request: NextRequest, { params }: RouteContext): Promise<NextResponse> {
-  const { id } = await params;
-  const authorization = await authorizeCompetitionRequest(request, id);
-  if (authorization.error) return authorization.error;
+async function changeRound(
+  request: NextRequest,
+  id: string,
+  authorization: CompetitionAccess
+): Promise<NextResponse> {
   if (!authorization.canManage) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   if (!authorization.member) return missingActorMemberResponse();
 
@@ -353,17 +358,37 @@ async function changeRound(request: NextRequest, { params }: RouteContext): Prom
 }
 
 export async function GET(request: NextRequest, context: RouteContext): Promise<NextResponse> {
-  return withJsonError(NOT_LOADED, () => loadCompetition(request, context));
+  return withJsonError(NOT_LOADED, async () => {
+    const { id } = await context.params;
+    const authorization = await authorizeCompetitionRequest(request, id);
+    if (authorization.error) return authorization.error;
+    return loadCompetition(request, id, authorization);
+  });
 }
 
 export async function PUT(request: NextRequest, context: RouteContext): Promise<NextResponse> {
-  return withJsonError(UNCONFIRMED_CHANGE, () => saveRules(request, context));
+  return withJsonError(UNCONFIRMED_CHANGE, async () => {
+    const { id } = await context.params;
+    const authorization = await authorizeCompetitionRequest(request, id);
+    if (authorization.error) return authorization.error;
+    return saveRules(request, id, authorization);
+  });
 }
 
 export async function POST(request: NextRequest, context: RouteContext): Promise<NextResponse> {
-  return withJsonError(UNCONFIRMED_CHANGE, () => publishRules(request, context));
+  return withJsonError(UNCONFIRMED_CHANGE, async () => {
+    const { id } = await context.params;
+    const authorization = await authorizeCompetitionRequest(request, id);
+    if (authorization.error) return authorization.error;
+    return publishRules(request, id, authorization);
+  });
 }
 
 export async function PATCH(request: NextRequest, context: RouteContext): Promise<NextResponse> {
-  return withJsonError(UNCONFIRMED_CHANGE, () => changeRound(request, context));
+  return withJsonError(UNCONFIRMED_CHANGE, async () => {
+    const { id } = await context.params;
+    const authorization = await authorizeCompetitionRequest(request, id);
+    if (authorization.error) return authorization.error;
+    return changeRound(request, id, authorization);
+  });
 }
