@@ -163,7 +163,10 @@ stats import is built from `etl/Dockerfile`.
 - [ ] After a round's first AFL match starts, call `/api/cron/scoring` with `CRON_SECRET`, or wait
       for the hourly run, and confirm the round's matchups show scores. Once every AFL match of the
       round is final, the next run marks the round `FINAL` and updates the standings.
-- [ ] Propose and accept a trade.
+- [x] Propose and accept a trade. Done on 2026-12-26 in the league from the 2026-12-25 rehearsal, which has
+      no trade review: the owner offered a player to a test bot in the browser, the `accept-trade` job
+      (#2021) accepted it as the bot, and the trade completed at once with both players on their new
+      teams. The Accept button, the trade emails and trade review were not covered.
 - [ ] Firestore compatibility projections rebuild from relational state.
 
 Any failure blocks go-live. A database that accepts connections but breaks a domain rule has not gone
