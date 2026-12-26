@@ -134,28 +134,118 @@ describe('closeAflTradeStoryBundleTradedOnStints', () => {
     expect(closeAflTradeStoryBundleTradedOnStints(once).bundleId).toBe(once.bundleId);
   });
 
-  it('refuses a bid whose leftover pick shares a value with a player traded on', () => {
-    const match = {
-      bidMatchId: 'bid-1',
-      draftYear: 2021,
-      clubId: 'b',
-      nominee: { playerId: 'y', firstStint: { clubId: 'b' } },
-      pricing: {
-        status: 'shared',
-        leftover: {
-          use: {
-            status: 'selected',
-            selectionNumber: 13,
-            playerId: 'e',
-            firstStint: { clubId: 'b' },
+  describe('a last spent pick that also carries a leftover pick', () => {
+    /** Q is 60% of nominee N alone; P is 40% of N plus E, whom the leftover pick became. */
+    const spent = (traded: 'n' | 'e' | 'both', nomineeAlone = true) => {
+      const produced = { n: 10, e: 4 };
+      const remaining = { n: 20, e: 6 };
+      const share = (assetKey: string, part: number, extra: number) =>
+        line({
+          assetKey,
+          kind: 'pick',
+          basis: 'pick_matched_bid_share',
+          pickId: assetKey.slice(5),
+          playerId: 'n',
+          clubId: 'b',
+          draftYear: 2021,
+          share: part,
+          points: [
+            {
+              ...open(5),
+              value: part * (produced.n + remaining.n) + extra * (produced.e + remaining.e),
+              produced: part * produced.n + extra * produced.e,
+              expectedRemaining: part * remaining.n + extra * remaining.e,
+            },
+          ],
+        });
+      const gone = traded === 'both' ? ['n', 'e'] : [traded];
+      const { structure, valueLines } = sealAflTradeStorySample({
+        throughSeason: 2026,
+        assets: [
+          share('pick|q', 0.6, 0),
+          share('pick|p', 0.4, 1),
+          ...gone.map((playerId) =>
+            line({
+              assetKey: `player|${playerId}|c|2027`,
+              kind: 'player',
+              basis: 'traded_player',
+              playerId,
+              clubId: 'c',
+              points: [],
+            })
+          ),
+        ],
+        trades: [
+          {
+            transactionId: 't1',
+            tradeYear: 2021,
+            legs: [leg('1q', 'pick|q', 'a', 'b', 2021), leg('1p', 'pick|p', 'a', 'b', 2021)],
+          },
+          {
+            transactionId: 't2',
+            tradeYear: 2026,
+            legs: gone.map((id) => leg(`2${id}`, `player|${id}|c|2027`, 'b', 'c', 2026)),
+          },
+        ],
+      });
+      const match = {
+        bidMatchId: 'bid-1',
+        draftYear: 2021,
+        clubId: 'b',
+        nominee: { playerId: 'n', firstStint: { clubId: 'b' } },
+        pricing: {
+          status: 'shared',
+          leftover: {
+            use: {
+              status: 'selected',
+              selectionNumber: 13,
+              playerId: 'e',
+              firstStint: { clubId: 'b' },
+            },
           },
         },
-      },
-      spentPicks: [],
+        spentPicks: [
+          ...(nomineeAlone ? [{ pickId: 'q', use: 'full', share: 0.6 }] : []),
+          { pickId: 'p', use: 'partial', share: 0.4 },
+        ],
+      };
+      const result = closeAflTradeStoryBundleTradedOnStints(
+        sealAflTradeStoryBundle({
+          ...bundle().content,
+          structure,
+          valueLines,
+          bidMatches: [{ match } as unknown as AflTradePageBidMatch],
+        })
+      );
+      const [t1] = result.content.valueLines.content.trades;
+      const net = t1!.clubs.find(({ clubId }) => clubId === 'b')!.points.at(-1)!.net;
+      const point = (key: string) =>
+        result.content.valueLines.content.assets
+          .find(({ assetKey }) => assetKey === key)!
+          .points.at(-1)!;
+      return { p: point('pick|p'), q: point('pick|q'), net };
     };
-    expect(() =>
-      closeAflTradeStoryBundleTradedOnStints(bundle([{ match } as unknown as AflTradePageBidMatch]))
-    ).toThrow('Bid bid-1 has a leftover pick and y was traded on');
+
+    it('keeps what the leftover player is expected to add when the nominee is traded on', () => {
+      const { p, q, net } = spent('n');
+      expect(q).toMatchObject({ state: 'closed', value: 6 });
+      expect(p).toMatchObject({ state: 'open', produced: 8, expectedRemaining: 6, value: 14 });
+      expect(net).toBe(20);
+    });
+
+    it('keeps the nominee’s share when the leftover player is traded on', () => {
+      const { p, q } = spent('e');
+      expect(q).toMatchObject({ state: 'open', value: 18 });
+      expect(p).toMatchObject({ state: 'open', produced: 8, expectedRemaining: 8, value: 16 });
+    });
+
+    it('closes the pick when both are traded on', () => {
+      expect(spent('both').p).toMatchObject({ state: 'closed', value: 8, expectedRemaining: 0 });
+    });
+
+    it('refuses when no other spent pick gives the nominee alone', () => {
+      expect(() => spent('n', false)).toThrow('Bid bid-1: no other spent pick');
+    });
   });
 });
 
