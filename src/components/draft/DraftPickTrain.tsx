@@ -186,6 +186,14 @@ export default function DraftPickTrain({
                     {slot.displayName}
                   </p>
                 )}
+                {slot.tradedFromName && (
+                  <p
+                    className="mt-1 truncate text-xs text-muted-foreground"
+                    title={`Traded from ${slot.tradedFromName}`}
+                  >
+                    Via {slot.tradedFromName}
+                  </p>
+                )}
               </div>
 
               {slot.player ? (
