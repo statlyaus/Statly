@@ -1,10 +1,11 @@
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
-import type {
-  CategoryDirection,
-  League,
-  LeagueFixtureGenerationMode,
-  LeagueLineupSlotSettings,
-  LeagueScoringMode,
+import {
+  isLeagueScoringMode,
+  type CategoryDirection,
+  type League,
+  type LeagueFixtureGenerationMode,
+  type LeagueLineupSlotSettings,
+  type LeagueScoringMode,
 } from '@/types/leagues';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 import {
@@ -60,6 +61,7 @@ export interface LeagueSettingsResponse {
     positionLimits: DraftPositionLimits;
   };
   draft: {
+    // Blank when no draft is scheduled; the settings service clears the start time on a blank.
     draftDate: string;
     draftType: LeagueSettingsDraftType;
     timePerPick: number;
@@ -147,9 +149,6 @@ function normalizePositionLimits(value: unknown): DraftPositionLimits {
 }
 
 export function createFallbackLeagueSettings(league: League): LeagueSettingsResponse {
-  const draftDate =
-    league.draftDate ?? new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
-
   return {
     seasonId: null,
     league: {
@@ -183,7 +182,7 @@ export function createFallbackLeagueSettings(league: League): LeagueSettingsResp
       positionLimits: { ...DEFAULT_DRAFT_POSITION_LIMITS },
     },
     draft: {
-      draftDate,
+      draftDate: league.draftDate ?? '',
       draftType: league.draftType ?? 'snake',
       timePerPick: 120,
       overnightPauseStartHour: null,
@@ -246,10 +245,9 @@ export function normalizeLeagueSettingsPayload(
         scoringSource.categories,
         fallback.scoring.categories
       ),
-      scoringMode:
-        scoringSource.scoringMode === 'H2H_MOST_CATEGORIES'
-          ? 'H2H_MOST_CATEGORIES'
-          : fallback.scoring.scoringMode,
+      scoringMode: isLeagueScoringMode(scoringSource.scoringMode)
+        ? scoringSource.scoringMode
+        : fallback.scoring.scoringMode,
       fixtureGenerationMode:
         scoringSource.fixtureGenerationMode === 'MANUAL' ? 'MANUAL' : 'AUTOMATIC',
       lineupSlots: normalizeLineupSlotSettings(scoringSource.lineupSlots),
@@ -274,7 +272,11 @@ export function normalizeLeagueSettingsPayload(
       positionLimits: normalizePositionLimits(rosterSource.positionLimits),
     },
     draft: {
-      draftDate: asString(draftSource.draftDate, fallback.draft.draftDate),
+      // Null is the server saying no draft is scheduled; the page's league can still hold an old date.
+      draftDate:
+        draftSource.draftDate === null
+          ? ''
+          : asString(draftSource.draftDate, fallback.draft.draftDate),
       draftType: asDraftType(draftSource.draftType, fallback.draft.draftType),
       timePerPick: asNumber(draftSource.timePerPick, fallback.draft.timePerPick),
       overnightPauseStartHour:

@@ -11,7 +11,13 @@ export type WaiverRuleOption = 'rolling';
 export type MemberRole = 'owner' | 'manager' | 'member';
 export type DraftTypeOption = 'snake' | 'linear';
 export type DraftPickOrder = 'random' | 'manual';
-export type LeagueScoringMode = 'H2H_EACH_CATEGORY' | 'H2H_MOST_CATEGORIES';
+const LEAGUE_SCORING_MODES = ['H2H_EACH_CATEGORY', 'H2H_MOST_CATEGORIES'] as const;
+export type LeagueScoringMode = (typeof LEAGUE_SCORING_MODES)[number];
+
+export function isLeagueScoringMode(value: unknown): value is LeagueScoringMode {
+  return LEAGUE_SCORING_MODES.some((mode) => mode === value);
+}
+
 export type LeagueFixtureGenerationMode = 'AUTOMATIC' | 'MANUAL';
 /** A league format is independent of scoring mode and categories (Bloodsucker #1275, No Losers #1290). */
 export type LeagueFormat = 'STANDARD' | 'BLOODSUCKER' | 'NO_LOSERS';
