@@ -86,8 +86,13 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
       </header>
 
       <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
-        {/* Signature Cobalt masthead with the MCG line drawing */}
-        <BrandMasthead variant="cobalt" ariaLabelledBy="fantasy-hero-heading">
+        {/* Cobalt masthead with the hand-drawn Fantasy categories & tactics chalkboard */}
+        <BrandMasthead
+          variant="cobalt"
+          illustrationSrc="/brand/masthead-fantasy.webp"
+          illustrationClassName="opacity-60"
+          ariaLabelledBy="fantasy-hero-heading"
+        >
           <div className="mt-4 max-w-2xl space-y-4">
             <h1 id="fantasy-hero-heading" className="heading-hub text-balance">
               afl fantasy, won by categories.
