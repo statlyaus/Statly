@@ -251,6 +251,13 @@ stops the deploy and the running version stays up; see
 `20261227050000_tipping_reminders` adds `User.tippingReminders`, off for everyone, and changes nothing
 else. Apply it the same way, before merging. The release before it works with the column there.
 
+### The tips for one comp
+
+`20261227060000_tipping_comp_tips` adds `TippingCompMember.ownTips`, off for everyone, and the empty
+`TippingCompTip` table. It changes no row. Apply it the same way, before merging. The release before it
+works with them there. Going back to that release later, once someone has different tips in a comp,
+scores that comp on their usual tips until the newer release is back.
+
 ### Imported teams
 
 `20261226000000_league_migration_slots` adds the `LeagueMigrationSlot` table and its two enums, and

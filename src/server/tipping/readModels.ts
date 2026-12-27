@@ -7,9 +7,9 @@ import type { PrismaClient, TippingMissedTipRule } from '@prisma/client';
 
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
-import { aflMatchJoinKey } from '@/server/etl/aflMatchJoinKey';
 
 import { normalizeTippingInviteCode, TIPPING_INVITE_CODE_LENGTH } from './compCommands';
+import { compTips, gameKey, loadOwnTipsMembership } from './compTips';
 import {
   compSeason,
   currentTippingSeason,
@@ -34,7 +34,7 @@ import {
 
 type ReadClient = Pick<
   PrismaClient,
-  'aflMatch' | 'aflMatchResult' | 'tip' | 'tippingComp' | 'tippingCompMember'
+  'aflMatch' | 'aflMatchResult' | 'tip' | 'tippingComp' | 'tippingCompMember' | 'tippingCompTip'
 > &
   Partial<Pick<PrismaClient, 'tippingJokerRound'>>;
 
@@ -53,6 +53,8 @@ export interface TippingRoundMatch {
   readonly locked: boolean;
   readonly isMarginMatch: boolean;
   readonly myTip: { readonly pickedClub: string; readonly margin: number | null } | null;
+  /** On a comp's own sheet only: the usual tip this match takes when it is not changed. */
+  readonly usualTip?: { readonly pickedClub: string; readonly margin: number | null } | null;
   readonly outcome: TipOutcome;
   readonly homePoints: number | null;
   readonly awayPoints: number | null;
@@ -94,6 +96,8 @@ export interface TippingRoundView {
   readonly correct: number;
   readonly marginError: number | null;
   readonly nextLockAt: string | null;
+  /** The comp these tips count in, when they are not the usual ones. */
+  readonly comp?: { readonly id: string; readonly name: string } | null;
   readonly roundSummaries?: readonly TippingRoundSummary[];
   readonly seasonPulse?: TippingSeasonPulse;
   readonly jokerRound?: number | null;
@@ -107,8 +111,6 @@ export function currentRound(fixture: readonly TippingFixtureRow[], now: Date): 
   if (open) return open.round;
   return fixture.length ? Math.max(...fixture.map((match) => match.round)) : null;
 }
-
-const gameKey = (matchUid: string) => aflMatchJoinKey(matchUid) ?? matchUid;
 
 /**
  * Tips per club for each locked match, keyed by the match's join key so tips left on a row from
@@ -140,12 +142,19 @@ async function tipSplits(
   return splits;
 }
 
+/** With `compId`, that comp's own tips; null when the caller does not pick them apart in it. */
 export async function loadTippingRound(
-  input: { userId: string; season?: number; round?: number; now?: Date },
+  input: { userId: string; season?: number; round?: number; compId?: string; now?: Date },
   client: ReadClient = prisma
 ): Promise<TippingRoundView | null> {
   const now = input.now ?? new Date();
-  const season = input.season ?? (await tipSheetSeason(now, client));
+  const membership = input.compId
+    ? await loadOwnTipsMembership(client, { userId: input.userId, compId: input.compId })
+    : null;
+  if (input.compId && !membership?.ownTips) return null;
+  const comp = membership ? { id: membership.comp.id, name: membership.comp.name } : null;
+  const season = input.season ?? membership?.comp.season ?? (await tipSheetSeason(now, client));
+  if (membership && membership.comp.season !== season) return null;
   const fixture = await loadSeasonFixture(season, client);
   const rounds = [...new Set(fixture.map((match) => match.round))].sort((a, b) => a - b);
   const round = input.round ?? currentRound(fixture, now);
@@ -160,17 +169,24 @@ export async function loadTippingRound(
           correct: 0,
           marginError: null,
           nextLockAt: null,
+          comp,
         }
       : null;
   }
 
   const roundFixture = fixture.filter((match) => match.round === round);
-  const [results, seasonTips, jokerRow, intelMap] = await Promise.all([
+  const [results, usualTips, ownTips, jokerRow, intelMap] = await Promise.all([
     loadSeasonResults(season, client),
     client.tip.findMany({
       where: { userId: input.userId, season },
-      select: { matchUid: true, round: true, pickedClub: true, margin: true },
+      select: { matchUid: true, pickedClub: true, margin: true },
     }),
+    comp
+      ? client.tippingCompTip.findMany({
+          where: { compId: comp.id, userId: input.userId },
+          select: { matchUid: true, pickedClub: true, margin: true },
+        })
+      : [],
     client.tippingJokerRound
       ? client.tippingJokerRound.findUnique({
           where: { userId_season: { userId: input.userId, season } },
@@ -182,6 +198,7 @@ export async function loadTippingRound(
       return new Map<string, MatchIntel>();
     }),
   ]);
+  const seasonTips = compTips(usualTips, ownTips);
   const jokerRound = jokerRow?.round ?? null;
   const resIndex = resultIndex(results);
   const activeRound = currentRound(fixture, now);
@@ -198,12 +215,14 @@ export async function loadTippingRound(
   const splits = await tipSplits(client, season, round, lockedUids);
   const venues = new Map(roundFixture.map((match) => [match.matchUid, match.venue]));
   const tipOn = tipLookup(carryMargins(seasonTips, fixture));
+  const usualOn = tipLookup(carryMargins(usualTips, fixture));
 
   const matches = (scored?.picks ?? []).map((pick): TippingRoundMatch => {
     const clubs = splits.get(gameKey(pick.matchUid));
     const home = clubs?.get(pick.homeTeam) ?? 0;
     const away = clubs?.get(pick.awayTeam) ?? 0;
     const tip = tipOn(pick.matchUid);
+    const usual = usualOn(pick.matchUid);
     return {
       matchUid: pick.matchUid,
       homeTeam: pick.homeTeam,
@@ -213,6 +232,9 @@ export async function loadTippingRound(
       locked: pick.locked,
       isMarginMatch: pick.matchUid === scored?.marginMatchUid,
       myTip: tip ? { pickedClub: tip.pickedClub, margin: tip.margin } : null,
+      ...(comp && {
+        usualTip: usual ? { pickedClub: usual.pickedClub, margin: usual.margin } : null,
+      }),
       outcome: pick.outcome,
       homePoints: pick.homePoints,
       awayPoints: pick.awayPoints,
@@ -252,6 +274,7 @@ export async function loadTippingRound(
     correct: scored?.correct ?? 0,
     marginError: scored?.marginError ?? null,
     nextLockAt: nextLock ? nextLock.startTimeUtc.toISOString() : null,
+    comp,
     roundSummaries,
     seasonPulse: {
       totalCorrect: seasonScore.correct,
@@ -271,20 +294,27 @@ interface CompContext {
   readonly fixture: TippingFixtureRow[];
   readonly results: ReturnType<typeof resultIndex>;
   readonly tipsByUser: Map<string, StoredTip[]>;
+  /** Tips that count in one comp only, by comp and then tipster. */
+  readonly ownTips: Map<string, Map<string, StoredTip[]>>;
   readonly jokerByUser: Map<string, number>;
 }
 
 async function loadCompContext(
   client: ReadClient,
   season: number,
-  userIds: readonly string[]
+  userIds: readonly string[],
+  compIds: readonly string[]
 ): Promise<CompContext> {
-  const [fixture, results, tips, jokers] = await Promise.all([
+  const [fixture, results, tips, own, jokers] = await Promise.all([
     loadSeasonFixture(season, client),
     loadSeasonResults(season, client),
     client.tip.findMany({
       where: { season, userId: { in: [...userIds] } },
       select: { userId: true, matchUid: true, pickedClub: true, margin: true },
+    }),
+    client.tippingCompTip.findMany({
+      where: { compId: { in: [...compIds] } },
+      select: { compId: true, userId: true, matchUid: true, pickedClub: true, margin: true },
     }),
     client.tippingJokerRound
       ? client.tippingJokerRound.findMany({
@@ -299,11 +329,18 @@ async function loadCompContext(
     list.push(tip);
     tipsByUser.set(tip.userId, list);
   }
+  const ownTips = new Map<string, Map<string, StoredTip[]>>();
+  for (const tip of own) {
+    const byUser = ownTips.get(tip.compId) ?? new Map<string, StoredTip[]>();
+    byUser.set(tip.userId, [...(byUser.get(tip.userId) ?? []), tip]);
+    ownTips.set(tip.compId, byUser);
+  }
   const jokerByUser = new Map<string, number>(jokers.map((j) => [j.userId, j.round]));
-  return { fixture, results: resultIndex(results), tipsByUser, jokerByUser };
+  return { fixture, results: resultIndex(results), tipsByUser, ownTips, jokerByUser };
 }
 
 function scoreMembers(
+  compId: string,
   members: readonly { userId: string; displayName: string }[],
   context: CompContext,
   rules: { missedTip: TippingMissedTipRule; perfectRoundBonus: number; jokerEnabled?: boolean },
@@ -315,7 +352,11 @@ function scoreMembers(
     score: scoreTipster({
       fixture: context.fixture,
       results: context.results,
-      tips: context.tipsByUser.get(member.userId) ?? [],
+      // Read whatever the member has chosen since: a tip on a match that has started stands.
+      tips: compTips(
+        context.tipsByUser.get(member.userId) ?? [],
+        context.ownTips.get(compId)?.get(member.userId) ?? []
+      ),
       rules,
       now,
       jokerRound: rules.jokerEnabled ? (context.jokerByUser.get(member.userId) ?? null) : null,
@@ -333,6 +374,8 @@ export interface TippingCompSummary {
   readonly myRank: number | null;
   readonly myPoints: number;
   readonly jokerEnabled: boolean;
+  /** The tipster picks this comp's tips apart from their usual ones. */
+  readonly ownTips: boolean;
 }
 
 export async function loadMyTippingComps(
@@ -344,6 +387,7 @@ export async function loadMyTippingComps(
     where: { userId: input.userId },
     orderBy: { joinedAt: 'asc' },
     select: {
+      ownTips: true,
       comp: {
         select: {
           id: true,
@@ -369,15 +413,23 @@ export async function loadMyTippingComps(
   const contextsBySeason = new Map<number, CompContext>();
   await Promise.all(
     [...userIdsBySeason.entries()].map(async ([season, ids]) => {
-      contextsBySeason.set(season, await loadCompContext(client, season, [...ids]));
+      contextsBySeason.set(
+        season,
+        await loadCompContext(
+          client,
+          season,
+          [...ids],
+          memberships.flatMap(({ comp }) => (comp.season === season ? [comp.id] : []))
+        )
+      );
     })
   );
 
   const summaries: TippingCompSummary[] = [];
-  for (const { comp } of memberships) {
+  for (const { comp, ownTips } of memberships) {
     const context = contextsBySeason.get(comp.season)!;
     const ladder = buildLadder(
-      scoreMembers(comp.members, context, comp, now).map((row) => ({
+      scoreMembers(comp.id, comp.members, context, comp, now).map((row) => ({
         userId: row.userId,
         name: row.name,
         points: row.score.points,
@@ -395,6 +447,7 @@ export async function loadMyTippingComps(
       myRank: context.results.size > 0 ? (mine?.rank ?? null) : null,
       myPoints: mine?.points ?? 0,
       jokerEnabled: comp.jokerEnabled,
+      ownTips,
     });
   }
   // Latest season first, so a renewed comp sits above last year's; join order within a season.
@@ -433,6 +486,12 @@ export interface TippingCompView {
     readonly jokerEnabled?: boolean;
     readonly isOwner: boolean;
     readonly rulesLocked: boolean;
+  };
+  /** The viewer's own choice, which nobody else is sent. */
+  readonly myTips: {
+    readonly own: boolean;
+    /** Only worth showing to someone in two comps this season, or already on different tips. */
+    readonly offered: boolean;
   };
   readonly ladder: readonly TippingLadderRow[];
   readonly round: number | null;
@@ -495,20 +554,27 @@ export async function loadTippingCompView(
   const comp = await client.tippingComp.findUnique({
     where: { id: input.compId },
     include: {
-      members: { select: { userId: true, displayName: true } },
+      members: { select: { userId: true, displayName: true, ownTips: true } },
       renewal: { select: linkedSelect },
       renewedFrom: { select: linkedSelect },
     },
   });
   // A comp is visible only to its members; anyone else gets the same answer as no comp at all.
-  if (!comp || !comp.members.some((member) => member.userId === input.userId)) return null;
+  const me = comp?.members.find((member) => member.userId === input.userId);
+  if (!comp || !me) return null;
 
-  const context = await loadCompContext(
-    client,
-    comp.season,
-    comp.members.map((member) => member.userId)
-  );
-  const scored = scoreMembers(comp.members, context, comp, now);
+  const [context, compsThisSeason] = await Promise.all([
+    loadCompContext(
+      client,
+      comp.season,
+      comp.members.map((member) => member.userId),
+      [comp.id]
+    ),
+    client.tippingCompMember.count({
+      where: { userId: input.userId, comp: { season: comp.season } },
+    }),
+  ]);
+  const scored = scoreMembers(comp.id, comp.members, context, comp, now);
   const ladder = buildLadder(
     scored.map((row) => ({
       userId: row.userId,
@@ -598,6 +664,7 @@ export async function loadTippingCompView(
       isOwner,
       rulesLocked: firstStarted,
     },
+    myTips: { own: me.ownTips, offered: !finished && (me.ownTips || compsThisSeason > 1) },
     ladder,
     round,
     rounds,
@@ -696,6 +763,8 @@ export interface TippingHubView {
 
 export interface TippingCompsHubView {
   readonly comps: readonly TippingCompSummary[];
+  /** Already in a comp of the season new ones go on. */
+  readonly offerOwnTips: boolean;
   readonly displayName: string;
 }
 
@@ -723,12 +792,14 @@ export async function loadTippingCompsHubView(
   input: { userId: string; now?: Date },
   client: HubReadClient = prisma
 ): Promise<TippingCompsHubView> {
-  const [comps, user] = await Promise.all([
+  const [comps, user, season] = await Promise.all([
     loadMyTippingComps({ userId: input.userId, now: input.now }, client),
     client.user.findUnique({ where: { id: input.userId }, select: { displayName: true } }),
+    compSeason(input.now ?? new Date(), client),
   ]);
   return {
     comps,
+    offerOwnTips: comps.some((comp) => comp.season === season),
     displayName: user?.displayName ?? '',
   };
 }

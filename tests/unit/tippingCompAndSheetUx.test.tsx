@@ -26,6 +26,7 @@ const SAMPLE_COMP_VIEW: TippingCompView = {
     isOwner: true,
     rulesLocked: false,
   },
+  myTips: { own: false, offered: false },
   ladder: [
     {
       userId: 'user-1',
@@ -329,6 +330,7 @@ describe('TipSheet Joker card', () => {
     myRank: null,
     myPoints: 0,
     jokerEnabled,
+    ownTips: false,
   });
 
   it('offers the Joker only when a comp this season counts it', () => {
@@ -340,5 +342,74 @@ describe('TipSheet Joker card', () => {
 
     rerender(<TipSheet initialView={SAMPLE_ROUND_VIEW} comps={[comp(false), comp(true)]} />);
     expect(screen.getByRole('button', { name: 'Play Joker on Round 1' })).toBeEnabled();
+  });
+});
+
+describe('different tips in one comp', () => {
+  const [first, second] = SAMPLE_ROUND_VIEW.matches;
+  const compSheet: TippingRoundView = {
+    ...SAMPLE_ROUND_VIEW,
+    comp: { id: 'comp-1', name: 'Office Footy' },
+    matches: [
+      {
+        ...first,
+        myTip: { pickedClub: 'Collingwood', margin: 12 },
+        usualTip: { pickedClub: 'Carlton', margin: 20 },
+      },
+      {
+        ...second,
+        myTip: { pickedClub: 'Geelong', margin: null },
+        usualTip: { pickedClub: 'Geelong', margin: null },
+      },
+    ],
+  };
+  const officeFooty: TippingCompSummary = {
+    id: 'comp-1',
+    name: 'Office Footy',
+    season: 2026,
+    memberCount: 4,
+    isOwner: false,
+    myRank: null,
+    myPoints: 0,
+    jokerEnabled: false,
+    ownTips: true,
+  };
+
+  it('names the comp, marks only the changed match and puts the usual tip back', () => {
+    render(<TipSheet initialView={compSheet} comps={[officeFooty]} />);
+    expect(screen.getByRole('button', { name: 'Office Footy' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getByText(/These count only in Office Footy/)).toBeInTheDocument();
+    const useUsual = screen.getAllByRole('button', { name: /^Use usual tip/ });
+    expect(useUsual).toHaveLength(1);
+
+    fireEvent.click(useUsual[0]);
+    expect(screen.queryByRole('button', { name: /^Use usual tip/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Carlton/ })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('shows no switch to someone with one set of tips', () => {
+    render(
+      <TipSheet initialView={SAMPLE_ROUND_VIEW} comps={[{ ...officeFooty, ownTips: false }]} />
+    );
+    expect(screen.queryByRole('button', { name: 'Usual tips' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Your tips count in every comp you are in/)).toBeInTheDocument();
+  });
+
+  it('offers the choice on the comp page only when it is worth making', () => {
+    const { rerender } = render(<CompView view={SAMPLE_COMP_VIEW} />);
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    rerender(<CompView view={{ ...SAMPLE_COMP_VIEW, myTips: { own: false, offered: true } }} />);
+    expect(screen.getByRole('radio', { name: /Use my usual tips/ })).toBeChecked();
+    expect(screen.queryByRole('link', { name: 'Tip for this comp' })).not.toBeInTheDocument();
+    rerender(
+      <CompView key="own" view={{ ...SAMPLE_COMP_VIEW, myTips: { own: true, offered: true } }} />
+    );
+    expect(screen.getByRole('link', { name: 'Tip for this comp' })).toHaveAttribute(
+      'href',
+      '/tipping/play?comp=comp-1'
+    );
   });
 });

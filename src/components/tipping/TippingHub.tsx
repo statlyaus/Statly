@@ -156,7 +156,9 @@ export function TippingHub({ round, comps, displayName }: TippingHubProps): Reac
                   : 'Upcoming round'}
               </h2>
               <p className="mt-0.5 font-sans text-xs text-muted-foreground">
-                Your picks apply to every comp you belong to.
+                {comps.some((comp) => comp.ownTips)
+                  ? 'These are your usual tips.'
+                  : 'Your picks apply to every comp you belong to.'}
               </p>
             </div>
             <div className="flex gap-4">

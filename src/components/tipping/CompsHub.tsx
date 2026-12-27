@@ -19,6 +19,7 @@ import { createTippingComp, joinTippingComp } from '@/lib/tippingClient';
 import { cn } from '@/lib/utils';
 import type { TippingCompSummary } from '@/server/tipping/readModels';
 
+import { CompTipsChoice } from './CompTipsChoice';
 import { MISSED_TIP_HINT, MISSED_TIP_LABEL } from './tippingFormat';
 import { useRefreshOnReturn } from './useRefreshOnReturn';
 
@@ -50,10 +51,13 @@ function looksLikeUrl(value: string): boolean {
 
 export function CompsHub({
   comps,
+  offerOwnTips = false,
   initialCode,
   initialDisplayName = '',
 }: {
   comps: readonly TippingCompSummary[];
+  /** Already in a comp this season, so a new one could have tips of its own. */
+  offerOwnTips?: boolean;
   initialCode: string;
   initialDisplayName?: string;
 }): React.JSX.Element {
@@ -68,6 +72,8 @@ export function CompsHub({
   const [codeExtractedFromLink, setCodeExtractedFromLink] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
+  const [joinOwnTips, setJoinOwnTips] = useState(false);
+  const [createOwnTips, setCreateOwnTips] = useState(false);
 
   const [compName, setCompName] = useState('');
   const [rule, setRule] = useState<Rule>('NONE');
@@ -108,7 +114,11 @@ export function CompsHub({
     setJoining(true);
     setJoinError(null);
     setAlreadyIn(null);
-    const result = await joinTippingComp({ code: joinCode, displayName });
+    const result = await joinTippingComp({
+      code: joinCode,
+      displayName,
+      ownTips: joinOwnTips,
+    });
     if (!result.ok) {
       if (result.compId) setAlreadyIn({ compId: result.compId, message: result.error });
       else setJoinError(`Not joined. ${result.error}`);
@@ -132,6 +142,7 @@ export function CompsHub({
       missedTip: rule,
       perfectRoundBonus: bonus,
       jokerEnabled,
+      ownTips: createOwnTips,
     });
     if (!result.ok) {
       setCreateError(`Comp not created. ${result.error}`);
@@ -327,6 +338,9 @@ export function CompsHub({
                 ? 'Invite code extracted from the pasted link.'
                 : 'Enter the 8-character code from your comp organiser, or paste their invite link.'}
             </p>
+            {offerOwnTips ? (
+              <CompTipsChoice name="join-tips" ownTips={joinOwnTips} onChange={setJoinOwnTips} />
+            ) : null}
             {joinError ? (
               <p
                 role="alert"
@@ -475,6 +489,13 @@ export function CompsHub({
                 </div>
               ) : null}
             </div>
+            {offerOwnTips ? (
+              <CompTipsChoice
+                name="create-tips"
+                ownTips={createOwnTips}
+                onChange={setCreateOwnTips}
+              />
+            ) : null}
             {createError ? (
               <p
                 role="alert"

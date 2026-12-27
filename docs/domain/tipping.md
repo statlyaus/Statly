@@ -10,8 +10,9 @@ instruction on 2026-12-16 where a choice was needed.
 
 ## Tips
 
-- A tip is one user's pick of the winner of one match (`Tip`, unique per user and match). Tips
-  belong to the user, not to a comp: one set of tips counts in every comp the user is in.
+- A tip is one user's pick of the winner of one match (`Tip`, unique per user and match). These
+  are the usual tips, and they count in every comp the user is in unless they have picked something
+  different for one ([below](#different-tips-in-one-comp)).
 - Each match locks at its scheduled start (`AflMatch.startTimeUtc`). A tip can be entered or
   changed until then. `saveTips` (`src/server/tipping/tipCommands.ts`) stores each tip with one SQL
   statement that succeeds only while the match is still `scheduled`, starts after the database's
@@ -39,6 +40,29 @@ instruction on 2026-12-16 where a choice was needed.
   the round it was given for (`carryMargins`), as long as the tipster has tipped that match and has no
   margin on another match of the round. The tip sheet shows it there, and it can be changed until that
   match starts. Clearing it brings it back; enter 0 to tip no margin.
+
+## Different tips in one comp
+
+Owner decision, 27 December 2026: a player can tip differently in a comp, and every match they leave
+alone takes their usual tip.
+
+- `TippingCompMember.ownTips` is the player's choice, off by default. It is offered when they start or
+  join a comp while already in one that season, and on the comp page at any time until the season ends.
+  Nobody else in the comp is told. Renewing a comp carries it over.
+- `TippingCompTip` holds only what differs, one row per comp, user and match. `compTips`
+  (`src/server/tipping/compTips.ts`) lays those rows over the usual tips by game, so a tip made before a
+  home and away swap still counts. A match with no row follows the usual tip, including later changes.
+- `saveTips` with a `compId` writes these rows under the same lock at the bounce, clubs and margin rules
+  as a usual tip. One equal to the usual tip, club and margin, is removed instead. On the margin match
+  a row with no margin means no margin in that comp.
+- Scoring reads the rows whatever `ownTips` says now. Going back to the usual tips
+  (`setOwnTippingTips`), and joining again after leaving, remove the rows for matches that have not
+  started and keep the rest, so a match that has started keeps the tip it had. Once a round has started
+  a row also stays if it, or the usual tip under it, has a margin, because the switch would move the
+  margin after the first result is known.
+- A save for a comp locks the comp row and then the `User` row, the order leaving and account deletion use.
+- The Joker is one round for every comp, and the Gauntlet has its own picks. The tip split, reminders, the
+  hub and match cards use the usual tips.
 
 ## Scoring
 
@@ -105,7 +129,7 @@ scored is stored, so a corrected result re-scores every comp the next time it is
   after a renew does not change the renewal. Carried tipsters are not
   notified; the new comp shows at the top of their comps list with a note that they can leave.
   Deleting either comp keeps the other.
-- Deleting a Statly account removes its tips, Joker rounds, Gauntlet picks and memberships. Each comp it owned passes to the
+- Deleting a Statly account removes its tips (usual and per comp), Joker rounds, Gauntlet picks and memberships. Each comp it owned passes to the
   tipster who joined next, or is deleted when nobody else is in it.
 - Saving a tip or a Joker, and making or joining a comp, lock the player's `User` row before they write
   (`src/server/account/accountRow.ts`), as saving a Gauntlet pick or a display name does. A save under way is removed
@@ -315,7 +339,7 @@ result.
 
 ## Not built yet
 
-Reminders before the first lock of a round and a confidence mode are candidates for later changes.
+A confidence mode is a candidate for a later change.
 
 ## Local walkthrough
 

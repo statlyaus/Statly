@@ -26,17 +26,22 @@ export default async function TippingPlayPage({
   if (!userId) redirect(loginRedirectPath('/tipping/play', params));
   const season = wholeNumber(params.season);
   const round = wholeNumber(params.round);
-  const [view, comps, gauntlet, remindersOn] = await Promise.all([
-    loadTippingRound({ userId, season, round }),
-    loadMyTippingComps({ userId }),
+  const comps = await loadMyTippingComps({ userId });
+  const comp = comps.find((c) => c.id === params.comp && c.ownTips);
+  // A comp the player left, or that went back to their usual tips.
+  if (params.comp && (!comp || (season !== undefined && season !== comp.season))) {
+    redirect('/tipping/play');
+  }
+  const [view, gauntlet, remindersOn] = await Promise.all([
+    loadTippingRound({ userId, season: season ?? comp?.season, round, compId: comp?.id }),
     loadGauntletCard({ userId, season }).catch(() => null),
     tipRemindersOn(userId),
   ]);
   if (!view) notFound();
-  // Keyed by round so moving between rounds starts a fresh sheet.
+  // Keyed by round and comp so moving between them starts a fresh sheet.
   return (
     <TipSheet
-      key={`${view.season}-${view.round}`}
+      key={`${view.season}-${view.round}-${comp?.id ?? ''}`}
       initialView={view}
       comps={comps}
       gauntlet={gauntlet}

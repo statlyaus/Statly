@@ -23,6 +23,7 @@ export default async function TippingCompsPage({
   return (
     <CompsHub
       comps={view.comps}
+      offerOwnTips={view.offerOwnTips}
       initialCode={typeof code === 'string' ? code.slice(0, 16) : ''}
       initialDisplayName={view.displayName}
     />

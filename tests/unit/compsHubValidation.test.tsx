@@ -172,3 +172,25 @@ describe('CompsHub joining and starting', () => {
     );
   });
 });
+
+describe('CompsHub tips for a second comp', () => {
+  it('asks only someone already in a comp, and sends the choice', async () => {
+    mocks.joinTippingComp.mockResolvedValue({ ok: false, message: 'No.' });
+    const { rerender } = render(
+      <CompsHub comps={[]} initialCode="ABCD1234" initialDisplayName="Rob" />
+    );
+    expect(screen.queryByRole('radio')).toBeNull();
+
+    rerender(<CompsHub comps={[]} offerOwnTips initialCode="ABCD1234" initialDisplayName="Rob" />);
+    const [different] = screen.getAllByRole('radio', { name: /Pick different tips for this comp/ });
+    fireEvent.click(different);
+    fireEvent.click(screen.getByRole('button', { name: 'Join comp' }));
+    await waitFor(() =>
+      expect(mocks.joinTippingComp).toHaveBeenCalledWith({
+        code: 'ABCD1234',
+        displayName: 'Rob',
+        ownTips: true,
+      })
+    );
+  });
+});

@@ -24,6 +24,7 @@ import {
   removeTippingCompMember,
   renewTippingComp,
   rotateTippingCompInvite,
+  setOwnTipsInTippingComp,
   updateTippingComp,
   type TippingActionResult,
   type UpdateTippingCompInput,
@@ -32,6 +33,7 @@ import { cn } from '@/lib/utils';
 import type { TippingCompView } from '@/server/tipping/readModels';
 
 import { MISSED_TIP_HINT, MISSED_TIP_LABEL } from './tippingFormat';
+import { CompTipsChoice } from './CompTipsChoice';
 import { TippingNameForm } from './TippingNameForm';
 import { useRefreshOnReturn } from './useRefreshOnReturn';
 
@@ -62,6 +64,8 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
   const [jokerEnabled, setJokerEnabled] = useState(Boolean(comp.jokerEnabled));
   const [renewName, setRenewName] = useState(comp.name);
   const [busy, setBusy] = useState(false);
+  // Shown from the click on, not from when the page has been read again.
+  const [ownTips, setOwnTips] = useState(view.myTips.own);
 
   useRefreshOnReturn();
 
@@ -131,6 +135,29 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
       'Comp settings saved.',
       'Settings not saved.'
     );
+  }
+
+  async function changeTips(own: boolean) {
+    if (
+      !own &&
+      !(await confirm({
+        title: `Use your usual tips in ${comp.name}?`,
+        description:
+          'Tips you changed for this comp go back to your usual ones. Matches that have started keep the tips they had.',
+        confirmLabel: 'Use my usual tips',
+      }))
+    ) {
+      return;
+    }
+    setOwnTips(own);
+    const saved = await run(
+      () => setOwnTipsInTippingComp(comp.id, own),
+      own
+        ? `You can now pick different tips for ${comp.name}.`
+        : `Your usual tips now count in ${comp.name}.`,
+      'Nothing changed.'
+    );
+    if (!saved) setOwnTips(!own);
   }
 
   async function rotateCode() {
@@ -546,6 +573,34 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
               </table>
             </div>
           )}
+        </section>
+      ) : null}
+
+      {view.myTips.offered ? (
+        <section
+          aria-labelledby="my-tips-heading"
+          className="space-y-4 rounded-cut border border-border bg-card p-6"
+        >
+          <h2 id="my-tips-heading" className="heading-card break-words text-foreground">
+            Your settings in {comp.name}
+          </h2>
+          <CompTipsChoice
+            name="comp-tips"
+            ownTips={ownTips}
+            disabled={busy}
+            onChange={(own) => void changeTips(own)}
+          />
+          <p className="font-sans text-sm text-muted-foreground">
+            You can change this at any time. Matches that have started keep the tips they had.
+          </p>
+          {ownTips && !busy ? (
+            <Link
+              href={`/tipping/play?comp=${comp.id}`}
+              className={buttonStyles({ variant: 'outline' })}
+            >
+              Tip for this comp
+            </Link>
+          ) : null}
         </section>
       ) : null}
 

@@ -55,7 +55,10 @@ export async function GET(request: NextRequest, { params }: Params) {
 
 const checkSaveRateLimit = withRateLimit(rateLimitConfigs.api);
 
-/** PUT /api/tipping/rounds/:season/:round - save tips; reports which landed and which did not. */
+/**
+ * PUT /api/tipping/rounds/:season/:round - save the caller's usual tips, or with `compId` the tips for
+ * that comp only; reports which landed and which did not.
+ */
 export async function PUT(request: NextRequest, { params }: Params) {
   const userId = await getAuthenticatedUserId(request);
   if (!userId) return tippingUnauthorized();
@@ -71,11 +74,16 @@ export async function PUT(request: NextRequest, { params }: Params) {
   const tips = parseTips(body.tips);
   if (!tips) return tippingJson({ success: false, error: 'Send tips as a list.' }, 400);
 
-  const result = await saveTips({ userId, ...parsed, tips });
+  const { compId } = body;
+  if (compId !== undefined && typeof compId !== 'string') {
+    return tippingJson({ success: false, error: 'Comp not found.' }, 404);
+  }
+
+  const result = await saveTips({ userId, ...parsed, tips, compId });
   if (!result.ok) return tippingFailure(result);
   // The tips are committed: a failed re-read must not report them as not saved. The sheet keeps
   // its own copy when `round` is null.
-  const view = await loadTippingRound({ userId, ...parsed }).catch((error: unknown) => {
+  const view = await loadTippingRound({ userId, ...parsed, compId }).catch((error: unknown) => {
     logger.error('tipping: round re-read failed after tips were saved', error, {
       season: parsed.season,
       round: parsed.round,

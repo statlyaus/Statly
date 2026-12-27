@@ -4,8 +4,9 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
 
+import { compTips, gameKey, loadOwnTipsMembership } from './compTips';
 import { loadSeasonFixture } from './fixture';
-import { marginMatchFor, tipLookup, tipsterMarginMatch } from './scoring';
+import { carryMargins, marginMatchFor, tipLookup, tipsterMarginMatch } from './scoring';
 import { ACCOUNT_DELETED, ensureAccountRow } from '@/server/account/accountRow';
 
 export const MAX_MARGIN = 300;
@@ -26,11 +27,28 @@ export type SaveTipsResult =
     }
   | {
       ok: false;
-      code: 'invalid-input' | 'invalid-margin' | 'margin-not-allowed' | 'account-deleted';
+      code:
+        | 'invalid-input'
+        | 'invalid-margin'
+        | 'margin-not-allowed'
+        | 'account-deleted'
+        | 'not-found'
+        | 'own-tips-off';
       message: string;
     };
 
-type TipClient = Pick<PrismaClient, '$transaction' | 'aflMatch' | 'tip'>;
+type TipClient = Pick<
+  PrismaClient,
+  '$transaction' | 'aflMatch' | 'tip' | 'tippingCompMember' | 'tippingCompTip'
+>;
+
+const STORED = { matchUid: true, pickedClub: true, margin: true } as const;
+const COMP_NOT_FOUND = { ok: false, code: 'not-found', message: 'Comp not found.' } as const;
+const OWN_TIPS_OFF = {
+  ok: false,
+  code: 'own-tips-off',
+  message: 'This comp is on your usual tips. Choose different tips on its page first.',
+} as const;
 
 /**
  * Saves a tipster's tips for one round and reports what persisted. Each tip is written by one
@@ -38,12 +56,21 @@ type TipClient = Pick<PrismaClient, '$transaction' | 'aflMatch' | 'tip'>;
  * database's clock, sits in this season and round, and the club is playing in it, so a tip can
  * never land after the bounce whatever the app server's clock says. Tips that did not land are
  * returned with the reason; nothing is quietly changed.
+ *
+ * With `compId` the tips count in that comp only. One that matches the usual tip is not kept, so the
+ * comp follows the usual tip on that match again.
  */
 export async function saveTips(
-  input: { userId: string; season: number; round: number; tips: readonly TipInput[] },
+  input: {
+    userId: string;
+    season: number;
+    round: number;
+    tips: readonly TipInput[];
+    compId?: string;
+  },
   client: TipClient = prisma
 ): Promise<SaveTipsResult> {
-  const { userId, season, round, tips } = input;
+  const { userId, season, round, tips, compId } = input;
   if (
     tips.length === 0 ||
     tips.length > 20 ||
@@ -71,13 +98,20 @@ export async function saveTips(
     }
   }
 
-  const [fixture, storedTips] = await Promise.all([
+  if (compId !== undefined) {
+    const member = await loadOwnTipsMembership(client, { userId, compId });
+    if (!member || member.comp.season !== season) return COMP_NOT_FOUND;
+    if (!member.ownTips) return OWN_TIPS_OFF;
+  }
+
+  const [fixture, usualTips, ownTips] = await Promise.all([
     loadSeasonFixture(season, client),
-    client.tip.findMany({
-      where: { userId, season, round },
-      select: { matchUid: true, pickedClub: true, margin: true },
-    }),
+    client.tip.findMany({ where: { userId, season, round }, select: STORED }),
+    compId === undefined
+      ? []
+      : client.tippingCompTip.findMany({ where: { compId, userId }, select: STORED }),
   ]);
+  const storedTips = compTips(usualTips, ownTips);
   const roundMatches = fixture.filter((match) => match.round === round);
   const liveMatchUids = new Set(roundMatches.map((match) => match.matchUid));
   // The round's margin match, or the match the tipster's stored margin is already on if a time
@@ -122,20 +156,42 @@ export async function saveTips(
   const eligibleTips = tips.filter((tip) => liveMatchUids.has(tip.matchUid));
   const written = eligibleTips.length
     ? await client.$transaction(async (tx) => {
-        if (!(await ensureAccountRow(tx, userId, 'Tipster'))) return null;
+        if (compId !== undefined) {
+          // The comp before the User row, the order leaving and account deletion lock them in.
+          const comp = await tx.$queryRaw<{ id: string }[]>`
+            SELECT "id" FROM "TippingComp" WHERE "id" = ${compId} FOR KEY SHARE`;
+          if (comp.length === 0) return COMP_NOT_FOUND;
+        }
+        if (!(await ensureAccountRow(tx, userId, 'Tipster'))) return ACCOUNT_DELETED;
+        if (compId !== undefined) {
+          const member = await loadOwnTipsMembership(tx, { userId, compId });
+          if (!member) return COMP_NOT_FOUND;
+          if (!member.ownTips) return OWN_TIPS_OFF;
+        }
 
         const ids = eligibleTips.map(() => randomUUID());
         const matchUids = eligibleTips.map((tip) => tip.matchUid);
         const pickedClubs = eligibleTips.map((tip) => tip.pickedClub);
         const margins = eligibleTips.map((tip) => tip.margin);
 
+        const insert =
+          compId === undefined
+            ? Prisma.sql`
+            INSERT INTO "Tip" ("id", "userId", "matchUid", "season", "round", "pickedClub", "margin", "createdAt", "updatedAt")
+            SELECT t.id, ${userId}, m."matchUid", m."season", m."roundNumber", t.picked_club, t.margin,
+                   (now() AT TIME ZONE 'UTC'), (now() AT TIME ZONE 'UTC')`
+            : Prisma.sql`
+            INSERT INTO "TippingCompTip" ("id", "compId", "userId", "matchUid", "pickedClub", "margin", "createdAt", "updatedAt")
+            SELECT t.id, ${compId}, ${userId}, m."matchUid", t.picked_club, t.margin,
+                   (now() AT TIME ZONE 'UTC'), (now() AT TIME ZONE 'UTC')`;
+        const conflict =
+          compId === undefined
+            ? Prisma.sql`("userId", "matchUid")`
+            : Prisma.sql`("compId", "userId", "matchUid")`;
         const landedRows = await tx.$queryRaw<
           { matchUid: string; pickedClub: string; margin: number | null }[]
         >(
-          Prisma.sql`
-            INSERT INTO "Tip" ("id", "userId", "matchUid", "season", "round", "pickedClub", "margin", "createdAt", "updatedAt")
-            SELECT t.id, ${userId}, m."matchUid", m."season", m."roundNumber", t.picked_club, t.margin,
-                   (now() AT TIME ZONE 'UTC'), (now() AT TIME ZONE 'UTC')
+          Prisma.sql`${insert}
               FROM (
                 SELECT unnest(${ids}::text[]) AS id,
                        unnest(${matchUids}::text[]) AS match_uid,
@@ -150,12 +206,37 @@ export async function saveTips(
                AND t.picked_club IN (m."homeTeam", m."awayTeam")
              -- One lock order, so two tabs saving the same matches cannot deadlock.
              ORDER BY m."matchUid"
-            ON CONFLICT ("userId", "matchUid") DO UPDATE
+            ON CONFLICT ${conflict} DO UPDATE
                SET "pickedClub" = EXCLUDED."pickedClub",
                    "margin" = EXCLUDED."margin",
                    "updatedAt" = EXCLUDED."updatedAt"
             RETURNING "matchUid", "pickedClub", "margin"`
         );
+
+        if (compId !== undefined) {
+          // Read under the User row's lock, so a usual tip saved at the same moment is seen.
+          const usualNow = await tx.tip.findMany({
+            where: { userId, season, round },
+            select: STORED,
+          });
+          const usualOn = tipLookup(carryMargins(usualNow, fixture));
+          const same = new Set(
+            landedRows
+              .filter((tip) => {
+                const usual = usualOn(tip.matchUid);
+                return usual?.pickedClub === tip.pickedClub && usual.margin === tip.margin;
+              })
+              .map((tip) => gameKey(tip.matchUid))
+          );
+          const own = same.size
+            ? await tx.tippingCompTip.findMany({
+                where: { compId, userId },
+                select: { id: true, matchUid: true },
+              })
+            : [];
+          const back = own.filter((tip) => same.has(gameKey(tip.matchUid))).map((tip) => tip.id);
+          if (back.length) await tx.tippingCompTip.deleteMany({ where: { id: { in: back } } });
+        }
 
         const landedByUid = new Map(landedRows.map((row) => [row.matchUid, row]));
         const landed = eligibleTips
@@ -180,10 +261,10 @@ export async function saveTips(
               },
             })
           : [];
-        return { saved: landed, matches: unlandedMatches };
+        return { ok: true as const, saved: landed, matches: unlandedMatches };
       })
-    : { saved: [], matches: [] };
-  if (!written) return ACCOUNT_DELETED;
+    : { ok: true as const, saved: [], matches: [] };
+  if (!written.ok) return written;
   const { saved, matches } = written;
 
   const landedUids = new Set(saved.map((tip) => tip.matchUid));
