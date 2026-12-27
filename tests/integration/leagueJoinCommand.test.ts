@@ -16,6 +16,11 @@ import {
   joinLeague,
   removeDeletedAccountFromLeague,
 } from '@/server/leagues/memberCommands';
+import {
+  getLeagueKeepers,
+  importPriorRosters,
+  saveTeamKeepers,
+} from '@/server/leagues/keeperCommands';
 import { activateLeagueSeason } from './helpers/leagueSeason';
 
 // Publication looks up AFL round timings; `duringPublish` runs once inside that lookup, after
@@ -354,6 +359,175 @@ describe('league join command', () => {
       expect(await draftOrderUserIds()).toEqual([ownerUserId, alphaUserId]);
     }
   );
+
+  describe('a departed team’s squad', () => {
+    const PLAYER = 'integration-join-command-player';
+    const players = ['a', 'b', 'c'].map((name) => `${PLAYER}-${name}`);
+    const [ownerMemberId, alphaMemberId, bravoMemberId] = memberIds as [string, string, string];
+    const removePlayers = () =>
+      prisma.player.deleteMany({ where: { id: { startsWith: `${PLAYER}-` } } });
+    const leave = (userId: string) =>
+      prisma.$transaction((tx) =>
+        removeDeletedAccountFromLeague(tx, { leagueId: FIXTURE.leagueId, userId })
+      );
+    const squads = async () => {
+      const rows = await prisma.leaguePriorRosterPlayer.findMany({
+        where: { leagueId: FIXTURE.leagueId },
+        orderBy: { playerId: 'asc' },
+        select: { playerId: true, member: { select: { userId: true } } },
+      });
+      return Object.fromEntries(rows.map((row) => [row.playerId, row.member.userId]));
+    };
+    const posts = () =>
+      prisma.socialMessage.findMany({
+        where: { leagueId: FIXTURE.leagueId, relatedEntityType: 'SQUAD_INHERITED' },
+        select: { content: true },
+      });
+
+    beforeEach(async () => {
+      await removePlayers();
+      await prisma.player.createMany({
+        data: players.map((id) => ({
+          id,
+          name: id,
+          position: 'MID',
+          club: 'Carlton',
+        })),
+      });
+      await prisma.leagueSettings.update({
+        where: { id: FIXTURE.settingsId },
+        data: { keeperCount: 2 },
+      });
+      const { activeSeasonId } = await prisma.league.findUniqueOrThrow({
+        where: { id: FIXTURE.leagueId },
+      });
+      const season = { leagueId: FIXTURE.leagueId, seasonId: activeSeasonId! };
+      await prisma.leaguePriorRosterPlayer.createMany({
+        data: [alphaMemberId, alphaMemberId, ownerMemberId].map((memberId, index) => ({
+          ...season,
+          sourceSeasonId: activeSeasonId!,
+          memberId,
+          playerId: players[index]!,
+        })),
+      });
+      await prisma.leagueKeeper.create({
+        data: { ...season, memberId: alphaMemberId, playerId: players[0]! },
+      });
+    });
+    afterAll(removePlayers);
+
+    it('goes to the coach who joins in its place, with the keepers already saved', async () => {
+      await leave(alphaUserId);
+      await expect(join(charlieUserId, 'Charlie')).resolves.toMatchObject({ ok: true });
+
+      expect(await squads()).toEqual({
+        [players[0]!]: charlieUserId,
+        [players[1]!]: charlieUserId,
+        [players[2]!]: ownerUserId,
+      });
+      const keepers = await getLeagueKeepers({
+        leagueId: FIXTURE.leagueId,
+        userId: charlieUserId,
+      });
+      expect(keepers.teams.find((team) => team.isViewer)).toMatchObject({
+        eligibleCount: 2,
+        keptPlayers: [{ playerId: players[0] }],
+      });
+      await expect(
+        saveTeamKeepers({
+          leagueId: FIXTURE.leagueId,
+          userId: charlieUserId,
+          playerIds: [players[1]!],
+        })
+      ).resolves.toBeDefined();
+      expect(await posts()).toEqual([
+        {
+          content:
+            'Charlie took over last season’s squad from a team that left. Its keepers can be changed in the Draft tab until they lock.',
+        },
+      ]);
+    });
+
+    it('goes to one coach only, the first to join', async () => {
+      await leave(alphaUserId);
+      await prisma.leagueSettings.update({
+        where: { id: FIXTURE.settingsId },
+        data: { maxTeams: 4 },
+      });
+      await join(charlieUserId, 'Charlie');
+      await join(deltaUserId, 'Delta');
+      expect(Object.values(await squads())).not.toContain(deltaUserId);
+      expect(await posts()).toHaveLength(1);
+    });
+
+    it('stays with a coach who left and came back', async () => {
+      await leave(alphaUserId);
+      await expect(join(alphaUserId, 'Alpha')).resolves.toMatchObject({ ok: true });
+      expect((await squads())[players[0]!]).toBe(alphaUserId);
+      expect(await posts()).toEqual([]);
+    });
+
+    it('waits for whoever claims the imported team it belongs to', async () => {
+      const slot = await prisma.leagueMigrationSlot.create({
+        data: {
+          leagueId: FIXTURE.leagueId,
+          teamName: 'Imported',
+          status: 'CLAIMED',
+          claimedByMemberId: alphaMemberId,
+        },
+      });
+      await prisma.leagueSettings.update({
+        where: { id: FIXTURE.settingsId },
+        data: { maxTeams: 4 },
+      });
+      await leave(alphaUserId);
+
+      await expect(join(charlieUserId, 'Charlie')).resolves.toMatchObject({ ok: true });
+      expect((await squads())[players[0]!]).toBe(alphaUserId);
+      await expect(
+        joinLeague({
+          leagueId: FIXTURE.leagueId,
+          userId: deltaUserId,
+          migrationSlotId: slot.id,
+        })
+      ).resolves.toMatchObject({ ok: true });
+      expect((await squads())[players[0]!]).toBe(deltaUserId);
+    });
+
+    it('survives a commissioner importing another team’s roster', async () => {
+      await leave(alphaUserId);
+      await importPriorRosters({
+        leagueId: FIXTURE.leagueId,
+        userId: ownerUserId,
+        rosters: [{ memberId: ownerMemberId, playerIds: [players[1]!, players[2]!] }],
+      });
+      await join(charlieUserId, 'Charlie');
+      expect(await squads()).toEqual({
+        [players[0]!]: charlieUserId,
+        [players[1]!]: ownerUserId,
+        [players[2]!]: ownerUserId,
+      });
+    });
+
+    it('goes out in the order the teams left', async () => {
+      const { activeSeasonId } = await prisma.league.findUniqueOrThrow({
+        where: { id: FIXTURE.leagueId },
+      });
+      // Bravo left before alpha does.
+      await prisma.leaguePriorRosterPlayer.updateMany({
+        where: { seasonId: activeSeasonId!, playerId: players[2]! },
+        data: { memberId: bravoMemberId },
+      });
+      await leave(alphaUserId);
+      await join(charlieUserId, 'Charlie');
+      await join(deltaUserId, 'Delta');
+      expect(await squads()).toEqual({
+        [players[0]!]: deltaUserId,
+        [players[1]!]: deltaUserId,
+        [players[2]!]: charlieUserId,
+      });
+    });
+  });
 
   it('makes the next manager the owner of a league everyone has left', async () => {
     for (const userId of [alphaUserId, ownerUserId]) {
