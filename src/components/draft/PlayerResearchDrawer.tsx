@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Columns2, ExternalLink, ListPlus, Pin, Star, X } from 'lucide-react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
+import { formatSignedZ } from '@/lib/formatters';
 import {
   alertStyles,
   badgeStyles,
@@ -84,12 +85,6 @@ function formatCategoryCell(
       : value.toLocaleString('en-AU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   }
   return value.toFixed(categoryData.format === 'decimal' ? 2 : 1);
-}
-
-function formatSignedZ(value: number): string {
-  const normalized = Object.is(Math.round(value * 100) / 100, -0) ? 0 : value;
-  const formatted = normalized.toFixed(2);
-  return normalized > 0 ? `+${formatted}` : formatted;
 }
 
 function barFillPercent(zScore: number): number {

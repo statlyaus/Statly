@@ -5,6 +5,7 @@ import { Columns2, ListPlus, Star, X } from 'lucide-react';
 
 import { PhoneComparisonTable, phonePlayerName } from '@/components/players/PhoneComparisonTable';
 import { ClubSquare } from '@/components/ui/ClubSquare';
+import { formatSignedZ } from '@/lib/formatters';
 import {
   badgeStyles,
   buttonStyles,
@@ -32,13 +33,6 @@ import {
   type StatDisplayBasis,
 } from './playerResearchModel';
 import type { CategoryDirections } from './sortDraftPlayers';
-
-function formatSignedZ(value: number | null): string {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
-  const normalized = Object.is(Math.round(value * 100) / 100, -0) ? 0 : value;
-  const formatted = normalized.toFixed(2);
-  return normalized > 0 ? `+${formatted}` : formatted;
-}
 
 export interface PlayerComparisonBarProps {
   players: readonly ProjectedResearchPlayer[];

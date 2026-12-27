@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { cn } from '@/lib/utils';
+import { isNearBottom, messageDay } from './socialTimelineHelpers';
 import type {
   CreateSocialMessageInput,
   SocialDiscussionContext,
@@ -71,18 +72,7 @@ export interface LeagueChatPanelProps {
   compact?: boolean;
 }
 
-const BOTTOM_THRESHOLD_PX = 72;
 const MESSAGE_GROUP_WINDOW_MS = 5 * 60 * 1000;
-
-function isNearBottom(element: HTMLElement): boolean {
-  return element.scrollHeight - element.scrollTop - element.clientHeight <= BOTTOM_THRESHOLD_PX;
-}
-
-function messageDay(value: string): string {
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return 'Unknown date';
-  return new Intl.DateTimeFormat('en-AU', { dateStyle: 'full' }).format(parsed);
-}
 
 function messageAuthorKey(message: SocialMessage): string {
   return (
