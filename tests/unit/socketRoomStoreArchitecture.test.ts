@@ -16,12 +16,12 @@ describe('Socket.IO room state architecture', () => {
   it('reports authoritative room count and fails health when that read fails', () => {
     const source = readSocketServer();
 
-    expect(source).toContain("app.get('/health', async");
+    expect(source).toContain("pathname === '/health'");
     expect(source).toContain('await draftRoomStore.getRoomsCount()');
     // A Redis that accepts connections and never answers must not hang /health.
     expect(source).toContain('await withRedisTimeout(draftRoomStore.getRoomsCount(), ');
     expect(source).toContain("logger.error('Socket.IO health room-store check failed', error)");
-    expect(source).toContain('res.status(503).json({');
+    expect(source).toContain('sendJson(res, 503, {');
     expect(source).toContain('draftRooms: null');
   });
 
