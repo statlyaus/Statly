@@ -56,7 +56,7 @@ for (const width of [320, 360]) {
 test.describe('method page footnotes on a phone', () => {
   test.use({ viewport: { width: 360, height: 780 } });
 
-  test('gives each footnote number its own hit area, even in a group', async ({ page }) => {
+  test('gives a lone footnote number a hit area bigger than its text', async ({ page }) => {
     await page.goto('/afl/trades/method');
     const single = page.getByRole('link', { name: /^Reference \d$/u }).first();
     const reach = await single.evaluate((link) => {
@@ -76,12 +76,16 @@ test.describe('method page footnotes on a phone', () => {
       true,
       true,
     ]);
+  });
 
-    // Step 9, "Dawson's attack", cites [1][2][4] together.
-    for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowRight');
+  test('gives each footnote number in a group its own hit area', async ({ page }) => {
+    // Step 9, "Dawson's attack", cites [1][2][4] together. A fresh load of its address, because arrow
+    // keys pressed before the page has hydrated are lost.
+    await page.goto('/afl/trades/method#step-9');
     const group = page
       .locator('sup')
       .filter({ has: page.getByRole('link', { name: 'Reference 4' }) });
+    await expect(group.getByRole('link', { name: 'Reference 4' })).toBeVisible();
     const own = await group.getByRole('link').evaluateAll((links) =>
       links.map((link) => {
         const box = link.getBoundingClientRect();
