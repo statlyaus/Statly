@@ -34,8 +34,8 @@ has to create monitors by hand. Schedules are UTC, matching `infrastructure/fant
 
 An issue resolves after one good run. The waivers route runs hourly and processes waivers only in the
 6 am Melbourne hour; every hourly run still checks in, so the monitor also proves the scheduler is alive.
-The other crons (daily, injuries, trades, draft reminders, the other NBA jobs) are not monitored: each monitor past
-the plan's included quota is billed. To monitor one, add it to `CRON_MONITORS` and wrap its route in
+The other crons (daily, injuries, trades, draft and lineup reminders, the other NBA jobs) are not
+monitored: each monitor past the plan's included quota is billed. To monitor one, add it to `CRON_MONITORS` and wrap its route in
 `monitorCronRun`; a unit test keeps each monitor's schedule equal to its Cloud Scheduler job in
 `infrastructure/fantasy-production/scheduler.tf`.
 
@@ -56,8 +56,9 @@ helper that accepts the scheduler's Google OIDC token as well as `CRON_SECRET`. 
 Trade offers and trade results queue a `NotificationDelivery` row (`src/server/notifications`) for
 each coach who has not turned that email off. The words follow where the trade ended up, so an accept
 that finds the trade no longer possible says it fell through, and a veto vote below the threshold sends
-nothing. Trades settled by the scheduled run (`/api/cron/trades`) email both teams. `/api/cron/notifications/email` runs every five minutes
-and sends what is queued through Resend. The row never holds the coach's address: `User.email` is a
+nothing. Trades settled by the scheduled run (`/api/cron/trades`) email both teams. The hourly
+`/api/cron/reminders` run queues draft and lineup reminders the same way.
+`/api/cron/notifications/email` runs every five minutes and sends what is queued through Resend. The row never holds the coach's address: `User.email` is a
 `@statly.local` placeholder, so the sender asks Firebase Authentication for the address at send time.
 
 | Row status | Meaning                                                                                                                                                     |
@@ -101,12 +102,13 @@ coach. `path` is the page of the app that a tap opens. A coach with no phone get
 | ------------------------------------------- | ------------------------------------------------ |
 | Trade offers and trade results              | "Trade offers" in Team settings                  |
 | Waiver claim won or missed                  | "Waiver updates" in Team settings                |
-| Your turn at the draft                      | "Draft reminders" in Team settings               |
+| Draft reminders and your turn at the draft  | "Draft reminders" in Team settings               |
+| Lineup reminders                            | "Lineup reminders" in Team settings              |
 | Direct message                              | "League chat" in chat settings, or muting the DM |
 | Mention, reply to your post or announcement | Its own switch in chat settings                  |
 
 On Android each kind goes to one of the channels the app creates, which the coach can silence in the
-phone's settings: `drafts`, `trades` (trades and waivers) or `chat` (everything from chat and boards).
+phone's settings: `drafts`, `lineups`, `trades` (trades and waivers) or `chat` (everything from chat and boards).
 
 A coach is never told about anything written by somebody they have blocked. The words name the other
 team and the league, never what was written, because a phone shows them on its lock screen.

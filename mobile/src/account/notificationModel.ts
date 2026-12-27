@@ -32,6 +32,7 @@ export function readSwitches(
       waiverPush: true,
       draftReminder: true,
       scoringAlerts: true,
+      lineupReminder: true,
       emailNotifications: true,
       ...stored,
     },
@@ -58,7 +59,12 @@ export const LEAGUE_SWITCHES: readonly SwitchWords[] = [
   {
     id: { group: 'league', key: 'draftReminder' },
     title: 'Draft',
-    detail: 'When it is your pick',
+    detail: 'Before the draft starts, and when it is your pick',
+  },
+  {
+    id: { group: 'league', key: 'lineupReminder' },
+    title: 'Lineup',
+    detail: 'Before it locks, when your team needs a change',
   },
   {
     id: { group: 'league', key: 'tradePush' },

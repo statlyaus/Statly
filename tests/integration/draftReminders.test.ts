@@ -2,7 +2,7 @@
  * Draft reminders against PostgreSQL: a due reminder is posted to the league's Activity feed once,
  * recorded with its league and season, and never posted again, even by two runs at the same moment.
  */
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { prisma } from '@/lib/prisma';
 import { sendDueDraftReminders } from '@/server/draft/draftReminders';
@@ -10,9 +10,14 @@ import { sendDueDraftReminders } from '@/server/draft/draftReminders';
 import { deleteLeagueFixtures } from './helpers/deleteLeagueFixtures';
 import { activateLeagueSeason } from './helpers/leagueSeason';
 
+// Phone notifications go to Expo, which no test may reach.
+vi.stubEnv('NOTIFICATION_UNSUBSCRIBE_SECRET', 'integration-test-secret-with-enough-length');
+vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+
 const LEAGUE = 'int-draft-reminders-league';
 const SETTINGS = 'int-draft-reminders-settings';
 const USER = 'int-draft-reminders-user';
+const QUIET = 'int-draft-reminders-quiet';
 const DRAFT = 'int-draft-reminders-draft';
 // 7:30 pm Saturday 14 March in Melbourne (daylight saving, UTC+11).
 const START = new Date('2026-03-14T08:30:00Z');
@@ -21,13 +26,16 @@ const hoursBefore = (hours: number, start = START) =>
 
 let seasonId: string;
 
-const removeFixture = () =>
-  deleteLeagueFixtures(prisma, {
+const removeFixture = async () => {
+  await prisma.pushDevice.deleteMany({ where: { userId: { in: [USER, QUIET] } } });
+  await prisma.notificationDelivery.deleteMany({ where: { userId: { in: [USER, QUIET] } } });
+  await deleteLeagueFixtures(prisma, {
     leagueIds: [LEAGUE],
     playerIds: [],
     settingsIds: [SETTINGS],
-    userIds: [USER],
+    userIds: [USER, QUIET],
   });
+};
 
 async function createFixture({
   remindersEnabled = true,
@@ -118,6 +126,62 @@ describe('sendDueDraftReminders', () => {
         where: { leagueId: LEAGUE, seasonId, channel: 'ACTIVITY', aggregateId: posts[0]?.id },
       })
     ).toBe(1);
+  });
+
+  it('emails the coaches and tells their phones, except one who turned draft reminders off', async () => {
+    await createFixture();
+    for (const userId of [USER, QUIET]) {
+      if (userId === QUIET) {
+        await prisma.user.create({
+          data: {
+            id: QUIET,
+            email: `${QUIET}@statly.local`,
+            passwordHash: 'x',
+            displayName: QUIET,
+          },
+        });
+      }
+      await prisma.leagueMember.create({
+        data: {
+          id: `${userId}-member`,
+          leagueId: LEAGUE,
+          userId,
+          role: 'MANAGER',
+          teamName: userId,
+          status: 'ACTIVE',
+          ...(userId === QUIET ? { notificationSettingsJson: { draftReminder: false } } : {}),
+        },
+      });
+      await prisma.pushDevice.create({
+        data: { userId, token: `ExponentPushToken[${userId}]`, platform: 'ios' },
+      });
+    }
+
+    await sendDueDraftReminders(hoursBefore(20));
+    await sendDueDraftReminders(hoursBefore(19));
+
+    const told = await prisma.notificationDelivery.findMany({
+      where: { userId: { in: [USER, QUIET] } },
+      orderBy: { channel: 'asc' },
+      select: {
+        userId: true,
+        channel: true,
+        eventType: true,
+        subject: true,
+        textBody: true,
+        path: true,
+      },
+    });
+    expect(told).toHaveLength(2);
+    expect(told.map(({ userId, eventType }) => [userId, eventType])).toEqual([
+      [USER, 'DRAFT_REMINDER'],
+      [USER, 'DRAFT_REMINDER'],
+    ]);
+    expect(told.find((row) => row.channel === 'PUSH')).toMatchObject({
+      subject: 'Your draft is coming up',
+      path: `/draft/${DRAFT}`,
+      textBody: 'Reminders: the draft starts at 7:30 pm AEDT on Saturday 14 March.',
+    });
   });
 
   it('posts once when two runs race for the same reminder', async () => {

@@ -87,6 +87,9 @@ function parseNotificationSettings(value: unknown): LeagueMemberNotificationSett
       typeof settings.scoringAlerts === 'boolean'
         ? settings.scoringAlerts
         : DEFAULT_NOTIFICATION_SETTINGS.scoringAlerts,
+    ...(typeof settings.lineupReminder === 'boolean'
+      ? { lineupReminder: settings.lineupReminder }
+      : {}),
     ...(typeof settings.emailNotifications === 'boolean'
       ? { emailNotifications: settings.emailNotifications }
       : {}),

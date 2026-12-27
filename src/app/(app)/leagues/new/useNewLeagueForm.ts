@@ -65,6 +65,7 @@ export function useNewLeagueForm() {
   >({});
   const [ownerTeamName, setOwnerTeamName] = useState<string | undefined>(undefined);
   const [migrationSlots, setMigrationSlots] = useState<MigrationSlotInput[]>([]);
+  const [isImportingMigration, setIsImportingMigration] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasTouchedLeagueName, setHasTouchedLeagueName] = useState(false);
@@ -127,14 +128,24 @@ export function useNewLeagueForm() {
     const nextOption =
       NEW_LEAGUE_TEAM_COUNTS.find((option) => option >= suggestedCount) ??
       Math.max(...NEW_LEAGUE_TEAM_COUNTS);
-    if (nextOption > teamCount) {
-      setTeamCount(nextOption);
-    }
+    setTeamCount((current) => (nextOption > current ? nextOption : current));
+  };
+
+  const handleSuggestedLeagueName = (suggestedName: string) => {
+    const trimmed = suggestedName.trim();
+    if (!trimmed) return;
+    setLeagueName((current) => {
+      if (current.trim()) return current;
+      if (!getLeagueNameError(trimmed)) {
+        setValidationIssue((issue) => (issue === 'leagueName' ? null : issue));
+      }
+      return trimmed;
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (submittingRef.current) return;
+    if (submittingRef.current || isImportingMigration) return;
     setHasAttemptedSubmit(true);
     setError(null);
 
@@ -218,6 +229,9 @@ export function useNewLeagueForm() {
     migrationSlots,
     handleMigrationImportChange,
     handleSuggestedTeamCount,
+    handleSuggestedLeagueName,
+    isImportingMigration,
+    setIsImportingMigration,
     isLoading,
     error,
     validationIssue,

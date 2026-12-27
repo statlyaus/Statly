@@ -132,7 +132,7 @@ describe('isEmailEnabledForSettings', () => {
   it('defaults to enabled when no notification settings are stored', () => {
     expect(isEmailEnabledForSettings(null, 'tradeAlerts')).toBe(true);
     expect(isEmailEnabledForSettings(undefined, 'waiverAlerts')).toBe(true);
-    expect(isEmailEnabledForSettings({}, 'draftReminders')).toBe(true);
+    expect(isEmailEnabledForSettings({}, 'draftReminder')).toBe(true);
   });
 
   it('respects global emailNotifications opt-out', () => {

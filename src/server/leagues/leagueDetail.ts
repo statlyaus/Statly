@@ -250,6 +250,7 @@ function parseStoredMemberNotificationSettings(
     waiverPush: typeof settings.waiverPush === 'boolean' ? settings.waiverPush : true,
     draftReminder: typeof settings.draftReminder === 'boolean' ? settings.draftReminder : true,
     scoringAlerts: typeof settings.scoringAlerts === 'boolean' ? settings.scoringAlerts : true,
+    lineupReminder: settings.lineupReminder !== false,
     emailNotifications: settings.emailNotifications !== false,
     ...(social ? { social } : {}),
   };

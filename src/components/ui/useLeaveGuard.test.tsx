@@ -57,7 +57,7 @@ describe('useLeaveGuard on a Back press', () => {
   });
 
   // WebKit moves its place in the history even when Back is held (seen in WebKitGTK 2.52).
-  it('in Safari, puts the history right after a held Back, then leaves with a plain Back', async () => {
+  it('in Safari, puts the history right on either answer, then leaves with a plain Back', async () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
       'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Safari/605.1.15'
     );
@@ -66,11 +66,17 @@ describe('useLeaveGuard on a Back press', () => {
     render(<Page unsaved />);
 
     expect(pressBack().defaultPrevented).toBe(true);
+    expect(push).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
     await waitFor(() =>
       expect(push).toHaveBeenCalledWith(window.history.state, '', window.location.href)
     );
+    expect(back).not.toHaveBeenCalled();
+
+    expect(pressBack().defaultPrevented).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Leave without saving' }));
     await waitFor(() => expect(back).toHaveBeenCalledTimes(1));
+    expect(push).toHaveBeenCalledTimes(2);
     expect(traverseTo).not.toHaveBeenCalled();
   });
 

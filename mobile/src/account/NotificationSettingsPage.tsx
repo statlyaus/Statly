@@ -173,7 +173,7 @@ function LeagueSettings({ league }: { league: HomeLeague }) {
               {failed?.group === 'social' ? failure : null}
               <Section
                 title="Email"
-                footer="Trade offers and results, sent to your account’s address once it is verified."
+                footer="Trades, draft reminders and lineup reminders, sent to your account’s address once it is verified."
               >
                 <SwitchRow
                   title="League emails"
