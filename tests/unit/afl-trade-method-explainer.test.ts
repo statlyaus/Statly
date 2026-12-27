@@ -2,12 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { DAWSON_SEASONS, DAWSON_TRADE } from '@/components/aflTradeMethod/dawsonExample';
 import { lastOf, round, sum } from '@/components/aflTradeMethod/explainerFormat';
+import { LEAD_POINTS } from '@/components/aflTradeMethod/LeadFigure';
 import { scoreSheet } from '@/components/aflTradeMethod/scoreSheet';
-import {
-  EXPECTED_SHOWN,
-  LEAD_POINTS,
-  STINT_SEASONS,
-} from '@/components/aflTradeMethod/StintFigures';
+import { EXPECTED_SHOWN, STINT_SEASONS } from '@/components/aflTradeMethod/StintFigures';
 import { tradeStoryHref } from '@/components/aflTradeStory/tradePageModel';
 
 import { DAWSON_BUNDLE_LINES } from '../fixtures/aflTradeMethodDawsonLines';

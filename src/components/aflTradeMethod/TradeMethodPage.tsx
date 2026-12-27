@@ -8,10 +8,19 @@ import { cn } from '@/lib/utils';
 import { DAWSON_SEASONS, DAWSON_TRADE } from './dawsonExample';
 import { f1, f2, f4, POOLS } from './explainerFormat';
 import { REFERENCES } from './methodReferences';
+import { LeadLines } from './LeadFigure';
 import { ClubRatings, ExpectedWorking } from './MethodWorking';
 import { ResultFigure } from './ResultFigure';
+import {
+  AddsToZero,
+  BidShare,
+  FirstStint,
+  NotInYet,
+  PickBecomesPlayer,
+  TradedOn,
+} from './RuleFigures';
 import { ScoreSheet, SeasonNumber, SeasonShare } from './SeasonFigures';
-import { LeadColumns, StintColumns } from './StintFigures';
+import { StintColumns } from './StintFigures';
 
 /*
  * "How Statly values trades" (/afl/trades/method): one page that opens on a finished answer, the 2021
@@ -30,7 +39,7 @@ function Cite({ n }: { n: number }) {
       <a
         href={`#ref-${n}`}
         aria-label={`Source ${n}`}
-        className={`relative text-primary before:absolute before:-inset-x-[9px] before:-inset-y-[5px] before:content-[''] ${focusOutline}`}
+        className={`relative text-primary in-[.ground-cobalt]:text-foreground before:absolute before:-inset-x-[9px] before:-inset-y-[5px] before:content-[''] ${focusOutline}`}
       >
         {n}
       </a>
@@ -48,7 +57,7 @@ function Part({
 }: {
   id: string;
   title: string;
-  intro: ReactNode;
+  intro?: ReactNode;
   aside?: ReactNode;
   className?: string;
   children: ReactNode;
@@ -61,7 +70,7 @@ function Part({
             <h2 id={id} className="heading-section">
               {title}
             </h2>
-            <div className={cn(lede, 'grid gap-4')}>{intro}</div>
+            {intro && <div className={cn(lede, 'grid gap-4')}>{intro}</div>}
           </div>
           {aside}
         </div>
@@ -74,44 +83,93 @@ function Part({
 /** The day the page's numbers were last compared with the live trade page. */
 const METHOD_CHECKED_ON = '27 December 2026';
 
-const RULES: readonly ReactNode[] = [
-  'A player counts only for his first stint at the club that traded for him. What he does after leaving, or on a second stint, is left out.',
-  'An unused pick is worth what its draft slot has usually been worth. Once used, it is worth what the player taken gives the club that drafted him.',
-  <>
-    A pick spent matching an academy or father-son bid owns a share of that player. If it covered
-    600 of the 1,000 draft points the bid needed, it owns 60 per cent.
-    <Cite n={5} />
-  </>,
-  'A pick that is traded on still counts in this trade. What the club got for it counts in the later trade.',
-  'What one side gains the other loses, so a trade’s results always add to zero.',
-  'A value marked * is not in yet, usually a pick not yet traced through the draft. Totals leave it out.',
+const RULES: readonly { title: string; picture: ReactNode; text: ReactNode }[] = [
+  {
+    title: 'First stint only',
+    picture: <FirstStint />,
+    text: 'A player counts from the trade until he leaves the club that traded for him. A second stint there is left out.',
+  },
+  {
+    title: 'Picks become players',
+    picture: <PickBecomesPlayer />,
+    text: 'An unused pick is worth what its draft slot has usually been worth. Once used, it is worth what the player taken gives the club that drafted him.',
+  },
+  {
+    title: 'Part of a bid, part of the player',
+    picture: <BidShare />,
+    text: (
+      <>
+        A pick spent matching an academy or father-son bid owns a share of that player. If it
+        covered 600 of the 1,000 draft points the bid needed, it owns 60 per cent.
+        <Cite n={5} />
+      </>
+    ),
+  },
+  {
+    title: 'Traded-on picks still count',
+    picture: <TradedOn />,
+    text: 'A pick counts in this trade even if the club trades it on. What the club got for it counts in the later trade.',
+  },
+  {
+    title: 'Every trade adds to zero',
+    picture: <AddsToZero />,
+    text: 'What one side gains, the other loses.',
+  },
+  {
+    title: 'Some values are not in yet',
+    picture: <NotInYet />,
+    text: 'A star marks a value still to come, usually a pick not yet traced through the draft. Totals leave it out.',
+  },
 ];
 
-const LIMITS: readonly ReactNode[] = [
-  <>
-    Shutdown defenders can be underrated. HPN’s own example is Darren Glass.
-    <Cite n={1} />
-  </>,
-  'Value is harder to earn in a weak team than in a strong one.',
-  'A small gap between two players can go either way.',
-  'Only the stats in the formula count. Pressure acts and leadership are not in it.',
-  'These are Statly’s numbers. The AFL and its clubs have not endorsed them.',
+const MISSES: readonly { title: string; text: ReactNode }[] = [
+  {
+    title: 'Shutdown defenders',
+    text: (
+      <>
+        They can be underrated. HPN’s own example is Darren Glass.
+        <Cite n={1} />
+      </>
+    ),
+  },
+  { title: 'Weak teams', text: 'Value is harder to earn in a weak team than in a strong one.' },
+  { title: 'Close calls', text: 'A small gap between two players can go either way.' },
+  {
+    title: 'Pressure and leadership',
+    text: 'Only the stats in the formula count, and these are not in it.',
+  },
 ];
 
-function PlainList({ title, items }: { title: string; items: readonly ReactNode[] }) {
-  return (
-    <div>
-      <h3 className="heading-card border-b-2 border-foreground pb-3">{title}</h3>
-      <ul>
-        {items.map((item, i) => (
-          <li key={i} className="border-b border-border py-4 text-base leading-6">
-            {item}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
+/** How the idea of one number for a season reached the AFL. */
+const HISTORY: readonly { year: number; title: string; text: ReactNode }[] = [
+  {
+    year: 1982,
+    title: 'Baseball',
+    text: 'Bill James puts one number on a player’s season.',
+  },
+  {
+    year: 2003,
+    title: 'Moneyball',
+    text: (
+      <>
+        Michael Lewis’s book makes his thinking famous.
+        <Cite n={6} />
+      </>
+    ),
+  },
+  { year: 2008, title: 'NFL', text: 'Pro-Football-Reference builds one for American football.' },
+  {
+    year: 2017,
+    title: 'AFL',
+    text: (
+      <>
+        HPN, a group of independent footy analysts, publishes PAV and names it after Fremantle’s
+        Matthew Pavlich.
+        <Cite n={1} />
+      </>
+    ),
+  },
+];
 
 export function TradeMethodPage() {
   const [season, setSeason] = useState(2025);
@@ -155,14 +213,14 @@ export function TradeMethodPage() {
         title="How the lead moved"
         intro={
           <p>
-            Sydney’s side is the pick. Sydney traded it on, but it still counts here. It was
-            projected as pick {o.projectedSlot}, and Hawthorn used it at {o.selection} on {o.player}
-            , so his seasons there now count for Sydney’s side.
+            Sydney’s side is the pick. Sydney traded it on, but it still counts here. Projected at{' '}
+            {o.projectedSlot}, it slipped to {o.selection}, where {o.club} took {o.player}. His
+            seasons there now count for Sydney’s side.
             <Cite n={4} />
           </p>
         }
       >
-        <LeadColumns />
+        <LeadLines />
       </Part>
 
       <Part
@@ -230,64 +288,104 @@ export function TradeMethodPage() {
         </div>
       </Part>
 
-      <section aria-labelledby="rules" className="ground-white py-12 sm:py-16">
-        <div className={cn(edge, 'grid gap-8')}>
-          <h2 id="rules" className="heading-section">
-            Rules and limits
+      <Part id="rules" className="ground-cobalt" title="What counts">
+        <ul className="grid gap-x-12 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+          {RULES.map(({ title, picture, text }) => (
+            <li key={title} className="grid content-start gap-4">
+              {picture}
+              <h3 className="heading-card">{title}</h3>
+              <p className="max-w-[44ch] text-base leading-6">{text}</p>
+            </li>
+          ))}
+        </ul>
+      </Part>
+
+      <section aria-labelledby="misses" className="ground-white py-12 sm:py-16">
+        <div className={cn(edge, 'grid gap-8 lg:grid-cols-[5fr_7fr] lg:gap-12')}>
+          <h2 id="misses" className="heading-section">
+            What PAV misses
           </h2>
-          <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
-            <PlainList title="What counts" items={RULES} />
-            <PlainList title="What PAV misses" items={LIMITS} />
-          </div>
+          <ul className="border-b-2 border-foreground">
+            {MISSES.map(({ title, text }) => (
+              <li
+                key={title}
+                className="grid gap-x-8 gap-y-2 border-t-2 border-foreground py-6 sm:grid-cols-2"
+              >
+                <h3 className="heading-card">{title}</h3>
+                <p className="text-base leading-6">{text}</p>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
       <Part
         id="working"
-        className="ground-stone"
-        title="The full working"
+        className="ground-ink"
+        title={`Adelaide’s slice in ${d.season}`}
         intro={
           <p>
-            Statistics to the end of 2026 from AFL Tables.
-            <Cite n={2} /> The results matched the published trade on {METHOD_CHECKED_ON}.
+            A rating of 1.000 matches the competition. A club’s slice of each part is its rating as
+            a share of all {d.clubs} clubs’ ratings added together.
+            <Cite n={2} />
           </p>
         }
       >
-        <div className="grid gap-4">
-          <h3 className="heading-card">Adelaide’s slice in {d.season}</h3>
-          <p className="max-w-[68ch] leading-6">
-            A rating of 1.000 matches the competition. A club’s slice of each part is its rating as
-            a share of all {d.clubs} clubs’ ratings added together.
-          </p>
-          <ClubRatings d={d} />
-        </div>
-        <div className="grid gap-4">
-          <h3 className="heading-card">Dawson’s expected {f1(expected.total)}</h3>
-          <p className="max-w-[68ch] leading-6">
+        <ClubRatings d={d} />
+      </Part>
+
+      <Part
+        id="expected"
+        className="ground-white"
+        title={`Dawson’s expected ${f1(expected.total)}`}
+        intro={
+          <p>
             A typical traded player at his career stage would expect {f2(expected.typical.games)}{' '}
             games in 2027 at {f4(expected.typical.pavPerGame)} PAV a game. Dawson’s own record adds{' '}
             {f2(expected.hisEdge.games)} games and {f4(expected.hisEdge.pavPerGame)} PAV a game.
-            Each season is the three columns multiplied together.
+            Each jumper is filled to the chance he is still at Adelaide.
           </p>
-          <ExpectedWorking />
-        </div>
+        }
+      >
+        <ExpectedWorking />
+      </Part>
+
+      <Part
+        id="history"
+        className="ground-stone"
+        title="From Moneyball to the AFL"
+        intro={<p>PAV is the footy version of an idea from baseball.</p>}
+      >
+        <ol className="grid gap-x-8 lg:grid-cols-4">
+          {HISTORY.map(({ year, title, text }) => (
+            <li
+              key={year}
+              className="grid grid-cols-[7.5rem_1fr] gap-x-4 border-t-4 border-foreground pt-4 pb-8 lg:grid-cols-1 lg:content-start lg:gap-y-3 lg:pb-0"
+            >
+              <span className="font-display text-5xl leading-none font-black tracking-[-0.05em] text-primary lg:text-7xl">
+                {year}
+              </span>
+              <div>
+                <h3 className="heading-card">{title}</h3>
+                <p className="mt-1 text-base leading-6">{text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
       </Part>
 
       <section
         aria-labelledby="sources"
         className="ground-white border-t border-border py-12 sm:py-16"
       >
-        <div className={cn(edge, 'grid gap-x-12 gap-y-8 lg:grid-cols-[5fr_7fr]')}>
-          <div className="grid content-start gap-4">
+        <div className={cn(edge, 'grid gap-x-12 gap-y-6 lg:grid-cols-[4fr_8fr]')}>
+          <div className="grid content-start gap-3">
             <h2 id="sources" className="heading-section">
-              From Moneyball to the AFL
+              Sources
             </h2>
-            <p className="max-w-[52ch] leading-7">
-              Bill James, the baseball writer whose thinking Moneyball made famous,
-              <Cite n={6} /> put one number on a player’s season in 1982. Pro-Football-Reference
-              built an NFL version in 2008. HPN, a group of independent footy analysts, published
-              the AFL one in 2017 and named it after Fremantle’s Matthew Pavlich.
-              <Cite n={1} />
+            <p className="max-w-[44ch] text-sm leading-6">
+              These are Statly’s numbers, checked against the published trade on {METHOD_CHECKED_ON}
+              . The AFL and its clubs have not endorsed them.
             </p>
           </div>
           <ol className="text-sm leading-6" aria-label="Sources">
