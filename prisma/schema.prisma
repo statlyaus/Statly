@@ -858,8 +858,8 @@ model AflLiveScore {
   match           AflMatch @relation(fields: [matchUid], references: [matchUid], onDelete: Cascade)
 }
 
-/// Each change to a match's live score, in order, for the graph on its page. For display only, as
-/// `AflLiveScore` is, and written with it (`etl/liveScoreStore.ts`).
+/// Each change to a match's live score, in order, and the score as each quarter and break began, for the
+/// graph on its page. For display only, as `AflLiveScore` is, and written with it (`etl/liveScoreStore.ts`).
 model AflLiveScoreChange {
   matchUid        String
   at              DateTime // when the score was first seen

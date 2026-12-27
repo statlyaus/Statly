@@ -258,7 +258,7 @@ how to re-run the ingest).
 `etl/liveScores.ts` runs inside the live guard, so scores arrive only while the stats import is on. It
 listens to Squiggle's event stream, matches a game to the fixture by its two clubs and start time, and
 keeps one row per match in `AflLiveScore`. The same statement adds a row to `AflLiveScoreChange` when the
-points change, which draws the score graph and quarter scores on a match page. They can only be recorded
+points change or a quarter or break begins, which draws the score graph and quarter scores on a match page. They can only be recorded
 while a match is played: a match the feed joined late says so, and one whose finish it missed has no
 graph (`src/lib/aflScoreTimeline.ts`). Browsers ask `/api/afl-scores` every 30 seconds while a game
 may be in play, and `/api/afl-scores/<match>` when the score on an open match page moves; each answer is

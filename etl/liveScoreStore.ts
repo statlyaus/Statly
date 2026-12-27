@@ -30,8 +30,9 @@ export interface LiveScoreStore {
   /** The listed matches that start between the two times. */
   readMatches(fromMs: number, toMs: number): Promise<WindowMatch[]>;
   /**
-   * Saves each score, and a change where its points differ from the last one saved. Never replaces a
-   * score checked later, such as one from another run of the job.
+   * Saves each score, and a change where the points or the part of the match ("Q2", "Half Time") differ
+   * from the last one saved. Never replaces a score checked later, such as one from another run of the
+   * job.
    */
   write(scores: readonly LiveScoreWrite[]): Promise<void>;
 }
@@ -63,7 +64,8 @@ export function pgLiveScoreStore(pool: Pick<Pool, 'query'>): LiveScoreStore {
              FROM s LEFT JOIN "AflLiveScore" AS last ON last."matchUid" = s.uid
             WHERE last."matchUid" IS NULL
                OR (last."checkedAt" <= s.checked
-                   AND (last."homePoints" <> s.home OR last."awayPoints" <> s.away))
+                   AND (last."homePoints" <> s.home OR last."awayPoints" <> s.away
+                        OR split_part(last."clock", ' ', 1) IS DISTINCT FROM split_part(s.clock, ' ', 1)))
            ON CONFLICT DO NOTHING
          )
          INSERT INTO "AflLiveScore"

@@ -54,8 +54,11 @@ const TIMELINE: ScoreTimeline = {
   changes: [
     change(1, 0, 0, 'Q1 0:10'),
     change(20, 6, 0, 'Q1 24:00'),
+    change(25, 6, 0, 'Quarter Time'),
     change(35, 6, 6, 'Q2 9:00'),
     change(40, 6, 7, 'Q2 18:00'),
+    change(50, 6, 7, 'Q3 0:01'),
+    change(75, 6, 7, 'Q4 0:01'),
     change(80, 12, 7, 'Q4 5:00'),
     change(90, 13, 7, 'Q4 19:00'),
   ],
@@ -174,7 +177,7 @@ describe('the score worm on a match page', () => {
     await settle();
     expect(screen.getByText('Sydney led by up to 6, Geelong by up to 1')).toBeVisible();
     const slider = screen.getByRole('slider', { name: 'Score through the match' });
-    fireEvent.change(slider, { target: { value: '50' } });
+    fireEvent.change(slider, { target: { value: '45' } });
     expect(slider).toHaveAttribute('aria-valuetext', 'Q2 18:00. Sydney 6, Geelong 7. Geelong by 1');
     const cells = screen.getAllByRole('row').map((row) => row.textContent);
     expect(cells).toEqual(['ClubQTHT3QTFT', 'Sydney66613', 'Geelong0777']);

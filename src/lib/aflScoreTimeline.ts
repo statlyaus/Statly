@@ -15,7 +15,7 @@ export interface ScoreChange {
 }
 
 export interface ScoreTimeline {
-  /** The earliest first. */
+  /** The earliest first: each score, and the score again as each quarter and break began. */
   readonly changes: readonly ScoreChange[];
   /** How far the match had got when the feed was last heard. */
   readonly percentComplete: number;
@@ -46,6 +46,9 @@ const GOAL = 6;
 const total = (score: Pick<ScoreChange, 'homePoints' | 'awayPoints'>) =>
   score.homePoints + score.awayPoints;
 
+/** A break between quarters, such as "Half Time". */
+const isBreak = ({ clock }: ScoreChange) => clock !== null && !/^Q[1-4]\b/.test(clock);
+
 /** The quarter a clock names, else the one the match had got to. */
 function quarterOf({ clock, percentComplete }: ScoreChange): Quarter {
   const named = /^Q([1-4])\b/.exec(clock ?? '')?.[1];
@@ -54,36 +57,45 @@ function quarterOf({ clock, percentComplete }: ScoreChange): Quarter {
 }
 
 /**
- * Drops what a later score shows was wrong. Points are never taken off a side, so a score above a
+ * Takes back what a later score shows was wrong. Points are never taken off a side, so a score above a
  * later one was a mistake the feed put right.
  */
 function settled(changes: readonly ScoreChange[]): ScoreChange[] {
   const kept: ScoreChange[] = [];
   for (const change of [...changes].reverse()) {
-    const next = kept.at(-1);
-    const wrong =
-      next && (change.homePoints > next.homePoints || change.awayPoints > next.awayPoints);
-    if (wrong) continue;
-    // The same score twice: keep the time it was first reached.
-    if (next && total(change) === total(next)) kept.pop();
-    kept.push(change);
+    const next = kept.at(-1) ?? change;
+    const homePoints = Math.min(change.homePoints, next.homePoints);
+    const awayPoints = Math.min(change.awayPoints, next.awayPoints);
+    kept.push({
+      ...change,
+      homePoints,
+      awayPoints,
+      homeGoals: homePoints === change.homePoints ? change.homeGoals : null,
+      awayGoals: awayPoints === change.awayPoints ? change.awayGoals : null,
+    });
   }
   return kept.reverse();
 }
 
-/** One score after another: a goal or a behind, with nothing missed between them. */
-const isNext = (before: ScoreChange, after: ScoreChange) => total(after) - total(before) <= GOAL;
-
-function quarterScores(points: readonly ScoreChange[], end: number) {
-  const reached = quarterOf(points.at(-1)!);
-  return QUARTERS.filter((quarter) => reached > quarter || end >= quarter * 25).map((quarter) => {
+/**
+ * The feed saw a quarter end if it gave the score in the break, or the same score as the next quarter
+ * began. Otherwise a score may have been missed.
+ */
+function quarterScores(points: readonly ScoreChange[], over: boolean): QuarterScore[] {
+  const latest = points.at(-1)!;
+  const ended = over ? 4 : isBreak(latest) ? quarterOf(latest) : quarterOf(latest) - 1;
+  return QUARTERS.filter((quarter) => quarter <= ended).map((quarter) => {
     const played = points.filter((point) => quarterOf(point) <= quarter).length;
     const before = points.at(played - 1)!;
     const after = points.at(played);
-    const known = played > 0 && (!after || isNext(before, after));
-    return { quarter, score: known ? before : null };
+    const seen =
+      played > 0 && (quarter === 4 || isBreak(before) || (after && total(after) === total(before)));
+    return { quarter, score: seen ? before : null };
   });
 }
+
+/** How much of a match the feed must have followed for its last minutes to be taken as seen. */
+const NEAR_THE_END = 95;
 
 /**
  * The graph of a match, or null when there is nothing true to draw: no change recorded, or the feed
@@ -99,6 +111,11 @@ export function scoreWorm(timeline: ScoreTimeline, score: MatchScore | null): Sc
     : Math.min(99, Math.max(timeline.percentComplete, recorded.percentComplete));
   const { homePoints, awayPoints } = score;
   const same = homePoints === recorded.homePoints && awayPoints === recorded.awayPoints;
+  if (score.state === 'final') {
+    const missed =
+      Math.abs(homePoints - recorded.homePoints) + Math.abs(awayPoints - recorded.awayPoints);
+    if (timeline.percentComplete < NEAR_THE_END || missed > GOAL) return null;
+  }
   // While it is played the two are read a moment apart, and only the higher score is the newer one.
   const ahead = homePoints >= recorded.homePoints && awayPoints >= recorded.awayPoints;
   const points = settled(
@@ -116,10 +133,8 @@ export function scoreWorm(timeline: ScoreTimeline, score: MatchScore | null): Sc
           },
         ]
   );
-  const last = points.at(-2);
-  if (over && !same && (!last || !isNext(last, points.at(-1)!))) return null;
   const fromStart = total(points[0]) <= GOAL && quarterOf(points[0]) === 1;
-  return { points, end, fromStart, quarters: quarterScores(points, end) };
+  return { points, end, fromStart, quarters: quarterScores(points, over) };
 }
 
 /** The score at a point in the match. Null before the first one recorded. */

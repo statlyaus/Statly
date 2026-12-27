@@ -1,4 +1,4 @@
--- Every change to a live score, for the match page's graph (etl/liveScoreStore.ts). Display only.
+-- Every change to a live score, and the score as each quarter and break began, for the match page's graph (etl/liveScoreStore.ts). Display only.
 CREATE TABLE "AflLiveScoreChange" (
     "matchUid" TEXT NOT NULL,
     "at" TIMESTAMP(3) NOT NULL,
