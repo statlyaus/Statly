@@ -368,8 +368,8 @@ it only after checking the affected games' box scores against the stored rows, b
 feed can be one off its own box scores. Both scripts refuse a non-local `DATABASE_URL` without
 `--allow-remote`, and treat a remote database as production for the licensing guard.
 
-`Scripts/dev/curl-admin.sh cron /api/cron/scoring` runs round scoring once, as
-`netlify/functions/cron-scoring.mts` does every hour (`src/server/leagues/roundScoringSchedule.ts`).
+`Scripts/dev/curl-admin.sh cron /api/cron/scoring` runs round scoring once, as Cloud Scheduler
+(`infrastructure/fantasy-production/scheduler.tf`) does every hour (`src/server/leagues/roundScoringSchedule.ts`).
 For every league with a published competition it recalculates each round that has an official start
 time in the past and is not `FINAL` or a no-matchup week, through the same
 `recalculateLeagueRoundMatchups` the commissioner route uses, never forcing finalization. It also

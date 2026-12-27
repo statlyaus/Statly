@@ -125,9 +125,9 @@ page that fails those checks is a warning and does not fail the run.
 `_acme-challenge` text records, which Google uses for ownership and certificates. The old Netlify site
 (`statly-staging`) still holds the last version deployed there, on 2026-12-21 (`39df78b3b`). To go back
 to it, point the `A` record at `75.2.60.5` and `www` at `statly-staging.netlify.app`; the records are
-cached for an hour, so allow that long. The "Deploy production" workflow is the old Netlify deploy and
-no longer changes the live site. Netlify builds nothing by itself: `netlify.toml` cancels every build that a
-push or pull request starts. If a trades-only deployment ever serves the real site again, a passing
+cached for an hour, so allow that long. The old Netlify deploy workflow and scheduled functions have
+been retired, and `netlify.toml` cancels every build that a push or pull request starts while the
+legacy site stays linked in Netlify. If a trades-only deployment ever serves the real site again, a passing
 load failure there counts as switched off, and trade and club pages keep saying so until the next deploy.
 
 **Caching.** The home, `/afl`, `/draft`, legal pages and `/sitemap.xml` are cached at Firebase Hosting's
