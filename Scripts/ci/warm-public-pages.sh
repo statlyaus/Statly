@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks the public pages on statly.com.au, then visits every page in the sitemap once, so no visitor
 # waits for a page's first build. Run after anything that empties Firebase Hosting's CDN.
-set -eo pipefail
+# No pipefail: grep -q may stop reading a pipe early, which is not a failure here.
+set -e
 
 SITE="https://statly.com.au"
 if ! curl -sI -m 15 "$SITE/" | tr -d '\r' | grep -qi '^server: Google Frontend$'; then

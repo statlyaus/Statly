@@ -22,6 +22,11 @@ on:
         options:
           - australia-southeast1
           - australia-southeast2
+      any_version:
+        description: 'Switch even if the cities run different website versions (only to undo a move)'
+        required: true
+        default: false
+        type: boolean
 
 # A website release also copies and publishes the live Hosting version, so the two take turns.
 concurrency:
@@ -55,7 +60,8 @@ jobs:
         env:
           ACTION: ${{ inputs.action }}
           REGION: ${{ inputs.region }}
-        run: node Scripts/ci/fantasy-hosting-region.mjs "$ACTION" "$REGION"
+          VERSIONS: ${{ inputs.any_version && '--any-version' || '' }}
+        run: node Scripts/ci/fantasy-hosting-region.mjs "$ACTION" "$REGION" "$VERSIONS"
 
       - name: Check every Statly address answers
         if: inputs.action == 'switch'
@@ -65,8 +71,8 @@ jobs:
             echo "ok ${host}"
           done
 
-      # A Hosting release empties the CDN.
+      # A Hosting release empties the CDN, whether or not the check above passed.
       - name: Warm the public pages
-        if: inputs.action == 'switch'
+        if: ${{ !cancelled() && inputs.action == 'switch' }}
         continue-on-error: true
         run: bash Scripts/ci/warm-public-pages.sh

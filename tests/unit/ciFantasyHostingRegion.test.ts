@@ -45,10 +45,14 @@ describe('choosing the website city in Firebase Hosting', () => {
   });
 
   it('sends visitors only to a ready copy of the same website', () => {
-    const current = { image: 'web:abc', ready: true };
+    const copy = { image: 'web:abc', ready: true, databaseAnswers: true };
 
-    expect(refusal(current, { image: 'web:abc', ready: true })).toBeNull();
-    expect(refusal(current, { image: 'web:abc', ready: false })).toContain('not ready');
-    expect(refusal(current, { image: 'web:old', ready: true })).toContain('different');
+    expect(refusal(copy, 'web:abc')).toBeNull();
+    expect(refusal({ ...copy, ready: false }, 'web:abc')).toContain('not ready');
+    expect(refusal({ ...copy, databaseAnswers: false }, 'web:abc')).toContain('database');
+    expect(refusal(copy, 'web:new')).toContain('different');
+    // An undo asked for with --any-version skips the version check, never the others.
+    expect(refusal(copy, null)).toBeNull();
+    expect(refusal({ ...copy, databaseAnswers: false }, null)).toContain('database');
   });
 });

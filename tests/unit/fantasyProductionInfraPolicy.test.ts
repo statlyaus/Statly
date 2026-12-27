@@ -84,8 +84,8 @@ describe('fantasy production GCP infrastructure policy', () => {
       );
     }
     // A city the release does not know about would keep serving an old website.
-    expect(/^ {2}WEB_REGIONS: (.+)$/m.exec(workflow)?.[1].split(' ')).toEqual(
-      regions?.match(/[a-z]+-[a-z]+\d/g)
+    expect(/^ {2}WEB_REGIONS: (.+)$/m.exec(workflow)?.[1].split(' ').sort()).toEqual(
+      regions?.match(/[a-z]+-[a-z]+\d/g)?.sort()
     );
   });
 

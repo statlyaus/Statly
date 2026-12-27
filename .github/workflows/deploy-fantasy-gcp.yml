@@ -211,6 +211,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=fantasy-etl
 
       - name: Roll out updated Cloud Run workloads
+        id: rollout
         env:
           CLOUDSDK_CORE_DISABLE_PROMPTS: '1'
           DEPLOY_WEB: ${{ needs.detect-targets.outputs.web }}
@@ -219,25 +220,27 @@ jobs:
           DEPLOY_ETL: ${{ needs.detect-targets.outputs.etl }}
         run: |
           if [ "$DEPLOY_WEB" = "true" ]; then
-            updated=0
+            found=0
+            failed=0
             for region in $WEB_REGIONS; do
-              # tofu apply creates each copy, so a release before that apply has nothing to update there.
-              services=$(gcloud run services list \
-                --project="$GCP_PROJECT_ID" \
-                --region="$region" \
-                --format='value(metadata.name)')
-              if grep -qx statly-fantasy-web <<<"$services"; then
-                gcloud run services update statly-fantasy-web \
-                  --project="$GCP_PROJECT_ID" \
-                  --region="$region" \
-                  --image="${AR_REPO}/web:${IMAGE_TAG}" \
-                  --quiet
-                updated=$((updated + 1))
-              else
+              copy=(statly-fantasy-web --project="$GCP_PROJECT_ID" --region="$region")
+              if error=$(gcloud run services describe "${copy[@]}" --format='value(metadata.name)' 2>&1 >/dev/null); then
+                found=1
+                if gcloud run services update "${copy[@]}" --image="${AR_REPO}/web:${IMAGE_TAG}" --quiet; then
+                  echo "web_updated=true" >> "$GITHUB_OUTPUT"
+                else
+                  failed=1
+                fi
+              elif grep -q 'Cannot find service' <<<"$error"; then
+                # tofu apply creates each copy, so a release before that apply has nothing to update there.
                 echo "::warning::There is no website copy in ${region} yet, so it was not updated."
+              else
+                echo "$error"
+                failed=1
               fi
             done
-            [ "$updated" -gt 0 ] || { echo "::error::No website copy was found to update."; exit 1; }
+            [ "$found" = 1 ] || { echo "::error::No website copy was found to update."; exit 1; }
+            [ "$failed" = 0 ] || { echo "::error::A website copy was not updated, so the cities may run different versions."; exit 1; }
           fi
 
           if [ "$DEPLOY_SOCKET" = "true" ]; then
@@ -283,7 +286,8 @@ jobs:
       # clears its CDN on a new Hosting release, so a Cloud Run rollout alone leaves old pages live.
       # Cloning the live version and releasing the clone changes nothing but the cache.
       - name: Purge the Firebase Hosting cache after web deploy
-        if: needs.detect-targets.outputs.web == 'true'
+        # Also when one city failed: visitors may already be on the new build behind old cached pages.
+        if: ${{ !cancelled() && steps.rollout.outputs.web_updated == 'true' }}
         env:
           HOSTING_SITE: statly-fantasy
         run: |

@@ -7,6 +7,9 @@
 //   node Scripts/ci/fantasy-hosting-region.mjs preview <region>   a temporary address, visitors unaffected
 //   node Scripts/ci/fantasy-hosting-region.mjs switch <region>    every visitor, on every Statly domain
 //
+// Add --any-version to switch while the cities run different website versions, to undo a move after a
+// release that reached only one of them.
+//
 // Run by .github/workflows/fantasy-website-city.yml. Its log is public, so print no Hosting response
 // whole: versions and releases carry the email address of whoever made them.
 
@@ -49,9 +52,10 @@ export function withWebsiteRegion(config, region) {
 }
 
 /** Null when the copy in the target city may take visitors, else the reason it may not. */
-export function refusal(live, target) {
+export function refusal(target, liveImage) {
   if (!target.ready) return 'The copy in that city is not ready.';
-  if (target.image !== live.image) {
+  if (!target.databaseAnswers) return 'The copy in that city cannot reach the database.';
+  if (liveImage && target.image !== liveImage) {
     return 'The two cities run different website versions. Release the website, then try again.';
   }
   return null;
@@ -81,7 +85,16 @@ function websiteCopy(region) {
     ready: service.status.conditions.some(
       ({ type, status }) => type === 'Ready' && status === 'True'
     ),
+    url: service.status.url,
   };
+}
+
+/** Asked of the copy itself, before any visitor is sent there. */
+async function databaseAnswers(url) {
+  // Long enough for a copy that has scaled to zero to start.
+  const response = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(60_000) });
+  const health = await response.json().catch(() => null);
+  return ['healthy', 'degraded'].includes(health?.data?.services?.database);
 }
 
 let token;
@@ -147,16 +160,15 @@ async function previewChannel(region) {
   }
 }
 
-async function main([action, region]) {
+async function main([action, region, versions]) {
   const live = await liveVersion();
-  const from = websiteRegion(live.config);
   console.log(`Live version: ${live.name}`);
+  // Printed before anything can refuse these settings, because this log is the only copy of them.
+  if (action === 'show') console.log(JSON.stringify(live.config, null, 2));
+  const from = websiteRegion(live.config);
   console.log(`Visitors go to: ${from}`);
 
-  if (action === 'show') {
-    console.log(JSON.stringify(live.config, null, 2));
-    return;
-  }
+  if (action === 'show') return;
   if (action !== 'preview' && action !== 'switch') throw new Error(`Unknown action ${action}.`);
   if (action === 'switch' && region === from) {
     console.log('Visitors already go there. Nothing changed.');
@@ -164,7 +176,10 @@ async function main([action, region]) {
   }
 
   if (!Object.hasOwn(CITIES, region ?? '')) throw new Error(`Unknown region ${region}.`);
-  const reason = refusal(websiteCopy(from), websiteCopy(region));
+  const target = websiteCopy(region);
+  target.databaseAnswers = await databaseAnswers(target.url);
+  const liveImage = versions === '--any-version' ? null : websiteCopy(from).image;
+  const reason = refusal(target, liveImage);
   if (reason) throw new Error(reason);
 
   const version = await copyVersion(live, region);

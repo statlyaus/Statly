@@ -352,8 +352,8 @@ The **Fantasy website city** workflow (`.github/workflows/fantasy-website-city.y
 | `preview` | Publishes the chosen city at a temporary address for 7 days                                    | Unaffected |
 | `switch`  | Sends every visitor on every Statly address to the chosen city, then checks and warms the site | All move   |
 
-It refuses to switch when the copy in the chosen city is missing, not ready, or running a different
-website image. Run it when no website release is waiting: GitHub cancels a waiting release when
+It refuses when the copy in the chosen city is missing, not ready, cannot reach the database, or runs a
+different website image. Run it when no website release is waiting: GitHub cancels a waiting release when
 another run joins the queue.
 
 1. Run `show` and keep the log. The Hosting settings exist nowhere else.
@@ -365,13 +365,16 @@ another run joins the queue.
    faster.
 4. Get the owner's go-ahead, then run `switch` with `australia-southeast2`. Check Google sign-in,
    sign-out, an account change, a league page, a draft room and the next scheduled job.
-5. Watch for a week. Both copies together can hold 43 of the database's 50 connections.
+5. Watch for a week. With both copies running, every workload together can hold 43 of the database's 50
+   connections.
 
-To undo, run `switch` with `australia-southeast1`. Do not roll back to an earlier Hosting release: a
+To undo, run `switch` with `australia-southeast1`. If a release has reached only one city, tick
+`any_version` too. Do not roll back to an earlier Hosting release: a
 website release since then leaves the previous one pointing at the same city.
 
-Before removing the Sydney copy, put the Melbourne region first in `WEB_REGIONS`, because the release
-workflow reads the draft room address from the first city listed.
+To remove the Sydney copy, first put Melbourne first in `WEB_REGIONS`, because the release workflow
+reads the draft room address from the first city listed. Then take Sydney out of both `WEB_REGIONS`
+and `web_regions`; a test keeps the two lists the same.
 
 ## Rehearse a draft with test bots
 
