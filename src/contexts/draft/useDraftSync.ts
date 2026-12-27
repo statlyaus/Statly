@@ -73,10 +73,11 @@ export function useDraftSync({
   }, [draftId]);
 
   useEffect(() => {
+    const hydration = privateStateHydrationRef.current;
     return () => {
-      privateStateHydrationRef.current.generation += 1;
-      privateStateHydrationRef.current.controller?.abort();
-      privateStateHydrationRef.current.controller = null;
+      hydration.generation += 1;
+      hydration.controller?.abort();
+      hydration.controller = null;
     };
   }, []);
 
@@ -117,7 +118,7 @@ export function useDraftSync({
   const loadMyQueue = useCallback(
     async (signal: AbortSignal): Promise<string[]> => {
       const res = await fetchApi(`drafts/${draftId}/pre-queue`, { signal });
-      return toArray<any>(res?.data?.queue ?? res?.queue)
+      return toArray<{ rank?: number; playerId?: string }>(res?.data?.queue ?? res?.queue)
         .slice()
         .sort((a, b) => Number(a?.rank ?? 0) - Number(b?.rank ?? 0))
         .map((item) => String(item?.playerId))
@@ -300,11 +301,11 @@ export function useDraftSync({
         if (memberId && !silent) {
           await hydratePrivateDraftState(memberId);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (!isMounted.current || silent) return;
         dispatch({
           type: 'SET_ERROR',
-          error: err?.message ?? 'Failed to refresh draft state',
+          error: err instanceof Error ? err.message : 'Failed to refresh draft state',
         });
       } finally {
         if (isMounted.current && showInitialLoader)

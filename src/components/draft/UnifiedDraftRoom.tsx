@@ -360,7 +360,9 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
       ? `Round ${activeDraft.round} of ${totalRounds}. Pick ${displayCurrentPick} of ${activeDraft.totalPicks}.`
       : `Pick ${displayCurrentPick} of ${activeDraft.totalPicks}.`;
   const timePerPick =
-    activeDraft.settings?.timePerPick ?? (activeDraft.settings as any)?.pickSeconds ?? 120;
+    activeDraft.settings?.timePerPick ??
+    (activeDraft.settings as { pickSeconds?: number } | undefined)?.pickSeconds ??
+    120;
   const leagueHistoryQuery = activeDraft.leagueId
     ? `?leagueId=${encodeURIComponent(activeDraft.leagueId)}`
     : '';

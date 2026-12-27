@@ -87,7 +87,6 @@ export function LadderTable({ rows }: { readonly rows: readonly LadderRow[] }): 
                 <span className="flex gap-1">
                   {row.form.map((result, index) => (
                     // Results have no identity of their own and never reorder.
-                    // eslint-disable-next-line react/no-array-index-key -- as above
                     <OutcomeBadge key={index} result={result} />
                   ))}
                 </span>

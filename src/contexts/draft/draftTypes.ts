@@ -46,7 +46,7 @@ export type DraftDeltaType =
 
 export interface DraftDelta {
   type: DraftDeltaType;
-  payload: any;
+  payload: unknown;
   ts?: number;
   revision?: number;
 }
