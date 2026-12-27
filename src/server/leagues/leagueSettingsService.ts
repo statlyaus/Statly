@@ -729,8 +729,7 @@ export async function updateLeagueSettings(input: {
       if (running?.status === 'LIVE') {
         return {
           refused: {
-            error:
-              'Pause the draft before you change its pick clock, overnight pause or time zone.',
+            error: 'Pause the draft before you change its overnight pause or time zone.',
             code: 'DRAFT_CLOCK_RUNNING',
           },
           draftStarted: lockedDraftStarted,

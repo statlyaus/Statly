@@ -101,6 +101,7 @@ describe('GET /api/players/[id]/availability', () => {
         playerId: 'player-1',
         memberId: 'member-2',
         member: { userId: 'user-2', teamName: 'Rivals' },
+        league: { settings: { leagueFormat: 'STANDARD', bloodsuckerMemberId: null } },
       },
     ]);
     const body = await (await request()).json();

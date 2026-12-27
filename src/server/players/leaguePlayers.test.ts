@@ -146,7 +146,12 @@ describe('league players', () => {
 
   it('counts a kept player as owned before the draft', async () => {
     mocks.keeperFindMany.mockResolvedValue([
-      { playerId: 'free', memberId: 'member-2', member: { teamName: 'Rivals' } },
+      {
+        playerId: 'free',
+        memberId: 'member-2',
+        member: { teamName: 'Rivals' },
+        league: { settings: { leagueFormat: 'STANDARD', bloodsuckerMemberId: null } },
+      },
     ]);
     const page = await loadLeaguePlayers('league-1', 'user-1', { availability: 'owned' });
 

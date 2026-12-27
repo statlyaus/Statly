@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import type { Prisma } from '@prisma/client';
 
+import { SCHEDULED_GAME_LENGTH_MS } from '@/server/etl/missingAflResults';
 import { getRoundMatchesResult } from '@/server/etl/etlRoundData';
 import { positionSuitsSlot } from '@/lib/leagues/lineupAutoFill';
 import { prisma } from '@/lib/prisma';
@@ -497,21 +498,33 @@ type RoundMatch = Extract<
   { ok: true }
 >['matches'][number];
 
+/** Older than any caller's `now`, which is taken before the matches are read. */
+const STARTED_MS_AGO = 60 * 1000;
+
+/**
+ * A match being played or finished has started, whatever a corrected start time says. Its start is
+ * then put in the past: one at this instant would still be ahead of the caller's `now`, so the
+ * player would read as free while the move's timing had already run out.
+ */
+function resolveMatchStart(match: RoundMatch): Date {
+  const scheduledAt = new Date(match.start_time_utc);
+  const played = match.status === 'in_progress' || match.status === 'final';
+  if (!played || !(scheduledAt.getTime() > Date.now() - STARTED_MS_AGO)) return scheduledAt;
+  const startedAgo = match.status === 'final' ? SCHEDULED_GAME_LENGTH_MS : STARTED_MS_AGO;
+  return new Date(Date.now() - startedAgo);
+}
+
 /** Each club's game start, the clubs on a confirmed bye, and the round's first game start. */
 function indexRoundMatchStarts(matches: readonly RoundMatch[]) {
   const startsByClub = new Map<string, Date>();
   const byeClubs = new Set<string>();
-  const now = new Date();
   let firstGameStartsAt: Date | null = null;
   for (const match of matches) {
     for (const club of match.confirmed_bye_teams ?? []) {
       if (typeof club === 'string' && club.trim()) byeClubs.add(clubKey(club));
     }
-    const scheduledAt = new Date(match.start_time_utc);
-    if (!Number.isFinite(scheduledAt.getTime())) continue;
-    // A match being played has started, whatever a corrected start time says.
-    const played = match.status === 'in_progress' || match.status === 'final';
-    const startsAt = played && scheduledAt > now ? now : scheduledAt;
+    const startsAt = resolveMatchStart(match);
+    if (!Number.isFinite(startsAt.getTime())) continue;
     if (!firstGameStartsAt || startsAt < firstGameStartsAt) firstGameStartsAt = startsAt;
     startsByClub.set(clubKey(match.home_team), startsAt);
     startsByClub.set(clubKey(match.away_team), startsAt);

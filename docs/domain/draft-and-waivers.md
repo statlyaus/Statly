@@ -372,8 +372,8 @@ BullMQ retries it.
 
 `clockDurationSeconds` is captured for the current turn and is immutable for that scheduling revision.
 Changing league settings affects a later turn; it cannot stretch or reset the clock already on the
-clock. The overnight pause, the time zone and a switch between fast and slow clocks move deadlines, so
-those are refused with `DRAFT_CLOCK_RUNNING` while the draft is `LIVE`: pause it first. A LIVE clock is valid only when it has a positive captured duration, start, deadline, no paused
+clock. The overnight pause, and the time zone it is read in, move the deadline of a slow clock, so
+changing either is refused with `DRAFT_CLOCK_RUNNING` while the draft is `LIVE`: pause it first. A LIVE clock is valid only when it has a positive captured duration, start, deadline, no paused
 remainder, and a deadline at or after its start. Durable convergence repairs malformed legacy anchors
 with a compare-and-swap transition, increments the scheduling revision, and writes a
 `draft:clock-repaired` outbox intent. If another process wins, the loser reloads the winner rather than
