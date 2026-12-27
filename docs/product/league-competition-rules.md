@@ -796,6 +796,9 @@ Commissioner authority never bypasses authentication, league membership, or the 
 boundary. Consequential overrides record the actor, time, reason, prior/new values, and affected state.
 The UI must explain recalculation or invalidation before confirmation.
 
+A commissioner can undo the last draft pick while the draft is paused; see
+[undoing a pick](../domain/draft-and-waivers.md#undoing-a-pick).
+
 A commissioner never approves their own trade (owner decision 2026-11-14). In a league whose trades
 go to commissioner review, a trade with the owner or a co-commissioner on either side goes to a veto
 vote instead, decided when it is accepted; a commissioner who is a party to a trade already in

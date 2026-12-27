@@ -13,6 +13,8 @@ interface DraftControlsProps {
   draftId: string;
   draftStatus: DraftStatus;
   isLeagueOwner: boolean;
+  /** The last pick a coach or the clock made, which a commissioner can undo while paused. */
+  lastPick?: { overall: number; playerName: string; teamName: string } | null;
   onStatusChange?: () => void;
 }
 
@@ -27,14 +29,16 @@ interface ActionResult {
   target: DraftStatus;
 }
 
-function failureText(action: 'pause' | 'resume', error: unknown): string {
-  const lead =
-    action === 'pause'
-      ? "The draft didn't pause, so the clock is still running."
-      : "The draft didn't resume, so it's still paused.";
+const FAILURE_LEADS = {
+  pause: "The draft didn't pause, so the clock is still running.",
+  resume: "The draft didn't resume, so it's still paused.",
+  undo: "The pick wasn't undone.",
+};
+
+function failureText(action: keyof typeof FAILURE_LEADS, error: unknown): string {
   const reason = error instanceof Error ? error.message.trim() : '';
   const sentence = reason && !/[.!?]$/u.test(reason) ? `${reason}.` : reason;
-  return [lead, sentence, 'Try again, or reload the page if it keeps happening.']
+  return [FAILURE_LEADS[action], sentence, 'Try again, or reload the page if it keeps happening.']
     .filter(Boolean)
     .join(' ');
 }
@@ -43,9 +47,11 @@ const DraftControls = memo(function DraftControls({
   draftId,
   draftStatus,
   isLeagueOwner,
+  lastPick = null,
   onStatusChange,
 }: DraftControlsProps) {
   const [isLoading, setIsLoading] = useState(false);
+  const [isUndoing, setIsUndoing] = useState(false);
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [result, setResult] = useState<ActionResult | null>(null);
   const [resultStatus, setResultStatus] = useState(draftStatus);
@@ -162,6 +168,37 @@ const DraftControls = memo(function DraftControls({
     }
   }, [draftId, draftStatus, onStatusChange, confirm]);
 
+  const handleUndoPick = useCallback(async () => {
+    if (!lastPick) return;
+    const { overall, playerName, teamName } = lastPick;
+    const confirmed = await confirm({
+      title: `Undo pick ${overall}?`,
+      description: `${playerName} goes back in the player pool, and ${teamName} picks again with a full clock when you resume. The league feed shows that you undid it. ${playerName} is not put back in anyone's queue.`,
+      confirmLabel: 'Undo pick',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
+
+    setResult(null);
+    setIsUndoing(true);
+    try {
+      await fetchApi(`drafts/${draftId}/undo-pick`, {
+        method: 'POST',
+        body: JSON.stringify({ overall }),
+      });
+      setResult({
+        tone: 'success',
+        text: `Pick ${overall} undone. ${teamName} picks again when you resume.`,
+        target: 'PAUSED',
+      });
+      onStatusChange?.();
+    } catch (error) {
+      setResult({ tone: 'error', text: failureText('undo', error), target: 'PAUSED' });
+    } finally {
+      setIsUndoing(false);
+    }
+  }, [confirm, draftId, lastPick, onStatusChange]);
+
   if (!isLeagueOwner) {
     return null;
   }
@@ -216,7 +253,7 @@ const DraftControls = memo(function DraftControls({
               <button
                 type="button"
                 onClick={isPaused ? handleResumeDraft : handlePauseDraft}
-                disabled={isLoading}
+                disabled={isLoading || isUndoing}
                 className={cn(
                   buttonStyles({ variant: 'primary' }),
                   'max-md:w-full',
@@ -233,6 +270,16 @@ const DraftControls = memo(function DraftControls({
                   actionLabel
                 )}
               </button>
+              {isPaused && lastPick ? (
+                <button
+                  type="button"
+                  onClick={handleUndoPick}
+                  disabled={isLoading || isUndoing}
+                  className={cn(buttonStyles({ variant: 'outline' }), 'max-md:w-full')}
+                >
+                  {isUndoing ? 'Undoing…' : `Undo pick ${lastPick.overall}`}
+                </button>
+              ) : null}
               {/* The result sits under the button that caused it. A failure stays until the next
                   try; the polite status region is always mounted so its text is announced. */}
               {result?.tone === 'error' && (

@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { describePickFailure, reducer } from '@/contexts/draft/draftReducer';
-import { normalizeCommandPick, normalizeSnapshot } from '@/contexts/draft/draftNormalize';
+import {
+  normalizeCommandPick,
+  normalizeSnapshot,
+  shouldHydratePersistedPicks,
+} from '@/contexts/draft/draftNormalize';
 import type { DraftState } from '@/contexts/draft/draftTypes';
 
 const NOW = Date.parse('2026-12-12T00:00:00.000Z');
@@ -213,5 +217,66 @@ describe('describePickFailure', () => {
   it('asks for a refresh when the server gave no answer', () => {
     expect(describePickFailure(rejection(503, 'Service unavailable')).recovery).toBe('refresh');
     expect(describePickFailure(new Error('network')).recovery).toBe('refresh');
+  });
+});
+
+describe('a pick a commissioner undid', () => {
+  const player = (id: string) => ({ id, name: id, position: 'MID', club: 'Sydney' });
+  const board = (currentPick: number) =>
+    ({ id: 'draft-1', status: 'PAUSED', currentPick, totalPicks: 4, participants: [] }) as any;
+  const twoPicks = () =>
+    makeState({
+      draft: normalizeSnapshot(board(3)).draft,
+      picks: ['a', 'b'].map((id, index) => normalizeCommandPick(rawPick(id, index + 1), [])!),
+      availablePlayers: [player('c')] as any,
+      playerDirectory: { b: { ...player('b'), statlyZScore: 1.5 } } as any,
+    });
+
+  it('asks for the whole board when the turn goes back', () => {
+    const fromRead = reducer(twoPicks(), {
+      type: 'SET_SNAPSHOT',
+      snapshot: normalizeSnapshot(board(2)),
+    });
+    expect(fromRead.connection.needsResync).toBe(true);
+
+    const fromPatch = reducer(twoPicks(), {
+      type: 'APPLY_DELTAS',
+      source: 'persisted',
+      deltas: [{ type: 'STATE_PATCH', payload: { draft: { currentPick: 2 } }, ts: NOW }],
+    });
+    expect(fromPatch.connection.needsResync).toBe(true);
+  });
+
+  it('forgets the pick count of an older read, so the room does not keep loading picks', () => {
+    const state = twoPicks();
+    const next = reducer(
+      { ...state, draft: { ...state.draft, picksSummary: { count: 2 } } as any },
+      {
+        type: 'SET_SNAPSHOT',
+        snapshot: {
+          ...normalizeSnapshot(board(2)),
+          picks: [normalizeCommandPick(rawPick('a'), [])!],
+          includesPicks: true,
+        },
+      }
+    );
+    expect(shouldHydratePersistedPicks(next.draft, next.picks)).toBe(false);
+  });
+
+  it('puts the player back in the pool, with their ratings, once the board loads', () => {
+    const next = reducer(twoPicks(), {
+      type: 'SET_SNAPSHOT',
+      snapshot: {
+        ...normalizeSnapshot(board(2)),
+        picks: [normalizeCommandPick(rawPick('a'), [])!],
+        includesPicks: true,
+      },
+    });
+    expect(next.picks.map((pick) => pick.player.id)).toEqual(['a']);
+    expect(next.availablePlayers).toEqual([
+      expect.objectContaining({ id: 'c' }),
+      expect.objectContaining({ id: 'b', statlyZScore: 1.5 }),
+    ]);
+    expect(next.connection.needsResync).toBe(false);
   });
 });

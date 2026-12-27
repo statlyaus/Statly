@@ -426,6 +426,8 @@ enum LeagueCompetitionAuditEventType {
   MEMBER_REMOVED
   /// The owner handed the league to another manager; the payload holds both users.
   OWNERSHIP_TRANSFERRED
+  /// A commissioner took back the last draft pick while the draft was paused; the payload holds the pick.
+  DRAFT_PICK_UNDONE
 }
 
 /// Bloodsucker bites (#1283). OPEN until done; WAITING_LOCK when its deadline fell inside a lock period.

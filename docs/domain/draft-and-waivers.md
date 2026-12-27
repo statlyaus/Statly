@@ -318,6 +318,20 @@ as the Bloodsucker (#1279), keeps the controls and still never picks. The draft 
 `managerUserIds` for the server check, and the room snapshot and `GET /api/drafts/[id]` carry it so
 the room shows the controls to the same users.
 
+### Undoing a pick
+
+A commissioner can take back the last pick while the draft is paused (`undoLastPick`,
+`POST /api/drafts/[id]/undo-pick`). The request names the pick the commissioner saw, so a second click
+or a pick made since is refused instead of taking back another. The pick row goes, the turn returns to
+that team with a full clock, and the draft stays paused until a commissioner resumes it. Undoing again
+takes back the pick before it. Kept players are not picks and stay. A completed draft cannot be paused,
+so its last pick cannot be undone this way.
+
+The same transaction writes the clock change, a `draft:pick-undone` outbox event, a `DRAFT_PICK_UNDONE`
+audit row and a league post naming the commissioner, the team and the player, and it queues a phone
+alert for that coach unless they undid it themselves. Rooms load the board again on the event, or when
+the turn goes back. The player returns to the pool, but not to the queues the pick removed them from.
+
 ### Live clock contract
 
 Prisma `pickStartedAt`, `pickDeadlineAt`, `pausedRemainingSeconds`, and `schedulingVersion` are the

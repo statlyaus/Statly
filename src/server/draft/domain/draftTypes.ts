@@ -201,6 +201,7 @@ export type DraftCommandEventType =
   | 'draft:auto-pick'
   | 'draft:paused'
   | 'draft:resumed'
+  | 'draft:pick-undone'
   | 'draft:started'
   | 'draft:completed'
   | 'draft:clock-repaired'

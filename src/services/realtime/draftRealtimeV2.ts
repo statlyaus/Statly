@@ -238,6 +238,10 @@ export const DraftRealtimeV2EventEnvelopeSchema = z
       data: DraftLifecycleEnvelopeDataSchema,
     }).strict(),
     DraftRealtimeV2EnvelopeBaseSchema.extend({
+      event: z.literal('draft:pick-undone'),
+      data: DraftLifecycleEnvelopeDataSchema,
+    }).strict(),
+    DraftRealtimeV2EnvelopeBaseSchema.extend({
       event: z.literal('draft:lobby-opened'),
       data: DraftLobbyEnvelopeDataSchema,
     }).strict(),
@@ -247,6 +251,7 @@ export const DraftRealtimeV2EventEnvelopeSchema = z
       envelope.event === 'draft:started' ||
       envelope.event === 'draft:resumed' ||
       envelope.event === 'draft:paused' ||
+      envelope.event === 'draft:pick-undone' ||
       envelope.event === 'draft:clock-repaired'
     ) {
       const lifecycle = envelope.data.event as DraftLifecycleEventPayloadV2;
@@ -258,10 +263,12 @@ export const DraftRealtimeV2EventEnvelopeSchema = z
           path: ['data', 'event', 'status'],
         });
       }
-      if (envelope.event === 'draft:paused' && lifecycle.status !== 'PAUSED') {
+      const expectsPaused =
+        envelope.event === 'draft:paused' || envelope.event === 'draft:pick-undone';
+      if (expectsPaused && lifecycle.status !== 'PAUSED') {
         context.addIssue({
           code: 'custom',
-          message: 'Paused events must carry a PAUSED clock',
+          message: 'Paused and undone events must carry a PAUSED clock',
           path: ['data', 'event', 'status'],
         });
       }

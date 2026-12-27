@@ -60,8 +60,8 @@ export async function loadRoom(draftId: string, signal?: AbortSignal): Promise<D
 const PICKS_PAGE = 200;
 
 /**
- * Every saved pick with the turn and clock they lead to. Picks are only ever added, so the state
- * read with the last page fits all of them.
+ * Every saved pick with the turn and clock they lead to. The state is the one read with the last
+ * page; a pick undone between two pages sends an event, which loads the board again.
  */
 export async function loadBoard(
   client: QueryClient,

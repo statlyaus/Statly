@@ -561,3 +561,37 @@ describe('DraftRealtimeV2Client', () => {
     });
   });
 });
+
+describe('an undone pick', () => {
+  const undone = (status: 'PAUSED' | 'LIVE') => ({
+    v: 2,
+    kind: 'event',
+    eventId: 'undo-1',
+    draftId,
+    leagueId,
+    event: 'draft:pick-undone',
+    sequence: 12,
+    stateRevision: 12,
+    occurredAt: serverNow,
+    data: {
+      event: {
+        status,
+        schedulingVersion: 12,
+        durationSeconds: 120,
+        serverNow,
+        pickStartedAt: status === 'LIVE' ? serverNow : null,
+        pickDeadlineAt: status === 'LIVE' ? '2026-08-01T10:02:00.000Z' : null,
+        pausedRemainingSeconds: status === 'LIVE' ? null : 120,
+      },
+    },
+  });
+
+  it('makes the room load the board again, because no update can take a pick off it', () => {
+    const envelope = DraftRealtimeV2EventEnvelopeSchema.parse(undone('PAUSED'));
+    expect(toDraftRealtimeV2ClientDelta(envelope)).toBeNull();
+  });
+
+  it('only happens in a paused draft', () => {
+    expect(DraftRealtimeV2EventEnvelopeSchema.safeParse(undone('LIVE')).success).toBe(false);
+  });
+});

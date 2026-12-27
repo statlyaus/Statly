@@ -205,3 +205,21 @@ it('moves on with a live event and takes the player off the list', async () => {
   expect(screen.getByText(/Statly made it when your clock ran out/)).toBeTruthy();
   expect(screen.queryByText('Ann Able')).toBeNull();
 });
+
+it('loads the players again when a pick was undone and made again while it was not looking', async () => {
+  picks = [saved(1, 'gone', 'm1')];
+  await render(
+    <QueryClientProvider client={queryClient}>
+      <DraftPage />
+    </QueryClientProvider>
+  );
+  await screen.findByText('Ann Able');
+  const pools = () =>
+    jest.mocked(api).mock.calls.filter(([path]) => String(path).includes('player')).length;
+  const before = pools();
+  picks = [{ ...saved(1, 'other', 'm1'), id: 'made-again' }];
+  await act(async () => {
+    await queryClient.invalidateQueries({ queryKey: ['draft', 'd1', 'board'] });
+  });
+  await waitFor(() => expect(pools()).toBeGreaterThan(before));
+});

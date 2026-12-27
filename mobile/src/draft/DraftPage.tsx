@@ -20,7 +20,14 @@ import { Empty, errorMessage, Loading, QueryView } from '~/ui/States';
 import { BoardPanel } from './BoardPanel';
 import { draftKeys, makeOverduePick, runDraft } from './draftApi';
 import { DraftHeader } from './DraftHeader';
-import { myTeam, pickFailure, teamForPick, type DraftBoard, type DraftRoom } from './draftModel';
+import {
+  myTeam,
+  openPicks,
+  pickFailure,
+  teamForPick,
+  type DraftBoard,
+  type DraftRoom,
+} from './draftModel';
 import type { DraftedPlayer } from './draftTypes';
 import { LobbyPanel } from './LobbyPanel';
 import { PlayersPanel } from './PlayersPanel';
@@ -157,7 +164,11 @@ function Room({
     const overall = board.currentPick;
     const sure = await confirm({
       title: `Draft ${player.name}?`,
-      message: `${player.position}, ${player.club}. Your pick ${overall} cannot be undone.`,
+      message: `${player.position}, ${player.club}. ${
+        openPicks(room, board).length === 1
+          ? 'This is the last pick, and it cannot be undone.'
+          : `Only a commissioner can undo pick ${overall}.`
+      }`,
       action: 'Draft',
     });
     if (sure) pick.mutate({ player, overall });

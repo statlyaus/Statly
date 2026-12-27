@@ -147,7 +147,7 @@ export type DraftEvent = { draftId: string; sequence: number } & (
       data: { event: LifecycleEvent };
     }
   /** Applied by loading the board again. */
-  | { event: 'draft:completed' | 'draft:lobby-opened'; data: unknown }
+  | { event: 'draft:completed' | 'draft:lobby-opened' | 'draft:pick-undone'; data: unknown }
 );
 
 /** The answer to socket request `draft:join:v2`. */

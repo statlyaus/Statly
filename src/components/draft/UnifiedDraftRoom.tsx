@@ -210,6 +210,20 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
 
   // Memoized feed props (perf + stability)
   const feedPicks = useMemo(() => toFeedPicks(picks), [picks]);
+  const lastPick = useMemo(() => {
+    const made = picks.filter((pick) => !pick.isKeeper);
+    const last = made.reduce<DraftPick | null>(
+      (latest, pick) => (latest && latest.overall > pick.overall ? latest : pick),
+      null
+    );
+    return last
+      ? {
+          overall: last.overall,
+          playerName: last.player.name,
+          teamName: last.member.teamName || last.member.displayName || 'This team',
+        }
+      : null;
+  }, [picks]);
   const feedParticipants = useMemo(() => toFeedParticipants(participants), [participants]);
   const userMemberId = me?.id || '';
   const draftState = draft.draft;
@@ -579,6 +593,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
             draftId={draftId}
             draftStatus={activeDraft.status}
             isLeagueOwner={isOwner}
+            lastPick={lastPick}
             onStatusChange={() => draft.forceRefresh()}
           />
 
