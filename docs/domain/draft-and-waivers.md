@@ -155,7 +155,7 @@ duplicates, and visibility. Auto-pick has one rule for every league, as ESPN and
 decision, 2026-12-12): the manager's queue in order, then the highest Statly Z player, skipping any
 player the team can no longer fit. A player fits while one of the league's position limits for his
 listed position (dual positions suit either) or a bench spot is still open, counting the team's
-drafted players placed as well as they can be (`src/server/draft/domain/autoPickRosterFit.ts`). If
+drafted players placed as well as they can be (`src/lib/draft/autoPickRosterFit.ts`). If
 nobody left fits, it takes the first queued player, then the highest Statly Z player, so the draft
 still finishes. There is no per-league auto-pick strategy; an older stored `strategy` is ignored.
 Auto-pick records the same command path as a manual pick; it must not write a separate roster
@@ -342,7 +342,8 @@ pick transaction, `DraftRepository.isPickDeadlinePassed`), for both the late man
 auto-pick, so a web host and a worker host whose clocks disagree cannot both think they won. A manual pick needs an open roster spot for the player, checked the same way as
 auto-pick (`createAutoPickRosterFit`), and the bench counts as open, so a full position does not block
 a pick while the bench has room. Without a spot the pick is refused with a 400 that names the position,
-such as "No open roster spot for a midfield player". A resent pick the server already saved is replayed
+such as "No open roster spot for a midfield player". The web draft room, the
+practice draft and the app make the same check, so such a player's button is off and reads "No spot". A resent pick the server already saved is replayed
 before this check. An expiry job can lose a race to a pause, a manual pick or the
 final pick. The auto-pick command checks the scheduling version first, so a stale job gets
 `conflict:Draft scheduling changed`, and the worker logs any `conflict:` result as a skip instead of

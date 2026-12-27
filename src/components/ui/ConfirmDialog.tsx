@@ -27,14 +27,20 @@ type PendingRequest =
   | { kind: 'confirm'; options: ConfirmOptions; resolve: (confirmed: boolean) => void }
   | { kind: 'text'; options: TextRequestOptions; resolve: (value: string | null) => void };
 
+function cancelRequest(request: PendingRequest): void {
+  if (request.kind === 'confirm') request.resolve(false);
+  else request.resolve(null);
+}
+
 /**
  * In-page replacements for window.confirm and window.prompt. Render `dialog` once in the
  * component, then `await confirm({...})` (true when confirmed) or `await requestText({...})`
- * (the text, or null when cancelled).
+ * (the text, or null when cancelled). `dismiss` cancels a question that no longer applies.
  */
 export function useConfirmDialog(): {
   confirm: (options: ConfirmOptions) => Promise<boolean>;
   requestText: (options: TextRequestOptions) => Promise<string | null>;
+  dismiss: () => void;
   dialog: React.ReactNode;
 } {
   const [pending, setPending] = useState<PendingRequest | null>(null);
@@ -49,17 +55,21 @@ export function useConfirmDialog(): {
       new Promise<string | null>((resolve) => setPending({ kind: 'text', options, resolve })),
     []
   );
+  const dismiss = useCallback(
+    () =>
+      setPending((current) => {
+        if (current) cancelRequest(current);
+        return null;
+      }),
+    []
+  );
 
   const dialog = pending ? (
     <ConfirmDialogView
       key={pending.options.title}
       options={pending.options}
       input={pending.kind === 'text' ? pending.options : null}
-      onCancel={() => {
-        if (pending.kind === 'confirm') pending.resolve(false);
-        else pending.resolve(null);
-        setPending(null);
-      }}
+      onCancel={dismiss}
       onConfirm={(value) => {
         if (pending.kind === 'confirm') pending.resolve(true);
         else pending.resolve(value);
@@ -68,7 +78,7 @@ export function useConfirmDialog(): {
     />
   ) : null;
 
-  return { confirm, requestText, dialog };
+  return { confirm, requestText, dismiss, dialog };
 }
 
 /**

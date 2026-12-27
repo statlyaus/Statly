@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
+import { leavePage } from '@/components/ui/useLeaveGuard';
 import { useAuth } from '@/contexts/AuthContext';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { buildPreferenceCookie, LAST_LEAGUE_ID_COOKIE, readCookieValue } from '@/lib/uiPreferences';
@@ -145,7 +146,7 @@ export function useLeagueSwitcher() {
   };
 
   const handleChooseLeague = (nextId: string) => {
-    selectLeague(nextId);
+    leavePage(() => selectLeague(nextId));
     setIsOpen(false);
     setQuery('');
   };

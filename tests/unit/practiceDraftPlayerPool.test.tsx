@@ -72,6 +72,6 @@ describe('practice draft player pool', () => {
       fireEvent.click(within(ruck()).getByRole('button', { name: 'Draft' }));
     }
 
-    expect(within(ruck()).getByRole('button', { name: 'Full' })).toBeDisabled();
+    expect(within(ruck()).getByRole('button', { name: 'No spot' })).toBeDisabled();
   });
 });

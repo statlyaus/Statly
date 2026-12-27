@@ -25,6 +25,7 @@ import {
   toFeedPicks,
   toFeedParticipants,
 } from '@/lib/mappers/draftUiMappers';
+import { createAutoPickRosterFit } from '@/lib/draft/autoPickRosterFit';
 import type { DraftPlayer, DraftParticipant, DraftPick } from '@/types/draft';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 
@@ -288,6 +289,16 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
     [picks, playerDirectory, playersById, userId, userMemberId]
   );
 
+  // The same check the server makes of every pick, so a player it would refuse is not offered.
+  const hasSpot = useMemo(() => {
+    if (!draftPositionLimits) return () => true;
+    const fits = createAutoPickRosterFit(
+      draftPositionLimits,
+      myDraftedPlayers.map((player) => player.position)
+    );
+    return (player: DraftPlayer) => fits(player.position);
+  }, [draftPositionLimits, myDraftedPlayers]);
+
   const myQueuedPlayers = useMemo(
     () =>
       queuePlayerIds
@@ -399,6 +410,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
         void handlePlayerSelectById(player.id);
       }}
       canDraft={canMakePick}
+      hasSpot={hasSpot}
       watchlistItems={watchlistItems}
       onAddToQueue={handleAddWatchlistPlayerToQueue}
       queuedPlayerIds={queuePlayerIds}
@@ -432,6 +444,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
     vorpConfig,
     selection: {
       canMakePick,
+      hasSpot,
       queuedPlayerIds: queuePlayerIds,
       watchedPlayerIds,
       notesByPlayerId,

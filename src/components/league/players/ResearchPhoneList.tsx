@@ -75,7 +75,12 @@ export function ResearchPhoneList(props: ResearchPhoneListProps): React.JSX.Elem
       onToggleWatchlist: withLoaded(props.actions.onToggleWatchlist),
     };
   }, [allPlayers, props.actions]);
-  const pick = usePlayerPickSelection(list.rows, selection.canMakePick, actions.onPlayerSelect);
+  const pick = usePlayerPickSelection(
+    list.rows,
+    selection.canMakePick,
+    actions.onPlayerSelect,
+    selection.hasSpot
+  );
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [comparisonOpen, setComparisonOpen] = useState(false);
   const filtersId = useId();

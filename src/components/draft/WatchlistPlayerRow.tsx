@@ -108,6 +108,7 @@ interface WatchlistRowActionsProps {
   row: WatchlistRow;
   canActOnPlayer: boolean;
   canDraft: boolean;
+  hasSpot: (player: DraftPlayer) => boolean;
   isLoading: boolean;
   isQueueMutationPending: boolean;
   isWatchlistPending: boolean;
@@ -125,6 +126,7 @@ function WatchlistRowActions({
   row,
   canActOnPlayer,
   canDraft,
+  hasSpot,
   isLoading,
   isQueueMutationPending,
   isWatchlistPending,
@@ -134,7 +136,9 @@ function WatchlistRowActions({
   onDraftPlayer,
   onRemoveFromWatchlist,
 }: WatchlistRowActionsProps) {
-  const draftDisabled = !canActOnPlayer || !canDraft || isLoading;
+  // A drafted player is gone whatever your team needs, so only one you could still take reads "No spot".
+  const noSpot = canActOnPlayer && Boolean(row.draftablePlayer) && !hasSpot(row.draftablePlayer!);
+  const draftDisabled = !canActOnPlayer || !canDraft || isLoading || noSpot;
 
   return (
     // Three fixed slots, so arming a pick swaps Queue for Cancel and Draft for Confirm in place: the
@@ -184,15 +188,17 @@ function WatchlistRowActions({
         disabled={draftDisabled}
         className={cn(buttonStyles({ variant: 'primary', size: 'sm' }), slotButton, 'col-start-2')}
         aria-label={
-          isArmed
-            ? `Confirm pick: ${row.player.name}`
-            : canDraft
-              ? `Draft ${row.player.name}`
-              : `Cannot draft ${row.player.name} until you are on the clock`
+          noSpot
+            ? `No spot for ${row.player.name}`
+            : isArmed
+              ? `Confirm pick: ${row.player.name}`
+              : canDraft
+                ? `Draft ${row.player.name}`
+                : `Cannot draft ${row.player.name} until you are on the clock`
         }
       >
         <Zap className="size-4" aria-hidden="true" />
-        {isArmed ? 'Confirm' : 'Draft'}
+        {noSpot ? 'No spot' : isArmed ? 'Confirm' : 'Draft'}
       </button>
 
       <button
@@ -213,6 +219,7 @@ function WatchlistRowActions({
 export interface WatchlistPlayerRowProps {
   row: WatchlistRow;
   canDraft: boolean;
+  hasSpot: (player: DraftPlayer) => boolean;
   isLoading: boolean;
   isQueueMutationPending: boolean;
   pendingWatchlistIds: ReadonlySet<string>;
@@ -230,6 +237,7 @@ export interface WatchlistPlayerRowProps {
 export function WatchlistPlayerRow({
   row,
   canDraft,
+  hasSpot,
   isLoading,
   isQueueMutationPending,
   pendingWatchlistIds,
@@ -315,6 +323,7 @@ export function WatchlistPlayerRow({
             row={row}
             canActOnPlayer={canActOnPlayer}
             canDraft={canDraft}
+            hasSpot={hasSpot}
             isLoading={isLoading}
             isQueueMutationPending={isQueueMutationPending}
             isWatchlistPending={isWatchlistPending}

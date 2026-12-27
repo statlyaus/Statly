@@ -1,7 +1,7 @@
 import { getDraftPickCoordinate, type DraftOrderType } from './draftOrder';
 import { resolvePickOwnerMemberId, type DraftPickOwnershipEntry } from './draftPickOwnership';
 import type { DraftPositionLimits } from './draftSettings';
-import { createAutoPickRosterFit } from '@/server/draft/domain/autoPickRosterFit';
+import { createAutoPickRosterFit } from '@/lib/draft/autoPickRosterFit';
 
 export const MIN_KEEPER_COUNT = 0;
 export const MAX_KEEPER_COUNT = 22;

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const push = vi.hoisted(() => vi.fn());
@@ -21,6 +21,7 @@ vi.mock('@/components/league/leagueTabPanels', async (importOriginal) => ({
 }));
 
 import LeagueTabs from '@/components/league/LeagueTabs';
+import { leavePage } from '@/components/ui/useLeaveGuard';
 import type { League, LeagueMember } from '@/types/leagues';
 
 const league = {
@@ -71,5 +72,19 @@ describe('leaving My Team with unconfirmed changes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm them' }));
     openMatchups();
     expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks when a control outside the page, such as the league switcher, leaves it', async () => {
+    const switchLeague = vi.fn();
+    fireEvent.click(screen.getByRole('button', { name: 'Move two players' }));
+    act(() => leavePage(switchLeague));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(switchLeague).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Leave without saving' }));
+    await waitFor(() => expect(switchLeague).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm them' }));
+    leavePage(switchLeague);
+    expect(switchLeague).toHaveBeenCalledTimes(2);
   });
 });

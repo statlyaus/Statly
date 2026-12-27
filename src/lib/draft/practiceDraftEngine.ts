@@ -10,7 +10,7 @@ import {
   createAutoPickRosterFit,
   noOpenRosterSpotMessage,
   type RosterSlotAllocation,
-} from '@/server/draft/domain/autoPickRosterFit';
+} from '@/lib/draft/autoPickRosterFit';
 
 export type PracticeDraftFormat = 'SNAKE' | 'LINEAR';
 
