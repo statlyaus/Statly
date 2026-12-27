@@ -302,7 +302,7 @@ class MetricsCollector {
 export const metricsCollector = new MetricsCollector();
 
 // Middleware function for automatic request tracking
-export function withMetrics<TArgs extends any[], TResult>(
+export function withMetrics<TArgs extends unknown[], TResult>(
   fn: (...args: TArgs) => Promise<TResult>,
   name?: string
 ): (...args: TArgs) => Promise<TResult> {

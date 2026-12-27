@@ -469,18 +469,15 @@ async function loadDomainAuthority(
   const events = new Map(eventResult.rows.map((row) => [row.event_version_id, row]));
   const spells = new Map(spellResult.rows.map((row) => [row.spell_version_id, row]));
   const candidateEvents = new Map(
-    factualCandidate.content.members.eventVersions.map((member: any) => [
-      member.eventVersionId,
-      member,
-    ])
+    factualCandidate.content.members.eventVersions.map((member) => [member.eventVersionId, member])
   );
   const candidateEdges = new Map(
-    factualCandidate.content.members.lineageEdges.map((member: any) => [member.edgeId, member])
+    factualCandidate.content.members.lineageEdges.map((member) => [member.edgeId, member])
   );
   return mappings.map((mapping) => {
     const event = events.get(mapping.eventVersionId);
     const spell = spells.get(mapping.acquisitionSpellVersionId);
-    const eventMember: any = candidateEvents.get(mapping.eventVersionId);
+    const eventMember = candidateEvents.get(mapping.eventVersionId);
     if (
       !event ||
       !spell ||
@@ -502,7 +499,7 @@ async function loadDomainAuthority(
       playerId: mapping.playerId,
       clubId: mapping.clubId,
       lineageEdges: mapping.lineageEdgeIds.map((edgeId) => {
-        const edge: any = candidateEdges.get(edgeId);
+        const edge = candidateEdges.get(edgeId);
         if (!edge)
           throw new Error('Valuation dataset lineage edge is not a sealed factual member.');
         return { edgeId, recordSha256: edge.recordSha256 };

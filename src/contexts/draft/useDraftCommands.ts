@@ -75,11 +75,11 @@ export function useDraftCommands({
         headers: { 'Content-Type': 'application/json' },
       });
       await forceRefresh();
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (isMounted.current) {
         dispatch({
           type: 'SET_START_FEEDBACK',
-          feedback: { message: err?.message ?? 'Failed to start draft' },
+          feedback: { message: err instanceof Error ? err.message : 'Failed to start draft' },
         });
       }
     } finally {
@@ -205,7 +205,7 @@ export function useDraftCommands({
           );
           void refreshSnapshot(true);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (isMounted.current) {
           const { message, recovery } = describePickFailure(err);
           failPick(message, recovery, player.name);
@@ -243,8 +243,8 @@ export function useDraftCommands({
         throw new Error('A queue update is already in progress');
       }
 
-      const me = state.participants.find((p) => String((p as any).userId) === String(userId));
-      const targetMemberId = me ? String((me as any).id) : undefined;
+      const me = state.participants.find((p) => String(p.userId) === String(userId));
+      const targetMemberId = me ? String(me.id) : undefined;
       if (!targetMemberId) {
         throw new Error('Unable to identify your draft membership');
       }
@@ -266,7 +266,9 @@ export function useDraftCommands({
           }),
         });
 
-        const persistedQueue = toArray<any>(res?.data?.queue ?? res?.queue)
+        const persistedQueue = toArray<{ rank?: number; playerId?: string }>(
+          res?.data?.queue ?? res?.queue
+        )
           .slice()
           .sort((a, b) => Number(a?.rank ?? 0) - Number(b?.rank ?? 0))
           .map((item) => String(item?.playerId))
@@ -281,7 +283,7 @@ export function useDraftCommands({
         // mutation must invalidate that older read before its queue is committed locally.
         invalidatePrivateStateHydration();
         dispatch({ type: 'APPLY_DELTAS', deltas: [delta] });
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (isMounted.current) {
           await hydratePrivateDraftState(targetMemberId);
         }
@@ -366,7 +368,7 @@ export function useDraftCommands({
         } else {
           await hydratePrivateDraftState(memberId);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         // Never dispatch fatal SET_ERROR for a watchlist failure (that would unmount the live draft room).
         console.warn('Failed to add player to watchlist', err);
         dispatch({ type: 'REMOVE_WATCHLIST_ITEM', playerId: normalizedPlayerId });
@@ -451,7 +453,7 @@ export function useDraftCommands({
         } else {
           await hydratePrivateDraftState(memberId);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.warn('Failed to save watchlist note', err);
         if (existing) {
           dispatch({ type: 'MERGE_WATCHLIST_ITEM', item: existing });
@@ -502,7 +504,7 @@ export function useDraftCommands({
         await fetchApi(`drafts/${draftId}/watchlist?playerId=${encodeURIComponent(playerId)}`, {
           method: 'DELETE',
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         // Never dispatch fatal SET_ERROR for a watchlist failure (that would unmount the live draft room).
         console.warn('Failed to remove player from watchlist', err);
         dispatch({ type: 'MERGE_WATCHLIST_ITEM', item: existingItem });

@@ -174,7 +174,7 @@ export default [
       '@typescript-eslint/consistent-type-imports': advisoryLintSeverity,
       '@typescript-eslint/explicit-module-boundary-types': advisoryLintSeverity,
       '@typescript-eslint/no-floating-promises': [advisoryLintSeverity, { ignoreVoid: true }],
-      '@typescript-eslint/no-explicit-any': advisoryLintSeverity,
+      '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-misused-promises': [
         advisoryLintSeverity,
         { checksVoidReturn: { attributes: false } },

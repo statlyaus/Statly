@@ -17,6 +17,7 @@ import {
   toDraftRealtimeV2ClientDelta,
   type DraftRealtimeV2ClientCommit,
 } from '@/services/realtime/draftRealtimeV2Client';
+import type { DraftParticipant } from '@/types/draft';
 import type {
   ConnectionStatus,
   DraftContextValue,
@@ -123,10 +124,10 @@ export function DraftProvider({
   }, []);
 
   const me = useMemo(
-    () => state.participants.find((p) => String((p as any).userId) === String(userId)),
+    () => state.participants.find((p) => String(p.userId) === String(userId)),
     [state.participants, userId]
   );
-  const memberId = me ? String((me as any).id) : null;
+  const memberId = me ? String(me.id) : null;
 
   // rAF-batched delta application
   const scheduleDeltaFlush = useCallback(() => {
@@ -246,7 +247,8 @@ export function DraftProvider({
 
   /* ------------------------------- Derivations ------------------------------ */
 
-  const yourSlot = me?.draftOrder ?? (me as any)?.slot;
+  const yourSlot =
+    me?.draftOrder ?? (me as (DraftParticipant & { slot?: number }) | undefined)?.slot;
 
   // On the clock in a live draft, whether or not a command is in flight.
   const isYourTurn = useMemo(() => {
@@ -254,9 +256,7 @@ export function DraftProvider({
     if (state.liveState?.isYourTurn) return true;
 
     const teamCount = state.participants.length;
-    const currentPick = Number(
-      (state.draft as any).currentPick ?? state.liveState?.currentPick ?? 0
-    );
+    const currentPick = Number(state.draft.currentPick ?? state.liveState?.currentPick ?? 0);
     const persistedOnClockMemberId = state.liveState.onClockTeamId;
     let onClock = false;
     if (persistedOnClockMemberId) {
@@ -268,7 +268,10 @@ export function DraftProvider({
         teamCount
       );
       const slotToMemberId = new Map(
-        state.participants.map((p) => [Number(p.draftOrder ?? (p as any).slot ?? 0), String(p.id)])
+        state.participants.map((p) => [
+          Number(p.draftOrder ?? (p as DraftParticipant & { slot?: number }).slot ?? 0),
+          String(p.id),
+        ])
       );
       const ownerMemberId = resolvePickOwnerMemberId(
         coordinate.round,
@@ -285,7 +288,7 @@ export function DraftProvider({
           );
     }
 
-    const status = String((state.draft as any).status ?? '').toUpperCase();
+    const status = String(state.draft.status ?? '').toUpperCase();
     const live = status === 'LIVE' || status === 'IN_PROGRESS';
 
     return !!(live && onClock);

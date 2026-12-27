@@ -344,7 +344,9 @@ export function applyDelta(state: DraftState, delta: DraftDelta): DraftState {
       ].sort((a, b) => {
         return getPickOrder(a) - getPickOrder(b);
       });
-      const pid = String((pick as any).player?.id ?? (pick as any).playerId);
+      const pid = String(
+        pick.player?.id ?? (pick as DraftPick & { playerId?: string }).playerId ?? ''
+      );
       const availablePlayers = next.availablePlayers.filter((p) => String(p.id) !== pid);
       const participants = reconcileParticipantQueues(next.participants, picks);
       const nextCurrentPick =
@@ -459,8 +461,8 @@ export function applyDelta(state: DraftState, delta: DraftDelta): DraftState {
         queue: string[];
       };
       const participants = next.participants.map((m) =>
-        (memberId && String((m as any).id) === String(memberId)) ||
-        (userId && String((m as any).userId) === String(userId))
+        (memberId && String(m.id) === String(memberId)) ||
+        (userId && String(m.userId) === String(userId))
           ? { ...m, queue: reconcileQueueWithPicks(queue, next.picks) }
           : m
       );
