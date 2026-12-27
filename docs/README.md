@@ -7,7 +7,7 @@ authority when a document and implementation disagree; fix the document in the s
 
 - [Public AFL Draft & Trade Outcomes](architecture/afl-trade-intelligence.md) — separate
   public/non-fantasy boundary, immutable source evidence, isolated PostgreSQL target, reviewed factual
-  releases, optional valuation publication, and rollback.
+  releases, and rollback.
 - [AFL trade value-line method](architecture/afl-trade-value-line-method.md) — approved and live: each traded
   asset's value over time, pick-to-player credibility blend, matched-bid shares; retires grade rules v14–v18.
 - [Statly Value method](architecture/afl-statly-value-method.md) — in build, not published: a match value

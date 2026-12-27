@@ -3,7 +3,7 @@ import type { AflTradeValueResult, AflTradeValueSummary } from '@/types/aflTrade
 /**
  * Statly's letter-grade rules for a trade value that has already been checked. The server checks
  * every value before it sends one, so pages use these directly and do not download the checking
- * library. Code holding unchecked values uses `statlyGradePolicy`.
+ * library.
  */
 export const AFL_TRADE_STATLY_GRADES = ['A+', 'A', 'B+', 'B', 'C+', 'C', 'D'] as const;
 
