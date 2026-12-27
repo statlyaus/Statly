@@ -1,7 +1,8 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { Stack, useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   getTradeAcceptanceConsequence,
@@ -17,6 +18,7 @@ import { rowColumns, spokenStats } from '~/players/playersModel';
 import { plural } from '~/lib/words';
 import { space } from '~/theme';
 import { Button, confirmHaptic } from '~/ui/Button';
+import { confirm } from '~/ui/confirm';
 import { Field } from '~/ui/Field';
 import { Row, Section } from '~/ui/List';
 import { Screen } from '~/ui/Screen';
@@ -101,6 +103,9 @@ export function TradeDesk({ league, params }: { league: HomeLeague; params: Para
   );
 }
 
+const sameOffer = (a: Draft, b: Draft) =>
+  a.sending.join() === b.sending.join() && a.receiving.join() === b.receiving.join();
+
 interface OfferFormProps {
   league: HomeLeague;
   trades: TradesSnapshot;
@@ -111,6 +116,8 @@ interface OfferFormProps {
 }
 
 function OfferForm({ league, trades, me, countering, params }: OfferFormProps) {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
   const rivals = trades.teams.filter((team) => !team.isViewer);
   const [rivalId, setRivalId] = useState<string | null>(() => {
     if (countering) return otherTeam(countering, me.memberId).memberId;
@@ -121,16 +128,39 @@ function OfferForm({ league, trades, me, countering, params }: OfferFormProps) {
     );
     return asked?.memberId ?? (rivals.length === 1 ? rivals[0]!.memberId : null);
   });
-  const [draft, setDraft] = useState<Draft>(() =>
+  const [started] = useState<Draft>(() =>
     countering
       ? counterDraft(countering, me.memberId)
       : draftAround(params.playerId, trades, rivalId)
   );
+  const [draft, setDraft] = useState(started);
   // The offer this answers. A newer one must be read before it is countered.
   const [version] = useState(countering?.version ?? 0);
   const [side, setSide] = useState(0);
   const [reviewing, setReviewing] = useState(false);
   const [message, setMessage] = useState('');
+  const [leavingFor, setLeavingFor] = useState<string | null>(null);
+
+  const [discarding, setDiscarding] = useState(false);
+  const changed = message !== '' || !sameOffer(draft, started);
+
+  usePreventRemove(changed && !leavingFor && !discarding, ({ repeat }) => {
+    void confirm({
+      title: countering ? 'Discard this counter offer?' : 'Discard this offer?',
+      message: 'It has not been sent.',
+      action: 'Discard',
+      destructive: true,
+    }).then((agreed) => {
+      if (!agreed) return;
+      setDiscarding(true);
+      repeat();
+    });
+  });
+  useEffect(() => {
+    // The trade's own page says where it stands, which is what the server saved.
+    if (leavingFor)
+      router.dismissTo({ pathname: '/trades/[tradeId]', params: { tradeId: leavingFor } });
+  }, [leavingFor, router]);
 
   const rival = rivals.find((team) => team.memberId === rivalId);
   if (!rival) {
@@ -170,7 +200,7 @@ function OfferForm({ league, trades, me, countering, params }: OfferFormProps) {
   return (
     <Screen
       footer={
-        <View style={styles.footer}>
+        <View style={[styles.footer, { paddingBottom: space.lg + insets.bottom }]}>
           {problem ? (
             <Text variant="caption" tone="secondary" accessibilityLiveRegion="polite">
               {problem}
@@ -248,6 +278,7 @@ function OfferForm({ league, trades, me, countering, params }: OfferFormProps) {
           onMessage={setMessage}
           countering={countering && { id: countering.id, version }}
           onClose={() => setReviewing(false)}
+          onLeave={setLeavingFor}
         />
       ) : null}
     </Screen>
@@ -264,6 +295,8 @@ interface ReviewSheetProps {
   onMessage: (message: string) => void;
   countering: { id: string; version: number } | null;
   onClose: () => void;
+  /** Leaves this page for a trade's own page. */
+  onLeave: (tradeId: string) => void;
 }
 
 function ReviewSheet({
@@ -276,8 +309,8 @@ function ReviewSheet({
   onMessage,
   countering,
   onClose,
+  onLeave,
 }: ReviewSheetProps) {
-  const router = useRouter();
   const refreshLeague = useInvalidateLeague(league.leagueId);
   const keyFor = useIdempotencyKey();
 
@@ -307,8 +340,7 @@ function ReviewSheet({
       confirmHaptic();
       void refreshLeague();
       onClose();
-      // The trade's own page says where it stands, which is what the server saved.
-      router.dismissTo({ pathname: '/trades/[tradeId]', params: { tradeId: answer.threadId } });
+      onLeave(answer.threadId);
     },
     onError: (error) => {
       if (error instanceof ApiError && !error.offline) void refreshLeague();
@@ -360,10 +392,7 @@ function ReviewSheet({
             title="Read the latest offer"
             onPress={() => {
               onClose();
-              router.dismissTo({
-                pathname: '/trades/[tradeId]',
-                params: { tradeId: countering.id },
-              });
+              onLeave(countering.id);
             }}
           />
         ) : (

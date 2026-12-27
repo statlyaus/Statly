@@ -281,6 +281,7 @@ function Conversation({ league, conversationId: routeId, memberId }: Conversatio
             ) : (
               <Composer
                 key="new"
+                unsentKey={`${leagueId}:${conversationId ?? `to:${memberId}`}`}
                 label={label}
                 maxLength={MESSAGE_LENGTH}
                 mentionable={isLeague ? members : NOBODY}

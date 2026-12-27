@@ -9,6 +9,7 @@ import { Button } from '~/ui/Button';
 import { Text } from '~/ui/Text';
 
 import { completeMention, mentionChoices } from './chatModel';
+import { keepUnsent, readUnsent } from './unsent';
 
 interface ComposerProps {
   /** Spoken name and placeholder: "Message league chat". */
@@ -24,6 +25,8 @@ interface ComposerProps {
   error?: string | null;
   /** Coaches an `@` can name. League chat only. */
   mentionable?: readonly SocialMention[];
+  /** Names the box, so words left in it are there when the coach comes back. */
+  unsentKey?: string;
 }
 
 export function Composer({
@@ -36,8 +39,13 @@ export function Composer({
   busy = false,
   error,
   mentionable = [],
+  unsentKey,
 }: ComposerProps) {
-  const [text, setText] = useState(initial);
+  const [text, showText] = useState(() => (unsentKey ? readUnsent(unsentKey) : initial));
+  const setText = (next: string) => {
+    showText(next);
+    if (unsentKey) keepUnsent(unsentKey, next);
+  };
   const ready = text.trim().length > 0 && !busy;
   const choices = mentionChoices(text, mentionable);
 

@@ -1,7 +1,10 @@
 export const SOCIAL_COMPOSER_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1_000;
 
 export type SocialComposerSurface =
-  { type: 'league-chat' } | { type: 'draft-chat'; draftId: string };
+  | { type: 'league-chat' }
+  | { type: 'draft-chat'; draftId: string }
+  | { type: 'direct-message'; memberId: string }
+  | { type: 'post-reply'; postId: string };
 
 export interface SocialComposerDraftScope {
   userId: string;
@@ -27,11 +30,21 @@ function keyPart(value: string): string {
   return encodeURIComponent(value.trim());
 }
 
+function surfaceKey(surface: SocialComposerSurface): string {
+  switch (surface.type) {
+    case 'draft-chat':
+      return `draft-chat:${keyPart(surface.draftId)}`;
+    case 'direct-message':
+      return `direct-message:${keyPart(surface.memberId)}`;
+    case 'post-reply':
+      return `post-reply:${keyPart(surface.postId)}`;
+    case 'league-chat':
+      return 'league-chat';
+  }
+}
+
 export function getSocialComposerDraftKey(scope: SocialComposerDraftScope): string {
-  const surface =
-    scope.surface.type === 'draft-chat'
-      ? `draft-chat:${keyPart(scope.surface.draftId)}`
-      : 'league-chat';
+  const surface = surfaceKey(scope.surface);
   const discussion = scope.discussion
     ? `${keyPart(scope.discussion.type)}:${keyPart(scope.discussion.id)}`
     : 'general';

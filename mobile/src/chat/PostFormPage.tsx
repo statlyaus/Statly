@@ -1,12 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
-import {
-  Stack,
-  useLocalSearchParams,
-  useNavigation,
-  usePreventRemove,
-  useRouter,
-} from 'expo-router';
+import { Stack, useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 
@@ -75,7 +69,6 @@ interface FormProps {
 function Form({ leagueId, summary, post }: FormProps) {
   const { categories, canManage } = summary;
   const router = useRouter();
-  const navigation = useNavigation();
   const queryClient = useQueryClient();
   const [title, setTitle] = useState(post?.title ?? '');
   const [body, setBody] = useState(post?.body ?? '');
@@ -103,15 +96,20 @@ function Form({ leagueId, summary, post }: FormProps) {
     },
   });
   const saved = save.isSuccess;
+  const [discarding, setDiscarding] = useState(false);
   const changed = title !== (post?.title ?? '') || body !== (post?.body ?? '');
 
-  usePreventRemove(changed && !saved, ({ data }) => {
+  usePreventRemove(changed && !saved && !discarding, ({ repeat }) => {
     void confirm({
       title: post ? 'Discard your changes?' : 'Discard this post?',
       message: 'What you have written is not saved.',
       action: 'Discard',
       destructive: true,
-    }).then((agreed) => agreed && navigation.dispatch(data.action));
+    }).then((agreed) => {
+      if (!agreed) return;
+      setDiscarding(true);
+      repeat();
+    });
   });
   useEffect(() => {
     if (saved) router.back();

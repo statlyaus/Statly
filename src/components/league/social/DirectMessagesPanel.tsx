@@ -55,6 +55,8 @@ function formatPreview(conversation: DirectConversationSummary): string {
 
 export interface DirectMessagesPanelProps {
   leagueId: string;
+  /** With the coach's user id, names where an unsent message is kept. */
+  seasonId?: string;
   currentUserId?: string;
   canPublish: boolean;
   canManage: boolean;
@@ -73,6 +75,7 @@ export interface DirectMessagesPanelProps {
 
 export default function DirectMessagesPanel({
   leagueId,
+  seasonId,
   currentUserId,
   canPublish,
   canManage,
@@ -97,6 +100,7 @@ export default function DirectMessagesPanel({
   const canSendInThread = canPublish && !muted && !isFormerMember;
 
   const otherCoach = dm.activeConversation?.otherCoach;
+  const recipientId = otherCoach?.memberId ?? dm.draftRecipient?.memberId;
 
   const threadTitle = dm.activeConversation
     ? dm.activeConversation.otherCoach.teamName || dm.activeConversation.otherCoach.displayName
@@ -304,6 +308,16 @@ export default function DirectMessagesPanel({
               maxLength={MAX_DM_LENGTH}
               submitOnEnter
               compact={compact || isPhone}
+              draftScope={
+                currentUserId && seasonId && recipientId
+                  ? {
+                      userId: currentUserId,
+                      leagueId,
+                      leagueSeasonId: seasonId,
+                      surface: { type: 'direct-message', memberId: recipientId },
+                    }
+                  : undefined
+              }
               disabled={!canSendInThread}
               pending={dm.sending}
               error={dm.submitError}

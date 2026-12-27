@@ -26,6 +26,7 @@ import { PostingGate } from './PostingGate';
 import { useChatSummary } from './useChat';
 import { useContentActions } from './useContentActions';
 import { useLiveChat } from './useLiveChat';
+import { keepUnsent } from './unsent';
 
 const REPLY_LENGTH = 10_000;
 
@@ -57,6 +58,7 @@ function Thread({ league, postId }: { league: HomeLeague; postId: string }) {
   });
   useLiveChat(leagueId, [chatKeys.summary(leagueId), threadKey]);
   const pull = usePullToRefresh(thread.refetch);
+  const unsentKey = `${leagueId}:post:${postId}`;
 
   // The same words sent again after a lost answer are the same reply.
   const attempt = useRef({ body: '', key: '' });
@@ -70,6 +72,7 @@ function Thread({ league, postId }: { league: HomeLeague; postId: string }) {
       confirmHaptic();
       const added = !editing;
       setEditing(null);
+      if (added) keepUnsent(unsentKey, '');
       setReplies((count) => count + 1);
       attempt.current = { body: '', key: '' };
       await queryClient.invalidateQueries({ queryKey: chatKeys.all(leagueId) });
@@ -118,6 +121,7 @@ function Thread({ league, postId }: { league: HomeLeague; postId: string }) {
                 maxLength={REPLY_LENGTH}
                 initial={editing?.body}
                 keepText
+                unsentKey={editing ? undefined : unsentKey}
                 busy={save.isPending}
                 error={save.isError ? `Not saved. ${errorMessage(save.error)}` : null}
                 onSend={(body) => save.mutate(body)}

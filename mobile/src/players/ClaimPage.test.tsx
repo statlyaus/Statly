@@ -7,6 +7,9 @@ import type { WaiversSnapshot } from '~/waivers/waiversTypes';
 import ClaimPage from './ClaimPage';
 import type { LeaguePlayerDetail } from './playersTypes';
 
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
   useRouter: () => ({ back: jest.fn() }),
