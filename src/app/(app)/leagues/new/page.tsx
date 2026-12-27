@@ -56,6 +56,9 @@ export default function NewLeaguePage(): ReactElement {
     migrationSlots,
     handleMigrationImportChange,
     handleSuggestedTeamCount,
+    handleSuggestedLeagueName,
+    isImportingMigration,
+    setIsImportingMigration,
     isLoading,
     error,
     validationIssue,
@@ -166,6 +169,8 @@ export default function NewLeaguePage(): ReactElement {
                   teamCount={teamCount}
                   disabled={isLoading}
                   onTeamCountSuggest={handleSuggestedTeamCount}
+                  onLeagueNameSuggest={handleSuggestedLeagueName}
+                  onBusyChange={setIsImportingMigration}
                   onChange={handleMigrationImportChange}
                 />
               </div>
@@ -323,7 +328,7 @@ export default function NewLeaguePage(): ReactElement {
             <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row">
               <button
                 type="submit"
-                disabled={isLoading}
+                disabled={isLoading || isImportingMigration}
                 className={buttonStyles({ variant: 'primary' })}
               >
                 {isLoading && <Spinner size="sm" inherit />}

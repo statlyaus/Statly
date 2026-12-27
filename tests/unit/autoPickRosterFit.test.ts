@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  assignRosterSpots,
-  createAutoPickRosterFit,
-} from '@/server/draft/domain/autoPickRosterFit';
+import { assignRosterSpots, createAutoPickRosterFit } from '@/lib/draft/autoPickRosterFit';
 
 const limits = { DEF: 2, MID: 2, RUC: 1, FWD: 2, BENCH: 1 };
 

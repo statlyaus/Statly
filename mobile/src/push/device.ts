@@ -22,6 +22,7 @@ export async function createChannels(): Promise<void> {
   const { DEFAULT, HIGH } = AndroidImportance;
   await Promise.all([
     Notifications.setNotificationChannelAsync('drafts', { name: 'Drafts', importance: HIGH }),
+    Notifications.setNotificationChannelAsync('lineups', { name: 'Lineups', importance: HIGH }),
     Notifications.setNotificationChannelAsync('trades', {
       name: 'Trades and waivers',
       importance: DEFAULT,

@@ -659,6 +659,23 @@ with code `TIMING_UNAVAILABLE` when match timing cannot be read. A waiver claim 
 (owner decision 2026-11-15): the waiver run leaves it unsettled, and a later run settles it once the
 round has ended.
 
+### Lineup reminders
+
+The hourly reminders run (`/api/cron/reminders`, `src/server/leagues/lineupReminders.ts`) emails and
+sends a phone notification to coaches whose team needs a change. A coach whose lineup is ready hears
+nothing, and neither does one with no matchup that round or no players.
+
+- In the 24 hours before the lock: players on the field with a bye or on the injury list (a `TEST`
+  listing still counts as available), empty spots on the field, or no saved lineup at all.
+- In the last 2 hours: the same, for a coach who has saved a lineup. The run is hourly, so this lands
+  1 to 2 hours before.
+- After the round has begun, in a league where players lock one by one: a listed player on the field
+  whose own game starts within 4 hours, one message for each such player.
+
+No message repeats. The "Lineup reminders" switch in Team settings turns both
+channels off. The injury list is read every 6 hours in season, so a player withdrawn closer to the
+bounce than that is not caught: Statly has no feed of the final AFL teams.
+
 ## Interchange autosubs
 
 - Autosubs resolve from official participation evidence after the applicable AFL round is complete.

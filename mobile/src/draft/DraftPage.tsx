@@ -4,6 +4,8 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { createAutoPickRosterFit } from '@/lib/draft/autoPickRosterFit';
+
 import { useAuth } from '~/auth/AuthProvider';
 import { homeQueryKey } from '~/league/LeagueProvider';
 import { colors, maxContentWidth, space } from '~/theme';
@@ -107,6 +109,14 @@ function Room({
   const view = chosen && views.includes(chosen) ? chosen : views[0]!;
 
   const taken = new Set(board.picks.map((pick) => pick.player.id));
+  // The same check the server makes of every pick, so a player it would refuse is not offered.
+  const fits = createAutoPickRosterFit(
+    room.limits,
+    board.picks
+      .filter((entry) => entry.member.id === team?.memberId)
+      .map((entry) => entry.player.position)
+  );
+  const hasSpot = (player: DraftedPlayer) => fits(player.position);
   const pool = useDraftPlayers(room.id, !over);
   const queue = useDraftQueue(room.id, team !== null && !over);
   const waiting = queue.query.data?.filter((item) => !taken.has(item.playerId));
@@ -262,6 +272,7 @@ function Room({
           onQueue={queue.add}
           onUnqueue={queue.remove}
           onDraft={onDraft}
+          hasSpot={hasSpot}
           draftingId={draftingId}
           header={header}
         />
@@ -271,6 +282,7 @@ function Room({
           queue={waiting}
           onReplace={queue.replace}
           onDraft={onDraft}
+          hasSpot={hasSpot}
           draftingId={draftingId}
           onFindPlayers={() => setChosen('players')}
           header={header}

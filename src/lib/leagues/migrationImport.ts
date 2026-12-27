@@ -142,11 +142,28 @@ function parseSingleLine(line: string): {
   return { rank, teamName: working, coachName: null };
 }
 
-/**
- * Parses a commissioner's pasted ladder, spreadsheet cells, or plain team list into normalized
- * migration rows. Truncates overlong names to field maximums so the review table starts valid, and
- * skips case-insensitive duplicates.
- */
+function assignLadderBadges(rows: ParsedMigrationSlot[]): void {
+  if (rows.length < 2) return;
+  const rankedRows = rows.filter((row) => row.prevFinishRank !== null);
+  if (rankedRows.length < 2) return;
+
+  const sortedByRank = [...rankedRows].sort(
+    (a, b) => (a.prevFinishRank ?? 999) - (b.prevFinishRank ?? 999)
+  );
+  const premier = sortedByRank[0];
+  const spoon = sortedByRank[sortedByRank.length - 1];
+  const firstRow = rows[0];
+  const lastRow = rows[rows.length - 1];
+
+  // Assign Premier when #1 is explicitly ranked; assign Wooden Spoon when either every row is
+  // ranked or the bottom extracted team carries the highest rank (tolerating a missed middle rank).
+  if (premier && premier.prevFinishRank === 1 && firstRow === premier) {
+    premier.legacyBadge = 'REIGNING_PREMIER';
+  }
+  if (spoon && spoon !== premier && (rankedRows.length === rows.length || lastRow === spoon)) {
+    spoon.legacyBadge = 'WOODEN_SPOON';
+  }
+}
 export function parseMigrationPaste(rawText: string): ParsedMigrationSlot[] {
   if (typeof rawText !== 'string' || !rawText.trim()) return [];
 
@@ -179,21 +196,107 @@ export function parseMigrationPaste(rawText: string): ParsedMigrationSlot[] {
   }
 
   // If rows carry sequential or explicit ladder finishes, assign Premier (#1) and Wooden Spoon (last).
-  if (rows.length >= 2 && rows.every((row) => row.prevFinishRank !== null)) {
-    const sortedByRank = [...rows].sort(
-      (a, b) => (a.prevFinishRank ?? 999) - (b.prevFinishRank ?? 999)
-    );
-    const premier = sortedByRank[0];
-    const spoon = sortedByRank[sortedByRank.length - 1];
-    if (premier && premier.prevFinishRank === 1) {
-      premier.legacyBadge = 'REIGNING_PREMIER';
+  assignLadderBadges(rows);
+
+  return rows;
+}
+
+export interface RawExtractedMigrationTeam {
+  rank?: number | null;
+  teamName?: string | null;
+  coachName?: string | null;
+}
+
+export interface RawExtractedMigrationPayload {
+  leagueName?: string | null;
+  teams?: readonly RawExtractedMigrationTeam[] | null;
+}
+
+export interface ExtractedMigrationResult {
+  leagueName: string | null;
+  slots: ParsedMigrationSlot[];
+}
+
+/**
+ * Sanitizes structured vision / extension extraction output through the exact same length, rank,
+ * deduplication, and Premier/Spoon badge invariants as text paste.
+ */
+export function normalizeExtractedMigrationResult(raw: unknown): ExtractedMigrationResult {
+  if (!raw || typeof raw !== 'object') {
+    return { leagueName: null, slots: [] };
+  }
+  const record = raw as RawExtractedMigrationPayload;
+  const cleanedLeagueName = truncateText(
+    cleanMigrationText(record.leagueName),
+    LEAGUE_CONSTRAINTS.name.maxLength
+  );
+  const leagueName =
+    characterCount(cleanedLeagueName) >= LEAGUE_CONSTRAINTS.name.minLength
+      ? cleanedLeagueName
+      : null;
+
+  const rawTeams = Array.isArray(record.teams) ? record.teams : [];
+  const slots: ParsedMigrationSlot[] = [];
+  const seenNames = new Set<string>();
+  const seenRanks = new Set<number>();
+
+  for (const item of rawTeams) {
+    if (slots.length >= LEAGUE_CONSTRAINTS.maxTeams.max) break;
+    if (!item || typeof item !== 'object') continue;
+
+    const rawTeamText = cleanMigrationText(item.teamName);
+    if (!rawTeamText) continue;
+    const stripped = splitLeadingRank(rawTeamText);
+    const teamName = truncateText(stripped.rest, LEAGUE_CONSTRAINTS.teamName.maxLength);
+    if (characterCount(teamName) < LEAGUE_CONSTRAINTS.teamName.minLength) continue;
+
+    const lowerName = teamName.toLowerCase();
+    if (seenNames.has(lowerName)) continue;
+    seenNames.add(lowerName);
+
+    const rawCoach = cleanMigrationText(item.coachName);
+    const truncatedCoach = rawCoach ? truncateText(rawCoach, COACH_NAME_MAX_LENGTH) : '';
+    const placeholderCoach =
+      truncatedCoach && truncatedCoach.toLowerCase() !== lowerName ? truncatedCoach : null;
+
+    const candidateRank =
+      typeof item.rank === 'number' &&
+      Number.isInteger(item.rank) &&
+      item.rank >= 1 &&
+      item.rank <= LEAGUE_CONSTRAINTS.maxTeams.max
+        ? item.rank
+        : stripped.rank;
+    const prevFinishRank =
+      candidateRank !== null && !seenRanks.has(candidateRank) ? candidateRank : null;
+    if (prevFinishRank !== null) {
+      seenRanks.add(prevFinishRank);
     }
-    if (spoon && spoon !== premier) {
-      spoon.legacyBadge = 'WOODEN_SPOON';
+
+    slots.push({
+      teamName,
+      placeholderCoach,
+      prevFinishRank,
+      legacyBadge: null,
+    });
+  }
+
+  // Sort ranked rows by ascending prevFinishRank so 2-column screenshots scanned row-by-row
+  // ([1, 6, 2, 7, ...]) restore ladder order without a non-transitive comparator across null ranks.
+  const rankedSorted = slots
+    .filter((slot) => slot.prevFinishRank !== null)
+    .sort((a, b) => (a.prevFinishRank ?? 0) - (b.prevFinishRank ?? 0));
+  if (rankedSorted.length >= 2) {
+    let rankedCursor = 0;
+    for (let i = 0; i < slots.length; i += 1) {
+      if (slots[i]!.prevFinishRank !== null) {
+        slots[i] = rankedSorted[rankedCursor]!;
+        rankedCursor += 1;
+      }
     }
   }
 
-  return rows;
+  assignLadderBadges(slots);
+  return { leagueName, slots };
 }
 
 export type SanitizeMigrationSlotsResult =

@@ -39,7 +39,13 @@ const pool = [
   player('ruc2', 'Backup Ruck', { position: 'RUC', statlyZScore: -0.7, byeRounds: [15] }),
 ];
 
-function Harness({ onAddToQueue }: { onAddToQueue: (player: DraftPlayer) => void }) {
+function Harness({
+  onAddToQueue,
+  picking = false,
+}: {
+  onAddToQueue: (player: DraftPlayer) => void;
+  picking?: boolean;
+}) {
   const [sortBy, setSortBy] = useState<PlayerGridSortKey>('statlyZ');
   return (
     <ResearchPhoneList
@@ -48,7 +54,8 @@ function Harness({ onAddToQueue }: { onAddToQueue: (player: DraftPlayer) => void
       selectedCategories={['goals']}
       vorpConfig={{ teamCount: 1, positionLimits: { DEF: 1, MID: 1, RUC: 1, FWD: 1 } }}
       selection={{
-        canMakePick: false,
+        canMakePick: picking,
+        hasSpot: (candidate) => candidate.position !== 'RUC',
         queuedPlayerIds: [],
         watchedPlayerIds: [],
         isLoading: false,
@@ -67,6 +74,7 @@ function Harness({ onAddToQueue }: { onAddToQueue: (player: DraftPlayer) => void
       onInspectedPlayerIdChange={() => {}}
       comparedPlayerIds={[]}
       onComparedPlayerIdsChange={() => {}}
+      isYourTurn={picking}
     />
   );
 }
@@ -95,4 +103,10 @@ it('shows and sorts by the draft research a phone shares with the player grid', 
   // The queue gets the player as it was loaded, without the research numbers.
   fireEvent.click(screen.getByRole('button', { name: 'Queue Max Gawn' }));
   expect(onAddToQueue).toHaveBeenCalledWith(pool[1]);
+});
+
+it('does not offer a player who fits no open spot on your team', () => {
+  render(<Harness onAddToQueue={() => {}} picking />);
+  expect(screen.getByRole('button', { name: 'No spot for Max Gawn' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Draft Nick Daicos' })).toBeEnabled();
 });

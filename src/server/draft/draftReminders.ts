@@ -4,8 +4,12 @@ import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { isPrismaUniqueViolation } from '@/lib/prismaErrors';
 import { isValidTimeZone } from '@/lib/timezone';
+import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { ensureActiveLeagueSeason } from '@/server/leagues/social/socialAccess';
 import { writeLeagueSystemMessage } from '@/server/leagues/social/socialSystemEvents';
+import { enqueueLeagueEventEmail } from '@/server/notifications/fantasyEmailEvents';
+import { sendPushesNow } from '@/server/notifications/pushDispatcher';
+import { enqueuePush } from '@/server/notifications/pushOutbox';
 
 /** Activity feed event type of a draft reminder post. */
 export const DRAFT_REMINDER_EVENT_TYPE = 'draft.reminder';
@@ -58,9 +62,71 @@ export interface DraftReminderRun {
 }
 
 /**
- * Posts every due draft reminder to its league's Activity feed. The post and its delivery row commit
- * together, and the row's unique key (draft, kind, start time) stops a second post, so a reminder is
- * sent exactly once even when two runs overlap.
+ * Tells each coach by email and on their phone, unless they turned draft reminders off. Best effort
+ * once the post is saved, like the trade emails: a coach who misses this still has the post.
+ */
+async function notifyCoaches(input: {
+  leagueId: string;
+  draftId: string;
+  kind: DraftReminderKind;
+  startAt: Date;
+  content: string;
+}): Promise<void> {
+  const { leagueId, draftId, kind, startAt } = input;
+  try {
+    const league = await prisma.league.findUniqueOrThrow({
+      where: { id: leagueId },
+      select: {
+        name: true,
+        members: { select: { userId: true, isActive: true, status: true } },
+      },
+    });
+    const userIds = league.members.filter(isActivePrismaMembership).map((member) => member.userId);
+    const eventKey = `draft:${draftId}:reminder:${kind}:${startAt.toISOString()}`;
+    const title = kind === 'STARTING_SOON' ? 'Your draft starts soon' : 'Your draft is coming up';
+    // The post opens with "Draft reminder:", which the title already says here.
+    const when = input.content.replace(/^Draft reminder: the/, 'The');
+    for (const userId of userIds) {
+      await enqueueLeagueEventEmail({
+        leagueId,
+        userId,
+        preferenceKey: 'draftReminder',
+        eventKey,
+        eventType: 'DRAFT_REMINDER',
+        subject: `${title} in ${league.name}`,
+        heading: title,
+        bodyLines: [
+          when,
+          'Queue the players you want before then. Auto-pick uses your queue if you miss a turn.',
+        ],
+        ctaLabel: 'Open the draft',
+        ctaPath: `/drafts/${encodeURIComponent(draftId)}`,
+      });
+    }
+    await enqueuePush(prisma, {
+      leagueId,
+      userIds,
+      preferenceKey: 'draftReminder',
+      eventKey,
+      eventType: 'DRAFT_REMINDER',
+      title,
+      body: ({ league: name }) => `${name}: ${when.charAt(0).toLowerCase()}${when.slice(1)}`,
+      path: `/draft/${encodeURIComponent(draftId)}`,
+    });
+    await sendPushesNow([eventKey]);
+  } catch (error) {
+    logger.warn('Draft reminder was posted but not sent to coaches', {
+      leagueId,
+      draftId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+/**
+ * Posts every due draft reminder to its league's Activity feed, then tells each coach. The post and
+ * its delivery row commit together, and the row's unique key (draft, kind, start time) stops a second
+ * post, so a reminder is sent exactly once even when two runs overlap.
  */
 export async function sendDueDraftReminders(now = new Date()): Promise<DraftReminderRun> {
   const drafts = await prisma.draft.findMany({
@@ -90,6 +156,7 @@ export async function sendDueDraftReminders(now = new Date()): Promise<DraftRemi
     );
     if (alreadySent) continue;
 
+    const content = draftReminderContent(kind, startAt, timeZone);
     try {
       const seasonId = await ensureActiveLeagueSeason(draft.leagueId);
       await prisma.$transaction(async (tx) => {
@@ -98,7 +165,7 @@ export async function sendDueDraftReminders(now = new Date()): Promise<DraftRemi
           seasonId,
           eventType: DRAFT_REMINDER_EVENT_TYPE,
           relatedEntityId: draft.id,
-          content: draftReminderContent(kind, startAt, timeZone),
+          content,
           context: { kind, draftStartAt: startAt.toISOString() },
         });
         await tx.draftReminderDelivery.create({
@@ -113,6 +180,7 @@ export async function sendDueDraftReminders(now = new Date()): Promise<DraftRemi
         });
       });
       run.sent.push({ leagueId: draft.leagueId, draftId: draft.id, kind });
+      await notifyCoaches({ leagueId: draft.leagueId, draftId: draft.id, kind, startAt, content });
     } catch (error) {
       // Another run committed this reminder first; its post stands and this one rolled back.
       if (isPrismaUniqueViolation(error)) continue;

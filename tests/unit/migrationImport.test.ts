@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildGroupChatPitch,
+  normalizeExtractedMigrationResult,
   parseMigrationPaste,
   sanitizeMigrationSlots,
 } from '@/lib/leagues/migrationImport';
@@ -160,5 +161,63 @@ describe('migrationImport', () => {
     expect(text).toContain('Join Bayside League on Statly');
     expect(text).toContain('Each of the 6 categories you win counts on the ladder.');
     expect(text).not.toMatch(/moving|claimed|Statly Standard/);
+  });
+
+  it('normalizes structured vision screenshot payloads with length limits, deduplication, and ladder badges', () => {
+    const normalized = normalizeExtractedMigrationResult({
+      leagueName: '  Bayside SuperCoach Draft 2026\u0000  ',
+      teams: [
+        { rank: 1, teamName: '1. Daicos & Chill', coachName: 'Lachie' },
+        { rank: 2, teamName: 'daicos & chill', coachName: 'Duplicate' },
+        { rank: 2, teamName: 'AB', coachName: 'TooShort' },
+        { rank: 2, teamName: 'Bontempelli FC', coachName: 'Bontempelli FC' },
+        { rank: 3, teamName: `${'a'.repeat(29)}🐐`, coachName: 'Tommo' },
+      ],
+    });
+
+    expect(normalized).toEqual({
+      leagueName: 'Bayside SuperCoach Draft 2026',
+      slots: [
+        {
+          teamName: 'Daicos & Chill',
+          placeholderCoach: 'Lachie',
+          prevFinishRank: 1,
+          legacyBadge: 'REIGNING_PREMIER',
+        },
+        {
+          teamName: 'Bontempelli FC',
+          placeholderCoach: null,
+          prevFinishRank: 2,
+          legacyBadge: null,
+        },
+        {
+          teamName: 'a'.repeat(29),
+          placeholderCoach: 'Tommo',
+          prevFinishRank: 3,
+          legacyBadge: 'WOODEN_SPOON',
+        },
+      ],
+    });
+
+    expect(normalizeExtractedMigrationResult({ leagueName: 'Hi', teams: [] })).toEqual({
+      leagueName: null,
+      slots: [],
+    });
+
+    // 2-column interleaved scan order with an unranked middle row ([1, 4, null, 2]) sorts ranked slots transitively
+    const interleaved = normalizeExtractedMigrationResult({
+      teams: [
+        { rank: 1, teamName: 'Alpha FC' },
+        { rank: 4, teamName: 'Spoon Squad' },
+        { rank: null, teamName: 'Middle Mystery' },
+        { rank: 2, teamName: 'Runner Up' },
+      ],
+    });
+    expect(interleaved.slots.map((s) => ({ name: s.teamName, badge: s.legacyBadge }))).toEqual([
+      { name: 'Alpha FC', badge: 'REIGNING_PREMIER' },
+      { name: 'Runner Up', badge: null },
+      { name: 'Middle Mystery', badge: null },
+      { name: 'Spoon Squad', badge: 'WOODEN_SPOON' },
+    ]);
   });
 });

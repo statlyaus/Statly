@@ -44,13 +44,13 @@ export default async function UnsubscribePage({
       heading: `Stop ${subject}?`,
       description: isTipping
         ? 'We’ll stop emailing you when you have matches left to tip.'
-        : `You’ll stop getting trade emails${from}. Alerts inside Statly stay as they are.`,
+        : `You’ll stop getting league emails${from}. Alerts inside Statly stay as they are.`,
     },
     off: {
       heading: isTipping ? 'Tip reminders are off' : 'League emails are off',
       description: isTipping
         ? 'You can turn them back on under My tips.'
-        : `You won’t get trade emails${from}. You can turn them back on in your team settings.`,
+        : `You won’t get league emails${from}. You can turn them back on in your team settings.`,
     },
   }[subscription.state];
 

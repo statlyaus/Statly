@@ -30,10 +30,12 @@ const PUSH_TTL_SECONDS = 24 * 60 * 60;
 const ON_THE_CLOCK: PushEventType = 'DRAFT_ON_THE_CLOCK';
 
 /** The channels the app creates in `mobile/src/push/device.ts`: Android drops an id it lacks. */
-type AndroidChannel = 'drafts' | 'trades' | 'chat';
+type AndroidChannel = 'drafts' | 'lineups' | 'trades' | 'chat';
 
 const ANDROID_CHANNELS: Record<PushEventType, AndroidChannel> = {
   DRAFT_ON_THE_CLOCK: 'drafts',
+  DRAFT_REMINDER: 'drafts',
+  LINEUP_REMINDER: 'lineups',
   TRADE_PROPOSED: 'trades',
   TRADE_COUNTERED: 'trades',
   TRADE_ACCEPTED: 'trades',

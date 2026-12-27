@@ -6,11 +6,14 @@ function isPromiseLike(value: void | Promise<void>): value is Promise<void> {
   return Boolean(value && typeof value.then === 'function');
 }
 
+export const anyPlayerFits = () => true;
+
 /** Two-step picking: arm a player, then confirm; one selection in flight at a time. */
 export function usePlayerPickSelection(
   players: DraftPlayer[],
   canMakePick: boolean,
-  onPlayerSelect: (player: DraftPlayer) => void | Promise<void>
+  onPlayerSelect: (player: DraftPlayer) => void | Promise<void>,
+  hasSpot: (player: DraftPlayer) => boolean = anyPlayerFits
 ) {
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [pendingSelectionId, setPendingSelectionId] = useState<string | null>(null);
@@ -48,19 +51,20 @@ export function usePlayerPickSelection(
   const handlePlayerArm = useCallback(
     (player: DraftPlayer) => {
       setSelectedPlayerId(player.id);
-      setArmedPlayerId(canMakePick && !selectionInFlight ? player.id : null);
+      setArmedPlayerId(canMakePick && !selectionInFlight && hasSpot(player) ? player.id : null);
     },
-    [canMakePick, selectionInFlight]
+    [canMakePick, hasSpot, selectionInFlight]
   );
 
   const pickControls = useMemo<PickControls>(
     () => ({
       armedPlayerId,
+      hasSpot,
       onArm: handlePlayerArm,
       onConfirm: handlePlayerSelect,
       onCancel: () => setArmedPlayerId(null),
     }),
-    [armedPlayerId, handlePlayerArm, handlePlayerSelect]
+    [armedPlayerId, handlePlayerArm, handlePlayerSelect, hasSpot]
   );
 
   // An armed pick never outlives the clock or the player's availability.

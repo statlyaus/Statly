@@ -30,6 +30,7 @@ it('keeps what is stored and changes one switch', () => {
     waiverPush: false,
     draftReminder: true,
     scoringAlerts: false,
+    lineupReminder: true,
     emailNotifications: false,
   });
   expect(next.social).toBe(switches.social);
