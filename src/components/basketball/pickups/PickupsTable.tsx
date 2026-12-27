@@ -4,7 +4,7 @@ import type { PoolPlayer } from '@/server/basketball/readModels/playerPool';
 import { badgeStyles } from '@/components/ui/controlStyles';
 import { getBasketballCategory } from '@/types/basketball';
 
-import { CallChip, InjuryBadge } from '../analysis/AnalysisBits';
+import { CallChip, PlayerNameLines } from '../analysis/AnalysisBits';
 import { formatSigned } from '../analysis/format';
 import { MarkTakenButton } from './MarkTakenButton';
 
@@ -184,15 +184,7 @@ export function PickupsTable({
                 scope="row"
                 className="sticky left-10 z-10 bg-card px-2 text-left font-normal shadow-[1px_0_0_0_var(--border)]"
               >
-                <span className="block truncate font-semibold text-foreground">
-                  {row.player.fullName}
-                </span>
-                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <span className="truncate">
-                    {row.player.teamCode ?? 'No team'} · {row.player.positions.join('/') || '–'}
-                  </span>
-                  <InjuryBadge injury={row.player.injury} />
-                </span>
+                <PlayerNameLines player={row.player} />
               </th>
               {row.plan && now ? (
                 <>

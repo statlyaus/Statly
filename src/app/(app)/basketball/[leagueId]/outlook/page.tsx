@@ -7,7 +7,7 @@ import {
   StaleStatsNotice,
 } from '@/components/basketball/analysis/AnalysisBits';
 import { formatAge } from '@/components/basketball/analysis/format';
-import { hrefWith, type SearchParams } from '@/components/basketball/analysis/searchParams';
+import { sortLinks, type SearchParams } from '@/components/basketball/analysis/searchParams';
 import { OutlookFilters } from '@/components/basketball/outlook/OutlookFilters';
 import { OutlookPanels } from '@/components/basketball/outlook/OutlookPanels';
 import { OutlookTable } from '@/components/basketball/outlook/OutlookTable';
@@ -39,19 +39,10 @@ export default async function BasketballOutlookPage({
   const tableQuery = parseOutlookQuery(query);
   const players = selectOutlookPlayers(view.players, tableQuery);
   const rosterHref = `/basketball/${encodeURIComponent(leagueId)}/roster`;
-  const sortHref = (key: string) => {
-    const descending = key === tableQuery.sort ? !tableQuery.descending : defaultDescending(key);
-    return hrefWith(path, query, {
-      sort: key === DEFAULT_SORT[tableQuery.view] ? null : key,
-      dir: descending === defaultDescending(key) ? null : descending ? 'desc' : 'asc',
-    });
-  };
-  const sortState = (key: string) =>
-    key === tableQuery.sort
-      ? tableQuery.descending
-        ? ('descending' as const)
-        : ('ascending' as const)
-      : ('none' as const);
+  const { sortHref, sortState } = sortLinks(path, query, tableQuery, {
+    sort: DEFAULT_SORT[tableQuery.view],
+    descending: defaultDescending,
+  });
 
   return (
     <div className="space-y-5">

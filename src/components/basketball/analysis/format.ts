@@ -72,3 +72,11 @@ export function formatAge(iso: string, now: Date): string {
   if (hours < 48) return `${Math.floor(hours)} hours ago`;
   return `${Math.floor(hours / 24)} days ago`;
 }
+
+/** Text for a name search: lower case, accents removed. */
+export function normalise(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+}

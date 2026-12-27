@@ -7,6 +7,7 @@ import { eligibleSlots } from '@/lib/basketball/lineupSimulator';
 import type { PoolPlayer } from '@/server/basketball/readModels/playerPool';
 import { isBasketballCategoryId, type BasketballCategoryId } from '@/types/basketball';
 
+import { normalise } from '../analysis/format';
 import { firstParam, type SearchParams } from '../analysis/searchParams';
 
 export type PlayerSortKey =
@@ -84,13 +85,6 @@ export function parsePlayersQuery(
         : PLAYER_PAGE_SIZE,
     punts,
   };
-}
-
-function normalise(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
 }
 
 function sortValue(player: PoolPlayer, sort: PlayerSortKey, gamesLeft: number): number {
