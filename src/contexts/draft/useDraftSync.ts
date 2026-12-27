@@ -24,7 +24,12 @@ import {
 } from './draftNormalize';
 import type { Action } from './draftReducer';
 import type { DraftSnapshot, DraftState, DraftWatchlistItem } from './draftTypes';
-import { loadDraftResyncBaseline, NO_STORE_READ, useDraftResync } from './useDraftResync';
+import {
+  getResyncRetryDelayMs,
+  loadDraftResyncBaseline,
+  NO_STORE_READ,
+  useDraftResync,
+} from './useDraftResync';
 
 const PERSISTED_PICK_PAGE_SIZE = 200;
 // Without the socket, a scheduled room reads the draft back this often so a start made elsewhere
@@ -56,6 +61,7 @@ export function useDraftSync({
   const initialHydrateStartedRef = useRef(Boolean(initialSnapshot));
   const availablePlayersHydratingRef = useRef(false);
   const availablePlayersGenerationRef = useRef(0);
+  const availablePlayersRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const persistedPickHydratingRef = useRef(false);
   const hydratedPlayersKeyRef = useRef<string | null>(null);
   const availablePlayersRef = useRef(state.availablePlayers);
@@ -70,6 +76,14 @@ export function useDraftSync({
 
   useEffect(() => {
     hydratedPlayersKeyRef.current = null;
+    return () => {
+      // Leaving the room drops its player read and any retry waiting to run.
+      availablePlayersGenerationRef.current += 1;
+      availablePlayersHydratingRef.current = false;
+      if (availablePlayersRetryTimerRef.current)
+        clearTimeout(availablePlayersRetryTimerRef.current);
+      availablePlayersRetryTimerRef.current = null;
+    };
   }, [draftId]);
 
   useEffect(() => {
@@ -82,7 +96,7 @@ export function useDraftSync({
   }, []);
 
   const hydrateAvailablePlayers = useCallback(
-    async (statSeason?: number | null, force = false) => {
+    async (statSeason?: number | null, force = false, attempt = 0) => {
       const hydrationKey = `${draftId}:${statSeason ?? 'latest'}`;
       if (availablePlayersHydratingRef.current && !force) return;
       if (!force && hydratedPlayersKeyRef.current === hydrationKey) return;
@@ -92,6 +106,9 @@ export function useDraftSync({
       const generation = ++availablePlayersGenerationRef.current;
       const isNewest = () => availablePlayersGenerationRef.current === generation;
       availablePlayersHydratingRef.current = true;
+      if (availablePlayersRetryTimerRef.current)
+        clearTimeout(availablePlayersRetryTimerRef.current);
+      availablePlayersRetryTimerRef.current = null;
 
       try {
         const hydration = await loadAvailablePlayersHydration({
@@ -105,11 +122,15 @@ export function useDraftSync({
 
         if (!isMounted.current || !isNewest()) return;
         hydratedPlayersKeyRef.current = hydrationKey;
+        availablePlayersHydratingRef.current = false;
         dispatch({ type: 'SET_AVAILABLE_PLAYERS', ...hydration });
       } catch {
-        // Keep the draft usable even if the player pool hydrate fails.
-      } finally {
-        if (isNewest()) availablePlayersHydratingRef.current = false;
+        // Keep the draft usable and try again on a backoff. The load still counts as running while
+        // it waits, so a draft update cannot start a second read or cut the wait short.
+        if (!isMounted.current || !isNewest()) return;
+        availablePlayersRetryTimerRef.current = setTimeout(() => {
+          void hydrateAvailablePlayers(statSeason, true, attempt + 1);
+        }, getResyncRetryDelayMs(attempt));
       }
     },
     [dispatch, draftId, isMounted]
