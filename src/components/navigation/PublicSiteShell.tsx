@@ -48,23 +48,26 @@ const footerGroups = [
 ] as const;
 
 /**
- * The public site's skip link, unified Ink header bar, main and Ink footer. The public layout
- * wraps every public page in it, and the root not-found page uses it too.
+ * The public site's skip link, optional top fixture strip, cobalt header bar, main and Ink footer.
+ * The public layout wraps every public page in it, and the root not-found page uses it too.
  */
 export function PublicSiteShell({
   children,
+  topStrip = null,
   markCurrentPage = true,
 }: {
   readonly children: ReactNode;
+  readonly topStrip?: ReactNode;
   readonly markCurrentPage?: boolean;
 }) {
   return (
     <>
       <SkipToContentLink />
       <div className="flex min-h-dvh flex-col">
+        {topStrip}
         <header
           data-sticky-header="public"
-          className="ground-ink sticky top-0 z-40 max-sm:has-[[data-brand=revealed]]:-mb-11 print:hidden"
+          className="ground-cobalt sticky top-0 z-40 max-sm:has-[[data-brand=revealed]]:-mb-11 print:hidden"
         >
           <nav
             aria-label="Primary"
