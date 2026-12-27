@@ -13,6 +13,7 @@ import {
   type FixtureMatchView,
   type MatchScore,
 } from '@/lib/aflFixtureView';
+import { scoreWorm, type ScoreTimeline } from '@/lib/aflScoreTimeline';
 import { STATLY_TIPPING_ORIGIN } from '@/lib/statlyOrigins';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 import { cn } from '@/lib/utils';
@@ -22,7 +23,9 @@ import { clubFixtureHref, matchHref } from './fixtureLinks';
 import { useFixturePreferences } from './fixturePreferences';
 import { clockTime, longDay, matchCountdown, useVisitorZone, zoneLabel } from './fixtureTime';
 import { isBehind, MatchStatus } from './matchStatus';
+import { QuarterScores, ScoreWorm } from './ScoreWorm';
 import { useLiveScores } from './useLiveScores';
+import { useScoreTimeline } from './useScoreTimeline';
 
 /** Keeps the live score in the browser tab, so it can be followed from another one. */
 function useScoreInTab(match: FixtureMatchView, score: MatchScore | null): void {
@@ -97,11 +100,13 @@ export function MatchScoreboard({
   match,
   round,
   timesSet,
+  timeline: loadedTimeline,
   afterMatch,
 }: {
   readonly match: FixtureMatchView;
   readonly round: number;
   readonly timesSet: boolean;
+  readonly timeline: ScoreTimeline;
   /** Held back with the score. */
   readonly afterMatch: ReactNode;
 }): ReactElement {
@@ -114,6 +119,8 @@ export function MatchScoreboard({
   const hidden = hideScores && !revealed;
   const score = hidden ? withoutPoints(known) : known;
   useScoreInTab(match, ready ? score : null);
+  const slug = matchHref(match.matchUid).split('/').at(-1)!;
+  const worm = scoreWorm(useScoreTimeline(slug, loadedTimeline, match.score, known), score);
 
   const home = score?.homePoints ?? null;
   const away = score?.awayPoints ?? null;
@@ -213,7 +220,22 @@ export function MatchScoreboard({
           url={matchHref(match.matchUid)}
         />
       </div>
-      {hidden && ready ? null : <div className={cn(!ready && 'invisible')}>{afterMatch}</div>}
+      {hidden && ready ? null : (
+        <div className={cn('space-y-10', !ready && 'invisible')}>
+          {worm ? (
+            <section aria-labelledby="score-worm" className="space-y-4 pt-4">
+              <h2 id="score-worm" className="heading-section">
+                Score worm
+              </h2>
+              <div className="grid items-start gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                <ScoreWorm home={match.homeTeam} away={match.awayTeam} worm={worm} />
+                <QuarterScores home={match.homeTeam} away={match.awayTeam} worm={worm} />
+              </div>
+            </section>
+          ) : null}
+          {afterMatch}
+        </div>
+      )}
     </>
   );
 }

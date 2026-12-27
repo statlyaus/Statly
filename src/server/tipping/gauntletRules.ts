@@ -107,6 +107,15 @@ export function countedRounds(
   return rounds;
 }
 
+/** Which week of the finals a round is, from 1, or null for a home and away round. */
+export function finalsWeekOf(
+  fixture: readonly Pick<TippingFixtureRow, 'round' | 'homeTeam' | 'awayTeam'>[],
+  round: number
+): number | null {
+  const last = countedRounds(fixture).at(-1);
+  return last !== undefined && round > last ? round - last : null;
+}
+
 /** The season as the rules see it at `now`. `fixture` is in start order (`loadSeasonFixture`). */
 export function gauntletSeason(
   fixture: readonly TippingFixtureRow[],

@@ -25,8 +25,8 @@ export interface HistoricalMatchResult {
   readonly awayPoints: number | null;
   readonly status: 'FINAL' | 'ABANDONED';
   readonly venue?: string | null;
-  /** A finals match, where the season's fixture shows it. */
-  readonly final?: boolean;
+  /** The week of a finals match, from 1, where the season's fixture shows it; else null. */
+  readonly finalsWeek?: number | null;
 }
 
 export interface TeamFormPip {
@@ -103,12 +103,14 @@ export interface CompletedGame {
   /** As the fixture lists it, or null where the fixture has no such match. */
   readonly venue: string | null;
   readonly venueKey: string;
-  /** Finals do not count on the ladder. */
-  readonly final: boolean;
+  /** The week of the finals, from 1, or null for a match that counts on the ladder. */
+  readonly finalsWeek: number | null;
 }
 
 /** Rounds in a home-and-away season, for a season with no fixture to count them from. */
 const USUAL_ROUNDS = 24;
+const weekAfter = (round: number, lastRound = USUAL_ROUNDS) =>
+  round > lastRound ? round - lastRound : null;
 
 export function toCompletedGames(rows: readonly HistoricalMatchResult[]): CompletedGame[] {
   const games: CompletedGame[] = [];
@@ -124,7 +126,7 @@ export function toCompletedGames(rows: readonly HistoricalMatchResult[]): Comple
       awayPoints: row.awayPoints,
       venue: row.venue ?? null,
       venueKey: canonicalVenue(row.venue),
-      final: row.final ?? row.round > USUAL_ROUNDS,
+      finalsWeek: row.finalsWeek === undefined ? weekAfter(row.round) : row.finalsWeek,
     });
   }
   games.sort(
@@ -146,7 +148,7 @@ export function computeLadderStandings(
 
   // The ladder counts home-and-away matches if there are any, else every match in that season.
   const seasonGames = games.filter((g) => g.season === ladderSeason);
-  const hAndA = seasonGames.filter((g) => !g.final);
+  const hAndA = seasonGames.filter((g) => g.finalsWeek === null);
   const pool = hAndA.length > 0 ? hAndA : seasonGames;
 
   const stats = new Map<
@@ -417,7 +419,7 @@ export async function loadMatchHistory(
       ...r,
       matchUid: match?.matchUid ?? r.matchUid,
       venue: match?.venue ?? null,
-      final: r.round > (lastRound.get(r.season) ?? USUAL_ROUNDS),
+      finalsWeek: weekAfter(r.round, lastRound.get(r.season)),
     };
   });
 }
