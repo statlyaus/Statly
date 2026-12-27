@@ -63,9 +63,9 @@ function Part({
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className={cn('py-12 sm:py-16', className)}>
-      <div className={cn(edge, 'grid gap-8 sm:gap-12')}>
-        <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6">
+    <section aria-labelledby={id} className={cn('py-12 sm:py-16 print:py-5', className)}>
+      <div className={cn(edge, 'grid gap-8 sm:gap-12 print:block print:space-y-8')}>
+        <div className="flex break-inside-avoid break-after-avoid flex-wrap items-end justify-between gap-x-12 gap-y-6">
           <div className="grid gap-3">
             <h2 id={id} className="heading-section">
               {title}
@@ -206,9 +206,10 @@ export function TradeMethodPage() {
   const expected = DAWSON_TRADE.expected2026;
   const o = DAWSON_TRADE.pickOutcome;
 
+  // Bars are backgrounds, which browsers leave out of a print unless told otherwise.
   return (
-    <div className="font-sans">
-      <section className="ground-cobalt py-10 sm:py-16">
+    <div className="font-sans print:[print-color-adjust:exact]">
+      <section className="ground-cobalt py-10 sm:py-16 print:py-5">
         <div className={cn(edge, 'grid gap-8 sm:gap-12')}>
           <header className="grid gap-4">
             <h1 className="heading-hub">How Statly values trades</h1>
@@ -316,7 +317,7 @@ export function TradeMethodPage() {
           </p>
         }
       >
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid gap-4 lg:grid-cols-3 max-lg:print:block max-lg:print:space-y-4">
           {POOLS.map((k) => (
             <ScoreSheet key={k} k={k} d={d} />
           ))}
@@ -325,8 +326,8 @@ export function TradeMethodPage() {
 
       <Fade from="ground-white" to="ground-cobalt" />
 
-      <Part id="rules" className="ground-cobalt" title="What counts">
-        <ul className="grid gap-x-12 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+      <Part id="rules" className="ground-cobalt break-inside-avoid" title="What counts">
+        <ul className="grid gap-x-12 gap-y-12 sm:grid-cols-2 lg:grid-cols-3 print:gap-y-8">
           {RULES.map(({ title, picture, text }) => (
             <li key={title} className="grid content-start gap-4">
               {picture}
@@ -337,7 +338,10 @@ export function TradeMethodPage() {
         </ul>
       </Part>
 
-      <section aria-labelledby="misses" className="ground-cobalt py-12 sm:py-16">
+      <section
+        aria-labelledby="misses"
+        className="ground-cobalt break-inside-avoid py-12 sm:py-16 print:py-5"
+      >
         <div className={cn(edge, 'grid gap-8 lg:grid-cols-[5fr_7fr] lg:gap-12')}>
           <h2 id="misses" className="heading-section">
             What PAV misses
@@ -397,11 +401,11 @@ export function TradeMethodPage() {
         title="From Moneyball to the AFL"
         intro={<p>PAV is the footy version of an idea from baseball.</p>}
       >
-        <ol className="grid gap-x-8 lg:grid-cols-4">
+        <ol className="grid gap-x-8 lg:grid-cols-4 max-lg:print:block">
           {HISTORY.map(({ year, title, text }) => (
             <li
               key={year}
-              className="grid grid-cols-[7.5rem_1fr] gap-x-4 border-t-4 border-foreground pt-4 pb-8 lg:grid-cols-1 lg:content-start lg:gap-y-3 lg:pb-0"
+              className="grid break-inside-avoid grid-cols-[7.5rem_1fr] gap-x-4 border-t-4 border-foreground pt-4 pb-8 lg:grid-cols-1 lg:content-start lg:gap-y-3 lg:pb-0"
             >
               <span className="font-display text-5xl leading-none font-black tracking-[-0.05em] text-primary lg:text-7xl">
                 {year}
@@ -415,7 +419,7 @@ export function TradeMethodPage() {
         </ol>
       </Part>
 
-      <section aria-labelledby="sources" className="ground-white py-12 sm:py-16">
+      <section aria-labelledby="sources" className="ground-white py-12 sm:py-16 print:py-5">
         <div className={cn(edge, 'grid gap-x-12 gap-y-6 lg:grid-cols-[4fr_8fr]')}>
           <div className="grid content-start gap-3">
             <h2 id="sources" className="heading-section">

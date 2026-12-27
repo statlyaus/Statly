@@ -51,11 +51,11 @@ export function ClubRatings({ d }: { d: DawsonSeason }) {
     },
   ];
   return (
-    <ul className="grid gap-10 lg:gap-12">
+    <ul className="grid gap-10 lg:gap-12 print:block print:space-y-10">
       {rows.map(({ k, terms }) => (
         <li
           key={k}
-          className="grid gap-x-8 gap-y-4 border-t border-border pt-5 lg:grid-cols-[7rem_1fr_auto]"
+          className="grid break-inside-avoid gap-x-8 gap-y-4 border-t border-border pt-5 lg:grid-cols-[7rem_1fr_auto]"
         >
           <h3 className="heading-card">{POOL_NAME[k]}</h3>
           <p className="flex flex-wrap items-start gap-x-3 gap-y-4 sm:gap-x-5">
@@ -133,12 +133,12 @@ export function ExpectedWorking() {
     { label: e.later.label, chance: null, sum: [] },
   ];
   return (
-    <div className="grid gap-6">
-      <ul className="grid lg:grid-cols-7 lg:gap-x-4">
+    <div className="grid gap-6 print:block">
+      <ul className="grid lg:grid-cols-7 lg:gap-x-4 max-lg:print:block">
         {seasons.map(({ label, chance, sum }, i) => (
           <li
             key={label}
-            className="grid grid-cols-[3.5rem_1fr_auto] items-center gap-x-4 border-t border-border py-4 lg:flex lg:flex-col lg:items-start lg:gap-y-4 lg:border-t-2 lg:border-foreground"
+            className="grid break-inside-avoid grid-cols-[3.5rem_1fr_auto] items-center gap-x-4 border-t border-border py-4 lg:flex lg:flex-col lg:items-start lg:gap-y-4 lg:border-t-2 lg:border-foreground"
           >
             <h3 className="heading-card max-lg:order-2 max-lg:col-start-2 max-lg:self-end">
               {label}
@@ -169,7 +169,7 @@ export function ExpectedWorking() {
           </li>
         ))}
       </ul>
-      <p className="flex items-baseline justify-between gap-4 border-t-4 border-dashed border-primary pt-4">
+      <p className="flex break-inside-avoid items-baseline justify-between gap-4 border-t-4 border-dashed border-primary pt-4">
         <span className="text-base font-semibold">Still expected at the end of 2026</span>
         <b className="font-display text-5xl leading-none font-black tracking-[-0.05em] sm:text-7xl">
           {f2(e.total)}
