@@ -25,11 +25,11 @@ const adapterPath = join(
 );
 
 describe('isolated AFL outcome PostgreSQL persistence architecture', () => {
-  it('uses a separate PostgreSQL schema, URL, client output, and migration history', () => {
+  it('uses a separate PostgreSQL schema, URL, and migration history without an unused Prisma client', () => {
     const schema = readFileSync(schemaPath, 'utf8');
     expect(schema).toContain('provider = "postgresql"');
     expect(schema).toContain('env("AFL_OUTCOMES_DATABASE_URL")');
-    expect(schema).toContain('output        = "../../src/generated/aflTradeOutcomesPrisma"');
+    expect(schema).not.toContain('aflTradeOutcomesPrisma');
     expect(schema).not.toContain('env("DATABASE_URL")');
     expect(schema).not.toMatch(/model (?:User|League|LeagueMember|LeagueTrade|Roster)/);
 

@@ -1,9 +1,3 @@
-generator client {
-  provider      = "prisma-client-js"
-  output        = "../../src/generated/aflTradeOutcomesPrisma"
-  binaryTargets = ["native", "rhel-openssl-3.0.x"]
-}
-
 datasource outcomes {
   provider = "postgresql"
   url      = env("AFL_OUTCOMES_DATABASE_URL")
