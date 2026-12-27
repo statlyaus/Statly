@@ -119,6 +119,11 @@ export default function LeagueSocialShell({
   const standardsPending = Boolean(controller.summary && !controller.summary.standardsAccepted);
   const preferencesTakeOver = preferencesOpen && !compact && activeView === 'chat';
   const selectedPost = controller.posts.find((post) => post.id === selectedPostId) ?? null;
+  // Whose unsent messages this browser keeps, and for which season of the league.
+  const unsentIn =
+    currentUserId && controller.summary
+      ? { userId: currentUserId, leagueId, leagueSeasonId: controller.summary.seasonId }
+      : undefined;
   const selectedThread = selectedPostId ? controller.threads[selectedPostId] : undefined;
 
   const { loadReplies } = controller;
@@ -361,6 +366,7 @@ export default function LeagueSocialShell({
             // A block closes the open thread and loads the list without that coach.
             key={blocked.count}
             leagueId={leagueId}
+            seasonId={controller.summary?.seasonId}
             currentUserId={currentUserId}
             canPublish={controller.summary?.canPublish ?? false}
             canManage={controller.summary?.canManage ?? false}
@@ -394,23 +400,20 @@ export default function LeagueSocialShell({
             }}
             composer={{
               label: composerLabel,
-              draftScope:
-                currentUserId && controller.summary
-                  ? {
-                      userId: currentUserId,
-                      leagueId,
-                      leagueSeasonId: controller.summary.seasonId,
-                      surface: composerSurface,
-                      ...(composerContext
-                        ? {
-                            discussion: {
-                              type: composerContext.type,
-                              id: composerContext.id,
-                            },
-                          }
-                        : {}),
-                    }
-                  : undefined,
+              draftScope: unsentIn
+                ? {
+                    ...unsentIn,
+                    surface: composerSurface,
+                    ...(composerContext
+                      ? {
+                          discussion: {
+                            type: composerContext.type,
+                            id: composerContext.id,
+                          },
+                        }
+                      : {}),
+                  }
+                : undefined,
               context: composerContext,
               onClearContext: onClearComposerContext,
               onDismissSubmitError: controller.clearSubmitError,
@@ -446,6 +449,12 @@ export default function LeagueSocialShell({
         {selectedPost ? (
           <PostThread
             post={selectedPost}
+            draftScope={
+              unsentIn && {
+                ...unsentIn,
+                surface: { type: 'post-reply', postId: selectedPost.id },
+              }
+            }
             replies={selectedThread?.items ?? []}
             status={{
               loading: selectedThread?.loading ?? true,

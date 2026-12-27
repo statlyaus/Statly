@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatLeagueTime } from '@/lib/leagueTime';
 
@@ -86,6 +87,7 @@ interface ClaimFormProps {
 }
 
 function ClaimForm({ league, player, waivers, onDone }: ClaimFormProps) {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const refreshLeague = useInvalidateLeague(league.leagueId);
   const [dropId, setDropId] = useState<string | null>(null);
@@ -173,7 +175,7 @@ function ClaimForm({ league, player, waivers, onDone }: ClaimFormProps) {
   return (
     <Screen
       footer={
-        <View style={styles.footer}>
+        <View style={[styles.footer, { paddingBottom: space.lg + insets.bottom }]}>
           {send.isError ? (
             <Text tone="danger" accessibilityRole="alert">
               {`${claiming ? 'Claim not sent' : `${player.name} was not added`}. ${errorMessage(send.error)}`}

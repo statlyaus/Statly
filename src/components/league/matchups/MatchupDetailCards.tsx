@@ -8,6 +8,7 @@ import {
   type CategoryResult,
 } from '@/components/scores/MatchupScore';
 import { tableStyles } from '@/components/ui/controlStyles';
+import { playersLeftLine } from '@/lib/leagues/matchupPlayers';
 import { cn } from '@/lib/utils';
 import { formatCategoryValue } from '@/types/fantasyCategories';
 
@@ -23,21 +24,29 @@ import {
 } from './matchupTypes';
 
 export function MatchupHeadToHeadCard({
+  leagueId,
   matchup,
   firstSide = 'home',
   timeZone,
 }: {
+  leagueId: string;
   matchup: MatchupModel;
   /** The team a phone shows on the left; a wider screen always starts with the home team. */
   firstSide?: MatchupSide;
   timeZone?: string;
 }) {
+  const squadHref = (member?: MatchupTeamSummary | null) =>
+    member?.id
+      ? `/leagues/${encodeURIComponent(leagueId)}/teams/${encodeURIComponent(member.id)}`
+      : undefined;
   const home = {
+    href: squadHref(matchup.homeMember),
     teamName: matchup.homeMember?.teamName ?? 'Home',
     logoUrl: matchup.homeMember?.teamLogoUrl ?? null,
     logoFraming: matchup.homeMember?.teamLogoFraming,
   };
   const away = {
+    href: squadHref(matchup.awayMember),
     teamName: matchup.awayMember?.teamName ?? 'Away',
     logoUrl: matchup.awayMember?.teamLogoUrl ?? null,
     logoFraming: matchup.awayMember?.teamLogoFraming,
@@ -54,6 +63,13 @@ export function MatchupHeadToHeadCard({
       stackOnPhones
     />
   );
+  const playersLeft =
+    matchup.status === 'LIVE'
+      ? [matchup.homeMember, matchup.awayMember].flatMap((member) => {
+          const left = playersLeftLine(member?.players ?? []);
+          return left ? [`${member?.teamName}: ${left}`] : [];
+        })
+      : [];
   const finalsLabel =
     matchup.phase === 'FINALS' ? (formatFinalsBracketLabel(matchup.bracketKey) ?? 'Finals') : null;
   return (
@@ -95,6 +111,9 @@ export function MatchupHeadToHeadCard({
           <div className="max-md:hidden">{homeFirst}</div>
         </>
       )}
+      {playersLeft.length ? (
+        <p className="mt-2 text-center text-xs text-muted-foreground">{playersLeft.join(' · ')}</p>
+      ) : null}
     </div>
   );
 }

@@ -163,9 +163,7 @@ describe('publishCompetition', () => {
       expect(result).toEqual({
         ok: false,
         code: 'COMPETITION_ALREADY_PUBLISHED',
-        errors: [
-          'Published competition rules cannot be changed. Use a commissioner override instead.',
-        ],
+        errors: ['Published competition rules cannot be changed.'],
       });
       expect(prismaMocks.$transaction).not.toHaveBeenCalled();
       expect(txMocks.leagueMatchupScore.deleteMany).not.toHaveBeenCalled();

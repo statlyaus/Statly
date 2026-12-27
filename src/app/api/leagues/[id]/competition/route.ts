@@ -59,7 +59,7 @@ async function parseRequestObject(request: NextRequest): Promise<Record<string, 
 function publishedRulesLockedResponse() {
   return NextResponse.json(
     {
-      error: 'Published competition rules cannot be changed. Use a commissioner override instead.',
+      error: 'Published competition rules cannot be changed.',
     },
     { status: 409 }
   );

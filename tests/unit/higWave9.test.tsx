@@ -77,6 +77,17 @@ describe('HIG Wave 9 regressions', () => {
     );
   });
 
+  it('says when a scheduled draft starts, in the league’s time zone', () => {
+    render(
+      <DraftStatusBanner
+        status="SCHEDULED"
+        startsAt="2027-03-05T08:30:00.000Z"
+        timeZone="Australia/Melbourne"
+      />
+    );
+    expect(screen.getByText(/it starts .*5 Mar.*7:30/)).toBeInTheDocument();
+  });
+
   it('states deletion timeframe and discloses our own page speed measurements', () => {
     render(<DataDeletionPage />);
     expect(screen.getByText(/within 30 days/i)).toBeInTheDocument();

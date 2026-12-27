@@ -12,6 +12,7 @@ import {
   readStoredForfeit,
   type ForfeitSide,
 } from '@/lib/leagues/forfeit';
+import type { PlayerAutosub } from '@/lib/leagues/matchupPlayers';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { resolveFootywirePlayerIds } from '@/server/players/footywireIdentity';
@@ -163,6 +164,8 @@ export interface LeagueMatchupPlayerContribution {
   hasStats: boolean;
   /** No Losers leagues only: the player's club result and multiplier, or why it is not known yet. */
   noLosers?: NoLosersPlayerView;
+  /** The automatic substitution that moved him this round. */
+  autosub?: PlayerAutosub;
   categories: Array<{
     category: FantasyCategoryKey;
     shortLabel: string;
@@ -466,6 +469,7 @@ export function buildPlayerContributions({
           slotIndex: number;
           player: { name: string; position: string; club?: string | null };
         }>;
+        autosubs?: AutosubRow[];
       }
     | undefined;
   categories: FantasyCategoryKey[];
@@ -474,12 +478,14 @@ export function buildPlayerContributions({
   rawTotalsByPlayerId?: Map<string, CategoryTotals>;
   noLosersViews?: Map<string, NoLosersPlayerView>;
 }): LeagueMatchupPlayerContribution[] {
+  const autosubs = autosubsByPlayerId(lineup);
   return (
     lineup?.players
       .filter((lineupPlayer) => lineupPlayer.slot !== 'BENCH')
       .map((lineupPlayer) => {
         const totals = totalsByPlayerId.get(lineupPlayer.playerId) ?? {};
         const noLosers = noLosersViews?.get(lineupPlayer.playerId);
+        const autosub = autosubs.get(lineupPlayer.playerId);
         // BR-40: a halved or zeroed row also carries the raw line it was counted from.
         const rawTotals =
           noLosers?.status === 'COUNTED' && noLosers.multiplier !== 1
@@ -510,6 +516,7 @@ export function buildPlayerContributions({
           total: sumCategoryTotals(totals, categories),
           hasStats: totalsByPlayerId.has(lineupPlayer.playerId),
           ...(noLosers ? { noLosers } : {}),
+          ...(autosub ? { autosub } : {}),
           categories: categoryValues,
         };
       })
@@ -528,7 +535,27 @@ type MatchupCardLineup = {
     slotIndex: number;
     player: { name: string; position: string; club?: string | null };
   }>;
+  autosubs?: AutosubRow[];
 };
+
+interface AutosubRow {
+  outgoingPlayerId: string;
+  replacementPlayerId: string;
+}
+
+/** The substitution each player was part of. The saved lineup already has the two swapped. */
+function autosubsByPlayerId(lineup: MatchupCardLineup | undefined): Map<string, PlayerAutosub> {
+  const names = new Map(lineup?.players.map((row) => [row.playerId, row.player.name]));
+  const subs = new Map<string, PlayerAutosub>();
+  for (const { outgoingPlayerId, replacementPlayerId } of lineup?.autosubs ?? []) {
+    const outgoing = names.get(outgoingPlayerId);
+    const replacement = names.get(replacementPlayerId);
+    if (!outgoing || !replacement) continue;
+    subs.set(outgoingPlayerId, { came: 'OUT', otherPlayerName: replacement });
+    subs.set(replacementPlayerId, { came: 'IN', otherPlayerName: outgoing });
+  }
+  return subs;
+}
 
 /** Null for a team with no lineup players once the round is under way: no values, not zeros. */
 function aggregateCardLineupTotals(
@@ -1226,6 +1253,10 @@ export async function loadLeagueMatchupReadModel({
         players: {
           include: { player: true },
           orderBy: [{ slot: 'asc' }, { slotIndex: 'asc' }],
+        },
+        autosubs: {
+          select: { outgoingPlayerId: true, replacementPlayerId: true },
+          orderBy: { resolvedAt: 'asc' },
         },
       },
     }),

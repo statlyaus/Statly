@@ -273,6 +273,7 @@ export function LeagueMatchupsPanel({
                     <BloodsuckerMatchupWarning bloodsuckerTeamName={bloodsucker.teamName} />
                   ) : null}
                   <MatchupHeadToHeadCard
+                    leagueId={leagueId}
                     matchup={matchup}
                     firstSide={firstSideOf(matchup)}
                     timeZone={timeZone}

@@ -19,6 +19,7 @@ import { isNearBottom } from './socialTimelineHelpers';
 import SocialAuthor from './SocialAuthor';
 import SocialBlockButton from './SocialBlockButton';
 import SocialComposer from './SocialComposer';
+import type { SocialComposerDraftScope } from './socialComposerDraft';
 import SocialReportButton from './SocialReportButton';
 import SocialRemoveButton from './SocialRemoveButton';
 
@@ -57,6 +58,8 @@ export interface PostThreadProps {
   actions: PostThreadActions;
   visible?: boolean;
   compact?: boolean;
+  /** Where a reply that has not been sent is kept. */
+  draftScope?: SocialComposerDraftScope;
 }
 
 export default function PostThread({
@@ -67,6 +70,7 @@ export default function PostThread({
   actions,
   visible = true,
   compact = false,
+  draftScope,
 }: PostThreadProps): React.JSX.Element {
   const { loading, hasMore, error, submitError } = status;
   const { mutedUntil, canManage, canPublish } = permissions;
@@ -353,6 +357,7 @@ export default function PostThread({
             error={submitError}
             onDismissError={onDismissSubmitError}
             compact={compact}
+            draftScope={draftScope}
             onSubmit={handleReply}
           />
         )}

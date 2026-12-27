@@ -340,8 +340,8 @@ export function useDirectMessages({
           );
           const result = await readApiData<SocialConversationMessageResult>(response);
           if (stillInThread()) {
+            // The recipient stays until the list has this conversation, so the box is still theirs.
             setActiveConversationId(result.conversationId);
-            setDraftRecipient(null);
             setLoaded({ items: [result.message], cursor: null });
           }
           void loadConversations({ silent: true });

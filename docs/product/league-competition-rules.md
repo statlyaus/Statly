@@ -14,7 +14,7 @@ tests, and this document together.
 - Publication records the rules/version used to calculate the competition.
 - Publication happens from setup, and once per season unless the fixture is withdrawn (below).
   Published rules are read-only: the server refuses another save or publish (409), so a live season's
-  scores, standings, and lineups are never reset. Later changes go through commissioner overrides.
+  scores, standings, and lineups are never reset. There is no tool to change them after that.
 - Publication closes the league to new teams. Fixtures cover only the teams in the league at that
   moment, so a join after it is refused (409, `competition-published`). A team that joins or leaves
   while publication is running makes it fail, and the commissioner publishes again.

@@ -256,7 +256,7 @@ describe('league matchup API route architecture', () => {
 
     expect(response.status).toBe(409);
     await expect(response.json()).resolves.toEqual({
-      error: 'Published competition rules cannot be changed. Use a commissioner override instead.',
+      error: 'Published competition rules cannot be changed.',
     });
     expect(mocks.publishCompetition).not.toHaveBeenCalled();
   });
@@ -284,9 +284,7 @@ describe('league matchup API route architecture', () => {
     mocks.publishCompetition.mockResolvedValueOnce({
       ok: false,
       code: 'COMPETITION_ALREADY_PUBLISHED',
-      errors: [
-        'Published competition rules cannot be changed. Use a commissioner override instead.',
-      ],
+      errors: ['Published competition rules cannot be changed.'],
     });
     const request = new NextRequest('http://localhost/api/leagues/league-1/competition', {
       method: 'POST',

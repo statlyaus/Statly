@@ -318,6 +318,33 @@ describe('matchupReadModel helpers', () => {
 });
 
 describe('matchup player rows', () => {
+  it('says who an automatic substitution brought in and took out', () => {
+    const row = (playerId: string, name: string, slot: string) => ({
+      playerId,
+      slot,
+      slotIndex: 0,
+      player: { name, position: 'MID' },
+    });
+    const rows = buildPlayerContributions({
+      lineup: {
+        players: [
+          row('in', 'Sam', 'MID'),
+          row('out', 'Zach', 'INTERCHANGE'),
+          row('x', 'Max', 'FWD'),
+        ],
+        autosubs: [{ outgoingPlayerId: 'out', replacementPlayerId: 'in' }],
+      },
+      categories: ['goals'],
+      totalsByPlayerId: new Map(),
+    });
+
+    expect(rows.map(({ playerId, autosub }) => [playerId, autosub])).toEqual([
+      ['in', { came: 'IN', otherPlayerName: 'Zach' }],
+      ['x', undefined],
+      ['out', { came: 'OUT', otherPlayerName: 'Sam' }],
+    ]);
+  });
+
   it('keeps a stat the provider did not report as null, not 0', () => {
     const [row] = buildPlayerContributions({
       lineup: {

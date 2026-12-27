@@ -69,8 +69,7 @@ export type PublishCompetitionResult =
       code?: 'COMPETITION_ALREADY_PUBLISHED' | 'BLOODSUCKER_MISSING';
     };
 
-const PUBLISHED_COMPETITION_RULES_LOCKED_MESSAGE =
-  'Published competition rules cannot be changed. Use a commissioner override instead.';
+const PUBLISHED_COMPETITION_RULES_LOCKED_MESSAGE = 'Published competition rules cannot be changed.';
 
 class CompetitionPublicationConflictError extends Error {}
 

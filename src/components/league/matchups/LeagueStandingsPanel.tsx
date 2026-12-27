@@ -9,7 +9,7 @@ import { StandingsRace } from '@/components/league/standings/StandingsRace';
 import { StandingsResults } from '@/components/league/standings/StandingsResults';
 import type { StandingsData } from '@/components/league/standings/standingsFormat';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { focusInset } from '@/components/ui/controlStyles';
+import { buttonStyles, focusInset } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { ordinal } from '@/lib/formatters';
 
@@ -37,6 +37,7 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
   const [data, setData] = useState<StandingsData | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [chosenView, setView] = useState<View>('ladder');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let mounted = true;
@@ -70,7 +71,7 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
     return () => {
       mounted = false;
     };
-  }, [leagueId, currentUserId]);
+  }, [leagueId, currentUserId, attempt]);
 
   // The panel can move to a league that has no past seasons.
   const view = chosenView === 'past' && !data?.hasPastSeasons ? 'ladder' : chosenView;
@@ -164,7 +165,17 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
 
       {message ? (
         <div role="alert" className="border border-border bg-card px-4 py-3 text-sm">
-          {message}
+          <p>{message}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setMessage(null);
+              setAttempt((count) => count + 1);
+            }}
+            className={buttonStyles({ className: 'mt-2' })}
+          >
+            Try again
+          </button>
         </div>
       ) : null}
 

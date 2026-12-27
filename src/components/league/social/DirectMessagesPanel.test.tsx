@@ -140,17 +140,69 @@ describe('DirectMessagesPanel', () => {
     });
   });
 
+  it('keeps a message that was not sent, for that coach only', async () => {
+    const user = userEvent.setup();
+    localStorage.clear();
+    authenticatedFetchMock.mockImplementation(async () =>
+      jsonResponse({
+        success: true,
+        data: { leagueId: 'league-1', seasonId: 'season-1', latestSequence: 0, conversations: [] },
+      })
+    );
+    const openBox = async (teamName: string) => {
+      const { unmount } = render(<DirectMessagesPanel {...baseProps} seasonId="season-1" />);
+      await user.click(await screen.findByRole('button', { name: /new (direct )?message/i }));
+      await user.click(await screen.findByRole('button', { name: new RegExp(teamName) }));
+      return {
+        box: await screen.findByRole('textbox', { name: `Message ${teamName}` }),
+        unmount,
+      };
+    };
+
+    const first = await openBox('Geelong Cats FC');
+    await user.type(first.box, 'Half a thought');
+    first.unmount();
+    const other = await openBox('Melbourne Demons FC');
+    expect(other.box).toHaveValue('');
+    other.unmount();
+    expect((await openBox('Geelong Cats FC')).box).toHaveValue('Half a thought');
+  });
+
   it('starts a brand new DM via the coach picker and sends the first message via /direct', async () => {
     const user = userEvent.setup();
+    localStorage.clear();
+    let showConversation = () => {};
     authenticatedFetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url.endsWith('/social/conversations') && (!init || !init.method)) {
+        const sent = authenticatedFetchMock.mock.calls.some(([called]) =>
+          String(called).endsWith('/conversations/direct')
+        );
+        if (sent) await new Promise<void>((resolve) => (showConversation = resolve));
         return jsonResponse({
           success: true,
           data: {
             leagueId: 'league-1',
             seasonId: 'season-1',
             latestSequence: 0,
-            conversations: [],
+            conversations: sent
+              ? [
+                  {
+                    kind: 'dm',
+                    id: 'conv-new-1',
+                    otherCoach: {
+                      memberId: 'member-3',
+                      userId: 'user-3',
+                      displayName: 'Demons Coach',
+                      teamName: 'Melbourne Demons FC',
+                    },
+                    isFormerMember: false,
+                    lastMessage: null,
+                    unread: 0,
+                    latestSequence: 1,
+                    latestActivityAt: null,
+                  },
+                ]
+              : [],
           },
         });
       }
@@ -186,7 +238,7 @@ describe('DirectMessagesPanel', () => {
       throw new Error(`Unexpected fetch: ${url}`);
     });
 
-    render(<DirectMessagesPanel {...baseProps} />);
+    render(<DirectMessagesPanel {...baseProps} seasonId="season-1" />);
 
     expect(await screen.findByText('No direct messages yet')).toBeInTheDocument();
 
@@ -202,6 +254,15 @@ describe('DirectMessagesPanel', () => {
       '/api/leagues/league-1/social/conversations/direct',
       expect.objectContaining({ method: 'POST' }),
       'user-1'
+    );
+
+    // A second message started before the list has the new conversation is not wiped by it.
+    await user.type(input, 'And another thing');
+    expect(JSON.stringify(localStorage)).toContain('And another thing');
+    showConversation();
+    expect(await screen.findByText('Demons Coach')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Message Melbourne Demons FC' })).toHaveValue(
+      'And another thing'
     );
   });
 

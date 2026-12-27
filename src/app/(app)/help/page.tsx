@@ -5,6 +5,8 @@ export const metadata: Metadata = { title: 'Help' };
 
 import { disclosureSummary } from '@/components/ui/Disclosure';
 import { NO_LOSERS_EXPLANATION } from '@/lib/leagueFormatOptions';
+import { textLinkStyles } from '@/components/ui/controlStyles';
+import { PUBLIC_CONTACT_EMAIL } from '@/lib/publicContact';
 import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
 
@@ -214,6 +216,16 @@ export default function HelpPage() {
           rank by round results. The commissioner picks a tie-break category. The top 4, 6 or 8
           teams make finals, seeded from the regular-season ladder. A drawn final goes to the higher
           seed.
+        </p>
+      </Section>
+
+      <Section id="contact" title="Contact Statly">
+        <p>
+          For a wrong score, a problem with your account or anything else, email{' '}
+          <a href={`mailto:${PUBLIC_CONTACT_EMAIL}`} className={textLinkStyles}>
+            {PUBLIC_CONTACT_EMAIL}
+          </a>
+          . Include your league and team names.
         </p>
       </Section>
     </div>

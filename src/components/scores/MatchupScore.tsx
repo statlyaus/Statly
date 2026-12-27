@@ -1,7 +1,8 @@
+import Link from 'next/link';
 import type React from 'react';
 
 import { getTeamInitials } from '@/components/league/leagueTabPanelUtils';
-import { resultTone, tableStyles } from '@/components/ui/controlStyles';
+import { resultTone, tableStyles, textLinkStyles } from '@/components/ui/controlStyles';
 import { teamSymbolImageStyle, type TeamSymbolFraming } from '@/lib/teamSymbol';
 import { cn } from '@/lib/utils';
 import { formatCategoryValue } from '@/types/fantasyCategories';
@@ -24,6 +25,8 @@ export interface ScoreTeam {
   logoUrl: string | null;
   /** How the symbol is framed, when its owner moved or zoomed it in team settings. */
   logoFraming?: TeamSymbolFraming;
+  /** The team's squad page. */
+  href?: string;
 }
 
 export const resultStyle: Record<
@@ -92,6 +95,16 @@ export function ResultChip({
   );
 }
 
+function TeamName({ teamName, href }: ScoreTeam) {
+  return href ? (
+    <Link href={href} className={cn(textLinkStyles, 'max-md:inline-block max-md:min-h-11')}>
+      {teamName}
+    </Link>
+  ) : (
+    teamName
+  );
+}
+
 /** Two team marks, the category score between them, and one plain-language result line. */
 export function MatchupScoreLine({
   you,
@@ -134,7 +147,7 @@ export function MatchupScoreLine({
               'break-words text-sm font-semibold leading-tight text-foreground'
             )}
           >
-            {you.teamName}
+            <TeamName {...you} />
           </span>
         </div>
         <p
@@ -168,7 +181,7 @@ export function MatchupScoreLine({
               'break-words text-right text-sm font-semibold leading-tight text-foreground'
             )}
           >
-            {opponent.teamName}
+            <TeamName {...opponent} />
           </span>
           <TeamMark {...opponent} />
         </div>

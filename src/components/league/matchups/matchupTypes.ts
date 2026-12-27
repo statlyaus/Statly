@@ -1,6 +1,7 @@
 import type { ClubStripCount, ClubStripGame } from '@/components/league/noLosers/ClubResultStrip';
 import type { NoLosersPlayerResult } from '@/components/league/noLosers/noLosersDisplay';
 import type { ForfeitSide } from '@/lib/leagues/forfeit';
+import type { PlayerAutosub } from '@/lib/leagues/matchupPlayers';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import type { TeamSymbolFraming } from '@/lib/teamSymbol';
 
@@ -120,6 +121,8 @@ export interface MatchupPlayerContribution {
   hasStats?: boolean;
   /** No Losers: the club result's multiplier, or a result not stored yet. */
   noLosers?: NoLosersPlayerResult;
+  /** The automatic substitution that moved him this round. */
+  autosub?: PlayerAutosub;
   categories: Array<{
     category: string;
     shortLabel: string;

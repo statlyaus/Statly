@@ -36,7 +36,22 @@ describe('socialComposerDraft', () => {
       discussion: { type: 'player', id: 'player-1' },
     });
 
-    expect(new Set([leagueKey, draftKey, contextualKey]).size).toBe(3);
+    const directKey = getSocialComposerDraftKey({
+      ...base,
+      surface: { type: 'direct-message', memberId: 'same-id' },
+    });
+    const otherDirectKey = getSocialComposerDraftKey({
+      ...base,
+      surface: { type: 'direct-message', memberId: 'other-id' },
+    });
+    const replyKey = getSocialComposerDraftKey({
+      ...base,
+      surface: { type: 'post-reply', postId: 'same-id' },
+    });
+
+    expect(
+      new Set([leagueKey, draftKey, contextualKey, directKey, otherDirectKey, replyKey]).size
+    ).toBe(6);
   });
 
   it('round-trips a draft and its stable retry key', () => {
