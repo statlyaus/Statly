@@ -428,6 +428,9 @@ enum LeagueCompetitionAuditEventType {
   OWNERSHIP_TRANSFERRED
   /// A commissioner took back the last draft pick while the draft was paused; the payload holds the pick.
   DRAFT_PICK_UNDONE
+  /// A commissioner moved a player on, off or between rosters; the payload holds the player, both
+  /// teams and the reason.
+  ROSTER_CORRECTED
 }
 
 /// Bloodsucker bites (#1283). OPEN until done; WAITING_LOCK when its deadline fell inside a lock period.

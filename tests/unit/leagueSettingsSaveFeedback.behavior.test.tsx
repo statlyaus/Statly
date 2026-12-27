@@ -12,6 +12,9 @@ vi.mock('@/lib/authenticatedFetch', () => ({
 vi.mock('@/components/league/settings/CompetitionSettingsPanel', () => ({
   CompetitionSettingsPanel: () => null,
 }));
+vi.mock('@/components/league/settings/RosterCorrectionPanel', () => ({
+  RosterCorrectionPanel: () => null,
+}));
 
 const settingsPayload = {
   success: true,

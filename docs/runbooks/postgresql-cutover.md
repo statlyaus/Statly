@@ -276,6 +276,13 @@ are altered. Apply it from the pull request's branch before merging. The release
 the new columns and tables; this release uses them for rollover snapshots, pre-draft keeper
 selections, and draft-start keeper pick materialisation.
 
+### Commissioner corrections
+
+`20261227050000_draft_pick_undone_audit` and `20261227060000_roster_corrected_audit` each add one
+value to the `LeagueCompetitionAuditEventType` enum and change no rows. The release before them never
+writes or reads either value. Without them this release fails when a commissioner undoes a draft pick
+or fixes a roster.
+
 ### Using a Gauntlet club again
 
 `20261224000000_gauntlet_club_reuse` drops the unique index on a player's season and club in

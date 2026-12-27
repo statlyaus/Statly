@@ -173,7 +173,7 @@ const DraftControls = memo(function DraftControls({
     const { overall, playerName, teamName } = lastPick;
     const confirmed = await confirm({
       title: `Undo pick ${overall}?`,
-      description: `${playerName} goes back in the player pool, and ${teamName} picks again with a full clock when you resume. The league feed shows that you undid it. ${playerName} is not put back in anyone's queue.`,
+      description: `${playerName} goes back in the player pool, and ${teamName} picks again with a full clock when you resume. League activity shows that you undid it. ${playerName} is not put back in anyone's queue.`,
       confirmLabel: 'Undo pick',
       tone: 'danger',
     });

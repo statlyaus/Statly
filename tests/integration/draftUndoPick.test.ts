@@ -203,7 +203,7 @@ describe('undoing the last draft pick', () => {
       })
     ).toContainEqual({
       content:
-        'Integration Undo Team 1 undid pick 2: Integration Undo Team 2 had drafted Integration Undo Player 2.',
+        'Commissioner Integration Undo Team 1 undid pick 2: Integration Undo Team 2 had drafted Integration Undo Player 2.',
     });
 
     await service.resumeDraft({ draftId, actorUserId: userIds[0] });

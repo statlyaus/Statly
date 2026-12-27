@@ -799,6 +799,17 @@ The UI must explain recalculation or invalidation before confirmation.
 A commissioner can undo the last draft pick while the draft is paused; see
 [undoing a pick](../domain/draft-and-waivers.md#undoing-a-pick).
 
+After the draft, a commissioner can fix a roster from league settings: put a player on a team, take
+them off it (onto waivers) or move them to another team, always with a reason. The move follows the
+rules of any other: not once the player's game has started, not onto a full team, not for a team with a
+Bloodsucker bite waiting, and not once the season is over. A waiver hold or claim does not stop it, so
+a player dropped by mistake can go straight back. The player leaves the old team's unlocked lineups
+and any trade offer they are in is invalidated; points already scored stay. League activity names the
+commissioner, the move and the reason, and a `ROSTER_CORRECTED` audit row keeps them. A commissioner
+cannot fix a roster when their own team gains or loses the player: another commissioner has to.
+
+Scores have no manual override. Late AFL stat corrections re-score a round on their own.
+
 A commissioner never approves their own trade (owner decision 2026-11-14). In a league whose trades
 go to commissioner review, a trade with the owner or a co-commissioner on either side goes to a veto
 vote instead, decided when it is accepted; a commissioner who is a party to a trade already in
