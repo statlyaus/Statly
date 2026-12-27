@@ -8,6 +8,5 @@
   ],
   "ignore": [".claude/**", "etl/**", "mobile/**"],
   "ignoreBinaries": ["Rscript"],
-  "ignoreDependencies": ["sharp"],
   "ignoreWorkspaces": ["etl", "mobile"]
 }
