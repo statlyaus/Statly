@@ -243,6 +243,58 @@ describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
     expect(result).toMatchObject({ round: 4, status: 'SCHEDULED', recalculated: 0, scores: [] });
   });
 
+  it.each([
+    [
+      'the season is not published',
+      { competitionStatus: 'SETUP' },
+      { aflRound: 12 },
+      [],
+      { status: 'SCHEDULED', blocked: 'COMPETITION_NOT_PUBLISHED' },
+    ],
+    ['the round has no AFL round', {}, { aflRound: null }, [], { status: 'SCHEDULED' }],
+    [
+      'a final round has an unscored matchup',
+      {},
+      { aflRound: 12 },
+      [
+        { id: 'matchup-1', homeMemberId: 'member-1', awayMemberId: 'member-2', status: 'FINAL' },
+        { id: 'matchup-2', homeMemberId: 'member-3', awayMemberId: 'member-4' },
+      ],
+      {
+        status: 'FINAL',
+        blocked: 'UNSCORED_MATCHUP_IN_FINAL_ROUND',
+        unscoredMatchupIds: ['matchup-2'],
+      },
+    ],
+    ['no matchup has two teams', {}, { aflRound: 12 }, [], { status: 'SCHEDULED' }],
+  ])(
+    'reports nothing known about the round when %s',
+    async (_label, settings, row, found, extra) => {
+      const league = leagueWithFixtureVersion(7);
+      prismaMocks.league.findUnique.mockResolvedValue({
+        ...league,
+        settings: { ...league.settings, ...settings },
+      });
+      prismaMocks.leagueCompetitionRound.findFirst.mockResolvedValue(row);
+      prismaMocks.leagueMatchup.findMany.mockResolvedValue(found);
+
+      expect(await recalculateLeagueRoundMatchups({ leagueId: 'league-1', round: 4 })).toEqual({
+        round: 4,
+        recalculated: 0,
+        scores: [],
+        roundStatus: {
+          earliestStartAt: null,
+          latestEndAt: null,
+          anyLive: false,
+          allFinal: false,
+          hasUnavailableStatus: true,
+          matches: [],
+        },
+        ...extra,
+      });
+    }
+  );
+
   it('does not calculate scores when the round-scoped stats provider fails', async () => {
     prismaMocks.league.findUnique.mockResolvedValue(leagueWithFixtureVersion(7));
     prismaMocks.leagueCompetitionRound.findFirst.mockResolvedValue({ aflRound: 12 });
@@ -540,6 +592,100 @@ describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
     ];
     expect(writes).toHaveLength(2 + 4 + 1 + 4);
     expect(Math.min(...writes)).toBeGreaterThan(lockCall);
+  });
+
+  it('writes the same score fields for a new and a rescored row, mirrored for the away team', async () => {
+    prismaMocks.league.findUnique.mockResolvedValue({
+      ...leagueWithFixtureVersion(7),
+      categoriesJson: ['goals', 'tackles', 'inside50s', 'intercepts'],
+    });
+    prismaMocks.leagueCompetitionRound.findFirst.mockResolvedValue({ aflRound: 12 });
+    prismaMocks.leagueMatchup.findMany.mockResolvedValue([
+      { id: 'matchup-1', homeMemberId: 'member-1', awayMemberId: 'member-2' },
+    ]);
+    prismaMocks.leagueLineup.findMany.mockResolvedValue(
+      ['1', '2'].map((id) => ({
+        id: `lineup-${id}`,
+        memberId: `member-${id}`,
+        players: [
+          {
+            id: `a-${id}`,
+            playerId: `player-${id}`,
+            slot: 'MID',
+            slotIndex: 0,
+            player: { club: 'GWS' },
+          },
+        ],
+      }))
+    );
+    const statRow = (id: string, stats: Record<string, number>) => ({
+      player_uid: `player-${id}`,
+      round_number: 12,
+      status: 'final',
+      stats: { minutes: 80, ...stats },
+    });
+    etlMocks.getRoundPlayerStatsResult.mockResolvedValue({
+      ok: true,
+      stats: [
+        statRow('1', { goals: 3, tackles: 5, inside50s: 1, intercepts: 2 }),
+        statRow('2', { goals: 1, tackles: 4, inside50s: 6, intercepts: 2 }),
+      ],
+    });
+    etlMocks.getRoundMatchesResult.mockResolvedValue({ ok: true, matches: [FINAL_MATCH] });
+
+    await recalculateLeagueRoundMatchups({ leagueId: 'league-1', round: 4, finalize: true });
+
+    const category = (name: string, homeValue: number, awayValue: number, winner: string) =>
+      expect.objectContaining({ category: name, homeValue, awayValue, winner });
+    const home = {
+      categoriesJson: [
+        category('goals', 3, 1, 'home'),
+        category('tackles', 5, 4, 'home'),
+        category('inside50s', 1, 6, 'away'),
+        category('intercepts', 2, 2, 'draw'),
+      ],
+      categoryWins: 2,
+      categoryLosses: 1,
+      categoryDraws: 1,
+      pointsFor: 11,
+      pointsAgainst: 13,
+      matchupWin: true,
+      matchupLoss: false,
+      matchupDraw: false,
+      status: 'FINAL',
+      finalizedAt: expect.any(Date),
+    };
+    const away = {
+      ...home,
+      categoriesJson: [
+        category('goals', 1, 3, 'away'),
+        category('tackles', 4, 5, 'away'),
+        category('inside50s', 6, 1, 'home'),
+        category('intercepts', 2, 2, 'draw'),
+      ],
+      categoryWins: 1,
+      categoryLosses: 2,
+      pointsFor: 13,
+      pointsAgainst: 11,
+      matchupWin: false,
+      matchupLoss: true,
+    };
+    const upsertOf = (memberId: string, fields: typeof home) => ({
+      where: { matchupId_memberId: { matchupId: 'matchup-1', memberId } },
+      create: {
+        leagueId: 'league-1',
+        seasonId: 'season-1',
+        matchupId: 'matchup-1',
+        memberId,
+        round: 4,
+        ...fields,
+      },
+      update: fields,
+    });
+    expect(prismaMocks.leagueMatchupScore.upsert.mock.calls).toEqual([
+      [upsertOf('member-1', home)],
+      [upsertOf('member-2', away)],
+    ]);
   });
 
   describe('a team with no players', () => {

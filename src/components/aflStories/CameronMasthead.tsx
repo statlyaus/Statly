@@ -103,16 +103,8 @@ export function CameronHeroCollage() {
   );
 }
 
-/** The six chapters as paper slips. `onOpen` lets the story page open the chapter it jumps to. */
-export function ChapterSlips({
-  base = '',
-  label: navLabel,
-  onOpen,
-}: {
-  base?: string;
-  label: string;
-  onOpen?: (chapter: number) => void;
-}) {
+/** The six chapters as paper slips. */
+export function ChapterSlips({ base = '', label: navLabel }: { base?: string; label: string }) {
   return (
     <nav aria-label={navLabel} style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
       {CAMERON_CHAPTERS.map(({ slip, slipColour, slipRotate }, index) => (
@@ -120,7 +112,6 @@ export function ChapterSlips({
           key={slip[0]}
           href={`${base}#ch${index + 1}`}
           className="sc-slip sc-tornB"
-          onClick={onOpen ? () => onOpen(index) : undefined}
           style={{ background: slipColour, transform: `rotate(${slipRotate}deg)` }}
         >
           <b className="sc-label">{slip[0]}</b>

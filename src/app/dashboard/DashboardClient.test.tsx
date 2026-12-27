@@ -35,7 +35,7 @@ vi.mock('@/components/dashboard/DashboardLoading', () => ({
   default: () => <div>Restoring dashboard session</div>,
 }));
 
-vi.mock('@/components/dashboard/UserDashboard', () => ({
+vi.mock('@/components/dashboard/ModularDashboard', () => ({
   default: ({ user }: { user: { email?: string | null } }) => <div>Dashboard for {user.email}</div>,
 }));
 

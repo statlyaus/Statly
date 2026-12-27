@@ -2,29 +2,29 @@
 
 import Link from 'next/link';
 import { Bell } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
 
 import { buttonStyles, focusInset, textLinkStyles } from '@/components/ui/controlStyles';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { authenticatedFetch } from '@/lib/authenticatedFetch';
-import type { LeagueNotificationKind, LeagueNotificationList } from '@/types/social';
+import type { LeagueNotificationList } from '@/types/social';
 
-const KIND_LABEL: Record<LeagueNotificationKind, string> = {
-  ANNOUNCEMENT: 'Announcement',
-  TRADE_TALK: 'Trade talk',
-  BOARD_POST: 'New discussion',
-  REPLY: 'Reply',
-  MENTION: 'Mention',
-  REPORT: 'For commissioners',
-};
+import {
+  formatWhen,
+  KIND_LABEL,
+  useNotificationFeed,
+  type MarkReadRequest,
+} from './useNotificationFeed';
 
-function formatWhen(iso: string): string {
-  return new Date(iso).toLocaleString('en-AU', {
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+/** Reports clear when they are handled, so reading leaves them unread and counted. */
+function applyRead(list: LeagueNotificationList, request: MarkReadRequest): LeagueNotificationList {
+  const isRead = (id: string) => 'all' in request || request.ids.includes(id);
+  const newlyRead = list.items.filter((item) => !item.read && isRead(item.id)).length;
+  return {
+    ...list,
+    unread: 'all' in request ? list.toReview : list.unread - newlyRead,
+    items: list.items.map((item) =>
+      item.kind !== 'REPORT' && isRead(item.id) ? { ...item, read: true } : item
+    ),
+  };
 }
 
 /** The league header's bell: the member's notices, each opening what it is about. */
@@ -35,79 +35,17 @@ export function LeagueNotificationBell({
   leagueId: string;
   currentUserId: string;
 }): React.JSX.Element {
-  const url = `/api/leagues/${encodeURIComponent(leagueId)}/social/notifications`;
-  const [open, setOpen] = useState(false);
-  const [list, setList] = useState<LeagueNotificationList | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const response = await authenticatedFetch(url, {}, currentUserId);
-      if (!response.ok) throw new Error(`Notifications returned ${response.status}`);
-      const body = (await response.json()) as { data?: LeagueNotificationList };
-      if (!Array.isArray(body.data?.items)) throw new Error('Notifications response had no list');
-      setList(body.data ?? null);
-      setFailed(false);
-    } catch {
-      setFailed(true);
-    }
-  }, [url, currentUserId]);
-
-  useEffect(() => {
-    void load();
-    const refreshWhenVisible = () => {
-      if (document.visibilityState === 'visible') void load();
-    };
-    document.addEventListener('visibilitychange', refreshWhenVisible);
-    return () => document.removeEventListener('visibilitychange', refreshWhenVisible);
-  }, [load]);
-
-  function handleOpenChange(next: boolean): void {
-    setOpen(next);
-    if (next) void load();
-  }
-
-  async function markRead(body: { ids: string[] } | { all: true }): Promise<void> {
-    setList((current) =>
-      current
-        ? {
-            ...current,
-            unread:
-              'all' in body
-                ? current.toReview
-                : current.unread -
-                  current.items.filter((item) => !item.read && body.ids.includes(item.id)).length,
-            items: current.items.map((item) =>
-              item.kind !== 'REPORT' && ('all' in body || body.ids.includes(item.id))
-                ? { ...item, read: true }
-                : item
-            ),
-          }
-        : current
-    );
-    try {
-      const response = await authenticatedFetch(
-        url,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        },
-        currentUserId
-      );
-      if (!response.ok) throw new Error(`Mark read returned ${response.status}`);
-    } catch {
-      // Show the server's read state again rather than the optimistic one.
-      void load();
-    }
-  }
-
+  const { open, onOpenChange, list, failed, load, markRead } = useNotificationFeed({
+    url: `/api/leagues/${encodeURIComponent(leagueId)}/social/notifications`,
+    currentUserId,
+    applyRead,
+  });
   const unread = list?.unread ?? 0;
   const label = unread > 0 ? `Notifications, ${unread} unread` : 'Notifications';
 
   return (
     <div className="relative ml-auto sm:ml-0">
-      <Popover open={open} onOpenChange={handleOpenChange}>
+      <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger
           aria-label={label}
           className={buttonStyles({
@@ -169,7 +107,7 @@ export function LeagueNotificationBell({
                     onClick={() => {
                       // Reports clear when they are handled, not when they are opened.
                       if (!item.read && item.kind !== 'REPORT') void markRead({ ids: [item.id] });
-                      setOpen(false);
+                      onOpenChange(false);
                     }}
                     className={`flex gap-2 rounded-cut px-2 py-2 hover:bg-secondary ${focusInset}`}
                   >
@@ -198,7 +136,7 @@ export function LeagueNotificationBell({
           <div className="mt-2 border-t border-border pt-2">
             <Link
               href={`/leagues/${encodeURIComponent(leagueId)}?tab=team-settings`}
-              onClick={() => setOpen(false)}
+              onClick={() => onOpenChange(false)}
               className={`${textLinkStyles} text-xs`}
             >
               Notification settings

@@ -1,15 +1,12 @@
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
 import { LAST_GAME_LABELS, shortDate } from '@/lib/basketball/rotation';
 import type { RotationPlayerView } from '@/server/basketball/readModels/rotationModel';
 
-import { InjuryBadge, OwnerLabel, SortHeaderLink } from '../analysis/AnalysisBits';
+import { OwnerLabel, PlayerNameLines, SortHeaderLink } from '../analysis/AnalysisBits';
+import type { SortState } from '../analysis/searchParams';
 import { AlertBadge } from './RotationAlerts';
 import type { RotationSortKey } from './rotationView';
-
-type SortState = 'ascending' | 'descending' | 'none';
 
 const SORT_LABELS: Record<RotationSortKey, string> = {
   alert: 'alert level',
@@ -124,15 +121,7 @@ export function RotationPlayersTable({
                   scope="row"
                   className={`sticky left-0 z-10 px-2 text-left font-normal shadow-[1px_0_0_0_var(--border)] ${rowBg}`}
                 >
-                  <span className="block truncate font-semibold text-foreground">
-                    {player.fullName}
-                  </span>
-                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <span className="truncate">
-                      {player.teamCode} · {player.positions.join('/') || '–'}
-                    </span>
-                    <InjuryBadge injury={player.injury} />
-                  </span>
+                  <PlayerNameLines player={player} />
                 </th>
                 <td className="px-2">
                   <span className="flex min-w-0">
@@ -178,29 +167,6 @@ export function RotationPlayersTable({
           })}
         </tbody>
       </table>
-    </div>
-  );
-}
-
-export function RotationTableFooter({
-  shown,
-  total,
-  moreHref,
-}: {
-  shown: number;
-  total: number;
-  moreHref: string | null;
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-      <p>
-        Showing {shown} of {total} players. A traded player counts games for his current team only.
-      </p>
-      {moreHref ? (
-        <Link href={moreHref} scroll={false} className={buttonStyles({ size: 'sm' })}>
-          Show 100 more
-        </Link>
-      ) : null}
     </div>
   );
 }

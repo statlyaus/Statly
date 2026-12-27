@@ -3,6 +3,8 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { isNavActive } from '@/components/navigation/navigationConfig';
+
 function readRepoFile(path: string): string {
   return readFileSync(join(process.cwd(), path), 'utf8');
 }
@@ -21,10 +23,9 @@ describe('live scoring and AFL match route ownership', () => {
     expect(navigation).not.toContain("name: 'Match Centre'");
     expect(navigation).toContain("name: 'AFL Matches'");
     expect(navigation).toContain("href: '/matches'");
-    expect(navigation).toContain("if (href === '/matches') return p.startsWith('/matches')");
-    expect(navigation).toContain(
-      "if (href === '/live-scoring') return p.startsWith('/live-scoring')"
-    );
+    expect(isNavActive('/matches/match-1', '/matches')).toBe(true);
+    expect(isNavActive('/live-scoring/league-1', '/live-scoring')).toBe(true);
+    expect(isNavActive('/matches/match-1', '/live-scoring')).toBe(false);
 
     expect(matchesPage).toContain('RealTimeMatchCenter');
     expect(liveScoringPage).toContain('LeagueMatchupsPanel');

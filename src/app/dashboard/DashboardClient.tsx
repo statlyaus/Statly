@@ -2,7 +2,7 @@
 
 import { useAuth } from '@/contexts/AuthContext';
 import DashboardLoading from '@/components/dashboard/DashboardLoading';
-import UserDashboard from '@/components/dashboard/UserDashboard';
+import ModularDashboard from '@/components/dashboard/ModularDashboard';
 import AppLayout from '@/components/navigation/AppLayout';
 import type { ManagerHome } from '@/server/dashboard/managerHome';
 import { useRouter } from 'next/navigation';
@@ -30,7 +30,7 @@ export default function DashboardClient({
     if (loading && initialUserId && initialHome) {
       return (
         <AppLayout showBasketball={showBasketball}>
-          <UserDashboard userId={initialUserId} initialHome={initialHome} />
+          <ModularDashboard userId={initialUserId} initialHome={initialHome} />
         </AppLayout>
       );
     }
@@ -39,7 +39,7 @@ export default function DashboardClient({
 
   return (
     <AppLayout showBasketball={showBasketball}>
-      <UserDashboard user={user} initialHome={initialHome} />
+      <ModularDashboard user={user} initialHome={initialHome} />
     </AppLayout>
   );
 }

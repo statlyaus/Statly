@@ -116,11 +116,14 @@ function createDbMock() {
 
 function createClaimStoreMock() {
   return {
+    acquireProcessingLease: vi.fn().mockResolvedValue(new Date('2026-06-24T10:00:00.000Z')),
+    releaseProcessingLease: vi.fn().mockResolvedValue(undefined),
+    loadWaiverSettings: vi.fn().mockResolvedValue({ system: 'PRIORITY' }),
+    loadPendingClaims: vi.fn().mockResolvedValue([]),
     claimPending: vi.fn().mockResolvedValue(new Date('2026-06-24T10:00:00.000Z')),
     rejectClaim: vi.fn().mockResolvedValue(undefined),
     debitFaabInTransaction: vi.fn().mockResolvedValue({ ok: true }),
     completeClaim: vi.fn().mockResolvedValue(undefined),
-    publishSettlement: vi.fn().mockResolvedValue(undefined),
     recordActivity: vi.fn().mockResolvedValue(undefined),
   };
 }
@@ -246,8 +249,8 @@ describe('WaiverProcessingService', () => {
       expect.objectContaining({ id: 'claim-1' }),
       false
     );
-    expect(claimStore.publishSettlement).toHaveBeenCalledWith(
-      expect.objectContaining({ leagueId: 'league-1', status: 'SUCCESSFUL' })
+    expect(claimStore.recordActivity).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ leagueId: 'league-1', type: 'waiver-successful' })
     );
     expect(db.$transaction).toHaveBeenCalledTimes(1);
   });
@@ -342,8 +345,8 @@ describe('WaiverProcessingService', () => {
       expect.objectContaining({ id: 'claim-1' }),
       false
     );
-    expect(claimStore.publishSettlement).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'FAILED', reason: 'Roster limit reached' })
+    expect(claimStore.recordActivity).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ type: 'waiver-failed', reason: 'Roster limit reached' })
     );
     expect(claimStore.completeClaim).not.toHaveBeenCalled();
   });
@@ -531,8 +534,67 @@ describe('WaiverProcessingService', () => {
     expect(result).toEqual({ processed: 0, results: [] });
     expect(claimStore.debitFaabInTransaction).not.toHaveBeenCalled();
     expect(tx.leagueRosterPlayer.create).not.toHaveBeenCalled();
-    expect(claimStore.publishSettlement).not.toHaveBeenCalled();
     expect(claimStore.recordActivity).not.toHaveBeenCalled();
+  });
+
+  it('records each outcome after its own commit, in the order the claims settled', async () => {
+    const { db, tx } = createDbMock();
+    tx.league.findUnique.mockResolvedValue({
+      id: 'league-1',
+      activeSeasonId: 'season-1',
+      settings: { rosterSize: 10, benchSize: 0 },
+    });
+    tx.leagueRosterPlayer.findFirst
+      .mockResolvedValueOnce({ playerId: 'free-player', memberId: 'member-9' })
+      .mockResolvedValue(null);
+    const claimStore = createClaimStoreMock();
+    const service = new WaiverProcessingService(db as never, claimStore);
+
+    await service.processClaims({
+      leagueId: 'league-1',
+      waiverSettings: { system: 'PRIORITY' },
+      claims: [
+        claim({ id: 'claim-2', userId: 'user-2', teamId: 'member-2', priority: 2 }),
+        claim({ id: 'claim-1', priority: 1 }),
+      ],
+    });
+
+    expect(claimStore.recordActivity.mock.calls).toEqual([
+      [
+        {
+          leagueId: 'league-1',
+          claim: expect.objectContaining({ id: 'claim-1' }),
+          type: 'waiver-failed',
+          reason: 'Player already owned',
+        },
+      ],
+      [
+        {
+          leagueId: 'league-1',
+          claim: expect.objectContaining({ id: 'claim-2' }),
+          type: 'waiver-successful',
+        },
+      ],
+    ]);
+    const [firstCommit, secondCommit] = db.$transaction.mock.invocationCallOrder;
+    const [firstRecord, secondRecord] = claimStore.recordActivity.mock.invocationCallOrder;
+    const order = [firstCommit!, firstRecord!, secondCommit!, secondRecord!];
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('settles nothing, and says so, while another run holds the lease', async () => {
+    const { db } = createDbMock();
+    const claimStore = createClaimStoreMock();
+    claimStore.acquireProcessingLease.mockResolvedValue(null);
+    const service = new WaiverProcessingService(db as never, claimStore);
+
+    await expect(service.processLeague({ leagueId: 'league-1' })).resolves.toEqual({
+      processed: 0,
+      results: [],
+      alreadyRunning: true,
+    });
+    expect(claimStore.loadPendingClaims).not.toHaveBeenCalled();
+    expect(claimStore.releaseProcessingLease).not.toHaveBeenCalled();
   });
 
   it('leaves the run to fail, unsettled, when a claim transaction throws', async () => {
@@ -548,7 +610,6 @@ describe('WaiverProcessingService', () => {
         claims: [claim({ dropPlayerId: 'old-player' })],
       })
     ).rejects.toThrow('connection lost');
-    expect(claimStore.publishSettlement).not.toHaveBeenCalled();
     expect(claimStore.recordActivity).not.toHaveBeenCalled();
   });
 
@@ -566,7 +627,7 @@ describe('WaiverProcessingService', () => {
       })
     ).rejects.toThrow('left the roster mid-settlement');
     expect(tx.leagueRosterPlayer.create).not.toHaveBeenCalled();
-    expect(claimStore.publishSettlement).not.toHaveBeenCalled();
+    expect(claimStore.recordActivity).not.toHaveBeenCalled();
   });
 
   it("removes the dropped player's open lineup rows when the claim settles", async () => {
@@ -1002,7 +1063,6 @@ describe('PrismaWaiverClaimStore', () => {
         leagueId: 'league-1',
         claimId: 'action-1',
         claim: { teamId: 'member-1' },
-        cancelledBy: 'user-1',
       } as never)
     ).resolves.toBeUndefined();
     expect(tx.teamAction.updateMany).toHaveBeenCalledWith(
@@ -1395,7 +1455,6 @@ describe('PrismaWaiverClaimStore', () => {
         leagueId: 'league-1',
         claimId: 'action-1',
         claim: claim({ id: 'action-1', bidAmount: 7 }),
-        cancelledBy: 'user-1',
       })
     ).rejects.toMatchObject({ code: 'CLAIM_NOT_PENDING' });
 
@@ -1418,7 +1477,6 @@ describe('PrismaWaiverClaimStore', () => {
       leagueId: 'league-1',
       claimId: 'action-1',
       claim: claim({ id: 'action-1', bidAmount: 7 }),
-      cancelledBy: 'user-1',
     });
 
     expect(db.teamAction.updateMany).toHaveBeenCalledWith({

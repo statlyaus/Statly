@@ -5,16 +5,20 @@ import {
   HowCalculated,
   PageHeading,
   StaleStatsNotice,
+  TableFooter,
 } from '@/components/basketball/analysis/AnalysisBits';
-import { hrefWith, type SearchParams } from '@/components/basketball/analysis/searchParams';
+import {
+  hrefWith,
+  sortLinks,
+  type SearchParams,
+} from '@/components/basketball/analysis/searchParams';
 import { PlayersControls } from '@/components/basketball/players/PlayersControls';
-import { PlayersTable, PlayersTableFooter } from '@/components/basketball/players/PlayersTable';
+import { PlayersTable } from '@/components/basketball/players/PlayersTable';
 import {
   defaultDescending,
   parsePlayersQuery,
   PLAYER_PAGE_SIZE,
   selectPlayers,
-  type PlayerSortKey,
 } from '@/components/basketball/players/playersView';
 import { BLEND_GAMES } from '@/lib/basketball/projection';
 import { toEasternDate } from '@/lib/basketball/fantasyWeeks';
@@ -54,16 +58,11 @@ export default async function BasketballPlayersPage({
   );
   const selected = selectPlayers(pool.players, view, (player) => gamesLeft[player.playerId]);
   const shown = selected.slice(0, view.limit);
-  const sortHref = (key: PlayerSortKey) => {
-    const descending = key === view.sort ? !view.descending : defaultDescending(key);
-    return hrefWith(path, query, {
-      sort: key === 'value' ? null : key,
-      dir: descending === defaultDescending(key) ? null : descending ? 'desc' : 'asc',
-      limit: null,
-    });
-  };
-  const sortState = (key: PlayerSortKey) =>
-    key === view.sort ? (view.descending ? 'descending' : 'ascending') : ('none' as const);
+  const { sortHref, sortState } = sortLinks(path, query, view, {
+    sort: 'value',
+    descending: defaultDescending,
+    reset: { limit: null },
+  });
   const weight = Math.min(1, pool.typicalGamesThisSeason / BLEND_GAMES);
   const percent = (share: number) => `${Math.round(share * 100)} %`;
 
@@ -112,7 +111,7 @@ export default async function BasketballPlayersPage({
                 sortHref={sortHref}
                 sortState={sortState}
               />
-              <PlayersTableFooter
+              <TableFooter
                 shown={shown.length}
                 total={selected.length}
                 moreHref={
@@ -120,7 +119,11 @@ export default async function BasketballPlayersPage({
                     ? hrefWith(path, query, { limit: String(view.limit + PLAYER_PAGE_SIZE) })
                     : null
                 }
-              />
+              >
+                Each category shows the per-game number (percentages with attempts) above its
+                z-score; shading follows the z-score, coloured above the pool average and grey
+                below. Struck-through categories are punted.
+              </TableFooter>
             </>
           )}
         </>

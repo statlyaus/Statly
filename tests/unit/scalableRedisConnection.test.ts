@@ -1,3 +1,4 @@
+import { Redis } from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { logger } from '@/lib/logger';
@@ -134,5 +135,70 @@ describe('Redis transient socket error handling', () => {
     expect(errorSpy).toHaveBeenCalledWith('Redis client error (role=worker)', oomErr, {
       workerId: 'w-1',
     });
+  });
+});
+
+describe('Redis health check', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubEnv('REDIS_HEALTH_CHECK_INTERVAL', '');
+  });
+
+  afterEach(async () => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    await ScalableRedisConnection.shutdownInstance();
+    vi.restoreAllMocks();
+  });
+
+  it('pings every 30 seconds, warns on the first failure, then logs errors until a ping answers', async () => {
+    vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+    const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    vi.spyOn(Redis.prototype, 'quit').mockResolvedValue('OK');
+    const down = new Error('Command timed out');
+    const ping = vi.spyOn(Redis.prototype, 'ping').mockRejectedValue(down);
+    const failures = (spy: typeof warnSpy | typeof errorSpy) =>
+      spy.mock.calls.filter(([message]) => message === 'Redis health check failed');
+
+    ScalableRedisConnection.getInstance().getPublisherClient();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ping).toHaveBeenCalledTimes(1);
+    expect(failures(warnSpy)).toEqual([
+      ['Redis health check failed', { consecutiveFailures: 1, error: 'Command timed out' }],
+    ]);
+    expect(failures(errorSpy)).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(ping).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    ping.mockRejectedValueOnce('closed');
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(failures(warnSpy)).toHaveLength(1);
+    expect(failures(errorSpy)).toEqual([
+      ['Redis health check failed', down, { consecutiveFailures: 2 }],
+      ['Redis health check failed', 'closed', { consecutiveFailures: 3, error: 'Unknown error' }],
+    ]);
+
+    ping.mockResolvedValueOnce('PONG');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(ping).toHaveBeenCalledTimes(5);
+    expect(failures(warnSpy).at(-1)).toEqual([
+      'Redis health check failed',
+      { consecutiveFailures: 1, error: 'Command timed out' },
+    ]);
+    expect(failures(errorSpy)).toHaveLength(2);
+  });
+
+  it('falls back to 30 seconds when the interval is set to nothing', async () => {
+    vi.stubEnv('REDIS_HEALTH_CHECK_INTERVAL', '0s');
+    vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+    vi.spyOn(Redis.prototype, 'quit').mockResolvedValue('OK');
+    const ping = vi.spyOn(Redis.prototype, 'ping').mockResolvedValue('PONG');
+
+    ScalableRedisConnection.getInstance().getPublisherClient();
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(ping).toHaveBeenCalledTimes(2);
   });
 });

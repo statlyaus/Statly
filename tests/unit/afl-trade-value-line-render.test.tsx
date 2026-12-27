@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import { TradeValueLine } from '@/components/aflTradeStory/TradeValueLine';
 import type {
-  AflTradeStory,
   AflTradeStoryNetPoint,
   AflTradeStoryTradeNet,
 } from '@/server/aflTradeIntelligence/valuation/realizedTradeStory';
@@ -43,10 +42,6 @@ function net(clubName: string, nets: readonly number[], pendingAt: number[] = []
   } satisfies AflTradeStoryTradeNet;
 }
 
-// Only the fields the chart reads; the rest of a story is irrelevant to it.
-const story = (nets: AflTradeStoryTradeNet[]) =>
-  ({ trade: { id: 'trade:test' }, nets: { tradeAlone: nets } }) as unknown as AflTradeStory;
-
 // The two sides of a two-club trade (`--primary`, `--foreground`) stay named, so the snapshot tells
 // cobalt from ink.
 const normalise = (markup: string) =>
@@ -55,7 +50,7 @@ const normalise = (markup: string) =>
     .replace(/ class="[^"]*"/gu, '');
 
 const render = (nets: AflTradeStoryTradeNet[]) =>
-  normalise(renderToStaticMarkup(<TradeValueLine story={story(nets)} />));
+  normalise(renderToStaticMarkup(<TradeValueLine nets={nets} />));
 
 const FIXTURES: Record<string, AflTradeStoryTradeNet[]> = {
   'three clubs': [
@@ -90,7 +85,7 @@ describe('value line chart markup', () => {
 describe('value line chart scrub slider', () => {
   it('points the slider at the takeaway and the description', () => {
     const valued = [net('Geelong', [20, 24, 30]), net('GWS', [-20, -24, -30])];
-    const markup = renderToStaticMarkup(<TradeValueLine story={story(valued)} />);
+    const markup = renderToStaticMarkup(<TradeValueLine nets={valued} />);
     const page = new DOMParser().parseFromString(markup, 'text/html');
     const slider = page.querySelector('[role="slider"]')!;
     const described = slider

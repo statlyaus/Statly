@@ -1,35 +1,15 @@
-import {
-  FANTASY_CATEGORIES,
-  REAL_DATA_NINE_CATEGORY_PRESET,
-  type FantasyCategoryKey,
-} from '@/types/fantasyCategories';
+import { REAL_DATA_NINE_CATEGORY_PRESET, type FantasyCategoryKey } from '@/types/fantasyCategories';
+import { matchesPositionFilter, PLAYERS_CATEGORY_COLUMNS } from '@/lib/players/nineCategoryTable';
 import { readPerGameValue } from '@/lib/players/readPerGameValue';
 import type { Player, PlayerSeasonStatSource } from '@/types/players';
+
+export { PLAYER_POSITION_OPTIONS, PLAYERS_CATEGORY_COLUMNS } from '@/lib/players/nineCategoryTable';
 
 export type PlayersSortKey = 'name' | 'games' | FantasyCategoryKey;
 export type PlayersSortDir = 'asc' | 'desc';
 
 export const PLAYERS_PAGE_SIZE = 50;
 export const PLAYERS_PHONE_PAGE_SIZE = 25;
-export const PLAYER_POSITION_OPTIONS = ['DEF', 'MID', 'RUC', 'FWD'] as const;
-
-export function matchesPositionFilter(
-  position: string | null | undefined,
-  positionFilter: string
-): boolean {
-  if (!positionFilter || positionFilter === 'ALL') return true;
-  if (!position) return false;
-  return position
-    .toUpperCase()
-    .split(/[/,\s]+/)
-    .includes(positionFilter.toUpperCase());
-}
-
-export const PLAYERS_CATEGORY_COLUMNS = REAL_DATA_NINE_CATEGORY_PRESET.map((key) => ({
-  key,
-  label: FANTASY_CATEGORIES[key].label,
-  shortLabel: FANTASY_CATEGORIES[key].shortLabel ?? FANTASY_CATEGORIES[key].label,
-}));
 
 const VALID_SORT_KEYS = new Set<string>(['name', 'games', ...REAL_DATA_NINE_CATEGORY_PRESET]);
 

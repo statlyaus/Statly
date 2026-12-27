@@ -32,6 +32,13 @@ export interface PendingMfaChallenge {
   displayName: string | null;
 }
 
+function appendPendingImportHash(destination: string): string {
+  const { hash } = window.location;
+  return !destination.includes('#') && hash.includes('import=')
+    ? `${destination}${hash}`
+    : destination;
+}
+
 /** Sign-in and sign-up state: validation, submit, social sign-in, session check and sign-out. */
 export function useAuthForm({
   initialMode = 'login',
@@ -48,7 +55,6 @@ export function useAuthForm({
     logout,
     loginWithGoogle,
     loginWithFacebook,
-    loading,
     loginWithApple,
     refreshIdToken,
     getMfaResolver,
@@ -72,7 +78,7 @@ export function useAuthForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isAppleLoading, setIsAppleLoading] = useState(false);
-  const [isGithubLoading, setIsGithubLoading] = useState(false);
+  const [isFacebookLoading, setIsFacebookLoading] = useState(false);
   const [mfaChallenge, setMfaChallenge] = useState<PendingMfaChallenge | null>(null);
   const [mfaCode, setMfaCode] = useState('');
   const [isVerifyingMfa, setIsVerifyingMfa] = useState(false);
@@ -83,38 +89,16 @@ export function useAuthForm({
     email: false,
     password: false,
   });
-  const [validation, setValidation] = useState<FormValidation>({
-    email: { isValid: true, message: '' },
-    password: { isValid: true, message: '' },
-  });
-
-  // Real-time validation
-  useEffect(() => {
-    const emailValidation = validateEmail(email);
-    const passwordValidation = validatePassword(password, isSignup);
-
-    setValidation({
-      email: emailValidation,
-      password: passwordValidation,
-    });
-  }, [email, password, isSignup]);
+  const validation: FormValidation = {
+    email: validateEmail(email),
+    password: validatePassword(password, isSignup),
+  };
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.location.hash.includes('import=')) {
       stashPendingMigrationImportHash(window.location.hash);
     }
   }, []);
-
-  const appendPendingImportHash = (destination: string): string => {
-    if (
-      typeof window !== 'undefined' &&
-      !destination.includes('#') &&
-      window.location.hash.includes('import=')
-    ) {
-      return `${destination}${window.location.hash}`;
-    }
-    return destination;
-  };
 
   const redirectAfterAuthentication = () => {
     const destination = toSafeRedirect(nextUrl);
@@ -183,11 +167,7 @@ export function useAuthForm({
     setHasSubmitted(true);
     setIsSubmitting(true);
 
-    // Validation
-    const emailValidation = validateEmail(email);
-    const passwordValidation = validatePassword(password, isSignup);
-
-    if (!emailValidation.isValid || !passwordValidation.isValid) {
+    if (!validation.email.isValid || !validation.password.isValid) {
       setError('Fix the validation errors above.');
       setIsSubmitting(false);
       return;
@@ -217,53 +197,32 @@ export function useAuthForm({
     }
   };
 
-  const handleGoogleSignIn = async () => {
+  const signInWithProvider = async (
+    signIn: () => Promise<void>,
+    provider: string,
+    setIsLoading: (isLoading: boolean) => void
+  ) => {
     setError(null);
-    setIsGoogleLoading(true);
+    setIsLoading(true);
     try {
-      await loginWithGoogle();
-      showNotification('success', 'Signed in with Google.');
+      // Nothing may be awaited before this call: Safari blocks a pop-up that opens after a wait.
+      await signIn();
+      showNotification('success', `Signed in with ${provider}.`);
       redirectAfterAuthentication();
     } catch (err: unknown) {
       if (!tryStartMfaChallenge(err)) {
         setError(authErrorMessage(err, isSignup));
       }
     } finally {
-      setIsGoogleLoading(false);
+      setIsLoading(false);
     }
   };
 
-  const handleFacebookSignIn = async () => {
-    setError(null);
-    setIsGithubLoading(true);
-    try {
-      await loginWithFacebook();
-      showNotification('success', 'Signed in with Facebook.');
-      redirectAfterAuthentication();
-    } catch (err: unknown) {
-      if (!tryStartMfaChallenge(err)) {
-        setError(authErrorMessage(err, isSignup));
-      }
-    } finally {
-      setIsGithubLoading(false);
-    }
-  };
-
-  const handleAppleSignIn = async () => {
-    setError(null);
-    setIsAppleLoading(true);
-    try {
-      await loginWithApple();
-      showNotification('success', 'Signed in with Apple.');
-      redirectAfterAuthentication();
-    } catch (err: unknown) {
-      if (!tryStartMfaChallenge(err)) {
-        setError(authErrorMessage(err, isSignup));
-      }
-    } finally {
-      setIsAppleLoading(false);
-    }
-  };
+  const handleGoogleSignIn = () =>
+    signInWithProvider(loginWithGoogle, 'Google', setIsGoogleLoading);
+  const handleFacebookSignIn = () =>
+    signInWithProvider(loginWithFacebook, 'Facebook', setIsFacebookLoading);
+  const handleAppleSignIn = () => signInWithProvider(loginWithApple, 'Apple', setIsAppleLoading);
 
   useEffect(() => {
     if (error) errorRef.current?.focus();
@@ -296,13 +255,7 @@ export function useAuthForm({
       return;
     }
     recordLoginAutoRedirect(destination);
-    const withHash =
-      typeof window !== 'undefined' &&
-      !destination.includes('#') &&
-      window.location.hash.includes('import=')
-        ? `${destination}${window.location.hash}`
-        : destination;
-    router.replace(withHash);
+    router.replace(appendPendingImportHash(destination));
   }, [logout, nextUrl, refreshIdToken, router]);
 
   useEffect(() => {
@@ -327,10 +280,6 @@ export function useAuthForm({
     });
     setPassword('');
     setConfirmPassword('');
-    setValidation({
-      email: { isValid: true, message: '' },
-      password: { isValid: true, message: '' },
-    });
   };
 
   const handleLogout = async () => {
@@ -350,14 +299,10 @@ export function useAuthForm({
   return {
     showEmailError,
     showPasswordError,
-    initialMode,
-    onSuccess,
     className,
-    nextUrl,
     autoRedirectIfAuthenticated,
     showModeSwitch,
     isSignup,
-    setIsSignup,
     email,
     setEmail,
     password,
@@ -369,37 +314,17 @@ export function useAuthForm({
     showConfirmPassword,
     setShowConfirmPassword,
     isSubmitting,
-    setIsSubmitting,
     isGoogleLoading,
-    setIsGoogleLoading,
     isAppleLoading,
-    setIsAppleLoading,
-    isGithubLoading,
-    setIsGithubLoading,
+    isFacebookLoading,
     error,
-    setError,
     sessionCheck,
-    setSessionCheck,
-    hasSubmitted,
-    setHasSubmitted,
-    touched,
     setTouched,
     validation,
-    setValidation,
-    login,
-    signup,
     user,
-    logout,
-    loginWithGoogle,
-    loginWithFacebook,
-    loading,
-    loginWithApple,
-    refreshIdToken,
     notification,
-    showNotification,
     hideNotification,
     errorRef,
-    redirectAfterAuthentication,
     handleSubmit,
     handleGoogleSignIn,
     handleFacebookSignIn,

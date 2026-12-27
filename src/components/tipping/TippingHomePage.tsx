@@ -2,10 +2,14 @@ import type { ReactElement } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
-import LegalLinks from '@/components/LegalLinks';
 import { BrandMasthead } from '@/components/brand/BrandMasthead';
-import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
-import { ProductHeaderBrand } from '@/components/navigation/ProductHeaderBrand';
+import {
+  FeatureBand,
+  NumberedSteps,
+  ProductFrontFooter,
+  ProductFrontHeader,
+  StartCard,
+} from '@/components/navigation/ProductFrontPage';
 import { SkipToContentLink } from '@/components/navigation/SkipToContentLink';
 import { StatlyProductBar } from '@/components/navigation/StatlyProductNav';
 import {
@@ -14,8 +18,7 @@ import {
 } from '@/components/navigation/statlyProducts';
 import { roundIn, roundName } from '@/components/aflFixture/roundNames';
 import { ClubSquare } from '@/components/ui/ClubSquare';
-import { badgeStyles, buttonStyles, focusOutline } from '@/components/ui/controlStyles';
-import { cn } from '@/lib/utils';
+import { badgeStyles, buttonStyles } from '@/components/ui/controlStyles';
 import type { PublicTippingPreview } from '@/server/tipping/readModels';
 
 import { formatBounce } from './tippingFormat';
@@ -68,8 +71,6 @@ const SAMPLE = [
   { home: 'Sydney', away: 'Collingwood', homePct: 56 },
 ] as const;
 
-const footerLink = `inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline ${focusOutline}`;
-
 export function TippingHomePage({
   homeHref = '/',
   preview = null,
@@ -82,32 +83,12 @@ export function TippingHomePage({
       <SkipToContentLink outlineTone="ring" />
 
       <StatlyProductBar current="tipping" currentHref={homeHref} />
-      <header className="ground-white sticky top-0 z-40 border-b border-border">
-        <nav
-          aria-label="Primary"
-          className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2 sm:h-16 sm:px-6 sm:py-0 lg:px-10"
-        >
-          <ProductHeaderBrand href={homeHref} product="Tipping" />
-
-          <div className="flex items-center gap-2 sm:gap-3">
-            <Link
-              href={COMPS_LOGIN_HREF}
-              className={cn(
-                buttonStyles({ variant: 'ghost', size: 'sm' }),
-                'hidden min-h-11 sm:inline-flex'
-              )}
-            >
-              Join with code
-            </Link>
-            <Link
-              href={HUB_LOGIN_HREF}
-              className={buttonStyles({ variant: 'outline', size: 'sm' })}
-            >
-              Sign in
-            </Link>
-          </div>
-        </nav>
-      </header>
+      <ProductFrontHeader
+        product="Tipping"
+        homeHref={homeHref}
+        joinHref={COMPS_LOGIN_HREF}
+        signInHref={HUB_LOGIN_HREF}
+      />
 
       <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
         <BrandMasthead
@@ -156,24 +137,7 @@ export function TippingHomePage({
                   How tipping works
                 </h2>
               </div>
-              <ol className="space-y-4">
-                {RULES.map((rule, index) => (
-                  <li
-                    key={rule.title}
-                    className="ground-white flex gap-4 border border-border bg-card p-4"
-                  >
-                    <span className="font-display text-xl font-black leading-none text-primary tabular-nums">
-                      {String(index + 1).padStart(2, '0')}
-                    </span>
-                    <div>
-                      <h3 className="heading-card text-foreground">{rule.title}</h3>
-                      <p className="mt-1 font-sans text-sm leading-relaxed text-muted-foreground">
-                        {rule.body}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
+              <NumberedSteps steps={RULES} />
             </div>
 
             <div className="space-y-6">
@@ -276,108 +240,29 @@ export function TippingHomePage({
           </div>
         </section>
 
-        <section
-          aria-labelledby="tipping-features-heading"
-          className="ground-white border-y border-border bg-background"
-        >
-          <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-10 lg:py-16">
-            <div className="max-w-2xl">
-              <h2 id="tipping-features-heading" className="heading-section text-foreground">
-                Running a comp
-              </h2>
-            </div>
+        <FeatureBand id="tipping-features-heading" title="Running a comp" cards={FEATURE_CARDS} />
 
-            <div className="mt-8 grid gap-6 md:grid-cols-3">
-              {FEATURE_CARDS.map((card) => (
-                <article
-                  key={card.title}
-                  className="flex flex-col justify-between border border-border bg-card p-5 sm:p-6"
-                >
-                  <div>
-                    <span className={badgeStyles({ tone: 'brand', size: 'sm' })}>{card.tag}</span>
-                    <h3 className="heading-card mt-4 text-foreground">{card.title}</h3>
-                    <p className="mt-2 font-sans text-sm leading-relaxed text-muted-foreground">
-                      {card.body}
-                    </p>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section
-          aria-labelledby="tipping-start-heading"
-          className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-10 lg:py-16"
-        >
-          <div className="ground-white border border-border bg-card p-6 sm:p-8 lg:flex lg:items-center lg:justify-between lg:gap-8">
-            <div className="max-w-2xl">
-              <h2 id="tipping-start-heading" className="heading-section text-foreground">
-                Start a comp
-              </h2>
-              <p className="mt-2 font-sans text-base leading-relaxed text-muted-foreground">
-                Create a comp and share the code, or join one with a code from your organiser.
-              </p>
-            </div>
-            <div className="mt-6 flex flex-wrap items-center gap-3 lg:mt-0 lg:shrink-0">
-              <Link
-                href={REGISTER_HREF}
-                className={buttonStyles({ variant: 'primary', size: 'lg' })}
-              >
-                Create account
-                <ArrowRight className="size-5" aria-hidden="true" />
-              </Link>
-              <Link
-                href={HUB_LOGIN_HREF}
-                className={buttonStyles({ variant: 'outline', size: 'lg' })}
-              >
-                Sign in
-              </Link>
-            </div>
-          </div>
-        </section>
+        <StartCard
+          id="tipping-start-heading"
+          title="Start a comp"
+          body="Create a comp and share the code, or join one with a code from your organiser."
+          registerHref={REGISTER_HREF}
+          signInHref={HUB_LOGIN_HREF}
+        />
       </main>
 
-      <footer className="ground-ink pb-[env(safe-area-inset-bottom)]">
-        <div className="mx-auto max-w-6xl px-4 py-10 text-sm sm:px-6 lg:px-10">
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-            <div className="space-y-2">
-              <p className="m-0">
-                <Link
-                  href={homeHref}
-                  aria-label="Statly Tipping home"
-                  className={`inline-flex min-h-11 items-center rounded-cut ${focusOutline}`}
-                >
-                  <StatlyWordmark />
-                </Link>
-              </p>
-              <p className="m-0 max-w-[42ch] font-sans leading-relaxed text-muted-foreground">
-                Footy tipping comps for every AFL round.
-              </p>
-            </div>
-            <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              <Link href={HUB_LOGIN_HREF} className={footerLink}>
-                Sign in
-              </Link>
-              <Link href={REGISTER_HREF} className={footerLink}>
-                Create account
-              </Link>
-              <Link href={STATLY_PUBLIC_ORIGIN} className={footerLink}>
-                Statly home
-              </Link>
-              <Link href={`${STATLY_PUBLIC_ORIGIN}/afl`} className={footerLink}>
-                AFL Trades
-              </Link>
-              <Link href={STATLY_FANTASY_ORIGIN} className={footerLink}>
-                Statly Fantasy
-              </Link>
-            </nav>
-          </div>
-          <div className="mt-8 border-t border-border pt-6">
-            <LegalLinks prefix="By using Statly, you agree to our" />
-          </div>
-        </div>
-      </footer>
+      <ProductFrontFooter
+        product="Tipping"
+        homeHref={homeHref}
+        tagline="Footy tipping comps for every AFL round."
+        links={[
+          { label: 'Sign in', href: HUB_LOGIN_HREF },
+          { label: 'Create account', href: REGISTER_HREF },
+          { label: 'Statly home', href: STATLY_PUBLIC_ORIGIN },
+          { label: 'AFL Trades', href: `${STATLY_PUBLIC_ORIGIN}/afl` },
+          { label: 'Statly Fantasy', href: STATLY_FANTASY_ORIGIN },
+        ]}
+      />
     </div>
   );
 }

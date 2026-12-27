@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { DraftPlayer } from '@/types/draft';
 
+import { formatComparisonStatValue } from './playerComparisonModel';
 import {
   resolveTransferSourceClub,
   type ProjectedResearchPlayer,
@@ -31,32 +32,6 @@ export type PlayerGridMode = 'draft' | 'research';
 // Row actions sit in a dense row (small recipe) but keep a 44px tap target and fit three across.
 const ROW_ACTION_LAYOUT_CLASS = 'min-h-11 w-full gap-1 px-1.5 text-xs';
 const ROW_ACTION_OUTLINE_CLASS = cn(buttonStyles({ size: 'sm' }), ROW_ACTION_LAYOUT_CLASS);
-
-function formatLeagueStat(
-  player: DraftPlayer,
-  category: FantasyCategoryKey,
-  statBasis: StatDisplayBasis
-): string {
-  const categoryData = FANTASY_CATEGORIES[category];
-  const source = statBasis === 'totals' ? (player.seasonTotals ?? player.stats) : player.stats;
-  const value = source?.[category];
-
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return '—';
-  }
-
-  if (categoryData.format === 'percentage') {
-    return `${value.toFixed(1)}%`;
-  }
-
-  if (statBasis === 'totals') {
-    return Number.isInteger(value)
-      ? value.toLocaleString('en-AU')
-      : value.toLocaleString('en-AU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  }
-
-  return value.toFixed(categoryData.format === 'decimal' ? 2 : 1);
-}
 
 // An armed pick turns sun, the brand's "picked" colour, so Confirm reads apart from Select.
 function getSelectActionClass(isArmed: boolean): string {
@@ -238,11 +213,6 @@ function formatSignedScore(value: number): string {
   return normalized > 0.005 ? `+${formatted}` : formatted;
 }
 
-function formatYoyDelta(delta: number): string {
-  const formatted = Math.abs(delta) < 0.005 ? '0.00' : delta.toFixed(2);
-  return delta > 0.005 ? `+${formatted}` : formatted;
-}
-
 function PlayerStatlyZCell({ player }: { player: ProjectedResearchPlayer }): React.JSX.Element {
   const statlyZ = getStatlyZPresentation(player);
   const yoy = typeof player.yoyZDelta === 'number' ? player.yoyZDelta : null;
@@ -274,7 +244,7 @@ function PlayerStatlyZCell({ player }: { player: ProjectedResearchPlayer }): Rea
                   : 'text-muted-foreground'
             )}
           >
-            {formatYoyDelta(yoy)} YoY
+            {formatSignedScore(yoy)} YoY
           </span>
         ) : null}
         {statlyZ.state === 'partial' && (
@@ -337,11 +307,13 @@ function PlayerStatCells({
     );
   }
 
+  const source = statBasis === 'totals' ? (player.seasonTotals ?? player.stats) : player.stats;
+
   return (
     <>
       {visibleCategories.map((category) => {
         const categoryData = FANTASY_CATEGORIES[category];
-        const displayValue = formatLeagueStat(player, category, statBasis);
+        const displayValue = formatComparisonStatValue(source?.[category], category, statBasis);
         const isPunted = puntedSet.has(category);
 
         return (
@@ -406,77 +378,31 @@ function PlayerRowActions({
   const queueDisabled = isQueueMutationPending || isQueued;
   const hasSpot = pickControls.hasSpot(player);
   const selectDisabled = !canMakePick || actionDisabled || !hasSpot;
+  const compareOnly = mode === 'research' && !canManageShortlist;
+  const showQueue = mode === 'draft' || canManageQueue;
 
-  if (mode === 'research' && !canManageShortlist) {
-    return (
-      <td
-        className={cn(
-          tableStyles.td,
-          'sticky right-0 z-[1] bg-card px-3 shadow-[-1px_0_0_0_var(--border)] transition-colors group-hover:bg-muted'
-        )}
-      >
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            onInspectPlayer?.(player);
-          }}
-          className={cn(buttonStyles({ size: 'sm' }), noTilt, ROW_ACTION_LAYOUT_CLASS)}
-          data-row-slot="compare"
-          aria-label={`Compare ${player.name} across seasons`}
-        >
-          <BarChart3 className="h-4 w-4" aria-hidden="true" />
-          <span>Compare</span>
-        </button>
-      </td>
-    );
-  }
-
-  if (mode === 'research' && !canManageQueue) {
-    return (
-      <td
-        className={cn(
-          tableStyles.td,
-          'sticky right-0 z-[1] bg-card px-3 shadow-[-1px_0_0_0_var(--border)] transition-colors group-hover:bg-muted'
-        )}
-      >
-        <div className="grid grid-cols-[44px_1fr] items-center gap-2 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              onToggleWatchlist(player);
-            }}
-            disabled={watchlistDisabled}
-            className={ROW_ACTION_OUTLINE_CLASS}
-            data-row-slot="watch"
-            aria-pressed={isWatched}
-            aria-label={`Watch ${player.name}`}
-          >
-            <Star
-              className="h-4 w-4"
-              aria-hidden="true"
-              fill={isWatched ? 'currentColor' : 'none'}
-            />
-            <span className="sr-only sm:not-sr-only">Watch</span>
-          </button>
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              onInspectPlayer?.(player);
-            }}
-            className={ROW_ACTION_OUTLINE_CLASS}
-            data-row-slot="compare"
-            aria-label={`Compare ${player.name} across seasons`}
-          >
-            <BarChart3 className="hidden h-4 w-4 sm:block" aria-hidden="true" />
-            <span>Compare</span>
-          </button>
-        </div>
-      </td>
-    );
-  }
+  const compareButton = (
+    <button
+      type="button"
+      onClick={(event) => {
+        event.stopPropagation();
+        onInspectPlayer?.(player);
+      }}
+      className={
+        compareOnly
+          ? cn(buttonStyles({ size: 'sm' }), noTilt, ROW_ACTION_LAYOUT_CLASS)
+          : ROW_ACTION_OUTLINE_CLASS
+      }
+      data-row-slot="compare"
+      aria-label={`Compare ${player.name} across seasons`}
+    >
+      <BarChart3
+        className={compareOnly ? 'h-4 w-4' : 'hidden h-4 w-4 sm:block'}
+        aria-hidden="true"
+      />
+      <span>Compare</span>
+    </button>
+  );
 
   return (
     <td
@@ -485,108 +411,108 @@ function PlayerRowActions({
         'sticky right-0 z-[1] bg-card px-3 shadow-[-1px_0_0_0_var(--border)] transition-colors group-hover:bg-muted'
       )}
     >
-      <div className="grid grid-cols-[44px_44px_1fr] items-center gap-2 sm:grid-cols-3">
-        {mode === 'draft' && isArmed ? (
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              pickControls.onCancel();
-            }}
-            className={ROW_ACTION_OUTLINE_CLASS}
-            data-row-slot="watch"
-            aria-label={`Cancel pick: ${player.name}`}
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-            <span className="sr-only sm:not-sr-only">Cancel</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              onToggleWatchlist(player);
-            }}
-            disabled={watchlistDisabled}
-            className={ROW_ACTION_OUTLINE_CLASS}
-            data-row-slot="watch"
-            aria-pressed={isWatched}
-            aria-label={`Watch ${player.name}`}
-          >
-            <Star
-              className="h-4 w-4"
-              aria-hidden="true"
-              fill={isWatched ? 'currentColor' : 'none'}
-            />
-            <span className="sr-only sm:not-sr-only">Watch</span>
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            onAddToQueue(player);
-          }}
-          disabled={queueDisabled}
-          className={ROW_ACTION_OUTLINE_CLASS}
-          data-row-slot="queue"
-          aria-pressed={isQueued}
-          aria-label={`Queue ${player.name}`}
+      {compareOnly ? (
+        compareButton
+      ) : (
+        <div
+          className={
+            showQueue
+              ? 'grid grid-cols-[44px_44px_1fr] items-center gap-2 sm:grid-cols-3'
+              : 'grid grid-cols-[44px_1fr] items-center gap-2 sm:grid-cols-2'
+          }
         >
-          <ListPlus className="h-4 w-4" aria-hidden="true" />
-          <span className="sr-only sm:not-sr-only">Queue</span>
-        </button>
-        {mode === 'research' ? (
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              onInspectPlayer?.(player);
-            }}
-            className={ROW_ACTION_OUTLINE_CLASS}
-            data-row-slot="compare"
-            aria-label={`Compare ${player.name} across seasons`}
-          >
-            <BarChart3 className="hidden h-4 w-4 sm:block" aria-hidden="true" />
-            <span>Compare</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              if (isArmed) {
-                pickControls.onConfirm(player);
-              } else {
-                pickControls.onArm(player);
-              }
-            }}
-            disabled={selectDisabled}
-            className={getSelectActionClass(isArmed)}
-            data-row-slot="select"
-            aria-label={
-              !hasSpot
-                ? `No spot for ${player.name}`
-                : isArmed
-                  ? `Confirm pick: ${player.name}`
-                  : `Select ${player.name}`
-            }
-          >
-            {hasSpot ? (
-              <CheckCircle2 className="hidden h-4 w-4 sm:block" aria-hidden="true" />
-            ) : null}
-            <span>
-              {isLoading || pendingSelectionId === player.id
-                ? 'Selecting'
-                : !hasSpot
-                  ? 'No spot'
+          {mode === 'draft' && isArmed ? (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                pickControls.onCancel();
+              }}
+              className={ROW_ACTION_OUTLINE_CLASS}
+              data-row-slot="watch"
+              aria-label={`Cancel pick: ${player.name}`}
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Cancel</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                onToggleWatchlist(player);
+              }}
+              disabled={watchlistDisabled}
+              className={ROW_ACTION_OUTLINE_CLASS}
+              data-row-slot="watch"
+              aria-pressed={isWatched}
+              aria-label={`Watch ${player.name}`}
+            >
+              <Star
+                className="h-4 w-4"
+                aria-hidden="true"
+                fill={isWatched ? 'currentColor' : 'none'}
+              />
+              <span className="sr-only sm:not-sr-only">Watch</span>
+            </button>
+          )}
+          {showQueue ? (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                onAddToQueue(player);
+              }}
+              disabled={queueDisabled}
+              className={ROW_ACTION_OUTLINE_CLASS}
+              data-row-slot="queue"
+              aria-pressed={isQueued}
+              aria-label={`Queue ${player.name}`}
+            >
+              <ListPlus className="h-4 w-4" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Queue</span>
+            </button>
+          ) : null}
+          {mode === 'research' ? (
+            compareButton
+          ) : (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                if (isArmed) {
+                  pickControls.onConfirm(player);
+                } else {
+                  pickControls.onArm(player);
+                }
+              }}
+              disabled={selectDisabled}
+              className={getSelectActionClass(isArmed)}
+              data-row-slot="select"
+              aria-label={
+                !hasSpot
+                  ? `No spot for ${player.name}`
                   : isArmed
-                    ? 'Confirm pick'
-                    : 'Select'}
-            </span>
-          </button>
-        )}
-      </div>
+                    ? `Confirm pick: ${player.name}`
+                    : `Select ${player.name}`
+              }
+            >
+              {hasSpot ? (
+                <CheckCircle2 className="hidden h-4 w-4 sm:block" aria-hidden="true" />
+              ) : null}
+              <span>
+                {isLoading || pendingSelectionId === player.id
+                  ? 'Selecting'
+                  : !hasSpot
+                    ? 'No spot'
+                    : isArmed
+                      ? 'Confirm pick'
+                      : 'Select'}
+              </span>
+            </button>
+          )}
+        </div>
+      )}
     </td>
   );
 }

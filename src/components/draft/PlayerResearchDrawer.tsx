@@ -30,6 +30,7 @@ import { cn } from '@/lib/utils';
 import type { DraftPlayer, DraftPlayerSeasonSummary } from '@/types/draft';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 
+import { formatComparisonStatValue } from './playerComparisonModel';
 import {
   formatSeasonChipSubtitle,
   resolveTransferSourceClub,
@@ -64,27 +65,6 @@ export interface PlayerResearchDrawerProps {
   onToggleCompare?: (playerId: string) => void;
   onOpenComparison?: () => void;
   initialMatches?: readonly PlayerMatchLogItem[];
-}
-
-function formatCategoryCell(
-  values: Partial<Record<FantasyCategoryKey, number>> | undefined,
-  category: FantasyCategoryKey,
-  basis: StatDisplayBasis
-): string {
-  const categoryData = FANTASY_CATEGORIES[category];
-  const value = values?.[category];
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return '—';
-  }
-  if (categoryData.format === 'percentage') {
-    return `${value.toFixed(1)}%`;
-  }
-  if (basis === 'totals') {
-    return Number.isInteger(value)
-      ? value.toLocaleString('en-AU')
-      : value.toLocaleString('en-AU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  }
-  return value.toFixed(categoryData.format === 'decimal' ? 2 : 1);
 }
 
 function barFillPercent(zScore: number): number {
@@ -624,7 +604,11 @@ export function PlayerResearchDrawer({
                                 )}
                               >
                                 {col.gamesPlayed > 0
-                                  ? formatCategoryCell(source, category, statBasis)
+                                  ? formatComparisonStatValue(
+                                      source?.[category],
+                                      category,
+                                      statBasis
+                                    )
                                   : '—'}
                               </td>
                             );
@@ -650,8 +634,8 @@ export function PlayerResearchDrawer({
                   const entry = breakdownByCategory.get(category);
                   const isPunted = puntedSet.has(category);
                   const zScore = entry?.zScore ?? null;
-                  const displayStat = formatCategoryCell(
-                    statBasis === 'totals' ? player.seasonTotals : player.stats,
+                  const displayStat = formatComparisonStatValue(
+                    (statBasis === 'totals' ? player.seasonTotals : player.stats)?.[category],
                     category,
                     statBasis
                   );

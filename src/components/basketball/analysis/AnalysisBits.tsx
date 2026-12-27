@@ -14,9 +14,14 @@ import {
   focusOutline,
   resultTone,
 } from '@/components/ui/controlStyles';
-import type { PlayerOwner, PoolPlayerInjury } from '@/server/basketball/readModels/playerPool';
+import type {
+  PlayerOwner,
+  PoolPlayer,
+  PoolPlayerInjury,
+} from '@/server/basketball/readModels/playerPool';
 
 import { formatAge, formatGameDate } from './format';
+import type { SortState } from './searchParams';
 
 export function PageHeading({
   title,
@@ -138,6 +143,27 @@ export function InjuryBadge({
   );
 }
 
+/** A player's name over his team and positions, with his injury status (or `children`) beside them. */
+export function PlayerNameLines({
+  player,
+  children = <InjuryBadge injury={player.injury} />,
+}: {
+  player: Pick<PoolPlayer, 'fullName' | 'teamCode' | 'positions' | 'injury'>;
+  children?: ReactNode;
+}): React.JSX.Element {
+  return (
+    <>
+      <span className="block truncate font-semibold text-foreground">{player.fullName}</span>
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <span className="truncate">
+          {player.teamCode ?? 'No team'} · {player.positions.join('/') || '–'}
+        </span>
+        {children}
+      </span>
+    </>
+  );
+}
+
 export function OwnerLabel({ owner }: { owner: PlayerOwner }): React.JSX.Element {
   switch (owner.kind) {
     case 'MINE':
@@ -218,7 +244,7 @@ export function SortHeaderLink({
   href: string;
   /** Accessible description of the sort, e.g. "points value". */
   label: string;
-  state: 'ascending' | 'descending' | 'none';
+  state: SortState;
   className?: string;
   align?: 'left' | 'right';
   children: ReactNode;
@@ -239,5 +265,31 @@ export function SortHeaderLink({
         )}
       </Link>
     </th>
+  );
+}
+
+/** How many rows a table shows, a note on reading it, and a link to more. */
+export function TableFooter({
+  shown,
+  total,
+  moreHref,
+  children,
+}: {
+  shown: number;
+  total: number;
+  moreHref: string | null;
+  children: ReactNode;
+}): React.JSX.Element {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+      <p>
+        Showing {shown} of {total} players. {children}
+      </p>
+      {moreHref ? (
+        <Link href={moreHref} scroll={false} className={buttonStyles({ size: 'sm' })}>
+          Show 100 more
+        </Link>
+      ) : null}
+    </div>
   );
 }

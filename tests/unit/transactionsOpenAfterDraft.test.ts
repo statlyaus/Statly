@@ -127,9 +127,7 @@ describe('waiver claim refusals once transactions are open', () => {
   });
 
   it.each([
-    [new Error('PLAYER_OWNED'), 409, 'Player already owned'],
     [new mocks.WaiverClaimStoreError('INSUFFICIENT_FAAB', 'x'), 400, 'Insufficient FAAB remaining'],
-    [new Error('INSUFFICIENT_FAAB'), 400, 'Insufficient FAAB remaining'],
     [new mocks.WaiverClaimStoreError('TEAM_NOT_FOUND', 'x'), 403, 'Team not found'],
     [
       new mocks.WaiverClaimStoreError('FAAB_BALANCE_UNAVAILABLE', 'x'),

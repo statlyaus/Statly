@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   user: null as { uid: string; email: string; displayName: null } | null,
+  pathname: '',
 }));
 
 vi.mock('@/contexts/AuthContext', () => ({
@@ -11,13 +12,14 @@ vi.mock('@/contexts/AuthContext', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/leagues/league-1/roster',
+  usePathname: () => mocks.pathname,
 }));
 
 vi.mock('@/components/players/PlayerSearch', () => ({ default: () => null }));
 vi.mock('@/components/navigation/LeagueSwitcher', () => ({ default: () => null }));
 
 import MainNavigation from '@/components/navigation/MainNavigation';
+import { focusInset } from '@/components/ui/controlStyles';
 
 const signedInUser = { uid: 'user-1', email: 'manager@example.com', displayName: null };
 
@@ -34,6 +36,7 @@ describe('MainNavigation accessibility', () => {
 
   beforeEach(() => {
     mocks.user = signedInUser;
+    mocks.pathname = '/leagues/league-1/roster';
   });
 
   it('exposes the account menu as a keyboard-navigable ARIA menu with a separator before Sign out', async () => {
@@ -122,6 +125,32 @@ describe('MainNavigation accessibility', () => {
     const accountLink = screen.getByRole('link', { name: 'Account settings' });
     expect(accountLink).toHaveAttribute('href', '/account');
   });
+
+  it.each([
+    ['signed in', signedInUser, ['Players', 'Rankings']],
+    ['visiting', null, ['Players']],
+  ])(
+    'draws the focus ring inside each menu row and closes the menu on a tap, %s',
+    async (_who, viewer, names) => {
+      mocks.user = viewer;
+      mocks.pathname = '/players/player-1';
+      const user = userEvent.setup();
+      render(<MainNavigation />);
+
+      for (const name of names) {
+        await user.click(screen.getByRole('button', { name: 'Open navigation' }));
+        const menu = screen.getByRole('navigation', { name: 'Menu' });
+        const row = within(menu).getByRole('link', { name: new RegExp(`^${name}`) });
+        expect(row).toHaveClass(...focusInset.split(' '));
+        if (name === 'Players') expect(row).toHaveAttribute('aria-current', 'page');
+        else expect(row).not.toHaveAttribute('aria-current');
+
+        row.addEventListener('click', (event) => event.preventDefault());
+        await user.click(row);
+        expect(screen.queryByRole('navigation', { name: 'Menu' })).not.toBeInTheDocument();
+      }
+    }
+  );
 
   it('hides the menu toggle from lg for visitors, whose bar already has every link', () => {
     mocks.user = null;

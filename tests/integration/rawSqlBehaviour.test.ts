@@ -183,28 +183,24 @@ describe('waiver claim store', () => {
       leagueId: LEAGUE,
       claimId: first.id,
       claim: claim({ id: first.id, bidAmount: 60 }),
-      cancelledBy: users[0],
     });
 
     await expect(submit(0, 50)).resolves.toMatchObject({ id: expect.any(String) });
     await expect(submit(0, 60)).rejects.toBeInstanceOf(WaiverClaimStoreError);
   });
 
-  it('debits an awarded bid, refuses an unaffordable one and refunds', async () => {
+  it('debits an awarded bid and refuses an unaffordable one', async () => {
     await submit(0, 0);
-    expect(await store().debitFaab(claim({ bidAmount: 70 }), FAAB)).toEqual({ ok: true });
-    expect(await store().debitFaab(claim({ bidAmount: 40 }), FAAB)).toEqual({
-      ok: false,
-      reason: 'Insufficient FAAB',
-    });
-
-    await store().refundFaab(claim({ bidAmount: 70 }));
-    expect(await store().debitFaab(claim({ bidAmount: 100 }), FAAB)).toEqual({ ok: true });
+    const debit = (bidAmount: number) =>
+      prisma.$transaction((tx) => store().debitFaabInTransaction(tx, claim({ bidAmount }), FAAB));
+    expect(await debit(70)).toEqual({ ok: true });
+    expect(await debit(40)).toEqual({ ok: false, reason: 'Insufficient FAAB' });
+    expect(await debit(30)).toEqual({ ok: true });
   });
 
   it('moves a successful claimant to the bottom of the waiver order', async () => {
     const ids = await submitAll();
-    await store().advancePriority(LEAGUE, users[0]);
+    await prisma.$transaction((tx) => store().completeClaim(tx, claim({ id: ids[0] }), false));
 
     expect(await waiverOrder(ids)).toEqual([members[1], members[2], members[0]]);
   });

@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ManagerHomeLeague } from '@/server/dashboard/managerHome';
 
@@ -16,6 +16,7 @@ import ModularDashboard, {
   leagueStatusLabel,
   matchupResultLine,
 } from '@/components/dashboard/ModularDashboard';
+import { TeamCard } from '@/components/dashboard/DashboardCards';
 import { closestCategories } from '@/components/dashboard/dashboardModel';
 import { formatLeagueTime } from '@/lib/leagueTime';
 
@@ -518,6 +519,98 @@ describe('ModularDashboard', () => {
     expect(
       await within(card).findByText('Could not copy invite link. Open Teams to copy it manually.')
     ).toBeVisible();
+  });
+
+  describe('copying the invite link', () => {
+    const inviteLeague = league({
+      inviteCode: 'CODE123',
+      status: { kind: 'draft_scheduled', draftId: 'draft-1', startsAt: null },
+    });
+
+    function setClipboard(value: unknown) {
+      Object.defineProperty(navigator, 'clipboard', { value, configurable: true });
+    }
+
+    async function pressCopy() {
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /invite link/i }));
+      });
+    }
+
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+      vi.useRealTimers();
+      setClipboard(undefined);
+      Reflect.deleteProperty(document, 'execCommand');
+    });
+
+    it('says the link was copied until three seconds after the last press', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      setClipboard({ writeText });
+      render(<TeamCard league={inviteLeague} now={now} />);
+
+      await pressCopy();
+      expect(writeText).toHaveBeenCalledWith(expect.stringContaining('CODE123'));
+      expect(screen.getByRole('button', { name: 'Invite link copied' })).toBeVisible();
+
+      act(() => vi.advanceTimersByTime(2000));
+      await pressCopy();
+      act(() => vi.advanceTimersByTime(2000));
+      expect(screen.getByRole('button', { name: 'Invite link copied' })).toBeVisible();
+      act(() => vi.advanceTimersByTime(1000));
+      expect(screen.getByRole('button', { name: 'Copy invite link' })).toBeVisible();
+    });
+
+    it('still copies in a browser without the Clipboard API', async () => {
+      setClipboard(undefined);
+      const execCommand = vi.fn(() => true);
+      Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true });
+      render(<TeamCard league={inviteLeague} now={now} />);
+
+      await pressCopy();
+      expect(execCommand).toHaveBeenCalledWith('copy');
+      expect(screen.getByRole('button', { name: 'Invite link copied' })).toBeVisible();
+    });
+  });
+
+  describe('the minute refresh of a live round', () => {
+    const homeWith = (teamName: string) => ({
+      success: true,
+      data: {
+        generatedAt: now.toISOString(),
+        leagues: [
+          league({ teamName, status: { kind: 'round_live', roundLabel: 'Round 4', endsAt: null } }),
+        ],
+      },
+    });
+
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('shows the new home, and keeps it on screen when a later refresh fails', async () => {
+      fetchJsonMock.mockReset().mockResolvedValueOnce(homeWith('Ball Magnets'));
+      await act(async () => void render(<ModularDashboard user={user} />));
+      expect(screen.getByRole('article', { name: 'Ball Magnets' })).toBeVisible();
+
+      fetchJsonMock.mockResolvedValueOnce(homeWith('Sherrin Sharks'));
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(screen.getByRole('article', { name: 'Sherrin Sharks' })).toBeVisible();
+
+      fetchJsonMock.mockRejectedValueOnce(new Error('offline'));
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(screen.getByRole('article', { name: 'Sherrin Sharks' })).toBeVisible();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      expect(fetchJsonMock).toHaveBeenCalledTimes(3);
+      for (const [url, options] of fetchJsonMock.mock.calls) {
+        expect(url).toBe('/api/dashboard/home');
+        expect(options).toEqual({
+          fetcher: expect.any(Function),
+          userId: 'user-1',
+          signal: expect.any(AbortSignal),
+        });
+      }
+    });
   });
 
   it('signs closestCategories margins from the category result for reverse stats', () => {

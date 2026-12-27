@@ -1,34 +1,37 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
-import LegalLinks from '@/components/LegalLinks';
 import { BrandMasthead } from '@/components/brand/BrandMasthead';
-import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { CategoryMatchupSpecimen } from '@/components/fantasyHome/CategoryMatchupSpecimen';
-import { ProductHeaderBrand } from '@/components/navigation/ProductHeaderBrand';
+import {
+  FeatureBand,
+  NumberedSteps,
+  ProductFrontFooter,
+  ProductFrontHeader,
+  StartCard,
+} from '@/components/navigation/ProductFrontPage';
 import { SkipToContentLink } from '@/components/navigation/SkipToContentLink';
 import { StatlyProductBar } from '@/components/navigation/StatlyProductNav';
 import {
   STATLY_PUBLIC_ORIGIN,
   STATLY_TIPPING_ORIGIN,
 } from '@/components/navigation/statlyProducts';
-import { badgeStyles, buttonStyles, focusOutline } from '@/components/ui/controlStyles';
-import { cn } from '@/lib/utils';
+import { buttonStyles } from '@/components/ui/controlStyles';
 import { FANTASY_CATEGORIES, REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
+
+const SIGN_IN_HREF = '/login?next=%2Fdashboard';
+const REGISTER_HREF = '/register?next=%2Fleagues%2Fnew';
 
 const WORKFLOW_STEPS = [
   {
-    number: '01',
     title: 'Draft with your league',
     body: 'Live snake or linear draft with a pick queue. If your clock runs out, it picks from your queue for you.',
   },
   {
-    number: '02',
     title: 'Pick your 22 each round',
     body: 'Set your on-field team before the bounce, then pick up players off the waiver wire between rounds.',
   },
   {
-    number: '03',
     title: 'Win the categories',
     body: 'Build a balanced list, or punt one category and win more of the others.',
   },
@@ -58,32 +61,12 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
       <SkipToContentLink />
 
       <StatlyProductBar current="fantasy" currentHref={homeHref} />
-      <header className="ground-white sticky top-0 z-40 border-b border-border">
-        <nav
-          aria-label="Primary"
-          className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2 sm:h-16 sm:px-6 sm:py-0 lg:px-10"
-        >
-          <ProductHeaderBrand href={homeHref} product="Fantasy" />
-
-          <div className="flex items-center gap-2 sm:gap-3">
-            <Link
-              href="/leagues/join"
-              className={cn(
-                buttonStyles({ variant: 'ghost', size: 'sm' }),
-                'hidden min-h-11 sm:inline-flex'
-              )}
-            >
-              Join with code
-            </Link>
-            <Link
-              href="/login?next=%2Fdashboard"
-              className={buttonStyles({ variant: 'outline', size: 'sm' })}
-            >
-              Sign in
-            </Link>
-          </div>
-        </nav>
-      </header>
+      <ProductFrontHeader
+        product="Fantasy"
+        homeHref={homeHref}
+        joinHref="/leagues/join"
+        signInHref={SIGN_IN_HREF}
+      />
 
       <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
         {/* Cobalt masthead with the hand-drawn Fantasy categories & tactics chalkboard */}
@@ -104,20 +87,14 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
           </div>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link
-              href="/register?next=%2Fleagues%2Fnew"
-              className={buttonStyles({ variant: 'primary', size: 'lg' })}
-            >
+            <Link href={REGISTER_HREF} className={buttonStyles({ variant: 'primary', size: 'lg' })}>
               Create a league
               <ArrowRight className="size-5" aria-hidden="true" />
             </Link>
             <Link href="/leagues/join" className={buttonStyles({ variant: 'outline', size: 'lg' })}>
               Join with invite code
             </Link>
-            <Link
-              href="/login?next=%2Fdashboard"
-              className={buttonStyles({ variant: 'ghost', size: 'lg' })}
-            >
+            <Link href={SIGN_IN_HREF} className={buttonStyles({ variant: 'ghost', size: 'lg' })}>
               Sign in to your leagues
             </Link>
           </div>
@@ -144,24 +121,7 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
                 </p>
               </div>
 
-              <ol className="space-y-4">
-                {WORKFLOW_STEPS.map((step) => (
-                  <li
-                    key={step.number}
-                    className="ground-white flex gap-4 border border-border bg-card p-4"
-                  >
-                    <span className="font-display text-xl font-black leading-none text-primary tabular-nums">
-                      {step.number}
-                    </span>
-                    <div>
-                      <h3 className="heading-card text-foreground">{step.title}</h3>
-                      <p className="mt-1 font-sans text-sm leading-relaxed text-muted-foreground">
-                        {step.body}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
+              <NumberedSteps steps={WORKFLOW_STEPS} />
 
               <div className="ground-white border border-border bg-card p-4">
                 <p className="font-display text-[0.6875rem] font-extrabold uppercase tracking-[0.1em] text-muted-foreground">
@@ -186,134 +146,34 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
           </div>
         </section>
 
-        {/* Three-beat feature band on white ground */}
-        <section
-          aria-labelledby="league-features-heading"
-          className="ground-white border-y border-border bg-background"
-        >
-          <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-10 lg:py-16">
-            <div className="max-w-2xl">
-              <h2 id="league-features-heading" className="heading-section text-foreground">
-                Running the league
-              </h2>
-            </div>
+        <FeatureBand
+          id="league-features-heading"
+          title="Running the league"
+          cards={FEATURE_CARDS}
+        />
 
-            <div className="mt-8 grid gap-6 md:grid-cols-3">
-              {FEATURE_CARDS.map((card) => (
-                <article
-                  key={card.title}
-                  className="flex flex-col justify-between border border-border bg-card p-5 sm:p-6"
-                >
-                  <div>
-                    <span className={badgeStyles({ tone: 'brand', size: 'sm' })}>{card.tag}</span>
-                    <h3 className="heading-card mt-4 text-foreground">{card.title}</h3>
-                    <p className="mt-2 font-sans text-sm leading-relaxed text-muted-foreground">
-                      {card.body}
-                    </p>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Closing CTA card on stone sheet (cobalt primary button keeps one sun moment per screen) */}
-        <section
-          aria-labelledby="get-started-heading"
-          className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-10 lg:py-16"
-        >
-          <div className="ground-white border border-border bg-card p-6 sm:p-8 lg:flex lg:items-center lg:justify-between lg:gap-8">
-            <div className="max-w-2xl">
-              <h2 id="get-started-heading" className="heading-section text-foreground">
-                Start a league
-              </h2>
-              <p className="mt-2 font-sans text-base leading-relaxed text-muted-foreground">
-                Create a league and send your mates the invite code, or join one with a code from
-                your commissioner.
-              </p>
-            </div>
-            <div className="mt-6 flex flex-wrap items-center gap-3 lg:mt-0 lg:shrink-0">
-              <Link
-                href="/register?next=%2Fleagues%2Fnew"
-                className={buttonStyles({ variant: 'primary', size: 'lg' })}
-              >
-                Create account
-                <ArrowRight className="size-5" aria-hidden="true" />
-              </Link>
-              <Link
-                href="/login?next=%2Fdashboard"
-                className={buttonStyles({ variant: 'outline', size: 'lg' })}
-              >
-                Sign in
-              </Link>
-            </div>
-          </div>
-        </section>
+        <StartCard
+          id="get-started-heading"
+          title="Start a league"
+          body="Create a league and send your mates the invite code, or join one with a code from your commissioner."
+          registerHref={REGISTER_HREF}
+          signInHref={SIGN_IN_HREF}
+        />
       </main>
 
-      <footer className="ground-ink pb-[env(safe-area-inset-bottom)]">
-        <div className="mx-auto max-w-6xl px-4 py-10 text-sm sm:px-6 lg:px-10">
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-            <div className="space-y-2">
-              <p className="m-0">
-                <Link
-                  href={homeHref}
-                  aria-label="Statly Fantasy home"
-                  className={`inline-flex min-h-11 items-center rounded-cut ${focusOutline}`}
-                >
-                  <StatlyWordmark />
-                </Link>
-              </p>
-              <p className="m-0 max-w-[42ch] font-sans leading-relaxed text-muted-foreground">
-                AFL fantasy leagues won on stat categories.
-              </p>
-            </div>
-
-            <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              <Link
-                href="/login?next=%2Fdashboard"
-                className={`inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline ${focusOutline}`}
-              >
-                Sign in
-              </Link>
-              <Link
-                href="/register"
-                className={`inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline ${focusOutline}`}
-              >
-                Create account
-              </Link>
-              <Link
-                href="/leagues/join"
-                className={`inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline ${focusOutline}`}
-              >
-                Join league
-              </Link>
-              <Link
-                href={STATLY_PUBLIC_ORIGIN}
-                className={`inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline ${focusOutline}`}
-              >
-                Statly home
-              </Link>
-              <Link
-                href={`${STATLY_PUBLIC_ORIGIN}/afl`}
-                className={`inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline ${focusOutline}`}
-              >
-                AFL Trades
-              </Link>
-              <Link
-                href={STATLY_TIPPING_ORIGIN}
-                className={`inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline ${focusOutline}`}
-              >
-                Statly Tipping
-              </Link>
-            </nav>
-          </div>
-
-          <div className="mt-8 border-t border-border pt-6">
-            <LegalLinks prefix="By using Statly, you agree to our" />
-          </div>
-        </div>
-      </footer>
+      <ProductFrontFooter
+        product="Fantasy"
+        homeHref={homeHref}
+        tagline="AFL fantasy leagues won on stat categories."
+        links={[
+          { label: 'Sign in', href: SIGN_IN_HREF },
+          { label: 'Create account', href: '/register' },
+          { label: 'Join league', href: '/leagues/join' },
+          { label: 'Statly home', href: STATLY_PUBLIC_ORIGIN },
+          { label: 'AFL Trades', href: `${STATLY_PUBLIC_ORIGIN}/afl` },
+          { label: 'Statly Tipping', href: STATLY_TIPPING_ORIGIN },
+        ]}
+      />
     </div>
   );
 }
