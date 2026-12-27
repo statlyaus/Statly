@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { DAWSON_SEASONS, DAWSON_TRADE } from '@/components/aflTradeMethod/dawsonExample';
-import { round } from '@/components/aflTradeMethod/explainerFormat';
+import { lastOf, round, sum } from '@/components/aflTradeMethod/explainerFormat';
+import { scoreSheet } from '@/components/aflTradeMethod/scoreSheet';
+import { EXPECTED_SHOWN, STINT_STEPS } from '@/components/aflTradeMethod/StintFigures';
+import { tradeStoryHref } from '@/components/aflTradeStory/tradePageModel';
 
 import { DAWSON_BUNDLE_LINES } from '../fixtures/aflTradeMethodDawsonLines';
 
@@ -26,10 +29,66 @@ describe('How Statly values trades: printed sums give their printed answers', ()
         round((round(a.pav[k], 2) * d.dawson.score[k]) / round(d.dawson.clubScore[k], 1), 2)
       ).toBe(round(d.dawson.pav[k], 2));
     }
+    // The zoom prints the club's parts to 1 decimal and its total to none, his parts to 3 and total to 1.
+    const clubParts = sum(pools.map((k) => round(a.pav[k], 1)));
+    expect(round(clubParts, 0)).toBe(round(sum(pools.map((k) => a.pav[k])), 0));
+    const hisParts = sum(pools.map((k) => round(d.dawson.pav[k], 3)));
+    expect(round(hisParts, 1)).toBe(round(d.dawson.total, 1));
   });
 });
 
+describe('How Statly values trades: what is still expected of Dawson', () => {
+  const { expected2026: e, dawsonLine, pickLine, adelaideNet2026 } = DAWSON_TRADE;
+
+  it.each(e.seasons.map((s, i) => [s.label, s, EXPECTED_SHOWN[i]!] as const))(
+    'multiplies out as printed in %s',
+    (_label, s, printed) => {
+      expect(round(round(s.stillThere, 4) * round(s.games, 2) * round(s.pavPerGame, 4), 2)).toBe(
+        printed
+      );
+    }
+  );
+
+  it('starts from the typical player and adds his own record', () => {
+    const next = e.seasons[0];
+    expect(round(round(e.typical.games, 2) + round(e.hisEdge.games, 2), 2)).toBe(
+      round(next.games, 2)
+    );
+    expect(round(e.typical.pavPerGame + e.hisEdge.pavPerGame, 4)).toBe(next.pavPerGame);
+  });
+
+  it('adds up from the seasons played to his value, and across the two sides to the result', () => {
+    expect(EXPECTED_SHOWN.at(-1)).toBeCloseTo(e.later.expected, 1);
+    expect(round(sum(EXPECTED_SHOWN), 2)).toBe(round(e.total, 2));
+    expect(round(sum(STINT_STEPS.map(({ value }) => value)), 2)).toBe(lastOf(dawsonLine).value);
+    const printed = (played: boolean) =>
+      round(sum(STINT_STEPS.filter((s) => s.played === played).map(({ shown }) => shown)), 1);
+    expect(printed(true)).toBe(round(lastOf(dawsonLine).produced, 1));
+    expect(printed(false)).toBe(round(e.total, 1));
+    expect(round(lastOf(dawsonLine).value - lastOf(pickLine).value, 2)).toBe(adelaideNet2026);
+  });
+});
+
+describe('How Statly values trades: his score sheets', () => {
+  it.each(DAWSON_SEASONS.map((d) => [d.season, d] as const))(
+    'add up to the score used for his share in %i',
+    (_season, d) => {
+      for (const k of pools)
+        expect(sum(scoreSheet(k, d).map(({ count, weight }) => count * weight))).toBeCloseTo(
+          d.dawson.score[k],
+          6
+        );
+    }
+  );
+});
+
 describe('How Statly values trades: Dawson’s numbers are the bundle’s', () => {
+  it('links to the trade’s own public page', () => {
+    const id =
+      'external-transaction:fb29c01d05d9ccfe4ad5241548d170904c8910025e4649d2b3d6ff77fe65c278';
+    expect(DAWSON_TRADE.href).toBe(tradeStoryHref(id, 'public'));
+  });
+
   const printed = ({
     produced,
     expectedRemaining,

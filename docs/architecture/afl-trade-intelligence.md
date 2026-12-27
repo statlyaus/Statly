@@ -2451,13 +2451,14 @@ route's `GET` reports whether the approved bundle is stored. A local run sets
 `AFL_TRADE_STORY_PUBLIC_BUNDLE_PATH` (an absolute path) and reads that file instead. The go-live steps
 are in the operations runbook, "Public trade pages: go live".
 
-**Method page.** `/afl/trades/method` is "How Statly values trades" (owner, 2026-11-20): a
-click-through story in `src/components/aflTradeMethod/` that follows Jordan Dawson through PAV, from
-the season's pot of value to his trade's value line, with a 2022 to 2026 season picker and numbered
-references below it. It is laid out at a fixed 1180 × 880 and scaled to fit the screen under the
-header; phones get a stacked layout. Its numbers are fixed in `dawsonExample.ts`: his season working
+**Method page.** `/afl/trades/method` is "How Statly values trades" (`src/components/aflTradeMethod/`):
+one scrolling page that opens on the finished 2021 Jordan Dawson trade, then shows where each number in
+it comes from: his seasons at Adelaide, the pick on the other side, one season in PAV (with a 2022 to 2026
+picker), the stats that count, the rules and limits, the full working and numbered sources. It replaced
+an 18-step slide deck on 2026-12-27 at the owner's request. Its numbers are fixed in `dawsonExample.ts`: his season working
 from `hpnPavCore.ts` over the genuine AFL Tables rows, and his trade from bundle 1e9e6025, so they match
-the trade page exactly. The design is first cut; the owner is iterating on it.
+the trade page exactly. `afl-trade-method-explainer.test.ts` checks that the printed sums give their
+printed answers.
 
 **General managers.** `/afl/trades/general-managers` (owner, 2026-11-26) ranks every club's head of
 football since 2019 by the net PAV of the trades made while they held the role (the reader can re-sort

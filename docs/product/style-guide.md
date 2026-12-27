@@ -168,7 +168,7 @@ rule still applies unless the last column says otherwise.
 | Home Season by season chart        | `data-illustration`   | Bars in the winning club's guernsey with a 2px ink edge. A projected year keeps full colour, with a dashed cobalt edge and the word "projected"                  |
 | AFL scores (`ClubGuernsey`)        | `data-illustration`   | The club's drawn guernsey beside its name on the fixture pages, the home score strip and the tipping hub's round. Words sit off the club colours                 |
 | Home Trades worth a look strip     | `data-illustration`   | Four round lockups with both clubs' guernseys and a cobalt PAV line. Words sit off the club colours                                                              |
-| Club trades page jumpers           | `data-illustration`   | Rendered guernseys of all 18 clubs (`public/brand/jumpers`), with no logo or text on them. A club's name or net always sits beside its jumper, never on it       |
+| Club trades and method jumpers     | `data-illustration`   | Rendered guernseys of all 18 clubs (`public/brand/jumpers`), with no logo or text on them. A club's name or net always sits beside its jumper, never on it       |
 | Masthead, sign-in panel, wins deck | `data-illustration`   | Line drawings and round shapes, no club colour on text                                                                                                           |
 | Google and Facebook marks          | `data-provider-logo`  | Their owners' colours on the mark only, not the button                                                                                                           |
 

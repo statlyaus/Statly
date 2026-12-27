@@ -4,8 +4,8 @@
  * Seasons: his PAV working for each Adelaide season, computed 2026-11-20 with `hpnPavCore.ts` from the
  * AFL Tables player-match rows in the genuine grading database (one finalized capture per season).
  * Every season total matches his trade value line exactly. Trade: his 2021 trade (Sydney to
- * Adelaide) from trade story bundle 1e9e6025 (value lines 22cd0864); the live bundle f9d841e0 holds
- * the same points. The expected part reproduces traded-player value-line fit ad8045d9 exactly.
+ * Adelaide) from trade story bundle 1e9e6025 (value lines 22cd0864); the live trade page showed
+ * the same values on 27 December 2026. The expected part reproduces traded-player value-line fit ad8045d9 exactly.
  * `afl-trade-method-explainer.test.ts` checks the trade and season numbers against the bundle's lines
  * (`tests/fixtures/aflTradeMethodDawsonLines.ts`).
  */
@@ -237,10 +237,11 @@ export const DAWSON_SEASONS: readonly DawsonSeason[] = [
 ];
 
 export const DAWSON_TRADE = {
+  /** Its public page. Written out because only the trade pages' own modules may import their helpers. */
+  href: '/afl/trades/external-transaction%3Afb29c01d05d9ccfe4ad5241548d170904c8910025e4649d2b3d6ff77fe65c278',
   tradeYear: 2021,
   from: 'Sydney',
   to: 'Adelaide',
-  pickLabel: "a 2022 first-round pick (originally Melbourne's)",
   pickOutcome: { club: 'Hawthorn', selection: 18, player: 'Josh Weddle', projectedSlot: 14 },
   dawsonAtTrade: 68.17,
   pickAtTrade: 71.65,
@@ -261,7 +262,6 @@ export const DAWSON_TRADE = {
     { label: 'End of 2025', produced: 32.97, expected: 84.11, value: 117.08 },
     { label: 'End of 2026', produced: 45.18, expected: 85.14, value: 130.32 },
   ],
-  pickAtDraft: 59.25,
   adelaideNet2026: 40.18,
   /**
    * How his end-2026 expected PAV (67.00) is made (stage origin: his 2015 draft). Each future season
@@ -278,9 +278,7 @@ export const DAWSON_TRADE = {
       { label: '2031', stillThere: 0.4094, games: 16.7067, pavPerGame: 0.819, expected: 5.6023 },
       { label: '2032', stillThere: 0.322, games: 16.7067, pavPerGame: 0.819, expected: 4.4061 },
     ],
-    later: { label: '2033 on', expected: 14.361 },
-    expectedSeasons: 4.722,
-    expectedGames: 81.59,
+    later: { label: '2033–41', expected: 14.361 },
     total: 66.9951,
   },
 } as const;

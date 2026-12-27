@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { clubSlug } from '@/components/aflTradeStory/tradesListQuery';
@@ -446,12 +446,12 @@ describe('public trade pages', () => {
     });
   });
 
-  it('walks through the method step by step, says what is not final, and credits each source', () => {
+  it('explains the method, says what is not final and what PAV misses, and credits each source', () => {
     render(TradeMethodPage());
     expect(
       screen.getByRole('heading', { level: 1, name: 'How Statly values trades' })
     ).toBeVisible();
-    const references = screen.getByRole('list', { name: 'References' });
+    const sources = screen.getByRole('list', { name: 'Sources' });
     for (const name of [
       /^HPN/u,
       /^AFL Tables/u,
@@ -459,14 +459,9 @@ describe('public trade pages', () => {
       /^Draftguru/u,
       /^Footyinfo/u,
     ])
-      expect(within(references).getByText(name)).toBeVisible();
-    // Every step is reachable, and the trade steps say what is not final and what PAV misses.
-    const next = () => screen.getByRole('button', { name: /^Next/u });
-    for (let i = 0; i < 16; i += 1) fireEvent.click(next());
-    expect(screen.getByRole('heading', { level: 2, name: "What isn't final yet" })).toBeVisible();
-    fireEvent.click(next());
-    expect(screen.getByRole('heading', { level: 2, name: "What PAV doesn't see" })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Start again' })).toBeVisible();
+      expect(within(sources).getByText(name)).toBeVisible();
+    expect(screen.getByText('Provisional')).toBeVisible();
+    expect(screen.getByRole('heading', { level: 3, name: 'What PAV misses' })).toBeVisible();
   });
 
   it('makes the AFL hub the trades’ front page: ladder, biggest win and seasons', async () => {
