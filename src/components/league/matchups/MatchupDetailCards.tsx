@@ -8,7 +8,14 @@ import {
   type CategoryResult,
 } from '@/components/scores/MatchupScore';
 import { tableStyles } from '@/components/ui/controlStyles';
-import { playersLeftLine } from '@/lib/leagues/matchupPlayers';
+import {
+  categoryMargin,
+  closestCategories,
+  formatCategoryMargin,
+  formatManGamesLine,
+  summarizeManGames,
+  type ActiveSlotCounts,
+} from '@/lib/leagues/matchupPlayers';
 import { cn } from '@/lib/utils';
 import { formatCategoryValue } from '@/types/fantasyCategories';
 
@@ -16,6 +23,7 @@ import {
   formatFinalsBracketLabel,
   matchupResultLine,
   matchupStatusLabel,
+  type MatchupCategoryRatio,
   type MatchupCategoryRow,
   type MatchupModel,
   type MatchupPlayerContribution,
@@ -23,16 +31,77 @@ import {
   type MatchupTeamSummary,
 } from './matchupTypes';
 
+export function RatioVolumeSubline({
+  ratio,
+  category,
+  className,
+}: {
+  ratio?: MatchupCategoryRatio;
+  category: string;
+  className?: string;
+}) {
+  if (!ratio || ratio.denominator <= 0) return null;
+  const num = ratio.numerator.toLocaleString('en-AU');
+  const den = ratio.denominator.toLocaleString('en-AU');
+  const srText =
+    category === 'disposalEffPct' ? `, ${num} effective of ${den} disposals` : `, ${num} of ${den}`;
+  return (
+    <span className={cn('block text-xs font-normal tabular-nums text-muted-foreground', className)}>
+      <span aria-hidden="true">{`${num}/${den}`}</span>
+      <span className="sr-only">{srText}</span>
+    </span>
+  );
+}
+
+export function ClosestCategoriesStrip({
+  matchup,
+  firstSide = 'home',
+}: {
+  matchup: MatchupModel;
+  firstSide?: MatchupSide;
+}) {
+  if (matchup.status !== 'LIVE' || matchup.forfeit) return null;
+  const closest = closestCategories(matchup.categoryRows ?? [], firstSide, 3);
+  if (closest.length === 0) return null;
+
+  return (
+    <div
+      role="region"
+      aria-label="Closest categories"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-y border-border bg-muted/40 px-3 py-2 text-xs text-foreground"
+    >
+      <span className="font-semibold text-muted-foreground">Closest categories</span>
+      <ul className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {closest.map((item) => (
+          <li key={item.category} className="inline-flex items-center gap-1.5">
+            <ResultChip
+              result={item.result}
+              srLabel={`${item.label} ${item.result}`}
+              className="size-5 shrink-0"
+            />
+            <abbr title={item.label} className="font-semibold text-foreground no-underline">
+              {item.shortLabel}
+            </abbr>
+            <span className="tabular-nums text-muted-foreground">{item.formattedMargin}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function MatchupHeadToHeadCard({
   leagueId,
   matchup,
   firstSide = 'home',
+  lineupSlots,
   timeZone,
 }: {
   leagueId: string;
   matchup: MatchupModel;
   /** The team a phone shows on the left; a wider screen always starts with the home team. */
   firstSide?: MatchupSide;
+  lineupSlots?: ActiveSlotCounts | null;
   timeZone?: string;
 }) {
   const squadHref = (member?: MatchupTeamSummary | null) =>
@@ -63,13 +132,13 @@ export function MatchupHeadToHeadCard({
       stackOnPhones
     />
   );
-  const playersLeft =
-    matchup.status === 'LIVE'
-      ? [matchup.homeMember, matchup.awayMember].flatMap((member) => {
-          const left = playersLeftLine(member?.players ?? []);
-          return left ? [`${member?.teamName}: ${left}`] : [];
-        })
-      : [];
+  const manGamesEntries = [matchup.homeMember, matchup.awayMember].flatMap((member) => {
+    const summary = summarizeManGames(member?.players ?? [], lineupSlots);
+    const line = formatManGamesLine(summary, matchup.status);
+    return line ? [{ text: `${member?.teamName}: ${line}`, shortHanded: summary.shortHanded }] : [];
+  });
+  const warnShortHanded =
+    matchup.status === 'SCHEDULED' && manGamesEntries.some((entry) => entry.shortHanded);
   const finalsLabel =
     matchup.phase === 'FINALS' ? (formatFinalsBracketLabel(matchup.bracketKey) ?? 'Finals') : null;
   return (
@@ -111,16 +180,32 @@ export function MatchupHeadToHeadCard({
           <div className="max-md:hidden">{homeFirst}</div>
         </>
       )}
-      {playersLeft.length ? (
-        <p className="mt-2 text-center text-xs text-muted-foreground">{playersLeft.join(' · ')}</p>
+      {manGamesEntries.length ? (
+        <p
+          className={cn(
+            'mt-2 text-center text-xs',
+            warnShortHanded ? 'font-semibold text-warning-text' : 'text-muted-foreground'
+          )}
+        >
+          {manGamesEntries.map((entry) => entry.text).join(' · ')}
+        </p>
       ) : null}
     </div>
   );
 }
 
-export function CategoryTotalsGrid({ matchup }: { matchup: MatchupModel }) {
+export function CategoryTotalsGrid({
+  matchup,
+  firstSide = 'home',
+  isViewer = false,
+}: {
+  matchup: MatchupModel;
+  firstSide?: MatchupSide;
+  isViewer?: boolean;
+}) {
   const categoryRows = matchup.categoryRows ?? [];
   const hasStarted = matchup.status === 'LIVE' || matchup.status === 'FINAL';
+  const showMarginRow = hasStarted && matchup.forfeit !== 'both' && categoryRows.length > 0;
 
   return (
     // A phone shows PhoneCategoryResults instead. A long table scrolls sideways on a tablet, so the region takes focus for keyboard scrolling.
@@ -189,6 +274,33 @@ export function CategoryTotalsGrid({ matchup }: { matchup: MatchupModel }) {
             bothForfeited={matchup.forfeit === 'both'}
           />
         </tbody>
+        {showMarginRow ? (
+          <tfoot>
+            <tr className={cn(tableStyles.row, 'border-t border-border bg-muted/50 text-xs')}>
+              <th
+                scope="row"
+                className={cn(
+                  tableStyles.td,
+                  'sticky left-0 z-10 bg-muted px-3 py-2 text-left font-semibold text-muted-foreground shadow-[1px_0_0_0_var(--border)]'
+                )}
+              >
+                {isViewer ? 'Your margin' : 'Margin'}
+              </th>
+              {categoryRows.map((row) => (
+                <td
+                  key={row.category}
+                  className={cn(
+                    tableStyles.td,
+                    'px-3 py-2 text-center font-medium tabular-nums text-muted-foreground'
+                  )}
+                >
+                  {formatCategoryMargin(categoryMargin(row, firstSide), row.category)}
+                </td>
+              ))}
+              <td className={cn(tableStyles.td, 'border-l border-border px-3 py-2')} />
+            </tr>
+          </tfoot>
+        ) : null}
       </table>
     </div>
   );
@@ -225,6 +337,8 @@ export function CategoryTotalsRow({
         const isWinner = row.winner === side;
         const isDraw = row.winner === 'draw' && !bothForfeited;
         const result: CategoryResult = isWinner ? 'won' : isDraw ? 'drawn' : 'lost';
+        const value = side === 'home' ? row.homeValue : row.awayValue;
+        const ratio = side === 'home' ? row.homeRatio : row.awayRatio;
         return (
           <td
             key={row.category}
@@ -239,7 +353,7 @@ export function CategoryTotalsRow({
             )}
           >
             <span className="inline-flex items-center justify-center gap-1.5">
-              {formatCategoryValue(side === 'home' ? row.homeValue : row.awayValue, row.category)}
+              {formatCategoryValue(value, row.category)}
               {started ? (
                 <ResultChip
                   result={result}
@@ -248,6 +362,9 @@ export function CategoryTotalsRow({
                 />
               ) : null}
             </span>
+            {started && value !== null ? (
+              <RatioVolumeSubline ratio={ratio} category={row.category} />
+            ) : null}
           </td>
         );
       })}

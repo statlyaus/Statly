@@ -813,3 +813,215 @@ describe('LeagueMatchupsPanel player rows and the league scoreboard', () => {
     expect(screen.queryByText('Set your lineup')).not.toBeInTheDocument();
   });
 });
+
+describe('LeagueMatchupsPanel 9-Cat H2H strategy cues (ratio volume, margins, closest categories, man-games)', () => {
+  beforeEach(() => {
+    authenticatedFetchMock.mockReset();
+  });
+
+  const starter = (id: string, state: string, slot = 'MID') => ({
+    playerId: id,
+    name: `Player ${id}`,
+    position: slot === 'INTERCHANGE' ? 'MID' : slot,
+    slot,
+    slotIndex: 0,
+    total: 0,
+    hasStats: state === 'FINAL',
+    club: 'Geelong',
+    game:
+      state === 'BYE'
+        ? { state: 'BYE' }
+        : {
+            state,
+            opponent: 'Hawthorn',
+            points: state === 'FINAL' ? 90 : null,
+            opponentPoints: state === 'FINAL' ? 80 : null,
+            startsAt: null,
+          },
+    categories: [],
+  });
+
+  it('renders DE% disposal volume, signed margins honouring LOW_WINS, and the live Closest categories strip', async () => {
+    authenticatedFetchMock.mockImplementation(() =>
+      Promise.resolve({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            round: 4,
+            availableRounds: [4],
+            lineupSlots: { DEF: 1, MID: 2, RUC: 0, FWD: 0, UTIL: 0 },
+            matchups: [
+              {
+                id: 'm1',
+                round: 4,
+                status: 'LIVE',
+                provisional: true,
+                homeMember: {
+                  id: 'h',
+                  teamName: 'Ball Magnets',
+                  players: [
+                    starter('h1', 'FINAL', 'DEF'),
+                    starter('h2', 'IN_PROGRESS', 'MID'),
+                    starter('h3', 'SCHEDULED', 'MID'),
+                    starter('h4', 'SCHEDULED', 'INTERCHANGE'),
+                  ],
+                },
+                awayMember: {
+                  id: 'a',
+                  teamName: 'Hard Ball Gets',
+                  players: [
+                    starter('a1', 'FINAL', 'DEF'),
+                    starter('a2', 'FINAL', 'MID'),
+                    starter('a3', 'SCHEDULED', 'MID'),
+                  ],
+                },
+                homeCategoryWins: 2,
+                awayCategoryWins: 2,
+                drawnCategories: 1,
+                categoryRows: [
+                  {
+                    category: 'goals',
+                    label: 'Goals',
+                    shortLabel: 'G',
+                    homeValue: 18,
+                    awayValue: 9,
+                    direction: 'HIGH_WINS',
+                    winner: 'home',
+                  },
+                  {
+                    category: 'tackles',
+                    label: 'Tackles',
+                    shortLabel: 'T',
+                    homeValue: 68,
+                    awayValue: 74,
+                    direction: 'HIGH_WINS',
+                    winner: 'away',
+                  },
+                  {
+                    category: 'intercepts',
+                    label: 'Intercepts',
+                    shortLabel: 'ITC',
+                    homeValue: 58,
+                    awayValue: 58,
+                    direction: 'HIGH_WINS',
+                    winner: 'draw',
+                  },
+                  {
+                    category: 'clangers',
+                    label: 'Clangers',
+                    shortLabel: 'CG',
+                    homeValue: 40,
+                    awayValue: 44,
+                    direction: 'LOW_WINS',
+                    winner: 'home',
+                  },
+                  {
+                    category: 'disposalEffPct',
+                    label: 'Disposal Efficiency %',
+                    shortLabel: 'DE%',
+                    homeValue: 76.2,
+                    awayValue: 77.1,
+                    homeRatio: { numerator: 198, denominator: 260 },
+                    awayRatio: { numerator: 84, denominator: 109 },
+                    direction: 'HIGH_WINS',
+                    winner: 'away',
+                  },
+                ],
+              },
+            ],
+          },
+        }),
+      })
+    );
+
+    render(<LeagueMatchupsPanel leagueId="league-1" currentUserId="user-1" viewerMemberId="a" />);
+
+    const table = await totalsTable();
+    const homeRow = table.getByRole('row', { name: /Ball Magnets/ });
+    const awayRow = table.getByRole('row', { name: /Hard Ball Gets/ });
+    expect(within(homeRow).getByText('198/260')).toBeInTheDocument();
+    expect(within(homeRow).getByText(/198 effective of 260 disposals/i)).toBeInTheDocument();
+    expect(within(awayRow).getByText('84/109')).toBeInTheDocument();
+
+    // Viewer is the away team (Hard Ball Gets), so Your margin reflects away perspective.
+    const marginRow = table.getByRole('row', { name: /Your margin/i });
+    const marginCells = within(marginRow).getAllByRole('cell');
+    expect(marginCells.slice(0, 5).map((cell) => cell.textContent)).toEqual([
+      '−9',
+      '+6',
+      'Level',
+      '−4',
+      '+0.9%',
+    ]);
+
+    // Phone categories table also renders ratio volume and viewer-perspective centre deltas.
+    const phoneTable = within(screen.getByRole('table', { name: 'Categories' }));
+    expect(phoneTable.getByText('84/109')).toBeInTheDocument();
+    expect(phoneTable.getByRole('row', { name: /Clangers/i })).toHaveTextContent('−4');
+
+    // Closest categories region highlights the 3 tightest categories on LIVE matchups.
+    const closest = within(screen.getByRole('region', { name: 'Closest categories' }));
+    const items = closest.getAllByRole('listitem');
+    expect(items).toHaveLength(3);
+    expect(items[0]).toHaveTextContent(/ITC.*Level/);
+    expect(items[1]).toHaveTextContent(/DE%.*\+0\.9%/);
+    expect(items[2]).toHaveTextContent(/T.*\+6/);
+
+    // Live man-games counts played, playing and remaining starters without interchange.
+    expect(
+      screen.getByText(
+        /Ball Magnets: 1 played · 1 playing · 1 to play · Hard Ball Gets: 2 played · 0 playing · 1 to play/
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('shows scheduled starter man-games before bounce-down and omits Closest categories when not live', async () => {
+    authenticatedFetchMock.mockImplementation(() =>
+      Promise.resolve({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            round: 5,
+            availableRounds: [5],
+            lineupSlots: { DEF: 1, MID: 2, RUC: 0, FWD: 0, UTIL: 0 },
+            matchups: [
+              {
+                id: 'm1',
+                round: 5,
+                status: 'SCHEDULED',
+                homeMember: {
+                  id: 'h',
+                  teamName: 'Ball Magnets',
+                  players: [
+                    starter('h1', 'SCHEDULED', 'DEF'),
+                    starter('h2', 'SCHEDULED', 'MID'),
+                    starter('h3', 'SCHEDULED', 'MID'),
+                  ],
+                },
+                awayMember: {
+                  id: 'a',
+                  teamName: 'Hard Ball Gets',
+                  players: [starter('a1', 'SCHEDULED', 'DEF'), starter('a2', 'BYE', 'MID')],
+                },
+                homeCategoryWins: 0,
+                awayCategoryWins: 0,
+                drawnCategories: 0,
+                categoryRows: [row('goals', 'Goals', 'G', 0, 0, 'draw')],
+              },
+            ],
+          },
+        }),
+      })
+    );
+
+    render(<LeagueMatchupsPanel leagueId="league-1" currentUserId="user-1" />);
+
+    expect(await screen.findByText(/Ball Magnets: 3 starters scheduled/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Hard Ball Gets: 1 starter scheduled · 2 bye or empty/)
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Closest categories' })).not.toBeInTheDocument();
+  });
+});

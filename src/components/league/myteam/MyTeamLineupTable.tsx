@@ -1,7 +1,9 @@
 'use client';
 
 import { tableStyles } from '@/components/ui/controlStyles';
+import { formatCategoryMargin } from '@/lib/leagues/matchupPlayers';
 import { cn } from '@/lib/utils';
+import { formatCategoryValue } from '@/types/fantasyCategories';
 import { formatStat } from './myTeamHelpers';
 import { findAssignment, positionSuitsSlot, SLOT_GROUP_NAMES } from './myTeamLineup';
 import { GroupRow, OpponentCell, PlayerCell, SlotBadge } from './MyTeamTableParts';
@@ -24,6 +26,7 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
     tableMinWidthStyle,
     statsById,
     onFieldTotals,
+    onFieldDeltas,
     spotAction,
     tapSpot,
     handleRowClick,
@@ -187,18 +190,28 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
                 </th>
                 <td />
                 <td className="hidden sm:table-cell" />
-                {onFieldTotals.map((total, index) => (
-                  <td
-                    key={statColumns[index].key}
-                    className={cn(
-                      tableStyles.td,
-                      tableStyles.number,
-                      'whitespace-nowrap px-3 py-2.5 font-bold text-foreground last:pr-4'
-                    )}
-                  >
-                    {total === null ? '–' : formatStat(Math.round(total * 10) / 10)}
-                  </td>
-                ))}
+                {onFieldTotals.map((total, index) => {
+                  const column = statColumns[index];
+                  const delta = onFieldDeltas?.[index] ?? null;
+                  const rounded = total === null ? null : Math.round(total * 10) / 10;
+                  return (
+                    <td
+                      key={column.key}
+                      className={cn(
+                        tableStyles.td,
+                        tableStyles.number,
+                        'whitespace-nowrap px-3 py-2.5 font-bold text-foreground last:pr-4'
+                      )}
+                    >
+                      {formatCategoryValue(rounded, column.key)}
+                      {delta !== null ? (
+                        <span className="block text-xs font-normal tabular-nums text-muted-foreground">
+                          {formatCategoryMargin(delta, column.key)}
+                        </span>
+                      ) : null}
+                    </td>
+                  );
+                })}
               </tr>
             </tfoot>
           ) : null}
