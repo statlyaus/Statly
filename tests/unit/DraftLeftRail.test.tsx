@@ -73,6 +73,7 @@ describe('DraftLeftRail', () => {
     expect(emptySlot).toHaveClass('border-dashed');
     expect(within(emptySlot).getByText('Bench 2')).toBeInTheDocument();
     expect(within(emptySlot).getByText('Empty slot')).toBeInTheDocument();
+    expect(screen.getByText('MID 1/1 · FWD 0/1')).toBeInTheDocument();
     expect(screen.queryByText('Queue panel content')).not.toBeInTheDocument();
   });
 

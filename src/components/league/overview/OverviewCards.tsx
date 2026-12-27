@@ -1,6 +1,7 @@
 'use client';
 
 import { ChevronRight } from 'lucide-react';
+import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 
 import { copyText } from '@/lib/copyText';
@@ -9,10 +10,12 @@ import { INVITE_ACCESS_SUMMARY } from '@/lib/leagues/inviteAccess';
 import { MIN_LEAGUE_TEAMS } from '@/lib/leagues/leagueCapacity';
 import { buildGroupChatPitch } from '@/lib/leagues/migrationImport';
 import { leagueJoinUrl } from '@/lib/statlyOrigins';
+import { cn } from '@/lib/utils';
 import { CategoryBoxScore, MatchupScoreLine } from '@/components/scores/MatchupScore';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { disclosureSummary } from '@/components/ui/Disclosure';
+import { buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
 import { ShareButton } from '@/components/ui/ShareButton';
-import type { League, LeagueMember } from '@/types/leagues';
+import type { League, LeagueMember, LeagueScoringMode } from '@/types/leagues';
 import {
   formatLeagueDateTime,
   resultLine,
@@ -20,6 +23,46 @@ import {
   type OverviewTarget,
   type RoundSnapshot,
 } from './overviewSnapshot';
+
+export function formatLeagueScoringModeLabel(scoringMode?: LeagueScoringMode): string {
+  return scoringMode === 'H2H_MOST_CATEGORIES' ? 'Most categories' : 'Each category';
+}
+
+export function describeLeagueScoringMode(scoringMode?: LeagueScoringMode): string {
+  if (scoringMode === 'H2H_MOST_CATEGORIES') {
+    return 'Most categories mode: winning more categories than your opponent banks one win on the ladder (for example, a 6–3 round records one win).';
+  }
+  return 'Each category mode: every category won, lost, or drawn counts directly on the ladder (for example, a 6–3 round adds 6 wins and 3 losses).';
+}
+
+export function NineCategoryPrimerDisclosure({ categoryCount }: { categoryCount: number }) {
+  const countText =
+    categoryCount === 1 ? 'one category' : `${Math.max(categoryCount, 2)} categories`;
+
+  return (
+    <details className="border-t border-border px-4 py-1">
+      <summary className={cn(disclosureSummary, 'text-sm font-semibold text-foreground')}>
+        New to 9-category AFL? How drafting and scoring work
+      </summary>
+      <div className="space-y-2 pb-3 pt-1 text-sm leading-6 text-muted-foreground">
+        <p>
+          There is no salary cap or player price. You draft a squad once, set an active lineup each
+          round, and compare your team&apos;s stat totals against one opponent across {countText}.
+        </p>
+        <p>
+          Balance all four lines (DEF, MID, RUC, FWD) rather than stacking midfielders alone. Statly
+          Z ranks players by how much they lift your league&apos;s categories, and your queue runs
+          first if the pick clock expires.
+        </p>
+        <p>
+          <Link href="/help#draft" className={textLinkStyles}>
+            Read the full draft and scoring guide
+          </Link>
+        </p>
+      </div>
+    </details>
+  );
+}
 
 export function OverviewCard({
   id,

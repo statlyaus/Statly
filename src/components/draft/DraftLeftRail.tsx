@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { chipStyles, focusInset } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
+import { formatRosterSlotFillSummary } from './unifiedDraftRoomHelpers';
+
 export type DraftLeftRailMode = 'roster' | 'queue' | 'watchlist';
 
 export type DraftLeftRailRosterSlot = {
@@ -82,13 +84,20 @@ export function RosterPanel({
 }: {
   rosterSlots: DraftLeftRailRosterSlot[];
 }): ReactElement {
+  const fillSummary = formatRosterSlotFillSummary(rosterSlots);
+
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-3" aria-label="Roster slots">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-foreground">Roster</h2>
-        <p className="text-xs text-muted-foreground">
-          {rosterSlots.filter((slot) => slot.player).length} / {rosterSlots.length} filled
-        </p>
+      <div className="space-y-1">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold text-foreground">Roster</h2>
+          <p className="text-xs text-muted-foreground">
+            {rosterSlots.filter((slot) => slot.player).length} / {rosterSlots.length} filled
+          </p>
+        </div>
+        {fillSummary ? (
+          <p className="text-xs font-medium tabular-nums text-muted-foreground">{fillSummary}</p>
+        ) : null}
       </div>
 
       {rosterSlots.length === 0 ? (

@@ -128,4 +128,74 @@ describe('buildSquadCategoryAnalysis', () => {
     expect(singleCat.strongestCategories.map((c) => c.category)).toEqual(['goals']);
     expect(singleCat.weakestCategories).toEqual([]);
   });
+
+  it('computes candidate pick-impact Z deltas, league-relative drafted ranks, and category rule metadata', () => {
+    const myPick = makeSquadPlayer('p1', 'Patrick Cripps', 'MID', [
+      { category: 'goals', zScore: -0.4 },
+      { category: 'tackles', zScore: 1.5 },
+      { category: 'clearances', zScore: 1.8 },
+      { category: 'turnovers', zScore: -0.7 },
+    ]);
+    const rivalOnePick = makeSquadPlayer('p2', 'Charlie Curnow', 'FWD', [
+      { category: 'goals', zScore: 2.1 },
+      { category: 'tackles', zScore: -0.5 },
+      { category: 'clearances', zScore: -1.1 },
+      { category: 'turnovers', zScore: 0.3 },
+    ]);
+    const rivalTwoPick = makeSquadPlayer('p3', 'Errol Gulden', 'MID', [
+      { category: 'goals', zScore: 0.4 },
+      { category: 'tackles', zScore: 0.9 },
+      { category: 'clearances', zScore: 0.5 },
+      { category: 'turnovers', zScore: 0.1 },
+    ]);
+    const candidate = makeSquadPlayer('cand-1', 'Toby Greene', 'FWD', [
+      { category: 'goals', zScore: 1.6 },
+      { category: 'tackles', zScore: 0.2 },
+      { category: 'clearances', zScore: -0.3 },
+      { category: 'turnovers', zScore: -0.2 },
+    ]);
+
+    const analysis = buildSquadCategoryAnalysis({
+      players: [myPick],
+      categories: ['goals', 'tackles', 'clearances', 'turnovers', 'disposalEffPct'],
+      puntedCategories: ['turnovers'],
+      categoryDirections: { turnovers: 'LOW_WINS' },
+      candidatePlayer: candidate,
+      viewerTeamId: 'team-1',
+      leagueSquads: [
+        { teamId: 'team-1', players: [myPick] },
+        { teamId: 'team-2', players: [rivalOnePick] },
+        { teamId: 'team-3', players: [rivalTwoPick] },
+      ],
+    });
+
+    expect(analysis.candidate).toEqual({
+      id: 'cand-1',
+      name: 'Toby Greene',
+      position: 'FWD',
+      // Active non-punted candidate Z: 1.6 + 0.2 - 0.3 = +1.5
+      totalActiveZ: 1.5,
+    });
+
+    const goals = analysis.categories.find((c) => c.category === 'goals')!;
+    expect(goals.leagueRank).toBe(3);
+    expect(goals.leagueTeamCount).toBe(3);
+    expect(goals.candidateDeltaZ).toBe(1.6);
+    expect(goals.projectedTotalZ).toBe(1.2);
+
+    const tackles = analysis.categories.find((c) => c.category === 'tackles')!;
+    expect(tackles.leagueRank).toBe(1);
+    expect(tackles.leagueTeamCount).toBe(3);
+    expect(tackles.candidateDeltaZ).toBe(0.2);
+    expect(tackles.projectedTotalZ).toBe(1.7);
+
+    const turnovers = analysis.categories.find((c) => c.category === 'turnovers')!;
+    expect(turnovers.isLowWins).toBe(true);
+    expect(turnovers.status).toBe('punted');
+
+    const de = analysis.categories.find((c) => c.category === 'disposalEffPct')!;
+    expect(de.isRatio).toBe(true);
+    // Nobody in the league has a scored DE% entry yet, so rank stays null instead of claiming 1st.
+    expect(de.leagueRank).toBeNull();
+  });
 });
