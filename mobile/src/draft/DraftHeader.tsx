@@ -8,6 +8,7 @@ import {
   clockPhase,
   clockText,
   nextPickFor,
+  overnightLine,
   spokenClock,
   teamForPick,
   waitLine,
@@ -15,7 +16,7 @@ import {
   type DraftRoom,
   type DraftTeam,
 } from './draftModel';
-import { useSecondsLeft } from './useDraft';
+import { useSecondsLeft, useTimed } from './useDraft';
 
 interface DraftHeaderProps {
   room: DraftRoom;
@@ -42,6 +43,7 @@ export function DraftHeader({
 }: DraftHeaderProps) {
   const left = useSecondsLeft(board);
   const phase = clockPhase(board.clock, left);
+  const overnight = useTimed(() => overnightLine(room, Date.now() - board.clockOffset) ?? '');
   const seconds = Math.max(left, 0);
   const onClock = teamForPick(room, board.currentPick);
   const yourTurn = onClock !== null && onClock.memberId === team?.memberId;
@@ -64,7 +66,9 @@ export function DraftHeader({
           ? 'Time is up. Statly is making the pick'
           : phase === 'overdue'
             ? overdueLine(yourTurn, manages)
-            : null,
+            : phase === 'running'
+              ? overnight || null
+              : null,
     !team
       ? 'You do not pick in this draft'
       : yourTurn

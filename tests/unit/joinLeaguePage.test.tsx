@@ -54,6 +54,21 @@ describe('JoinLeaguePage', () => {
     expect(screen.getByText('AB12CD34')).toBeInTheDocument();
   });
 
+  it('says a link is dead before asking anyone to sign up for it', async () => {
+    navigationMocks.useSearchParams.mockReturnValue(new URLSearchParams({ code: 'AB12CD34' }));
+    const refusal = 'Invite link not found or expired. Ask your commissioner for the latest link.';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: false, status: 404, json: async () => ({ error: refusal }) })
+    );
+    try {
+      render(<JoinLeaguePage />);
+      expect(await screen.findByRole('alert')).toHaveTextContent(refusal);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('allows unauthenticated access to /leagues/join in proxy while keeping /leagues protected', () => {
     const joinResponse = proxy(
       new NextRequest('https://fantasy.statly.com.au/leagues/join?code=AB12CD34', {

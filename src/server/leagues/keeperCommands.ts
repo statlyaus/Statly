@@ -647,20 +647,22 @@ export async function importPriorRosters(input: {
     const untouchedDrafterIds = drafterIds.filter((id) => !targetMemberIds.includes(id));
     const allPlayerIds = Array.from(submittedOwnerByPlayerId.keys());
 
-    // Prune any orphaned prior-roster or keeper rows left behind by departed pre-draft members
-    // or a member designated as the Bloodsucker so unique constraints never collide with inactive slots.
+    // A player can be in one squad a season, so an import takes him from a departed team or the
+    // Bloodsucker. The rest of a departed team's squad waits for the coach who joins in its place.
     await tx.leaguePriorRosterPlayer.deleteMany({
       where: {
         leagueId: input.leagueId,
         seasonId,
-        ...(drafterIds.length > 0 ? { memberId: { notIn: drafterIds } } : {}),
+        memberId: { notIn: drafterIds },
+        playerId: { in: allPlayerIds },
       },
     });
     await tx.leagueKeeper.deleteMany({
       where: {
         leagueId: input.leagueId,
         seasonId,
-        ...(drafterIds.length > 0 ? { memberId: { notIn: drafterIds } } : {}),
+        memberId: { notIn: drafterIds },
+        playerId: { in: allPlayerIds },
       },
     });
 

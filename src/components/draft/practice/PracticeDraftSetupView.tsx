@@ -82,6 +82,8 @@ export function PracticeDraftSetupView({
   onDiscardSavedDraft,
   onStartDraft,
 }: PracticeDraftSetupViewProps): ReactElement {
+  // A league loaded from your own list can be a size the usual choices leave out.
+  const teamCountOptions = [...new Set([...TEAM_COUNT_OPTIONS, teamCount])].sort((a, b) => a - b);
   const activeLimits = customLimits ?? PRACTICE_DRAFT_PRESETS[presetId].positionLimits;
 
   return (
@@ -221,7 +223,7 @@ export function PracticeDraftSetupView({
             <fieldset>
               <legend className="text-sm font-semibold">League size</legend>
               <div className="mt-2 flex flex-wrap gap-2">
-                {TEAM_COUNT_OPTIONS.map((count) => {
+                {teamCountOptions.map((count) => {
                   const picked = teamCount === count;
                   return (
                     <button

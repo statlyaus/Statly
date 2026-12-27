@@ -16,6 +16,9 @@ export const RESEND_API_URL = 'https://api.resend.com/emails';
 export const MAX_EMAIL_DELIVERY_ATTEMPTS = 3;
 /** A trade offer or reminder older than this is no longer news, so it is skipped, not sent late. */
 export const MAX_EMAIL_AGE_MS = 24 * 60 * 60 * 1000;
+/** The last one goes out an hour or two before the lineup locks, so a late one helps nobody. */
+export const MAX_LINEUP_REMINDER_AGE_MS = 60 * 60 * 1000;
+const LINEUP_REMINDER_EVENT = 'LINEUP_REMINDER';
 /** A row that has been tried waits this long before the next try. */
 export const EMAIL_RETRY_DELAY_MS = 15 * 60 * 1000;
 const RESEND_TIMEOUT_MS = 10_000;
@@ -269,14 +272,14 @@ export async function dispatchPendingEmailNotifications(
       { status: 'FAILED', attempts: { lt: MAX_EMAIL_DELIVERY_ATTEMPTS } },
     ],
   };
-  const expired = await prisma.notificationDelivery.updateMany({
-    where: {
-      ...unfinished,
-      eventType: { not: MODERATION_REPORT_EVENT },
-      createdAt: { lt: new Date(now.getTime() - MAX_EMAIL_AGE_MS) },
-    },
-    data: { status: 'SKIPPED', lastError: 'Too old to send' },
-  });
+  const retire = (eventType: Prisma.StringFilter | string, maxAgeMs: number) =>
+    prisma.notificationDelivery.updateMany({
+      where: { ...unfinished, eventType, createdAt: { lt: new Date(now.getTime() - maxAgeMs) } },
+      data: { status: 'SKIPPED', lastError: 'Too old to send' },
+    });
+  const expiredCount =
+    (await retire({ not: MODERATION_REPORT_EVENT }, MAX_EMAIL_AGE_MS)).count +
+    (await retire(LINEUP_REMINDER_EVENT, MAX_LINEUP_REMINDER_AGE_MS)).count;
 
   const pending = await prisma.notificationDelivery.findMany({
     where: {
@@ -291,7 +294,7 @@ export async function dispatchPendingEmailNotifications(
 
   let sent = 0;
   let failed = 0;
-  let skipped = expired.count;
+  let skipped = expiredCount;
 
   const recipients = apiKey
     ? await resolveEmailRecipients(
@@ -391,13 +394,13 @@ export async function dispatchPendingEmailNotifications(
     }
   }
 
-  return { checked: expired.count + pending.length, sent, failed, skipped };
+  return { checked: expiredCount + pending.length, sent, failed, skipped };
 }
 
 /** Why a queued league email should no longer go out, or null when it still should. */
 async function findOptOutReason(
   prisma: Pick<PrismaClient, 'leagueMember'>,
-  delivery: { leagueId: string | null; userId: string }
+  delivery: { leagueId: string | null; userId: string; eventType: string }
 ): Promise<string | null> {
   if (!delivery.leagueId) return null;
   const member = await prisma.leagueMember.findFirst({
@@ -405,7 +408,10 @@ async function findOptOutReason(
     select: { notificationSettingsJson: true },
   });
   if (!member) return 'No longer in the league';
-  return isEmailEnabledForSettings(member.notificationSettingsJson)
-    ? null
-    : 'League emails turned off';
+  if (!isEmailEnabledForSettings(member.notificationSettingsJson))
+    return 'League emails turned off';
+  return delivery.eventType === LINEUP_REMINDER_EVENT &&
+    !isEmailEnabledForSettings(member.notificationSettingsJson, 'lineupReminder')
+    ? 'Lineup reminders turned off'
+    : null;
 }

@@ -60,11 +60,23 @@ export const mentionPushKey = (messageId: string) => `mention:${messageId}`;
 export const replyPushKey = (replyId: string) => `reply:${replyId}`;
 export const announcementPushKey = (postId: string) => `announcement:${postId}`;
 export const waiverPushKey = (claimId: string) => `waiver:${claimId}`;
-/** One per pick, so a pause, a resume or a clock repair does not tell the same coach again. */
+/** One per pick, so a clock repair does not tell the same coach again. Resuming a draft may. */
 export const onTheClockPushKey = (draftId: string, pick: number) =>
   `draft:${draftId}:on-the-clock:${pick}`;
 export const pickUndonePushKey = (draftId: string, schedulingVersion: number) =>
   `draft:${draftId}:pick-undone:${schedulingVersion}`;
+
+/** Which draft and turn a key from the two above is about, or null for any other key. */
+export function parseDraftTurnPushKey(
+  eventKey: string
+): { draftId: string; pick?: number; schedulingVersion?: number } | null {
+  const match = /^draft:(.+):(on-the-clock|pick-undone):(\d+)$/.exec(eventKey);
+  if (!match) return null;
+  const [, draftId, kind, number] = match;
+  return kind === 'on-the-clock'
+    ? { draftId, pick: Number(number) }
+    : { draftId, schedulingVersion: Number(number) };
+}
 
 function isPushEnabledForSettings(settings: unknown, key: LeaguePushPreferenceKey): boolean {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return true;

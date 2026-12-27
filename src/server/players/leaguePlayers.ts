@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { findActiveSeasonDraft } from '@/server/draft/activeSeasonDraft';
 import { calculateStatlyZScores } from '@/server/draft/readModels/draftPlayerReadModel';
 import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
+import { loadKeptPlayers } from '@/server/leagues/keptPlayers';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
 import { getTransactionWindow } from '@/server/leagues/transactionWindow';
 import { getPlayerDetail } from '@/server/players/getPlayerDetail';
@@ -112,7 +113,7 @@ export async function loadLeaguePlayers(
     categoryDirections: league.categoryDirections,
     season,
   });
-  const statuses = await loadStatuses(
+  const statuses = await loadLeaguePlayerStatuses(
     league,
     pool.map((player) => player.id)
   );
@@ -161,7 +162,7 @@ export async function loadLeaguePlayer(
   if (!player) throw new LeaguePlayersError('Player not found', 404);
 
   const [statuses, count] = await Promise.all([
-    loadStatuses(league, [player.id]),
+    loadLeaguePlayerStatuses(league, [player.id]),
     prisma.leagueRosterPlayer.count({ where: { leagueId, memberId: league.memberId } }),
   ]);
   const { columns } = buildLeaguePlayerStatDataset([player], {
@@ -226,11 +227,15 @@ async function requireLeague(leagueId: string, userId: string) {
 }
 
 /** Who has each of these players. A player missing from the map is a free agent. */
-async function loadStatuses(
-  { leagueId, memberId, ignoresWaivers }: LeagueContext,
+export async function loadLeaguePlayerStatuses(
+  {
+    leagueId,
+    memberId,
+    ignoresWaivers,
+  }: Pick<LeagueContext, 'leagueId' | 'memberId' | 'ignoresWaivers'>,
   playerIds: string[]
 ): Promise<Map<string, LeaguePlayerStatus>> {
-  const [rosters, draft, holds] = await Promise.all([
+  const [rosters, draft, kept, holds] = await Promise.all([
     prisma.leagueRosterPlayer.findMany({
       where: { leagueId, playerId: { in: playerIds } },
       select: { playerId: true, memberId: true, member: { select: { teamName: true } } },
@@ -243,6 +248,7 @@ async function loadStatuses(
         select: { playerId: true, memberId: true, member: { select: { teamName: true } } },
       },
     }),
+    loadKeptPlayers(prisma, { leagueIds: [leagueId], playerIds }),
     ignoresWaivers ? [] : loadWaiverOnlyHolds(prisma, { leagueIds: [leagueId], playerIds }),
   ]);
 
@@ -257,7 +263,7 @@ async function loadStatuses(
     }
   }
   const picks = draft && draft.status !== 'COMPLETED' ? draft.picks : [];
-  for (const owned of [...picks, ...rosters]) {
+  for (const owned of [...kept, ...picks, ...rosters]) {
     if (!owned.playerId) continue;
     statuses.set(
       owned.playerId,

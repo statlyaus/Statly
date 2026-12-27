@@ -12,7 +12,7 @@ import { prisma as defaultPrisma } from '@/lib/prisma';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { calculateDraftCapacity } from '@/server/draft/domain/draftCapacity';
 import { placeNewDrafters, shuffleDrafters } from '@/server/draft/domain/draftOrderPlacement';
-import { writeDraftOrder } from '@/server/draft/draftOrderWriter';
+import { clearDraftPickSwaps, writeDraftOrder } from '@/server/draft/draftOrderWriter';
 import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
 import { activeSeasonIdOf } from '@/server/leagues/activeSeason';
 import { splitDraftingMembers } from '@/server/leagues/leagueFormat';
@@ -126,7 +126,7 @@ async function ensureDraftRoomExists(client: ConvergenceClient, leagueId: string
               select: { id: true },
             });
             if (outOfRangeSwap) {
-              await tx.draftPickOwnership.deleteMany({ where: { draftId: existingDraft.id } });
+              await clearDraftPickSwaps(tx, existingDraft.id, 'fewer-rounds');
             }
           }
         }

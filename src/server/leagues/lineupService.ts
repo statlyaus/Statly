@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import type { Prisma } from '@prisma/client';
 
+import { SCHEDULED_GAME_LENGTH_MS } from '@/server/etl/missingAflResults';
 import { getRoundMatchesResult } from '@/server/etl/etlRoundData';
 import { positionSuitsSlot } from '@/lib/leagues/lineupAutoFill';
 import { prisma } from '@/lib/prisma';
@@ -33,6 +34,8 @@ const LINEUP_SLOTS = new Set<LeagueLineupSlot>([
 
 export interface RosterLineupPlayer {
   playerId: string;
+  /** Named in a refusal in place of the id. */
+  name?: string;
   position: string | null;
   club?: string | null;
   gameStartsAt?: Date | null;
@@ -52,6 +55,8 @@ export interface ValidateLineupSubmissionInput {
   existingLockedPlayers: readonly SubmittedLineupPlayer[];
   submittedPlayers: readonly SubmittedLineupPlayer[];
   interchangeSlots?: number;
+  /** Names of submitted players who may have left the squad, for a refusal. */
+  playerNames?: ReadonlyMap<string, string>;
   now?: Date;
 }
 
@@ -493,6 +498,22 @@ type RoundMatch = Extract<
   { ok: true }
 >['matches'][number];
 
+/** Older than any caller's `now`, which is taken before the matches are read. */
+const STARTED_MS_AGO = 60 * 1000;
+
+/**
+ * A match being played or finished has started, whatever a corrected start time says. Its start is
+ * then put in the past: one at this instant would still be ahead of the caller's `now`, so the
+ * player would read as free while the move's timing had already run out.
+ */
+function resolveMatchStart(match: RoundMatch): Date {
+  const scheduledAt = new Date(match.start_time_utc);
+  const played = match.status === 'in_progress' || match.status === 'final';
+  if (!played || !(scheduledAt.getTime() > Date.now() - STARTED_MS_AGO)) return scheduledAt;
+  const startedAgo = match.status === 'final' ? SCHEDULED_GAME_LENGTH_MS : STARTED_MS_AGO;
+  return new Date(Date.now() - startedAgo);
+}
+
 /** Each club's game start, the clubs on a confirmed bye, and the round's first game start. */
 function indexRoundMatchStarts(matches: readonly RoundMatch[]) {
   const startsByClub = new Map<string, Date>();
@@ -502,7 +523,7 @@ function indexRoundMatchStarts(matches: readonly RoundMatch[]) {
     for (const club of match.confirmed_bye_teams ?? []) {
       if (typeof club === 'string' && club.trim()) byeClubs.add(clubKey(club));
     }
-    const startsAt = new Date(match.start_time_utc);
+    const startsAt = resolveMatchStart(match);
     if (!Number.isFinite(startsAt.getTime())) continue;
     if (!firstGameStartsAt || startsAt < firstGameStartsAt) firstGameStartsAt = startsAt;
     startsByClub.set(clubKey(match.home_team), startsAt);
@@ -655,6 +676,10 @@ export function validateLineupSubmission(
   const errors: string[] = [];
   const now = input.now ?? new Date();
   const rosterByPlayerId = new Map(input.rosterPlayers.map((player) => [player.playerId, player]));
+  const nameOf = (playerId: string) =>
+    rosterByPlayerId.get(playerId)?.name ??
+    input.playerNames?.get(playerId) ??
+    `Player ${playerId}`;
   const seenPlayerIds = new Set<string>();
   const occupiedSlots = new Set<string>();
   const activeSlotCounts = new Map<ActiveLineupSlot, number>();
@@ -664,7 +689,7 @@ export function validateLineupSubmission(
 
   for (const player of input.submittedPlayers) {
     if (seenPlayerIds.has(player.playerId)) {
-      errors.push(`Player ${player.playerId} is a duplicate lineup selection.`);
+      errors.push(`${nameOf(player.playerId)} is a duplicate lineup selection.`);
     }
     seenPlayerIds.add(player.playerId);
 
@@ -680,12 +705,12 @@ export function validateLineupSubmission(
     occupiedSlots.add(slotKey);
 
     if (!Number.isInteger(player.slotIndex) || player.slotIndex < 0) {
-      errors.push(`Slot index for ${player.playerId} must be a non-negative integer.`);
+      errors.push(`Slot index for ${nameOf(player.playerId)} must be a non-negative integer.`);
     }
 
     const rosterPlayer = rosterByPlayerId.get(player.playerId);
     if (!rosterPlayer) {
-      errors.push(`Player ${player.playerId} is not on this member roster.`);
+      errors.push(`${nameOf(player.playerId)} is no longer in your squad.`);
       continue;
     }
 
@@ -696,14 +721,14 @@ export function validateLineupSubmission(
       lockedPlayer.slotIndex === player.slotIndex
     );
     if (lockedPlayer && !isUnchangedLockedAssignment) {
-      errors.push(`Player ${player.playerId} is locked.`);
+      errors.push(`${nameOf(player.playerId)} is locked.`);
     }
     if (rosterPlayer.startTimeUnknown && !lockedPlayer) {
       errors.push(
-        `Player ${player.playerId} is locked: his AFL game start time is not known and the round has started.`
+        `${nameOf(player.playerId)} is locked: his AFL game start time is not known and the round has started.`
       );
     } else if (isLineupPlayerLocked(rosterPlayer.gameStartsAt, now) && !lockedPlayer) {
-      errors.push(`Player ${player.playerId} is locked.`);
+      errors.push(`${nameOf(player.playerId)} is locked.`);
     }
     // DEF, MID, RUC and FWD take only players listed in that position; UTIL and interchange
     // take anyone. A locked player already in place is left alone.
@@ -713,7 +738,7 @@ export function validateLineupSubmission(
       !positionSuitsSlot(rosterPlayer.position, player.slot)
     ) {
       errors.push(
-        `Player ${player.playerId} is listed as ${rosterPlayer.position || 'no position'} and can't play ${player.slot}.`
+        `${nameOf(player.playerId)} is listed as ${rosterPlayer.position || 'no position'} and can't play ${player.slot}.`
       );
     }
 
@@ -750,7 +775,7 @@ export function validateLineupSubmission(
       submittedPlayer.slot !== lockedPlayer.slot ||
       submittedPlayer.slotIndex !== lockedPlayer.slotIndex
     ) {
-      errors.push(`Player ${lockedPlayer.playerId} is locked and must remain in place.`);
+      errors.push(`${nameOf(lockedPlayer.playerId)} is locked and must remain in place.`);
     }
   }
 
@@ -852,6 +877,29 @@ async function normalizePersistedBenchAssignments(
   return normalizedPlayers;
 }
 
+/**
+ * A lock is stamped with the match's start time and outlives a postponement. Once the fixture gives
+ * that player a start still to come, the old stamp holds nobody.
+ */
+function isStaleLock(
+  player: Pick<PersistedLineupPlayer, 'playerId' | 'lockedAt'>,
+  gameStartsByPlayerId: ReadonlyMap<string, Date>,
+  now: Date
+): boolean {
+  const gameStartsAt = gameStartsByPlayerId.get(player.playerId);
+  return Boolean(player.lockedAt && gameStartsAt && gameStartsAt > now);
+}
+
+function clearStaleLock(
+  db: Pick<Prisma.TransactionClient, 'leagueLineupPlayer'>,
+  player: Pick<PersistedLineupPlayer, 'id' | 'lockedAt'>
+) {
+  return db.leagueLineupPlayer.updateMany({
+    where: { id: player.id, lockedAt: player.lockedAt },
+    data: { lockedAt: null },
+  });
+}
+
 export async function synchronizeLineupPlayerLocks({
   players,
   gameStartsByPlayerId,
@@ -865,6 +913,10 @@ export async function synchronizeLineupPlayerLocks({
   const updates: Promise<unknown>[] = [];
 
   for (const player of players) {
+    if (isStaleLock(player, gameStartsByPlayerId, now)) {
+      updates.push(clearStaleLock(prisma, player));
+      continue;
+    }
     if (player.lockedAt) {
       effectiveLocksByPlayerId.set(player.playerId, player.lockedAt);
       continue;
@@ -1059,6 +1111,17 @@ export async function saveMemberLineup({
     select: { playerId: true, player: { select: { name: true, club: true } } },
   });
   const savedNames = new Map(savedRows.map((row) => [row.playerId, row.player.name]));
+  const squadIds = new Set(initialRosterPlayers.map((row) => row.playerId));
+  const unnamedIds = submittedPlayers
+    .map((player) => player.playerId)
+    .filter((playerId) => !squadIds.has(playerId) && !savedNames.has(playerId));
+  if (unnamedIds.length > 0) {
+    const gone = await prisma.player.findMany({
+      where: { id: { in: unnamedIds } },
+      select: { id: true, name: true },
+    });
+    for (const player of gone) savedNames.set(player.id, player.name);
+  }
   const clubByPlayerId = new Map(
     [...savedRows, ...initialRosterPlayers].map((row) => [row.playerId, row.player.club])
   );
@@ -1188,6 +1251,10 @@ export async function saveMemberLineup({
       : [];
     const existingPlayersWithLocks = await Promise.all(
       normalizedExistingPlayers.map(async (player) => {
+        if (isStaleLock(player, gameStartsByPlayerId, saveNow)) {
+          await clearStaleLock(tx, player);
+          return { ...player, lockedAt: null };
+        }
         if (player.lockedAt) return player;
         const gameStartsAt = gameStartsByPlayerId.get(player.playerId);
         if (!isLineupPlayerLocked(gameStartsAt, saveNow) || !gameStartsAt) return player;
@@ -1239,6 +1306,7 @@ export async function saveMemberLineup({
       lineupSlots: normalizeLineupSlots(currentLeague.settings.lineupSlotsJson),
       rosterPlayers: currentRosterPlayers.map((row) => ({
         playerId: row.playerId,
+        name: row.player.name,
         position: row.player.position,
         club: row.player.club,
         gameStartsAt: gameStartsByPlayerId.get(row.playerId) ?? null,
@@ -1247,6 +1315,7 @@ export async function saveMemberLineup({
       existingLockedPlayers,
       submittedPlayers: departed.submitted,
       interchangeSlots: currentRules.interchangeSlots,
+      playerNames: savedNames,
       now: saveNow,
     });
     if (!validationResult.ok) {

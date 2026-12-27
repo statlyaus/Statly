@@ -127,12 +127,12 @@ The request that caused the event tries the send at once and waits at most two s
 second for a draft pick). `/api/cron/notifications/email` finishes the rest every five minutes. Its answer
 has the counts under `push` and `pushReceipts`, and it is 500 if any of the three steps failed.
 
-| Row status | Meaning                                                                                                                                        |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PENDING`  | Queued, or tried by a request that stopped before it finished.                                                                                 |
-| `SENT`     | Expo accepted it for at least one of the coach's phones. A `lastError` here came from another phone or from the receipt.                       |
-| `FAILED`   | Expo refused it or could not be reached. Tried three times in all, at least a minute apart.                                                    |
-| `SKIPPED`  | Never sent and never retried: no phone is left, the turn at the draft is more than two minutes old, or anything else is more than an hour old. |
+| Row status | Meaning                                                                                                                                                              |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PENDING`  | Queued, or tried by a request that stopped before it finished.                                                                                                       |
+| `SENT`     | Expo accepted it for at least one of the coach's phones. A `lastError` here came from another phone or from the receipt.                                             |
+| `FAILED`   | Expo refused it or could not be reached. Tried three times in all, at least a minute apart.                                                                          |
+| `SKIPPED`  | Never sent and never retried: no phone is left, the turn at the draft has passed (another pick, a pause or its deadline), or anything else is more than an hour old. |
 
 Each send counts its attempt first, so two runs at once never both send a row. If Expo's answer is lost,
 the retry carries the same id and replaces the first notification on the phone.

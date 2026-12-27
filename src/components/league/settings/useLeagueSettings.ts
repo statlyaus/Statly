@@ -7,9 +7,11 @@ import {
   type PositionLimitKey,
 } from '@/lib/draftSettings';
 import { MAX_KEEPER_COUNT } from '@/lib/keeperRules';
+import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type { useFieldErrors } from '@/components/ui/WholeNumberField';
 import {
+  changedLeagueSettings,
   createFallbackLeagueSettings,
   normalizeLeagueSettingsPayload,
   type LeagueSettingsMessage,
@@ -26,7 +28,7 @@ interface UseLeagueSettingsOptions {
 
 /**
  * The commissioner's league settings form: loads them from the settings route, keeps Save off
- * until that load succeeds, and saves the whole form back.
+ * until that load succeeds, and saves back what was changed.
  */
 const SAVE_FAILED_ON_SERVER = 'Something went wrong on our side. Try again in a moment.';
 const SAVE_FAILED_OFFLINE = 'Check your connection and try again.';
@@ -61,9 +63,10 @@ export function useLeagueSettings({
   const [loadAttempt, setLoadAttempt] = useState(0);
   const settingsLoaded = loadState.status === 'loaded' && loadState.league === league;
   const settingsLoadFailed = loadState.status === 'failed' && loadState.league === league;
-  // The pick order the server last gave. Changing it to random redraws the draft order, so a save
-  // sends it only when it was changed in this form; the Draft tab may have set it since.
-  const [loadedPickOrder, setLoadedPickOrder] = useState(settings.draft.pickOrder);
+  // The settings the server last gave. A save sends only what differs from these, so a form left
+  // open never puts back a value somebody has changed since.
+  const [loadedSettings, setLoadedSettings] = useState(settings);
+  const { confirm, dialog } = useConfirmDialog();
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState<LeagueSettingsMessage | null>(null);
   // The settings a "saved" message describes; once they change again the message no longer applies.
@@ -105,7 +108,7 @@ export function useLeagueSettings({
         if (controller.signal.aborted || generation !== loadGenerationRef.current) return;
         const loaded = normalizeLeagueSettingsPayload(payload.data, league);
         setSettings(loaded);
-        setLoadedPickOrder(loaded.draft.pickOrder);
+        setLoadedSettings(loaded);
         setLoadState({ status: 'loaded', league });
       } catch (error) {
         if (
@@ -147,34 +150,43 @@ export function useLeagueSettings({
   };
 
   const updatePositionLimit = (key: PositionLimitKey, value: number) => {
-    setSettings((current) => {
-      const nextLimits = {
-        ...current.roster.positionLimits,
-        [key]: value,
-      };
-      const maxKeepers = Math.min(
-        MAX_KEEPER_COUNT,
-        getRosterSizeFromPositionLimits(nextLimits) + getBenchSizeFromPositionLimits(nextLimits)
-      );
-      const nextKeeperCount = Math.min(current.draft.keeperCount, maxKeepers);
-      return {
-        ...current,
-        roster: {
-          ...current.roster,
-          positionLimits: nextLimits,
-        },
-        draft: {
-          ...current.draft,
-          keeperCount: nextKeeperCount,
-          ...(nextKeeperCount === 0 ? { keeperLockAt: null } : {}),
-        },
-      };
-    });
+    setSettings((current) => ({
+      ...current,
+      roster: {
+        ...current.roster,
+        positionLimits: { ...current.roster.positionLimits, [key]: value },
+      },
+    }));
   };
 
   const handleSaveSettings = async () => {
     if (!isAdmin) return;
     if (!settingsLoaded) return;
+
+    // A squad smaller than the keeper number brings it down. Worked out here and not while typing,
+    // because a limit can pass through a smaller number on its way to the one that is meant.
+    const { positionLimits } = settings.roster;
+    const keeperCount = Math.min(
+      settings.draft.keeperCount,
+      MAX_KEEPER_COUNT,
+      getRosterSizeFromPositionLimits(positionLimits) +
+        getBenchSizeFromPositionLimits(positionLimits)
+    );
+    if (keeperCount < loadedSettings.draft.keeperCount) {
+      const confirmed = await confirm({
+        title:
+          keeperCount === 0
+            ? 'Turn keepers off?'
+            : `Lower keepers to ${keeperCount} for each team?`,
+        description:
+          keeperCount === 0
+            ? 'Every keeper your teams have saved for this season is removed.'
+            : `A team that has saved more than ${keeperCount} loses the extra ones, latest first.`,
+        confirmLabel: keeperCount === 0 ? 'Turn keepers off' : 'Lower keepers',
+        tone: 'danger',
+      });
+      if (!confirmed) return;
+    }
 
     const controller = new AbortController();
     const generation = saveGenerationRef.current + 1;
@@ -184,17 +196,18 @@ export function useLeagueSettings({
     try {
       setIsSaving(true);
       setMessage(null);
-      const { pickOrder, ...draft } = settings.draft;
       const response = await authenticatedFetch(
         `/api/leagues/${league.id}/settings`,
         {
           method: 'PUT',
           signal: controller.signal,
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ...settings,
-            draft: pickOrder === loadedPickOrder ? draft : settings.draft,
-          }),
+          body: JSON.stringify(
+            changedLeagueSettings(loadedSettings, {
+              ...settings,
+              draft: { ...settings.draft, keeperCount },
+            })
+          ),
         },
         currentUserId
       );
@@ -211,7 +224,7 @@ export function useLeagueSettings({
       if (controller.signal.aborted || generation !== saveGenerationRef.current) return;
       const saved = normalizeLeagueSettingsPayload(payload.data, league);
       setSettings(saved);
-      setLoadedPickOrder(saved.draft.pickOrder);
+      setLoadedSettings(saved);
       setSavedSettings(saved);
       setMessage({ type: 'success', text: 'League settings saved.' });
     } catch (error) {
@@ -255,6 +268,7 @@ export function useLeagueSettings({
     updatePositionLimit,
     updateFixtureGenerationMode,
     handleSaveSettings,
+    dialog,
     formDisabled,
     draftStructureLock,
     teamFillPercent,

@@ -31,9 +31,22 @@ export function PremadeImage({
   return <Image {...props} loader={({ src, width }) => premadeSrc(set, src, width)} alt="" />;
 }
 
-/** A painted jumper from /public/brand/jumpers. It hangs beside its club's name, so it has no alt text. */
+/**
+ * A painted jumper from /public/brand/jumpers. It hangs beside its club's name, so it has no alt text.
+ * It loads with the page, not on scroll, so a page printed from the top has every jumper. It loads
+ * last, at low priority, which also stops React from preloading each one.
+ */
 export function JumperImage(
   props: Omit<ImageProps, 'src' | 'alt' | 'width' | 'height' | 'loader'> & { src: string }
 ) {
-  return <PremadeImage {...props} set="jumper" width={584} height={1058} />;
+  return (
+    <PremadeImage
+      loading="eager"
+      fetchPriority={props.preload ? undefined : 'low'}
+      {...props}
+      set="jumper"
+      width={584}
+      height={1058}
+    />
+  );
 }

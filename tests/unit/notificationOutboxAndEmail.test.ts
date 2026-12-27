@@ -112,6 +112,7 @@ describe('Email rendering and Resend outbox dispatcher', () => {
   it('dispatches pending deliveries via Resend with RFC 8058 one-click unsubscribe headers', async () => {
     prismaMock.notificationDelivery.updateMany
       .mockResolvedValueOnce({ count: 0 })
+      .mockResolvedValueOnce({ count: 0 })
       .mockResolvedValue({ count: 1 });
     prismaMock.notificationDelivery.findMany.mockResolvedValue([
       {
@@ -193,6 +194,7 @@ describe('Email rendering and Resend outbox dispatcher', () => {
 
   it('marks deliveries SKIPPED when RESEND_API_KEY is absent', async () => {
     prismaMock.notificationDelivery.updateMany
+      .mockResolvedValueOnce({ count: 0 })
       .mockResolvedValueOnce({ count: 0 })
       .mockResolvedValue({ count: 1 });
     prismaMock.notificationDelivery.findMany.mockResolvedValue([

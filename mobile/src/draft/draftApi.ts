@@ -1,5 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query';
 
+import { normalizeOvernightPauseWindow } from '@/lib/draftQuietHours';
+import { isSlowDraftPickSeconds } from '@/lib/draftSettings';
+
 import { api } from '~/api/client';
 
 import type { DraftBoard, DraftRoom } from './draftModel';
@@ -51,6 +54,12 @@ export async function loadRoom(draftId: string, signal?: AbortSignal): Promise<D
     blockers: draft.draftReadiness.blockers,
     startAt: current?.startAt ?? null,
     timeZone: settings.draft.timeZone,
+    overnightPause: isSlowDraftPickSeconds(draft.timePerPick)
+      ? normalizeOvernightPauseWindow(
+          settings.draft.overnightPauseStartHour,
+          settings.draft.overnightPauseEndHour
+        )
+      : null,
     limits: settings.roster.positionLimits,
     memberCount: leagueDraft.memberCount,
     maxTeams: leagueDraft.maxTeams,
@@ -122,11 +131,16 @@ export async function loadQueue(draftId: string, signal?: AbortSignal) {
   return (await api<DraftQueueAnswer>(`${path(draftId)}/pre-queue`, { signal })).queue;
 }
 
-export async function saveQueue(draftId: string, playerIds: readonly string[]) {
+/** `basePlayerIds` is the list the change was made on, so the server keeps changes from elsewhere. */
+export async function saveQueue(
+  draftId: string,
+  playerIds: readonly string[],
+  basePlayerIds: readonly string[]
+) {
   const queue = playerIds.map((playerId, index) => ({ playerId, rank: index + 1 }));
   const answer = await api<DraftQueueAnswer>(`${path(draftId)}/pre-queue`, {
     method: 'PUT',
-    body: { queue },
+    body: { queue, basePlayerIds },
   });
   return answer.queue;
 }

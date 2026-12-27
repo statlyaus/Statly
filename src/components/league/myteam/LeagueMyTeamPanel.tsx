@@ -175,6 +175,11 @@ export function LeagueMyTeamPanel(props: {
           )}
 
           {dirty ? <MyTeamSaveBar team={team} /> : null}
+          {!dirty && saveState.kind === 'error' ? (
+            <p role="alert" className="text-sm font-semibold text-destructive-text">
+              Not saved: {saveState.message}
+            </p>
+          ) : null}
         </div>
       ) : null}
     </section>

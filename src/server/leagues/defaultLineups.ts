@@ -151,7 +151,8 @@ function lastPickAt(
  * The default is the member's previous lineup (players still in the squad and in position), with
  * gaps filled by position from fit players; a member with no earlier lineup gets a team picked
  * by position. Managers only need to confirm changes, and no matchup goes unscored because a
- * team never set a lineup. Members who already have a lineup for the round are left untouched.
+ * team never set a lineup. Members who already have players in a lineup for the round are left untouched;
+ * a lineup with nobody in it counts as not set, because a drop or a trade can empty one.
  *
  * The default stands in for the lineup the coach could have had, so it leaves out a player who is in
  * another member's lineup for the round, and one who joined the squad (other than by the draft
@@ -159,7 +160,7 @@ function lastPickAt(
  * roster of that moment; when the league is busy the rest wait for the next run.
  *
  * Returns the number of lineups created, and adds to `nobodyEligible` each member whose whole squad was
- * left out: that team had nobody to play, so scoring lets it forfeit (`loadRoundForfeits`).
+ * left out or fits no spot: that team had nobody to play, so scoring lets it forfeit (`loadRoundForfeits`).
  */
 export async function ensureDefaultLineups({
   leagueId,
@@ -187,7 +188,7 @@ export async function ensureDefaultLineups({
   const seasonId = activeSeasonIdOf(league);
 
   const existing = await client.leagueLineup.findMany({
-    where: { leagueId, seasonId, round, memberId: { in: uniqueMemberIds } },
+    where: { leagueId, seasonId, round, memberId: { in: uniqueMemberIds }, players: { some: {} } },
     select: { memberId: true },
   });
   const withLineup = new Set(existing.map((lineup) => lineup.memberId));
@@ -247,15 +248,16 @@ export async function ensureDefaultLineups({
   }
 
   const locksByGame = rules.lockPolicy === 'INDIVIDUAL_GAME_START';
+  const readIds = new Set(roster.map((player) => player.playerId));
   const createFor = (memberId: string) =>
     client.$transaction(async (tx): Promise<boolean> => {
       await lockLeagueRowOrBusy(tx, leagueId, INTERACTIVE_LEAGUE_LOCK.waitMs);
       // A save or another run may have stored one while this one read its feeds; theirs wins.
       const saved = await tx.leagueLineup.findUnique({
         where: { leagueId_seasonId_memberId_round: { leagueId, seasonId, memberId, round } },
-        select: { id: true },
+        select: { id: true, _count: { select: { players: true } } },
       });
-      if (saved) return false;
+      if (saved && saved._count.players > 0) return false;
 
       const currentRows = await tx.leagueRosterPlayer.findMany({
         where: { leagueId, memberId },
@@ -283,13 +285,16 @@ export async function ensureDefaultLineups({
           })
           .map((row) => row.playerId)
       );
-      if (eligibleIds.size === 0) {
-        // Without the game times, who joined too late is a guess, so nobody forfeits on it.
-        if (currentRows.length > 0 && (fixtureResult.ok || !locksByGame)) {
+      const nobodyToPlay = () => {
+        // Without the game times, who joined too late is a guess, so nobody forfeits on it. Nor on a
+        // squad that has grown since it was read: the next run sees the new player.
+        const allRead = currentRows.every((row) => readIds.has(row.playerId));
+        if (allRead && currentRows.length > 0 && (fixtureResult.ok || !locksByGame)) {
           nobodyEligible?.add(memberId);
         }
         return false;
-      }
+      };
+      if (eligibleIds.size === 0) return nobodyToPlay();
 
       const previous = await tx.leagueLineup.findFirst({
         where: { leagueId, seasonId, memberId, round: { lt: round } },
@@ -314,23 +319,17 @@ export async function ensureDefaultLineups({
             slotIndex: player.slotIndex,
           })),
       });
-      if (assignments.length === 0) return false;
+      if (assignments.length === 0) return nobodyToPlay();
 
-      await tx.leagueLineup.create({
-        data: {
-          leagueId,
-          seasonId,
-          memberId,
-          round,
-          players: {
-            create: assignments.map((assignment) => ({
-              playerId: assignment.playerId,
-              slot: assignment.slot,
-              slotIndex: assignment.slotIndex,
-            })),
-          },
-        },
-      });
+      const players = {
+        create: assignments.map((assignment) => ({
+          playerId: assignment.playerId,
+          slot: assignment.slot,
+          slotIndex: assignment.slotIndex,
+        })),
+      };
+      if (saved) await tx.leagueLineup.update({ where: { id: saved.id }, data: { players } });
+      else await tx.leagueLineup.create({ data: { leagueId, seasonId, memberId, round, players } });
       return true;
     }, INTERACTIVE_LEAGUE_LOCK.transaction);
 

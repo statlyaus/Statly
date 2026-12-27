@@ -169,7 +169,7 @@ describe('NewLeaguePage draft schedule', () => {
       Object.assign(new Error('HTTP 500: Internal Server Error'), { status: 500 }),
     ],
     ['a network failure', new TypeError('Failed to fetch')],
-  ])('keeps the generic retry message for %s', async (_label, failure) => {
+  ])('tells the owner to look before trying again after %s', async (_label, failure) => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     mocks.fetchApi.mockRejectedValue(failure);
     render(<NewLeaguePage />);
@@ -179,7 +179,9 @@ describe('NewLeaguePage draft schedule', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create league' }));
 
-    expect(await screen.findByText('League not created. Try again.')).toBeInTheDocument();
+    expect(
+      await screen.findByText(/^We could not confirm that your league was created/)
+    ).toBeInTheDocument();
   });
 
   it('offers no Bloodsucker format while it is held back (flag off)', () => {

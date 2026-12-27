@@ -14,6 +14,7 @@ export type PlayerIdentityBlockerCode =
   | 'DRAFT_PICK_COLLISION'
   | 'LEAGUE_OWNERSHIP_CONFLICT'
   | 'LEGACY_OWNERSHIP_CONFLICT'
+  | 'KEEPER_CONFLICT'
   | 'INVALID_LEGACY_ROSTER'
   | 'PENDING_ACTION_REFERENCE'
   | 'LINEUP_COLLISION'
@@ -39,6 +40,8 @@ export type PlayerIdentityConsolidationPlan = {
     preDraftQueues: number;
     queueItems: number;
     rosterPlayers: number;
+    keepers: number;
+    priorRosterPlayers: number;
     lineupPlayers: number;
     autosubs: number;
     tradePlayers: number;
@@ -56,6 +59,8 @@ type PlannerClient = Pick<
   | 'preDraftQueue'
   | 'queueItem'
   | 'leagueRosterPlayer'
+  | 'leagueKeeper'
+  | 'leaguePriorRosterPlayer'
   | 'leagueLineupPlayer'
   | 'leagueLineupAutosub'
   | 'leagueTradePlayer'
@@ -203,6 +208,8 @@ export async function planPlayerIdentityConsolidation(
         preDraftQueues: 0,
         queueItems: 0,
         rosterPlayers: 0,
+        keepers: 0,
+        priorRosterPlayers: 0,
         lineupPlayers: 0,
         autosubs: 0,
         tradePlayers: 0,
@@ -277,6 +284,8 @@ export async function planPlayerIdentityConsolidation(
     preDraftQueues,
     queueItems,
     rosterPlayers,
+    keepers,
+    priorRosterPlayers,
     lineupPlayers,
     autosubs,
     tradePlayers,
@@ -293,6 +302,8 @@ export async function planPlayerIdentityConsolidation(
     client.preDraftQueue.findMany({ where: { playerId: { in: referencedPlayerIds } } }),
     client.queueItem.findMany({ where: { playerId: { in: referencedPlayerIds } } }),
     client.leagueRosterPlayer.findMany({ where: { playerId: { in: referencedPlayerIds } } }),
+    client.leagueKeeper.findMany({ where: { playerId: { in: referencedPlayerIds } } }),
+    client.leaguePriorRosterPlayer.findMany({ where: { playerId: { in: referencedPlayerIds } } }),
     client.leagueLineupPlayer.findMany({ where: { playerId: { in: referencedPlayerIds } } }),
     client.leagueLineupAutosub.findMany({
       where: {
@@ -415,6 +426,30 @@ export async function planPlayerIdentityConsolidation(
     });
   }
 
+  // Within one season a player can be kept by, and carried over from, only one team.
+  type CarriedOverRow = Record<'leagueId' | 'seasonId' | 'memberId' | 'playerId', string>;
+  for (const [name, carriedOver] of [
+    ['keepers', keepers],
+    ['previous squads', priorRosterPlayers],
+  ] satisfies Array<[string, CarriedOverRow[]]>) {
+    for (const [key, rows] of groupBy<CarriedOverRow>(
+      carriedOver,
+      (row) =>
+        `${row.leagueId}\u0000${row.seasonId}\u0000${projectedPlayerId(row.playerId, aliasMap)}`
+    )) {
+      if (new Set(rows.map((row) => row.memberId)).size < 2) continue;
+      if (!rows.some((row) => aliasIds.has(row.playerId))) continue;
+      const [leagueId, seasonId, canonicalPlayerId] = key.split('\u0000');
+      blockers.push({
+        code: 'KEEPER_CONFLICT',
+        canonicalPlayerId,
+        scopeId: leagueId,
+        aliasIds: rows.map((row) => row.playerId),
+        message: `League ${leagueId} season ${seasonId} has aliases of ${canonicalPlayerId} in different members' ${name}.`,
+      });
+    }
+  }
+
   for (const [key, rows] of groupBy(
     lineupPlayers,
     (row) => `${row.lineupId}\u0000${projectedPlayerId(row.playerId, aliasMap)}`
@@ -505,6 +540,8 @@ export async function planPlayerIdentityConsolidation(
       preDraftQueues: preDraftQueues.filter((row) => aliasIds.has(row.playerId)).length,
       queueItems: queueItems.filter((row) => aliasIds.has(row.playerId)).length,
       rosterPlayers: rosterPlayers.filter((row) => aliasIds.has(row.playerId)).length,
+      keepers: keepers.filter((row) => aliasIds.has(row.playerId)).length,
+      priorRosterPlayers: priorRosterPlayers.filter((row) => aliasIds.has(row.playerId)).length,
       lineupPlayers: lineupPlayers.filter((row) => aliasIds.has(row.playerId)).length,
       autosubs: autosubs.filter(
         (row) => aliasIds.has(row.outgoingPlayerId) || aliasIds.has(row.replacementPlayerId)

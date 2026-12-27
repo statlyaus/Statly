@@ -28,6 +28,7 @@ import {
   validateLeagueCategories,
   validateLeagueName,
 } from '@/server/leagues/createLeagueContract';
+import { findActiveSeasonDraft } from '@/server/draft/activeSeasonDraft';
 import { readDraftStarted } from '@/server/leagues/draftStarted';
 import {
   getMaxTeamsUpdateError,
@@ -193,9 +194,8 @@ export function toSettingsResponse(
 }
 
 /**
- * Refused when the league has started a new season since the form was loaded or the save began. The
- * form sends every field, so it would put last season's draft time, trade deadline and Bloodsucker
- * back into the new one.
+ * Refused when the league has started a new season since the form was loaded or the save began. It
+ * could put last season's draft time, trade deadline or Bloodsucker into the new one.
  */
 const SEASON_CHANGED = {
   error:
@@ -390,7 +390,7 @@ export async function updateLeagueSettings(input: {
     draftStarted,
   });
 
-  // The settings form sends every field on each save, so a lock refuses changed values only.
+  // A caller may send a field it did not change, so a lock refuses changed values only.
   const currentCategories = normalizeLeagueCategories(prismaLeague.categoriesJson);
   const scoringSettingsChanged =
     !sameValue(categories, currentCategories) ||
@@ -421,6 +421,21 @@ export async function updateLeagueSettings(input: {
       ok: false,
       status: 409,
       body: { error: 'FAAB budget is locked once waiver claims exist' },
+    };
+  }
+
+  // Nothing starts a draft whose time has already passed, so a new time has to be ahead. The stored
+  // time is let through: other settings are still saved on and after draft day.
+  if (
+    draftDate &&
+    !draftStarted &&
+    draftDate.getTime() !== prismaLeague.settings.startAt?.getTime() &&
+    draftDate.getTime() <= Date.now()
+  ) {
+    return {
+      ok: false,
+      status: 400,
+      body: { error: 'Choose a draft start time in the future.' },
     };
   }
 
@@ -662,6 +677,18 @@ export async function updateLeagueSettings(input: {
   const nextTradeReview =
     tradeReview ?? normalizeTradeReview(prismaLeague.settings.tradeReviewMode);
 
+  // Pausing works out the time left from the stored overnight pause and time zone, so changing them
+  // under a running clock would shorten or stretch the turn it is on.
+  const clockHoursChanged =
+    (isSlowDraftPickSeconds(effectivePickSeconds) ||
+      isSlowDraftPickSeconds(prismaLeague.settings.pickSeconds)) &&
+    ((nextOvernightPauseStartHour !== undefined &&
+      nextOvernightPauseStartHour !== (prismaLeague.settings.overnightPauseStartHour ?? null)) ||
+      (nextOvernightPauseEndHour !== undefined &&
+        nextOvernightPauseEndHour !== (prismaLeague.settings.overnightPauseEndHour ?? null)) ||
+      (timeZone !== prismaLeague.settings.timeZone &&
+        typeof prismaLeague.settings.overnightPauseStartHour === 'number'));
+
   // The locks above were read outside any transaction, so a draft start or publication can land
   // between that read and this write. Re-read them under the League row lock (taken by draft
   // start too) and the settings row lock (taken by publication's write), then write. The values
@@ -696,6 +723,18 @@ export async function updateLeagueSettings(input: {
         refused: { error: currentLocks.draftStructure, code: 'DRAFT_STRUCTURE_LOCKED' },
         draftStarted: lockedDraftStarted,
       };
+    }
+    if (clockHoursChanged && lockedDraftStarted) {
+      const running = await findActiveSeasonDraft(tx, id, { status: true });
+      if (running?.status === 'LIVE') {
+        return {
+          refused: {
+            error: 'Pause the draft before you change its overnight pause or time zone.',
+            code: 'DRAFT_CLOCK_RUNNING',
+          },
+          draftStarted: lockedDraftStarted,
+        };
+      }
     }
     // Past this point nobody can claim or remove an imported team, so it holds no spot.
     const stillForming = !lockedDraftStarted && !lockedSettings?.competitionPublishedAt;

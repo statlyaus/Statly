@@ -240,6 +240,8 @@ function LeagueInvitePreviewSection({
   );
 }
 
+const PREVIEW_UNAVAILABLE = 'The league for this code did not load. You can still try to join.';
+
 export default function JoinLeaguePage(): ReactElement {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
@@ -254,6 +256,8 @@ export default function JoinLeaguePage(): ReactElement {
   );
   const [preview, setPreview] = useState<InvitePreviewData | null>(null);
   const [previewRequest, setPreviewRequest] = useState(0);
+  /** Why the code opened no league, so a dead link says so before anyone signs up for it. */
+  const [previewProblem, setPreviewProblem] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [alreadyIn, setAlreadyIn] = useState<{ leagueId: string; message: string } | null>(null);
@@ -279,6 +283,7 @@ export default function JoinLeaguePage(): ReactElement {
   }, [searchParams]);
 
   useEffect(() => {
+    setPreviewProblem('');
     if (code.length !== LEAGUE_CONSTRAINTS.code.length) {
       setPreview(null);
       return;
@@ -292,7 +297,12 @@ export default function JoinLeaguePage(): ReactElement {
           signal: controller.signal,
         });
         if (!response.ok) {
-          if (!cancelled) setPreview(null);
+          const refusal = (await response.json().catch(() => null)) as { error?: string } | null;
+          if (cancelled) return;
+          setPreview(null);
+          setPreviewProblem(
+            response.status < 500 && refusal?.error ? refusal.error : PREVIEW_UNAVAILABLE
+          );
           return;
         }
         const payload = (await response.json().catch(() => null)) as {
@@ -313,7 +323,9 @@ export default function JoinLeaguePage(): ReactElement {
           }
         }
       } catch {
-        if (!cancelled) setPreview(null);
+        if (cancelled) return;
+        setPreview(null);
+        setPreviewProblem(PREVIEW_UNAVAILABLE);
       }
     }
 
@@ -439,6 +451,17 @@ export default function JoinLeaguePage(): ReactElement {
                 <span className="tracking-[0.15em]">{code}</span>
               </p>
             ) : null}
+            {previewProblem ? (
+              <p
+                role="alert"
+                className={cn(
+                  alertStyles({ tone: 'outage' }),
+                  'mt-3 px-4 py-3 text-sm font-medium'
+                )}
+              >
+                {previewProblem}
+              </p>
+            ) : null}
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
               {selectedSlotId && teamName
                 ? `Sign in or create an account to claim ${teamName}.`
@@ -561,6 +584,17 @@ export default function JoinLeaguePage(): ReactElement {
               <p id="code-hint" className="mt-2 text-sm text-muted-foreground">
                 Type the 8-character code or paste the invite link your commissioner sent.
               </p>
+              {previewProblem && !error && !alreadyIn ? (
+                <p
+                  role="alert"
+                  className={cn(
+                    alertStyles({ tone: 'outage' }),
+                    'mt-2 px-4 py-3 text-sm font-medium'
+                  )}
+                >
+                  {previewProblem}
+                </p>
+              ) : null}
             </div>
 
             <div>

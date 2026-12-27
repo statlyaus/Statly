@@ -197,7 +197,7 @@ export function ScoreStrip({ fixture }: { readonly fixture: UpcomingFixture }): 
           tabIndex={0}
           className={cn('min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]', focusInset)}
         >
-          <ul className="flex">
+          <ul className="flex print:flex-wrap">
             {ordered.map((match) => (
               <Cell
                 key={match.matchUid}

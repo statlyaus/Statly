@@ -48,7 +48,6 @@ function getActionLabel(type: AvailabilityActionType, fallback: string): string 
   if (type === 'trade') return 'Trade';
   if (type === 'waiver') return 'Claim';
   if (type === 'add') return 'Add';
-  if (type === 'roster') return 'View roster';
   return fallback;
 }
 

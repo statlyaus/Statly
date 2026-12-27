@@ -51,6 +51,7 @@ function makeResearchPayload(
       statSeasons,
       draft,
       queuePlayerIds: [] as string[],
+      keptPlayerIds: [] as string[],
       watchedPlayerIds: [] as string[],
       watchlistItems: [] as Array<{ playerId: string; priority: number; notes: string | null }>,
       players: [
@@ -232,7 +233,10 @@ describe('LeaguePlayersResearchPanel', () => {
         '/api/drafts/draft-1/pre-queue',
         expect.objectContaining({
           method: 'PUT',
-          body: JSON.stringify({ queue: [{ playerId: 'p-daicos', rank: 1 }] }),
+          body: JSON.stringify({
+            queue: [{ playerId: 'p-daicos', rank: 1 }],
+            basePlayerIds: [],
+          }),
         }),
         'user-1'
       );
@@ -242,6 +246,24 @@ describe('LeaguePlayersResearchPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Compare Nick Daicos across seasons' }));
     const drawer = screen.getByRole('dialog', { name: 'Nick Daicos' });
     expect(within(drawer).getByText('Multi-year comparison')).toBeInTheDocument();
+  });
+
+  it('leaves out players a team is keeping, and says so', async () => {
+    const payload = makeResearchPayload();
+    const [daicos] = payload.data.players;
+    payload.data.players = [daicos, { ...daicos, id: 'p-kept', name: 'Kept Player' }];
+    payload.data.keptPlayerIds = ['p-kept'];
+    authenticatedFetchMock.mockResolvedValue({ ok: true, json: async () => payload });
+
+    render(<LeaguePlayersResearchPanel league={sampleLeague} currentUserId="user-1" />);
+
+    expect(await screen.findByText(/1 player is being kept by a team/)).toBeInTheDocument();
+    expect(screen.getAllByText('Nick Daicos').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Kept Player')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View keepers' })).toHaveAttribute(
+      'href',
+      '/leagues/league-1?tab=draft'
+    );
   });
 
   it('shows full research before a draft is scheduled and explains when shortlist sync unlocks', async () => {

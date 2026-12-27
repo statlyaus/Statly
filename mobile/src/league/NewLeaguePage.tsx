@@ -9,6 +9,7 @@ import { FANTASY_CATEGORIES, REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fant
 import { LEAGUE_CONSTRAINTS } from '@/types/leagues';
 
 import { saveTeamName } from '~/account/accountApi';
+import { ApiError } from '~/api/client';
 import { links } from '~/config';
 import { colors, space, touchTarget } from '~/theme';
 import { Button, confirmHaptic } from '~/ui/Button';
@@ -151,9 +152,7 @@ export default function NewLeaguePage() {
         />
       </Section>
 
-      {create.isError ? (
-        <Notice tone="error" message={`League not made. ${errorMessage(create.error)}`} />
-      ) : null}
+      {create.isError ? <Notice tone="error" message={createProblem(create.error)} /> : null}
       <View style={styles.form}>
         <Button
           title="Create league"
@@ -164,6 +163,13 @@ export default function NewLeaguePage() {
       </View>
     </Screen>
   );
+}
+
+/** A lost answer may have come after the league was saved, and a second try would make a second one. */
+function createProblem(error: unknown): string {
+  return error instanceof ApiError && error.status >= 400 && error.status < 500
+    ? `League not made. ${error.message}`
+    : 'We could not confirm that your league was made. Look for it in your leagues before you try again.';
 }
 
 function TeamNameField({

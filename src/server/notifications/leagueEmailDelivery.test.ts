@@ -78,12 +78,20 @@ function useInMemoryOutbox() {
       where,
       data,
     }: {
-      where: { id?: string; status?: string; attempts?: number; createdAt?: { lt: Date } };
+      where: {
+        id?: string;
+        status?: string;
+        attempts?: number;
+        createdAt?: { lt: Date };
+        eventType?: string | object;
+      };
       data: object;
     }) => {
       const matches = rows.filter((row) =>
         where.createdAt
-          ? isUnfinished(row) && row.createdAt < where.createdAt.lt
+          ? isUnfinished(row) &&
+            row.createdAt < where.createdAt.lt &&
+            (typeof where.eventType !== 'string' || row.eventType === where.eventType)
           : row.id === where.id && row.status === where.status && row.attempts === where.attempts
       );
       matches.forEach((row) => Object.assign(row, data, { updatedAt: clock }));
@@ -245,6 +253,24 @@ describe('league emails from queue to Resend', () => {
     expect(result).toEqual({ checked: 2, sent: 1, failed: 0, skipped: 1 });
     expect(rows.map((row) => row.status)).toEqual(['SKIPPED', 'SENT']);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a lineup reminder after an hour, and one the coach has since turned off', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(resendOk());
+    await queueTradeOffer();
+    await queueTradeOffer();
+    for (const row of rows) row.eventType = 'LINEUP_REMINDER';
+    rows[0].createdAt = new Date(clock.getTime() - 61 * 60 * 1000);
+    mocks.prisma.leagueMember.findFirst.mockResolvedValue({
+      notificationSettingsJson: { lineupReminder: false },
+    });
+
+    expect(await dispatch(fetchMock)).toEqual({ checked: 2, sent: 0, failed: 0, skipped: 2 });
+    expect(rows.map((row) => row.lastError)).toEqual([
+      'Too old to send',
+      'Lineup reminders turned off',
+    ]);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('keeps the address out of the stored error when Resend quotes it back', async () => {

@@ -306,6 +306,41 @@ export function normalizeLeagueSettingsPayload(
   };
 }
 
+function changedFields<T extends object>(before: T, after: T): Partial<T> {
+  const keys = Object.keys(after) as (keyof T)[];
+  return Object.fromEntries(
+    keys
+      .filter((key) => JSON.stringify(after[key]) !== JSON.stringify(before[key]))
+      .map((key) => [key, after[key]])
+  ) as Partial<T>;
+}
+
+/**
+ * The save for a form that loaded `before` and now holds `after`: only what changed. The settings
+ * route leaves a missing field as it is stored, so nothing the form did not touch is written back.
+ */
+export function changedLeagueSettings(
+  before: LeagueSettingsResponse,
+  after: LeagueSettingsResponse
+): Record<string, unknown> {
+  const { overnightPauseStartHour, overnightPauseEndHour } = after.draft;
+  const draft = changedFields(before.draft, after.draft);
+  // The route checks the overnight pause as a pair.
+  const pauseChanged = 'overnightPauseStartHour' in draft || 'overnightPauseEndHour' in draft;
+  return {
+    seasonId: after.seasonId,
+    league: changedFields(before.league, after.league),
+    scoring: changedFields(before.scoring, after.scoring),
+    format: changedFields(before.format, after.format),
+    roster: changedFields(before.roster, after.roster),
+    draft: {
+      ...draft,
+      ...(pauseChanged ? { overnightPauseStartHour, overnightPauseEndHour } : {}),
+    },
+    waiver: changedFields(before.waiver, after.waiver),
+  };
+}
+
 export function toDateTimeLocalValue(value: string, timeZone?: string): string {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return '';

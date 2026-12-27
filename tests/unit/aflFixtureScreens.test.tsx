@@ -3,6 +3,7 @@ import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FixtureRoundList } from '@/components/aflFixture/FixtureRoundList';
+import { RoundPicker } from '@/components/aflFixture/RoundPicker';
 import { ScoreStrip } from '@/components/aflFixture/ScoreStrip';
 import type { FixtureRoundView, MatchScore } from '@/lib/aflFixtureView';
 
@@ -46,6 +47,13 @@ afterEach(() => {
   fetchMock.mockReset();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+it('prints every match and every round, on more rows where one is too narrow', () => {
+  at('2026-12-26T12:00:00Z');
+  render(<ScoreStrip fixture={{ season: 2027, preseason: true, rounds: [round()] }} />);
+  render(<RoundPicker rounds={[{ round: 1, finalsWeek: null }]} selected={1} />);
+  for (const list of screen.getAllByRole('list')) expect(list).toHaveClass('print:flex-wrap');
 });
 
 describe('the home page fixture', () => {

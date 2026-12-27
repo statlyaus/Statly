@@ -75,6 +75,7 @@ function aggregate(overrides: Record<string, unknown> = {}) {
 const tx = {
   $queryRaw: vi.fn().mockResolvedValue([]),
   player: { count: vi.fn().mockResolvedValue(500) },
+  notificationDelivery: { deleteMany: vi.fn() },
   league: {
     findUnique: vi.fn().mockResolvedValue({
       settings: { leagueFormat: 'STANDARD', bloodsuckerMemberId: null },

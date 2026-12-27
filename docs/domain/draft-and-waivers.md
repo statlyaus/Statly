@@ -146,7 +146,18 @@ reason `KEEPERS_UPDATED`). When `startDraft` runs, each drafting team's locked k
 materialised as `Pick` rows (`isKeeper: true`) in that team's earliest owned pick slots (honouring
 `DraftPickOwnership` swaps and positional roster limits), removed from all pre-draft queues, and
 skipped automatically by `findNextUnfilledPick` / `buildNextDraftState` so the live draft opens on
-the first unfilled pick and projects kept players straight onto each team's roster.
+the first unfilled pick and projects kept players straight onto each team's roster. A keeper who has
+left the AFL list or fits no open spot is not placed; league activity then names the player and
+the team. Until the draft starts, player lists show a kept player as that team's (`loadKeptPlayers`), not as a
+free agent.
+
+A coach who joins in place of one who left takes over that team's prior-season squad and any keepers
+it had saved, and league activity says so (owner decision, 2026-12-27). `inheritDepartedSquad` does it
+inside the join, under the League row lock. The squad of an imported team goes only to whoever claims
+that team; any other squad goes to the next coach to join, longest departed first. A coach who comes
+back to their own squad keeps it. `startNextSeason` also carries over the squad of a coach who deleted
+their account mid-season, and a roster import takes from a waiting squad only the players it imports.
+A squad nobody has taken when the draft starts goes into the player pool.
 
 ## Queue and watchlist
 
@@ -369,7 +380,8 @@ BullMQ retries it.
 
 `clockDurationSeconds` is captured for the current turn and is immutable for that scheduling revision.
 Changing league settings affects a later turn; it cannot stretch or reset the clock already on the
-clock. A LIVE clock is valid only when it has a positive captured duration, start, deadline, no paused
+clock. The overnight pause, and the time zone it is read in, move the deadline of a slow clock, so
+changing either is refused with `DRAFT_CLOCK_RUNNING` while the draft is `LIVE`: pause it first. A LIVE clock is valid only when it has a positive captured duration, start, deadline, no paused
 remainder, and a deadline at or after its start. Durable convergence repairs malformed legacy anchors
 with a compare-and-swap transition, increments the scheduling revision, and writes a
 `draft:clock-repaired` outbox intent. If another process wins, the loser reloads the winner rather than

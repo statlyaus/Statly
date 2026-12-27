@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   membership: vi.fn(),
   leagueFindUnique: vi.fn(),
   rosterFindMany: vi.fn(),
+  keeperFindMany: vi.fn(),
   rosterCount: vi.fn(),
   draftFindFirst: vi.fn(),
   playerFindMany: vi.fn(),
@@ -17,6 +18,7 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     league: { findUnique: mocks.leagueFindUnique },
     leagueRosterPlayer: { findMany: mocks.rosterFindMany, count: mocks.rosterCount },
+    leagueKeeper: { findMany: mocks.keeperFindMany },
     draft: { findFirst: mocks.draftFindFirst },
     player: { findMany: mocks.playerFindMany, findUnique: mocks.playerFindUnique },
     playerSeasonStat: { groupBy: mocks.seasonGroupBy },
@@ -86,6 +88,7 @@ describe('league players', () => {
       { playerId: 'mine', memberId: 'member-1', member: { teamName: 'Mine FC' } },
       { playerId: 'theirs', memberId: 'member-2', member: { teamName: 'Rivals' } },
     ]);
+    mocks.keeperFindMany.mockResolvedValue([]);
     mocks.rosterCount.mockResolvedValue(4);
     mocks.draftFindFirst.mockResolvedValue({ status: 'COMPLETED', picks: [] });
     mocks.teamActionFindMany.mockResolvedValue([
@@ -139,6 +142,24 @@ describe('league players', () => {
 
     expect(ids(during)).toContain('free');
     expect(ids(after).sort()).toEqual(['mine', 'theirs']);
+  });
+
+  it('counts a kept player as owned before the draft', async () => {
+    mocks.keeperFindMany.mockResolvedValue([
+      {
+        playerId: 'free',
+        memberId: 'member-2',
+        member: { teamName: 'Rivals' },
+        league: { settings: { leagueFormat: 'STANDARD', bloodsuckerMemberId: null } },
+      },
+    ]);
+    const page = await loadLeaguePlayers('league-1', 'user-1', { availability: 'owned' });
+
+    expect(page.players.find((player) => player.id === 'free')?.status).toEqual({
+      kind: 'owned',
+      memberId: 'member-2',
+      teamName: 'Rivals',
+    });
   });
 
   it('filters by availability, position and words, and pages what is left', async () => {

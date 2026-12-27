@@ -461,7 +461,7 @@ describe('public trade pages', () => {
     ])
       expect(within(sources).getByText(name)).toBeVisible();
     expect(screen.getByText('Provisional')).toBeVisible();
-    expect(screen.getByRole('heading', { level: 3, name: 'What PAV misses' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 2, name: 'What PAV misses' })).toBeVisible();
   });
 
   it('makes the AFL hub the trades’ front page: ladder, biggest win and seasons', async () => {

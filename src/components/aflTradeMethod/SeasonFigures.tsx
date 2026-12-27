@@ -82,8 +82,8 @@ export function SeasonShare({ d }: { d: DawsonSeason }) {
   const row = 'grid grid-cols-[5rem_1fr_4rem] items-center gap-x-3 sm:gap-x-4';
   const value = 'text-right font-display text-lg font-bold tabular-nums';
   return (
-    <ol className="grid gap-x-16 gap-y-12 lg:grid-cols-2">
-      <li className="grid content-start gap-6">
+    <ol className="grid gap-x-16 gap-y-12 lg:grid-cols-2 max-lg:print:block max-lg:print:space-y-12">
+      <li className="grid break-inside-avoid content-start gap-6">
         <StepHead
           title="Rate the club"
           copy="An average club earns 100 PAV in each part of the game. A better one earns more, and the rest earn less."
@@ -122,7 +122,7 @@ export function SeasonShare({ d }: { d: DawsonSeason }) {
           <span className={TOTAL}>{f0(sum(POOLS.map((k) => d.adelaide.pav[k])))}</span>
         </p>
       </li>
-      <li className="grid content-start gap-6">
+      <li className="grid break-inside-avoid content-start gap-6">
         <StepHead
           title="Share it between the players"
           copy="Each player takes the share his stats earned. Dawson’s is in blue."
@@ -163,7 +163,7 @@ export function ScoreSheet({ k, d }: { k: Pool; d: DawsonSeason }) {
   return (
     <section
       aria-labelledby={`sheet-${k}`}
-      className="ground-white flex flex-col border border-border"
+      className="ground-white flex break-inside-avoid flex-col border border-border"
     >
       <h3 id={`sheet-${k}`} className="heading-card border-b border-foreground p-4">
         {POOL_NAME[k]}

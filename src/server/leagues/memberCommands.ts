@@ -14,6 +14,7 @@ import { writeDraftOrder } from '@/server/draft/draftOrderWriter';
 import { containsObjectionableWord } from '@/server/moderation/objectionableWords';
 
 import { withdrawPublishedFixture } from './fixtureWithdrawal';
+import { inheritDepartedSquad } from './inheritedSquad';
 import { clearBloodsuckerOnDeparture, splitDraftingMembers } from './leagueFormat';
 import { invalidatePendingTradesForMember } from './pendingTradeInvalidation';
 
@@ -84,6 +85,7 @@ async function loadLeagueForCommand(tx: Prisma.TransactionClient, leagueId: stri
           draftSlot: true,
           isCoCommissioner: true,
           joinedAt: true,
+          claimedMigrationSlot: { select: { id: true } },
         },
       },
       drafts: {
@@ -167,7 +169,11 @@ async function endMembership(
   tx: Prisma.TransactionClient,
   league: LeagueForCommand,
   target: LeagueMemberForCommand,
-  input: { actorMemberId: string | null; payload: Record<string, string | boolean> }
+  input: {
+    actorMemberId: string | null;
+    payload: Record<string, string | boolean>;
+    accountDeleted?: boolean;
+  }
 ): Promise<{ leftAt: Date; remaining: LeagueMemberForCommand[]; fixtureWithdrawn: boolean }> {
   const draft = activeSeasonDraftOf(league);
   const beforeDraft = !hasDraftStarted(draft);
@@ -177,10 +183,16 @@ async function endMembership(
     data: { isActive: false, status: 'REMOVED', leftAt, ...(beforeDraft && { draftSlot: null }) },
   });
   if (beforeDraft) {
-    // An imported team goes back to being unclaimed, so someone else can take it.
+    // An imported team goes back to being unclaimed, so someone else can take it. The invite page
+    // names its last coach, which a deleted account must not leave behind.
     await tx.leagueMigrationSlot.updateMany({
       where: { leagueId: league.id, claimedByMemberId: target.id, status: 'CLAIMED' },
-      data: { status: 'UNCLAIMED', claimedByMemberId: null, claimedAt: null },
+      data: {
+        status: 'UNCLAIMED',
+        claimedByMemberId: null,
+        claimedAt: null,
+        ...(input.accountDeleted && { placeholderCoach: null }),
+      },
     });
   }
   const fixtureWithdrawn = beforeDraft && (await withdrawPublishedFixture(tx, league.id));
@@ -193,6 +205,9 @@ async function endMembership(
         memberId: target.id,
         userId: target.userId,
         ...input.payload,
+        // Whoever claims the imported team next takes over this team's squad (inheritedSquad.ts).
+        ...(beforeDraft &&
+          target.claimedMigrationSlot && { migrationSlotId: target.claimedMigrationSlot.id }),
         ...(fixtureWithdrawn && { fixtureWithdrawn }),
       },
     },
@@ -473,6 +488,7 @@ export async function removeDeletedAccountFromLeague(
     ? await endMembership(tx, league, target, {
         actorMemberId: target.id,
         payload: { left: true, reason: 'ACCOUNT_DELETED' },
+        accountDeleted: true,
       })
     : null;
   // Trades belong to a season, so a league without one has none; that never stops a deletion.
@@ -541,7 +557,7 @@ export interface JoinedLeagueMember {
   id: string;
   leagueId: string;
   userId: string;
-  role: 'member';
+  role: 'owner' | 'member';
   teamName: string;
   joinedAt: string;
   isActive: true;
@@ -581,7 +597,8 @@ function nextDefaultTeamName(
  * competition is published (again, if a departure withdrew its fixture). The league row is locked
  * before membership is read, so concurrent joins queue behind each other and cannot both take the last
  * slot, and a join that waits for publication sees it. Someone already in the league is told so before
- * anything else, since a closed league does not concern them.
+ * anything else, since a closed league does not concern them. A league whose every coach has deleted
+ * their account has nobody to run it, so the next to join becomes its owner.
  */
 export async function joinLeague(
   input: JoinLeagueInput,
@@ -598,9 +615,13 @@ export async function joinLeague(
         id: true,
         name: true,
         inviteCode: true,
+        ownerId: true,
+        activeSeasonId: true,
         settings: {
           select: {
             maxTeams: true,
+            keeperCount: true,
+            keeperLockAt: true,
             timeZone: true,
             startAt: true,
             pickOrder: true,
@@ -619,6 +640,7 @@ export async function joinLeague(
             isActive: true,
             status: true,
             draftSlot: true,
+            leftAt: true,
           },
         },
         migrationSlots: {
@@ -739,8 +761,9 @@ export async function joinLeague(
     });
 
     const joinedAt = new Date();
+    const takesOver = activeMembers.length === 0;
     const membership = {
-      role: LeagueRole.MANAGER,
+      role: takesOver ? LeagueRole.OWNER : LeagueRole.MANAGER,
       teamName,
       draftSlot,
       joinedAt,
@@ -762,6 +785,27 @@ export async function joinLeague(
           },
         });
 
+    if (takesOver) {
+      await tx.league.update({ where: { id: league.id }, data: { ownerId: input.userId } });
+      await tx.leagueMember.updateMany({
+        where: { leagueId: league.id, role: LeagueRole.OWNER, id: { not: member.id } },
+        data: { role: LeagueRole.MANAGER },
+      });
+      await tx.leagueCompetitionAudit.create({
+        data: {
+          leagueId: league.id,
+          actorMemberId: member.id,
+          eventType: 'OWNERSHIP_TRANSFERRED',
+          payloadJson: {
+            fromUserId: league.ownerId,
+            toUserId: input.userId,
+            toMemberId: member.id,
+            reason: 'LEAGUE_HAD_NO_MEMBERS',
+          },
+        },
+      });
+    }
+
     if (targetSlot) {
       // Read as unclaimed under the League row lock, which every slot writer takes.
       await tx.leagueMigrationSlot.update({
@@ -769,6 +813,18 @@ export async function joinLeague(
         data: { status: 'CLAIMED', claimedByMemberId: member.id, claimedAt: joinedAt },
       });
     }
+
+    await inheritDepartedSquad(tx, {
+      leagueId: league.id,
+      seasonId: league.activeSeasonId,
+      joiner: { id: member.id, teamName },
+      departed: league.members.filter((candidate) => !isActivePrismaMembership(candidate)),
+      claimedSlotId: targetSlot?.id ?? null,
+      unclaimedSlotIds: unclaimedSlots.map((slot) => slot.id),
+      keeperCount: league.settings?.keeperCount ?? 0,
+      keeperLockAt: league.settings?.keeperLockAt ?? null,
+      now: joinedAt,
+    });
 
     // The new member takes a random place in a random draft order and drafts last in a manual one.
     // With no draft yet they go last: creating a random draft shuffles everyone. BR-09: a Bloodsucker
@@ -792,7 +848,7 @@ export async function joinLeague(
           id: member.id,
           leagueId: league.id,
           userId: input.userId,
-          role: 'member',
+          role: takesOver ? 'owner' : 'member',
           teamName,
           joinedAt: joinedAt.toISOString(),
           isActive: true,

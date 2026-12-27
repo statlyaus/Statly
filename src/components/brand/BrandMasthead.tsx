@@ -36,6 +36,8 @@ export function BrandMasthead({
   compact = false,
   lowered = false,
   variant = 'cobalt',
+  illustrationSrc,
+  illustrationClassName,
   children,
 }: {
   readonly ariaLabel?: string;
@@ -44,9 +46,14 @@ export function BrandMasthead({
   /** More room above the wordmark, for a page with something between the bar and the masthead. */
   readonly lowered?: boolean;
   readonly variant?: BrandMastheadVariant;
+  /** Optional product-specific masthead line drawing replacing the default MCG scene. */
+  readonly illustrationSrc?: string;
+  /** Optional extra utility classes for the decorative masthead drawing (for example opacity). */
+  readonly illustrationClassName?: string;
   readonly children: ReactNode;
 }): ReactElement {
-  const { groundClass, illustrationSrc } = MASTHEAD_VARIANTS[variant];
+  const { groundClass, illustrationSrc: defaultIllustrationSrc } = MASTHEAD_VARIANTS[variant];
+  const resolvedIllustrationSrc = illustrationSrc ?? defaultIllustrationSrc;
 
   return (
     <section
@@ -55,12 +62,15 @@ export function BrandMasthead({
       data-illustration
       className={cn(groundClass, 'relative overflow-hidden')}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element -- decorative SVG cropped by CSS */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- decorative artwork cropped by CSS */}
       <img
-        src={illustrationSrc}
+        src={resolvedIllustrationSrc}
         alt=""
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 hidden h-full w-full object-cover object-right-bottom xl:block"
+        className={cn(
+          'pointer-events-none absolute inset-0 hidden h-full w-full object-cover object-right-bottom xl:block',
+          illustrationClassName
+        )}
       />
       <div
         className={cn(
@@ -70,12 +80,15 @@ export function BrandMasthead({
         )}
       >
         <div className="relative">
-          {/* eslint-disable-next-line @next/next/no-img-element -- decorative SVG cropped by CSS */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- decorative artwork cropped by CSS */}
           <img
-            src={illustrationSrc}
+            src={resolvedIllustrationSrc}
             alt=""
             aria-hidden="true"
-            className="pointer-events-none absolute -top-8 left-1/2 h-[calc(100%+2rem)] w-screen max-w-none -translate-x-1/2 object-cover object-right-bottom xl:hidden"
+            className={cn(
+              'pointer-events-none absolute -top-8 left-1/2 h-[calc(100%+2rem)] w-screen max-w-none -translate-x-1/2 object-cover object-right-bottom xl:hidden',
+              illustrationClassName
+            )}
           />
           <p data-masthead-wordmark="" className="relative m-0 justify-self-start pt-[0.3em]">
             <StatlyWordmark size="mast" className="mb-[0.12em] -ml-[0.034em]" />

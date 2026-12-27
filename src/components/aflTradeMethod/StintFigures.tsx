@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils';
 
 import { DAWSON_SEASONS, DAWSON_TRADE } from './dawsonExample';
-import { f1, f2, lastOf, round, sum, tenthsAddingTo } from './explainerFormat';
+import { f1, lastOf, round, sum, tenthsAddingTo } from './explainerFormat';
 
 const expected = DAWSON_TRADE.expected2026;
 const last = lastOf(DAWSON_TRADE.dawsonLine);
@@ -142,112 +142,6 @@ export function StintColumns() {
           </li>
         ))}
       </ul>
-    </figure>
-  );
-}
-
-type LeadPoint = { label: string; when: string; dawson: number; pick: number; lead: number };
-
-/** Adelaide's lead on the trade each time it was valued: trade day, the draft and each season's end. */
-export const LEAD_POINTS: readonly LeadPoint[] = (() => {
-  const point = (label: string, when: string, dawson: number, pick: number) => ({
-    label,
-    when,
-    dawson,
-    pick,
-    lead: round(dawson - pick, 2),
-  });
-  return [
-    point('Trade', 'Trade day, 2021', DAWSON_TRADE.dawsonAtTrade, DAWSON_TRADE.pickAtTrade),
-    ...DAWSON_TRADE.pickLine.map(({ label, value }) => {
-      const year = /\d{4}/u.exec(label)?.[0] ?? '';
-      const dawson = DAWSON_TRADE.dawsonLine.find(({ season }) => String(season) === year);
-      return point(label.endsWith('draft') ? 'Draft' : year, label, dawson?.value ?? 0, value);
-    }),
-  ];
-})();
-
-/** The lead as a margin chart: up when Adelaide are ahead, down when Sydney are. */
-export function LeadColumns() {
-  const up = 46;
-  const down = 8;
-  const zero = (down / (up + down)) * 100;
-  const pc = (v: number) => (Math.abs(v) / (up + down)) * 100;
-  return (
-    <figure aria-labelledby="lead-title" className="grid gap-2">
-      <figcaption id="lead-title" className="sr-only">
-        Adelaide’s lead over Sydney on this trade, from trade day to the end of 2026
-      </figcaption>
-      <ul className="mb-4 flex flex-wrap gap-x-6 gap-y-1 text-sm sm:text-base" aria-hidden="true">
-        {[
-          { fill: 'bg-primary', text: 'Adelaide ahead' },
-          { fill: 'bg-foreground', text: 'Sydney ahead' },
-        ].map(({ fill, text }) => (
-          <li key={text} className="flex items-center gap-2">
-            <i className={cn('size-3', fill)} />
-            {text}
-          </li>
-        ))}
-      </ul>
-      <div className="relative h-64 sm:h-88" aria-hidden="true">
-        <div className="grid h-full grid-cols-7 gap-1 sm:gap-6">
-          {LEAD_POINTS.map(({ when, lead }) => {
-            const ahead = lead >= 0;
-            return (
-              <div key={when} className="relative">
-                <span
-                  className={cn('absolute inset-x-0', ahead ? 'bg-primary' : 'bg-foreground')}
-                  style={{ bottom: `${ahead ? zero : zero - pc(lead)}%`, height: `${pc(lead)}%` }}
-                />
-                <span
-                  className="absolute inset-x-0 pb-1 text-center font-display text-sm font-bold tabular-nums sm:text-xl"
-                  style={
-                    ahead ? { bottom: `${zero + pc(lead)}%` } : { top: `${100 - zero + pc(lead)}%` }
-                  }
-                >
-                  {f1(Math.abs(lead))}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-        <i
-          className="absolute inset-x-0 border-t border-foreground"
-          style={{ bottom: `${zero}%` }}
-        />
-      </div>
-      <div
-        className={cn('grid grid-cols-7 gap-1 text-center text-muted-foreground sm:gap-6', small)}
-        aria-hidden="true"
-      >
-        {LEAD_POINTS.map(({ when, label }) => (
-          <span key={when}>{label}</span>
-        ))}
-      </div>
-      {/* The wrapper clips it: a table ignores the 1px width that sr-only sets. */}
-      <div className="sr-only">
-        <table>
-          <caption>Value of each side in PAV</caption>
-          <thead>
-            <tr>
-              <th scope="col">When</th>
-              <th scope="col">Dawson</th>
-              <th scope="col">The pick</th>
-              <th scope="col">Adelaide’s lead</th>
-            </tr>
-          </thead>
-          <tbody>
-            {LEAD_POINTS.map(({ when, dawson, pick, lead }) => (
-              <tr key={when}>
-                <th scope="row">{when}</th>
-                <td>{f2(dawson)}</td>
-                <td>{f2(pick)}</td>
-                <td>{f2(lead)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
     </figure>
   );
 }

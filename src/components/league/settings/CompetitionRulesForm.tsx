@@ -38,6 +38,7 @@ export function CompetitionRulesForm({
     editable,
     saveRules,
     publish,
+    countUnclaimedTeams,
   } = settings;
   const badRounds = invalidExcludedRounds(excludedRounds);
   const roundsError =
@@ -49,10 +50,14 @@ export function CompetitionRulesForm({
   const holdSave = isSaving || Boolean(roundsError) || hasFieldErrors;
 
   async function handlePublish(): Promise<void> {
+    const unclaimed = await countUnclaimedTeams();
+    const shutOut =
+      unclaimed > 0
+        ? ` ${unclaimed} imported ${unclaimed === 1 ? 'team has' : 'teams have'} not been claimed. Publish now and ${unclaimed === 1 ? 'its coach' : 'their coaches'} can no longer join, so send the invite link first if you still want ${unclaimed === 1 ? 'that team' : 'those teams'} in.`
+        : '';
     const confirmed = await confirm({
       title: 'Publish competition?',
-      description:
-        'Publishing generates the schedule and permanently locks competition and scoring rules. This cannot be undone.',
+      description: `Publishing generates the schedule and permanently locks competition and scoring rules. This cannot be undone.${shutOut}`,
       confirmLabel: 'Publish competition',
     });
     if (!confirmed) return;

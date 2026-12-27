@@ -23,13 +23,15 @@ export function useMyTeamFieldActions(lineup: MyTeamLineupState) {
     setSelection,
     setFieldCollapsed,
     spots,
-    editable,
+    editable: roundIsOpen,
+    isSaving,
     statColumns,
     positionOf,
     isPlayerLocked,
     selectionName,
     update,
   } = lineup;
+  const editable = roundIsOpen && !isSaving;
 
   /** The action cell for a lineup spot, following the ESPN/Yahoo Move → Move here/Swap pattern. */
   function spotAction(spot: LineupFieldSpot, occupant: SquadPlayer | undefined, locked: boolean) {

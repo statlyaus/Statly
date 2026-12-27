@@ -68,6 +68,12 @@ describe('practiceDraftEngine', () => {
     expect(getTeamIndexForPick(8, 4, 'LINEAR')).toBe(3);
   });
 
+  it('drafts a full 18-team league from its last slot', () => {
+    const state = createPracticeDraftState(makeConfig({ teamCount: 18, userSlot: 18 }), 500);
+    expect(state.teams).toHaveLength(18);
+    expect(state.teams[17]?.isUser).toBe(true);
+  });
+
   it('completes a full practice draft vs bots with every pick legal under roster limits', () => {
     const pool = buildTestPool(30);
     const config = makeConfig({ teamCount: 6, userSlot: 3, format: 'SNAKE' });
@@ -128,9 +134,7 @@ describe('practiceDraftEngine', () => {
     // Pick an available MID further down the board so queue preference is genuinely tested.
     const availableMid = pool.find(
       (player) =>
-        player.position === 'MID' &&
-        !state.draftedPlayerIds.includes(player.id) &&
-        player.rank > 10
+        player.position === 'MID' && !state.draftedPlayerIds.includes(player.id) && player.rank > 10
     )!;
     expect(availableMid).toBeDefined();
 

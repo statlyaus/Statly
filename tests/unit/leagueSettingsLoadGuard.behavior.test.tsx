@@ -115,6 +115,7 @@ describe('league settings save waits for a successful load', () => {
     fireEvent.click(save);
     await waitFor(() => expect(putCalls()).toHaveLength(1));
     const body = JSON.parse(putCalls()[0][1].body as string);
-    expect(body.draft.timeZone).toBe('Australia/Perth');
+    // Nothing was changed, so the save writes nothing back.
+    expect(body.draft).toEqual({});
   });
 });

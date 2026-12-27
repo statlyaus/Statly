@@ -286,13 +286,14 @@ type LineupCleanupDb = Pick<
 >;
 
 /**
- * Removes players who just left a member's roster from that member's unlocked lineup rows, from the
- * round in progress onward. Scored rounds, rounds whose whole lineup has locked (the Thursday lock or
- * a round deadline) and locked rows are history and stay as they are.
+ * Removes players who just left a member's roster from that member's open lineups, from the round in
+ * progress onward. Scored rounds and rounds whose whole lineup has locked (the Thursday lock or a
+ * round deadline) are history and stay as they are.
  *
- * In an earlier round still open behind the newest one, only a player whose match there has not
- * started is removed. The fixture decides that, not the row's `lockedAt`, which keeps the match's
- * old start time after a postponement. Pass the `earlierRounds` and `now` of the move's lock check.
+ * The move's own lock check has already refused a player whose match in the round in progress has
+ * started, so a row's `lockedAt` is not read here: after a postponement it keeps the match's old
+ * start time. In an earlier round still open behind the newest one, only a player whose match there
+ * has not started is removed. Pass the `earlierRounds` and `now` of the move's lock check.
  */
 export async function removePlayersFromOpenLineups(
   tx: LineupCleanupDb,
@@ -313,7 +314,7 @@ export async function removePlayersFromOpenLineups(
   if (open.fromRound !== null) {
     const removed = await tx.leagueLineupPlayer.deleteMany({
       where: {
-        lockedAt: null,
+        ...open.changeableRow,
         playerId: { in: [...input.playerIds] },
         lineup: { ...lineup, round: { gte: open.fromRound, notIn: open.lockedRounds } },
       },
@@ -341,9 +342,9 @@ export async function removePlayersFromOpenLineups(
 }
 
 /**
- * Puts `incomingPlayerId` in the slot `outgoingPlayerId` held in a member's unlocked lineup rows,
- * from the round in progress onward (a Bloodsucker bite, BR-25). Scored rounds, rounds whose whole
- * lineup has locked and locked rows stay as they are. Run it before the roster swap, which then finds
+ * Puts `incomingPlayerId` in the slot `outgoingPlayerId` held in a member's open lineups,
+ * from the round in progress onward (a Bloodsucker bite, BR-25). Scored rounds and rounds whose
+ * whole lineup has locked stay as they are. Run it before the roster swap, which then finds
  * nothing of the outgoing player to remove there; in an earlier open round the swap only removes him
  * and nobody takes his slot.
  *
@@ -367,7 +368,7 @@ export async function replacePlayerInOpenLineups(
 
   const rows = await tx.leagueLineupPlayer.findMany({
     where: {
-      lockedAt: null,
+      ...open.changeableRow,
       playerId: input.outgoingPlayerId,
       lineup: {
         leagueId: input.leagueId,
@@ -390,10 +391,10 @@ export async function replacePlayerInOpenLineups(
   const idsOf = (wanted: boolean) => rows.filter((row) => suits(row) === wanted).map((r) => r.id);
 
   const replaced = await tx.leagueLineupPlayer.updateMany({
-    where: { id: { in: idsOf(true) }, lockedAt: null },
-    data: { playerId: input.incomingPlayerId },
+    where: { id: { in: idsOf(true) } },
+    data: { playerId: input.incomingPlayerId, lockedAt: null },
   });
-  await tx.leagueLineupPlayer.deleteMany({ where: { id: { in: idsOf(false) }, lockedAt: null } });
+  await tx.leagueLineupPlayer.deleteMany({ where: { id: { in: idsOf(false) } } });
   return replaced.count;
 }
 
@@ -411,6 +412,8 @@ async function findOpenLineupRounds(
   fromRound: number | null;
   lockedRounds: number[];
   earlierRounds: number[];
+  /** With no published fixture nothing says a stamped lock is out of date, so it stands. */
+  changeableRow: { lockedAt?: null };
 }> {
   const [seasonId, settings] = await Promise.all([
     requireActiveSeasonId(tx, leagueId),
@@ -419,9 +422,14 @@ async function findOpenLineupRounds(
       select: { competitionRulesVersion: true, competitionRulesJson: true },
     }),
   ]);
-  if (!settings || settings.competitionRulesVersion < 1) {
-    return { seasonId, fromRound: 1, lockedRounds: [], earlierRounds: [] };
-  }
+  const everyLineup = {
+    seasonId,
+    fromRound: 1,
+    lockedRounds: [],
+    earlierRounds: [],
+    changeableRow: { lockedAt: null },
+  };
+  if (!settings || settings.competitionRulesVersion < 1) return everyLineup;
   const rounds = await tx.leagueCompetitionRound.findMany({
     where: currentFixtureRoundWhere({
       leagueId,
@@ -438,7 +446,7 @@ async function findOpenLineupRounds(
     },
   });
   // No fixture is published (a new season, or one that was withdrawn): every lineup can change.
-  if (rounds.length === 0) return { seasonId, fromRound: 1, lockedRounds: [], earlierRounds: [] };
+  if (rounds.length === 0) return everyLineup;
   const fromRound = findFirstOpenRound(rounds, now);
   const rules = normalizeCompetitionRules(settings.competitionRulesJson, 'goals');
   const isLocked = (round: (typeof rounds)[number]) => isRoundLineupLocked(rules, round, now);
@@ -451,5 +459,6 @@ async function findOpenLineupRounds(
     earlierRounds: findEarlierOpenRounds(rounds, now)
       .filter((round) => !isLocked(round))
       .map((round) => round.round),
+    changeableRow: {},
   };
 }

@@ -47,6 +47,7 @@ interface LeaguePlayersApiPayload {
     priority: number;
     notes: string | null;
   }>;
+  keptPlayerIds: string[];
   players: DraftPlayer[];
 }
 
@@ -313,6 +314,8 @@ export function LeaguePlayersResearchPanel({
                 playerId,
                 rank: index + 1,
               })),
+              // Lets the server keep players queued on another device since this list loaded.
+              basePlayerIds: previousQueue,
             }),
           },
           currentUserId
@@ -320,6 +323,10 @@ export function LeaguePlayersResearchPanel({
         if (!response.ok) {
           throw new Error('Pre-draft queue could not be saved.');
         }
+        const saved = (await response.json().catch(() => null)) as {
+          data?: { queue?: { playerId: string }[] };
+        } | null;
+        if (saved?.data?.queue) setQueuePlayerIds(saved.data.queue.map((item) => item.playerId));
         return true;
       } catch {
         setQueuePlayerIds(previousQueue);
@@ -398,14 +405,21 @@ export function LeaguePlayersResearchPanel({
     [playersById, watchlistItems]
   );
 
+  // Only the list leaves them out: a coach who queued one still sees him in the queue.
+  const listedPlayers = useMemo(() => {
+    const kept = new Set(snapshot?.keptPlayerIds);
+    return allPlayers.filter((player) => !kept.has(player.id));
+  }, [allPlayers, snapshot?.keptPlayerIds]);
+  const keptCount = allPlayers.length - listedPlayers.length;
+
   const filteredAndSortedPlayers = useMemo(
     () =>
       sortDraftPlayers(
-        filterDraftPlayers(allPlayers, deferredQuery, positionFilter),
+        filterDraftPlayers(listedPlayers, deferredQuery, positionFilter),
         sortBy,
         categoryDirections
       ),
-    [allPlayers, categoryDirections, deferredQuery, positionFilter, sortBy]
+    [categoryDirections, deferredQuery, listedPlayers, positionFilter, sortBy]
   );
 
   if (!currentUserId) {
@@ -456,7 +470,7 @@ export function LeaguePlayersResearchPanel({
     referenceYear: snapshot?.seasonYear ?? snapshot?.statSeasons[0] ?? null,
     players: filteredAndSortedPlayers,
     allPlayers: allPlayers,
-    totalPlayers: allPlayers.length,
+    totalPlayers: listedPlayers.length,
     selectedCategories: selectedCategories,
     categoryDirections: categoryDirections,
     vorpConfig,
@@ -611,6 +625,20 @@ export function LeaguePlayersResearchPanel({
         puntedCategories={puntedCategories}
         positionLimits={snapshotPositionLimits}
       />
+
+      {keptCount > 0 ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          {keptCount === 1
+            ? '1 player is being kept by a team, so they are not listed. '
+            : `${keptCount} players are being kept by teams, so they are not listed. `}
+          <Link
+            href={`/leagues/${encodeURIComponent(league.id)}?tab=draft`}
+            className="font-semibold text-primary underline-offset-4 hover:underline"
+          >
+            View keepers
+          </Link>
+        </p>
+      ) : null}
 
       {/* The players arrive after the page is up, so choosing here never swaps a painted layout. */}
       {isPhone ? (

@@ -1,5 +1,10 @@
 // No 'server-only' here: the draft worker imports this module outside Next.js.
-import type { NotificationDelivery, Prisma, PrismaClient } from '@prisma/client';
+import {
+  DraftStatus,
+  type NotificationDelivery,
+  type Prisma,
+  type PrismaClient,
+} from '@prisma/client';
 
 import { logger } from '@/lib/logger';
 import { prisma as sharedPrisma } from '@/lib/prisma';
@@ -13,21 +18,22 @@ import {
   type ExpoPushOptions,
   type ExpoPushOutcome,
 } from './expoPush';
-import type { PushEventType } from './pushOutbox';
+import { parseDraftTurnPushKey, type PushEventType } from './pushOutbox';
 
 export const MAX_PUSH_DELIVERY_ATTEMPTS = 3;
 /** Longer than a send can take, so a row still being sent is not picked up again. */
 export const PUSH_RETRY_DELAY_MS = 60 * 1000;
-/** A turn at the draft soon passes, so this is dropped rather than sent late. */
-export const MAX_ON_THE_CLOCK_AGE_MS = 2 * 60 * 1000;
 export const MAX_PUSH_AGE_MS = 60 * 60 * 1000;
 /** Expo asks for receipts to be read after 15 minutes, and keeps them for 24 hours. */
 export const PUSH_RECEIPT_DELAY_MS = 15 * 60 * 1000;
 const PUSH_RECEIPT_LIFE_MS = 24 * 60 * 60 * 1000;
+/** `sendPushesNow` only looks for rows its own request has just queued. */
+const SEND_NOW_WINDOW_MS = 2 * 60 * 1000;
 /** How long a phone that is off may still be sent a notification that has not gone stale. */
 const PUSH_TTL_SECONDS = 24 * 60 * 60;
 
 const ON_THE_CLOCK: PushEventType = 'DRAFT_ON_THE_CLOCK';
+const LINEUP_REMINDER: PushEventType = 'LINEUP_REMINDER';
 
 /** The channels the app creates in `mobile/src/push/device.ts`: Android drops an id it lacks. */
 type AndroidChannel = 'drafts' | 'lineups' | 'trades' | 'chat';
@@ -54,7 +60,7 @@ const ANDROID_CHANNELS: Record<PushEventType, AndroidChannel> = {
   ANNOUNCEMENT: 'chat',
 };
 
-type PushPrisma = Pick<PrismaClient, 'notificationDelivery' | 'pushDevice'>;
+type PushPrisma = Pick<PrismaClient, 'draft' | 'notificationDelivery' | 'pushDevice'>;
 
 export interface PushDispatchOptions extends ExpoPushOptions {
   limit?: number;
@@ -73,6 +79,8 @@ interface ClaimedPush {
   row: NotificationDelivery;
   attempts: number;
   devices: Array<{ id: string; token: string }>;
+  /** When the news is over, so a phone that is off until then is not told. */
+  expiresAt: Date;
 }
 
 const isError = (
@@ -82,11 +90,55 @@ const isError = (
 const errorCode = (outcome: Extract<ExpoPushOutcome, { status: 'error' }>) =>
   outcome.details?.error ?? 'Expo refused the message';
 
-function toMessage(row: NotificationDelivery, token: string, now: Date): ExpoPushMessage {
-  const ttl =
-    row.eventType === ON_THE_CLOCK
-      ? Math.ceil((row.createdAt.getTime() + MAX_ON_THE_CLOCK_AGE_MS - now.getTime()) / 1000)
-      : PUSH_TTL_SECONDS;
+/**
+ * When each row stops being news, or null for a turn at the draft that has already passed. A turn
+ * lasts as long as its clock, which may be a minute or a day, so the draft itself is what says. A
+ * lineup reminder may come only an hour before the lock.
+ */
+async function resolveExpiries(
+  prisma: PushPrisma,
+  rows: readonly NotificationDelivery[],
+  now: Date
+): Promise<Map<string, Date | null>> {
+  const turns = new Map(
+    rows
+      .filter((row) => row.eventType === ON_THE_CLOCK)
+      .map((row) => [row.id, parseDraftTurnPushKey(row.eventKey)])
+  );
+  const draftIds = [...new Set([...turns.values()].flatMap((turn) => turn?.draftId ?? []))];
+  const drafts = draftIds.length
+    ? await prisma.draft.findMany({
+        where: { id: { in: draftIds } },
+        select: {
+          id: true,
+          status: true,
+          currentPick: true,
+          pickDeadlineAt: true,
+          schedulingVersion: true,
+        },
+      })
+    : [];
+  const after = (from: Date, ms: number) => new Date(from.getTime() + ms);
+  return new Map(
+    rows.map((row) => {
+      if (row.eventType === LINEUP_REMINDER) return [row.id, after(row.createdAt, MAX_PUSH_AGE_MS)];
+      if (row.eventType !== ON_THE_CLOCK) return [row.id, after(now, PUSH_TTL_SECONDS * 1000)];
+      const turn = turns.get(row.id);
+      const draft = drafts.find(({ id }) => id === turn?.draftId);
+      if (!turn || !draft) return [row.id, null];
+      if (turn.pick === undefined) {
+        const current = draft.schedulingVersion === turn.schedulingVersion;
+        return [row.id, current ? after(row.createdAt, MAX_PUSH_AGE_MS) : null];
+      }
+      const current = draft.status === DraftStatus.LIVE && draft.currentPick === turn.pick;
+      const deadline = draft.pickDeadlineAt;
+      return [row.id, current && deadline && deadline > now ? deadline : null];
+    })
+  );
+}
+
+function toMessage({ row, expiresAt }: ClaimedPush, token: string, now: Date): ExpoPushMessage {
+  const ttl = Math.min(PUSH_TTL_SECONDS, Math.ceil((expiresAt.getTime() - now.getTime()) / 1000));
   return {
     to: token,
     title: row.subject,
@@ -193,7 +245,7 @@ async function sendRequest(
   let tickets: ExpoPushOutcome[];
   try {
     tickets = await sendExpoMessages(
-      request.flatMap(({ row, devices }) => devices.map(({ token }) => toMessage(row, token, now))),
+      request.flatMap((push) => push.devices.map(({ token }) => toMessage(push, token, now))),
       options
     );
   } catch (error) {
@@ -230,6 +282,7 @@ async function claimAndSend(
     where: { userId: { in: [...new Set(rows.map((row) => row.userId))] } },
     select: { id: true, userId: true, token: true },
   });
+  const expiries = await resolveExpiries(prisma, rows, now);
   const claimed: ClaimedPush[] = [];
   for (const row of rows) {
     const attempts = row.attempts + 1;
@@ -238,7 +291,22 @@ async function claimAndSend(
       data: { attempts },
     });
     if (count === 0) continue;
-    const push = { row, attempts, devices: devices.filter(({ userId }) => userId === row.userId) };
+    const expiresAt = expiries.get(row.id);
+    if (!expiresAt) {
+      await settle(
+        prisma,
+        { row, attempts },
+        { status: 'SKIPPED', lastError: 'The turn has passed' }
+      );
+      result.skipped += 1;
+      continue;
+    }
+    const push = {
+      row,
+      attempts,
+      devices: devices.filter(({ userId }) => userId === row.userId),
+      expiresAt,
+    };
     if (push.devices.length > 0) {
       claimed.push(push);
     } else {
@@ -276,9 +344,10 @@ export async function dispatchPendingPushNotifications(
           ],
         },
         {
+          // A turn may last for hours, so `resolveExpiries` judges those by the draft's own clock.
           OR: [
-            { createdAt: olderThan(MAX_PUSH_AGE_MS) },
-            { eventType: ON_THE_CLOCK, createdAt: olderThan(MAX_ON_THE_CLOCK_AGE_MS) },
+            { eventType: { not: ON_THE_CLOCK }, createdAt: olderThan(MAX_PUSH_AGE_MS) },
+            { createdAt: olderThan(PUSH_TTL_SECONDS * 1000) },
           ],
         },
       ],
@@ -379,7 +448,7 @@ export async function sendPushesNow(
         attempts: 0,
         eventKey: { in: [...eventKeys] },
         // Keeps the search to the newest few rows of the status index.
-        createdAt: { gte: new Date(now.getTime() - MAX_ON_THE_CLOCK_AGE_MS) },
+        createdAt: { gte: new Date(now.getTime() - SEND_NOW_WINDOW_MS) },
       },
     });
     await claimAndSend(prisma, rows, now, options);

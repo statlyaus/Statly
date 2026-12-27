@@ -51,7 +51,8 @@ tests, and this document together.
   days ago (`FINAL_ROUND_STAT_CORRECTION_WINDOW_DAYS`), because AFL stat corrections stop re-scoring a
   season once the league has left it. It also waits while a finished match has been reopened by a
   re-score and is not final again, because the recorded season counts final matches only.
-- The league keeps its members, settings and history. Rosters clear, and there are no keepers. A
+- The league keeps its members, settings and history. Rosters clear. In a keeper league each
+  team first picks who it keeps from last season's squad. A
   member who was removed or left stays out.
 - The Bloodsucker, the first AFL round, the excluded AFL rounds, the trade deadline and the draft time
   are cleared, because each belongs to one season.
@@ -106,6 +107,8 @@ because a missing finalist gives the opponent a walkover (owner decision, 2026-1
   lineups were made. Until then the matchup stays unscored, because the team may still add players.
 - A team whose whole squad joined too late to play the round (see [default lineups](#lineups-and-locks)) had
   nobody to field, so it forfeits the same way.
+- A lineup with nobody in it counts as no lineup, because a drop or a trade can empty one. The team gets a
+  default lineup and forfeits only if nobody in its squad could be picked.
 - Any other team that has roster rows but no lineup does not forfeit. That is a data error, so its matchup, and
   the round, stay open. The same goes for a matchup where one team is empty and the other has players
   but no lineup.

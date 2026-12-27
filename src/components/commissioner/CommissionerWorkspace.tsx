@@ -125,7 +125,7 @@ export default function CommissionerWorkspace({
     const confirmed = await confirm({
       title: `Start the ${nextSeason.year} season?`,
       description:
-        "Every roster is cleared and you set up a new draft. Chat and boards start empty, but anyone who is muted stays muted. Managers, settings and last season's results are kept. This cannot be undone.",
+        "Every roster is cleared and you set up a new draft. If your league keeps players, managers pick their keepers in the Draft tab first. Chat and boards start empty, but anyone who is muted stays muted. Managers, settings and last season's results are kept. This cannot be undone.",
       confirmLabel: `Start ${nextSeason.year} season`,
       tone: 'danger',
     });

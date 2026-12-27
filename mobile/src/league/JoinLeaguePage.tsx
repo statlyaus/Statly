@@ -40,6 +40,9 @@ export default function JoinLeaguePage() {
     enabled: codeReady,
   });
   const openTeams = invite.data?.slots.filter((slot) => slot.status === 'UNCLAIMED') ?? [];
+  // A dead code is worth knowing before anyone makes an account for it.
+  const inviteProblem =
+    invite.error instanceof ApiError && invite.error.status === 404 ? invite.error.message : null;
   const picked = openTeams.find((slot) => slot.id === slotId);
   const pick = (slot: (typeof openTeams)[number]) => {
     setSlotId(slot === picked ? null : slot.id);
@@ -79,6 +82,7 @@ export default function JoinLeaguePage() {
             Sign in or create an account and you come straight back here to join
             {code ? ` with code ${code}` : ''}.
           </Text>
+          {inviteProblem ? <Notice tone="outage" message={inviteProblem} /> : null}
           <Button title="Sign in to join" onPress={() => router.push('/sign-in')} />
           <Button
             title="Create an account"
@@ -111,6 +115,8 @@ export default function JoinLeaguePage() {
           <Text tone="secondary">
             {`${invite.data.leagueName} has ${invite.data.memberCount} of ${invite.data.maxTeams} teams.`}
           </Text>
+        ) : inviteProblem && !join.isError ? (
+          <Notice tone="outage" message={inviteProblem} />
         ) : null}
       </View>
       {openTeams.length ? (

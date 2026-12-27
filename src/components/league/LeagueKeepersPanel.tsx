@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Lock, ShieldCheck } from 'lucide-react';
 
 import { LeagueKeeperImportPanel } from '@/components/league/LeagueKeeperImportPanel';
-import { badgeStyles, buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
+import { alertStyles, badgeStyles, buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type { KeeperImportPlayerPoolItem } from '@/lib/leagues/keeperImport';
 import { formatLeagueTime } from '@/lib/leagueTime';
@@ -28,6 +28,8 @@ export function LeagueKeepersPanel({
   const [data, setData] = useState<LeagueKeepersReadModel | null>(null);
   const [activeMemberId, setActiveMemberId] = useState<string>('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -49,6 +51,7 @@ export function LeagueKeepersPanel({
     setPlayerPool(null);
     setStatusMessage(null);
     setErrorMessage(null);
+    setLoadFailed(false);
     if (!currentUserId) return;
     let cancelled = false;
     void authenticatedFetch(
@@ -58,23 +61,50 @@ export function LeagueKeepersPanel({
     )
       .then((res) => res.json())
       .then((payload: { success?: boolean; data?: LeagueKeepersReadModel }) => {
-        if (cancelled || !payload?.success || !payload.data) return;
+        if (cancelled) return;
+        if (!payload?.success || !payload.data) {
+          setLoadFailed(true);
+          return;
+        }
         setData(payload.data);
         syncTeamSelection(payload.data);
       })
       .catch(() => {
-        // Non-blocking: draft manager remains usable if keeper summary fails to load.
+        if (!cancelled) setLoadFailed(true);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [currentUserId, leagueId, syncTeamSelection]);
+  }, [currentUserId, leagueId, loadAttempt, syncTeamSelection]);
 
   const activeTeam: TeamKeeperState | null = useMemo(
     () => data?.teams.find((team) => team.memberId === activeMemberId) ?? null,
     [data, activeMemberId]
   );
+
+  if (!data && loadFailed) {
+    return (
+      <section className="border border-border bg-card p-5 max-md:p-4" aria-labelledby={titleId}>
+        <h2 id={titleId} className="heading-card text-foreground">
+          Keeper selections
+        </h2>
+        <div className={alertStyles({ tone: 'error', className: 'mt-3 space-y-3 p-4 text-sm' })}>
+          <p role="alert">
+            Keepers did not load. If your league keeps players, check yours are saved before the
+            draft.
+          </p>
+          <button
+            type="button"
+            onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+            className={buttonStyles()}
+          >
+            Try again
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   if (!data || data.keeperCount <= 0) {
     return null;
