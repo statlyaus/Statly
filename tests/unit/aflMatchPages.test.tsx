@@ -9,9 +9,11 @@ import { matchHref, matchUidFromSlug } from '@/components/aflFixture/fixtureLink
 import { matchCountdown, zoneLabel } from '@/components/aflFixture/fixtureTime';
 import { MatchScoreboard } from '@/components/aflFixture/MatchScoreboard';
 import { PastMatchList } from '@/components/aflFixture/PastMatchList';
+import { roundName } from '@/components/aflFixture/roundNames';
 import { ScoreStrip } from '@/components/aflFixture/ScoreStrip';
 import { aflCalendarFile } from '@/lib/aflCalendarFile';
 import type { FixtureMatchView, MatchScore } from '@/lib/aflFixtureView';
+import { NO_TIMELINE, type ScoreTimeline } from '@/lib/aflScoreTimeline';
 import { matchStats } from '@/lib/aflMatchStats';
 
 const START = '2027-03-17T08:30:00.000Z';
@@ -35,6 +37,31 @@ const LIVE: MatchScore = { state: 'live', homePoints: 40, awayPoints: 38, clock:
 const FINAL: MatchScore = { state: 'final', homePoints: 84, awayPoints: 79, clock: null };
 
 let scores: Record<string, MatchScore> = {};
+const change = (
+  percentComplete: number,
+  homePoints: number,
+  awayPoints: number,
+  clock: string
+) => ({
+  homePoints,
+  awayPoints,
+  homeGoals: null,
+  awayGoals: null,
+  clock,
+  percentComplete,
+});
+const TIMELINE: ScoreTimeline = {
+  changes: [
+    change(1, 0, 0, 'Q1 0:10'),
+    change(20, 6, 0, 'Q1 24:00'),
+    change(35, 6, 6, 'Q2 9:00'),
+    change(40, 6, 7, 'Q2 18:00'),
+    change(80, 12, 7, 'Q4 5:00'),
+    change(90, 13, 7, 'Q4 19:00'),
+  ],
+  percentComplete: 95,
+};
+let timeline: ScoreTimeline = NO_TIMELINE;
 const settle = () => act(() => vi.advanceTimersByTimeAsync(0));
 
 beforeEach(() => {
@@ -42,13 +69,14 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2027-03-17T10:00:00Z'));
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => new Response(JSON.stringify({ scores })))
+    vi.fn(async (url: string) => Response.json(url === '/api/afl-scores' ? { scores } : timeline))
   );
 });
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
   scores = {};
+  timeline = NO_TIMELINE;
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -58,6 +86,7 @@ const scoreboard = (over: Partial<FixtureMatchView> = {}) => (
     match={{ ...match, ...over }}
     round={1}
     timesSet
+    timeline={timeline}
     afterMatch={<p>Team stats</p>}
   />
 );
@@ -136,6 +165,46 @@ describe('a match page', () => {
   });
 });
 
+describe('the score worm on a match page', () => {
+  const over: MatchScore = { ...FINAL, homePoints: 13, awayPoints: 7 };
+
+  it('gives the score at any moment to a keyboard or screen reader, and each quarter in a table', async () => {
+    timeline = TIMELINE;
+    render(scoreboard({ score: over }));
+    await settle();
+    expect(screen.getByText('Sydney led by up to 6, Geelong by up to 1')).toBeVisible();
+    const slider = screen.getByRole('slider', { name: 'Score through the match' });
+    fireEvent.change(slider, { target: { value: '50' } });
+    expect(slider).toHaveAttribute('aria-valuetext', 'Q2 18:00. Sydney 6, Geelong 7. Geelong by 1');
+    const cells = screen.getAllByRole('row').map((row) => row.textContent);
+    expect(cells).toEqual(['ClubQTHT3QTFT', 'Sydney66613', 'Geelong0777']);
+  });
+
+  it('asks for the changes again when the score moves on', async () => {
+    timeline = TIMELINE;
+    scores = { [match.matchUid]: LIVE };
+    render(scoreboard({ score: { ...LIVE, homePoints: 13, awayPoints: 7 } }));
+    await settle();
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toContain(
+      '/api/afl-scores/2027-r1-syd-gee'
+    );
+  });
+
+  it('is held back with the score, and left out when nothing was recorded', async () => {
+    const { unmount } = render(scoreboard({ score: over }));
+    await settle();
+    expect(screen.queryByRole('slider')).toBeNull();
+    unmount();
+    window.localStorage.setItem('statly.hideAflScores', 'yes');
+    timeline = TIMELINE;
+    render(scoreboard({ score: over }));
+    await settle();
+    expect(screen.queryByRole('slider')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show score' }));
+    expect(screen.getByRole('slider')).toBeInTheDocument();
+  });
+});
+
 describe('hidden scores', () => {
   it('leaves no points in the round, the strip or a club season', async () => {
     window.localStorage.setItem('statly.hideAflScores', 'yes');
@@ -149,7 +218,14 @@ describe('hidden scores', () => {
         <ClubSeasonList
           club="Hawthorn"
           matches={[
-            { ...other, score: FINAL, round: 1, timesSet: true, lastUpdatedAt: new Date(0) },
+            {
+              ...other,
+              score: FINAL,
+              round: 1,
+              finalsWeek: null,
+              timesSet: true,
+              lastUpdatedAt: new Date(0),
+            },
           ]}
         />
       </>
@@ -159,11 +235,30 @@ describe('hidden scores', () => {
     expect(screen.getAllByText(/Full time/).length).toBeGreaterThan(0);
   });
 
+  it('names a final, not its round number', () => {
+    const final = {
+      matchUid: '2026-R27-GEE-SYD',
+      season: 2026,
+      round: 27,
+      finalsWeek: 3,
+      homeTeam: 'Geelong',
+      awayTeam: 'Sydney',
+      homePoints: 101,
+      awayPoints: 89,
+      venue: 'M.C.G.',
+    };
+    render(<PastMatchList club="Geelong" matches={[final]} />);
+    expect(screen.getByText('Preliminary final 2026, MCG')).toBeVisible();
+    expect(roundName(final)).toBe('Preliminary finals');
+    expect(roundName({ round: 27, finalsWeek: null })).toBe('Round 27');
+  });
+
   it('leaves no result in form or recent meetings', () => {
     const past = {
       matchUid: '2026-R4-GEE-SYD',
       season: 2026,
       round: 4,
+      finalsWeek: null,
       homeTeam: 'Geelong',
       awayTeam: 'Sydney',
       homePoints: 101,

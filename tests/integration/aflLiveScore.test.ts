@@ -77,9 +77,19 @@ describe('AFL live scores', () => {
       checkedAt: during,
     };
     await store.write([score]);
-    await store.write([{ ...score, homePoints: 26, homeGoals: 4, clock: null }]);
+    await store.write([{ ...score, checkedAt: new Date(during.getTime() + 1_000) }]);
+    const goal = { ...score, homePoints: 26, homeGoals: 4, clock: null };
+    await store.write([{ ...goal, checkedAt: new Date(during.getTime() + 5_000) }]);
     // A slower run of the job saves an older score last.
     await store.write([{ ...score, checkedAt: new Date(during.getTime() - 60_000) }]);
+
+    // One change for each score, at the time it was first seen, and none for the late save.
+    const { timeline } = (await loadMatchPage(uid, during))!;
+    expect(timeline.percentComplete).toBe(27);
+    expect(timeline.changes).toMatchObject([
+      { homePoints: 20, awayPoints: 14, homeGoals: 3, clock: 'Q2 1:02' },
+      { homePoints: 26, awayPoints: 14, homeGoals: 4, clock: null },
+    ]);
 
     expect(await loadRecentScores(during)).toEqual({
       [uid]: {
@@ -126,7 +136,7 @@ describe('AFL live scores', () => {
       },
     });
     const page = await loadFixturePage(1, new Date(START.getTime() + 5 * HOUR));
-    expect(page.rounds).toEqual([1, 2]);
+    expect(page.rounds.map(({ round }) => round)).toEqual([1, 2]);
     expect(page.selected?.matches[0].score).toMatchObject({ state: 'final', awayPoints: 91 });
   });
 

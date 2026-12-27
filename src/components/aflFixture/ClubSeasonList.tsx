@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import type { ReactElement } from 'react';
 
-import { shortRoundLabel } from '@/components/tipping/tippingFormat';
 import { focusInset } from '@/components/ui/controlStyles';
 import { RowChevron } from '@/components/ui/RowChevron';
 import { venueLabel, withoutPoints } from '@/lib/aflFixtureView';
@@ -16,6 +15,7 @@ import { useFixturePreferences } from './fixturePreferences';
 import { clockTime, shortDay, useVisitorZone } from './fixtureTime';
 import { MatchStatus } from './matchStatus';
 import { OutcomeBadge } from './PastMatchList';
+import { shortRoundName } from './roundNames';
 import { useLiveScores } from './useLiveScores';
 
 /** A club's season in order, with each result or start time. Each match opens its page. */
@@ -51,7 +51,7 @@ export function ClubSeasonList({
               )}
             >
               <span className="font-display text-sm font-semibold tabular-nums text-muted-foreground">
-                {shortRoundLabel(match.round)}
+                {shortRoundName(match)}
               </span>
               <ClubGuernsey club={opponent} className="w-8 sm:w-9" />
               <span className="min-w-0">

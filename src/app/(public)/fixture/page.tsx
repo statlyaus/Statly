@@ -4,9 +4,9 @@ import type { ReactElement } from 'react';
 import { publicPageMetadata } from '@/app/siteMetadata';
 import { FixtureControls } from '@/components/aflFixture/FixtureControls';
 import { FixtureRoundList } from '@/components/aflFixture/FixtureRoundList';
+import { roundName } from '@/components/aflFixture/roundNames';
 import { RoundPicker } from '@/components/aflFixture/RoundPicker';
 import { ZoneNote } from '@/components/aflFixture/ZoneNote';
-import { roundLabel } from '@/components/tipping/tippingFormat';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { logger } from '@/lib/logger';
 import { parseFixtureRound } from '@/lib/matchMapper';
@@ -46,7 +46,7 @@ export default async function FixturePage({
         <h1 className="heading-page">
           {view && selected ? (
             <>
-              {roundLabel(selected.round)}
+              {roundName(selected)}
               <span className="sr-only">, AFL fixture {view.season}</span>
             </>
           ) : (
