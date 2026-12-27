@@ -9,11 +9,16 @@ const sharp = require('../../node_modules/sharp');
 async function main(folder) {
   if (!existsSync(folder)) return;
   for (const file of globSync('**/*.png', { cwd: folder }).sort()) {
-    const small = await sharp(join(folder, file))
-      .resize({ width: 390 })
-      .webp({ quality: 45 })
-      .toBuffer();
-    console.log(`PICTURE ${file} data:image/webp;base64,${small.toString('base64')}`);
+    try {
+      const small = await sharp(join(folder, file))
+        .resize({ width: 390 })
+        .webp({ quality: 45 })
+        .toBuffer();
+      console.log(`PICTURE ${file} data:image/webp;base64,${small.toString('base64')}`);
+    } catch (error) {
+      // A picture cut short when the walk-through broke must not hide the ones before it.
+      console.log(`PICTURE ${file} could not be read: ${error.message}`);
+    }
   }
 }
 

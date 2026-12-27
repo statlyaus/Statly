@@ -8,8 +8,20 @@ cd "$(dirname "$0")/.."
 device=$1
 name=$2
 
-maestro --device "$device" test --test-output-dir="walk-through/$name" .maestro
+walk() { maestro --device "$device" test --test-output-dir="walk-through/$name" .maestro; }
+newest_log() {
+  find "$HOME/.maestro" "walk-through/$name" -name 'maestro*.log' -exec ls -t {} + 2>/dev/null | head -1
+}
+
+walk
 result=$?
+# Maestro drives the phone through its own helper app, which can die on a slow simulator. That says
+# nothing about Statly, so walk once more. A page that is wrong or missing fails the first time.
+if [[ $result != 0 ]] && grep -q 'DeviceUnreachableException' "$(newest_log)" 2>/dev/null; then
+  echo "== Maestro lost the phone. Walking through once more."
+  walk
+  result=$?
+fi
 
 echo "::group::Pictures"
 node scripts/print-pictures.cjs "walk-through/$name"
@@ -17,7 +29,7 @@ echo "::endgroup::"
 [[ $result == 0 ]] && exit 0
 
 echo "== Maestro log"
-log=$(find "$HOME/.maestro" "walk-through/$name" -name 'maestro*.log' -exec ls -t {} + 2>/dev/null | head -1)
+log=$(newest_log)
 [[ -n $log ]] && grep -vE '^\s+at (java|jdk|kotlin|io\.grpc|okhttp)' "$log" | tail -60 | cut -c1-400
 echo "== On screen"
 maestro --device "$device" hierarchy 2>/dev/null |
