@@ -39,6 +39,8 @@ export interface HomeMatchup {
   endsAt: string | null;
   yourCategoryWins: number;
   opponentCategoryWins: number;
+  /** The live score could not be read: the wins above are not a score. */
+  scoreUnavailable?: true;
   opponent: HomeTeam | null;
   /** Final matchups only. You are always `home` here. */
   forfeit?: ForfeitSide;

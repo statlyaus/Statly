@@ -188,7 +188,11 @@ export function LeagueMatchupsPanel({
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <p role="status" className="text-sm text-muted-foreground">
-            {status === 'loading' ? 'Loading…' : null}
+            {status === 'loading'
+              ? 'Loading…'
+              : anyMatchupLive && data?.statsUpdatedAt
+                ? `Latest stats in ${formatLeagueTime(data.statsUpdatedAt, timeZone, 'day')}`
+                : null}
           </p>
           {data?.availableRounds?.length ? (
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -224,7 +228,14 @@ export function LeagueMatchupsPanel({
       ) : null}
       {message && (
         <div className="rounded-md border border-destructive-text/30 bg-destructive-soft p-3 text-sm text-destructive-text">
-          {message}
+          <p>{message}</p>
+          <button
+            type="button"
+            onClick={() => void loadMatchups()}
+            className={buttonStyles({ className: 'mt-2' })}
+          >
+            Try again
+          </button>
         </div>
       )}
       {data?.leagueMatchups ? (

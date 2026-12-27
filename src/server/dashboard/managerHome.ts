@@ -3,6 +3,7 @@ import 'server-only';
 import type { PrismaClient } from '@prisma/client';
 
 import { readStoredForfeit, type ForfeitSide } from '@/lib/leagues/forfeit';
+import { logger } from '@/lib/logger';
 import { prisma as defaultPrisma } from '@/lib/prisma';
 import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
 import { activeSeasonIdOf, IN_ACTIVE_SEASON } from '@/server/leagues/activeSeason';
@@ -11,9 +12,12 @@ import { normalizeCompetitionRules } from '@/server/leagues/competitionRules';
 import { normalizeLineupSlots, totalActiveLineupSlots } from '@/server/leagues/lineupSettings';
 import {
   aggregateFinalizedCategoryTotals,
+  loadLeagueMatchupReadModel,
   parseStoredCategoryRows,
+  type LeagueMatchupCard,
 } from '@/server/leagues/matchupReadModel';
 import { isActivePrismaMembership } from '@/server/leagues/membership';
+import { withRoundEtlDataCache } from '@/server/leagues/roundEtlDataCache';
 import {
   buildLeagueSeasonStateFromRows,
   type LeagueSeasonState,
@@ -72,6 +76,8 @@ export interface ManagerHomeMatchup {
   startsAt: string | null;
   yourCategoryWins: number;
   opponentCategoryWins: number;
+  /** The live score could not be read: the wins above are not a score. */
+  scoreUnavailable?: true;
   opponent: ManagerHomeTeam | null;
   /** Final matchups only. The viewer is always `home` here, whichever side they played on. */
   forfeit?: ForfeitSide;
@@ -205,6 +211,20 @@ function focusRound(schedule: LeagueSeasonStateRound[]): LeagueSeasonStateRound 
   );
 }
 
+type LiveMatchup = Pick<
+  LeagueMatchupCard,
+  'status' | 'homeCategoryWins' | 'awayCategoryWins' | 'categoryRows'
+>;
+type LiveMatchupLoader = (input: {
+  leagueId: string;
+  userId: string;
+  round: number;
+}) => Promise<LiveMatchup | null>;
+
+/** The viewer's own matchup, scored exactly as the Matchups page scores it. */
+const loadLiveMatchupCard: LiveMatchupLoader = async (input) =>
+  (await loadLeagueMatchupReadModel({ ...input, canManage: false }))?.matchups[0] ?? null;
+
 /**
  * Read model for the signed-in manager's home page. Every value comes from Prisma, which owns
  * league, membership, draft, competition, standings, lineup, trade and waiver state.
@@ -212,7 +232,8 @@ function focusRound(schedule: LeagueSeasonStateRound[]): LeagueSeasonStateRound 
 export async function loadManagerHome(
   input: { userId: string; now?: Date },
   client: ManagerHomeClient = defaultPrisma,
-  loadSeasonState?: SeasonStateLoader
+  loadSeasonState?: SeasonStateLoader,
+  loadLiveMatchup: LiveMatchupLoader = loadLiveMatchupCard
 ): Promise<ManagerHome> {
   const now = input.now ?? new Date();
 
@@ -577,6 +598,27 @@ export async function loadManagerHome(
     if (found.byeMemberId) matchupByRoundAndMember.set(`${roundId}:${found.byeMemberId}`, found);
   }
 
+  // A round under way has no stored score until it is final, so its score is worked out as the
+  // Matchups page does. One league at a time: each read uses several connections, and the leagues
+  // share one read of the AFL round.
+  const liveByLeague = new Map<string, LiveMatchup | null>();
+  await withRoundEtlDataCache(async () => {
+    for (const { id: memberId, league } of completedMemberships) {
+      const round = focusRoundByLeague.get(league.id);
+      const found = round && matchupByRoundAndMember.get(`${round.id}:${memberId}`);
+      if (round?.status !== 'in_progress' || !found?.homeMemberId || !found.awayMemberId) continue;
+      const live = await loadLiveMatchup({
+        leagueId: league.id,
+        userId: input.userId,
+        round: round.round,
+      }).catch((error: unknown) => {
+        logger.error('Live score unavailable for manager home', { leagueId: league.id, error });
+        return null;
+      });
+      liveByLeague.set(league.id, live);
+    }
+  });
+
   const lineupByKey = new Map<string, (typeof allLineups)[number]>();
   for (const saved of allLineups) {
     lineupByKey.set(`${saved.leagueId}:${saved.memberId}:${saved.round}`, saved);
@@ -686,13 +728,17 @@ export async function loadManagerHome(
           const viewerScore =
             found.scores.find((s) => !s.memberId || s.memberId === membership.id) ??
             found.scores[0];
-          const rows = parseStoredCategoryRows(viewerScore?.categoriesJson);
-          const played = round.status !== 'scheduled';
+          const live = liveByLeague.get(league.id);
+          const scoreUnavailable = live === null;
+          const rows = live?.categoryRows ?? parseStoredCategoryRows(viewerScore?.categoriesJson);
+          // The round can open before its first AFL game does.
+          const notStarted = live?.status === 'SCHEDULED';
+          const played = round.status !== 'scheduled' && !notStarted && !scoreUnavailable;
+          const { homeCategoryWins, awayCategoryWins } = live ?? found;
           // Each team's own score is stored from its own side, so the viewer's own reads as home even
           // when they played away.
-          const viewerReadsAsHome = viewerScore?.memberId
-            ? viewerScore.memberId === membership.id
-            : isHome;
+          const viewerReadsAsHome =
+            !live && viewerScore?.memberId ? viewerScore.memberId === membership.id : isHome;
           const forfeit =
             round.status === 'final' && viewerScore?.memberId === membership.id
               ? readStoredForfeit(viewerScore.categoriesJson)
@@ -701,15 +747,16 @@ export async function loadManagerHome(
           matchup = {
             roundLabel: round.roundLabel,
             status:
-              round.status === 'in_progress'
+              round.status === 'in_progress' && !notStarted
                 ? 'live'
                 : round.status === 'final'
                   ? 'final'
                   : 'scheduled',
             startsAt: round.startsAt,
             endsAt: round.endsAt,
-            yourCategoryWins: isHome ? found.homeCategoryWins : found.awayCategoryWins,
-            opponentCategoryWins: isHome ? found.awayCategoryWins : found.homeCategoryWins,
+            yourCategoryWins: isHome ? homeCategoryWins : awayCategoryWins,
+            opponentCategoryWins: isHome ? awayCategoryWins : homeCategoryWins,
+            ...(scoreUnavailable ? { scoreUnavailable } : {}),
             opponent: opponent
               ? {
                   teamName: opponent.teamName,

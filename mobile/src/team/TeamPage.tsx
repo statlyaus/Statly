@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatLeagueTime } from '@/lib/leagueTime';
 
+import { ApiError } from '~/api/client';
 import type { HomeLeague } from '~/api/types';
 import { LeagueGate } from '~/league/LeagueGate';
 import { ordinal, plural } from '~/lib/words';
@@ -46,7 +47,13 @@ import {
 import type { LineupAnswer, SquadPlayer } from './teamTypes';
 
 /** Unsaved lineups by league and round, so changing league and coming back loses nothing. */
-type Drafts = Record<string, Assignment[]>;
+type Drafts = Record<string, Draft>;
+
+interface Draft {
+  players: Assignment[];
+  /** The saved lineup these changes were made on. Another device may have saved since. */
+  base: readonly Assignment[];
+}
 
 export default function TeamPage() {
   const [drafts, setDrafts] = useState<Drafts>({});
@@ -100,7 +107,12 @@ function LeagueTeam({ league, drafts, setDrafts }: LeagueTeamProps) {
   const change = (assigned: Assignment[] | null) => {
     setPick(null);
     save.reset();
-    if (assigned) setDrafts((current) => ({ ...current, [draftKey]: assigned }));
+    if (assigned)
+      setDrafts((current) => ({
+        ...current,
+        // The page always shows these changes on top of the latest saved lineup.
+        [draftKey]: { players: assigned, base: saved },
+      }));
     else forget(draftKey);
   };
 
@@ -119,7 +131,30 @@ function LeagueTeam({ league, drafts, setDrafts }: LeagueTeamProps) {
   };
 
   const send = () => {
-    if (round !== null) save.mutate({ round, players: assignments });
+    if (round === null) return;
+    save.mutate(
+      { round, players: assignments, base: draft?.base ?? saved },
+      {
+        // The page now shows what the other device saved with this coach's own changes on top.
+        onError: async (error) => {
+          if (!(error instanceof ApiError) || error.code !== 'LINEUP_CHANGED') return;
+          const latest = (await query.refetch()).data;
+          if (latest) {
+            setDrafts((current) =>
+              current[draftKey]
+                ? {
+                    ...current,
+                    [draftKey]: {
+                      players: settleDraft(current[draftKey], latest, new Date()),
+                      base: latest.players,
+                    },
+                  }
+                : current
+            );
+          }
+        },
+      }
+    );
   };
 
   const refusal = save.isError ? saveRefusal(save.error, data?.rosterPlayers ?? []) : null;

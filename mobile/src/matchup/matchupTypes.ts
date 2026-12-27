@@ -103,4 +103,6 @@ export interface MatchupAnswer {
   matchups: MatchupCard[];
   /** Every two-team matchup of the round, the coach's first. */
   leagueMatchups: ScoreboardMatchup[];
+  /** When the newest player stats in these scores arrived. */
+  statsUpdatedAt?: string | null;
 }

@@ -77,7 +77,6 @@ function LeagueMatchup({ league }: { league: HomeLeague }) {
             <Matchup
               data={data}
               league={league}
-              updatedAt={query.dataUpdatedAt}
               onList={() => setListing(true)}
               onYours={() => choose({ round: data.round, matchupId: null })}
             />
@@ -145,12 +144,11 @@ function ScoreboardRow({
 interface MatchupProps {
   data: MatchupAnswer;
   league: HomeLeague;
-  updatedAt: number;
   onList: () => void;
   onYours: () => void;
 }
 
-function Matchup({ data, league, updatedAt, onList, onYours }: MatchupProps) {
+function Matchup({ data, league, onList, onYours }: MatchupProps) {
   const router = useRouter();
   const card = data.matchups[0];
   const isViewer = data.leagueMatchups.some((entry) => entry.isViewer && entry.id === card?.id);
@@ -175,8 +173,8 @@ function Matchup({ data, league, updatedAt, onList, onYours }: MatchupProps) {
         footer={
           [
             when,
-            card?.status === 'LIVE'
-              ? `Scores as of ${formatLeagueTime(new Date(updatedAt), league.timeZone, 'time')}`
+            card?.status === 'LIVE' && data.statsUpdatedAt
+              ? `Latest stats in ${formatLeagueTime(data.statsUpdatedAt, league.timeZone, 'day')}`
               : null,
           ]
             .filter(Boolean)

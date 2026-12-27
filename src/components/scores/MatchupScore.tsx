@@ -99,6 +99,7 @@ export function MatchupScoreLine({
   yourWins,
   opponentWins,
   resultLine,
+  scored = true,
   stackOnPhones = false,
 }: {
   you: ScoreTeam;
@@ -106,6 +107,8 @@ export function MatchupScoreLine({
   yourWins: number;
   opponentWins: number;
   resultLine: string;
+  /** False when there is no score to show, so the numbers are left out. */
+  scored?: boolean;
   /** Below md, each name sits under its mark, where it has room to wrap instead of being cut. */
   stackOnPhones?: boolean;
 }) {
@@ -139,11 +142,19 @@ export function MatchupScoreLine({
             'whitespace-nowrap font-display text-3xl font-bold tabular-nums leading-none text-foreground sm:text-4xl',
             stackOnPhones && 'max-md:mt-1'
           )}
-          aria-label={`${resultLine}. ${yourWins} categories to ${opponentWins}.`}
+          aria-label={
+            scored ? `${resultLine}. ${yourWins} categories to ${opponentWins}.` : resultLine
+          }
         >
-          {yourWins}
-          <span className="mx-1.5 text-muted-foreground sm:mx-2">–</span>
-          {opponentWins}
+          {scored ? (
+            <>
+              {yourWins}
+              <span className="mx-1.5 text-muted-foreground sm:mx-2">–</span>
+              {opponentWins}
+            </>
+          ) : (
+            'v'
+          )}
         </p>
         <div
           className={cn(

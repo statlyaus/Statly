@@ -55,3 +55,15 @@ it.each([
 ])('puts a %i in words a coach can use', (status, body, words) => {
   expect(toApiError(status, body).message).toBe(words);
 });
+
+it('signs out only when the sign-in is over, not when it could not be checked', async () => {
+  const ended = jest.fn();
+  setSessionEndedHandler(ended);
+  mockGetIdToken.mockRejectedValueOnce({ code: 'auth/too-many-requests' });
+  await expect(api('/api/x')).rejects.toMatchObject({ status: 0 });
+  expect(ended).not.toHaveBeenCalled();
+
+  mockGetIdToken.mockRejectedValueOnce({ code: 'auth/user-token-expired' });
+  await expect(api('/api/x')).rejects.toMatchObject({ status: 401 });
+  expect(ended).toHaveBeenCalledTimes(1);
+});

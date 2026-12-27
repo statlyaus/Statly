@@ -370,10 +370,29 @@ describe('loadManagerHome', () => {
       })
     );
 
-    const [league] = (
-      await loadManagerHome({ userId: 'user-1', now }, client as never, loadSeasonState)
-    ).leagues;
+    // Member 1 is the away team. The matchup's stored wins are not the score until it is final.
+    const live = {
+      status: 'LIVE' as const,
+      homeCategoryWins: 0,
+      awayCategoryWins: 2,
+      categoryRows: [
+        { category: 'goals', homeValue: 4, awayValue: 7, winner: 'away' },
+        { category: 'tackles', homeValue: 20, awayValue: 31, winner: 'away' },
+      ] as never,
+    };
+    const loadLive = vi.fn().mockResolvedValue(live);
+    const homeWith = async (loadLiveMatchup: typeof loadLive) =>
+      (
+        await loadManagerHome(
+          { userId: 'user-1', now },
+          client as never,
+          loadSeasonState,
+          loadLiveMatchup
+        )
+      ).leagues[0];
+    const league = await homeWith(loadLive);
 
+    expect(loadLive).toHaveBeenCalledWith({ leagueId: 'league-1', userId: 'user-1', round: 2 });
     expect(loadSeasonState).toHaveBeenCalledWith({ leagueId: 'league-1', userId: 'user-1', now });
     expect(league.status).toEqual({
       kind: 'round_live',
@@ -417,13 +436,24 @@ describe('loadManagerHome', () => {
     expect(league.matchup).toMatchObject({
       roundLabel: 'Round 2',
       status: 'live',
-      yourCategoryWins: 1,
-      opponentCategoryWins: 1,
+      yourCategoryWins: 2,
+      opponentCategoryWins: 0,
       opponent: { teamName: 'Hard Ball Gets', logoUrl: null },
       categories: [
-        { key: 'goals', shortLabel: 'G', result: 'won', yourValue: 12, opponentValue: 9 },
-        { key: 'tackles', shortLabel: 'T', result: 'lost', yourValue: 50, opponentValue: 60 },
+        { key: 'goals', shortLabel: 'G', result: 'won', yourValue: 7, opponentValue: 4 },
+        { key: 'tackles', shortLabel: 'T', result: 'won', yourValue: 31, opponentValue: 20 },
       ],
+    });
+    expect(league.matchup).not.toHaveProperty('scoreUnavailable');
+
+    const early = await homeWith(vi.fn().mockResolvedValue({ ...live, status: 'SCHEDULED' }));
+    expect(early.matchup?.status).toBe('scheduled');
+
+    const failed = await homeWith(vi.fn().mockRejectedValue(new Error('no stats')));
+    expect(failed.matchup).toMatchObject({
+      status: 'live',
+      scoreUnavailable: true,
+      categories: [{ result: 'pending', yourValue: null }, { result: 'pending' }],
     });
     expect(league.lineup).toEqual({
       roundLabel: 'Round 3',
