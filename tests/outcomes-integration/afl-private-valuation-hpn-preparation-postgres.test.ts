@@ -1,56 +1,13 @@
-import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import { PostgresAflTradePrivateValuationHpnPreparation } from '@/server/aflTradeIntelligence/valuation/postgresPrivateValuationHpnPreparation';
 import { PostgresAflTradePrivateValuationScheduleRepository } from '@/server/aflTradeIntelligence/valuation/postgresPrivateValuationScheduling';
 
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl =
-  process.env.AFL_OUTCOMES_TEST_DATABASE_URL ??
-  (() => {
-    throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-  })();
-const schemaName = `afl_private_valuation_hpn_preparation_${process.pid}_${Date.now()}`;
-const adminPool = new Pool({ connectionString: databaseUrl });
-const outcomesPool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
+const { pool: outcomesPool } = registerOutcomesSchema('afl_private_valuation_hpn_preparation', {
   max: 4,
-});
-
-function scopedDatabaseUrl(): string {
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  return scoped.toString();
-}
-
-beforeAll(async () => {
-  await adminPool.query(`CREATE SCHEMA "${schemaName}"`);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scopedDatabaseUrl() });
-});
-
-afterAll(async () => {
-  const failures: unknown[] = [];
-  try {
-    await outcomesPool.end();
-  } catch (error) {
-    failures.push(error);
-  }
-  try {
-    await adminPool.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  } catch (error) {
-    failures.push(error);
-  }
-  try {
-    await adminPool.end();
-  } catch (error) {
-    failures.push(error);
-  }
-  if (failures.length > 0) {
-    throw new AggregateError(failures, 'Private HPN-preparation PostgreSQL cleanup failed.');
-  }
 });
 
 describe.sequential('private valuation HPN preparation in PostgreSQL', () => {

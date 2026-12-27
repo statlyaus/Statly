@@ -2,8 +2,6 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
-import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createAflTradeByteArtifactRef } from '@/server/aflTradeIntelligence/artifacts/artifactReference';
@@ -15,32 +13,15 @@ import {
 import { createLocalAflTradeNonProductionArtifactRepository } from '@/server/aflTradeIntelligence/development/localFileConditionalObjectStore';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl =
-  process.env.AFL_OUTCOMES_TEST_DATABASE_URL ??
-  (() => {
-    throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-  })();
-const schemaName = `afl_artifact_store_location_${process.pid}_${Date.now()}`;
-const adminPool = new Pool({ connectionString: databaseUrl });
-const outcomesPool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
-  max: 2,
-});
+const { pool: outcomesPool } = registerOutcomesSchema('afl_artifact_store_location', { max: 2 });
 const client = createPgAflOutcomeSqlClient(outcomesPool);
 const MAXIMUM_BYTES = 1024 * 1024;
 const CREATED_AT = '2026-10-03T00:00:00.000Z';
 let artifactRoot = '';
 const fixtureSha = sha256('location-constraints-fixture');
 const storeRoot = () => join(artifactRoot, 'store');
-
-function scopedDatabaseUrl(): string {
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  return scoped.toString();
-}
 
 function sha256(text: string): string {
   return createHash('sha256').update(text).digest('hex');
@@ -122,16 +103,11 @@ async function locations() {
 }
 
 beforeAll(async () => {
-  await adminPool.query(`CREATE SCHEMA "${schemaName}"`);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scopedDatabaseUrl() });
   artifactRoot = await mkdtemp(join(tmpdir(), 'statly-artifact-store-location-'));
   await mkdir(storeRoot(), { recursive: true });
 });
 
 afterAll(async () => {
-  await outcomesPool.end();
-  await adminPool.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  await adminPool.end();
   if (artifactRoot !== '') await rm(artifactRoot, { recursive: true, force: true });
 });
 

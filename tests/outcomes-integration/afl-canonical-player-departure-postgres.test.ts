@@ -5,11 +5,10 @@ import {
 } from '@/server/aflTradeIntelligence/governance/gateDecisionTypes';
 import { createAflTradeContentAddress } from '@/server/aflTradeIntelligence/artifacts/contentAddress';
 import type { AflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/postgresOutcomeReleaseRepository';
-import { Pool } from 'pg';
-import { beforeAll, afterAll, it, expect } from 'vitest';
+import { beforeAll, it, expect } from 'vitest';
 import { createSyntheticAcquisitionPlayerPromotion } from '../testUtils/acquisitionPlayerPromotionFixture';
 import { createRetainedExternalCaptureFixture } from '../testUtils/retainedExternalCaptureFixture';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import {
   createCanonicalPlayerDeparture,
@@ -23,11 +22,7 @@ import {
   createAflTradeWindowAcquisitionSpellRegistrationRule,
 } from '@/server/aflTradeIntelligence/outcomes/acquisitionSpellRegistrationContracts';
 import { PostgresAflTradeAcquisitionSpellRegistrationRepository } from '@/server/aflTradeIntelligence/outcomes/postgresAcquisitionSpellRegistrationRepository';
-const url = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!url) throw new Error('Disposable PostgreSQL required.');
-const schema = `departure_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: url });
-const pool = new Pool({ connectionString: url, options: `-c search_path=${schema}` });
+const { pool } = registerOutcomesSchema('departure');
 const sql = createPgAflOutcomeSqlClient(pool);
 const execution = { environment: 'test_fixture' as const, competition: 'AFLM' as const };
 let event: CanonicalPlayerDeparture;
@@ -46,10 +41,6 @@ async function review(id: string, type: string, subject: string, record: unknown
   );
 }
 beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schema}"`);
-  const scoped = new URL(url);
-  scoped.searchParams.set('schema', schema);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
   const acquisition = await createSyntheticAcquisitionPlayerPromotion(pool, {
     tradeSeasonYear: 2010,
     promoterThroughSeason: 2012,
@@ -103,11 +94,6 @@ beforeAll(async () => {
   });
   await review('departure-review', 'canonical_player_departure', event.departureEventId, event);
 }, 120000);
-afterAll(async () => {
-  await pool.end();
-  await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
-  await admin.end();
-});
 it('rejects forged SQL, missing approval, altered bytes and cross-scope execution', async () => {
   await expect(
     pool.query(

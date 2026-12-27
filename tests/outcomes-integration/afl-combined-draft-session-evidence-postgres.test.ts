@@ -1,7 +1,6 @@
 import { verifySessionAcquisitionCurrentness } from '../testUtils/sessionAcquisitionCurrentness';
 import { createHash } from 'node:crypto';
-import { Pool } from 'pg';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
 
 import {
   createAflTradeAcquisitionSpellRegistration,
@@ -20,20 +19,12 @@ import { PostgresAflTradeExternalIdentityReviewRepository } from '@/server/aflTr
 import { PostgresAflTradeExternalCanonicalPromotionRepository } from '@/server/aflTradeIntelligence/source/postgresExternalCanonicalPromotionRepository';
 import { createSyntheticAcquisitionPlayerPromotion } from '../testUtils/acquisitionPlayerPromotionFixture';
 import { bindTestEvidenceStore } from '../testUtils/testEvidenceStore';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const url = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!url) throw new Error('Disposable PostgreSQL required.');
-const schema = `combined_draft_sessions_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: url });
-const pool = new Pool({ connectionString: url, options: `-c search_path=${schema}` });
+const { schemaName: schema, admin, pool } = registerOutcomesSchema('combined_draft_sessions');
 const hex = (value: string) => value.repeat(64);
 
 beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schema}"`);
-  const scoped = new URL(url);
-  scoped.searchParams.set('schema', schema);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
   await admin.query(
     `DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='afl_trade_nonproduction_governance_registry_writer') THEN CREATE ROLE afl_trade_nonproduction_governance_registry_writer NOLOGIN; END IF; END $$`
   );
@@ -46,12 +37,6 @@ beforeAll(async () => {
        TO afl_trade_nonproduction_governance_registry_writer`
   );
 }, 120_000);
-
-afterAll(async () => {
-  await pool.end();
-  await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
-  await admin.end();
-});
 
 it('reconstructs combined sessions, rejects downgrades, and fails after dependency revocation', async () => {
   const candidateId = `external-reconciliation:${hex('a')}`;

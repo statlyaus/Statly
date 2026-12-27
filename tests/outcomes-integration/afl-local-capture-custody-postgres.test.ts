@@ -1,28 +1,9 @@
 import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
 
-import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
-
-const databaseUrl =
-  process.env.AFL_OUTCOMES_TEST_DATABASE_URL ??
-  (() => {
-    throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-  })();
-const schemaName = `afl_local_capture_custody_${process.pid}_${Date.now()}`;
-const adminPool = new Pool({ connectionString: databaseUrl });
-const outcomesPool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
-  max: 1,
-});
-
-function scopedDatabaseUrl(): string {
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  return scoped.toString();
-}
+const { pool: outcomesPool } = registerOutcomesSchema('afl_local_capture_custody', { max: 1 });
 
 function digest(label: string): string {
   return createHash('sha256').update(label).digest('hex');
@@ -51,17 +32,6 @@ async function insertCustody(input: {
     ]
   );
 }
-
-beforeAll(async () => {
-  await adminPool.query(`CREATE SCHEMA "${schemaName}"`);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scopedDatabaseUrl() });
-});
-
-afterAll(async () => {
-  await outcomesPool.end();
-  await adminPool.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  await adminPool.end();
-});
 
 describe('local non-production capture custody constraint', () => {
   const localCustody = {

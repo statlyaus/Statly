@@ -1,8 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
-import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { recordReviewerGrant } from '../../Scripts/record-reviewer-grant';
@@ -25,19 +23,9 @@ import {
   draftguruNationalYearAuthority,
   officialAflTradePeriodAuthority,
 } from '../testUtils/localNarrowCaptureAuthorityFixture';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl =
-  process.env.AFL_OUTCOMES_TEST_DATABASE_URL ??
-  (() => {
-    throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-  })();
-const schemaName = `afl_intake_authority_${process.pid}_${Date.now()}`;
-const adminPool = new Pool({ connectionString: databaseUrl });
-const outcomesPool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
-});
+const { schemaName, pool: outcomesPool } = registerOutcomesSchema('afl_intake_authority');
 const sql = createPgAflOutcomeSqlClient(outcomesPool);
 const ledger = createPostgresAflTradeGateDecisionLedgerRepository(sql);
 const STORE_ID = 'intake-authority-store';
@@ -76,10 +64,6 @@ const timing = () => ({
 });
 
 beforeAll(async () => {
-  await adminPool.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
   await outcomesPool.query(`DO $$ BEGIN
     IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='${GOVERNANCE_ROLE}') THEN
       CREATE ROLE ${GOVERNANCE_ROLE} NOLOGIN;
@@ -98,7 +82,6 @@ beforeAll(async () => {
     publicAccessReview: await retainEvidenceDocument('access review'),
     fieldBoundaryReview: await retainEvidenceDocument('field review'),
   };
-  // The 2011-2025 trade-detail decision a 2026 decision is derived from.
   const authority = createDraftguruTradeAuthorityProposal({
     capabilityId: 'draftguru-trade-detail',
     parserVersion: DRAFTGURU_TRADE_EVENTUAL_SELECTION_PARSER_VERSION,
@@ -120,9 +103,6 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
-  await outcomesPool.end();
-  await adminPool.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  await adminPool.end();
   await rm(artifactRoot, { recursive: true, force: true });
 });
 

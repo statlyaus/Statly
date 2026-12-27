@@ -1,7 +1,6 @@
 import { chmod, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Pool } from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
   createAflTradeCanonicalJsonArtifactRef,
@@ -22,13 +21,9 @@ import {
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import { PostgresAflTradeAcquisitionSpellRegistrationRepository } from '@/server/aflTradeIntelligence/outcomes/postgresAcquisitionSpellRegistrationRepository';
 import { createSyntheticAcquisitionPlayerPromotion } from '../testUtils/acquisitionPlayerPromotionFixture';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('An explicitly disposable PostgreSQL database is required.');
-const schemaName = `write_first_registration_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: databaseUrl });
-const pool = new Pool({ connectionString: databaseUrl, options: `-c search_path=${schemaName}` });
+const { schemaName, admin, pool } = registerOutcomesSchema('write_first_registration');
 const client = createPgAflOutcomeSqlClient(pool);
 const execution = { environment: 'non_production' as const, competition: 'AFLM' as const };
 const STORE_ID = 'write-first-test-store';
@@ -99,11 +94,6 @@ const countRows = async (table: string, column: string, value: string) =>
   (await pool.query(`SELECT 1 FROM ${table} WHERE ${column}=$1`, [value])).rowCount;
 
 beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
-  // The non-production promotion fixture records reviewer authority under this role.
   await admin.query(`DO $$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles
       WHERE rolname='afl_trade_nonproduction_governance_registry_writer') THEN
@@ -120,14 +110,10 @@ beforeAll(async () => {
   );
   storeRoot = await mkdtemp(join(tmpdir(), 'statly-write-first-store-'));
   await registerLocalAflTradeArtifactStore(client, { storeId: STORE_ID, rootDirectory: storeRoot });
-  // Reviewed registration requires a clean custody readback (migration 0250); the store is empty.
   await readBackLocalAflTradeArtifactCustody({ client, storeId: STORE_ID });
 }, 120_000);
 
 afterAll(async () => {
-  await pool.end();
-  await admin.query(`DROP SCHEMA "${schemaName}" CASCADE`);
-  await admin.end();
   if (storeRoot) {
     await chmod(storeRoot, 0o700).catch(() => undefined);
     await rm(storeRoot, { recursive: true, force: true });

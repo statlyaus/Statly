@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
   canonicalizeAflTradeJson,
@@ -29,44 +28,24 @@ import {
   createAflTradeProviderResolutionDecision,
   createAflTradeProviderResolutionProposal,
 } from '@/server/aflTradeIntelligence/source/providerResolutionContracts';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('An explicitly disposable PostgreSQL database is required.');
-const schemaName = `afl_fitzroy_factual_rehearsal_${process.pid}_${Date.now()}`;
-const readerRole = `factual_reader_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: databaseUrl, max: 4 });
-const pool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
+const { schemaName, pool } = registerOutcomesSchema('afl_fitzroy_factual_rehearsal', {
+  adminMax: 4,
   max: 4,
 });
+const readerRole = `factual_reader_${process.pid}_${Date.now()}`;
 const client = createPgAflOutcomeSqlClient(pool);
 const facts = new PostgresAflTradeFactualObservationRepository(client);
 const resolutions = new PostgresAflTradeProviderResolutionRepository(client);
 const execution = { environment: 'non_production' as const };
 
 beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], {
-    databaseUrl: scoped.toString(),
-  });
   await pool.query(`CREATE ROLE "${readerRole}" NOLOGIN`);
   await pool.query(`GRANT USAGE ON SCHEMA "${schemaName}" TO "${readerRole}"`);
   await pool.query(`GRANT SELECT ON outcome_provider_identity_candidate,
     outcome_provider_player_resolution_head,outcome_provider_player_resolution,
     outcome_provider_identity_assignment_head,outcome_review_decision TO "${readerRole}"`);
-});
-
-afterAll(async () => {
-  await pool.end();
-  try {
-    await admin.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  } finally {
-    await admin.end();
-  }
 });
 
 async function retainedBatch(batchId: string) {

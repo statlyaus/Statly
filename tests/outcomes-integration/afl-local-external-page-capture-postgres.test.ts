@@ -3,8 +3,6 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { registerLocalAflTradeArtifactStore } from '@/server/aflTradeIntelligence/development/localArtifactCustodyLocationBackfill';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
-import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createAflTradeContentAddress } from '@/server/aflTradeIntelligence/artifacts/contentAddress';
@@ -37,19 +35,9 @@ import {
 } from '../testUtils/localNarrowCaptureAuthorityFixture';
 import { createLocalDraftguruPostDraftOrderTargets } from '@/server/aflTradeIntelligence/development/localDraftguruPostDraftOrderCapture';
 import { postDraftOrderPage, SYNTHETIC_ORDER_ROWS } from '../testUtils/draftguruPostDraftOrderPage';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl =
-  process.env.AFL_OUTCOMES_TEST_DATABASE_URL ??
-  (() => {
-    throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-  })();
-const schemaName = `afl_local_external_capture_${process.pid}_${Date.now()}`;
-const adminPool = new Pool({ connectionString: databaseUrl });
-const outcomesPool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
-});
+const { pool: outcomesPool } = registerOutcomesSchema('afl_local_external_capture');
 const sql = createPgAflOutcomeSqlClient(outcomesPool);
 const userAgent = 'Statly private evaluation test (contact: owner@example.com)';
 const cameronUrl = 'https://www.draftguru.com.au/trades/2020-jeremy-cameron';
@@ -176,17 +164,11 @@ async function recordOwnerDecision(
 }
 
 beforeAll(async () => {
-  await adminPool.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
   await sql.query(
     `INSERT INTO outcome_competition_season (competition,season_year)
      VALUES ('AFLM',2019),('AFLM',2020),('AFLM',2021),('AFLM',2026) ON CONFLICT DO NOTHING`
   );
   artifactRoot = await mkdtemp(join(tmpdir(), 'statly-local-external-capture-'));
-  // One registered store holds the captured pages and the owner evidence their decisions cite, and a
-  // clean readback lets that evidence be stored (#759).
   await registerLocalAflTradeArtifactStore(sql, {
     storeId: CAPTURE_STORE_ID,
     rootDirectory: artifactRoot,
@@ -195,9 +177,6 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
-  await outcomesPool.end();
-  await adminPool.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  await adminPool.end();
   await rm(artifactRoot, { recursive: true, force: true });
 });
 

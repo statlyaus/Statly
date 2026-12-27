@@ -1,5 +1,4 @@
-import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
   createAflTradeContentAddress,
@@ -12,19 +11,9 @@ import type {
   AflTradeWorkbookStagingRow,
 } from '@/server/aflTradeIntelligence/source/workbookImportContracts';
 import { createAflTradeWorkbookTransactionReviewSet } from '@/server/aflTradeIntelligence/source/workbookTransactionReviewSet';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl =
-  process.env.AFL_OUTCOMES_TEST_DATABASE_URL ??
-  (() => {
-    throw new Error('AFL_OUTCOMES_TEST_DATABASE_URL must identify disposable PostgreSQL.');
-  })();
-const schemaName = `afl_workbook_review_${process.pid}_${Date.now()}`;
-const adminPool = new Pool({ connectionString: databaseUrl });
-const pool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
-});
+const { pool } = registerOutcomesSchema('afl_workbook_review');
 const SHA = 'a'.repeat(64);
 const importRunId = 'workbook-import-run:fixture';
 
@@ -184,10 +173,6 @@ function relabelledReviewSet() {
 }
 
 beforeAll(async () => {
-  await adminPool.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
   await pool.query(
     `INSERT INTO outcome_artifact_custody
       (artifact_id,content_sha256,storage_uri,media_type,byte_length,artifact_class,
@@ -271,12 +256,6 @@ beforeAll(async () => {
       ]
     );
   }
-});
-
-afterAll(async () => {
-  await pool.end();
-  await adminPool.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  await adminPool.end();
 });
 
 describe('PostgreSQL workbook transaction review repository', () => {

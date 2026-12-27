@@ -1,5 +1,4 @@
-import { Pool } from 'pg';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
 import {
   prepareLocalAflTradeFitzRoyAppearanceEvidence,
   prepareLocalAflTradeFitzRoyFactualReleaseCandidate,
@@ -11,7 +10,7 @@ import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outco
 import { PostgresAflTradePrivateValuationCaptureBindingRepository } from '@/server/aflTradeIntelligence/valuation/postgresPrivateValuationCaptureBindingRepository';
 import { PostgresAflTradePrivateValuationScheduleRepository } from '@/server/aflTradeIntelligence/valuation/postgresPrivateValuationScheduling';
 import { PostgresAflTradePrivateValuationSourceAdmission } from '@/server/aflTradeIntelligence/valuation/postgresPrivateValuationSourceAdmission';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 import {
   createAflTradeContentAddress,
   sha256AflTradeCanonicalJson,
@@ -28,14 +27,9 @@ import {
 import { registerSourceFirstHpnResultsMapFixture } from '../testUtils/sourceFirstHpnResultsMapFixture';
 import { appendRehearsalSourceAuthority } from '../testUtils/rehearsalSourceAuthority';
 
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('An explicitly disposable PostgreSQL URL is required.');
-const schemaName = `afl_fitzroy_factual_rehearsal_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: databaseUrl, max: 2 });
-const pool = new Pool({
-  connectionString: databaseUrl,
+const { schemaName, admin, pool } = registerOutcomesSchema('afl_fitzroy_factual_rehearsal', {
+  adminMax: 2,
   max: 2,
-  options: `-c search_path=${schemaName}`,
 });
 const client = createPgAflOutcomeSqlClient(pool);
 
@@ -46,26 +40,12 @@ beforeAll(async () => {
     END IF;
   END $role$`);
   await admin.query('GRANT afl_trade_nonproduction_spell_metric_policy_reviewer TO statly_test');
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], {
-    databaseUrl: scoped.toString(),
-  });
   await admin.query(
     `GRANT USAGE ON SCHEMA "${schemaName}" TO afl_trade_nonproduction_spell_metric_policy_reviewer`
   );
   await admin.query(
     `GRANT SELECT,INSERT ON "${schemaName}".outcome_review_decision TO afl_trade_nonproduction_spell_metric_policy_reviewer`
   );
-});
-afterAll(async () => {
-  await pool.end();
-  try {
-    await admin.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  } finally {
-    await admin.end();
-  }
 });
 
 // Synthetic source bytes and explicit test review records only. All source,

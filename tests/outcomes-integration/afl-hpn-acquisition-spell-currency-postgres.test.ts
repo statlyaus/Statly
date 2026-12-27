@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { Pool, type PoolClient } from 'pg';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { type PoolClient } from 'pg';
+import { beforeAll, expect, it } from 'vitest';
 import { createAflTradeCanonicalJsonArtifactRef } from '@/server/aflTradeIntelligence/artifacts/artifactReference';
 import { canonicalizeAflTradeJson } from '@/server/aflTradeIntelligence/artifacts/contentAddress';
 import { createAflTradeAppearanceMembershipSpellRule } from '@/server/aflTradeIntelligence/outcomes/acquisitionSpellRegistrationContracts';
@@ -11,18 +11,14 @@ import {
   installPre0236AppearanceCurrencyReference,
   PRE_0236_APPEARANCE_CURRENCY,
 } from '../testUtils/pre0236AcquisitionCurrencyReference';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
 // Migration 0236 makes appearance-membership (v3) currency sargable and lets HPN season input
 // evaluate each spell's currency once instead of once per player-stat row. This suite seeds a
 // season at a scale where the per-row cost is measurable (long club identity-assignment chains,
 // many players and rounds) and proves that the deployed currency equals the original 0233
 // definition in current and non-current states.
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('An explicitly disposable PostgreSQL database is required.');
-const schemaName = `hpn_spell_currency_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: databaseUrl });
-const pool = new Pool({ connectionString: databaseUrl, options: `-c search_path=${schemaName}` });
+const { pool } = registerOutcomesSchema('hpn_spell_currency', { beforeAllTimeoutMs: 300_000 });
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
 const seasonYear = 2025;
@@ -229,10 +225,6 @@ async function compareWithOriginal() {
 }
 
 beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
   const players = CLUBS.flatMap((club) =>
     Array.from({ length: PLAYERS_PER_CLUB }, (_, index) => player(club, index))
   );
@@ -374,12 +366,6 @@ beforeAll(async () => {
   await pool.query('ANALYZE');
   await installPre0236AppearanceCurrencyReference(pool);
 }, 300_000);
-
-afterAll(async () => {
-  await pool.end();
-  await admin.query(`DROP SCHEMA "${schemaName}" CASCADE`);
-  await admin.end();
-});
 
 it('costs one spell-currency derivation per spell instead of one per player-stat row', async () => {
   const spells = await currentSpells();

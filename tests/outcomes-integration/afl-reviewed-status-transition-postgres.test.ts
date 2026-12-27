@@ -1,23 +1,7 @@
-import { Pool } from 'pg';
-import { afterAll, beforeAll, expect, it } from 'vitest';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { expect, it } from 'vitest';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const url = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!url) throw new Error('Disposable PostgreSQL required.');
-const schema = `reviewed_status_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: url });
-const pool = new Pool({ connectionString: url, options: `-c search_path=${schema}` });
-beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schema}"`);
-  const scoped = new URL(url);
-  scoped.searchParams.set('schema', schema);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
-}, 120000);
-afterAll(async () => {
-  await pool.end();
-  await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
-  await admin.end();
-});
+const { pool } = registerOutcomesSchema('reviewed_status');
 
 // Minimal JSON exercises the pure SQL transition; it does not stand in for authenticated ingestion.
 function example() {

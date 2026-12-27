@@ -1,8 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
-import { Pool } from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
 import { createAflTradeByteArtifactRef } from '@/server/aflTradeIntelligence/artifacts/artifactReference';
@@ -14,18 +12,9 @@ import {
 import { readBackLocalAflTradeArtifactCustody } from '@/server/aflTradeIntelligence/development/localArtifactCustodyReadback';
 import { storeLocalAflTradeEvidence } from '@/server/aflTradeIntelligence/development/localEvidenceStorage';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-
-const schemaName = `store_evidence_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: databaseUrl });
-const pool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
-  max: 2,
-});
+const { pool } = registerOutcomesSchema('store_evidence', { max: 2, beforeAllTimeoutMs: 300_000 });
 const client = createPgAflOutcomeSqlClient(pool);
 const STORE_ID = 'test-evidence-store';
 const MAXIMUM_BYTES = 1024 * 1024;
@@ -73,22 +62,12 @@ async function insertLostCustody(bytes: Uint8Array, mediaType: string) {
 }
 
 beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
   root = await mkdtemp(join(tmpdir(), 'statly-store-evidence-'));
   await registerLocalAflTradeArtifactStore(client, { storeId: STORE_ID, rootDirectory: root });
 }, 300_000);
 
 afterAll(async () => {
-  await pool.end();
-  try {
-    await admin.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  } finally {
-    await admin.end();
-    if (root) await rm(root, { recursive: true, force: true });
-  }
+  if (root) await rm(root, { recursive: true, force: true });
 });
 
 it('refuses while custody has no clean readback, recording nothing', async () => {

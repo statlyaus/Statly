@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import { prepareLocalAflTradeFitzRoyFactualReleaseCandidate } from '@/server/aflTradeIntelligence/development/localFitzRoyFactualRehearsal';
 import { createLocalAflTradeFitzRoyFactualRehearsalFixture } from '@/server/aflTradeIntelligence/development/localFitzRoyFactualRehearsalFixture';
@@ -12,17 +11,12 @@ import {
   seedPrivateValuationAcquisitionSpellFixture,
   stageAcceptedPrivateValuationCaptureFixture,
 } from '../testUtils/privateValuationFactualPreparationFixture';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 import { stageSourceFirstSupplementalHpnFixture } from '../testUtils/sourceFirstSupplementalHpnFixture';
 import { appendRehearsalSourceAuthority } from '../testUtils/rehearsalSourceAuthority';
 
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-const schemaName = `afl_fitzroy_factual_rehearsal_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: databaseUrl, max: 4 });
-const pool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
+const { schemaName, admin, pool } = registerOutcomesSchema('afl_fitzroy_factual_rehearsal', {
+  adminMax: 4,
   max: 4,
 });
 const client = createPgAflOutcomeSqlClient(pool);
@@ -34,25 +28,12 @@ beforeAll(async () => {
     END IF;
   END $role$`);
   await admin.query('GRANT afl_trade_nonproduction_spell_metric_policy_reviewer TO statly_test');
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
   await admin.query(
     `GRANT USAGE ON SCHEMA "${schemaName}" TO afl_trade_nonproduction_spell_metric_policy_reviewer`
   );
   await admin.query(
     `GRANT SELECT,INSERT ON "${schemaName}".outcome_review_decision TO afl_trade_nonproduction_spell_metric_policy_reviewer`
   );
-});
-
-afterAll(async () => {
-  await pool.end();
-  try {
-    await admin.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  } finally {
-    await admin.end();
-  }
 });
 
 // This tests the source-first factual authentication seam, not the fixed historical

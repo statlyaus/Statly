@@ -1,5 +1,4 @@
-import { Pool } from 'pg';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
 import {
   createAflTradeContentAddress as address,
   sha256AflTradeCanonicalJson,
@@ -12,17 +11,9 @@ import { createRetainedFitzRoyPrivateUseRenewal } from '@/server/aflTradeIntelli
 import { stageLocalAflTradeFitzRoyFixture } from '../testUtils/localFitzRoyStagingFixture';
 import { retainRehearsalGateEvidence } from '../testUtils/rehearsalSourceAuthority';
 import { retainTestGateEvidenceValues } from '../testUtils/testEvidenceStore';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-const schemaName = `afl_successor_rights_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: databaseUrl, max: 2 });
-const pool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
-  max: 2,
-});
+const { pool } = registerOutcomesSchema('afl_successor_rights', { adminMax: 2, max: 2 });
 const client = createPgAflOutcomeSqlClient(pool);
 const options = { profile: 'completed_match_result' as const };
 const fixture = createLocalAflTradeFitzRoyFactualRehearsalFixture(options);
@@ -40,11 +31,6 @@ let captureId: string;
 type Record = typeof original;
 
 beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
-  // Every non-production Gate record cites only retained evidence (migration 0253).
   await retainRehearsalGateEvidence(client);
   await retainTestGateEvidenceValues(client, [renewalAuthorityEvidence, renewalReviewEvidence]);
   const ledger = createPostgresAflTradeGateDecisionLedgerRepository(client);
@@ -53,12 +39,6 @@ beforeAll(async () => {
     records: [original],
   });
   captureId = (await stageLocalAflTradeFitzRoyFixture(client, options)).staging.capture.captureId;
-});
-
-afterAll(async () => {
-  await pool.end();
-  await admin.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  await admin.end();
 });
 
 /**

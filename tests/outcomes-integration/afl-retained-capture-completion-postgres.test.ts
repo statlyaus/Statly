@@ -6,33 +6,17 @@ import {
   aflTradeGateDecisionProposalSchema,
   aflTradeGateDecisionRecordSchema,
 } from '@/server/aflTradeIntelligence/governance/gateDecisionTypes';
-import { Pool } from 'pg';
 import { createPostgresAflTradeGateDecisionLedgerRepository } from '@/server/aflTradeIntelligence/governance/postgresGateDecisionLedgerRepository';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import { createAflTradeRetainedExternalCapturePlan } from '@/server/aflTradeIntelligence/source/externalDraftTradeDiscoveryContracts';
 import { PostgresAflTradeExternalDiscoveryRepository } from '@/server/aflTradeIntelligence/source/postgresExternalDraftTradeDiscoveryRepository';
 import { PostgresAflTradeExternalHistoricalCaptureCompletionRepository } from '@/server/aflTradeIntelligence/source/postgresExternalHistoricalCaptureCompletionRepository';
 import { PostgresAflTradeExternalHistoricalReconciliationSource } from '@/server/aflTradeIntelligence/source/postgresExternalHistoricalReconciliationSource';
 import { createRetainedExternalCaptureFixture } from '../testUtils/retainedExternalCaptureFixture';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
-const url = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!url) throw new Error('Disposable PostgreSQL required.');
-const schema = `retained_capture_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: url });
-const pool = new Pool({ connectionString: url, options: `-c search_path=${schema}` });
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
+const { pool } = registerOutcomesSchema('retained_capture');
 const sql = createPgAflOutcomeSqlClient(pool);
-beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schema}"`);
-  const scoped = new URL(url);
-  scoped.searchParams.set('schema', schema);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
-}, 120000);
-afterAll(async () => {
-  await pool.end();
-  await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
-  await admin.end();
-});
 it('completes genuine-shaped retained capture through public owners with no scheduler or trade index', async () => {
   const fixture = await createRetainedExternalCaptureFixture(sql);
   const official = await createRetainedExternalCaptureFixture(sql, true);

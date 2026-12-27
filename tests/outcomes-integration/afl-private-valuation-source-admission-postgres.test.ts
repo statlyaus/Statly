@@ -1,57 +1,12 @@
-import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { prepareLocalAflTradeFitzRoyFactualReleaseCandidate } from '@/server/aflTradeIntelligence/development/localFitzRoyFactualRehearsal';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import { PostgresAflTradePrivateValuationSourceAdmission } from '@/server/aflTradeIntelligence/valuation/postgresPrivateValuationSourceAdmission';
 import { stageAcceptedPrivateValuationCaptureFixture } from '../testUtils/privateValuationFactualPreparationFixture';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl =
-  process.env.AFL_OUTCOMES_TEST_DATABASE_URL ??
-  (() => {
-    throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-  })();
-const schemaName = `afl_fitzroy_factual_rehearsal_${process.pid}_${Date.now()}`;
-const adminPool = new Pool({ connectionString: databaseUrl });
-const outcomesPool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
-  max: 4,
-});
-
-function scopedDatabaseUrl(): string {
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  return scoped.toString();
-}
-
-beforeAll(async () => {
-  await adminPool.query(`CREATE SCHEMA "${schemaName}"`);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scopedDatabaseUrl() });
-});
-
-afterAll(async () => {
-  const failures: unknown[] = [];
-  try {
-    await outcomesPool.end();
-  } catch (error) {
-    failures.push(error);
-  }
-  try {
-    await adminPool.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  } catch (error) {
-    failures.push(error);
-  }
-  try {
-    await adminPool.end();
-  } catch (error) {
-    failures.push(error);
-  }
-  if (failures.length > 0) {
-    throw new AggregateError(failures, 'Private source-admission PostgreSQL cleanup failed.');
-  }
-});
+const { pool: outcomesPool } = registerOutcomesSchema('afl_fitzroy_factual_rehearsal', { max: 4 });
 
 describe.sequential('private valuation source admission in PostgreSQL', () => {
   it('admits and exactly replays one clean accepted capture without changing public authority', async () => {

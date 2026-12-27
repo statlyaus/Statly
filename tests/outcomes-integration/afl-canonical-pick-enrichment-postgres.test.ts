@@ -1,5 +1,4 @@
-import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { createAflTradeByteArtifactRef } from '@/server/aflTradeIntelligence/artifacts/artifactReference';
 import {
@@ -21,24 +20,16 @@ import {
   createReviewedPickLineageRegistration,
   reviewedPickLineageApprovalEvidence,
 } from '@/server/aflTradeIntelligence/source/reviewedPickLineageRegistrationContracts';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
 // A session-only promotion stores each selected pick with empty round, nominal pick and original
 // club (as the 2019-2021 national draft promotions did). A later reviewed-lineage promotion of the
 // same stable pick must enrich those empty facts through a versioned record, never overwrite a known
 // value, and replay without a second version.
 describe.each(['enrich', 'conflict'] as const)('canonical pick enrichment: %s', (mode) => {
-  const databaseUrl =
-    process.env.AFL_OUTCOMES_TEST_DATABASE_URL ??
-    (() => {
-      throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-    })();
-  const schemaName = `afl_pick_enrichment_${mode}_${process.pid}_${Date.now()}`;
-  const adminPool = new Pool({ connectionString: databaseUrl });
-  const pool = new Pool({
-    connectionString: databaseUrl,
-    options: `-c search_path=${schemaName}`,
+  const { pool } = registerOutcomesSchema(`afl_pick_enrichment_${mode}`, {
     max: 4,
+    beforeAllTimeoutMs: 300_000,
   });
   const sql = () => createPgAflOutcomeSqlClient(pool);
   const digest = (character: string) => character.repeat(64);
@@ -400,22 +391,6 @@ describe.each(['enrich', 'conflict'] as const)('canonical pick enrichment: %s', 
   const enrichmentCount = async () =>
     (await pool.query('SELECT count(*)::int AS count FROM outcome_draft_pick_enrichment')).rows[0]
       .count;
-
-  beforeAll(async () => {
-    await adminPool.query(`CREATE SCHEMA "${schemaName}"`);
-    const scoped = new URL(databaseUrl);
-    scoped.searchParams.set('schema', schemaName);
-    runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
-  }, 300_000);
-
-  afterAll(async () => {
-    await pool.end();
-    try {
-      await adminPool.query(`DROP SCHEMA "${schemaName}" CASCADE`);
-    } finally {
-      await adminPool.end();
-    }
-  });
 
   it(
     mode === 'enrich'

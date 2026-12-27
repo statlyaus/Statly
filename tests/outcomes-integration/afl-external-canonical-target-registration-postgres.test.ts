@@ -3,8 +3,7 @@ import {
   aflTradeGateDecisionProposalSchema,
   aflTradeGateDecisionRecordSchema,
 } from '@/server/aflTradeIntelligence/governance/gateDecisionTypes';
-import { Pool } from 'pg';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import {
   createAflTradeContentAddress as address,
@@ -25,12 +24,8 @@ import {
 import { PostgresAflTradeProviderResolutionRepository } from '@/server/aflTradeIntelligence/source/postgresProviderResolutionRepository';
 import { PostgresAflTradeExternalIdentityReviewRepository } from '@/server/aflTradeIntelligence/source/postgresExternalIdentityReviewRepository';
 import { createRetainedExternalCaptureFixture } from '../testUtils/retainedExternalCaptureFixture';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
-const url = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!url) throw new Error('Disposable PostgreSQL required.');
-const schema = `external_target_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: url });
-const pool = new Pool({ connectionString: url, options: `-c search_path=${schema}` });
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
+const { schemaName: schema, admin, pool } = registerOutcomesSchema('external_target');
 const sql = createPgAflOutcomeSqlClient(pool);
 /** Database clock, so SQL ordering compares values taken from one clock rather than two. */
 const dbNow = async () =>
@@ -41,10 +36,6 @@ const dbNow = async () =>
     )
   ).rows[0]!.at;
 beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schema}"`);
-  const scoped = new URL(url);
-  scoped.searchParams.set('schema', schema);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
   await admin.query(
     `DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='afl_trade_nonproduction_governance_registry_writer') THEN CREATE ROLE afl_trade_nonproduction_governance_registry_writer NOLOGIN; END IF; END $$`
   );
@@ -55,11 +46,6 @@ beforeAll(async () => {
     `GRANT SELECT ON "${schema}".outcome_review_decision,"${schema}".outcome_governed_evidence_reference TO afl_trade_nonproduction_governance_registry_writer`
   );
 }, 120000);
-afterAll(async () => {
-  await pool.end();
-  await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
-  await admin.end();
-});
 it('registers an explicitly reviewed absent native person, then replays and reuses the canonical target', async () => {
   const fixture = await createRetainedExternalCaptureFixture(sql, false, 'non_production');
   // Stamp the plan from the database clock the validator compares against. A host-stamped

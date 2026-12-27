@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
-import { Pool, type PoolClient } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type PoolClient } from 'pg';
+import { describe, expect, it } from 'vitest';
 
 import {
   LOCAL_AFL_TRADE_FIVE_SEASON_WINDOW,
@@ -9,26 +9,11 @@ import {
   type LocalAflTradeFiveSeasonStagedCapture,
 } from '@/server/aflTradeIntelligence/development/localFiveSeasonFitzRoyOutcomeLoad';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl =
-  process.env.AFL_OUTCOMES_TEST_DATABASE_URL ??
-  (() => {
-    throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-  })();
-const schemaName = `afl_five_season_fitzroy_staging_${process.pid}_${Date.now()}`;
-const adminPool = new Pool({ connectionString: databaseUrl });
-const outcomesPool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
+const { pool: outcomesPool } = registerOutcomesSchema('afl_five_season_fitzroy_staging', {
   max: 2,
 });
-
-function scopedDatabaseUrl(): string {
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  return scoped.toString();
-}
 
 function digest(value: string): string {
   return createHash('sha256').update(value).digest('hex');
@@ -203,34 +188,6 @@ async function seedFinalizedSeason(
     normalizationRunId,
   };
 }
-
-beforeAll(async () => {
-  await adminPool.query(`CREATE SCHEMA "${schemaName}"`);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scopedDatabaseUrl() });
-});
-
-afterAll(async () => {
-  const failures: unknown[] = [];
-  try {
-    await outcomesPool.end();
-  } catch (error) {
-    failures.push(error);
-  }
-  try {
-    await adminPool.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  } catch (error) {
-    failures.push(error);
-  } finally {
-    try {
-      await adminPool.end();
-    } catch (error) {
-      failures.push(error);
-    }
-  }
-  if (failures.length > 0) {
-    throw new AggregateError(failures, 'The five-season staging PostgreSQL cleanup failed.');
-  }
-});
 
 describe('five-season AFL Tables PostgreSQL staging coverage', () => {
   it('requires one exact finalized normalization run for every season from 2021 through 2025', async () => {

@@ -1,7 +1,6 @@
 import { chmod, cp, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Pool } from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createAflTradeCanonicalJsonArtifactRef } from '@/server/aflTradeIntelligence/artifacts/artifactReference';
 import { recordAflTradeEvidenceLocations } from '@/server/aflTradeIntelligence/artifacts/artifactStoreLocation';
@@ -16,13 +15,9 @@ import { registerLocalAflTradeArtifactStore } from '@/server/aflTradeIntelligenc
 import { readBackLocalAflTradeArtifactCustody } from '@/server/aflTradeIntelligence/development/localArtifactCustodyReadback';
 import { bindLocalAflTradeArtifactStore } from '@/server/aflTradeIntelligence/development/localArtifactStoreBinding';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('An explicitly disposable PostgreSQL database is required.');
-const schemaName = `store_mirror_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: databaseUrl });
-const pool = new Pool({ connectionString: databaseUrl, options: `-c search_path=${schemaName}` });
+const { pool } = registerOutcomesSchema('store_mirror');
 const client = createPgAflOutcomeSqlClient(pool);
 const STORE_ID = 'mirror-test-store';
 const MIRROR = 'gs://statly-test-mirror/mirror-test-store';
@@ -45,10 +40,6 @@ const fakeCloudStorage: AflTradeCloudStorageCommand = async (args) => {
 };
 
 beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
   storeRoot = await mkdtemp(join(tmpdir(), 'statly-mirror-store-'));
   bucketRoot = await mkdtemp(join(tmpdir(), 'statly-mirror-bucket-'));
   await registerLocalAflTradeArtifactStore(client, { storeId: STORE_ID, rootDirectory: storeRoot });
@@ -82,9 +73,6 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
-  await pool.end();
-  await admin.query(`DROP SCHEMA "${schemaName}" CASCADE`);
-  await admin.end();
   await rm(storeRoot, { recursive: true, force: true });
   await rm(bucketRoot, { recursive: true, force: true });
 });

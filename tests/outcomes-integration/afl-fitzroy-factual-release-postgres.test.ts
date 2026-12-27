@@ -1,8 +1,7 @@
 import type { ReactElement } from 'react';
 
 import { NextRequest } from 'next/server';
-import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 
 // These tests call the public trade routes many times from one address; the rate limit is tested in
 // tests/unit/publicTradeRateLimit.test.ts.
@@ -37,40 +36,12 @@ import { createPostgresAflDraftTradeOutcomeReadService } from '@/server/aflTrade
 import { AFL_DRAFT_TRADE_PUBLIC_OUTCOME_SCOPE } from '@/server/aflTradeIntelligence/outcomes/outcomeReadService';
 import { createLocalAflTradeFactualReleaseExportBytes } from '@/server/aflTradeIntelligence/development/localFitzRoyFactualReleaseRehearsal';
 import { extractAflTradeWorkbookOoxmlEvidence } from '@/server/aflTradeIntelligence/source/workbookOoxmlEvidence';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl =
-  process.env.AFL_OUTCOMES_TEST_DATABASE_URL ??
-  (() => {
-    throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-  })();
-const schemaName = `afl_fitzroy_factual_rehearsal_${process.pid}_${Date.now()}`;
-const adminPool = new Pool({ connectionString: databaseUrl });
-const outcomesPool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
-  max: 4,
-});
-
-function scopedDatabaseUrl(): string {
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  return scoped.toString();
-}
-
-beforeAll(async () => {
-  await adminPool.query(`CREATE SCHEMA "${schemaName}"`);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scopedDatabaseUrl() });
-});
+const { pool: outcomesPool } = registerOutcomesSchema('afl_fitzroy_factual_rehearsal', { max: 4 });
 
 afterAll(async () => {
   publicRuntime.outcomeReadService = null;
-  await outcomesPool.end();
-  try {
-    await adminPool.query(`DROP SCHEMA "${schemaName}" CASCADE`);
-  } finally {
-    await adminPool.end();
-  }
 });
 
 describe('local fitzRoy factual-release lifecycle', () => {

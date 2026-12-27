@@ -1,20 +1,15 @@
-import { Pool } from 'pg';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import { PostgresAflTradePrivateReviewedEvidenceEvaluationAuthority } from '@/server/aflTradeIntelligence/valuation/postgresPrivateReviewedEvidenceEvaluationAuthority';
 import { createAflTradePrivateReviewedEvidenceBundle } from '@/server/aflTradeIntelligence/valuation/privateReviewedEvidenceEvaluation';
 
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-const schemaName = `private_reviewed_authority_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: databaseUrl, max: 2 });
-const pool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
+const { pool } = registerOutcomesSchema('private_reviewed_authority', {
+  adminMax: 2,
   max: 2,
+  beforeAllTimeoutMs: 300_000,
 });
 const client = createPgAflOutcomeSqlClient(pool);
 const valuationScopeKey = 'afl-men:2025-trades';
@@ -61,22 +56,6 @@ function unreviewedBundle(createdAt: string) {
     createdAt,
   });
 }
-
-beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
-}, 300_000);
-
-afterAll(async () => {
-  await pool.end();
-  try {
-    await admin.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  } finally {
-    await admin.end();
-  }
-});
 
 // The first case stops in the evidence loader. The second hands the authority an unreviewed bundle, so
 // only the database's own guard can refuse it.

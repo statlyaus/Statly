@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Pool } from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
   createAflTradeCanonicalJsonArtifactRef,
@@ -17,13 +16,9 @@ import { bindLocalAflTradeArtifactStore } from '@/server/aflTradeIntelligence/de
 import { createAflTradeAcquisitionSpellRegistrationRule } from '@/server/aflTradeIntelligence/outcomes/acquisitionSpellRegistrationContracts';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import { PostgresAflTradeAcquisitionSpellRegistrationRepository } from '@/server/aflTradeIntelligence/outcomes/postgresAcquisitionSpellRegistrationRepository';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('An explicitly disposable PostgreSQL database is required.');
-const schemaName = `custody_readback_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: databaseUrl });
-const pool = new Pool({ connectionString: databaseUrl, options: `-c search_path=${schemaName}` });
+const { pool } = registerOutcomesSchema('custody_readback');
 const client = createPgAflOutcomeSqlClient(pool);
 const STORE_ID = 'readback-test-store';
 let storeRoot = '';
@@ -71,18 +66,11 @@ async function retained(label: string, artifactClass: 'raw_source' | 'capture_me
 }
 
 beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
   storeRoot = await mkdtemp(join(tmpdir(), 'statly-readback-store-'));
   await registerLocalAflTradeArtifactStore(client, { storeId: STORE_ID, rootDirectory: storeRoot });
 }, 120_000);
 
 afterAll(async () => {
-  await pool.end();
-  await admin.query(`DROP SCHEMA "${schemaName}" CASCADE`);
-  await admin.end();
   if (storeRoot) await rm(storeRoot, { recursive: true, force: true });
 });
 
