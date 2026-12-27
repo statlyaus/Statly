@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
-// Called hourly by netlify/functions/cron-reminders.mts; posts due draft reminders to league Activity.
+// Called hourly by Cloud Scheduler; posts due draft reminders to league Activity.
 export async function GET(request: NextRequest) {
   if (!(await isCronOrSchedulerAuthorized(request))) {
     logger.warn('Unauthorized cron request', { route: '/api/cron/reminders' });

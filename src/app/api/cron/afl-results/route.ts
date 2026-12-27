@@ -13,7 +13,7 @@ import { announceGauntletResults } from '@/server/tipping/gauntletResult';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// Called hourly by netlify/functions/cron-afl-results.mts. Each AFL game whose result is missing 6
+// Called hourly by Cloud Scheduler. Each AFL game whose result is missing 6
 // hours after its scheduled end is logged as an error, which logger forwards to Sentry, and the run
 // answers 500. A stored result that no fixture game joins (so no player's stats either, #1315) is
 // logged and fails the run the same way. See docs/runbooks/monitoring-and-alerts.md.

@@ -103,21 +103,15 @@ export async function countRateLimitHit({
 /**
  * The caller's IP, read only from headers a trusted proxy wrote.
  *
- * On Netlify (`NETLIFY=true`) the edge sets `x-nf-client-connection-ip` and overwrites any client
- * value. Elsewhere each proxy appends the address it received the request from to
- * `x-forwarded-for`, so with `RATE_LIMIT_TRUSTED_PROXY_COUNT` (default 1) trusted proxies the
- * client is that many entries from the right. Everything to the left of it is client-written and
- * ignored. Returns null when no trustworthy, well-formed IP is present.
+ * Each proxy appends the address it received the request from to `x-forwarded-for`, so with
+ * `RATE_LIMIT_TRUSTED_PROXY_COUNT` (default 1; 2 behind Firebase Hosting + Cloud Run) trusted
+ * proxies the client is that many entries from the right. Everything to the left of it is
+ * client-written and ignored. Returns null when no trustworthy, well-formed IP is present.
  */
 export function getTrustedClientIp(
   headers: Pick<Headers, 'get'>,
   env: Readonly<Record<string, string | undefined>> = process.env
 ): string | null {
-  if (env.NETLIFY === 'true') {
-    const netlifyIp = headers.get('x-nf-client-connection-ip')?.trim();
-    if (netlifyIp && isIP(netlifyIp)) return netlifyIp;
-  }
-
   const configured = Number.parseInt(env.RATE_LIMIT_TRUSTED_PROXY_COUNT ?? '', 10);
   const trustedProxyCount = Number.isInteger(configured) && configured >= 0 ? configured : 1;
   if (trustedProxyCount === 0) return null;

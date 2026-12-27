@@ -13,7 +13,7 @@ import { isInjuryListSeason } from '@/server/injuries/injuryListSchedule';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// Called every 6 hours by netlify/functions/cron-injuries.mts. A rejected or failed run writes
+// Called every 6 hours by Cloud Scheduler. A rejected or failed run writes
 // nothing and answers 500, so the scheduler logs it and the last good snapshot ages out on its own.
 export async function GET(request: NextRequest) {
   if (!(await isCronOrSchedulerAuthorized(request))) {

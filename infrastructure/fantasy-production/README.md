@@ -3,8 +3,8 @@
 This stack provisions the production GCP infrastructure for Statly AFL Fantasy in an Australian
 region (`australia-southeast2` Melbourne by default, or `australia-southeast1` Sydney), designed to
 stay within the **US$40/month Google AI Ultra 5x** developer credit alongside `$0` external tiers
-(Redis Cloud Free Sydney, Resend Free email, Sentry Free, and Netlify Free
-for the separate public AFL Trades site).
+(Redis Cloud Free Sydney, Resend Free email, Sentry Free, and Firebase Hosting CDN across
+`statly.com.au`, `fantasy.statly.com.au`, and `tipping.statly.com.au`).
 
 ## Architecture
 
