@@ -3,9 +3,7 @@
  * transaction. Run against PostgreSQL because the guarantee is about commits and row locks: both
  * moves land together or neither does, and concurrent moves never deadlock or overfill a roster.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('server-only', () => ({}));
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { prisma } from '@/lib/prisma';
 import { addFreeAgentToRoster } from '@/server/rosters/freeAgentAdd';

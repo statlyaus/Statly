@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({
   }),
 }));
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/lib/firebaseAdmin', () => ({ adminDb: { collection: mocks.collection } }));
 vi.mock('@/server/players/playerIdentityService', () => ({
   resolveCanonicalPlayerId: mocks.resolveCanonicalPlayerId,

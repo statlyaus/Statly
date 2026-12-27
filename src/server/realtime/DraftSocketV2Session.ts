@@ -38,12 +38,7 @@ type AuthorizedReads = Pick<
 type ReplayReads = Pick<typeof draftRealtimeReplayService, 'replayForMember'>;
 type RoomStore = Pick<
   typeof draftRoomStore,
-  | 'initRoomIfMissing'
-  | 'addParticipantIfUnderLimit'
-  | 'setParticipantData'
-  | 'getRoom'
-  | 'saveRoom'
-  | 'removeParticipant'
+  'initRoomIfMissing' | 'addParticipantIfUnderLimit' | 'getRoom' | 'saveRoom' | 'removeParticipant'
 >;
 
 export type DraftSocketV2ActiveSubscription = {
@@ -203,21 +198,6 @@ export class DraftSocketV2Session {
       await this.awaitCurrent(epoch, Promise.resolve(this.socket.join(draftRoom(request.draftId))));
 
       const baseline = await this.buildCompleteBaseline(epoch, request.draftId);
-      const participant = baseline.snapshot.state.participants.find(
-        (candidate) => candidate.userId === this.authenticatedUserId
-      );
-      await this.awaitCurrent(
-        epoch,
-        this.rooms.setParticipantData(request.draftId, this.socket.id, {
-          userId: this.authenticatedUserId,
-          memberId: participant?.id,
-          displayName: participant?.displayName,
-          socketId: this.socket.id,
-          joinedAt: this.now().toISOString(),
-          realtimeProtocol: 2,
-          generation: request.generation,
-        })
-      );
       const latestRoom = await this.awaitCurrent(epoch, this.rooms.getRoom(request.draftId));
       if (!latestRoom) throw new SyncUnavailableError();
       await this.awaitCurrent(

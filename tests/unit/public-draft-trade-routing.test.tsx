@@ -30,19 +30,6 @@ vi.mock('@/contexts/AuthContext', () => ({
   ),
 }));
 
-vi.mock('@/server/aflTradeIntelligence/runtime/publicReadRuntime', () => ({
-  getPublicAflTradeReadRuntime: async () => ({
-    methodologyReadService: {
-      read: async () => ({
-        availability: 'unavailable',
-        reasonCode: 'no-active-publication',
-        message: 'There is no active reviewed AFL trade-value methodology publication yet.',
-        methodology: null,
-      }),
-    },
-  }),
-}));
-
 // The trade pages are not being served in these tests; the home page then shows only its own links.
 vi.mock('@/server/aflTradeIntelligence/publication/publicTradeStoryReads', () => ({
   publicTradeStoryReads: { listStories: async () => ({ available: false }) },
@@ -59,9 +46,8 @@ import PublicRouteLayout from '../../src/app/(public)/layout';
 import HomePage from '../../src/app/(public)/page';
 import AflHubPage from '../../src/app/(public)/afl/page';
 import DraftLayout, { metadata as draftMetadata } from '../../src/app/(public)/draft/layout';
-import AflTradeMethodologyPage, {
-  metadata as methodologyMetadata,
-} from '../../src/app/(public)/draft/trades/methodology/page';
+import { AFL_TRADE_METHODOLOGY_HREF } from '@/types/aflTradeIntelligence/methodologyHref';
+import nextConfig from '../../next.config.mjs';
 
 describe('public AFL draft trade routing', () => {
   beforeEach(() => {
@@ -203,7 +189,7 @@ describe('public AFL draft trade routing', () => {
     );
   });
 
-  it('marks the outcome status destination independently from archive and methodology routes', () => {
+  it('marks the outcome status destination independently from the archive route', () => {
     navigation.pathname = '/draft/outcomes';
     render(
       <DraftLayout>
@@ -221,9 +207,6 @@ describe('public AFL draft trade routing', () => {
     expect(within(hubNavigation).getByRole('link', { name: /trade archive/i })).not.toHaveAttribute(
       'aria-current'
     );
-    expect(
-      within(hubNavigation).getByRole('link', { name: /methodology & status/i })
-    ).not.toHaveAttribute('aria-current');
   });
 
   it('marks draft history independently and exposes both draft routes', () => {
@@ -252,39 +235,26 @@ describe('public AFL draft trade routing', () => {
     );
   });
 
-  it('keeps the methodology page public and governed without inventing a canonical origin', async () => {
-    navigation.pathname = '/draft/trades/methodology';
-    const methodologyRoute = readRequiredFile('src/app/(public)/draft/trades/methodology/page.tsx');
+  it('sends the retired methodology and empty trade archive to the live trade method page', async () => {
+    const redirects = await nextConfig.redirects!();
 
-    expect(methodologyMetadata.alternates?.canonical).toBeUndefined();
-    expect(methodologyRoute).not.toContain('getDraftTrades');
-    expect(methodologyRoute).not.toContain('getDraftTradeById');
-    expect(methodologyRoute).not.toContain('createAflTradePrePublicationAvailability');
-
-    render(<DraftLayout>{await AflTradeMethodologyPage()}</DraftLayout>);
-
-    expect(screen.queryByTestId('auth-provider')).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: 'How Statly will explain AFL trade value' })
-    ).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Return to trade explorer' })).toHaveAttribute(
-      'href',
-      '/draft/trades'
+    // The archive comes back with a reviewed factual release, so its redirect must not be permanent.
+    expect(redirects).toEqual(
+      expect.arrayContaining([
+        {
+          source: '/draft/trades/methodology',
+          destination: '/afl/trades/method',
+          permanent: true,
+        },
+        { source: '/draft/trades', destination: '/afl/trades/method', permanent: false },
+      ])
     );
-    expect(screen.getByRole('link', { name: /methodology & status/i })).toHaveAttribute(
-      'aria-current',
-      'page'
-    );
-    expect(screen.getByRole('link', { name: /trade archive/i })).not.toHaveAttribute(
-      'aria-current'
-    );
+    expect(AFL_TRADE_METHODOLOGY_HREF).toBe('/afl/trades/method');
   });
 
-  it('adds the static methodology route without displacing dynamic trade detail', () => {
-    const methodologyRoute = readRequiredFile('src/app/(public)/draft/trades/methodology/page.tsx');
+  it('reads each archived trade through the governed runtime', () => {
     const detailRoute = readRequiredFile('src/app/(public)/draft/trades/[tradeId]/page.tsx');
 
-    expect(methodologyRoute).toContain('export default async function AflTradeMethodologyPage');
     expect(detailRoute).toContain('export default async function DraftTradeDetailPage');
     expect(detailRoute).toContain("export const dynamic = 'force-dynamic'");
     expect(detailRoute).toContain('getPublicAflTradeReadRuntime');
@@ -300,7 +270,6 @@ describe('public AFL draft trade routing', () => {
       'src/app/(public)/draft/trades/page.tsx',
       'src/app/(public)/draft/trades/[tradeId]/page.tsx',
       'src/app/(public)/draft/clubs/[clubSlug]/page.tsx',
-      'src/app/(public)/draft/trades/methodology/page.tsx',
       'src/app/api/draft-trades/outcomes/route.ts',
       'src/app/api/draft-trades/valuations/route.ts',
       'src/app/api/draft-trades/[tradeId]/valuation/route.ts',

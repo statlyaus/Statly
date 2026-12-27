@@ -21,56 +21,43 @@ export function isWebVitalMetricName(name: string): boolean {
 interface PerformanceConfig {
   enableAnalytics?: boolean;
   enableConsoleLogging?: boolean;
-  enableLocalStorage?: boolean;
   sampleRate?: number;
 }
 
-class PerformanceMonitor {
-  private config: PerformanceConfig;
-  private metrics: Map<string, PerformanceMetric> = new Map();
-  private sessionId: string;
+function generateSessionId(): string {
+  const random = crypto.getRandomValues(new Uint8Array(6));
+  return `perf_${Date.now()}_${Array.from(random, (b) => b.toString(16).padStart(2, '0')).join('')}`;
+}
 
-  constructor(config: PerformanceConfig = {}) {
-    this.config = {
-      enableAnalytics: true,
-      enableConsoleLogging: process.env.NODE_ENV === 'development',
-      enableLocalStorage: false,
-      sampleRate: 1.0,
-      ...config,
-    };
+let initialized = false;
 
-    this.sessionId = this.generateSessionId();
-    this.initializeWebVitals();
+export function initializePerformanceMonitoring(config: PerformanceConfig = {}): void {
+  if (typeof window === 'undefined' || initialized) {
+    return;
   }
 
-  private generateSessionId(): string {
-    const random = crypto.getRandomValues(new Uint8Array(6));
-    return `perf_${Date.now()}_${Array.from(random, (b) => b.toString(16).padStart(2, '0')).join('')}`;
+  initialized = true;
+  const resolvedConfig = {
+    enableAnalytics: true,
+    enableConsoleLogging: process.env.NODE_ENV === 'development',
+    sampleRate: 1.0,
+    ...config,
+  };
+
+  if (Math.random() >= resolvedConfig.sampleRate) {
+    return;
   }
 
-  private shouldSample(): boolean {
-    return Math.random() < this.config.sampleRate!;
-  }
+  const sessionId = generateSessionId();
 
-  private initializeWebVitals(): void {
-    if (!this.shouldSample()) return;
-
-    // Core Web Vitals
-    onCLS(this.handleMetric.bind(this));
-    onFCP(this.handleMetric.bind(this));
-    onINP(this.handleMetric.bind(this));
-    onLCP(this.handleMetric.bind(this));
-    onTTFB(this.handleMetric.bind(this));
-  }
-
-  private handleMetric(metric: {
+  const handleMetric = (metric: {
     name: string;
     value: number;
     rating: 'good' | 'needs-improvement' | 'poor';
     delta: number;
     id: string;
     navigationType?: string;
-  }): void {
+  }): void => {
     const performanceMetric: PerformanceMetric = {
       name: metric.name,
       value: metric.value,
@@ -80,134 +67,34 @@ class PerformanceMonitor {
       navigationType: metric.navigationType,
     };
 
-    this.metrics.set(metric.name, performanceMetric);
-
-    if (this.config.enableConsoleLogging) {
+    if (resolvedConfig.enableConsoleLogging) {
       console.log(`[Performance] ${metric.name}:`, performanceMetric);
     }
 
-    if (this.config.enableAnalytics) {
-      this.sendToAnalytics(performanceMetric);
-    }
-  }
-
-  private sendToAnalytics(metric: PerformanceMetric): void {
-    // The custom endpoint persists Web Vitals only. Application timings stay in the browser.
-    if (isWebVitalMetricName(metric.name)) {
-      void this.sendToCustomEndpoint(metric);
-    }
-  }
-
-  private async sendToCustomEndpoint(metric: PerformanceMetric): Promise<void> {
-    try {
-      await fetch('/api/analytics/performance', {
+    if (resolvedConfig.enableAnalytics && isWebVitalMetricName(performanceMetric.name)) {
+      void fetch('/api/analytics/performance', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          ...metric,
-          sessionId: this.sessionId,
+          ...performanceMetric,
+          sessionId,
           timestamp: Date.now(),
           url: `${window.location.origin}${window.location.pathname}`,
           userAgent: navigator.userAgent,
         }),
+      }).catch((error) => {
+        if (resolvedConfig.enableConsoleLogging) {
+          console.warn('Failed to send performance metric to analytics:', error);
+        }
       });
-    } catch (error) {
-      // Silently fail - don't impact user experience
-      if (this.config.enableConsoleLogging) {
-        console.warn('Failed to send performance metric to analytics:', error);
-      }
     }
-  }
+  };
 
-  // Public methods for custom metrics
-  public measureCustomMetric(name: string, startTime: number, endTime?: number): void {
-    const end = endTime || performance.now();
-    const value = end - startTime;
-
-    const customMetric: PerformanceMetric = {
-      name: `custom_${name}`,
-      value,
-      rating: value < 100 ? 'good' : value < 300 ? 'needs-improvement' : 'poor',
-      delta: value,
-      id: `custom_${Date.now()}`,
-      navigationType: 'custom',
-    };
-
-    this.handleMetric(customMetric);
-  }
-
-  public startTimer(name: string): () => void {
-    const startTime = performance.now();
-    return () => this.measureCustomMetric(name, startTime);
-  }
-
-  public getMetrics(): Map<string, PerformanceMetric> {
-    return new Map(this.metrics);
-  }
-
-  public getMetricsSummary(): Record<
-    string,
-    {
-      value: number;
-      rating: 'good' | 'needs-improvement' | 'poor';
-    }
-  > {
-    const summary: Record<
-      string,
-      {
-        value: number;
-        rating: 'good' | 'needs-improvement' | 'poor';
-      }
-    > = {};
-
-    this.metrics.forEach((metric, name) => {
-      summary[name] = {
-        value: metric.value,
-        rating: metric.rating,
-      };
-    });
-
-    return summary;
-  }
-}
-
-// No-op implementation for SSR
-class NoOpPerformanceMonitor extends PerformanceMonitor {
-  constructor() {
-    super({ enableAnalytics: false, enableConsoleLogging: false, enableLocalStorage: false });
-  }
-
-  public measureCustomMetric(): void {}
-  public startTimer(): () => void {
-    return () => {};
-  }
-  public getMetrics(): Map<string, PerformanceMetric> {
-    return new Map();
-  }
-  public getMetricsSummary(): Record<
-    string,
-    {
-      value: number;
-      rating: 'good' | 'needs-improvement' | 'poor';
-    }
-  > {
-    return {};
-  }
-}
-
-let performanceMonitor: PerformanceMonitor | null = null;
-
-export function initializePerformanceMonitoring(config?: PerformanceConfig): PerformanceMonitor {
-  if (typeof window === 'undefined') {
-    // Return a no-op instance for SSR
-    return new NoOpPerformanceMonitor();
-  }
-
-  if (!performanceMonitor) {
-    performanceMonitor = new PerformanceMonitor(config);
-  }
-
-  return performanceMonitor;
+  onCLS(handleMetric);
+  onFCP(handleMetric);
+  onINP(handleMetric);
+  onLCP(handleMetric);
+  onTTFB(handleMetric);
 }

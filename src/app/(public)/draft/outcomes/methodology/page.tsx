@@ -126,8 +126,8 @@ export default function AflDraftTradeOutcomeMethodologyPage() {
         <Link href="/draft/outcomes" className={buttonStyles({ variant: 'primary' })}>
           Return to outcome checks
         </Link>
-        <Link href="/draft/trades/methodology" className={buttonStyles()}>
-          Read trade-value methodology
+        <Link href="/afl/trades/method" className={buttonStyles()}>
+          How Statly values trades
         </Link>
       </div>
     </div>

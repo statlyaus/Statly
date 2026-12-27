@@ -106,7 +106,7 @@ export default [
       '@next/next/no-html-link-for-pages': 'off',
       '@next/next/no-img-element': advisoryLintSeverity,
       'react-hooks/rules-of-hooks': 'error',
-      'react-hooks/exhaustive-deps': advisoryLintSeverity,
+      'react-hooks/exhaustive-deps': 'error',
 
       'no-restricted-imports': [
         'error',

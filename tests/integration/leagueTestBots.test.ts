@@ -1,11 +1,9 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { prisma } from '@/lib/prisma';
 import { startLeagueSeason } from '@/server/leagues/activeSeason';
 import { createLeagueTrade } from '@/server/leagues/trades/tradeService';
 import { acceptBotTrade, addTestBots, deleteTestLeague } from '@/server/workers/leagueTestBots';
-
-vi.mock('server-only', () => ({}));
 
 const leagueId = 'integration-test-bots-league';
 const settingsId = 'integration-test-bots-settings';

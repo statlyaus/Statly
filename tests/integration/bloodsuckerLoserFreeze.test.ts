@@ -6,8 +6,6 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
-
 const auth = vi.hoisted(() => ({ userId: '' }));
 vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: vi.fn(async () => auth.userId) }));
 vi.mock('@/lib/leagueMembership', () => ({

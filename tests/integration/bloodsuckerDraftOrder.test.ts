@@ -3,9 +3,7 @@
  * rebuilds it, and keeps a stable draft slot after the drafters for ordering only.
  */
 import { DraftDirection, DraftStatus, DraftType, LeagueRole, PickOrder } from '@prisma/client';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('server-only', () => ({}));
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { prisma } from '@/lib/prisma';
 import { calculateDraftTurn } from '@/server/draft/domain/draftRules';

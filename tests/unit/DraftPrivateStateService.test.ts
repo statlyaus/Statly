@@ -37,7 +37,6 @@ const { draftRepository, getDraftMembershipAccess, prisma, resolveCanonicalPlaye
   }
 );
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/lib/prisma', () => ({ prisma }));
 vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() },

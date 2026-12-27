@@ -8,8 +8,6 @@ const mocks = vi.hoisted(() => ({
   loggerWarn: vi.fn(),
 }));
 
-vi.mock('server-only', () => ({}));
-
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     socialOutboxEvent: {

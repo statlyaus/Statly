@@ -6,7 +6,6 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/lib/firebaseAdmin', () => {
   throw new Error('PostgreSQL app readers must never import or call Firebase Admin');
 });
@@ -173,5 +172,56 @@ describe('PostgreSQL app readers (Milestone 2.3)', () => {
       games: 1,
     });
     expect(rankings.players[0].categories.goals?.perGame).toBe(4);
+  });
+
+  it('ranks only real numbers, whichever key a row stores them under', async () => {
+    const row = {
+      matchUid: MATCH_FINAL,
+      season: SEASON,
+      roundNumber: 1,
+      team: 'Carlton',
+      teamAbbr: 'CAR',
+      opposition: 'Collingwood',
+      oppositionAbbr: 'COL',
+      sourceChecksum: 'x',
+      lastUpdatedAt: new Date('1903-03-20T12:00:00.000Z'),
+    };
+    await prisma.playerMatchStat.createMany({
+      data: [
+        {
+          ...row,
+          footywirePlayerUid: 'ply_older_keys',
+          playerName: 'Older Keys',
+          statsJson: { inside_50s: null, inside50s: 3, goals: '7', tackles: 2, position: 'RUCK' },
+        },
+        {
+          ...row,
+          footywirePlayerUid: 'ply_not_stats',
+          playerName: 'Not Stats',
+          statsJson: ['goals', 9],
+        },
+      ],
+    });
+
+    const since = (time: string) =>
+      getCategoryRankings({
+        season: SEASON,
+        period: `since=${time}`,
+        search: 'older keys',
+        categories: ['goals', 'tackles', 'inside50s', 'disposalEffPct'],
+      });
+    const { players } = await since('1903-03-20T12:00:00.000Z');
+    expect(players).toHaveLength(1);
+    expect(players[0]).toMatchObject({ playerId: 'Older Keys_Carlton', position: 'RUC', games: 1 });
+    expect(players[0].categories).toMatchObject({
+      goals: { perGame: null },
+      tackles: { perGame: 2 },
+      inside50s: { perGame: 3 },
+      disposalEffPct: { perGame: null },
+    });
+    expect((await since('1903-03-20T12:00:00.001Z')).players).toEqual([]);
+
+    const everyone = await getCategoryRankings({ season: SEASON });
+    expect(everyone.players.map((player) => player.playerName)).not.toContain('Not Stats');
   });
 });

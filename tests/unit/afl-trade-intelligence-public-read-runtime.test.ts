@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
-
 import type { DraftTradeReadRepository } from '@/lib/draftTrades/read';
 import type { AflDraftHistoryReadService } from '@/server/aflTradeIntelligence/outcomes/draftHistoryReadService';
 import type { AflDraftTradeOutcomeReadService } from '@/server/aflTradeIntelligence/outcomes/outcomeReadService';

@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
-// Called every 5 minutes by netlify/functions/cron-bloodsucker.mts (NFR-3, NFR-7): closes due
+// Called every 5 minutes by Cloud Scheduler (NFR-3, NFR-7): closes due
 // exclusive windows (#1280), then auto-executes due bites and runs bites waiting on a lock (#1284).
 export async function GET(request: NextRequest) {
   if (!(await isCronOrSchedulerAuthorized(request))) {

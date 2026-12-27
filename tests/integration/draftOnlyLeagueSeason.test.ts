@@ -1,8 +1,6 @@
 import { NextRequest } from 'next/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
-
 import { POST as createTestDraft } from '@/app/api/create-test-draft/route';
 import { prisma } from '@/lib/prisma';
 import { requireActiveSeasonId } from '@/server/leagues/activeSeason';

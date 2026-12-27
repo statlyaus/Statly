@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/lib/prisma', () => ({ prisma: {} }));
 vi.mock('@/lib/firebaseAdmin', () => ({ adminDb: {} }));
 

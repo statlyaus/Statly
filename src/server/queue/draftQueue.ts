@@ -1,7 +1,7 @@
 import { Queue } from 'bullmq';
 
 import { PRE_START_DELAY_MS, DRAFT_JOB_OPTIONS } from '@/lib/constants/draft';
-import { ScalableRedisConnection, getPublisherClient } from '@/server/realtime/scalableConnection';
+import { getPublisherClient } from '@/server/realtime/scalableConnection';
 
 export const DRAFT_QUEUE_NAME = 'draftQueue';
 
@@ -55,8 +55,7 @@ export const draftQueue: Queue<DraftJobData> =
   process.env.NODE_ENV === 'test'
     ? testNoopQueue
     : new Queue<DraftJobData>(DRAFT_QUEUE_NAME, {
-        connection:
-          getPublisherClient() ?? ScalableRedisConnection.getInstance().getPublisherClient(),
+        connection: getPublisherClient(),
         defaultJobOptions: {
           removeOnComplete: { count: 0 },
           removeOnFail: { age: 24 * 3600, count: 1000 },

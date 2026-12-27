@@ -22,7 +22,6 @@ import type {
   AflTradeAssetLedgerBidSpentPick,
 } from '@/server/aflTradeIntelligence/valuation/assetLedgerContracts';
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/lib/serverAuth', () => ({ getExplicitAuthenticatedUserIdFromServerContext: vi.fn() }));
 
 /** The sample chain as the export command would see it: names as labels, each pick its own label. */

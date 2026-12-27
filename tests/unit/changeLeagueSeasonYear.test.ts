@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { changeLeagueSeasonYear } from '@/server/leagues/changeSeasonYear';
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/lib/prisma', () => ({ prisma: {} }));
 
 function buildClient(league: unknown) {

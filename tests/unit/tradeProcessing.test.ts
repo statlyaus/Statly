@@ -7,7 +7,6 @@ const prismaMocks = vi.hoisted(() => ({
   $queryRaw: vi.fn().mockResolvedValue([]),
 }));
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMocks }));
 vi.mock('@/lib/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },

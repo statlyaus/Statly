@@ -10,7 +10,6 @@ const { requestHeaders, league, comp, allowed } = vi.hoisted(() => ({
   comp: vi.fn(),
   allowed: vi.fn(),
 }));
-vi.mock('server-only', () => ({}));
 vi.mock('next/headers', () => ({ headers: async () => requestHeaders }));
 vi.mock('@/server/leagues/invitePreview', () => ({ getLeagueInvitePreview: league }));
 vi.mock('@/lib/prisma', () => ({ prisma: { tippingComp: { findUnique: comp } } }));

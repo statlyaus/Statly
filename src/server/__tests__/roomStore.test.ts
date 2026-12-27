@@ -19,12 +19,12 @@ describe('DraftRoomStore (in-memory fallback)', () => {
     expect(read?.currentPick).toBe(3);
   });
 
-  it('manages participants counts', async () => {
+  it('manages participant counts on add and remove', async () => {
     await draftRoomStore.initRoomIfMissing('draftB');
-    const c1 = await draftRoomStore.addParticipant('draftB', 's1');
-    expect(c1).toBe(1);
-    const c2 = await draftRoomStore.addParticipant('draftB', 's2');
-    expect(c2).toBe(2);
+    const c1 = await draftRoomStore.addParticipantIfUnderLimit('draftB', 's1', 64);
+    expect(c1).toEqual({ accepted: true, count: 1 });
+    const c2 = await draftRoomStore.addParticipantIfUnderLimit('draftB', 's2', 64);
+    expect(c2).toEqual({ accepted: true, count: 2 });
     const c3 = await draftRoomStore.removeParticipant('draftB', 's1');
     expect(c3).toBe(1);
   });
@@ -66,28 +66,9 @@ describe('DraftRoomStore (in-memory fallback)', () => {
     }
   });
 
-  it('removes participant metadata when a socket leaves', async () => {
-    await draftRoomStore.initRoomIfMissing('draftPresence');
-    await draftRoomStore.addParticipant('draftPresence', 'socket-1');
-    await draftRoomStore.setParticipantData('draftPresence', 'socket-1', {
-      userId: 'user-1',
-      socketId: 'socket-1',
-    });
-
-    expect(await draftRoomStore.getParticipantsData('draftPresence')).toHaveProperty('socket-1');
-
-    const count = await draftRoomStore.removeParticipant('draftPresence', 'socket-1');
-
-    expect(count).toBe(0);
-    expect(await draftRoomStore.getParticipantsData('draftPresence')).not.toHaveProperty(
-      'socket-1'
-    );
-  });
-
   it('handles invalid or empty room IDs', async () => {
     await expect(draftRoomStore.getRoom('')).resolves.toBeNull();
     await expect(draftRoomStore.getRoom('unknown-room')).resolves.toBeNull();
-    await expect(draftRoomStore.saveRoom as any).not.toThrow;
   });
 
   it('resolves concurrent modifications with last-write-wins', async () => {

@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   sealAflTradeStoryBundle,
@@ -20,8 +20,6 @@ import type {
   AflTradeValueLinePoint,
 } from '@/server/aflTradeIntelligence/valuation/valueLineContracts';
 import { runCloseTradedOnCommand } from '../../Scripts/close-trade-story-bundle-traded-on';
-
-vi.mock('server-only', () => ({}));
 
 const NOW = at.seasonEnd(2026);
 /** An open stint: 12 PAV produced, and 9 more expected. */

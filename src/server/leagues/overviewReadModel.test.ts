@@ -6,7 +6,6 @@ const mocks = vi.hoisted(() => ({
   standings: vi.fn(),
 }));
 
-vi.mock('server-only', () => ({}));
 vi.mock('./membership', () => ({ getLeagueMembershipAccess: mocks.access }));
 vi.mock('./matchupReadModel', () => ({ loadLeagueMatchupReadModel: mocks.matchups }));
 vi.mock('./standingsHistoryLoader', () => ({ loadLeagueStandingsHistory: mocks.standings }));

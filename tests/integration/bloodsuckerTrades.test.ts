@@ -3,9 +3,7 @@
  * traded back to the team he was bitten from this season (BR-32). Runs every trade path against
  * PostgreSQL: propose, counter, accept, commissioner approval and the veto-review cron.
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('server-only', () => ({}));
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { TradeReviewMode } from '@prisma/client';
 

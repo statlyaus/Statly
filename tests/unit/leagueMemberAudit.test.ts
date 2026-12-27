@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/lib/prisma', () => ({ prisma: {} }));
 vi.mock('@/server/draft/draftOrderWriter', () => ({ writeDraftOrder: vi.fn() }));
 vi.mock('@/server/leagues/leagueFormat', () => ({ clearBloodsuckerOnDeparture: vi.fn() }));

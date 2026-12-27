@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { Prisma } from '@prisma/client';
+
 import { getPlayerPosition } from '@/lib/playerPositionMapping';
 import {
   addRatioGame,
@@ -12,6 +14,7 @@ import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections
 import type { CategoryDirection } from '@/server/leagues/scoringTypes';
 import {
   categoryAggregation,
+  categoryStatInputs,
   REAL_DATA_NINE_CATEGORY_PRESET,
   type FantasyCategoryKey,
   type ScoringStatKey,
@@ -109,8 +112,45 @@ function perCategory<T>(
 const finiteOrNull = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
 
-function readStat(statValues: Record<string, unknown>, key: ScoringStatKey): number | null {
-  return finiteOrNull(statValues[RANKING_ETL_KEY[key]] ?? statValues[key]);
+interface RankingRow {
+  playerId: string | null;
+  name: string | null;
+  club: string | null;
+  position: string | null;
+  /** The position in the stats row itself, used when `position` is missing or blank. */
+  rowPosition: string | null;
+  team: string | null;
+  /** The stats asked for, in that order. A stat the row does not report is null, as is a row with no stats. */
+  stats: unknown[] | null;
+}
+
+/**
+ * A season's match rows, latest round first. PostgreSQL picks the needed stats out of `statsJson`,
+ * because sending and parsing every stat of about 9,500 rows took most of the time a ranking takes.
+ */
+function readRankingRows(
+  stats: readonly ScoringStatKey[],
+  where: Prisma.Sql
+): Promise<RankingRow[]> {
+  const values = stats.map(
+    (stat) => Prisma.sql`COALESCE(
+      NULLIF(s."statsJson" -> ${RANKING_ETL_KEY[stat]}::text, 'null'::jsonb),
+      s."statsJson" -> ${stat}::text
+    )`
+  );
+  return prisma.$queryRaw<RankingRow[]>`
+    SELECT p."id" AS "playerId",
+           COALESCE(p."name", s."playerName") AS "name",
+           p."club",
+           p."position",
+           s."statsJson" ->> 'position' AS "rowPosition",
+           s."team",
+           CASE WHEN jsonb_typeof(s."statsJson") = 'object'
+                THEN jsonb_build_array(${Prisma.join(values)}) END AS "stats"
+      FROM "PlayerMatchStat" s
+      LEFT JOIN "Player" p ON p."id" = s."playerId"
+     WHERE ${where}
+     ORDER BY s."roundNumber" DESC, s."id" ASC`;
 }
 
 export interface RankingsOptions {
@@ -149,43 +189,28 @@ export async function getCategoryRankings({
       : REAL_DATA_NINE_CATEGORY_PRESET;
   const directions = normalizeCategoryDirections(activeCategories, categoryDirections);
 
-  const where: {
-    season: number;
-    roundNumber?: number;
-    lastUpdatedAt?: { gte: Date };
-  } = { season };
+  const where = [Prisma.sql`s."season" = ${season}`];
 
   if (period.startsWith('round=')) {
     const roundNum = Number.parseInt(period.split('=')[1] ?? '', 10);
-    if (Number.isFinite(roundNum)) where.roundNumber = roundNum;
+    if (Number.isFinite(roundNum)) where.push(Prisma.sql`s."roundNumber" = ${roundNum}`);
   } else if (period.startsWith('since=')) {
     const sinceDate = new Date(period.split('=')[1] ?? '');
-    if (Number.isFinite(sinceDate.getTime())) where.lastUpdatedAt = { gte: sinceDate };
+    if (Number.isFinite(sinceDate.getTime())) {
+      // The column holds UTC without a zone, so convert here rather than by the session's zone.
+      where.push(
+        Prisma.sql`s."lastUpdatedAt" >= to_timestamp(${sinceDate.getTime()}::float8 / 1000) AT TIME ZONE 'UTC'`
+      );
+    }
   }
 
   const lastN = period.startsWith('last') ? Number.parseInt(period.substring(4), 10) : null;
   const maxGamesPerPlayer = lastN && Number.isFinite(lastN) && lastN > 0 ? lastN : null;
 
-  const rows = await prisma.playerMatchStat.findMany({
-    where,
-    select: {
-      id: true,
-      playerId: true,
-      playerName: true,
-      team: true,
-      roundNumber: true,
-      statsJson: true,
-      player: {
-        select: {
-          id: true,
-          name: true,
-          club: true,
-          position: true,
-        },
-      },
-    },
-    orderBy: [{ roundNumber: 'desc' }, { id: 'asc' }],
-  });
+  const stats = [...new Set(activeCategories.flatMap(categoryStatInputs))];
+  const rows = await readRankingRows(stats, Prisma.join(where, ' AND '));
+  const readStat = (row: RankingRow, stat: ScoringStatKey) =>
+    finiteOrNull(row.stats?.[stats.indexOf(stat)]);
 
   const playerAggregates = new Map<
     string,
@@ -202,24 +227,18 @@ export async function getCategoryRankings({
   >();
 
   for (const row of rows) {
-    const playerName = (row.player?.name ?? row.playerName ?? '').trim();
+    const playerName = (row.name ?? '').trim();
     if (!playerName || playerName.includes('____')) continue;
+    if (!row.stats) continue;
 
-    const stats = row.statsJson;
-    if (!stats || typeof stats !== 'object' || Array.isArray(stats)) continue;
-    const statValues = stats as Record<string, unknown>;
-
-    const team = row.player?.club || row.team || 'Unknown';
-    const playerKey = row.player?.id ?? row.playerId ?? `${playerName}_${team}`;
-
-    const canonicalPosition = row.player?.position?.trim();
-    const rawPosition = typeof statValues.position === 'string' ? statValues.position : undefined;
+    const team = row.club || row.team || 'Unknown';
+    const playerKey = row.playerId ?? `${playerName}_${team}`;
 
     const aggregate = playerAggregates.get(playerKey) ?? {
       playerId: playerKey,
       playerName,
       team,
-      position: canonicalPosition || getPlayerPosition(rawPosition),
+      position: row.position?.trim() || getPlayerPosition(row.rowPosition ?? undefined),
       games: 0,
       totals: perCategory(activeCategories, () => 0),
       ratios: perCategory(activeCategories, () => ({ numerator: 0, denominator: 0, games: 0 })),
@@ -235,12 +254,12 @@ export async function getCategoryRankings({
       const aggregation = categoryAggregation(category);
       if (aggregation.kind === 'ratio') {
         const ratio = aggregate.ratios[category];
-        addRatioGame(ratio, aggregation, (stat) => readStat(statValues, stat));
+        addRatioGame(ratio, aggregation, (stat) => readStat(row, stat));
         aggregate.gamesReported[category] = ratio.games;
         continue;
       }
 
-      const value = readStat(statValues, category);
+      const value = readStat(row, category);
       if (value === null) continue;
       aggregate.totals[category] += value;
       aggregate.gamesReported[category] += 1;

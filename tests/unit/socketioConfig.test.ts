@@ -53,10 +53,11 @@ describe('getSocketIoConfig', () => {
 
   it('sources reconnect backfill from persisted draft events', () => {
     const socketServerSource = read('src/server/socketioServer.ts');
-    const backfillSource = socketServerSource.slice(
-      socketServerSource.indexOf('async function getDeltasSince'),
-      socketServerSource.indexOf('// Express app to serve health')
-    );
+    const startIndex = socketServerSource.indexOf('async function getDeltasSince');
+    const endIndex = socketServerSource.indexOf('async function handleHttpRequest');
+    expect(startIndex).toBeGreaterThan(-1);
+    expect(endIndex).toBeGreaterThan(startIndex);
+    const backfillSource = socketServerSource.slice(startIndex, endIndex);
 
     expect(backfillSource).toContain('prisma.draftEvent.findMany');
     expect(backfillSource).toContain('createdAt: { gte: boundary }');

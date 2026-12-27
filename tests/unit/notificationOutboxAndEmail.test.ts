@@ -11,7 +11,6 @@ const prismaMock = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }));
 vi.mock('@/lib/firebaseAdmin', () => ({
   firebaseAdminIsDisabled: () => false,

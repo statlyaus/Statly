@@ -6,7 +6,6 @@ const mocks = vi.hoisted(() => ({
   createMany: vi.fn(),
 }));
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     leagueTradeThread: { findFirst: mocks.findThread },

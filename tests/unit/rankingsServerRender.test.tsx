@@ -21,9 +21,24 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     playerMatchStat: {
-      findMany: async () => mocks.rows,
       findFirst: async () => ({ season: 2025 }),
     },
+    // Answers as PostgreSQL would for these rows. The query itself is tested against a real database in
+    // tests/integration/postgresAppReaders.test.ts. Its first values are pairs: the stored key, then the stat.
+    $queryRaw: async (_sql: TemplateStringsArray, picked: { values: string[] }) =>
+      mocks.rows.map((row) => ({
+        playerId: row.player?.id ?? null,
+        name: row.player?.name ?? row.playerName,
+        club: row.player?.club ?? null,
+        position: row.player?.position ?? null,
+        rowPosition: null,
+        team: row.team,
+        stats:
+          row.statsJson &&
+          picked.values
+            .filter((_, index) => index % 2 === 0)
+            .map((key) => row.statsJson?.[key] ?? null),
+      })),
     playerSeasonStat: {
       findFirst: async () => null,
     },

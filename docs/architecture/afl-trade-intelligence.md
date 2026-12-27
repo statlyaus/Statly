@@ -1508,8 +1508,7 @@ Serving, publication, calculation, and knowledge-cutoff times must be chronologi
 
 ### Governed public delivery boundary
 
-The public explorer, trade-detail and methodology server pages read through the same runtime as the
-value APIs. The explorer requests a bounded list page for the `current` view; a full trade page
+The public explorer and trade-detail server pages read through the same runtime as the value APIs. The explorer requests a bounded list page for the `current` view; a full trade page
 requests all four views. The runtime mounts no valuation publication, so every requested view returns
 `not_calculated` with reason `no-active-publication`. That response has no publication reference,
 model vintage, temporal context, numerical payload, winner, or estimated release time.
@@ -1527,8 +1526,8 @@ failures never fall back to legacy archive numbers.
 Imported archive fields labelled `Expected` and `Actual` remain retained only in staging, audit, and
 source-compatible export records. They are not rendered as public trade grades and never feed Statly
 value, fairness, or winner calculations. Public archive and club-history surfaces instead render an
-explicit unavailable state. The general methodology page must not imply that a production model is
-running.
+explicit unavailable state. Methodology links open `/afl/trades/method`, which explains the live trade
+values. The old `/draft/trades/methodology` address redirects there.
 
 The current UI has local desktop and 390-pixel evidence for the no-publication archive and detail
 states, including keyboard focus, no horizontal overflow, and no observed console or hydration error.
