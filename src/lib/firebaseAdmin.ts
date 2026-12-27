@@ -112,16 +112,12 @@ if (firebaseAdminIsDisabled()) {
 
   auth = getAuth(app);
 
-  try {
-    console.log(
-      '[firebaseAdmin] Auth initialized. Project:',
-      resolvedProjectId,
-      '| Credential:',
-      credentialSource
-    );
-  } catch (e) {
-    console.warn('[firebaseAdmin] Could not log project debug info:', e);
-  }
+  console.log(
+    '[firebaseAdmin] Auth initialized. Project:',
+    resolvedProjectId,
+    '| Credential:',
+    credentialSource
+  );
 }
 
 export const adminApp = app;
