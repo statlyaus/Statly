@@ -6,17 +6,23 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
+import { formatLeagueTime } from '@/lib/leagueTime';
 
 interface DraftStatusBannerProps {
   status: string;
   onStartDraft?: () => void;
   isLoading?: boolean;
+  /** When the draft starts on its own, and the zone to say it in. */
+  startsAt?: string | null;
+  timeZone?: string;
 }
 
 export default function DraftStatusBanner({
   status,
   onStartDraft,
   isLoading = false,
+  startsAt,
+  timeZone,
 }: DraftStatusBannerProps) {
   const [localLoading, setLocalLoading] = useState(false);
 
@@ -31,6 +37,7 @@ export default function DraftStatusBanner({
     }
   };
 
+  const startTime = startsAt ? formatLeagueTime(startsAt, timeZone) : null;
   const isActuallyLoading = isLoading || localLoading;
   const statusConfig: Record<
     string,
@@ -46,8 +53,8 @@ export default function DraftStatusBanner({
       label: 'Scheduled',
       title: 'Draft room is ready',
       description: onStartDraft
-        ? 'Participants can join now. Start manually or wait for the scheduled launch. While you wait, queue players for auto-pick or star targets to your watchlist.'
-        : 'Participants can join now. The commissioner can start early, or it starts at the scheduled time. While you wait, queue players for auto-pick or star targets to your watchlist.',
+        ? `Participants can join now. Start it yourself, or it starts ${startTime ?? 'at the scheduled time'}. While you wait, queue players for auto-pick or star targets to your watchlist.`
+        : `Participants can join now. The commissioner can start early, or it starts ${startTime ?? 'at the scheduled time'}. While you wait, queue players for auto-pick or star targets to your watchlist.`,
       tone: 'border-warning bg-warning text-warning-foreground',
       icon: (
         <svg

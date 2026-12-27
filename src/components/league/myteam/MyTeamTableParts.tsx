@@ -120,6 +120,12 @@ export function PlayerCell({
           {player.position && player.club ? <span aria-hidden="true">·</span> : null}
           {player.club ? <ClubSquare club={player.club} /> : null}
         </span>
+        {/* A phone has no hover, so the injury is written out. The tag already reads it aloud. */}
+        {player.injury ? (
+          <span aria-hidden="true" className="break-words text-xs text-muted-foreground">
+            {player.injury.label}
+          </span>
+        ) : null}
         {/* Phones have no opponent column: the fixture (and a No Losers club record) gets its own
             line so it wraps instead of being cut off at 375 px (issue 1296, NFR-8). */}
         <span className="text-xs text-muted-foreground sm:hidden">

@@ -586,6 +586,8 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
               // Only a commissioner may start early; the server refuses everyone else.
               onStartDraft={isOwner ? draft.startDraft : undefined}
               isLoading={draft.isSaving}
+              startsAt={activeDraft.draftReadiness?.scheduledStartAt}
+              timeZone={activeDraft.settings.timeZone}
             />
           )}
 
