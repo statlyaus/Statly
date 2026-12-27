@@ -1,7 +1,9 @@
 import { ArrowDown } from 'lucide-react';
+import Link from 'next/link';
 
 import { NoLosersResultBadge } from '@/components/league/noLosers/NoLosersResultBadge';
-import { focusOutline, tableStyles } from '@/components/ui/controlStyles';
+import { focusOutline, tableStyles, textLinkStyles } from '@/components/ui/controlStyles';
+import { autosubLine } from '@/lib/leagues/matchupPlayers';
 import { cn } from '@/lib/utils';
 import { formatCategoryValue } from '@/types/fantasyCategories';
 
@@ -302,11 +304,21 @@ function PlayerRow({
               ground
             )}
           >
-            <span className="font-semibold text-foreground">{player.name}</span>
+            <Link
+              href={`/players/${encodeURIComponent(player.playerId)}`}
+              className={textLinkStyles}
+            >
+              {player.name}
+            </Link>
             {player.position === slot ? null : (
               <span className="text-xs text-muted-foreground"> {player.position}</span>
             )}
             <PlayerGameLine club={player.club} game={player.game} timeZone={timeZone} />
+            {player.autosub ? (
+              <span className="block text-xs text-muted-foreground">
+                {autosubLine(player.autosub)}
+              </span>
+            ) : null}
             {player.noLosers ? <NoLosersResultBadge result={player.noLosers} /> : null}
           </th>
           {categories.map((category) => (

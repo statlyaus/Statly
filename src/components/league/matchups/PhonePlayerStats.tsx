@@ -1,9 +1,11 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 
 import { NoLosersResultBadge } from '@/components/league/noLosers/NoLosersResultBadge';
-import { chipStyles } from '@/components/ui/controlStyles';
+import { chipStyles, textLinkStyles } from '@/components/ui/controlStyles';
+import { autosubLine } from '@/lib/leagues/matchupPlayers';
 import { cn } from '@/lib/utils';
 
 import { levelRows, PLAYING_GROUND, slotLabel, type BoxScoreRow } from './boxScoreRows';
@@ -130,14 +132,23 @@ function PlayerLine({
       {player ? (
         <div className="min-w-0 flex-1">
           <p className="break-words">
-            <span className="font-semibold text-foreground">{player.name}</span>
+            <Link
+              href={`/players/${encodeURIComponent(player.playerId)}`}
+              className={textLinkStyles}
+            >
+              {player.name}
+            </Link>
             {player.position === slot ? null : (
               <span className="text-xs text-muted-foreground"> {player.position}</span>
             )}
           </p>
           <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
             <PlayerGameLine club={player.club} game={player.game} timeZone={timeZone} />
-            {noStats ? <span>{noStats}</span> : null}
+            {player.autosub ? (
+              <span>{autosubLine(player.autosub)}</span>
+            ) : noStats ? (
+              <span>{noStats}</span>
+            ) : null}
             {player.noLosers ? <NoLosersResultBadge result={player.noLosers} /> : null}
           </div>
           {hasStats ? (

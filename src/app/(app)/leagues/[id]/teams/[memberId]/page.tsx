@@ -8,7 +8,7 @@ import { notFound } from 'next/navigation';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { NotLeagueMember } from '@/components/league/NotLeagueMember';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { tableStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, tableStyles, textLinkStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { loadMemberLeagueOptions } from '@/server/leagues/memberLeagueOptions';
 import { loadAuthorizedLeagueTeamRoster } from '@/server/leagues/teamRosterReadModel';
@@ -30,7 +30,9 @@ export default async function LeagueTeamRosterPage({
   if (!result.ok) notFound();
 
   const { roster } = result;
-  const standingsHref = `/leagues/${encodeURIComponent(leagueId)}?tab=standings`;
+  const leagueHref = `/leagues/${encodeURIComponent(leagueId)}`;
+  const standingsHref = `${leagueHref}?tab=standings`;
+  const tradeHref = `${leagueHref}/trades?ownerMemberId=${encodeURIComponent(roster.memberId)}`;
 
   return (
     <div className="min-h-screen bg-muted px-4 py-6 text-foreground sm:px-6 lg:px-8">
@@ -50,6 +52,12 @@ export default async function LeagueTeamRosterPage({
           <p className="mt-2 text-sm text-muted-foreground">
             {roster.players.length} rostered {roster.players.length === 1 ? 'player' : 'players'}
           </p>
+          <Link
+            href={roster.isYours ? `${leagueHref}?tab=lineup` : tradeHref}
+            className={buttonStyles({ variant: 'primary', className: 'mt-4' })}
+          >
+            {roster.isYours ? 'Set your lineup' : 'Offer a trade'}
+          </Link>
         </header>
 
         <section className={cn(tableStyles.frame, 'mt-6')}>
@@ -72,7 +80,12 @@ export default async function LeagueTeamRosterPage({
                 {roster.players.map((player) => (
                   <tr key={player.id} className={tableStyles.row}>
                     <td className={cn(tableStyles.td, 'font-medium text-foreground')}>
-                      {player.name}
+                      <Link
+                        href={`/players/${encodeURIComponent(player.id)}`}
+                        className={cn(textLinkStyles, 'inline-flex min-h-11 items-center')}
+                      >
+                        {player.name}
+                      </Link>
                     </td>
                     <td className={cn(tableStyles.td, 'text-muted-foreground')}>{player.club}</td>
                     <td className={cn(tableStyles.td, 'text-muted-foreground')}>

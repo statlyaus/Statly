@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { autosubLine, playersLeftLine } from '@/lib/leagues/matchupPlayers';
 import { formatLeagueTime } from '@/lib/leagueTime';
 
 import type { HomeLeague } from '~/api/types';
@@ -173,6 +174,12 @@ function Matchup({ data, league, onList, onYours }: MatchupProps) {
         footer={
           [
             when,
+            ...(view?.card.status === 'LIVE'
+              ? [view.leftTeam, view.rightTeam].map(({ teamName, players }) => {
+                  const left = playersLeftLine(players);
+                  return left ? `${teamName}: ${left}` : null;
+                })
+              : []),
             card?.status === 'LIVE' && data.statsUpdatedAt
               ? `Latest stats in ${formatLeagueTime(data.statsUpdatedAt, league.timeZone, 'day')}`
               : null,
@@ -219,6 +226,18 @@ function Matchup({ data, league, onList, onYours }: MatchupProps) {
             }
           />
         )}
+        {view
+          ? (view.yours ? [view.rightTeam] : [view.leftTeam, view.rightTeam]).map((team) => (
+              <Row
+                key={team.id}
+                title={`${team.teamName}’s squad`}
+                opens
+                onPress={() =>
+                  router.push({ pathname: '/teams/[memberId]', params: { memberId: team.id } })
+                }
+              />
+            ))
+          : null}
         {view && !isViewer ? <Row title="Show your matchup" tone="link" onPress={onYours} /> : null}
         {others > 0 ? (
           <Row
@@ -345,7 +364,11 @@ function Players({ view, timeZone }: { view: SidedMatchup; timeZone: string }) {
         spokenCode={slotName(slot)}
         name={player.name}
         club={player.club}
-        detail={[gameLine(player.game, timeZone), stats ? null : noStats, clubEffectLine(player)]
+        detail={[
+          gameLine(player.game, timeZone),
+          player.autosub ? autosubLine(player.autosub) : stats ? null : noStats,
+          clubEffectLine(player),
+        ]
           .filter(Boolean)
           .join('. ')}
         stats={stats}

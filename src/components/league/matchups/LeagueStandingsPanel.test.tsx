@@ -92,6 +92,18 @@ describe('LeagueStandingsPanel', () => {
     authenticatedFetchMock.mockImplementation(respond);
   });
 
+  it('offers another go when standings do not load', async () => {
+    authenticatedFetchMock.mockReset();
+    authenticatedFetchMock.mockRejectedValueOnce(new Error('No connection.'));
+    authenticatedFetchMock.mockImplementation(respond);
+    render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No connection.');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('region', { name: 'League ladder table' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('shows the ladder with form, movement, your place and the finals line', async () => {
     render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
 

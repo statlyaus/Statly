@@ -1,4 +1,5 @@
 import type { ForfeitSide } from '@/lib/leagues/forfeit';
+import type { PlayerAutosub } from '@/lib/leagues/matchupPlayers';
 import type { TeamSymbolFraming } from '@/lib/teamSymbol';
 
 export type MatchupStatus = 'SCHEDULED' | 'LIVE' | 'FINAL';
@@ -35,6 +36,8 @@ export interface MatchupPlayer {
   /** False while there is no stat line for the player, so a zero is not real. */
   hasStats: boolean;
   noLosers?: ClubResultEffect;
+  /** The automatic substitution that moved the player this round. */
+  autosub?: PlayerAutosub;
   categories: { category: string; shortLabel: string; value: number | null }[];
 }
 
