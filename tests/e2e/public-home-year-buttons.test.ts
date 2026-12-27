@@ -24,22 +24,26 @@ for (const width of [320, 390]) {
       const years = strip.getByRole('button', { name: /^\d{4}$/ });
       await expect(years.first()).toBeVisible();
 
-      // Clone after hydration; if hydration strips pre-hydration clones, toPass re-applies them.
+      // Copy buttons only once React runs the strip: a year answers a tap. Copies added before that
+      // break hydration, so React swaps in a new strip and the measured buttons are off the page.
+      const firstYear = years.first();
       await expect(async () => {
-        const total = await years.last().evaluate((last, labels) => {
-          const row = last.parentElement!;
-          const have = new Set([...row.children].map((child) => child.textContent?.trim()));
-          for (const label of labels) {
-            if (have.has(label)) continue;
-            const copy = last.cloneNode(true) as HTMLElement;
-            copy.textContent = label;
-            row.appendChild(copy);
-            have.add(label);
-          }
-          return have.size;
-        }, REAL_YEARS);
-        await expect(years).toHaveCount(total, { timeout: 2_000 });
+        if ((await firstYear.getAttribute('aria-pressed')) !== 'true') await firstYear.click();
+        await expect(firstYear).toHaveAttribute('aria-pressed', 'true', { timeout: 1_000 });
       }).toPass({ timeout: 15_000 });
+      await strip.getByRole('button', { name: 'All years' }).click();
+      await expect(firstYear).toHaveAttribute('aria-pressed', 'false');
+
+      await years.last().evaluate((last, labels) => {
+        const row = last.parentElement!;
+        const have = new Set([...row.children].map((child) => child.textContent?.trim()));
+        for (const label of labels) {
+          if (have.has(label)) continue;
+          const copy = last.cloneNode(true) as HTMLElement;
+          copy.textContent = label;
+          row.appendChild(copy);
+        }
+      }, REAL_YEARS);
 
       const sizes = await years.evaluateAll((buttons) =>
         buttons.map((button) => {
@@ -52,6 +56,7 @@ for (const width of [320, 390]) {
           };
         })
       );
+      expect(sizes, 'year buttons measured').toHaveLength(REAL_YEARS.length);
       for (const { year, width: w, height: h, inView } of sizes) {
         expect.soft(w, `${year} width`).toBeGreaterThanOrEqual(44);
         expect.soft(h, `${year} height`).toBeGreaterThanOrEqual(44);
