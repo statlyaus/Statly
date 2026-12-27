@@ -134,10 +134,12 @@ enforcement, auto-pick, roster projection, and the pick train reflect traded pic
 
 ### Keeper and dynasty retention
 
-`LeagueSettings.keeperCount` (`0..22`, default `0` for redraft) controls how many active players
-from the previous season's final roster (`LeaguePriorRosterPlayer`, snapshotted during
-`startNextSeason`) each drafting team may retain before the draft starts, optionally gated for
-non-commissioners by `LeagueSettings.keeperLockAt`. Selections live in `LeagueKeeper` scoped to
+`LeagueSettings.keeperCount` (`0..22`, default `0` for redraft, configurable at league creation or in
+draft settings before the draft starts) controls how many active players from the previous season's
+final roster (`LeaguePriorRosterPlayer`, snapshotted during `startNextSeason` or imported pre-draft
+by a commissioner via `POST /api/leagues/[id]/keepers` with audit reason `PRIOR_ROSTERS_IMPORTED`)
+each drafting team may retain before the draft starts, optionally gated for non-commissioners by
+`LeagueSettings.keeperLockAt`. Selections live in `LeagueKeeper` scoped to
 `(leagueId, seasonId, memberId, playerId)` and are managed through `GET` and
 `PUT /api/leagues/[id]/keepers` under the League row lock (`LEAGUE_FORMAT_CHANGED` audit row with
 reason `KEEPERS_UPDATED`). When `startDraft` runs, each drafting team's locked keepers are

@@ -461,4 +461,70 @@ describe('league migration server flow', () => {
     });
     expect(tx.leagueMember.update).not.toHaveBeenCalled();
   });
+
+  it('persists keeperCount on LeagueSettings during league creation and rejects out-of-range counts', async () => {
+    const tx = {
+      user: { upsert: vi.fn().mockResolvedValue({ id: 'owner-1' }) },
+      leagueSettings: { create: vi.fn().mockResolvedValue({ id: 'settings-1' }) },
+      league: {
+        create: vi.fn().mockResolvedValue({ id: 'league-1' }),
+        update: vi.fn().mockResolvedValue({ id: 'league-1' }),
+      },
+      leagueSeason: { create: vi.fn().mockResolvedValue({ id: 'season-1' }) },
+      leagueMember: {
+        create: vi.fn(async ({ data }: { data: { teamName: string } }) => ({
+          id: 'member-owner',
+          teamName: data.teamName,
+          joinedAt: NOW,
+          isActive: true,
+        })),
+      },
+      leagueMigrationSlot: { createMany: vi.fn() },
+    };
+    const client = {
+      league: { findUnique: vi.fn().mockResolvedValue(null) },
+      $transaction: vi.fn(async (cb: (t: typeof tx) => unknown) => cb(tx)),
+    };
+
+    await createCanonicalLeague(
+      {
+        userId: 'owner-1',
+        input: {
+          name: 'Bayside Keepers',
+          type: 'private',
+          maxTeams: 10,
+          categories: [...REAL_DATA_NINE_CATEGORY_PRESET],
+          keeperCount: 4,
+        },
+      },
+      { prisma: client as never, now: () => NOW, generateInviteCode: () => 'KEEP1234' }
+    );
+
+    expect(tx.leagueSettings.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        keeperCount: 4,
+      }),
+    });
+
+    for (const invalidCount of [-1, 23, 2.5]) {
+      await expect(
+        createCanonicalLeague(
+          {
+            userId: 'owner-1',
+            input: {
+              name: 'Bayside Keepers',
+              type: 'private',
+              maxTeams: 10,
+              categories: [...REAL_DATA_NINE_CATEGORY_PRESET],
+              keeperCount: invalidCount,
+            },
+          },
+          { prisma: client as never }
+        )
+      ).rejects.toMatchObject({
+        status: 400,
+        code: 'VALIDATION',
+      } satisfies Partial<LeagueCreationError>);
+    }
+  });
 });

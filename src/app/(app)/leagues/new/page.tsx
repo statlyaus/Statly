@@ -18,6 +18,7 @@ import { DraftScheduleField } from '@/components/draft/DraftScheduleField';
 import { CategoryPresetChooser } from '@/components/league/setup/CategoryPresetChooser';
 import { LeagueMigrationImportSection } from '@/components/league/setup/LeagueMigrationImportSection';
 import { formatDraftScheduleSummary } from '@/lib/draftSchedule';
+import { MAX_KEEPER_COUNT } from '@/lib/keeperRules';
 import { matchCategoryPreset } from '@/lib/leagues/categoryPresets';
 import {
   selectableLeagueFormatOptions,
@@ -45,6 +46,8 @@ export default function NewLeaguePage(): ReactElement {
     setDraftType,
     pickOrder,
     setPickOrder,
+    keeperCount,
+    setKeeperCount,
     leagueFormat,
     setLeagueFormat,
     categories,
@@ -212,10 +215,15 @@ export default function NewLeaguePage(): ReactElement {
 
             <details className="border border-border bg-card p-4">
               <summary className={cn(disclosureSummary, 'text-sm font-semibold text-foreground')}>
-                Draft type and pick order (defaults: {draftType === 'linear' ? 'Linear' : 'Snake'},{' '}
-                {pickOrder === 'manual' ? 'Manual' : 'Random'})
+                Draft type, pick order and keepers (defaults:{' '}
+                {draftType === 'linear' ? 'Linear' : 'Snake'},{' '}
+                {pickOrder === 'manual' ? 'Manual' : 'Random'},{' '}
+                {keeperCount === 0
+                  ? 'Redraft'
+                  : `${keeperCount} ${keeperCount === 1 ? 'keeper' : 'keepers'}`}
+                )
               </summary>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div className="mt-4 grid gap-4 sm:grid-cols-3">
                 <div>
                   <label htmlFor="draftType" className="text-sm font-semibold text-foreground">
                     Draft type
@@ -250,6 +258,32 @@ export default function NewLeaguePage(): ReactElement {
                     <option value="random">Random</option>
                     <option value="manual">Manual</option>
                   </select>
+                </div>
+
+                <div>
+                  <label htmlFor="keeperCount" className="text-sm font-semibold text-foreground">
+                    Keepers per team
+                  </label>
+                  <select
+                    id="keeperCount"
+                    value={String(keeperCount)}
+                    aria-describedby="keeperCount-help"
+                    onChange={(e) => setKeeperCount(Number.parseInt(e.target.value, 10) || 0)}
+                    className={cn(fieldStyles(), 'mt-2 font-semibold')}
+                  >
+                    {Array.from({ length: MAX_KEEPER_COUNT + 1 }, (_, count) => (
+                      <option key={count} value={String(count)}>
+                        {count === 0
+                          ? '0 (Redraft)'
+                          : `${count} ${count === 1 ? 'keeper' : 'keepers'}`}
+                      </option>
+                    ))}
+                  </select>
+                  <p id="keeperCount-help" className="mt-2 text-xs leading-5 text-muted-foreground">
+                    {keeperCount === 0
+                      ? 'Full redraft every season.'
+                      : 'Import last season’s rosters on the Draft tab once the league is created.'}
+                  </p>
                 </div>
               </div>
             </details>

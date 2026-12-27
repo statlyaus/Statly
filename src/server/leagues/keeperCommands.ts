@@ -2,12 +2,22 @@ import type { Prisma } from '@prisma/client';
 
 import { normalizeDraftPositionLimits } from '@/lib/draftSettings';
 import { isKeeperDeadlinePassed, validateKeeperSelections } from '@/lib/keeperRules';
+import { normalizeCategoryDirections } from '@/lib/leagues/categoryDirections';
+import type { KeeperImportPlayerPoolItem } from '@/lib/leagues/keeperImport';
 import { prisma } from '@/lib/prisma';
 import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
 import { isActivePrismaMembership, leagueManagerUserIds } from '@/server/leagues/activeMembership';
 import { DRAFT_STARTED_SELECT, hasDraftStarted } from '@/server/leagues/draftStarted';
 import { splitDraftingMembers } from '@/server/leagues/leagueFormat';
 import { INTERACTIVE_LEAGUE_LOCK, lockLeagueRowOrBusy } from '@/server/leagues/leagueRowLock';
+import { resolveCurrentStatsSeason } from '@/server/players/currentStatsSeason';
+import { getCategoryRankings } from '@/server/rankings/getCategoryRankings';
+import {
+  normalizeFantasyCategoryKeys,
+  REAL_DATA_NINE_CATEGORY_PRESET,
+  type FantasyCategoryKey,
+} from '@/types/fantasyCategories';
+import type { CategoryDirection } from '@/types/leagues';
 
 export type KeeperErrorCode =
   | 'NOT_FOUND'
@@ -60,6 +70,9 @@ export interface LeagueKeepersReadModel {
   viewerIsBloodsucker: boolean;
   hasPriorSeasonRoster: boolean;
   teams: TeamKeeperState[];
+  unclaimedSlotNames?: string[];
+  leagueCategories?: FantasyCategoryKey[];
+  playerPool?: KeeperImportPlayerPoolItem[];
 }
 
 async function loadKeeperContext(tx: Prisma.TransactionClient, leagueId: string) {
@@ -69,6 +82,7 @@ async function loadKeeperContext(tx: Prisma.TransactionClient, leagueId: string)
       id: true,
       ownerId: true,
       activeSeasonId: true,
+      categoriesJson: true,
       settings: {
         select: {
           keeperCount: true,
@@ -77,6 +91,7 @@ async function loadKeeperContext(tx: Prisma.TransactionClient, leagueId: string)
           positionLimitsJson: true,
           leagueFormat: true,
           bloodsuckerMemberId: true,
+          categoryDirectionsJson: true,
         },
       },
       members: {
@@ -90,6 +105,11 @@ async function loadKeeperContext(tx: Prisma.TransactionClient, leagueId: string)
           status: true,
           isCoCommissioner: true,
         },
+      },
+      migrationSlots: {
+        where: { status: 'UNCLAIMED' },
+        orderBy: [{ prevFinishRank: 'asc' }, { createdAt: 'asc' }],
+        select: { teamName: true },
       },
       drafts: {
         ...ACTIVE_SEASON_DRAFT,
@@ -116,11 +136,72 @@ async function loadKeeperContext(tx: Prisma.TransactionClient, leagueId: string)
   };
 }
 
+async function loadCommissionerPlayerPool(
+  tx: Prisma.TransactionClient,
+  leagueCategories: FantasyCategoryKey[],
+  rawDirections: unknown
+): Promise<KeeperImportPlayerPoolItem[]> {
+  const allPlayers = await tx.player.findMany({
+    orderBy: [{ name: 'asc' }],
+    select: {
+      id: true,
+      name: true,
+      club: true,
+      position: true,
+      active: true,
+    },
+  });
+
+  const zScoresByPlayerId = new Map<string, Partial<Record<FantasyCategoryKey, number>>>();
+  try {
+    const categoryDirections = normalizeCategoryDirections(
+      leagueCategories,
+      rawDirections as Partial<Record<FantasyCategoryKey, CategoryDirection>> | null | undefined
+    );
+    const season = await resolveCurrentStatsSeason();
+    const rankings = await getCategoryRankings({
+      season,
+      limit: 0,
+      categories: leagueCategories,
+      categoryDirections,
+    });
+    for (const ranked of rankings.players) {
+      const zMap: Partial<Record<FantasyCategoryKey, number>> = {};
+      let hasAny = false;
+      for (const cat of leagueCategories) {
+        const z = ranked.categories[cat]?.zScore;
+        if (typeof z === 'number' && Number.isFinite(z)) {
+          zMap[cat] = Number(z.toFixed(2));
+          hasAny = true;
+        }
+      }
+      if (hasAny) {
+        zScoresByPlayerId.set(ranked.playerId, zMap);
+      }
+    }
+  } catch {
+    // Best-effort 9-cat fit overlay: player matching still works if rankings have no match rows.
+  }
+
+  return allPlayers.map((player) => {
+    const categoryZScores = player.active ? zScoresByPlayerId.get(player.id) : undefined;
+    return {
+      id: player.id,
+      name: player.name,
+      club: player.club,
+      position: player.position,
+      active: player.active,
+      ...(categoryZScores ? { categoryZScores } : {}),
+    };
+  });
+}
+
 async function buildLeagueKeepersReadModel(
   tx: Prisma.TransactionClient,
   leagueId: string,
   userId: string,
-  now: Date
+  now: Date,
+  options: { includePool?: boolean } = {}
 ): Promise<LeagueKeepersReadModel> {
   const ctx = await loadKeeperContext(tx, leagueId);
   if (!ctx) {
@@ -136,6 +217,11 @@ async function buildLeagueKeepersReadModel(
   const seasonId = ctx.league.activeSeasonId;
   const keeperCount = ctx.settings.keeperCount ?? 0;
   const deadlinePassed = isKeeperDeadlinePassed(ctx.settings.keeperLockAt, now);
+  const unclaimedSlotNames = (ctx.league.migrationSlots ?? []).map((slot) => slot.teamName);
+  const leagueCategories = normalizeFantasyCategoryKeys(
+    Array.isArray(ctx.league.categoriesJson) ? (ctx.league.categoriesJson as string[]) : [],
+    [...REAL_DATA_NINE_CATEGORY_PRESET]
+  );
 
   if (!seasonId) {
     return {
@@ -151,36 +237,44 @@ async function buildLeagueKeepersReadModel(
       viewerIsBloodsucker: Boolean(viewerMember && ctx.bloodsucker?.id === viewerMember.id),
       hasPriorSeasonRoster: false,
       teams: [],
+      unclaimedSlotNames,
+      leagueCategories,
     };
   }
 
-  const [priorRosterRows, keeperRows] = await Promise.all([
-    tx.leaguePriorRosterPlayer.findMany({
-      where: {
-        leagueId,
-        seasonId,
-        player: { active: true },
-      },
-      orderBy: [{ player: { name: 'asc' } }],
-      select: {
-        memberId: true,
-        player: { select: { id: true, name: true, position: true, club: true } },
-      },
-    }),
-    tx.leagueKeeper.findMany({
-      where: {
-        leagueId,
-        seasonId,
-        player: { active: true },
-      },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      select: {
-        memberId: true,
-        lockedAt: true,
-        player: { select: { id: true, name: true, position: true, club: true } },
-      },
-    }),
-  ]);
+  const drafterIds = ctx.drafters.map((member) => member.id);
+  const [priorRosterRows, keeperRows] =
+    drafterIds.length === 0
+      ? [[], []]
+      : await Promise.all([
+          tx.leaguePriorRosterPlayer.findMany({
+            where: {
+              leagueId,
+              seasonId,
+              memberId: { in: drafterIds },
+              player: { active: true },
+            },
+            orderBy: [{ player: { name: 'asc' } }],
+            select: {
+              memberId: true,
+              player: { select: { id: true, name: true, position: true, club: true } },
+            },
+          }),
+          tx.leagueKeeper.findMany({
+            where: {
+              leagueId,
+              seasonId,
+              memberId: { in: drafterIds },
+              player: { active: true },
+            },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            select: {
+              memberId: true,
+              lockedAt: true,
+              player: { select: { id: true, name: true, position: true, club: true } },
+            },
+          }),
+        ]);
 
   const eligibleByMember = new Map<string, KeeperPlayerSummary[]>();
   for (const row of priorRosterRows) {
@@ -220,6 +314,13 @@ async function buildLeagueKeepersReadModel(
     };
   });
 
+  const shouldIncludePool = Boolean(
+    options.includePool && canManage && !ctx.draftStarted && keeperCount > 0
+  );
+  const playerPool = shouldIncludePool
+    ? await loadCommissionerPlayerPool(tx, leagueCategories, ctx.settings.categoryDirectionsJson)
+    : undefined;
+
   return {
     leagueId,
     seasonId,
@@ -233,15 +334,27 @@ async function buildLeagueKeepersReadModel(
     viewerIsBloodsucker: Boolean(viewerMember && ctx.bloodsucker?.id === viewerMember.id),
     hasPriorSeasonRoster: priorRosterRows.length > 0,
     teams,
+    unclaimedSlotNames,
+    leagueCategories,
+    ...(playerPool ? { playerPool } : {}),
   };
 }
 
 export async function getLeagueKeepers(input: {
   leagueId: string;
   userId: string;
+  includePool?: boolean;
   now?: Date;
 }): Promise<LeagueKeepersReadModel> {
-  return buildLeagueKeepersReadModel(prisma, input.leagueId, input.userId, input.now ?? new Date());
+  return buildLeagueKeepersReadModel(
+    prisma,
+    input.leagueId,
+    input.userId,
+    input.now ?? new Date(),
+    {
+      includePool: input.includePool,
+    }
+  );
 }
 
 /**
@@ -389,6 +502,307 @@ export async function saveTeamKeepers(input: {
           seasonId,
           memberId: targetMemberId,
           playerIds: validation.playerIds,
+        },
+      },
+    });
+
+    return buildLeagueKeepersReadModel(tx, input.leagueId, input.userId, now);
+  }, INTERACTIVE_LEAGUE_LOCK.transaction);
+}
+
+const MAX_PRIOR_ROSTER_PLAYERS_PER_TEAM = 40;
+
+export interface ImportPriorRosterTeamInput {
+  memberId: string;
+  playerIds: readonly string[];
+}
+
+/**
+ * `POST /api/leagues/[id]/keepers`: commissioner pre-draft import of prior-season rosters (and
+ * optionally each team's selected keepers) for migrated / Year-1 keeper leagues.
+ */
+export async function importPriorRosters(input: {
+  leagueId: string;
+  userId: string;
+  rosters: readonly ImportPriorRosterTeamInput[];
+  applyAsKeepers?: boolean;
+  now?: Date;
+}): Promise<LeagueKeepersReadModel> {
+  const now = input.now ?? new Date();
+
+  return prisma.$transaction(async (tx) => {
+    await lockLeagueRowOrBusy(tx, input.leagueId, INTERACTIVE_LEAGUE_LOCK.waitMs);
+    const ctx = await loadKeeperContext(tx, input.leagueId);
+    if (!ctx) {
+      throw new KeeperCommandError('NOT_FOUND', 'League not found.', 404);
+    }
+
+    const viewerMember = ctx.activeMembers.find((member) => member.userId === input.userId) ?? null;
+    const canManage = leagueManagerUserIds(ctx.league).includes(input.userId);
+    if (!canManage) {
+      throw new KeeperCommandError(
+        'FORBIDDEN',
+        'Only the commissioner can import prior-season rosters.',
+        403
+      );
+    }
+
+    const seasonId = ctx.league.activeSeasonId;
+    if (!seasonId) {
+      throw new KeeperCommandError('NO_ACTIVE_SEASON', 'This league has no active season.', 409);
+    }
+
+    if (ctx.draftStarted) {
+      throw new KeeperCommandError(
+        'DRAFT_STARTED',
+        "The draft has started, so prior-season rosters can't be imported.",
+        409
+      );
+    }
+
+    const keeperCount = ctx.settings.keeperCount ?? 0;
+    if (keeperCount <= 0) {
+      throw new KeeperCommandError(
+        'KEEPERS_DISABLED',
+        'Turn on keepers in league settings before importing prior-season rosters.',
+        400
+      );
+    }
+
+    if (input.rosters.length === 0) {
+      throw new KeeperCommandError(
+        'INVALID_KEEPERS',
+        'Provide at least one team roster to import.',
+        400
+      );
+    }
+
+    const drafterById = new Map(ctx.drafters.map((member) => [member.id, member]));
+    const normalizedRosters: Array<{ memberId: string; teamName: string; playerIds: string[] }> =
+      [];
+    const seenMemberIds = new Set<string>();
+    const submittedOwnerByPlayerId = new Map<string, string>();
+
+    for (const entry of input.rosters) {
+      const memberId = entry.memberId.trim();
+      if (!memberId || seenMemberIds.has(memberId)) {
+        throw new KeeperCommandError(
+          'INVALID_KEEPERS',
+          'Each drafting team can only appear once in a roster import.',
+          400
+        );
+      }
+      if (ctx.bloodsucker?.id === memberId) {
+        throw new KeeperCommandError(
+          'BLOODSUCKER_NO_KEEPERS',
+          'The Bloodsucker does not draft or retain keepers.',
+          400
+        );
+      }
+      const drafter = drafterById.get(memberId);
+      if (!drafter) {
+        throw new KeeperCommandError(
+          'INVALID_KEEPERS',
+          'One or more teams are not active drafters in this league.',
+          400
+        );
+      }
+      seenMemberIds.add(memberId);
+
+      const uniquePlayerIds: string[] = [];
+      const seenWithinTeam = new Set<string>();
+      for (const rawId of entry.playerIds) {
+        const playerId = String(rawId).trim();
+        if (!playerId || seenWithinTeam.has(playerId)) continue;
+        seenWithinTeam.add(playerId);
+        const existingTeam = submittedOwnerByPlayerId.get(playerId);
+        if (existingTeam) {
+          throw new KeeperCommandError(
+            'INVALID_KEEPERS',
+            `A player cannot be assigned to both ${existingTeam} and ${drafter.teamName}.`,
+            400
+          );
+        }
+        submittedOwnerByPlayerId.set(playerId, drafter.teamName);
+        uniquePlayerIds.push(playerId);
+      }
+
+      if (uniquePlayerIds.length > MAX_PRIOR_ROSTER_PLAYERS_PER_TEAM) {
+        throw new KeeperCommandError(
+          'INVALID_KEEPERS',
+          `${drafter.teamName} exceeds the ${MAX_PRIOR_ROSTER_PLAYERS_PER_TEAM}-player prior-roster limit.`,
+          400
+        );
+      }
+
+      normalizedRosters.push({
+        memberId,
+        teamName: drafter.teamName,
+        playerIds: uniquePlayerIds,
+      });
+    }
+
+    const drafterIds = ctx.drafters.map((member) => member.id);
+    const targetMemberIds = normalizedRosters.map((roster) => roster.memberId);
+    const untouchedDrafterIds = drafterIds.filter((id) => !targetMemberIds.includes(id));
+    const allPlayerIds = Array.from(submittedOwnerByPlayerId.keys());
+
+    // Prune any orphaned prior-roster or keeper rows left behind by departed pre-draft members
+    // or a member designated as the Bloodsucker so unique constraints never collide with inactive slots.
+    await tx.leaguePriorRosterPlayer.deleteMany({
+      where: {
+        leagueId: input.leagueId,
+        seasonId,
+        ...(drafterIds.length > 0 ? { memberId: { notIn: drafterIds } } : {}),
+      },
+    });
+    await tx.leagueKeeper.deleteMany({
+      where: {
+        leagueId: input.leagueId,
+        seasonId,
+        ...(drafterIds.length > 0 ? { memberId: { notIn: drafterIds } } : {}),
+      },
+    });
+
+    if (allPlayerIds.length > 0) {
+      const playerRows = await tx.player.findMany({
+        where: { id: { in: allPlayerIds } },
+        select: { id: true, name: true, position: true, active: true },
+      });
+      const playerById = new Map(playerRows.map((row) => [row.id, row]));
+
+      for (const playerId of allPlayerIds) {
+        const player = playerById.get(playerId);
+        if (!player) {
+          throw new KeeperCommandError(
+            'INVALID_KEEPERS',
+            'One or more imported players could not be found.',
+            400
+          );
+        }
+        if (!player.active) {
+          throw new KeeperCommandError(
+            'INVALID_KEEPERS',
+            `${player.name} is retired or delisted and cannot be imported as a keeper.`,
+            400
+          );
+        }
+      }
+
+      const conflictingPriorRows =
+        untouchedDrafterIds.length === 0
+          ? []
+          : await tx.leaguePriorRosterPlayer.findMany({
+              where: {
+                leagueId: input.leagueId,
+                seasonId,
+                memberId: { in: untouchedDrafterIds },
+                playerId: { in: allPlayerIds },
+              },
+              select: {
+                playerId: true,
+                member: { select: { teamName: true } },
+              },
+            });
+      if (conflictingPriorRows.length > 0) {
+        const conflict = conflictingPriorRows[0]!;
+        const playerName = playerById.get(conflict.playerId)?.name ?? 'A player';
+        throw new KeeperCommandError(
+          'INVALID_KEEPERS',
+          `${playerName} is already on ${conflict.member.teamName}’s prior-season roster.`,
+          400
+        );
+      }
+
+      if (input.applyAsKeepers) {
+        const positionLimits = normalizeDraftPositionLimits(ctx.settings.positionLimitsJson);
+        const playerPositionsById = new Map<string, string | null>(
+          playerRows.map((row) => [row.id, row.position])
+        );
+        for (const roster of normalizedRosters) {
+          const validation = validateKeeperSelections({
+            playerIds: roster.playerIds,
+            eligiblePlayerIds: new Set(roster.playerIds),
+            keeperCount,
+            positionLimits,
+            playerPositionsById,
+          });
+          if (!validation.ok) {
+            throw new KeeperCommandError(
+              'INVALID_KEEPERS',
+              `${roster.teamName}: ${validation.error}`,
+              400
+            );
+          }
+        }
+      }
+    }
+
+    const existingSourceRow = await tx.leaguePriorRosterPlayer.findMany({
+      where: { leagueId: input.leagueId, seasonId },
+      take: 1,
+      select: { sourceSeasonId: true },
+    });
+    const sourceSeasonId = existingSourceRow[0]?.sourceSeasonId ?? seasonId;
+
+    await tx.leaguePriorRosterPlayer.deleteMany({
+      where: { leagueId: input.leagueId, seasonId, memberId: { in: targetMemberIds } },
+    });
+
+    const priorData = normalizedRosters.flatMap((roster) =>
+      roster.playerIds.map((playerId) => ({
+        leagueId: input.leagueId,
+        seasonId,
+        sourceSeasonId,
+        memberId: roster.memberId,
+        playerId,
+      }))
+    );
+    if (priorData.length > 0) {
+      await tx.leaguePriorRosterPlayer.createMany({ data: priorData });
+    }
+
+    if (input.applyAsKeepers) {
+      await tx.leagueKeeper.deleteMany({
+        where: { leagueId: input.leagueId, seasonId, memberId: { in: targetMemberIds } },
+      });
+      const keeperData = normalizedRosters.flatMap((roster) =>
+        roster.playerIds.map((playerId) => ({
+          leagueId: input.leagueId,
+          seasonId,
+          memberId: roster.memberId,
+          playerId,
+        }))
+      );
+      if (keeperData.length > 0) {
+        await tx.leagueKeeper.createMany({ data: keeperData });
+      }
+    } else {
+      for (const roster of normalizedRosters) {
+        await tx.leagueKeeper.deleteMany({
+          where: {
+            leagueId: input.leagueId,
+            seasonId,
+            memberId: roster.memberId,
+            ...(roster.playerIds.length > 0 ? { playerId: { notIn: roster.playerIds } } : {}),
+          },
+        });
+      }
+    }
+
+    await tx.leagueCompetitionAudit.create({
+      data: {
+        leagueId: input.leagueId,
+        actorMemberId: viewerMember?.id ?? null,
+        eventType: 'LEAGUE_FORMAT_CHANGED',
+        payloadJson: {
+          reason: 'PRIOR_ROSTERS_IMPORTED',
+          seasonId,
+          applyAsKeepers: Boolean(input.applyAsKeepers),
+          teams: normalizedRosters.map((roster) => ({
+            memberId: roster.memberId,
+            playerCount: roster.playerIds.length,
+          })),
         },
       },
     });

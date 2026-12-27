@@ -11,6 +11,7 @@ import {
 import { prisma } from '@/lib/prisma';
 import { hasPrismaErrorCode } from '@/lib/prismaErrors';
 import { buildExternalUserEmail } from '@/lib/externalUserEmail';
+import { isValidKeeperCount, MAX_KEEPER_COUNT } from '@/lib/keeperRules';
 import { getLeagueMemberDocId } from '@/lib/leagueMembership';
 import {
   normalizeCreateLeagueInput,
@@ -237,6 +238,13 @@ function normalizeAndValidateInput(input: CreateLeagueRequest): NormalizedCreate
   if (sizeError) {
     throw new LeagueCreationError(sizeError, 400, 'BLOODSUCKER_INSUFFICIENT_TEAMS');
   }
+  if (input.keeperCount !== undefined && !isValidKeeperCount(input.keeperCount, MAX_KEEPER_COUNT)) {
+    throw new LeagueCreationError(
+      `Keepers per team must be a whole number between 0 and ${MAX_KEEPER_COUNT}`,
+      400,
+      'VALIDATION'
+    );
+  }
   return normalized;
 }
 
@@ -346,6 +354,7 @@ function buildSettingsData(
     benchSize: 4,
     maxTeams: normalized.maxTeams,
     pickSeconds: 120,
+    keeperCount: normalized.keeperCount,
     draftType: input.draftType === 'linear' ? DraftType.LINEAR : DraftType.SNAKE,
     pickOrder: input.pickOrder === 'manual' ? PickOrder.MANUAL : PickOrder.RANDOM,
     // Every league starts on rolling priority waivers with no FAAB budget (BR-03 for Bloodsucker).

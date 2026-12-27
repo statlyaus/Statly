@@ -55,6 +55,7 @@ export function useNewLeagueForm() {
   });
   const [draftType, setDraftType] = useState('snake');
   const [pickOrder, setPickOrder] = useState('random');
+  const [keeperCount, setKeeperCount] = useState(0);
   const [leagueFormat, setLeagueFormat] = useState<LeagueFormat>('STANDARD');
   const [categories, setCategories] = useState<FantasyCategoryKey[]>([
     ...REAL_DATA_NINE_CATEGORY_PRESET,
@@ -180,6 +181,7 @@ export function useNewLeagueForm() {
           timeZone: draftSchedule.timeZone,
           draftType,
           pickOrder,
+          ...(keeperCount > 0 ? { keeperCount } : {}),
           leagueFormat,
         }),
       });
@@ -206,6 +208,8 @@ export function useNewLeagueForm() {
     setDraftType,
     pickOrder,
     setPickOrder,
+    keeperCount,
+    setKeeperCount,
     leagueFormat,
     setLeagueFormat,
     categories,

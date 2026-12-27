@@ -1,9 +1,11 @@
+// cspell:words Boak Bontempelli Daicos
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockGetAuthenticatedUserId = vi.fn();
 const mockGetLeagueKeepers = vi.fn();
 const mockSaveTeamKeepers = vi.fn();
+const mockImportPriorRosters = vi.fn();
 
 vi.mock('@/lib/serverAuth', () => ({
   getAuthenticatedUserId: (...args: unknown[]) => mockGetAuthenticatedUserId(...args),
@@ -17,10 +19,11 @@ vi.mock('@/server/leagues/keeperCommands', async () => {
     ...actual,
     getLeagueKeepers: (...args: unknown[]) => mockGetLeagueKeepers(...args),
     saveTeamKeepers: (...args: unknown[]) => mockSaveTeamKeepers(...args),
+    importPriorRosters: (...args: unknown[]) => mockImportPriorRosters(...args),
   };
 });
 
-import { GET, PUT } from '@/app/api/leagues/[id]/keepers/route';
+import { GET, POST, PUT } from '@/app/api/leagues/[id]/keepers/route';
 import { KeeperCommandError } from '@/server/leagues/keeperCommands';
 
 describe('/api/leagues/[id]/keepers', () => {
@@ -35,7 +38,7 @@ describe('/api/leagues/[id]/keepers', () => {
     expect(res.status).toBe(401);
   });
 
-  it('returns active season keeper state on GET', async () => {
+  it('returns active season keeper state on GET and forwards includePool=1', async () => {
     mockGetAuthenticatedUserId.mockResolvedValue('user-1');
     mockGetLeagueKeepers.mockResolvedValue({
       leagueId: 'l1',
@@ -52,13 +55,18 @@ describe('/api/leagues/[id]/keepers', () => {
       teams: [],
     });
 
-    const req = new NextRequest('http://localhost/api/leagues/l1/keepers');
+    const req = new NextRequest('http://localhost/api/leagues/l1/keepers?includePool=1');
     const res = await GET(req, { params: Promise.resolve({ id: 'l1' }) });
     const json = await res.json();
 
     expect(res.status).toBe(200);
     expect(json.success).toBe(true);
     expect(json.data.keeperCount).toBe(3);
+    expect(mockGetLeagueKeepers).toHaveBeenCalledWith({
+      leagueId: 'l1',
+      userId: 'user-1',
+      includePool: true,
+    });
   });
 
   it('forwards valid PUT selection to saveTeamKeepers and maps KeeperCommandError codes', async () => {
@@ -94,5 +102,54 @@ describe('/api/leagues/[id]/keepers', () => {
     const lockedJson = await lockedRes.json();
     expect(lockedRes.status).toBe(409);
     expect(lockedJson.code).toBe('KEEPERS_LOCKED');
+  });
+
+  it('validates and forwards POST prior-roster imports to importPriorRosters', async () => {
+    mockGetAuthenticatedUserId.mockResolvedValue('user-1');
+    mockImportPriorRosters.mockResolvedValue({
+      leagueId: 'l1',
+      seasonId: 's1',
+      keeperCount: 2,
+      hasPriorSeasonRoster: true,
+      teams: [],
+    });
+
+    const req = new NextRequest('http://localhost/api/leagues/l1/keepers', {
+      method: 'POST',
+      body: JSON.stringify({
+        applyAsKeepers: true,
+        rosters: [
+          { memberId: 'm1', playerIds: ['p1', 'p2'] },
+          { memberId: 'm2', playerIds: ['p3'] },
+        ],
+      }),
+    });
+    const res = await POST(req, { params: Promise.resolve({ id: 'l1' }) });
+    expect(res.status).toBe(200);
+    expect(mockImportPriorRosters).toHaveBeenCalledWith({
+      leagueId: 'l1',
+      userId: 'user-1',
+      applyAsKeepers: true,
+      rosters: [
+        { memberId: 'm1', playerIds: ['p1', 'p2'] },
+        { memberId: 'm2', playerIds: ['p3'] },
+      ],
+    });
+
+    mockImportPriorRosters.mockRejectedValueOnce(
+      new KeeperCommandError(
+        'FORBIDDEN',
+        'Only the commissioner can import prior-season rosters.',
+        403
+      )
+    );
+    const forbiddenReq = new NextRequest('http://localhost/api/leagues/l1/keepers', {
+      method: 'POST',
+      body: JSON.stringify({
+        rosters: [{ memberId: 'm1', playerIds: ['p1'] }],
+      }),
+    });
+    const forbiddenRes = await POST(forbiddenReq, { params: Promise.resolve({ id: 'l1' }) });
+    expect(forbiddenRes.status).toBe(403);
   });
 });

@@ -131,6 +131,7 @@ export interface CreateLeagueRequest {
   timeZone?: string;
   draftType?: DraftTypeOption;
   pickOrder?: DraftPickOrder;
+  keeperCount?: number;
   waiverRule?: WaiverRuleOption;
   scoringMode?: LeagueScoringMode;
   fixtureGenerationMode?: LeagueFixtureGenerationMode;
