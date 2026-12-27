@@ -21,7 +21,7 @@ describe('unsubscribe page', () => {
     await open({ token: 'a.b' });
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Stop league emails?');
-    expect(screen.getByText(/trade emails from Sunday Footy/)).toBeInTheDocument();
+    expect(screen.getByText(/league emails from Sunday Footy/)).toBeInTheDocument();
     const form = screen.getByRole('button', { name: 'Turn off league emails' }).closest('form');
     expect(form).toHaveAttribute('method', 'post');
     expect(form).toHaveAttribute('action', '/api/notifications/unsubscribe?token=a.b');

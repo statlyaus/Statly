@@ -137,7 +137,7 @@ describe('league settings UI architecture', () => {
     expect(settingsSource).toContain('Trade offers');
     expect(settingsSource).toContain('Waiver updates');
     expect(settingsSource).toContain('Draft reminders');
-    expect(settingsSource).toContain('Scoring alerts');
+    expect(settingsSource).toContain('Lineup reminders');
     expect(settingsSource).toContain('Zoom');
     expect(settingsSource).toContain('Horizontal centre');
     expect(settingsSource).toContain('Vertical centre');

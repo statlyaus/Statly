@@ -65,6 +65,7 @@ it('sends quick taps one after another, each with every switch', async () => {
         waiverPush: false,
         draftReminder: true,
         scoringAlerts: true,
+        lineupReminder: true,
         emailNotifications: true,
       },
     },

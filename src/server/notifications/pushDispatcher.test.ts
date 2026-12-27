@@ -9,6 +9,8 @@ import type { PushEventType } from './pushOutbox';
 
 const CHANNELS: Record<PushEventType, string> = {
   DRAFT_ON_THE_CLOCK: 'drafts',
+  DRAFT_REMINDER: 'drafts',
+  LINEUP_REMINDER: 'lineups',
   TRADE_PROPOSED: 'trades',
   TRADE_COUNTERED: 'trades',
   TRADE_ACCEPTED: 'trades',

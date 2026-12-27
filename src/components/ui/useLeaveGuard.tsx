@@ -110,20 +110,27 @@ export function useLeaveGuard({ active, description, cancelLabel }: LeaveGuardOp
       const { pathname, search } = window.location;
       if (url.pathname === pathname && url.search === search) return;
       event.preventDefault();
-      const webKit = isWebKit();
-      if (webKit) {
+      if (isWebKit()) {
         // WebKit moves its place in the history even when the move is held, so the next Back would
-        // skip a page. Adding this page again after that place puts the history right.
-        setTimeout(() => window.history.pushState(window.history.state, '', window.location.href));
+        // skip a page. Adding this page again after that place puts the history right. It waits for
+        // the answer, because Safari's Back button skips pages added long after the last click.
+        const held = window.location.href;
+        let left = false;
+        const putBack = () => window.history.pushState(window.history.state, '', held);
+        void leave(() => {
+          left = true;
+          putBack();
+          // The page the coach asked for is now the one before this, whichever way they were going.
+          goingBack.current = true;
+          window.addEventListener('popstate', () => (goingBack.current = false), { once: true });
+          window.history.back();
+        }).then(() => {
+          if (!left && window.location.href === held) putBack();
+        });
+        return;
       }
       void leave(() => {
         goingBack.current = true;
-        if (webKit) {
-          // The page the coach asked for is now the one before this, whichever way they were going.
-          window.addEventListener('popstate', () => (goingBack.current = false), { once: true });
-          window.history.back();
-          return;
-        }
         const back = navigation?.traverseTo(destination.key);
         // Both reject if the coach goes somewhere else first. Either way the next Back is asked about.
         void back?.committed.catch(() => {});

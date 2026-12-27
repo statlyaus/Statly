@@ -38,11 +38,11 @@ export default async function UnsubscribePage({
     },
     on: {
       heading: 'Stop league emails?',
-      description: `You’ll stop getting trade emails${from}. Alerts inside Statly stay as they are.`,
+      description: `You’ll stop getting league emails${from}. Alerts inside Statly stay as they are.`,
     },
     off: {
       heading: 'League emails are off',
-      description: `You won’t get trade emails${from}. You can turn them back on in your team settings.`,
+      description: `You won’t get league emails${from}. You can turn them back on in your team settings.`,
     },
   }[subscription.state];
 
