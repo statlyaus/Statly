@@ -47,6 +47,38 @@ describe('How Statly values trades: the page', () => {
     expect(screen.queryByText(/in 2025/u)).toBeNull();
   });
 
+  it('names both sides of the lead chart and gives its numbers as a table', () => {
+    render(<TradeMethodPage />);
+    const lead = screen.getByRole('figure', { name: /from trade day to the end of 2026/u });
+    const rows = within(lead)
+      .getAllByRole('row')
+      .map((row) =>
+        within(row)
+          .queryAllByRole('cell')
+          .map((cell) => cell.textContent)
+      );
+    expect(rows[1]).toEqual(['68.17', '71.65', '−3.48']);
+    expect(rows.at(-1)).toEqual(['170.50', '130.32', '40.18']);
+  });
+
+  it('tells every reader where the pick was projected and where it was used', () => {
+    render(<TradeMethodPage />);
+    expect(screen.getByRole('region', { name: 'How the lead moved' })).toHaveTextContent(
+      'Projected at 14, it slipped to 18, where Hawthorn took Josh Weddle.'
+    );
+  });
+
+  it('works through each expected season down to the total', () => {
+    render(<TradeMethodPage />);
+    const expected = screen.getByRole('region', { name: 'Dawson’s expected 67.0' });
+    const seasons = within(expected).getAllByRole('listitem');
+    expect(seasons).toHaveLength(7);
+    expect(seasons[0]).toHaveTextContent('2027');
+    for (const part of ['91.74%', '× 18.24', '× 0.8243', '13.79'])
+      expect(within(seasons[0]!).getByText(part)).toBeInTheDocument();
+    expect(within(expected).getByText('67.00')).toBeInTheDocument();
+  });
+
   it('gives every source number a source to land on', () => {
     const { container } = render(<TradeMethodPage />);
     const cites = screen.getAllByRole('link', { name: /^Source \d$/u });

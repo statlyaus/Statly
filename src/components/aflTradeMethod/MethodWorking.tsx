@@ -1,58 +1,86 @@
-import { tableStyles } from '@/components/ui/controlStyles';
+import { JumperImage } from '@/components/ui/PremadeImage';
 import { cn } from '@/lib/utils';
 
 import { DAWSON_TRADE, type DawsonSeason, type Pool } from './dawsonExample';
 import { f0, f1, f2, f3, f4, POOL_NAME } from './explainerFormat';
 import { EXPECTED_SHOWN } from './StintFigures';
 
-/** Tighter sides on a phone, so five columns fit. */
-const tight = 'max-sm:px-2 max-[22.4rem]:px-1 max-[22.4rem]:text-xs';
+type Term = { sign?: string; value: string; name: string; from?: string };
 
-/** How Adelaide was rated in each part, and the slice of the pot each rating earned. */
+const big = 'font-display font-extrabold tracking-[-0.03em] tabular-nums';
+
+/** How Adelaide was rated in each part, written out as a sum, and the slice of the pot it earned. */
 export function ClubRatings({ d }: { d: DawsonSeason }) {
   const a = d.adelaide;
   // Decimals chosen so every printed sum gives its printed answer, for every season.
-  const league = f4(d.leaguePointsPerInside50);
-  const scored = f4(a.pointsFor / a.inside50sFor);
-  const conceded = f4(a.pointsAgainst / a.inside50sAgainst);
-  const rows: { k: Pool; rule: string; working: string }[] = [
+  const league: Term = {
+    sign: '÷',
+    value: f4(d.leaguePointsPerInside50),
+    name: 'the competition’s',
+  };
+  const rows: { k: Pool; terms: Term[] }[] = [
     {
       k: 'off',
-      rule: 'Points per inside 50, against the competition’s',
-      working: `(${f0(a.pointsFor)} ÷ ${f0(a.inside50sFor)}) ÷ ${league} = ${scored} ÷ ${league}`,
+      terms: [
+        {
+          value: f4(a.pointsFor / a.inside50sFor),
+          name: 'points per inside 50',
+          from: `${f0(a.pointsFor)} ÷ ${f0(a.inside50sFor)}`,
+        },
+        league,
+      ],
     },
     {
       k: 'mid',
-      rule: 'Its inside 50s, against its opponents’',
-      working: `${f0(a.inside50sFor)} ÷ ${f0(a.inside50sAgainst)}`,
+      terms: [
+        { value: f0(a.inside50sFor), name: 'its inside 50s' },
+        { sign: '÷', value: f0(a.inside50sAgainst), name: 'its opponents’' },
+      ],
     },
     {
       k: 'def',
-      rule: 'Points it gave up per inside 50, against the competition’s',
-      working: `2 − (${f0(a.pointsAgainst)} ÷ ${f0(a.inside50sAgainst)}) ÷ ${league} = 2 − ${conceded} ÷ ${league}`,
+      terms: [
+        {
+          sign: '2 −',
+          value: f4(a.pointsAgainst / a.inside50sAgainst),
+          name: 'points given up per inside 50',
+          from: `${f0(a.pointsAgainst)} ÷ ${f0(a.inside50sAgainst)}`,
+        },
+        league,
+      ],
     },
   ];
   return (
-    <ul className="ground-white border border-border">
-      {rows.map(({ k, rule, working }) => (
+    <ul className="grid gap-10 lg:gap-12">
+      {rows.map(({ k, terms }) => (
         <li
           key={k}
-          className="grid gap-x-8 gap-y-3 border-b border-border p-4 text-sm leading-6 last:border-b-0 lg:grid-cols-[6rem_1fr_6rem_14rem]"
+          className="grid gap-x-8 gap-y-4 border-t border-border pt-5 lg:grid-cols-[7rem_1fr_auto]"
         >
-          <h4 className="heading-card">{POOL_NAME[k]}</h4>
-          <p>
-            {rule}
-            <span className="block text-muted-foreground tabular-nums">{working}</span>
+          <h3 className="heading-card">{POOL_NAME[k]}</h3>
+          <p className="flex flex-wrap items-start gap-x-3 gap-y-4 sm:gap-x-5">
+            {[...terms, { sign: '=', value: f3(a.rating[k]), name: 'rating' }].map((t) => (
+              <span key={t.name} className="flex items-start gap-3 sm:gap-5">
+                {t.sign && (
+                  <span className={cn(big, 'text-2xl text-muted-foreground sm:text-4xl')}>
+                    {t.sign}
+                  </span>
+                )}
+                <span className="grid max-w-36 gap-1 text-sm leading-5 text-muted-foreground">
+                  <b className={cn(big, 'text-2xl text-foreground sm:text-4xl')}>{t.value}</b>
+                  {t.name}
+                  {'from' in t && <span className="tabular-nums">{t.from}</span>}
+                </span>
+              </span>
+            ))}
           </p>
-          <p className="max-lg:flex max-lg:justify-between lg:text-right">
-            <span className="text-muted-foreground lg:block">Rating</span>
-            <b className="text-base tabular-nums">{f3(a.rating[k])}</b>
-          </p>
-          <p className="lg:text-right">
-            <span className="text-muted-foreground tabular-nums lg:block">
-              {f0(d.clubs * 100)} × {f4(a.rating[k])} ÷ {f3(a.allRatings[k])}
+          <p className="text-sm leading-5 text-muted-foreground tabular-nums lg:text-right">
+            <b className="block font-display text-5xl leading-none font-black tracking-[-0.05em] text-foreground sm:text-7xl">
+              {f1(a.pav[k])}
+            </b>
+            <span className="mt-2 block">
+              PAV, {f0(d.clubs * 100)} × {f4(a.rating[k])} ÷ {f3(a.allRatings[k])}
             </span>
-            <b className="text-base tabular-nums max-lg:float-right">{f1(a.pav[k])} PAV</b>
           </p>
         </li>
       ))}
@@ -60,70 +88,93 @@ export function ClubRatings({ d }: { d: DawsonSeason }) {
   );
 }
 
+/** Adelaide's jumper, filled from the hem up to the chance he is still wearing it. */
+function FadingJumper({ chance }: { chance: number }) {
+  const jumper = 'block h-auto w-full';
+  return (
+    <span className="relative block w-14 lg:w-20" aria-hidden="true">
+      <JumperImage
+        src="/brand/jumpers/adelaide.webp"
+        sizes="80px"
+        data-illustration=""
+        className={cn(jumper, 'opacity-20 grayscale')}
+      />
+      <span
+        className="absolute inset-0"
+        style={{ clipPath: `inset(${(1 - chance) * 100}% 0 0 0)` }}
+      >
+        <JumperImage
+          src="/brand/jumpers/adelaide.webp"
+          sizes="80px"
+          data-illustration=""
+          className={jumper}
+        />
+      </span>
+    </span>
+  );
+}
+
 /**
  * How the 67.0 still expected at the end of 2026 is made, season by season. The decimals are the fewest
- * that make each printed row multiply out to its printed answer.
+ * that make each printed column multiply out to its printed answer.
  */
 export function ExpectedWorking() {
   const e = DAWSON_TRADE.expected2026;
+  const seasons = [
+    ...e.seasons.map((s) => ({
+      label: s.label,
+      chance: s.stillThere,
+      sum: [
+        { name: 'Still at Adelaide', value: `${f2(s.stillThere * 100)}%` },
+        { name: 'Games', value: `× ${f2(s.games)}` },
+        { name: 'PAV a game', value: `× ${f4(s.pavPerGame)}` },
+      ],
+    })),
+    { label: e.later.label, chance: null, sum: [] },
+  ];
   return (
-    <div className={tableStyles.frame}>
-      <table className={tableStyles.table}>
-        <caption className="sr-only">Dawson’s expected PAV for each season to come</caption>
-        <thead>
-          <tr className={tableStyles.headRow}>
-            <th scope="col" className={cn(tableStyles.th, tight)}>
-              Season
-            </th>
-            {['Chance still there', 'Games', 'PAV a game', 'Expected PAV'].map((head) => (
-              <th key={head} scope="col" className={cn(tableStyles.th, tableStyles.number, tight)}>
-                {head}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {e.seasons.map((s, i) => (
-            <tr key={s.label} className={tableStyles.row}>
-              <th scope="row" className={cn(tableStyles.td, tight, 'font-normal')}>
-                {s.label}
-              </th>
-              <td className={cn(tableStyles.td, tableStyles.number, tight)}>
-                {f2(s.stillThere * 100)}%
-              </td>
-              <td className={cn(tableStyles.td, tableStyles.number, tight)}>
-                ×&nbsp;{f2(s.games)}
-              </td>
-              <td className={cn(tableStyles.td, tableStyles.number, tight)}>
-                ×&nbsp;{f4(s.pavPerGame)}
-              </td>
-              <td className={cn(tableStyles.td, tableStyles.number, tight)}>
-                {f2(EXPECTED_SHOWN[i] ?? 0)}
-              </td>
-            </tr>
-          ))}
-          <tr className={tableStyles.row}>
-            <th scope="row" className={cn(tableStyles.td, tight, 'font-normal')}>
-              {e.later.label}
-            </th>
-            <td
-              className={cn(tableStyles.td, tableStyles.number, tight, 'text-muted-foreground')}
-              colSpan={3}
-            >
-              Nine seasons, less each year
-            </td>
-            <td className={cn(tableStyles.td, tableStyles.number, tight)}>
-              {f2(EXPECTED_SHOWN.at(-1) ?? 0)}
-            </td>
-          </tr>
-          <tr className="border-t border-foreground font-semibold">
-            <th scope="row" className={cn(tableStyles.td, tight)} colSpan={4}>
-              Still expected at the end of 2026
-            </th>
-            <td className={cn(tableStyles.td, tableStyles.number, tight)}>{f2(e.total)}</td>
-          </tr>
-        </tbody>
-      </table>
+    <div className="grid gap-6">
+      <ul className="grid lg:grid-cols-7 lg:gap-x-4">
+        {seasons.map(({ label, chance, sum }, i) => (
+          <li
+            key={label}
+            className="grid grid-cols-[3.5rem_1fr_auto] items-center gap-x-4 border-t border-border py-4 lg:flex lg:flex-col lg:items-start lg:gap-y-4 lg:border-t-2 lg:border-foreground"
+          >
+            <h3 className="heading-card max-lg:order-2 max-lg:col-start-2 max-lg:self-end">
+              {label}
+            </h3>
+            {chance !== null && (
+              <span className="max-lg:order-1 max-lg:row-span-2">
+                <FadingJumper chance={chance} />
+              </span>
+            )}
+            {sum.length > 0 ? (
+              <dl className="grid gap-1 text-sm leading-5 tabular-nums max-lg:order-4 max-lg:col-start-2 max-lg:self-start">
+                {sum.map(({ name, value }) => (
+                  <div key={name} className="flex flex-wrap gap-x-1.5 lg:flex-col">
+                    <dt className="order-2 text-muted-foreground lg:text-xs">{name}</dt>
+                    <dd className="order-1 font-semibold">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="text-sm leading-5 text-muted-foreground max-lg:order-4 max-lg:col-start-2 max-lg:self-start">
+                Nine seasons, less each year
+              </p>
+            )}
+            <p className="font-display text-3xl leading-none font-black tracking-[-0.04em] tabular-nums max-lg:order-3 max-lg:row-span-2 lg:mt-auto">
+              <span className="sr-only">Expected PAV: </span>
+              {f2(EXPECTED_SHOWN[i] ?? 0)}
+            </p>
+          </li>
+        ))}
+      </ul>
+      <p className="flex items-baseline justify-between gap-4 border-t-4 border-dashed border-primary pt-4">
+        <span className="text-base font-semibold">Still expected at the end of 2026</span>
+        <b className="font-display text-5xl leading-none font-black tracking-[-0.05em] sm:text-7xl">
+          {f2(e.total)}
+        </b>
+      </p>
     </div>
   );
 }
