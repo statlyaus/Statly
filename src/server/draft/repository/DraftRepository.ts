@@ -145,6 +145,7 @@ function toSettingsSnapshot(settings: {
   timeZone?: string | null;
   overnightPauseStartHour?: number | null;
   overnightPauseEndHour?: number | null;
+  keeperCount?: number;
   positionLimitsJson: PrismaNS.JsonValue;
   draftType: 'SNAKE' | 'LINEAR';
 }): DraftSettingsSnapshot {
@@ -156,6 +157,7 @@ function toSettingsSnapshot(settings: {
     timeZone: settings.timeZone ?? 'UTC',
     overnightPauseStartHour: settings.overnightPauseStartHour ?? null,
     overnightPauseEndHour: settings.overnightPauseEndHour ?? null,
+    keeperCount: settings.keeperCount ?? 0,
     selectedCategories,
     categoryDirections: normalizeCategoryDirections(
       selectedCategories,
@@ -192,6 +194,7 @@ function toPickSnapshot(pick: {
   memberId: string;
   playerId: string;
   auto: boolean;
+  isKeeper?: boolean;
 }): DraftPickSnapshot {
   return {
     id: pick.id,
@@ -201,6 +204,7 @@ function toPickSnapshot(pick: {
     memberId: pick.memberId,
     playerId: pick.playerId,
     auto: pick.auto,
+    isKeeper: Boolean(pick.isKeeper),
   };
 }
 
@@ -467,6 +471,7 @@ export class DraftRepository {
     return {
       id: draft.id,
       leagueId: draft.leagueId,
+      seasonId: draft.seasonId,
       status: draft.status,
       currentPick: draft.currentPick,
       totalPicks: draft.totalPicks,

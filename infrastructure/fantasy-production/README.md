@@ -15,7 +15,9 @@ for the separate public AFL Trades site).
   accounts.
 - **Cloud Run Services & Worker Pool** (`compute.tf`):
   - `statly-fantasy-web` (`Dockerfile --target web`, `min = 0`, hard cap `max_instances = 2`,
-    `PRISMA_CONNECTION_LIMIT = 5`, native Cloud SQL Auth Proxy)
+    `PRISMA_CONNECTION_LIMIT = 5`, native Cloud SQL Auth Proxy), one copy for each city in
+    `web_regions`. Firebase Hosting chooses which one visitors reach
+    ([how](../../docs/runbooks/postgresql-cutover.md#move-the-website-between-cities))
   - `statly-fantasy-socket` (`Dockerfile --target socket`, `session_affinity = true`, 1h WebSocket
     timeout, hard cap `max_instances = 2`, `PRISMA_CONNECTION_LIMIT = 5`)
   - `statly-fantasy-draft-worker-job` Cloud Run Job (`Dockerfile --target worker`,

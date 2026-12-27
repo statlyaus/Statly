@@ -217,6 +217,7 @@ export async function GET(
         round: pick.round,
         slot: pick.slot,
         auto: pick.auto,
+        isKeeper: Boolean(pick.isKeeper),
         madeAt: pick.madeAt.toISOString(),
         player: {
           id: pick.player.id,

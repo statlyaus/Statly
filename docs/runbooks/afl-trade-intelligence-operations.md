@@ -41,9 +41,9 @@ The durable runtime adapters eventually selected for this subsystem must preserv
 - the Gate decision ledger owns approval; and
 - approved source-rights evidence remains a prerequisite for collection, calculation, and serving.
 
-The operations contracts live under `src/server/aflTradeIntelligence/operations`. Factual release,
-valuation publication, and Gate state remain separate boundaries under `outcomes`, `publication`, and
-`governance`. Never route a factual outcome through the valuation pointer or infer fantasy ownership.
+Factual release, valuation publication, and Gate state remain separate boundaries under `outcomes`,
+`publication`, and `governance`. Never route a factual outcome through the valuation pointer or
+infer fantasy ownership.
 
 ## Public read runtime configuration
 
@@ -216,109 +216,9 @@ removed code.
 
 ## Non-production infrastructure plan validation
 
-`infrastructure/afl-trade-nonproduction` defines the isolated Stage 2A foundation only. It does not
-define a dispatcher task, trusted signed-egress endpoint, recurring schedule, or failure alarm. The
-worker subnets therefore have no NAT gateway, internet route, or unrestricted HTTPS egress. A later
-compute-bearing plan must add the trusted endpoint, private AWS service access, exact task and role
-bindings, a disabled schedule, failure monitoring, and a separately reviewed validator revision. The
-current foundation gate rejects every compute, schedule and alarm resource rather than partially
-approving a future runtime graph.
-
-Every plan must supply `aws_account_id` and `capture_retention_days`. The capture retention value is
-the reviewed maximum age for both current and noncurrent objects under `captures/`; the lifecycle
-implements that ceiling as current expiration after `N - 1` days and noncurrent expiration after one
-further day. The access-log bucket applies the same bounded lifecycle to `access/`, including the
-seven-day incomplete-upload cleanup. The runner rejects account IDs that are not exactly 12 decimal
-digits, capture retention outside the whole-number range 2–3650, and database backup retention
-outside the whole-number range 7–35 before OpenTofu starts. There is no default from which
-capture-retention authority can be inferred. An
-accountable alert recipient belongs to the later compute-bearing plan that creates failure monitoring;
-the current foundation exposes no dormant operator, schedule, CPU, or memory input. The validator
-also binds the effective RDS backup retention to the reviewed `database_backup_retention_days` plan
-value, whose default and minimum are seven days, and requires the reviewed non-skipped final snapshot
-identity. Use the bounded command to snapshot the reviewed
-configuration, initialize its locked provider, and validate one exact temporary plan:
-
-```sh
-npm run infra:afl-trade:validate-plan -- \
-  --aws-account-id REVIEWED_ACCOUNT_ID \
-  --capture-retention-days REVIEWED_MAXIMUM_DAYS
-```
-
-The command does not accept a pre-existing plan and does not run OpenTofu against the mutable
-checkout. It verifies the exact workspace manifest, copies the reviewed source, lockfile and CLI
-configuration into a unique owned source snapshot, independently hashes the copied bytes, and makes
-that source tree read-only. It gives the snapshot separate provider-data, plan-output and writable
-local-state directories, runs `tofu init -backend=true -lockfile=readonly`, and creates one temporary
-plan with state locking enabled and `-state` fixed to the owned state path. It reads that same plan
-through `tofu show -json` without printing its contents, validates it, and recursively removes the
-exact owned snapshot root before reporting success with the snapshot digest and the optional input
-state digest. Workspace changes after copying cannot alter the bytes consumed by OpenTofu. It admits
-only the default OpenTofu workspace, strips
-ambient `TF_*`, `TOFU_*`, AWS endpoint overrides, home-directory configuration and unrelated
-environment values, and supplies explicit refresh, state-lock and parallelism semantics. Only the
-explicit AWS credential/profile file variables listed by the runner are forwarded; configured AWS
-endpoint overrides are forcibly disabled. The command sets `TF_CLI_CONFIG_FILE` to the reviewed empty
-`review.tfrc`, preventing user-level provider development overrides. Workspace inspection is limited
-to 30 seconds, snapshot initialization to five minutes, planning to 10 minutes and JSON rendering to
-60 seconds. `SIGINT` or `SIGTERM` aborts the active child, remains handled through repeated signals,
-and waits for exact snapshot cleanup before the wrapper exits. The copied-source digest is checked
-before planning, after planning and after plan-policy validation, then emitted only after cleanup. It
-covers the exact eight Terraform source files, `.terraform.lock.hcl` and `review.tfrc`. Changing
-source, provider selection or CLI provider configuration therefore requires a newly created snapshot
-and plan. Additional `.tf`, `.tf.json`, `.tofu` or
-`.tofu.json` files, including OpenTofu same-basename precedence files, and symlink/non-regular source
-entries are rejected until a reviewed manifest revision explicitly admits them. It derives custody
-and logging bucket names from the reviewed account and region rather than trusting mutually
-consistent plan-selected names. It also proves the VPC CIDR, private worker/data subnets, route tables
-with explicitly managed empty inline-route sets, associations, S3 gateway endpoint, security groups
-and database/cache subnet groups remain one exact isolated graph. The validator then binds capture
-grants to that plan's custody prefix, Redis group/user and actual custody-key ARN; admits worker HTTPS
-egress only to the exact regional S3 managed prefix list; binds runtime and
-migration roles to distinct credentials; requires the runtime role to read only its operator-populated
-runtime secret; proves every role has exactly the reviewed optional permissions boundary; and rejects
-open internet egress. It also requires the complete singleton and keyed
-foundation graph, rejects deletion or replacement actions, and proves the exact logging-bucket,
-custody-bucket, IAM-role, database-ingress and cache-ingress boundaries. Every custody and IAM policy
-that is fully rendered in the saved plan must match its complete reviewed statement semantics. The
-first-create custody policy is the sole policy-JSON exception: its exact KMS key ARN is
-provider-computed, so the policy may remain unknown only when the plan uses the hard-pinned reviewed
-source digest, the custody key ARN is itself provider-unknown, and the configuration graph binds the
-bucket policy to the exact five-statement custody document. Any source or lock change requires an
-explicit validator digest revision; every other unknown policy JSON remains rejected, so omitted
-dynamic or merged statements cannot be approved. Unknown provider-assigned network identifiers are
-accepted only when the plan created by the bounded command embeds that same reviewed read-only source
-snapshot and provider lock digest.
-
-The base foundation plan must leave `enable_migration_secret_access=false`, which creates the RDS
-instance and migration role without granting any secret read. It starts with the owned local state
-path absent and produces a first-create plan without reading mutable checkout state. Only after a
-separately approved apply has created the database and its RDS-managed master secret may an operator
-run the bounded command a second time with one explicitly reviewed prior-state file:
-
-```sh
-npm run infra:afl-trade:validate-plan -- \
-  --aws-account-id REVIEWED_ACCOUNT_ID \
-  --capture-retention-days REVIEWED_MAXIMUM_DAYS \
-  --enable-migration-secret-access \
-  --state REVIEWED_PRIOR_STATE_PATH
-```
-
-The migration flag is rejected without `--state`. The state input must be an exact regular,
-non-symlink file no larger than 64 MiB from the separately approved foundation apply. The command
-opens it once without following links and in non-blocking mode, rejects special files before reading,
-streams only from that admitted handle with cancellation checks, verifies stable source metadata and
-matching source/copy digests, makes the owned copy
-owner-readable only, and uses only that copy as the locked local-backend state. A pathname swap,
-in-place change, oversized input or incomplete copy fails closed before OpenTofu execution. It emits
-`inputStateDigest` for review evidence but never prints state contents. Treat the source state as
-sensitive operational material: do not
-place it in the repository, commit it, attach it to review output, or reuse an unreviewed mutable
-checkout state file. The later plan must expose the exact RDS-managed secret ARN and may grant the
-migration role access only to that ARN and the reviewed database KMS alias. Do not copy the RDS
-credential into an operator-maintained duplicate secret: the RDS-managed secret is the rotation
-boundary. Both command executions still require independent review. A passing plan is review
-evidence only. It does not authorize `tofu apply`, source capture, schedule enablement, or a release.
+The unapplied AWS Stage 2A non-production OpenTofu foundation (`infrastructure/afl-trade-nonproduction`)
+and its plan validator (`Scripts/infra/`) have been retired; production hosting runs on Google Cloud
+(`infrastructure/fantasy-production/`).
 
 ## Before enabling live work
 
@@ -4025,8 +3925,9 @@ npm run outcomes:grading:close-traded-on -- --in <absolute-path.json> --out <abs
 - It checks the input bundle's content addresses, never overwrites `--out`, and prints the new bundle id
   and each player whose latest value moved, old and new.
 - It also closes the stint of each player in `valuation/reviewedDelistings.ts`. To fix a player who shows as
-  still at a club that delisted him, add him there with the club's announcement as the source, then run
-  this command on the live bundle's file.
+  still at a club he has left, add him there from the club's announcement or the AFL's list changes, then
+  run this command on the live bundle's file. Check every open stint against the AFL's list changes after
+  each season; a club that signs a player back for the next season keeps his stint open.
 - A bid's last spent pick can carry two players: its share of the nominee, and the leftover pick's player.
   When one was traded on, another pick spent on the bid gives the nominee's part by the shares. With no such
   pick it refuses; compute the value lines again for that bundle.
