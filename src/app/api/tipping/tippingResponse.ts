@@ -25,6 +25,8 @@ const STATUS: Record<FailureCode, number> = {
   'rules-locked': 409,
   'owner-cannot-leave': 409,
   'season-not-over': 409,
+  'season-over': 409,
+  'name-taken': 409,
   'already-renewed': 409,
   'comp-renewed': 409,
   'name-required': 409,

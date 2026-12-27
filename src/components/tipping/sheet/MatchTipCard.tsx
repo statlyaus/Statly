@@ -189,6 +189,10 @@ export function MatchTipCard({
 
               {match.split && match.split.total > 0 ? (
                 <div className="flex min-w-52 flex-1 flex-col gap-1 sm:max-w-72">
+                  <p className="font-sans text-xs text-muted-foreground">
+                    How Statly tipped ({match.split.total}{' '}
+                    {match.split.total === 1 ? 'tip' : 'tips'})
+                  </p>
                   <div className="flex h-2.5 border border-foreground" aria-hidden="true">
                     <span
                       className="bg-warning"

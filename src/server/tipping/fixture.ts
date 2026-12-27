@@ -160,3 +160,12 @@ export async function compSeason(
     fixture.find((match) => match.round === lastRound + GRAND_FINAL_WEEK);
   return grandFinal && resultFor(resultIndex(results), grandFinal.matchUid) ? season + 1 : season;
 }
+
+/** Whether a comp of this season is over, so its ladder is final and nobody else can join it. */
+export async function isCompSeasonOver(
+  season: number,
+  now: Date = new Date(),
+  client: TippingClient = prisma
+): Promise<boolean> {
+  return (await compSeason(now, client)) > season;
+}

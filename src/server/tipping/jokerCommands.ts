@@ -62,7 +62,7 @@ export async function setJokerRound(
       return {
         ok: false,
         code: 'joker-locked',
-        message: `Your Joker was already played in ${existing.round === 0 ? 'Opening round' : `Round ${existing.round}`}.`,
+        message: 'Your Joker was already played this season.',
       };
     }
   }

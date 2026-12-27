@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
+import { roundIn, roundName } from '@/components/aflFixture/roundNames';
 import { EmptyState } from '@/components/ui/EmptyState';
 import {
   badgeStyles,
@@ -14,7 +15,8 @@ import { STATLY_PUBLIC_ORIGIN } from '@/lib/statlyOrigins';
 import { cn } from '@/lib/utils';
 
 import { HubRoundMatches } from './HubRoundMatches';
-import { formatBounce, roundLabel } from './tippingFormat';
+import { RefreshOnReturn } from './RefreshOnReturn';
+import { formatBounce } from './tippingFormat';
 
 export interface TippingHubProps {
   readonly round: TippingRoundView | null;
@@ -38,13 +40,14 @@ export function TippingHub({ round, comps, displayName }: TippingHubProps): Reac
 
   return (
     <div className="space-y-8">
+      <RefreshOnReturn />
       <header className="ground-white border border-border bg-card p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className={badgeStyles({ tone: 'brand', size: 'sm' })}>
                 {round && totalMatches > 0
-                  ? `${round.season} · ${roundLabel(round.round)}`
+                  ? `${round.season} · ${roundName(roundIn(round.round, round.lastHomeAwayRound))}`
                   : 'AFL tipping'}
               </span>
               {allOpenTipped ? (
@@ -149,7 +152,7 @@ export function TippingHub({ round, comps, displayName }: TippingHubProps): Reac
             <div>
               <h2 id="hub-round-heading" className="heading-card text-foreground">
                 {round && totalMatches > 0
-                  ? `${roundLabel(round.round)} matches`
+                  ? `${roundName(roundIn(round.round, round.lastHomeAwayRound))} matches`
                   : 'Upcoming round'}
               </h2>
               <p className="mt-0.5 font-sans text-xs text-muted-foreground">

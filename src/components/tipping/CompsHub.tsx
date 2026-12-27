@@ -20,8 +20,9 @@ import { cn } from '@/lib/utils';
 import type { TippingCompSummary } from '@/server/tipping/readModels';
 
 import { MISSED_TIP_HINT, MISSED_TIP_LABEL } from './tippingFormat';
+import { useRefreshOnReturn } from './useRefreshOnReturn';
 
-const RULES = ['AWAY', 'HOME', 'NONE'] as const;
+const RULES = ['NONE', 'AWAY', 'HOME'] as const;
 const BONUS_OPTIONS = [0, 1, 2, 3, 4, 5] as const;
 type Rule = (typeof RULES)[number];
 
@@ -57,6 +58,7 @@ export function CompsHub({
   initialDisplayName?: string;
 }): React.JSX.Element {
   const router = useRouter();
+  useRefreshOnReturn();
   const nameInputRef = useRef<HTMLInputElement>(null);
   const hasInitialCode = Boolean(initialCode.trim());
   const [displayName, setDisplayName] = useState(initialDisplayName);
@@ -68,7 +70,7 @@ export function CompsHub({
   const [joining, setJoining] = useState(false);
 
   const [compName, setCompName] = useState('');
-  const [rule, setRule] = useState<Rule>('AWAY');
+  const [rule, setRule] = useState<Rule>('NONE');
   const [bonus, setBonus] = useState(0);
   const [jokerEnabled, setJokerEnabled] = useState(false);
   const [showRules, setShowRules] = useState(false);
@@ -224,7 +226,7 @@ export function CompsHub({
               Tipping as <span className="font-display font-bold">{displayName.trim()}</span>
             </p>
             <p id="tipping-name-hint" className="font-sans text-xs text-muted-foreground">
-              Shown on the ladder in any comp you join or start.
+              For the next comp you join or start. Open a comp to change your name in it.
             </p>
           </div>
           <button
@@ -271,7 +273,7 @@ export function CompsHub({
             ) : null}
           </div>
           <p id="tipping-name-hint" className="font-sans text-xs text-muted-foreground">
-            Shown on the ladder in any comp you join or start.
+            For the next comp you join or start. Open a comp to change your name in it.
           </p>
           {nameError ? (
             <p

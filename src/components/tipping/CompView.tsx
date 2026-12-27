@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { roundIn, roundName } from '@/components/aflFixture/roundNames';
 import { ClubSquare } from '@/components/ui/ClubSquare';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import {
@@ -30,10 +31,22 @@ import {
 import { cn } from '@/lib/utils';
 import type { TippingCompView } from '@/server/tipping/readModels';
 
-import { MISSED_TIP_HINT, MISSED_TIP_LABEL, roundLabel } from './tippingFormat';
+import { MISSED_TIP_HINT, MISSED_TIP_LABEL } from './tippingFormat';
+import { TippingNameForm } from './TippingNameForm';
+import { useRefreshOnReturn } from './useRefreshOnReturn';
 
-const RULES = ['AWAY', 'HOME', 'NONE'] as const;
+const RULES = ['NONE', 'AWAY', 'HOME'] as const;
+const MAX_NAMES = 20;
 const BONUS_OPTIONS = [0, 1, 2, 3, 4, 5] as const;
+
+/** "Sam, Alex and Jess", or "Sam, Alex, Jess and 40 others" in a big comp. */
+function listNames(names: readonly string[]): string {
+  const shown = names.slice(0, MAX_NAMES);
+  const rest = names.length - shown.length;
+  return new Intl.ListFormat('en-AU').format(
+    rest > 0 ? [...shown, `${rest} ${rest === 1 ? 'other' : 'others'}`] : shown
+  );
+}
 
 export function CompView({ view }: { view: TippingCompView }): React.JSX.Element {
   const router = useRouter();
@@ -49,6 +62,8 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
   const [jokerEnabled, setJokerEnabled] = useState(Boolean(comp.jokerEnabled));
   const [renewName, setRenewName] = useState(comp.name);
   const [busy, setBusy] = useState(false);
+
+  useRefreshOnReturn();
 
   useEffect(() => {
     setName(comp.name);
@@ -71,6 +86,12 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
     roundIndex >= 0 && roundIndex < view.rounds.length - 1 ? view.rounds[roundIndex + 1] : null;
   const lockedMatches = view.roundMatches.filter((match) => match.locked);
   const lastWinners = view.roundWinners.at(-1);
+  const nameOf = (round: number) => roundName(roundIn(round, view.lastHomeAwayRound));
+  const winners = view.finished
+    ? view.ladder.filter((row) => row.rank === 1 && row.points > 0)
+    : [];
+  const me = view.ladder.find((row) => row.isMe);
+  const stillToTip = view.stillToTip ?? [];
 
   async function run(
     action: () => Promise<TippingActionResult<unknown>>,
@@ -201,7 +222,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-sans text-sm text-foreground">
             <span>
               Comp code{' '}
-              <strong className="select-all font-mono font-extrabold tracking-[0.08em]">
+              <strong className="select-all font-display font-extrabold tracking-[0.08em]">
                 {comp.inviteCode}
               </strong>
             </span>
@@ -215,15 +236,23 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
           </div>
         )}
         <p className="font-sans text-sm text-muted-foreground">
-          One point per correct tip; a draw gives everyone the point.{' '}
+          One point per correct tip, finals included. A draw gives everyone who tipped the point.{' '}
           {MISSED_TIP_HINT[comp.missedTip]}
           {comp.perfectRoundBonus > 0
             ? ` A perfect round adds ${comp.perfectRoundBonus === 1 ? 'one bonus point' : `${comp.perfectRoundBonus} bonus points`}.`
             : ''}
-          {comp.jokerEnabled ? ' Each tipster can play one 2× Joker round per season.' : ''} Ties
-          split on the first match’s margin.
+          {comp.jokerEnabled ? ' Each tipster can play one 2× Joker round per season.' : ''}
         </p>
       </header>
+
+      {winners.length > 0 ? (
+        <p className="border-y border-foreground py-4 font-display text-lg font-extrabold text-foreground">
+          {winners.length === 1
+            ? `${winners[0].name} won the ${comp.season} comp`
+            : `${listNames(winners.map((row) => row.name))} shared the ${comp.season} comp`}{' '}
+          on {winners[0].points} {winners[0].points === 1 ? 'point' : 'points'}.
+        </p>
+      ) : null}
 
       {continuesIn ? (
         <p className={cn(alertStyles({ tone: 'info' }), 'p-4 font-sans text-sm')}>
@@ -268,11 +297,11 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
       <section aria-labelledby="ladder-heading" className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="ladder-heading" className="heading-card text-foreground">
-            Ladder
+            {view.finished ? 'Final ladder' : 'Ladder'}
           </h2>
           {lastWinners ? (
             <p className="font-sans text-sm text-muted-foreground">
-              {roundLabel(lastWinners.round)} top tipster: {lastWinners.names.join(', ')}
+              {nameOf(lastWinners.round)} top tipster: {lastWinners.names.join(', ')}
             </p>
           ) : null}
         </div>
@@ -290,9 +319,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
                   Points
                 </th>
                 <th scope="col" className={cn(tableStyles.th, tableStyles.number)}>
-                  <abbr title="Total margin error on each round's first match; lower is better">
-                    Margin
-                  </abbr>
+                  Margin
                 </th>
                 <th
                   scope="col"
@@ -369,13 +396,17 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
             </tbody>
           </table>
         </div>
+        <p className="font-sans text-sm text-muted-foreground">
+          Margin adds up how far out each person was on the first match of every round. A blank
+          margin counts as 0. If points are level, the lower margin is ahead.
+        </p>
       </section>
 
       {view.round !== null ? (
         <section aria-labelledby="round-picks-heading" className="space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <h2 id="round-picks-heading" className="heading-card text-foreground">
-              {roundLabel(view.round)} tips
+              {nameOf(view.round)} tips
             </h2>
             <nav aria-label="Rounds" className="flex gap-2">
               {previous !== null ? (
@@ -383,7 +414,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
                   href={`/tipping/comps/${comp.id}?round=${previous}`}
                   className={buttonStyles({ variant: 'outline', size: 'sm' })}
                 >
-                  {roundLabel(previous)}
+                  {nameOf(previous)}
                 </Link>
               ) : null}
               {next !== null ? (
@@ -391,11 +422,22 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
                   href={`/tipping/comps/${comp.id}?round=${next}`}
                   className={buttonStyles({ variant: 'outline', size: 'sm' })}
                 >
-                  {roundLabel(next)}
+                  {nameOf(next)}
                 </Link>
               ) : null}
             </nav>
           </div>
+          {stillToTip.length > 0 ? (
+            <p className="font-sans text-sm text-foreground">
+              Still to tip:{' '}
+              {listNames(
+                stillToTip.map(
+                  (row) => `${row.name} (${row.matches} ${row.matches === 1 ? 'match' : 'matches'})`
+                )
+              )}
+              . Only you can see this.
+            </p>
+          ) : null}
           {lockedMatches.length === 0 ? (
             <p className="font-sans text-sm text-muted-foreground">
               Tips show here once each match locks at the bounce, so nobody can copy them.
@@ -507,6 +549,8 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
         </section>
       ) : null}
 
+      {me ? <TippingNameForm compId={comp.id} name={me.name} /> : null}
+
       {comp.isOwner ? (
         <section
           aria-labelledby="settings-heading"
@@ -529,12 +573,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
           </label>
           {comp.rulesLocked ? (
             <p className="font-sans text-sm text-muted-foreground">
-              Scoring rules are locked for {comp.season} because the season has started: forgotten
-              tips count as {MISSED_TIP_LABEL[comp.missedTip].toLowerCase()}
-              {comp.perfectRoundBonus > 0
-                ? `, and a perfect round adds ${comp.perfectRoundBonus}`
-                : ''}
-              .
+              Scoring rules are locked because the {comp.season} season has started.
             </p>
           ) : (
             <>
@@ -609,7 +648,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
             >
               Save settings
             </button>
-            {continuesIn ? null : (
+            {continuesIn || !comp.inviteCode ? null : (
               <button
                 type="button"
                 disabled={busy}

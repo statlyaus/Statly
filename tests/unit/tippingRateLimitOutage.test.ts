@@ -17,8 +17,12 @@ vi.mock('@/server/tipping/jokerCommands', () => ({
 }));
 vi.mock('@/server/tipping/readModels', () => ({ loadTippingRound: command }));
 vi.mock('@/server/tipping/tipCommands', () => ({ saveTips: command }));
-vi.mock('@/server/tipping/compCommands', () => ({ renewTippingComp: command }));
+vi.mock('@/server/tipping/compCommands', () => ({
+  renameTippingMember: command,
+  renewTippingComp: command,
+}));
 
+import { PATCH as rename } from '@/app/api/tipping/comps/[id]/members/me/route';
 import { POST as renew } from '@/app/api/tipping/comps/[id]/renew/route';
 import { PUT as gauntlet } from '@/app/api/tipping/gauntlet/route';
 import { PUT as joker } from '@/app/api/tipping/joker/route';
@@ -34,6 +38,7 @@ describe.each([
     'round',
     () => round(request('PUT'), { params: Promise.resolve({ season: '2026', round: '1' }) }),
   ],
+  ['name', () => rename(request('PATCH'), { params: Promise.resolve({ id: 'comp-1' }) })],
   ['renew', () => renew(request('POST'), { params: Promise.resolve({ id: 'comp-1' }) })],
 ])('%s route refused by the rate limiter', (_name, send) => {
   beforeEach(() => {

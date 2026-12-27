@@ -14,6 +14,13 @@ const FINALS = [
 
 const final = ({ finalsWeek }: NamedRound) => (finalsWeek ? FINALS[finalsWeek - 1] : undefined);
 
+/** A round with its finals week worked out from the season's last home and away round. */
+export const roundIn = (round: number, lastHomeAwayRound?: number | null): NamedRound => ({
+  round,
+  finalsWeek:
+    lastHomeAwayRound != null && round > lastHomeAwayRound ? round - lastHomeAwayRound : null,
+});
+
 /** "Round 3", "Semi-finals". */
 export const roundName = (round: NamedRound) => final(round)?.week ?? roundLabel(round.round);
 /** The round one match is in: "Round 3", "Semi-final". */

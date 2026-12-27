@@ -15,6 +15,7 @@ import {
   leaveTippingComp,
   MAX_COMPS_OWNED,
   removeTippingMember,
+  renameTippingMember,
   renewTippingComp,
   updateTippingComp,
 } from '@/server/tipping/compCommands';
@@ -285,6 +286,7 @@ describe('tipping comps', () => {
       name: 'Ladder',
       displayName: 'Robbo',
       season: SEASON,
+      missedTip: 'AWAY',
     });
     if (!created.ok) throw new Error('create failed');
     await joinTippingComp({ userId: MEMBER, code: created.data.inviteCode, displayName: 'Jess' });
@@ -356,6 +358,96 @@ describe('tipping comps', () => {
       ['Jess', 1],
       ['Robbo', 0],
     ]);
+  });
+
+  it('gives nothing for a missed tip unless the owner chooses otherwise', async () => {
+    const created = await createTippingComp({
+      userId: OWNER,
+      name: 'No freebies',
+      displayName: 'Robbo',
+      season: SEASON,
+    });
+    if (!created.ok) throw new Error('create failed');
+    // The away club wins, so the old away-team default would have paid a point.
+    await playFirstMatch(70, 90);
+
+    const view = await loadTippingCompView({ userId: OWNER, compId: created.data.id });
+    expect(view?.comp.missedTip).toBe('NONE');
+    expect(view?.ladder[0]).toMatchObject({ points: 0 });
+    expect(view?.roundPicks[0]?.picks[PLAYED]).toMatchObject({
+      pickedClub: null,
+      auto: false,
+      outcome: 'missed',
+    });
+  });
+
+  it('tells only the owner who is still to tip, and never which match', async () => {
+    const created = await createTippingComp({
+      userId: OWNER,
+      name: 'Chasing',
+      displayName: 'Robbo',
+      season: SEASON,
+    });
+    if (!created.ok) throw new Error('create failed');
+    const compId = created.data.id;
+    await joinTippingComp({ userId: MEMBER, code: created.data.inviteCode, displayName: 'Jess' });
+    await saveTips({
+      userId: MEMBER,
+      season: SEASON,
+      round: 1,
+      tips: [{ matchUid: OPEN, pickedClub: 'Richmond', margin: null }],
+    });
+
+    const owner = await loadTippingCompView({ userId: OWNER, compId });
+    expect(owner?.stillToTip).toEqual([
+      { userId: OWNER, name: 'Robbo', matches: 2 },
+      { userId: MEMBER, name: 'Jess', matches: 1 },
+    ]);
+    expect(await loadTippingCompView({ userId: MEMBER, compId })).not.toHaveProperty('stillToTip');
+
+    // A match that has started is a missed tip, not one still to enter.
+    await playFirstMatch(90, 70);
+    const later = await loadTippingCompView({ userId: OWNER, compId });
+    expect(later?.stillToTip).toEqual([{ userId: OWNER, name: 'Robbo', matches: 1 }]);
+  });
+
+  it('lets a member change their own name in one comp, and nobody outside it', async () => {
+    const make = (name: string) =>
+      createTippingComp({ userId: OWNER, name, displayName: 'Robert Smith', season: SEASON });
+    const [office, family] = [await make('Office'), await make('Family')];
+    if (!office.ok || !family.ok) throw new Error('create failed');
+
+    expect(
+      await renameTippingMember({
+        userId: OWNER,
+        compId: office.data.id,
+        displayName: '  Big   Bob ',
+      })
+    ).toEqual({ ok: true, data: { displayName: 'Big Bob' } });
+    const nameIn = async (compId: string) =>
+      (await loadTippingCompView({ userId: OWNER, compId }))?.ladder[0]?.name;
+    expect(await nameIn(office.data.id)).toBe('Big Bob');
+    expect(await nameIn(family.data.id)).toBe('Robert Smith');
+
+    expect(
+      await renameTippingMember({ userId: OWNER, compId: office.data.id, displayName: '   ' })
+    ).toMatchObject({ ok: false, code: 'invalid-input' });
+    expect(
+      await renameTippingMember({ userId: OUTSIDER, compId: office.data.id, displayName: 'Me' })
+    ).toMatchObject({ ok: false, code: 'not-found' });
+
+    await joinTippingComp({ userId: MEMBER, code: office.data.inviteCode, displayName: 'Jess' });
+    expect(
+      await renameTippingMember({ userId: MEMBER, compId: office.data.id, displayName: 'big bob' })
+    ).toMatchObject({ ok: false, code: 'name-taken' });
+    // An outsider learns nothing about the names in it.
+    expect(
+      await renameTippingMember({
+        userId: OUTSIDER,
+        compId: office.data.id,
+        displayName: 'Big Bob',
+      })
+    ).toMatchObject({ ok: false, code: 'not-found' });
   });
 
   it('shows the comp to members only', async () => {
@@ -451,6 +543,7 @@ describe('tipping comps', () => {
   it('never leaves a comp to someone outside it, whoever goes at the same moment', async () => {
     for (let attempt = 0; attempt < 5; attempt += 1) {
       await cleanup();
+      await seed();
       const compId = await compWith([MEMBER, THIRD]);
       const gone = await Promise.allSettled([
         deleteAccountForUser(OWNER),
@@ -616,6 +709,8 @@ describe('tipping comps', () => {
         });
       const next = async (compId: string, now: Date) => {
         const view = await loadTippingCompView({ userId: OWNER, compId, now });
+        expect(view?.finished).toBe(view?.renewal?.nextSeason != null);
+        expect(view?.lastHomeAwayRound).toBe(24);
         const made = await createTippingComp({ userId: THIRD, name: 'New', displayName: 'T', now });
         return [view?.renewal?.nextSeason, made.ok && made.data.season];
       };
@@ -659,6 +754,13 @@ describe('tipping comps', () => {
         },
       });
       expect(await next(compId, siren)).toEqual([LAST_SEASON + 1, LAST_SEASON + 1]);
+      // The winner is named now, so nobody can join with tips already in and pass them.
+      const code = comp.data.inviteCode;
+      expect(
+        await joinTippingComp({ userId: MEMBER, code, displayName: 'Late', now: siren })
+      ).toMatchObject({ ok: false, code: 'season-over' });
+      const done = await loadTippingCompView({ userId: OWNER, compId, now: siren });
+      expect(done?.comp.inviteCode).toBeNull();
       expect(await renewTippingComp({ userId: OWNER, compId, now: siren })).toMatchObject({
         ok: true,
         data: { season: LAST_SEASON + 1 },

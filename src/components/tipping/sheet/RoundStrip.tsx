@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { ReactElement } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
+import { roundIn, roundName, shortRoundName } from '@/components/aflFixture/roundNames';
 import {
   buttonStyles,
   chipStyles,
@@ -15,12 +16,11 @@ import {
 import { cn } from '@/lib/utils';
 import type { TippingRoundSummary } from '@/server/tipping/readModels';
 
-import { roundLabel, shortRoundLabel } from '../tippingFormat';
-
 interface RoundStripProps {
   readonly season: number;
   readonly round: number;
   readonly rounds: readonly number[];
+  readonly lastHomeAwayRound?: number | null;
   readonly summaries?: readonly TippingRoundSummary[];
   readonly basePath?: string;
   /** Where the round picker goes, when the page has to ask something first. */
@@ -31,11 +31,13 @@ export function RoundStrip({
   season,
   round,
   rounds,
+  lastHomeAwayRound,
   summaries,
   basePath = '/tipping/play',
   onJump,
 }: RoundStripProps): ReactElement {
   const router = useRouter();
+  const nameOf = (r: number) => roundName(roundIn(r, lastHomeAwayRound));
   const roundIndex = rounds.indexOf(round);
   const previous = roundIndex > 0 ? rounds[roundIndex - 1] : null;
   const next = roundIndex >= 0 && roundIndex < rounds.length - 1 ? rounds[roundIndex + 1] : null;
@@ -53,7 +55,7 @@ export function RoundStrip({
               className={buttonStyles({ variant: 'outline', size: 'sm' })}
             >
               <ChevronLeft className="size-4" aria-hidden="true" />
-              <span>{roundLabel(previous)}</span>
+              <span>{nameOf(previous)}</span>
             </Link>
           ) : null}
           {rounds.length > 1 ? (
@@ -69,14 +71,14 @@ export function RoundStrip({
             >
               {rounds.map((r) => (
                 <option key={r} value={r}>
-                  {roundLabel(r)}
+                  {nameOf(r)}
                 </option>
               ))}
             </select>
           ) : null}
           {next !== null ? (
             <Link href={hrefFor(next)} className={buttonStyles({ variant: 'outline', size: 'sm' })}>
-              <span>{roundLabel(next)}</span>
+              <span>{nameOf(next)}</span>
               <ChevronRight className="size-4" aria-hidden="true" />
             </Link>
           ) : null}
@@ -120,7 +122,7 @@ export function RoundStrip({
                 )}
               >
                 <span className="flex items-center gap-0.5 font-display text-xs font-extrabold leading-tight">
-                  <span>{shortRoundLabel(r)}</span>
+                  <span>{shortRoundName(roundIn(r, lastHomeAwayRound))}</span>
                   {summary?.isJoker ? (
                     <span
                       title="Joker round (2x points)"

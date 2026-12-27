@@ -121,7 +121,7 @@ export function formatLadderRecord(entry: {
 export const MISSED_TIP_LABEL: Record<TippingMissedTipRule, string> = {
   AWAY: 'Away team',
   HOME: 'Home team',
-  NONE: 'No tip, no point',
+  NONE: 'No points',
 };
 
 export const MISSED_TIP_HINT: Record<TippingMissedTipRule, string> = {

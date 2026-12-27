@@ -18,6 +18,7 @@ import {
   type TippingFixtureRow,
   tipSheetSeason,
 } from './fixture';
+import { countedRounds } from './gauntletRules';
 import { loadRoundMatchIntel, type MatchIntel } from './matchIntel';
 import {
   buildLadder,
@@ -86,6 +87,8 @@ export interface TippingRoundView {
   readonly season: number;
   readonly round: number;
   readonly rounds: readonly number[];
+  /** Rounds after this one are finals; null when the fixture has no home and away round yet. */
+  readonly lastHomeAwayRound?: number | null;
   readonly matches: readonly TippingRoundMatch[];
   readonly tipped: number;
   readonly correct: number;
@@ -243,6 +246,7 @@ export async function loadTippingRound(
     season,
     round,
     rounds,
+    lastHomeAwayRound: countedRounds(fixture).at(-1) ?? null,
     matches,
     tipped: matches.filter((match) => match.myTip).length,
     correct: scored?.correct ?? 0,
@@ -422,7 +426,7 @@ export interface TippingCompView {
     readonly id: string;
     readonly name: string;
     readonly season: number;
-    /** Null once the comp has been renewed: its code is retired. */
+    /** Null once the comp's season is over or it has been renewed: nobody can join it. */
     readonly inviteCode: string | null;
     readonly missedTip: TippingMissedTipRule;
     readonly perfectRoundBonus: number;
@@ -433,6 +437,19 @@ export interface TippingCompView {
   readonly ladder: readonly TippingLadderRow[];
   readonly round: number | null;
   readonly rounds: readonly number[];
+  /** Rounds after this one are finals; null when the fixture has no home and away round yet. */
+  readonly lastHomeAwayRound?: number | null;
+  /** The comp's season is over, so the ladder is final. */
+  readonly finished?: boolean;
+  /**
+   * For the comp's owner only, and only on the round being tipped: who has open matches without a
+   * tip, and how many. It never says which matches, and nobody else is sent it.
+   */
+  readonly stillToTip?: readonly {
+    readonly userId: string;
+    readonly name: string;
+    readonly matches: number;
+  }[];
   readonly roundMatches: readonly {
     readonly matchUid: string;
     readonly homeTeam: string;
@@ -537,6 +554,13 @@ export async function loadTippingCompView(
     };
   });
 
+  const isOwner = comp.ownerId === input.userId;
+  const stillToTip = scored.flatMap((row) => {
+    const picks = row.score.rounds.find((r) => r.round === round)?.picks ?? [];
+    const matches = picks.filter((pick) => !pick.locked && pick.pickedClub === null).length;
+    return matches > 0 ? [{ userId: row.userId, name: row.name, matches }] : [];
+  });
+
   const roundWinners = rounds.flatMap((r) => {
     const perMember = scored.map((row) => ({
       name: row.name,
@@ -556,8 +580,9 @@ export async function loadTippingCompView(
   const firstStarted = context.fixture.some(
     (match) => match.startTimeUtc.getTime() <= now.getTime()
   );
-  const isOwner = comp.ownerId === input.userId;
-  const nextSeason = isOwner && !comp.renewal ? await compSeason(now, client) : null;
+  const openSeason = await compSeason(now, client);
+  const finished = openSeason > comp.season;
+  const nextSeason = isOwner && !comp.renewal ? openSeason : null;
   const linked = (other: { id: string; season: number; members: unknown[] } | null) =>
     other ? { season: other.season, compId: other.members.length > 0 ? other.id : null } : null;
 
@@ -566,7 +591,7 @@ export async function loadTippingCompView(
       id: comp.id,
       name: comp.name,
       season: comp.season,
-      inviteCode: comp.renewal ? null : comp.inviteCode,
+      inviteCode: comp.renewal || finished ? null : comp.inviteCode,
       missedTip: comp.missedTip,
       perfectRoundBonus: comp.perfectRoundBonus,
       jokerEnabled: comp.jokerEnabled,
@@ -576,6 +601,9 @@ export async function loadTippingCompView(
     ladder,
     round,
     rounds,
+    lastHomeAwayRound: countedRounds(context.fixture).at(-1) ?? null,
+    finished,
+    ...(isOwner && round === currentRound(context.fixture, now) ? { stillToTip } : {}),
     roundMatches: roundFixture.map((match) => {
       const locked = match.startTimeUtc.getTime() <= now.getTime();
       const winnerPick = scored[0]?.score.rounds
@@ -615,6 +643,7 @@ export interface PublicTippingPreviewMatch {
 export interface PublicTippingPreview {
   readonly season: number;
   readonly round: number;
+  readonly lastHomeAwayRound?: number | null;
   readonly nextLockAt: string | null;
   readonly matches: readonly PublicTippingPreviewMatch[];
 }
@@ -641,6 +670,7 @@ export async function loadPublicTippingPreview(
     return {
       season,
       round,
+      lastHomeAwayRound: countedRounds(fixture).at(-1) ?? null,
       nextLockAt: nextLock ? nextLock.startTimeUtc.toISOString() : null,
       matches: roundFixture.map((match) => ({
         matchUid: match.matchUid,

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { ReactElement } from 'react';
 import { Flame, Sparkles } from 'lucide-react';
 
+import { roundIn, roundName } from '@/components/aflFixture/roundNames';
 import {
   alertStyles,
   badgeStyles,
@@ -17,11 +18,12 @@ import type { GauntletCard as GauntletCardData } from '@/server/tipping/gauntlet
 import type { TippingCompSummary, TippingSeasonPulse } from '@/server/tipping/readModels';
 
 import { GauntletCard } from '../gauntlet/GauntletCard';
-import { formatCountdown, roundLabel } from '../tippingFormat';
+import { formatCountdown } from '../tippingFormat';
 
 interface TipSheetSidebarProps {
   readonly season: number;
   readonly round: number;
+  readonly lastHomeAwayRound?: number | null;
   readonly tippedCount: number;
   readonly totalMatches: number;
   readonly correctCount: number;
@@ -42,6 +44,7 @@ interface TipSheetSidebarProps {
 export function TipSheetSidebar({
   season,
   round,
+  lastHomeAwayRound,
   tippedCount,
   totalMatches,
   correctCount,
@@ -58,6 +61,7 @@ export function TipSheetSidebar({
   jokerError,
   onToggleJoker,
 }: TipSheetSidebarProps): ReactElement {
+  const nameOf = (r: number) => roundName(roundIn(r, lastHomeAwayRound));
   const progressPct = totalMatches > 0 ? Math.round((tippedCount / totalMatches) * 100) : 0;
   const jokerActiveHere = jokerRound === round;
   const jokerUsedElsewhere = jokerRound !== null && jokerRound !== round;
@@ -75,7 +79,7 @@ export function TipSheetSidebar({
       >
         <div className="flex items-center justify-between gap-2">
           <h2 id="round-scorecard-heading" className="heading-card text-foreground">
-            {roundLabel(round)} summary
+            {nameOf(round)} summary
           </h2>
           {jokerActiveHere ? (
             <span className={badgeStyles({ tone: 'accent', size: 'sm' })}>2× Joker</span>
@@ -175,13 +179,13 @@ export function TipSheetSidebar({
 
         <p className="mt-2 font-sans text-xs leading-relaxed text-muted-foreground">
           {!jokerCounts
-            ? `A Joker doubles one round, but only in comps that turn Joker rounds on. None of your ${season} comps do${jokerActiveHere ? `, so yours on ${roundLabel(round)} changes nothing` : ''}.`
+            ? `A Joker doubles one round, but only in comps that turn Joker rounds on. None of your ${season} comps do${jokerActiveHere ? `, so yours on ${nameOf(round)} changes nothing` : ''}.`
             : jokerActiveHere
-              ? `Your season Joker is set on ${roundLabel(round)} and doubles your points in comps with Joker rounds turned on.`
+              ? `Your season Joker is set on ${nameOf(round)} and doubles your points in comps with Joker rounds turned on.`
               : jokerUsedElsewhere && jokerLocked
-                ? `Your ${season} Joker was locked in on ${roundLabel(jokerRound!)}.`
+                ? `Your ${season} Joker was locked in on ${nameOf(jokerRound!)}.`
                 : jokerUsedElsewhere
-                  ? `Currently queued on ${roundLabel(jokerRound!)}. You can move it here before either round bounces.`
+                  ? `Currently queued on ${nameOf(jokerRound!)}. You can move it here before either round bounces.`
                   : 'Play your once-per-season Joker before the first bounce to double this round in your comps with Joker rounds on.'}
         </p>
 
@@ -209,10 +213,10 @@ export function TipSheetSidebar({
               {jokerBusy
                 ? 'Updating Joker…'
                 : jokerActiveHere
-                  ? `Cancel Joker on ${roundLabel(round)}`
+                  ? `Cancel Joker on ${nameOf(round)}`
                   : jokerUsedElsewhere
-                    ? `Move Joker to ${roundLabel(round)}`
-                    : `Play Joker on ${roundLabel(round)}`}
+                    ? `Move Joker to ${nameOf(round)}`
+                    : `Play Joker on ${nameOf(round)}`}
             </button>
           </div>
         ) : null}

@@ -57,8 +57,11 @@ scored is stored, so a corrected result re-scores every comp the next time it is
 | Started, no tip                     | The comp's missed-tip rule (below)                                                    |
 | Perfect round (comp option, 0 to 9) | Bonus points when the tipster tipped every played match right; never with an auto tip |
 
-- Each comp chooses what a missed tip counts as: `AWAY` (default, as the AFL game does), `HOME` or
-  `NONE`. The rule applies at read time to a started match the tipster did not tip, including rounds
+- Each comp chooses what a missed tip counts as: `NONE` (the default for a new comp), `AWAY` or
+  `HOME`. New comps started on `AWAY`, as the AFL game does, until 27 December 2026. Tipsters on other
+  sites object to points for a tip nobody made, so it is now the owner's choice. Comps made before
+  then keep their rule, and so does a renewal. The database column still defaults to `AWAY`, but
+  `createTippingComp` always sets the rule. The rule applies at read time to a started match the tipster did not tip, including rounds
   played before they joined. Under `NONE` a missed match scores nothing, even a draw.
 - On the margin match, the margin error is the gap between the actual margin and the prediction
   when the tipped club won, and actual plus predicted when it lost; on a draw, it is the prediction.
@@ -67,12 +70,19 @@ scored is stored, so a corrected result re-scores every comp the next time it is
   place (1, 2, 2, 4). The comp page also shows perfect rounds, the current streak of correct tips, and each
   completed round's top tipster (points, then margin error).
 
+- Finals count like any other round. The comp page says so, and tipping pages give finals their names
+  ("Semi-finals") from the last home and away round (`countedRounds`).
+- Once the comp's season is over (`isCompSeasonOver`), the comp page names the winner, or everyone
+  who shares first place, unless nobody scored. Its code stops showing and joining is refused
+  (`season-over`), because a newcomer's tips would already be in and could take first place.
+
 ## Comps
 
 - A comp (`TippingComp`) has a name, an eight-character invite code, an owner and a season (the
   season being played when it is made, or the next one once that season is over; `compSeason`, below).
   Members (`TippingCompMember`) each choose a
-  tipping name. An owner can run up to 10 comps in one season (earlier seasons' comps do not count);
+  tipping name and can change it for that comp at any time, though not to a name another member has
+  (`renameTippingMember`). An owner can run up to 10 comps in one season (earlier seasons' comps do not count);
   a comp holds up to 500 tipsters.
 - Join by code or by pasting the invite link (`/tipping/comps?code=…`). Someone already in the comp gets
   a link to it; only that answer carries the comp id. Joining is rate limited per
@@ -112,6 +122,9 @@ scored is stored, so a corrected result re-scores every comp the next time it is
 Another tipster's pick for a match is returned only once that match has locked. The comp page's round
 table lists locked matches only, and the tip sheet shows the share of all Statly tipsters who picked
 each club (the tip split) only after the bounce, so the split cannot steer anyone's tip.
+
+The comp's owner, and nobody else, is also sent who still has open matches to tip in the current round and
+how many (`stillToTip`), so they can chase people up. It never says which matches.
 
 ## Fixture rows the AFL no longer lists
 
