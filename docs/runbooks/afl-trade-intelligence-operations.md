@@ -187,12 +187,15 @@ the list.
 
 The `/draft` pages read the outcomes database through an active reviewed factual release. While none
 is active they are empty, so since 2026-11-28 (owner) their entry points are hidden and the section is
-kept out of search. The routes still answer direct links. Once a reviewed factual release is active in
-production and `/draft/trades`, `/draft/drafts`, `/draft/clubs` and `/draft/outcomes` show its records,
-make these changes in one pull request, then deploy:
+kept out of search. `/draft/trades` redirects to `/afl/trades/method`; the other routes still answer
+direct links. Once a reviewed factual release is active in
+production and `/draft/drafts`, `/draft/clubs` and `/draft/outcomes` show its records, make these
+changes in one pull request, then deploy:
 
-1. Restore the "Draft record" tab (`/draft/trades`, section `/draft`) in
-   `src/components/navigation/PublicNavigation.tsx`.
+1. Delete the `/draft/trades` redirect in `next.config.mjs`, check that the page shows its records,
+   and restore the "Draft record" tab (`/draft/trades`, section `/draft`) in
+   `src/components/navigation/PublicNavigation.tsx`. Add `/draft/trades` back to
+   `Scripts/ci/warm-public-pages.sh` and `tests/e2e/public-trades-brand.test.ts`.
 2. Bring back the AFL hub in `src/app/(public)/afl/page.tsx`: since 2026-11-30 it redirects to
    `/afl/trades` while the trades are its only section. Restore the hub page with its Trades and
    "Draft record" (`/draft`) cards, and add `/afl` back to `src/app/sitemap.ts`.

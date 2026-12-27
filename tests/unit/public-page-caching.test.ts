@@ -96,7 +96,6 @@ describe('public page CDN and browser caching', () => {
 
   it.each([
     '/afl/trades/method',
-    '/draft/trades/methodology',
     '/draft/outcomes/methodology',
     '/afl/trades/external-transaction:40cb6950/share-card',
     // Built on first visit and kept until the next deploy: Next.js supplies s-maxage=31536000.

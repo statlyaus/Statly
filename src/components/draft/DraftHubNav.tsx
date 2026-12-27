@@ -10,10 +10,7 @@ import { cn } from '@/lib/utils';
 export function DraftHubNav() {
   const pathname = usePathname() ?? '';
   const outcomesActive = pathname === '/draft/outcomes' || pathname.startsWith('/draft/outcomes/');
-  const methodologyActive =
-    pathname === '/draft/trades/methodology' || pathname.startsWith('/draft/trades/methodology/');
-  const tradesActive =
-    !methodologyActive && (pathname === '/draft/trades' || pathname.startsWith('/draft/trades/'));
+  const tradesActive = pathname === '/draft/trades' || pathname.startsWith('/draft/trades/');
   const draftsActive = pathname === '/draft/drafts' || pathname.startsWith('/draft/drafts/');
   const clubsActive = pathname === '/draft/clubs' || pathname.startsWith('/draft/clubs/');
   const sections = [
@@ -37,17 +34,12 @@ export function DraftHubNav() {
       label: 'Club histories',
       active: clubsActive,
     },
-    {
-      href: '/draft/trades/methodology',
-      label: 'Methodology & status',
-      active: methodologyActive,
-    },
   ] as const;
 
   return (
     <nav className="mt-5" aria-label="AFL Draft and Trade Outcomes sections">
       <div
-        className={`${draftHubSubtlePanelClass} flex items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none] lg:grid lg:grid-cols-5`}
+        className={`${draftHubSubtlePanelClass} flex items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none] lg:grid lg:grid-cols-4`}
       >
         {sections.map((section) => (
           <Link

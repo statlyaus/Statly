@@ -17,7 +17,7 @@ describe('GET /api/draft-trades/methodology', () => {
     expect(body.data).toMatchObject({
       availability: 'unavailable',
       reasonCode: 'no-active-publication',
-      methodologyHref: '/draft/trades/methodology',
+      methodologyHref: '/afl/trades/method',
       methodology: null,
       consistency: {
         contractVersion: 'afl-trade-value/v2',
@@ -31,7 +31,7 @@ describe('GET /api/draft-trades/methodology', () => {
       },
       nextAction: {
         kind: 'await_calculation',
-        href: '/draft/trades/methodology',
+        href: '/afl/trades/method',
         expectedAfter: null,
       },
     });

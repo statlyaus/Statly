@@ -20,7 +20,7 @@ const DYNAMIC_PUBLIC_PAGE_SOURCES = [
   '/afl/trades/general-managers',
   '/afl/stories/jeremy-cameron',
   '/draft/trades',
-  '/draft/trades/:tradeId((?!methodology$)[^/]+)',
+  '/draft/trades/:tradeId',
   '/draft/drafts',
   '/draft/drafts/:year',
   '/draft/clubs',
