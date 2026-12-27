@@ -149,18 +149,14 @@ export const POST = withMetrics(
 
 /** The claim store's expected refusals, as the answer the client shows; null for anything else. */
 function claimRefusal(err: unknown): { error: string; status: number } | null {
-  if (!(err instanceof Error)) return null;
-  const code = err instanceof WaiverClaimStoreError ? err.code : err.message;
-  if (code === 'PLAYER_OWNED') return { error: 'Player already owned', status: 409 };
-  if (code === 'INSUFFICIENT_FAAB') return { error: 'Insufficient FAAB remaining', status: 400 };
-  if (code === 'TEAM_NOT_FOUND' && err instanceof WaiverClaimStoreError) {
-    return { error: 'Team not found', status: 403 };
-  }
-  if (code === 'FAAB_BALANCE_UNAVAILABLE' && err instanceof WaiverClaimStoreError) {
-    return { error: 'FAAB balance unavailable', status: 400 };
-  }
   if (!(err instanceof WaiverClaimStoreError)) return null;
-  switch (code) {
+  switch (err.code) {
+    case 'INSUFFICIENT_FAAB':
+      return { error: 'Insufficient FAAB remaining', status: 400 };
+    case 'TEAM_NOT_FOUND':
+      return { error: 'Team not found', status: 403 };
+    case 'FAAB_BALANCE_UNAVAILABLE':
+      return { error: 'FAAB balance unavailable', status: 400 };
     case 'DROP_NOT_ON_ROSTER':
       return { error: 'The player you chose to drop is not on your roster', status: 409 };
     case 'ROSTER_FULL':

@@ -152,6 +152,61 @@ describe('performance analytics contract', () => {
     expect(loggerInfoMock).toHaveBeenCalledOnce();
   });
 
+  it('claims the metric in Redis for two minutes', async () => {
+    const suffix = `claim-${Date.now()}`;
+    await POST(metricRequest('FCP', suffix));
+
+    expect(redisSetMock).toHaveBeenCalledExactlyOnceWith(
+      `metrics:dedup:session-${suffix}:v5-${suffix}`,
+      expect.any(String),
+      'PX',
+      120_000,
+      'NX'
+    );
+  });
+
+  it('answers 202 for a metric another instance has already logged', async () => {
+    redisSetMock.mockResolvedValue(null);
+
+    const response = await POST(metricRequest('FCP', `elsewhere-${Date.now()}`));
+
+    expect(response.status).toBe(202);
+    expect(loggerInfoMock).not.toHaveBeenCalledWith(
+      'Performance metric received',
+      expect.anything()
+    );
+  });
+
+  it('still logs a metric once, with 204, when Redis fails', async () => {
+    redisSetMock.mockRejectedValue(new Error('Command timed out'));
+    const suffix = `redis-down-${Date.now()}`;
+
+    expect((await POST(metricRequest('FCP', suffix))).status).toBe(204);
+    expect((await POST(metricRequest('FCP', suffix))).status).toBe(202);
+  });
+
+  it('forgets a metric after its time, and the oldest ones over the limit', async () => {
+    vi.stubEnv('REDIS_URL', '');
+    vi.stubEnv('METRICS_DEDUP_TTL_MS', '1000');
+    vi.stubEnv('METRICS_DEDUP_MAX_SIZE', '2');
+    vi.resetModules();
+    const route = await import('@/app/api/analytics/performance/route');
+    const statuses = async (...suffixes: string[]) => {
+      const answers: number[] = [];
+      for (const suffix of suffixes) {
+        answers.push((await route.POST(metricRequest('FCP', suffix))).status);
+      }
+      return answers;
+    };
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+
+    expect(await statuses('a', 'b', 'a', 'b')).toEqual([204, 204, 202, 202]);
+    expect(await statuses('c', 'b', 'c', 'a')).toEqual([204, 202, 202, 204]);
+    clock.mockReturnValue(Date.now() + 1000);
+    expect(await statuses('c', 'a')).toEqual([204, 204]);
+    clock.mockRestore();
+  });
+
   it('distinguishes Web Vitals from custom application timings', () => {
     expect(isWebVitalMetricName('INP')).toBe(true);
     // FID was replaced by INP; the client no longer collects it.

@@ -9,7 +9,7 @@ const { prisma, redis, logger, fetchMock } = vi.hoisted(() => ({
 
 vi.mock('@/lib/prisma', () => ({ prisma }));
 vi.mock('@/lib/logger', () => ({ logger }));
-vi.mock('@/server/realtime/scalableConnection', () => ({ default: () => redis }));
+vi.mock('@/server/realtime/scalableConnection', () => ({ getRedisConnection: () => redis }));
 
 import { startDraftWorkerIfNeeded, wakeDraftWorker } from './draftWorkerSwitch';
 
