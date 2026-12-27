@@ -57,7 +57,6 @@ import { useDraftQueueActions } from './useDraftQueueActions';
 import {
   buildRosterSlots,
   filterDraftPlayers,
-  getPositiveInteger,
   type UnifiedDraftRoomProps,
 } from './unifiedDraftRoomHelpers';
 
@@ -228,26 +227,10 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   const userMemberId = me?.id || '';
   const draftState = draft.draft;
   const draftStatus = draftState?.status ?? 'LOBBY';
-  const rosterSlots = useMemo(() => {
-    const settings = draftState?.settings;
-    const derivedRosterSize =
-      draftState && draftState.totalPicks > 0 && participants.length > 0
-        ? Math.ceil(draftState.totalPicks / participants.length)
-        : 0;
-    const fallbackRosterSize = Math.max(
-      getPositiveInteger(settings?.rosterSize),
-      getPositiveInteger(settings?.totalRounds),
-      derivedRosterSize
-    );
-
-    return buildRosterSlots({
-      settings,
-      picks,
-      userMemberId,
-      userId,
-      fallbackRosterSize,
-    });
-  }, [draftState, participants.length, picks, userId, userMemberId]);
+  const totalRounds =
+    draftState && draftState.totalPicks > 0 && participants.length > 0
+      ? Math.ceil(draftState.totalPicks / participants.length)
+      : 0;
   // Starters count per drafting team; drafted starters leave the pool, so they shift the baseline.
   const draftPositionLimits = draft.positionLimits;
   const vorpConfig = useMemo(
@@ -301,6 +284,16 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
         })
         .filter((player): player is DraftPlayer => Boolean(player)),
     [picks, playerDirectory, playersById, userId, userMemberId]
+  );
+
+  const rosterSlots = useMemo(
+    () =>
+      buildRosterSlots({
+        positionLimits: draftPositionLimits,
+        players: myDraftedPlayers,
+        fallbackRosterSize: totalRounds,
+      }),
+    [draftPositionLimits, myDraftedPlayers, totalRounds]
   );
 
   // The same check the server makes of every pick, so a player it would refuse is not offered.
@@ -366,11 +359,6 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
 
   const activeDraft = draft.draft;
   const isCompletedDraft = String(activeDraft.status).toUpperCase() === 'COMPLETED';
-  const derivedTotalRounds =
-    activeDraft.totalPicks > 0 && participants.length > 0
-      ? Math.ceil(activeDraft.totalPicks / participants.length)
-      : null;
-  const totalRounds = activeDraft.settings?.totalRounds ?? derivedTotalRounds;
   const displayCurrentPick = isCompletedDraft
     ? Math.max(1, activeDraft.totalPicks)
     : activeDraft.currentPick;
@@ -381,7 +369,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   const displayDraftTitle = hasPlaceholderDraftName ? 'League Draft' : activeDraft.name;
   const displayDraftSubtitle = isCompletedDraft
     ? `${displayCurrentPick} of ${activeDraft.totalPicks} picks finalised. Review your roster and every team in the archive.`
-    : totalRounds && totalRounds > 0
+    : totalRounds > 0
       ? `Round ${activeDraft.round} of ${totalRounds}. Pick ${displayCurrentPick} of ${activeDraft.totalPicks}.`
       : `Pick ${displayCurrentPick} of ${activeDraft.totalPicks}.`;
   const timePerPick =

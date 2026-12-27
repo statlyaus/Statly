@@ -193,3 +193,16 @@ export function formatByeRounds(byeRounds?: number[]): string {
   const shown = midSeason.length > 0 ? midSeason : byeRounds;
   return shown.map((r) => `R${r}`).join('/');
 }
+
+/** Swaps an id with its nearest listed neighbour; ids the list leaves out keep their place. */
+export function moveListedId(
+  ids: string[],
+  listed: readonly { id: string }[],
+  id: string,
+  direction: -1 | 1
+): string[] {
+  const from = listed.findIndex((entry) => entry.id === id);
+  const neighbour = from < 0 ? undefined : listed[from + direction]?.id;
+  if (!neighbour) return ids;
+  return ids.map((entry) => (entry === id ? neighbour : entry === neighbour ? id : entry));
+}

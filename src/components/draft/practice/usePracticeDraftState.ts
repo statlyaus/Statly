@@ -42,6 +42,7 @@ import {
   loadSavedCheatSheet,
   loadSavedHistory,
   makeFreshSeed,
+  moveListedId,
   playClockChime,
   saveActiveDraftSnapshot,
   saveCheatSheetIds,
@@ -112,19 +113,6 @@ export function usePracticeDraftState(
       const next = cheatSheetIds.includes(playerId)
         ? cheatSheetIds.filter((id) => id !== playerId)
         : [...cheatSheetIds, playerId];
-      persistCheatSheet(next);
-    },
-    [cheatSheetIds, persistCheatSheet]
-  );
-
-  const moveCheatSheetItem = useCallback(
-    (playerId: string, direction: -1 | 1) => {
-      const idx = cheatSheetIds.indexOf(playerId);
-      if (idx < 0) return;
-      const target = idx + direction;
-      if (target < 0 || target >= cheatSheetIds.length) return;
-      const next = [...cheatSheetIds];
-      [next[idx], next[target]] = [next[target], next[idx]];
       persistCheatSheet(next);
     },
     [cheatSheetIds, persistCheatSheet]
@@ -458,6 +446,12 @@ export function usePracticeDraftState(
       .filter((player): player is PracticeDraftPlayer => Boolean(player));
   }, [cheatSheetIds, players]);
 
+  const moveCheatSheetItem = useCallback(
+    (playerId: string, direction: -1 | 1) =>
+      persistCheatSheet(moveListedId(cheatSheetIds, cheatSheetPlayers, playerId, direction)),
+    [cheatSheetIds, cheatSheetPlayers, persistCheatSheet]
+  );
+
   const inspectedPlayer = useMemo(
     () =>
       inspectedPlayerId && !draftedIdSet.has(inspectedPlayerId)
@@ -532,17 +526,11 @@ export function usePracticeDraftState(
     );
   }, []);
 
-  const moveQueueItem = useCallback((playerId: string, direction: -1 | 1) => {
-    setQueueIds((prev) => {
-      const idx = prev.indexOf(playerId);
-      if (idx < 0) return prev;
-      const target = idx + direction;
-      if (target < 0 || target >= prev.length) return prev;
-      const next = [...prev];
-      [next[idx], next[target]] = [next[target], next[idx]];
-      return next;
-    });
-  }, []);
+  const moveQueueItem = useCallback(
+    (playerId: string, direction: -1 | 1) =>
+      setQueueIds((prev) => moveListedId(prev, queuedPlayers, playerId, direction)),
+    [queuedPlayers]
+  );
 
   const pickTrainSlots = useMemo<PickTrainSlot[]>(() => {
     if (!draftState || draftState.completed) return [];

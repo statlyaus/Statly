@@ -107,10 +107,6 @@ export interface DraftSettings {
   overnightPauseStartHour?: number | null;
   overnightPauseEndHour?: number | null;
   enableReminders: boolean;
-  totalRounds: number;
-  rosterSize: number;
-  startingLineup: Record<string, number>;
-  benchSize: number;
   allowTrades: boolean;
   pauseOnDisconnect: boolean;
   maxPauseDuration: number;
