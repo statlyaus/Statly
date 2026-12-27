@@ -323,3 +323,12 @@ Reminders before the first lock of a round and a confidence mode are candidates 
 time and a five-tipster comp run by the development tester (code `DEVTIP27`). The same five are in
 the season's Gauntlet: one is out, and the tester is in with no Round 3 pick. Open
 `/tipping/play?season=2090`, `/tipping/gauntlet?season=2090` and `/tipping/comps`.
+
+## Tip reminders
+
+An account can ask for an email when it has matches left to tip (`User.tippingReminders`, off by
+default, changed with `PUT /api/tipping/reminders`). It goes out once a round, between
+24 hours and 2 hours before the round's first match, and never after that match starts. That is the time of day the match starts,
+so nobody is emailed overnight. Only missing tips count, not a missing margin or Gauntlet pick. The
+address must be verified, because unverified ones are never emailed. Sending is covered in
+[monitoring and alerts](../runbooks/monitoring-and-alerts.md#league-emails).

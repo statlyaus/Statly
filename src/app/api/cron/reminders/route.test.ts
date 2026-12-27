@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sendDueDraftRemindersMock = vi.fn();
+const queueDueTipRemindersMock = vi.fn();
 const warnMock = vi.fn();
 
 vi.mock('@/lib/logger', () => ({
@@ -11,6 +12,10 @@ vi.mock('@/lib/logger', () => ({
 
 vi.mock('@/server/draft/draftReminders', () => ({
   sendDueDraftReminders: (...args: unknown[]) => sendDueDraftRemindersMock(...args),
+}));
+
+vi.mock('@/server/tipping/tipReminders', () => ({
+  queueDueTipReminders: () => queueDueTipRemindersMock(),
 }));
 
 const { GET, POST } = await import('./route');
@@ -23,6 +28,8 @@ describe('GET /api/cron/reminders', () => {
   beforeEach(() => {
     sendDueDraftRemindersMock.mockReset();
     sendDueDraftRemindersMock.mockResolvedValue({ sent: [], failedLeagueIds: [] });
+    queueDueTipRemindersMock.mockReset();
+    queueDueTipRemindersMock.mockResolvedValue({ queued: 0 });
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('CRON_SECRET', 'cron-secret');
   });
@@ -74,5 +81,23 @@ describe('GET /api/cron/reminders', () => {
 
     expect(response.status).toBe(500);
     expect(await response.json()).toMatchObject({ ok: false, failedLeagueIds: ['league-2'] });
+  });
+
+  it('still sends draft reminders when tip reminders fail, and answers 500', async () => {
+    const sent = [{ leagueId: 'league-1', draftId: 'draft-1', kind: 'DAY_BEFORE' }];
+    sendDueDraftRemindersMock.mockResolvedValue({ sent, failedLeagueIds: [] });
+    queueDueTipRemindersMock.mockRejectedValue(new Error('database down'));
+
+    const response = await GET(withSecret('cron-secret'));
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({ ok: false, sent, tips: null });
+  });
+
+  it('still queues tip reminders when draft reminders fail', async () => {
+    sendDueDraftRemindersMock.mockRejectedValue(new Error('database down'));
+
+    expect((await GET(withSecret('cron-secret'))).status).toBe(500);
+    expect(queueDueTipRemindersMock).toHaveBeenCalledTimes(1);
   });
 });

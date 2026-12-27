@@ -4,13 +4,27 @@ import { NextResponse } from 'next/server';
 import { isCronOrSchedulerAuthorized } from '@/lib/cronAuth';
 import { logger } from '@/lib/logger';
 import { sendDueDraftReminders } from '@/server/draft/draftReminders';
+import { queueDueTipReminders } from '@/server/tipping/tipReminders';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
-// Called hourly by Cloud Scheduler; posts due draft reminders to league Activity.
+/** Queues tip reminder emails. A failure is logged and answers null, so draft reminders still go. */
+async function queueTipReminders(): Promise<{ queued: number } | null> {
+  try {
+    return await queueDueTipReminders();
+  } catch (error) {
+    logger.error('Failed to queue tip reminders', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
+}
+
+// Called hourly by Cloud Scheduler; posts due draft reminders to league Activity and queues tip
+// reminder emails.
 export async function GET(request: NextRequest) {
   if (!(await isCronOrSchedulerAuthorized(request))) {
     logger.warn('Unauthorized cron request', { route: '/api/cron/reminders' });
@@ -20,20 +34,21 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const tips = await queueTipReminders();
   try {
     const run = await sendDueDraftReminders();
     if (run.sent.length > 0) {
       logger.info('Draft reminders posted', { sent: run.sent.length });
     }
-    // A failed league makes the run fail, so the scheduler records it instead of a silent success.
-    if (run.failedLeagueIds.length > 0) {
+    // A failed league or tip reminder makes the run fail, so the scheduler records it instead of a silent success.
+    if (run.failedLeagueIds.length > 0 || !tips) {
       return NextResponse.json(
-        { ok: false, ...run, checkedAt: new Date().toISOString() },
+        { ok: false, ...run, tips, checkedAt: new Date().toISOString() },
         { status: 500, headers: NO_STORE }
       );
     }
     return NextResponse.json(
-      { ok: true, ...run, checkedAt: new Date().toISOString() },
+      { ok: true, ...run, tips, checkedAt: new Date().toISOString() },
       { headers: NO_STORE }
     );
   } catch (error) {

@@ -17,7 +17,7 @@ vi.mock('@/lib/serverAuth', () => authMocks);
 
 import { PATCH } from '@/app/api/leagues/[id]/members/me/route';
 import { prisma } from '@/lib/prisma';
-import { unsubscribeFromLeagueEmails } from '@/server/notifications/emailUnsubscribe';
+import { unsubscribeFromEmails } from '@/server/notifications/emailUnsubscribe';
 import { createUnsubscribeToken } from '@/server/notifications/unsubscribeToken';
 
 const FIXTURE = {
@@ -152,7 +152,7 @@ describe('PATCH /api/leagues/[id]/members/me', () => {
 
     await Promise.all([
       patchMe({ notificationSettings: { tradePush: false } }),
-      unsubscribeFromLeagueEmails(token),
+      unsubscribeFromEmails(token),
       patchMe({ notificationSettings: { tradePush: false } }),
     ]);
     vi.unstubAllEnvs();

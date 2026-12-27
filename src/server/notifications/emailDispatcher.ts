@@ -1,11 +1,16 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 
-import { STATLY_FANTASY_ORIGIN } from '@/lib/statlyOrigins';
+import { STATLY_FANTASY_ORIGIN, STATLY_TIPPING_ORIGIN } from '@/lib/statlyOrigins';
+import {
+  TIP_REMINDER_EVENT,
+  tipReminderSkipReason,
+  upcomingRound,
+} from '@/server/tipping/tipReminderRound';
 
 import { isEmailEnabledForSettings } from './emailPreferences';
 import { resolveEmailRecipients, type EmailRecipient } from './emailRecipients';
 import { MODERATION_REPORT_EVENT, moderationEmailAddress } from './moderationEmail';
-import { createUnsubscribeToken } from './unsubscribeToken';
+import { createUnsubscribeToken, type UnsubscribeTopic } from './unsubscribeToken';
 
 export const RESEND_API_URL = 'https://api.resend.com/emails';
 export const MAX_EMAIL_DELIVERY_ATTEMPTS = 3;
@@ -26,6 +31,10 @@ export interface EnqueueEmailNotificationInput {
   ctaLabel?: string;
   ctaUrl?: string;
   unsubscribeUrl?: string;
+  /** What the text version calls the unsubscribe link. */
+  unsubscribeLabel?: string;
+  /** The product named above the heading. */
+  brand?: string;
 }
 
 function escapeHtml(value: string): string {
@@ -41,13 +50,14 @@ interface UnsubscribeLinkInput {
   baseUrl: string;
   userId: string;
   leagueId?: string;
+  topic?: UnsubscribeTopic;
   secret?: string;
   nowMs?: number;
 }
 
 function buildUnsubscribeLink(path: string, input: UnsubscribeLinkInput): string {
   const token = createUnsubscribeToken(
-    { userId: input.userId, leagueId: input.leagueId, nowMs: input.nowMs },
+    { userId: input.userId, leagueId: input.leagueId, topic: input.topic, nowMs: input.nowMs },
     input.secret
   );
   return `${input.baseUrl.replace(/\/+$/, '')}${path}?token=${encodeURIComponent(token)}`;
@@ -72,6 +82,8 @@ export function renderStatlyEmail(input: {
   ctaLabel?: string;
   ctaUrl?: string;
   unsubscribeUrl?: string;
+  unsubscribeLabel?: string;
+  brand?: string;
 }): { text: string; html: string } {
   const textParts = [
     input.heading,
@@ -79,7 +91,10 @@ export function renderStatlyEmail(input: {
     ...input.bodyLines,
     ...(input.ctaLabel && input.ctaUrl ? ['', `${input.ctaLabel}: ${input.ctaUrl}`] : []),
     ...(input.unsubscribeUrl
-      ? ['', `Unsubscribe from Statly league emails: ${input.unsubscribeUrl}`]
+      ? [
+          '',
+          `${input.unsubscribeLabel ?? 'Unsubscribe from Statly league emails'}: ${input.unsubscribeUrl}`,
+        ]
       : []),
   ];
 
@@ -99,7 +114,7 @@ export function renderStatlyEmail(input: {
     ? `<p style="margin:24px 0 0;padding-top:16px;border-top:1px solid gainsboro;color:dimgray;font-size:12px;">Don&apos;t want these emails? <a href="${escapeHtml(input.unsubscribeUrl)}" style="color:dimgray;text-decoration:underline;">Unsubscribe</a>.</p>`
     : '';
 
-  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:whitesmoke;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;"><div style="max-width:560px;margin:0 auto;background:white;border:1px solid gainsboro;border-radius:8px;padding:24px;"><p style="margin:0 0 8px;color:royalblue;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;">Statly AFL Fantasy</p><h1 style="margin:0 0 16px;color:midnightblue;font-size:20px;line-height:1.3;">${escapeHtml(input.heading)}</h1>${paragraphs}${ctaBlock}${footerBlock}</div></body></html>`;
+  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:whitesmoke;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;"><div style="max-width:560px;margin:0 auto;background:white;border:1px solid gainsboro;border-radius:8px;padding:24px;"><p style="margin:0 0 8px;color:royalblue;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;">${escapeHtml(input.brand ?? 'Statly AFL Fantasy')}</p><h1 style="margin:0 0 16px;color:midnightblue;font-size:20px;line-height:1.3;">${escapeHtml(input.heading)}</h1>${paragraphs}${ctaBlock}${footerBlock}</div></body></html>`;
 
   return {
     text: textParts.join('\n'),
@@ -121,6 +136,8 @@ export async function enqueueEmailNotification(
     ctaLabel: input.ctaLabel,
     ctaUrl: input.ctaUrl,
     unsubscribeUrl: input.unsubscribeUrl,
+    unsubscribeLabel: input.unsubscribeLabel,
+    brand: input.brand,
   });
 
   await client.notificationDelivery.createMany({
@@ -139,6 +156,12 @@ export async function enqueueEmailNotification(
     ],
     skipDuplicates: true,
   });
+}
+
+/** The same sending address under the name Statly Tipping. */
+function tippingSender(fromAddress: string): string {
+  const address = /<([^>]+)>/.exec(fromAddress)?.[1] ?? fromAddress;
+  return `Statly Tipping <${address}>`;
 }
 
 export async function sendViaResend(
@@ -204,7 +227,7 @@ export async function sendViaResend(
  * coach who left the league or turned its emails off after the row was queued is not emailed.
  */
 export async function dispatchPendingEmailNotifications(
-  prisma: Pick<PrismaClient, 'leagueMember' | 'notificationDelivery'>,
+  prisma: Pick<PrismaClient, 'leagueMember' | 'notificationDelivery' | 'user' | 'tip' | 'aflMatch'>,
   options: {
     limit?: number;
     apiKey?: string;
@@ -269,11 +292,20 @@ export async function dispatchPendingEmailNotifications(
       )
     : new Map<string, EmailRecipient>();
 
+  // Read once for the batch, and only when it holds a reminder.
+  const tippingRound = pending.some((delivery) => delivery.eventType === TIP_REMINDER_EVENT)
+    ? await upcomingRound(now, prisma)
+    : null;
+
   for (const delivery of pending) {
     // Matches nothing once another run has claimed, sent or skipped the row.
     const unchanged = { id: delivery.id, status: delivery.status, attempts: delivery.attempts };
-    const optOutReason = await findOptOutReason(prisma, delivery);
+    const optOutReason =
+      delivery.eventType === TIP_REMINDER_EVENT
+        ? await tipReminderSkipReason(prisma, delivery, tippingRound)
+        : await findOptOutReason(prisma, delivery);
     const isReport = delivery.eventType === MODERATION_REPORT_EVENT;
+    const isTipReminder = delivery.eventType === TIP_REMINDER_EVENT;
     const recipient = optOutReason
       ? { skipReason: optOutReason }
       : apiKey && isReport
@@ -300,9 +332,10 @@ export async function dispatchPendingEmailNotifications(
       // The moderators must never hold a link that turns the reporter's own emails off.
       if (!isReport) {
         unsubscribeUrl = buildUnsubscribeUrl({
-          baseUrl,
+          baseUrl: isTipReminder ? STATLY_TIPPING_ORIGIN : baseUrl,
           userId: delivery.userId,
           leagueId: delivery.leagueId ?? undefined,
+          topic: isTipReminder ? 'tipping' : undefined,
           secret: options.unsubscribeSecret,
           // Dated from the row, so a retry sends the same bytes: Resend refuses a reused key otherwise.
           nowMs: delivery.createdAt.getTime(),
@@ -316,7 +349,7 @@ export async function dispatchPendingEmailNotifications(
       const result = await sendViaResend(
         {
           apiKey,
-          from: fromAddress,
+          from: isTipReminder ? tippingSender(fromAddress) : fromAddress,
           to: recipient.email,
           subject: delivery.subject,
           text: delivery.textBody,

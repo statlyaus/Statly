@@ -4,10 +4,19 @@ import { prisma } from '@/lib/prisma';
 import { updateNotificationSettings } from '@/server/leagues/notificationSettings';
 
 import { isEmailEnabledForSettings } from './emailPreferences';
-import { verifyUnsubscribeToken, type UnsubscribeTokenPayload } from './unsubscribeToken';
+import {
+  verifyUnsubscribeToken,
+  type UnsubscribeTokenPayload,
+  type UnsubscribeTopic,
+} from './unsubscribeToken';
 
 export type EmailSubscription =
-  { state: 'invalid' } | { state: 'on' | 'off'; league: { id: string; name: string } | null };
+  | { state: 'invalid' }
+  | {
+      state: 'on' | 'off';
+      topic?: UnsubscribeTopic;
+      league: { id: string; name: string } | null;
+    };
 
 /** A token is for one league, or for every league the coach is in when it names none. */
 function findMemberships(payload: UnsubscribeTokenPayload) {
@@ -29,6 +38,13 @@ function findMemberships(payload: UnsubscribeTokenPayload) {
 export async function readEmailSubscription(token: string): Promise<EmailSubscription> {
   const payload = verifyUnsubscribeToken(token);
   if (!payload) return { state: 'invalid' };
+  if (payload.topic === 'tipping') {
+    const user = await prisma.user.findUnique({
+      where: { id: payload.userId },
+      select: { tippingReminders: true },
+    });
+    return { state: user?.tippingReminders ? 'on' : 'off', topic: 'tipping', league: null };
+  }
   const memberships = await findMemberships(payload);
   const isOn = memberships.some((member) =>
     isEmailEnabledForSettings(member.notificationSettingsJson)
@@ -39,10 +55,20 @@ export async function readEmailSubscription(token: string): Promise<EmailSubscri
   };
 }
 
-/** Turns league emails off. Returns how many leagues that covered, or null for a bad link. */
-export async function unsubscribeFromLeagueEmails(token: string): Promise<number | null> {
+/**
+ * Turns off what the link names: tip reminders, or league emails. Returns how many leagues that
+ * covered (none for tip reminders), or null for a bad link.
+ */
+export async function unsubscribeFromEmails(token: string): Promise<number | null> {
   const payload = verifyUnsubscribeToken(token);
   if (!payload) return null;
+  if (payload.topic === 'tipping') {
+    await prisma.user.updateMany({
+      where: { id: payload.userId },
+      data: { tippingReminders: false },
+    });
+    return 0;
+  }
   const memberships = await findMemberships(payload);
   await Promise.all(
     memberships.map(({ id }) =>

@@ -84,6 +84,12 @@ address, the address is unverified, or the row is more than 24 hours old. Unveri
 address. A coach verifies theirs from Account settings. The 24-hour limit means that a schedule that
 was off, or a backlog, never ends in a burst of old emails.
 
+Tip reminders use the same queue and sender (`src/server/tipping/tipReminders.ts`). The hourly
+`/api/cron/reminders` queues them, with `eventType` `TIP_REMINDER` and one row per person per round.
+Before sending, the sender checks again and skips the row if the person has turned reminders off,
+has tipped every match, or the round has started. They are off until somebody turns them on under My
+tips, which sets `User.tippingReminders`, and their unsubscribe link turns off only that.
+
 To see one arrive, use two accounts you own in a test league. Verify the receiving account's address,
 send it a trade offer from the other one, and wait five minutes.
 

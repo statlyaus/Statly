@@ -26,6 +26,7 @@ import type {
 import { MatchDayHeading } from './sheet/matchCardParts';
 import { MatchTipCard } from './sheet/MatchTipCard';
 import { RoundStrip } from './sheet/RoundStrip';
+import { TipReminderSwitch } from './sheet/TipReminderSwitch';
 import { TipSheetSidebar } from './sheet/TipSheetSidebar';
 import { useNowMs } from './sheet/useNowMs';
 import { formatBounce, formatMatchDayKey } from './tippingFormat';
@@ -55,10 +56,12 @@ export function TipSheet({
   initialView,
   comps,
   gauntlet,
+  remindersOn = false,
 }: {
   readonly initialView: TippingRoundView;
   readonly comps?: readonly TippingCompSummary[];
   readonly gauntlet?: GauntletCard | null;
+  readonly remindersOn?: boolean;
 }): React.JSX.Element {
   const [view, setView] = useState(initialView);
   const [draft, setDraft] = useState<Draft>(() => draftFrom(initialView));
@@ -403,6 +406,8 @@ export function TipSheet({
               </p>
             </div>
           ) : null}
+
+          <TipReminderSwitch initialOn={remindersOn} />
 
           <p className="font-sans text-sm text-muted-foreground">
             Your tips count in every comp you are in.{' '}

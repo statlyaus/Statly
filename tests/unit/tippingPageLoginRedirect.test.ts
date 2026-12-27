@@ -27,6 +27,7 @@ vi.mock('@/server/tipping/readModels', () => ({
   loadTippingRound: vi.fn(),
   loadTippingCompView: vi.fn(),
 }));
+vi.mock('@/server/tipping/tipReminders', () => ({ tipRemindersOn: vi.fn() }));
 vi.mock('@/components/tipping/TippingHub', () => ({ TippingHub: () => null }));
 vi.mock('@/components/tipping/CompsHub', () => ({ CompsHub: () => null }));
 vi.mock('@/components/tipping/TipSheet', () => ({ TipSheet: () => null }));
