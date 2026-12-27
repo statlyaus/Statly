@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   matchStatFindMany: vi.fn(),
   matchStatFindFirst: vi.fn(),
   seasonStatFindFirst: vi.fn(),
+  seasonStatRows: vi.fn(),
   loggerError: vi.fn(),
   loggerWarn: vi.fn(),
 }));
@@ -15,6 +16,7 @@ vi.mock('@/lib/logger', () => ({
 }));
 vi.mock('@/lib/prisma', () => ({
   prisma: {
+    $queryRaw: mocks.seasonStatRows,
     player: { findMany: mocks.playerFindMany },
     playerMatchStat: {
       findMany: mocks.matchStatFindMany,
@@ -45,6 +47,7 @@ describe('GET /api/players/[id]/matches', () => {
     ]);
     mocks.matchStatFindFirst.mockResolvedValue({ season: 2025 });
     mocks.seasonStatFindFirst.mockResolvedValue(null);
+    mocks.seasonStatRows.mockResolvedValue([]);
   });
 
   it('returns an empty history when no PlayerMatchStat rows exist', async () => {

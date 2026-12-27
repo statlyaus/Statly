@@ -125,19 +125,26 @@ interface RankingRow {
 }
 
 /**
- * A season's match rows, latest round first. PostgreSQL picks the needed stats out of `statsJson`,
- * because sending and parsing every stat of about 9,500 rows took most of the time a ranking takes.
+ * The given stats of a `PlayerMatchStat` row aliased `s`, as a JSON array in that order, or null for a
+ * row with no stats. Season-wide reads use it because sending and parsing every stat of about 9,500
+ * rows takes most of their time.
  */
-function readRankingRows(
-  stats: readonly ScoringStatKey[],
-  where: Prisma.Sql
-): Promise<RankingRow[]> {
+export function pickedStats(stats: readonly ScoringStatKey[]): Prisma.Sql {
   const values = stats.map(
     (stat) => Prisma.sql`COALESCE(
       NULLIF(s."statsJson" -> ${RANKING_ETL_KEY[stat]}::text, 'null'::jsonb),
       s."statsJson" -> ${stat}::text
     )`
   );
+  return Prisma.sql`CASE WHEN jsonb_typeof(s."statsJson") = 'object'
+                THEN jsonb_build_array(${Prisma.join(values)}) END`;
+}
+
+/** A season's match rows, latest round first. */
+function readRankingRows(
+  stats: readonly ScoringStatKey[],
+  where: Prisma.Sql
+): Promise<RankingRow[]> {
   return prisma.$queryRaw<RankingRow[]>`
     SELECT p."id" AS "playerId",
            COALESCE(p."name", s."playerName") AS "name",
@@ -145,8 +152,7 @@ function readRankingRows(
            p."position",
            s."statsJson" ->> 'position' AS "rowPosition",
            s."team",
-           CASE WHEN jsonb_typeof(s."statsJson") = 'object'
-                THEN jsonb_build_array(${Prisma.join(values)}) END AS "stats"
+           ${pickedStats(stats)} AS "stats"
       FROM "PlayerMatchStat" s
       LEFT JOIN "Player" p ON p."id" = s."playerId"
      WHERE ${where}

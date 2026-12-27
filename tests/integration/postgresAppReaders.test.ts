@@ -17,6 +17,10 @@ import {
   getRoundPlayerStatsResult,
 } from '@/server/etl/etlRoundData';
 import { readFixtureGamesStartedBetween } from '@/server/etl/missingAflResults';
+import {
+  clearSeasonBaselineCacheForTests,
+  loadSeasonCategoryBaselines,
+} from '@/server/players/matchStatlyZ';
 import { getCategoryRankings } from '@/server/rankings/getCategoryRankings';
 
 const SEASON = 1903;
@@ -223,5 +227,49 @@ describe('PostgreSQL app readers (Milestone 2.3)', () => {
 
     const everyone = await getCategoryRankings({ season: SEASON });
     expect(everyone.players.map((player) => player.playerName)).not.toContain('Not Stats');
+  });
+
+  it('builds season averages from numbers and numeric text, under either key', async () => {
+    const row = {
+      matchUid: MATCH_FINAL,
+      season: SEASON,
+      roundNumber: 1,
+      team: 'Carlton',
+      teamAbbr: 'CAR',
+      opposition: 'Collingwood',
+      oppositionAbbr: 'COL',
+      sourceChecksum: 'x',
+    };
+    await prisma.playerMatchStat.deleteMany({ where: { season: SEASON } });
+    await prisma.playerMatchStat.createMany({
+      data: [
+        {
+          goals: 1,
+          contested_marks: null,
+          contestedMarks: 3,
+          effective_disposals: '8',
+          disposals: 10,
+        },
+        { goals: '3', contested_marks: 5, effective_disposals: 12, disposals: 30 },
+        ['goals', 9],
+      ].map((statsJson, index) => ({
+        ...row,
+        footywirePlayerUid: `ply_baseline_${index}`,
+        playerName: `Baseline ${index}`,
+        statsJson,
+      })),
+    });
+    clearSeasonBaselineCacheForTests();
+
+    const baselines = await loadSeasonCategoryBaselines([SEASON, SEASON + 1]);
+
+    expect([...baselines.keys()]).toEqual([SEASON]);
+    expect(baselines.get(SEASON)).toMatchObject({
+      goals: { mean: 2, stdDev: 1, sampleSize: 2 },
+      contestedMarks: { mean: 4, stdDev: 1, sampleSize: 2 },
+      // 20 effective from 40, so each game is 3 above or below what that rate would give.
+      disposalEffPct: { leagueRate: 0.5, mean: 0, stdDev: 3, sampleSize: 2 },
+      tackles: null,
+    });
   });
 });
