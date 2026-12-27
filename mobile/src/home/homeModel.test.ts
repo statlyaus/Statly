@@ -36,6 +36,7 @@ it('says who leads, by how many categories', () => {
   expect(resultLine({ ...matchup, status: 'final' })).toBe('You won by 1 category');
   expect(resultLine({ ...matchup, status: 'final', forfeit: 'home' })).toMatch(/lost by forfeit/);
   expect(resultLine({ ...matchup, opponent: null })).toBe('You have a bye');
+  expect(resultLine({ ...matchup, scoreUnavailable: true })).toBe('Score didn’t load');
 });
 
 it('puts a live draft first, and lists nothing when nothing waits', () => {

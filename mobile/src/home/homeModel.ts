@@ -15,6 +15,7 @@ export interface Todo {
 
 export function resultLine(matchup: HomeMatchup): string {
   if (!matchup.opponent) return 'You have a bye';
+  if (matchup.scoreUnavailable) return 'Score didn’t load';
   if (matchup.status === 'scheduled') return 'Not started';
   if (matchup.forfeit) return viewerForfeitLine(matchup.forfeit, 'home');
   const diff = matchup.yourCategoryWins - matchup.opponentCategoryWins;

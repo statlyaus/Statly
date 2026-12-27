@@ -114,6 +114,7 @@ export function Scorecard({
             yourWins={matchup.yourCategoryWins}
             opponentWins={matchup.opponentCategoryWins}
             resultLine={matchupResultLine(matchup)}
+            scored={!matchup.scoreUnavailable}
             stackOnPhones
           />
         ) : (

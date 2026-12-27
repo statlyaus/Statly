@@ -245,6 +245,8 @@ export interface LeagueMatchupReadModel {
   matchups: LeagueMatchupCard[];
   /** Every two-team matchup of the round, the viewer's first. */
   leagueMatchups: LeagueMatchupSummary[];
+  /** When the newest player stats in these scores arrived. Null before any have. */
+  statsUpdatedAt: string | null;
   /** The viewer's own bye this round, whichever matchup is open, so they can go back to it. */
   viewerBye?: Pick<LeagueMatchupTeamSummary, 'id' | 'teamName' | 'teamLogoUrl' | 'teamLogoFraming'>;
   /** No Losers leagues only: the round's games and stored results (BR-41). */
@@ -994,6 +996,8 @@ async function linkEtlStatsToPlayers(
 
 export interface LivePlayerTotalsForRound {
   available: boolean;
+  /** The round's stats or games could not be read, so nothing here is a score. */
+  readFailed: boolean;
   missingPlayerIds: string[];
   totalsByPlayerId: Map<string, CategoryTotals>;
   nonPlayingReasonByPlayerId: Map<string, 'DID_NOT_PLAY' | 'CLUB_BYE'>;
@@ -1061,6 +1065,7 @@ export async function loadLivePlayerTotalsForRound(
 
   return {
     available,
+    readFailed: !statsResult.ok || !matchesResult.ok,
     missingPlayerIds,
     totalsByPlayerId,
     nonPlayingReasonByPlayerId,
@@ -1105,6 +1110,7 @@ export { resolveCurrentCompetitionRound };
 /** A round with no AFL round behind it has no stats or games to show. */
 const NO_LIVE_TOTALS: LivePlayerTotalsForRound = {
   available: false,
+  readFailed: false,
   missingPlayerIds: [],
   totalsByPlayerId: new Map(),
   nonPlayingReasonByPlayerId: new Map(),
@@ -1225,6 +1231,14 @@ export async function loadLeagueMatchupReadModel({
     }),
     aflRound ? loadRoundAflResults(roundSeason, aflRound) : [],
   ]);
+  // Until a matchup is final its stored score is still 0-0, so a failed stats read must not fall back
+  // to it: the request fails, and the page keeps the last score it had.
+  if (
+    liveTotals.readFailed &&
+    roundMatchups.some((matchup) => matchup.status !== 'FINAL' && !matchup.byeMemberId)
+  ) {
+    throw new Error(`AFL stats for ${roundSeason} round ${aflRound} could not be read`);
+  }
   const isViewerMatchup = (matchup: (typeof roundMatchups)[number]) =>
     [matchup.homeMemberId, matchup.awayMemberId, matchup.byeMemberId].includes(viewerMember.id);
   const requestedMatchup = roundMatchups.find(
@@ -1323,6 +1337,7 @@ export async function loadLeagueMatchupReadModel({
       ...nextLineupLock,
       at: nextLineupLock.at.toISOString(),
     },
+    statsUpdatedAt: toIsoString(newestStatRead(liveTotals.statRows)),
     matchups: matchups.map(cardOf),
     leagueMatchups: roundMatchups
       .flatMap((matchup) => summarizeMatchup(cardOf(matchup), isViewerMatchup(matchup)))
@@ -1347,6 +1362,14 @@ export async function loadLeagueMatchupReadModel({
     }),
     permissions: { canManage },
   };
+}
+
+function newestStatRead(rows: readonly NormalizedLiveStatRow[]): Date | null {
+  return rows.reduce<Date | null>(
+    (newest, { lastSeenAt }) =>
+      lastSeenAt && (!newest || lastSeenAt > newest) ? lastSeenAt : newest,
+    null
+  );
 }
 
 /** A card's scoreboard line, from the same score as the card; none for a bye or an unfilled final. */
