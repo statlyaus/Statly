@@ -1,21 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-vi.mock('@/server/aflTradeIntelligence/runtime/publicReadRuntime', () => ({
-  getPublicAflTradeReadRuntime: async () => ({
-    methodologyReadService: {
-      read: async () => ({
-        availability: 'unavailable',
-        reasonCode: 'no-active-publication',
-        message: 'There is no active reviewed AFL trade-value methodology publication yet.',
-        methodology: null,
-      }),
-    },
-  }),
-}));
-
-import AflTradeMethodologyPage from '../../src/app/(public)/draft/trades/methodology/page';
 import { DraftClubTradeHistory } from '@/components/draft/DraftClubTradeHistory';
 import { DraftTradeDetail, type DraftTradeDetailView } from '@/components/draft/DraftTradeDetail';
 import type { DraftClubTradeRefRow } from '@/lib/draftTrades/contracts';
@@ -115,7 +101,7 @@ function numericalSummary(
     reasonCode: 'fixture-active-career',
     message: 'The outcome remains open.',
     nextAction: null,
-    methodologyHref: '/draft/trades/methodology',
+    methodologyHref: '/afl/trades/method',
     warnings: [
       {
         code: 'fixture-active-career',
@@ -220,36 +206,5 @@ describe('AFL trade-intelligence public product', () => {
     expect(screen.getAllByText('Provisional').length).toBeGreaterThanOrEqual(4);
     expect(screen.getAllByText(/No raw club return recorded/).length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText(/legacy/i)).not.toBeInTheDocument();
-  });
-
-  it('presents the methodology as unavailable when no publication is active', async () => {
-    render(await AflTradeMethodologyPage());
-
-    expect(
-      screen.getByRole('heading', {
-        level: 2,
-        name: 'How Statly will explain AFL trade value',
-      })
-    ).toBeVisible();
-    expect(screen.getByText('Valuation not yet published')).toBeVisible();
-    expect(
-      screen.getByText(/availability is determined by the exact active release/)
-    ).toBeVisible();
-    expect(
-      screen.getByText(/A numerical result appears only after its sourced facts/)
-    ).toBeVisible();
-    expect(screen.queryByText(/workbook/i)).not.toBeInTheDocument();
-    expect(screen.getByText('At the trade')).toBeVisible();
-    expect(screen.getByText('Current outcome')).toBeVisible();
-    expect(
-      screen.getByRole('heading', { level: 3, name: 'How Statly assigns a grade' })
-    ).toBeVisible();
-    expect(screen.getByText(/Grades run from A\+ to D/)).toBeVisible();
-    expect(screen.queryByText(/legacy/i)).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Return to trade explorer' })).toHaveAttribute(
-      'href',
-      '/draft/trades'
-    );
-    expect(screen.queryByRole('heading', { name: /winner|loser|fairness score/i })).toBeNull();
   });
 });

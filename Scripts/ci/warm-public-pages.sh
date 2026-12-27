@@ -10,7 +10,7 @@ if ! curl -sI -m 15 "$SITE/" | tr -d '\r' | grep -qi '^server: Google Frontend$'
   exit 0
 fi
 
-for path in / /afl/trades /afl/trades/method /afl/trades/general-managers /draft/trades; do
+for path in / /afl/trades /afl/trades/method /afl/trades/general-managers; do
   code=$(curl --silent --retry 2 --max-time 60 --output /tmp/page.html --write-out '%{http_code}' "$SITE$path" || true)
   if [ "$code" = 200 ] && grep -q '<main' /tmp/page.html; then
     echo "ok   $code $path"

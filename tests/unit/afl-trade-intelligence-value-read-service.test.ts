@@ -28,7 +28,7 @@ function unavailable(view: AflTradeValuationView): AflTradeValueUnavailable {
       expectedAfter: null,
     },
     warnings: [],
-    methodologyHref: '/draft/trades/methodology',
+    methodologyHref: '/afl/trades/method',
   };
 }
 

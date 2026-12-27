@@ -151,7 +151,9 @@ matched bid). Check each page at 390 pixels: the scarf scrolls sideways,
 nothing else does, and every lineage trade button opens its trade in the map. The route is not found in
 production, with either switch off, or for any other user.
 
-After `npm run dev:full:local` reports that the web process is ready, open
+`/draft/trades` redirects to `/afl/trades/method` while no factual release is active in production.
+To check the archive locally, first comment out that rule in `next.config.mjs`, and don't commit the
+change. After `npm run dev:full:local` reports that the web process is ready, open
 `http://localhost:3000/draft/trades`. Verify the 38 year filters, the 783-trade archive, the 21 trades
 in 2025, and the 20 trades in 1988. Then compare the governed 2025 trade detail page with:
 

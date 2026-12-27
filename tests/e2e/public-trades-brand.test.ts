@@ -67,9 +67,9 @@ for (const viewport of [
   test.describe(`the public draft hub follows the brand at ${viewport.width}px`, () => {
     test.use({ viewport });
 
-    test('drafts, trades and clubs', async ({ page }) => {
+    test('drafts and clubs', async ({ page }) => {
       test.setTimeout(240_000);
-      for (const path of ['/draft/drafts', '/draft/trades', '/draft/clubs']) {
+      for (const path of ['/draft/drafts', '/draft/clubs']) {
         await test.step(path, () => expectConformant(page, path));
       }
     });

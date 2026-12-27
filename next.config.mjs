@@ -69,6 +69,15 @@ const nextConfig = {
       // Drafts are created from a league's Draft tab; the standalone create and settings pages are gone.
       { source: '/drafts/create', destination: '/drafts', permanent: true },
       { source: '/drafts/settings', destination: '/drafts', permanent: true },
+      // This page explained A+ to D trade grades, which Statly no longer plans to publish.
+      {
+        source: '/draft/trades/methodology',
+        destination: '/afl/trades/method',
+        permanent: true,
+      },
+      // The trade archive is empty until a reviewed factual release is active. Delete this rule when one
+      // is (docs/runbooks/afl-trade-intelligence-operations.md, "Publishing the draft record").
+      { source: '/draft/trades', destination: '/afl/trades/method', permanent: false },
     ];
   },
 
