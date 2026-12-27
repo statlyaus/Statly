@@ -193,86 +193,9 @@ class Logger {
     }
   }
 
-  // Component-specific logging
-  componentMount(componentName: string, props?: Record<string, unknown>): void {
-    this.debug(`Component mounted: ${componentName}`, {
-      component: componentName,
-      action: 'mount',
-      props,
-    });
-  }
-
-  componentUnmount(componentName: string): void {
-    this.debug(`Component unmounted: ${componentName}`, {
-      component: componentName,
-      action: 'unmount',
-    });
-  }
-
-  userAction(action: string, details?: LogContext): void {
-    this.info(`User action: ${action}`, {
-      ...details,
-      component: 'user_interaction',
-      action,
-    });
-  }
-
-  // Database operations
-  dbQuery(query: string, duration?: number, context?: LogContext): void {
-    this.debug(`Database query executed`, {
-      ...context,
-      query,
-      duration,
-      component: 'database',
-      action: 'query',
-    });
-  }
-
-  dbError(query: string, error: Error | unknown, context?: LogContext): void {
-    this.error(`Database query failed`, error, {
-      ...context,
-      query,
-      component: 'database',
-      action: 'error',
-    });
-  }
-
-  // Authentication events
-  authSuccess(userId: string, method: string): void {
-    this.info(`Authentication successful`, {
-      userId,
-      method,
-      component: 'auth',
-      action: 'success',
-    });
-  }
-
-  authFailure(reason: string, context?: LogContext): void {
-    this.warn(`Authentication failed`, {
-      ...context,
-      reason,
-      component: 'auth',
-      action: 'failure',
-    });
-  }
-
-  // Business logic events
-  businessEvent(event: string, details?: LogContext): void {
-    this.info(`Business event: ${event}`, {
-      ...details,
-      component: 'business',
-      action: event,
-    });
-  }
-
   // Get logs for debugging
   getLogs(): LogEntry[] {
     return [...this.logBuffer];
-  }
-
-  // Clear logs
-  clearLogs(): void {
-    this.logBuffer = [];
   }
 }
 

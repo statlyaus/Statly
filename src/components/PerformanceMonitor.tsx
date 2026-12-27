@@ -30,7 +30,6 @@ export function PerformanceMonitor({
         initializePerformanceMonitoring({
           enableAnalytics,
           enableConsoleLogging,
-          enableLocalStorage: false,
           sampleRate,
         })
       )
