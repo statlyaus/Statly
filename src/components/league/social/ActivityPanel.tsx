@@ -20,6 +20,7 @@ import { formatLeagueTime } from '@/lib/leagueTime';
 import type { SocialMessage } from '@/types/social';
 
 import SafeSocialText from './SafeSocialText';
+import { isNearBottom } from './socialTimelineHelpers';
 
 interface ActivityPanelProps {
   activity: SocialMessage[];
@@ -34,8 +35,6 @@ interface ActivityPanelProps {
   onLatestVisibleChange?: (visible: boolean) => void;
   onDiscuss?: (activity: SocialMessage) => void;
 }
-
-const BOTTOM_THRESHOLD_PX = 72;
 
 type ActivityKind =
   'draft' | 'addition' | 'removal' | 'trade' | 'waiver' | 'error' | 'commissioner' | 'general';
@@ -125,10 +124,6 @@ export function getActivityPresentation(content: string): ActivityPresentation {
     accentClass: 'border-l-muted-foreground',
     labelClass: 'text-muted-foreground',
   };
-}
-
-function isNearBottom(element: HTMLElement): boolean {
-  return element.scrollHeight - element.scrollTop - element.clientHeight <= BOTTOM_THRESHOLD_PX;
 }
 
 export default function ActivityPanel({

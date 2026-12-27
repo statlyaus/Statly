@@ -1,4 +1,5 @@
 import { DEFAULT_DRAFT_POSITION_LIMITS } from '@/lib/draftSettings';
+import { roundTwoDecimals } from '@/lib/formatters';
 import { parseAflPositions, type AflLineupPosition } from '@/lib/players/positionChange';
 import type { DraftPlayer } from '@/types/draft';
 
@@ -30,11 +31,6 @@ const STARTING_LINES: readonly AflLineupPosition[] = ['DEF', 'MID', 'RUC', 'FWD'
 
 function roundOneDecimal(value: number): number {
   const rounded = Math.round(value * 10) / 10;
-  return Object.is(rounded, -0) ? 0 : rounded;
-}
-
-function roundTwoDecimals(value: number): number {
-  const rounded = Math.round(value * 100) / 100;
   return Object.is(rounded, -0) ? 0 : rounded;
 }
 

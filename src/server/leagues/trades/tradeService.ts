@@ -7,6 +7,7 @@ import { Prisma, type TradeReviewMode } from '@prisma/client';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { isPrismaUniqueViolation } from '@/lib/prismaErrors';
+import { stableStringify } from '@/lib/stableStringify';
 import {
   assertRosterPlayersMovable,
   RosterSwapError,
@@ -1603,15 +1604,4 @@ function toReviewModeDto(mode: TradeReviewMode): TradeReviewModeDto {
   if (mode === 'ADMIN') return 'admin';
   if (mode === 'VETO') return 'veto';
   return 'none';
-}
-
-function stableStringify(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
-  if (value && typeof value === 'object') {
-    return `{${Object.entries(value as Record<string, unknown>)
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([key, item]) => `${JSON.stringify(key)}:${stableStringify(item)}`)
-      .join(',')}}`;
-  }
-  return JSON.stringify(value);
 }
