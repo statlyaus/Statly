@@ -7,6 +7,7 @@ import { logger } from '@/lib/logger';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import {
   getLeagueKeepers,
+  importPriorRosters,
   KeeperCommandError,
   saveTeamKeepers,
 } from '@/server/leagues/keeperCommands';
@@ -26,6 +27,18 @@ const SaveKeepersBodySchema = z.object({
   playerIds: z.array(z.string().min(1)),
 });
 
+const ImportPriorRostersBodySchema = z.object({
+  applyAsKeepers: z.boolean().optional(),
+  rosters: z
+    .array(
+      z.object({
+        memberId: z.string().min(1),
+        playerIds: z.array(z.string().min(1)),
+      })
+    )
+    .min(1),
+});
+
 // GET /api/leagues/[id]/keepers - Active season keeper configuration, eligible prior roster, and team keepers.
 export async function GET(
   request: NextRequest,
@@ -36,7 +49,13 @@ export async function GET(
     if (!userId) return fail('Unauthorized', 401);
 
     const { id: leagueId } = await params;
-    const data = await getLeagueKeepers({ leagueId, userId });
+    const includePoolParam = request.nextUrl.searchParams.get('includePool');
+    const includePool = includePoolParam === '1' || includePoolParam === 'true';
+    const data = await getLeagueKeepers({
+      leagueId,
+      userId,
+      ...(includePool ? { includePool: true } : {}),
+    });
     return NextResponse.json({ success: true, data }, { headers: PRIVATE_NO_STORE_HEADERS });
   } catch (error) {
     if (error instanceof KeeperCommandError) {
@@ -75,5 +94,36 @@ export async function PUT(
     }
     logger.apiError('PUT', '/api/leagues/[id]/keepers', error);
     return fail("Your keeper selections weren't saved. Try again in a moment.", 500);
+  }
+}
+
+// POST /api/leagues/[id]/keepers - Commissioner pre-draft import of prior-season rosters / keepers.
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+): Promise<NextResponse> {
+  try {
+    const userId = await getAuthenticatedUserId(request);
+    if (!userId) return fail('Unauthorized', 401);
+
+    const parsed = ImportPriorRostersBodySchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return fail('Provide at least one team roster to import.', 400);
+    }
+
+    const { id: leagueId } = await params;
+    const data = await importPriorRosters({
+      leagueId,
+      userId,
+      applyAsKeepers: parsed.data.applyAsKeepers,
+      rosters: parsed.data.rosters,
+    });
+    return NextResponse.json({ success: true, data }, { headers: PRIVATE_NO_STORE_HEADERS });
+  } catch (error) {
+    if (error instanceof KeeperCommandError || error instanceof LeagueBusyError) {
+      return fail(error.message, error.status, error.code);
+    }
+    logger.apiError('POST', '/api/leagues/[id]/keepers', error);
+    return fail("Prior-season rosters weren't imported. Try again in a moment.", 500);
   }
 }

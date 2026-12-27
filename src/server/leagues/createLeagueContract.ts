@@ -33,6 +33,7 @@ export interface CreateLeagueInput {
   scoringMode?: LeagueScoringMode;
   fixtureGenerationMode?: LeagueFixtureGenerationMode;
   leagueFormat?: LeagueFormat;
+  keeperCount?: number;
   lineupSlots?: Partial<LineupSlotSettings>;
   categoryDirections?: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
 }
@@ -47,6 +48,7 @@ export interface NormalizedCreateLeagueInput {
   fixtureGenerationMode: LeagueFixtureGenerationMode;
   /** The Bloodsucker member is chosen later, in settings, once managers have joined. */
   leagueFormat: LeagueFormat;
+  keeperCount: number;
   lineupSlots: LineupSlotSettings;
   categoryDirections: Record<FantasyCategoryKey, CategoryDirection>;
 }
@@ -139,6 +141,7 @@ export function normalizeCreateLeagueInput(input: CreateLeagueInput): Normalized
     scoringMode,
     fixtureGenerationMode,
     leagueFormat,
+    keeperCount: typeof input.keeperCount === 'number' ? input.keeperCount : 0,
     lineupSlots: input.lineupSlots
       ? normalizeLineupSlots(input.lineupSlots)
       : DEFAULT_ACTIVE_LINEUP_SLOTS,

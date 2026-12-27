@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Lock, ShieldCheck } from 'lucide-react';
 
+import { LeagueKeeperImportPanel } from '@/components/league/LeagueKeeperImportPanel';
 import { badgeStyles, buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import type { KeeperImportPlayerPoolItem } from '@/lib/leagues/keeperImport';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import type { LeagueKeepersReadModel, TeamKeeperState } from '@/server/leagues/keeperCommands';
 
@@ -29,6 +31,9 @@ export function LeagueKeepersPanel({
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [loadingPool, setLoadingPool] = useState(false);
+  const [playerPool, setPlayerPool] = useState<KeeperImportPlayerPoolItem[] | null>(null);
 
   const syncTeamSelection = useCallback((model: LeagueKeepersReadModel, preferredId?: string) => {
     const chosen =
@@ -40,6 +45,10 @@ export function LeagueKeepersPanel({
   }, []);
 
   useEffect(() => {
+    setImportOpen(false);
+    setPlayerPool(null);
+    setStatusMessage(null);
+    setErrorMessage(null);
     if (!currentUserId) return;
     let cancelled = false;
     void authenticatedFetch(
@@ -143,6 +152,39 @@ export function LeagueKeepersPanel({
     }
   };
 
+  const handleOpenImport = async () => {
+    if (loadingPool || !currentUserId) return;
+    setStatusMessage(null);
+    setErrorMessage(null);
+    setImportOpen(true);
+    setLoadingPool(true);
+    try {
+      const response = await authenticatedFetch(
+        `/api/leagues/${encodeURIComponent(leagueId)}/keepers?includePool=1`,
+        undefined,
+        currentUserId
+      );
+      const payload = (await response.json().catch(() => null)) as {
+        success?: boolean;
+        data?: LeagueKeepersReadModel;
+        error?: string;
+      } | null;
+      if (!response.ok || !payload?.success || !payload.data) {
+        throw new Error(payload?.error || 'Could not load the AFL player pool. Try again.');
+      }
+      setData(payload.data);
+      syncTeamSelection(payload.data, activeMemberId);
+      setPlayerPool(payload.data.playerPool ?? []);
+    } catch (error) {
+      setImportOpen(false);
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Could not load the AFL player pool. Try again.'
+      );
+    } finally {
+      setLoadingPool(false);
+    }
+  };
+
   return (
     <section className="border border-border bg-card p-5 max-md:p-4" aria-labelledby={titleId}>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -170,30 +212,99 @@ export function LeagueKeepersPanel({
               : ''}
           </p>
         </div>
-        {data.canManage && data.hasPriorSeasonRoster && data.teams.length > 1 && (
-          <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-            <span className="shrink-0">Manage team</span>
-            <select
-              id={teamSelectId}
-              value={activeMemberId}
-              onChange={(event) => handleSelectTeam(event.target.value)}
-              className={fieldStyles({ className: 'h-9 min-w-[11rem] text-sm' })}
+        <div className="flex flex-wrap items-center gap-2">
+          {data.canManage && !data.draftStarted && data.hasPriorSeasonRoster && !importOpen && (
+            <button
+              type="button"
+              onClick={() => void handleOpenImport()}
+              className={buttonStyles({ variant: 'outline', size: 'sm' })}
             >
-              {data.teams.map((team) => (
-                <option key={team.memberId} value={team.memberId}>
-                  {team.teamName} ({team.keptPlayers.length}/{data.keeperCount})
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+              Update imported rosters
+            </button>
+          )}
+          {data.canManage && data.hasPriorSeasonRoster && data.teams.length > 1 && (
+            <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <span className="shrink-0">Manage team</span>
+              <select
+                id={teamSelectId}
+                value={activeMemberId}
+                onChange={(event) => handleSelectTeam(event.target.value)}
+                className={fieldStyles({ size: 'sm', className: 'min-w-[11rem] text-sm' })}
+              >
+                {data.teams.map((team) => (
+                  <option key={team.memberId} value={team.memberId}>
+                    {team.teamName} ({team.keptPlayers.length}/{data.keeperCount})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
       </div>
 
-      {!data.hasPriorSeasonRoster ? (
-        <p className="mt-4 border border-border bg-background p-3 text-sm text-muted-foreground">
-          Keeper selections unlock automatically once a season rolls over. Every team’s final roster
-          from last season becomes eligible to keep before next season’s draft.
+      {importOpen &&
+        data.canManage &&
+        !data.draftStarted &&
+        (loadingPool ? (
+          <p
+            role="status"
+            className="mt-4 border border-border bg-background p-3 text-sm text-muted-foreground"
+          >
+            Loading AFL player pool…
+          </p>
+        ) : playerPool ? (
+          <LeagueKeeperImportPanel
+            leagueId={leagueId}
+            currentUserId={currentUserId}
+            keeperCount={data.keeperCount}
+            teams={data.teams}
+            playerPool={playerPool}
+            leagueCategories={data.leagueCategories}
+            unclaimedSlotNames={data.unclaimedSlotNames}
+            onCancel={() => setImportOpen(false)}
+            onImported={(nextModel, summary) => {
+              setData(nextModel);
+              syncTeamSelection(nextModel, activeMemberId);
+              setImportOpen(false);
+              setStatusMessage(summary);
+            }}
+          />
+        ) : null)}
+
+      {(!data.hasPriorSeasonRoster || !activeTeam) && statusMessage && (
+        <p role="status" className="mt-3 text-xs font-medium text-primary">
+          {statusMessage}
         </p>
+      )}
+      {(!data.hasPriorSeasonRoster || !activeTeam) && errorMessage && (
+        <p role="alert" className="mt-3 text-xs font-medium text-destructive-text">
+          {errorMessage}
+        </p>
+      )}
+
+      {!data.hasPriorSeasonRoster ? (
+        data.canManage && !data.draftStarted ? (
+          !importOpen ? (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border border-border bg-background p-4">
+              <p className="max-w-xl text-sm text-muted-foreground">
+                Moving an existing keeper league onto Statly? Import last season’s squads or locked
+                keepers now so coaches don’t have to wait a full season to retain players.
+              </p>
+              <button
+                type="button"
+                onClick={() => void handleOpenImport()}
+                className={buttonStyles({ variant: 'primary', size: 'sm' })}
+              >
+                Import last season’s rosters
+              </button>
+            </div>
+          ) : null
+        ) : (
+          <p className="mt-4 border border-border bg-background p-3 text-sm text-muted-foreground">
+            Waiting on prior-season rosters. Once your commissioner imports last season’s squads (or
+            a season rolls over), you can lock in your keepers here before the draft.
+          </p>
+        )
       ) : (
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           {activeTeam ? (
