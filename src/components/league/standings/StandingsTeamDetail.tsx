@@ -2,6 +2,7 @@ import Link from 'next/link';
 
 import { ResultChip } from '@/components/scores/MatchupScore';
 import { RowChevron } from '@/components/ui/RowChevron';
+import { ordinal } from '@/lib/formatters';
 
 import {
   describeResult,
@@ -87,10 +88,4 @@ export function StandingsTeamDetail({
       </ol>
     </div>
   );
-}
-
-function ordinal(value: number): string {
-  const mod100 = value % 100;
-  if (mod100 >= 11 && mod100 <= 13) return `${value}th`;
-  return `${value}${['th', 'st', 'nd', 'rd'][value % 10] ?? 'th'}`;
 }

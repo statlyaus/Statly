@@ -1,5 +1,6 @@
 import { DraftStatus, Prisma as PrismaNS } from '@prisma/client';
 
+import { isPrismaUniqueViolation } from '@/lib/prismaErrors';
 import { draftRepository } from '../repository/DraftRepository';
 import { RosterProjectionService } from '@/server/rosters/RosterProjectionService';
 import { closeBloodsuckerWindowAfterDraft } from '@/server/leagues/bloodsuckerAutoFill';
@@ -163,10 +164,6 @@ class PickDeadlinePassed extends Error {
   constructor(readonly schedulingVersion: number) {
     super('conflict:Pick deadline passed');
   }
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return error instanceof PrismaNS.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
 // Runs a pick transaction. The pick that completes the draft projects the rosters and waiver priority
@@ -430,7 +427,7 @@ async function commitPickInTx(
       },
     };
   } catch (error) {
-    if (!isUniqueViolation(error)) throw error;
+    if (!isPrismaUniqueViolation(error)) throw error;
     throw new PickSlotTakenError(draft.currentPick, playerId, (existing) => ({
       draftId: draft.id,
       leagueId: draft.leagueId,

@@ -157,12 +157,24 @@ describe('DraftRealtimeDispatcher canonical clock deltas', () => {
     const dispatcher = new DraftRealtimeDispatcher();
     const { to, emit } = attachSocketRecorder(dispatcher);
 
-    await dispatcher.publishDraftEvent('draft-1', 'draft:paused');
+    await dispatcher.publishDraftEvent('draft-1', 'draft:paused', {
+      status: 'PAUSED',
+      schedulingVersion: 9,
+      durationSeconds: 120,
+      serverNow: '2026-06-07T00:03:00.000Z',
+      pickStartedAt: null,
+      pickDeadlineAt: null,
+      pausedRemainingSeconds: 45,
+    });
 
     expect(to).toHaveBeenCalledWith(['draft-1', 'draft:draft-1']);
     expect(to).not.toHaveBeenCalledWith('draft-1');
     expect(to).not.toHaveBeenCalledWith('draft:draft-1');
-    expect(emit).toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledWith(
+      'draft:delta',
+      expect.objectContaining({ type: 'STATE_PATCH' })
+    );
   });
 
   it('retries subscription startup after a transient Redis failure', async () => {

@@ -2,17 +2,10 @@ import Link from 'next/link';
 
 import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { ordinal } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 import type { TeamCategoryProfile } from '@/server/leagues/teamCategoryProfile';
 import { formatCategoryValue } from '@/types/fantasyCategories';
-
-const ordinal = (value: number) => {
-  const suffix =
-    value % 100 >= 11 && value % 100 <= 13
-      ? 'th'
-      : (({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[value % 10] ?? 'th');
-  return `${value}${suffix}`;
-};
 
 /** Where the viewer's team wins and loses categories, per round, against the rest of the league. */
 export function TeamCategoryProfileTable({

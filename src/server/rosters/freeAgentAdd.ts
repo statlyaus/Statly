@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 
+import { hasPrismaErrorCode } from '@/lib/prismaErrors';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { findBiteFreeze } from '@/server/leagues/bitePending';
 import { INTERACTIVE_LEAGUE_LOCK, lockLeagueRowOrBusy } from '@/server/leagues/leagueRowLock';
@@ -287,7 +288,7 @@ export async function addFreeAgentToRoster(
 
 /** P2002 on the roster's (leagueId, playerId) key, not on the drop's action id. */
 function isRosterUniqueConstraintError(error: unknown): boolean {
-  if (!error || typeof error !== 'object' || !('code' in error) || error.code !== 'P2002') {
+  if (!hasPrismaErrorCode(error, 'P2002')) {
     return false;
   }
   const meta = 'meta' in error ? (error.meta as { modelName?: unknown } | undefined) : undefined;

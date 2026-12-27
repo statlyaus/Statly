@@ -134,7 +134,6 @@ function makeHarness() {
       order.push('reserve');
       return { accepted: true, count: 1 };
     }),
-    setParticipantData: vi.fn(async () => undefined),
     getRoom: vi.fn(async () => ({
       id: draftId,
       currentPick: 3,

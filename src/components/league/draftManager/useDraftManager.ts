@@ -19,7 +19,6 @@ import {
 } from '@/lib/draftSettings';
 import { isValidTimeZone } from '@/lib/timezone';
 import type { League } from '@/types/leagues';
-import { getConnectivityErrorMessage, isConnectivityError } from '@/utils/errorHandling';
 import {
   buildDraftCreatePayload,
   buildDraftParticipants,
@@ -35,6 +34,19 @@ import {
   toExistingDraft,
   toScheduledTime,
 } from '../draftManagerHelpers';
+
+const CONNECTIVITY_ERROR_MESSAGE =
+  'Unable to connect to the server. Please check your connection and try again.';
+
+function isConnectivityError(error: Error): boolean {
+  const message = error.message;
+  return (
+    message.includes('Failed to fetch') ||
+    message.includes('Load failed') ||
+    message.includes('NetworkError') ||
+    message.includes('fetch failed')
+  );
+}
 
 function isDraftLinkedToLeague(league: League, createdDraft: DraftResponseShape): boolean {
   return createdDraft.leagueId === league.id || createdDraft.league?.id === league.id;
@@ -114,7 +126,7 @@ export function useDraftManager({
       if (error instanceof Error) {
         if (isConnectivityError(error)) {
           console.warn('Development server not running or API unreachable');
-          setError(getConnectivityErrorMessage());
+          setError(CONNECTIVITY_ERROR_MESSAGE);
         } else {
           console.error('Error checking existing draft:', error);
           setError(`Failed to check draft status: ${error.message}`);
@@ -309,7 +321,7 @@ export function useDraftManager({
     } catch (error) {
       if (error instanceof Error) {
         if (isConnectivityError(error)) {
-          setError(getConnectivityErrorMessage());
+          setError(CONNECTIVITY_ERROR_MESSAGE);
         } else {
           setError(error.message);
         }

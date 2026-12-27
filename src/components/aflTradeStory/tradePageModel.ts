@@ -1,4 +1,5 @@
 import { guernseyFor } from '@/lib/clubGuernseys';
+import { ordinal } from '@/lib/formatters';
 import { getTeamAbbreviation, getTeamName, isKnownTeam } from '@/lib/teamLogos';
 import type {
   AflTradePageAudience,
@@ -177,12 +178,7 @@ export function nameList(names: readonly string[]): string {
 }
 
 /** 1st, 2nd, 3rd, 11th, 15th, 22nd. */
-export function ordinal(position: number): string {
-  const tens = position % 100;
-  const suffix =
-    tens >= 11 && tens <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[position % 10] ?? 'th');
-  return `${position}${suffix}`;
-}
+export { ordinal };
 
 /**
  * The players a spent pick also carries through its bid's leftover pick (2026-11-26): only the bid's
