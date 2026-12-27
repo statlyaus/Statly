@@ -10,6 +10,8 @@ import {
   type NbaStatLine,
 } from '@/types/basketball';
 
+import { formatEasternDate } from '../shell/basketballFormat';
+
 const MINUS = '−';
 
 /** Basketball percentage style: .489 (no leading zero). */
@@ -54,16 +56,9 @@ export function formatChance(probability: number): string {
   return `${Math.round(probability * 100)}%`;
 }
 
-const DATE_FORMAT = new Intl.DateTimeFormat('en-AU', {
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-  timeZone: 'UTC',
-});
-
 /** An Eastern game date as "Mon 2 Nov" (dates, not times). */
 export function formatGameDate(date: EasternDate): string {
-  return DATE_FORMAT.format(new Date(`${date}T00:00:00.000Z`)).replace(',', '');
+  return formatEasternDate(date);
 }
 
 export function formatDateRange(start: EasternDate, end: EasternDate): string {

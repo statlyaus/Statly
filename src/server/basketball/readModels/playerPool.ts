@@ -17,7 +17,10 @@ import {
 } from '@/lib/basketball/projection';
 import { auctionValues, valuePlayers } from '@/lib/basketball/valuation';
 import { prisma } from '@/lib/prisma';
-import type { BasketballLeagueDetail } from '@/server/basketball/leagues/basketballLeagueDto';
+import type {
+  BasketballLeagueDetail,
+  BasketballPlayerInjuryDto,
+} from '@/server/basketball/leagues/basketballLeagueDto';
 import {
   countRosterSpots,
   NBA_STAT_KEYS,
@@ -36,11 +39,7 @@ export type PlayerOwner =
   | { kind: 'MINE' | 'OPPONENT' | 'TEAM'; teamName: string }
   | { kind: 'ELSEWHERE' | 'FREE_AGENT'; teamName: null };
 
-export interface PoolPlayerInjury {
-  status: 'OUT' | 'DAY_TO_DAY';
-  detail: string | null;
-  expectedReturnOn: EasternDate | null;
-}
+export type PoolPlayerInjury = BasketballPlayerInjuryDto;
 
 export interface PoolPlayer extends Omit<PlayerProjection, 'playerId'> {
   playerId: string;

@@ -6,9 +6,9 @@ import { useEffect, useOptimistic, useState } from 'react';
 import { buttonStyles, fieldLabelStyles, fieldStyles } from '@/components/ui/controlStyles';
 import { getBasketballCategory, type BasketballCategoryId } from '@/types/basketball';
 
-import { sendBasketballCommand } from '../analysis/basketballApi';
 import type { SearchParams } from '../analysis/searchParams';
 import { useParamNavigation } from '../analysis/useParamNavigation';
+import { callBasketballApi } from '../shell/basketballApi';
 import { MINUTE_FLOORS, PLAYER_POSITIONS, type PlayersQuery } from './playersView';
 
 type ControlState = Pick<PlayersQuery, 'freeAgentsOnly' | 'position' | 'minMinutes'> & {
@@ -78,7 +78,7 @@ export function PlayersControls({
   const savePunts = async () => {
     setSaving(true);
     setMessage(null);
-    const result = await sendBasketballCommand(
+    const result = await callBasketballApi(
       `/api/basketball/leagues/${encodeURIComponent(leagueId)}`,
       'PATCH',
       { puntCategories: view.punts },
