@@ -16,6 +16,7 @@ import {
 } from './activeSeason';
 import { normalizeCompetitionRules, type CompetitionRules } from './competitionRules';
 import { INTERACTIVE_LEAGUE_LOCK, LeagueBusyError, lockLeagueRowOrBusy } from './leagueRowLock';
+import { lineupMovedOn, readLineupBase } from './lineupConflict';
 import { normalizeLineupSlots } from './lineupSettings';
 import type { ActiveLineupSlot, LeagueLineupSlot, LineupSlotSettings } from './scoringTypes';
 import { resolveCurrentCompetitionRound } from '@/server/leagues/currentCompetitionRound';
@@ -125,7 +126,7 @@ export type SaveMemberLineupResult =
   | { ok: true; data: Awaited<ReturnType<typeof loadMemberLineup>> }
   | {
       ok: false;
-      code: 'INVALID_LINEUP' | 'TIMING_UNAVAILABLE' | 'RETRY_REQUIRED';
+      code: 'INVALID_LINEUP' | 'TIMING_UNAVAILABLE' | 'RETRY_REQUIRED' | 'LINEUP_CHANGED';
       errors: string[];
     };
 
@@ -973,11 +974,14 @@ export async function saveMemberLineup({
   memberId,
   round,
   players,
+  base,
 }: {
   leagueId: string;
   memberId: string;
   round: number;
   players: readonly unknown[];
+  /** The saved lineup these changes started from. An older app does not send it. */
+  base?: unknown;
 }): Promise<SaveMemberLineupResult> {
   if (!Number.isSafeInteger(round) || round <= 0) {
     return { ok: false, code: 'INVALID_LINEUP', errors: ['Invalid round.'] };
@@ -1202,6 +1206,24 @@ export async function saveMemberLineup({
         slotIndex: player.slotIndex,
       }));
     const rosterIds = new Set(currentRosterPlayers.map((row) => row.playerId));
+    const lockedPlayerIds = new Set(lockedPlayers.map((player) => player.playerId));
+    const loadedLineup = readLineupBase(base);
+    const canMove = (playerId: string) => rosterIds.has(playerId) && !lockedPlayerIds.has(playerId);
+    if (
+      existingLineup &&
+      loadedLineup &&
+      lineupMovedOn(loadedLineup, existingPlayersWithLocks, canMove) &&
+      // A second try at a save whose answer was lost is not a clash.
+      lineupMovedOn(submittedPlayers, existingPlayersWithLocks, canMove)
+    ) {
+      return {
+        ok: false,
+        code: 'LINEUP_CHANGED',
+        errors: [
+          'This lineup was changed on another device after you opened it. Check it, then save again.',
+        ],
+      };
+    }
     const existingLockedPlayers = lockedPlayers.filter((player) => rosterIds.has(player.playerId));
     const departed = splitDepartedPlayers(
       submittedPlayers,
@@ -1235,7 +1257,6 @@ export async function saveMemberLineup({
       };
     }
 
-    const lockedPlayerIds = new Set(lockedPlayers.map((player) => player.playerId));
     const mutableSubmittedPlayers = departed.submitted.filter(
       (player) => !lockedPlayerIds.has(player.playerId)
     );

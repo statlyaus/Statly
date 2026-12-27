@@ -111,6 +111,49 @@ export function hasGameStarted(player: Pick<MyTeamSquadPlayer, 'gameStartsAt'>, 
   return Boolean(player.gameStartsAt && new Date(player.gameStartsAt).getTime() <= now.getTime());
 }
 
+/**
+ * The spots a coach changed, laid over what the server now holds. Every other spot stays as saved, so
+ * a save made on another device is never undone unless the coach changed the same spot. A player who
+ * has left the squad drops out, and one who has locked since stays where the saved lineup has them,
+ * because the server refuses anything else.
+ */
+export function overlayMoves({
+  base,
+  moves,
+  saved,
+  inSquad,
+  isLocked,
+}: {
+  /** The saved lineup the coach started from. */
+  base: readonly LineupAssignment[];
+  moves: readonly LineupAssignment[];
+  saved: readonly LineupAssignment[];
+  inSquad: (playerId: string) => boolean;
+  isLocked: (playerId: string) => boolean;
+}): LineupAssignment[] {
+  const placed = moves.filter(
+    (move) =>
+      findAssignment(base, move)?.playerId !== move.playerId &&
+      inSquad(move.playerId) &&
+      !isLocked(move.playerId) &&
+      !saved.some((player) => isLocked(player.playerId) && sameSpot(player, move))
+  );
+  const emptied = base.filter((player) => !findAssignment(moves, player));
+  const kept = saved.filter(
+    (player) =>
+      isLocked(player.playerId) ||
+      (inSquad(player.playerId) &&
+        !placed.some((move) => move.playerId === player.playerId || sameSpot(move, player)) &&
+        !emptied.some((spot) => spot.playerId === player.playerId && sameSpot(spot, player)))
+  );
+  return [...placed, ...kept];
+}
+
+const sameSpot = (
+  left: Pick<LineupFieldSpot, 'slot' | 'slotIndex'>,
+  right: Pick<LineupFieldSpot, 'slot' | 'slotIndex'>
+) => left.slot === right.slot && left.slotIndex === right.slotIndex;
+
 /** Spots whose player differs between two lineups (the changes waiting to be confirmed). */
 export function countLineupChanges(
   before: readonly LineupAssignment[],

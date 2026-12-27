@@ -11,6 +11,7 @@ import {
   textLinkStyles,
 } from '@/components/ui/controlStyles';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { useLeaveGuard } from '@/components/ui/useLeaveGuard';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 import { clearTippingJokerRound, saveRoundTips, setTippingJokerRound } from '@/lib/tippingClient';
 import { cn } from '@/lib/utils';
@@ -26,7 +27,6 @@ import { MatchTipCard } from './sheet/MatchTipCard';
 import { RoundStrip } from './sheet/RoundStrip';
 import { TipSheetSidebar } from './sheet/TipSheetSidebar';
 import { useNowMs } from './sheet/useNowMs';
-import { useUnsavedTipsGuard } from './sheet/useUnsavedTipsGuard';
 import { formatBounce, formatMatchDayKey, roundLabel } from './tippingFormat';
 
 type Draft = Record<string, { pickedClub: string | null; margin: number | null }>;
@@ -84,7 +84,11 @@ export function TipSheet({
     [draft, openMatches]
   );
 
-  const { go, dialog } = useUnsavedTipsGuard(changed.length);
+  const { go, dialog } = useLeaveGuard({
+    active: changed.length > 0,
+    description: `${changed.length === 1 ? 'One tip is' : `${changed.length} tips are`} not saved yet and will be lost.`,
+    cancelLabel: 'Keep tipping',
+  });
 
   const marginWithoutClub = openMatches.some((match) => {
     if (!match.isMarginMatch) return false;

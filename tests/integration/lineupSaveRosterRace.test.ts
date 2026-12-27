@@ -221,3 +221,39 @@ describe('a lineup save racing a drop in an open round', () => {
     expect(saved.ok).toBe(true);
   });
 });
+
+describe('two devices saving over the same lineup', () => {
+  const stored = async () =>
+    (
+      await prisma.leagueLineupPlayer.findMany({
+        where: { lineupId },
+        select: { playerId: true, slot: true, slotIndex: true },
+        orderBy: { slotIndex: 'asc' },
+      })
+    ).map(({ playerId, slot, slotIndex }) => ({ playerId, slot, slotIndex }));
+  const save = (slotIndex: number, base?: unknown) =>
+    saveMemberLineup({
+      leagueId: LEAGUE,
+      memberId: MEMBER,
+      round: ROUND,
+      players: [{ playerId: KEPT, slot: 'MID', slotIndex }],
+      base,
+    });
+
+  it('stores one and refuses the other until it has seen the first', async () => {
+    const opened = await stored();
+    const results = await Promise.all([save(1, opened), save(2, opened)]);
+
+    const refused = results.findIndex((result) => !result.ok);
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(results[refused]).toMatchObject({ code: 'LINEUP_CHANGED' });
+    const kept = await stored();
+    expect(kept).toEqual([{ playerId: KEPT, slot: 'MID', slotIndex: refused === 0 ? 2 : 1 }]);
+
+    // Sending the stored lineup again, as after a lost answer, is not a clash.
+    await expect(save(kept[0].slotIndex, opened)).resolves.toMatchObject({ ok: true });
+    await expect(save(3, kept)).resolves.toMatchObject({ ok: true });
+    // An older app that does not say what it opened still saves.
+    await expect(save(0)).resolves.toMatchObject({ ok: true });
+  });
+});

@@ -448,7 +448,10 @@ export async function PATCH(
     const roundNumber = await resolveRoundNumber(id, round);
     if (roundNumber === null) return NextResponse.json({ error: 'Invalid round' }, { status: 400 });
 
-    const body = (await request.json().catch(() => null)) as { players?: unknown } | null;
+    const body = (await request.json().catch(() => null)) as {
+      players?: unknown;
+      base?: unknown;
+    } | null;
     if (!body || !Array.isArray(body.players)) {
       // An omitted list must never be read as "clear my lineup".
       return NextResponse.json(
@@ -461,15 +464,21 @@ export async function PATCH(
       memberId: membership.memberDocId,
       round: roundNumber,
       players: body.players,
+      base: body.base,
     });
 
     if (!result.ok) {
       const status =
-        result.code === 'TIMING_UNAVAILABLE' ? 503 : result.code === 'RETRY_REQUIRED' ? 409 : 400;
+        result.code === 'TIMING_UNAVAILABLE'
+          ? 503
+          : result.code === 'RETRY_REQUIRED' || result.code === 'LINEUP_CHANGED'
+            ? 409
+            : 400;
       return NextResponse.json(
         {
           error:
             result.code === 'TIMING_UNAVAILABLE' ? 'Lineup timing unavailable' : 'Invalid lineup',
+          code: result.code,
           details: result.errors,
         },
         { status }

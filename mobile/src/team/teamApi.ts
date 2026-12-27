@@ -29,6 +29,15 @@ export function useLineup(
   });
 }
 
+export interface LineupSave {
+  round: number;
+  players: readonly Assignment[];
+  /** The saved lineup these changes started from. */
+  base: readonly Assignment[];
+}
+
+const toPlacement = ({ playerId, slot, slotIndex }: Assignment) => ({ playerId, slot, slotIndex });
+
 export function useSaveLineup(
   leagueId: string,
   shownRound: number | 'next',
@@ -37,11 +46,12 @@ export function useSaveLineup(
   const queryClient = useQueryClient();
   const { user } = useAuth();
   return useMutation({
-    mutationFn: ({ round, players }: { round: number; players: readonly Assignment[] }) =>
+    mutationFn: ({ round, players, base }: LineupSave) =>
       api<SavedLineupAnswer | null>(lineupPath(leagueId, round), {
         method: 'PATCH',
         body: {
-          players: players.map(({ playerId, slot, slotIndex }) => ({ playerId, slot, slotIndex })),
+          players: players.map(toPlacement),
+          base: base.map(toPlacement),
         },
       }),
     onSuccess: async (saved, { round }) => {

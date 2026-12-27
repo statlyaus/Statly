@@ -1,6 +1,6 @@
 'use client';
 
-import { useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { LeagueHeader } from '@/components/league/LeagueHeader';
 import { LeagueOverviewPanel } from '@/components/league/overview/LeagueOverviewPanel';
@@ -10,6 +10,7 @@ import { BloodsuckerBanner } from '@/components/league/bloodsucker/BloodsuckerBa
 import { useBloodsuckerSummary } from '@/components/league/bloodsucker/useBloodsuckerSummary';
 import type { League, LeagueMember } from '@/types/leagues';
 import { SectionErrorBoundary } from '@/components/ui/ErrorBoundary';
+import { useLeaveGuard } from '@/components/ui/useLeaveGuard';
 import type {
   LeagueTradeCentreSnapshot,
   LeagueTradeDigest,
@@ -25,7 +26,7 @@ import {
   LeagueWaiversContainer,
   TeamSettingsPanel,
 } from './leagueTabPanels';
-import { getDraftStatusLabel, isLeaguePreDraft } from './leagueTabModel';
+import { getDraftStatusLabel, isLeaguePreDraft, type TabType } from './leagueTabModel';
 import { LeaguePhoneTabBar } from './LeaguePhoneTabBar';
 import { LeagueTabNav } from './LeagueTabNav';
 import { LeagueDraftTab } from './LeagueDraftTab';
@@ -72,6 +73,17 @@ export default function LeagueTabs({
     initialTradeDigest,
     initialTab,
   });
+  // My Team unmounts when the tab changes, and its unconfirmed changes with it.
+  const [unsavedMoves, setUnsavedMoves] = useState(0);
+  const { leave, dialog: leaveDialog } = useLeaveGuard({
+    active: unsavedMoves > 0,
+    description: `${unsavedMoves === 1 ? 'One lineup change is' : `${unsavedMoves} lineup changes are`} not confirmed yet and will be lost.`,
+    cancelLabel: 'Keep editing',
+  });
+  const openTab = (tab: TabType) => {
+    if (tab === activeTab) handleTabChange(tab);
+    else void leave(() => handleTabChange(tab));
+  };
   const isBloodsuckerLeague = league.leagueFormat === 'BLOODSUCKER';
   const { summary: bloodsuckerSummary, failed: bloodsuckerFailed } = useBloodsuckerSummary(
     league.id,
@@ -97,18 +109,19 @@ export default function LeagueTabs({
 
   return (
     <div className="space-y-6">
+      {leaveDialog}
       <div className="space-y-4 md:space-y-5">
         <LeagueHeader league={league} members={members} currentUserId={currentUserId} />
         <LeagueTabNav
           activeTab={activeTab}
           tabGroups={tabGroups}
-          onTabChange={handleTabChange}
+          onTabChange={openTab}
           preDraft={isPreDraft}
         />
         <LeaguePhoneTabBar
           activeTab={activeTab}
           tabGroups={tabGroups}
-          onTabChange={handleTabChange}
+          onTabChange={openTab}
           preDraft={isPreDraft}
         />
 
@@ -124,7 +137,7 @@ export default function LeagueTabs({
                 resetError={resetError}
                 retryCount={retryCount}
                 maxRetries={maxRetries}
-                onReturnToOverview={() => handleTabChange('overview')}
+                onReturnToOverview={() => openTab('overview')}
               />
             )}
           >
@@ -156,7 +169,7 @@ export default function LeagueTabs({
                 waiverClaims={overviewWaiverClaims}
                 waiversStatus={overviewWaiversStatus}
                 onRetryWaivers={retryOverviewWaivers}
-                onNavigate={handleTabChange}
+                onNavigate={openTab}
                 initialOverview={initialOverview}
                 isCommissioner={isAdmin}
                 draftBlockers={draftReadiness?.blockers ?? []}
@@ -167,7 +180,7 @@ export default function LeagueTabs({
               <LeaguePlayersResearchPanel
                 league={league}
                 currentUserId={currentUserId}
-                onOpenDraft={() => handleTabChange('draft')}
+                onOpenDraft={() => openTab('draft')}
               />
             )}
 
@@ -185,7 +198,7 @@ export default function LeagueTabs({
                 leagueId={league.id}
                 currentUserId={currentUserId}
                 categories={league.categories}
-                onOpenSettings={() => handleTabChange('league-settings')}
+                onOpenSettings={() => openTab('league-settings')}
                 timeZone={league.timeZone}
                 bloodsucker={bloodsuckerSummary?.bloodsucker ?? null}
                 viewerMemberId={bloodsuckerSummary?.viewer.memberId ?? currentMember?.id ?? null}
@@ -198,7 +211,8 @@ export default function LeagueTabs({
                 currentUserId={currentUserId}
                 timeZone={league.timeZone}
                 draftCompleted={draftReadiness?.status === 'completed'}
-                onNavigate={handleTabChange}
+                onNavigate={openTab}
+                onUnsavedChange={setUnsavedMoves}
               />
             )}
 
@@ -233,7 +247,7 @@ export default function LeagueTabs({
                 league={league}
                 members={members}
                 currentUserId={currentUserId}
-                onOpenPlayersResearch={() => handleTabChange('players')}
+                onOpenPlayersResearch={() => openTab('players')}
               />
             )}
 

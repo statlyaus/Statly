@@ -17,6 +17,7 @@ import {
   buildMyTeamSpots,
   countLineupChanges,
   hasGameStarted,
+  overlayMoves,
   positionSuitsSlot,
   summarizeLineup,
 } from './myTeamLineup';
@@ -24,15 +25,27 @@ import {
 import { useLineupAutoFill } from './useLineupAutoFill';
 import { useSquadDrop } from './useSquadDrop';
 
+const toPlacement = ({ playerId, slot, slotIndex }: LineupAssignment) => ({
+  playerId,
+  slot,
+  slotIndex,
+});
+
+const isOpen = (data: MyTeamData | null): boolean =>
+  data?.context?.lockState === 'OPEN' || data?.context?.lockState === 'PUBLISHED_PENDING';
+
 /** Loads one round's lineup, tracks unconfirmed changes and saves what the owner confirms. */
 export function useMyTeamLineup({
   leagueId,
   currentUserId,
   timeZone,
+  onUnsavedChange,
 }: {
   leagueId: string;
   currentUserId?: string;
   timeZone?: string;
+  /** Told how many changes are not confirmed, so the league page can ask before leaving. */
+  onUnsavedChange?: (changes: number) => void;
 }) {
   const [requestedRound, setRequestedRound] = useState<string>('next');
   const [data, setData] = useState<MyTeamData | null>(null);
@@ -56,6 +69,14 @@ export function useMyTeamLineup({
   /** The lineup as saved, or the default the team gets if nothing changes. */
   const [baseline, setBaseline] = useState<LineupAssignment[]>([]);
   const saveControllerRef = useRef<AbortController | null>(null);
+  /** Unconfirmed moves as they stand now, for a reload that must not lose them. */
+  const movesRef = useRef<{
+    round: number;
+    base: LineupAssignment[];
+    assignments: LineupAssignment[];
+  } | null>(null);
+  /** Set for a reload that keeps those moves, with what to tell the owner afterwards. */
+  const keepMovesRef = useRef<{ message?: string } | null>(null);
   const [now, setNow] = useState<Date>(() => new Date());
 
   useEffect(() => {
@@ -90,8 +111,32 @@ export function useMyTeamLineup({
         // The default lineup applies automatically; only changes need confirming.
         setData(next);
         setBaseline(nextAssignments);
-        setAssignments(nextAssignments);
-        setSaveState({ kind: 'idle' });
+        const keep = keepMovesRef.current;
+        const moves = movesRef.current;
+        keepMovesRef.current = null;
+        if (keep && moves && moves.round === next.requestedRound && isOpen(next)) {
+          const squad = new Map((next.rosterPlayers ?? []).map((row) => [row.playerId, row]));
+          const lockedIds = new Set(
+            nextAssignments.flatMap((entry) => (entry.lockedAt ? [entry.playerId] : []))
+          );
+          setAssignments(
+            overlayMoves({
+              base: moves.base,
+              moves: moves.assignments,
+              saved: nextAssignments,
+              inSquad: (playerId) => squad.has(playerId),
+              isLocked: (playerId) => {
+                const player = squad.get(playerId);
+                return (
+                  lockedIds.has(playerId) || (player ? hasGameStarted(player, new Date()) : false)
+                );
+              },
+            })
+          );
+        } else {
+          setAssignments(nextAssignments);
+        }
+        setSaveState(keep?.message ? { kind: 'error', message: keep.message } : { kind: 'idle' });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -118,7 +163,7 @@ export function useMyTeamLineup({
     [data]
   );
   const lockState = data?.context?.lockState ?? null;
-  const editable = lockState === 'OPEN' || lockState === 'PUBLISHED_PENDING';
+  const editable = isOpen(data);
   const round = data?.requestedRound ?? null;
   const summary = summarizeLineup(assignments, spots);
   const selectedIds = new Set(assignments.map((assignment) => assignment.playerId));
@@ -126,6 +171,12 @@ export function useMyTeamLineup({
   const statColumns = data?.playerStats?.columns ?? [];
   const dirty = editable && serialize(assignments) !== serialize(baseline);
   const changeCount = dirty ? countLineupChanges(baseline, assignments) : 0;
+  useEffect(() => {
+    movesRef.current = dirty && round !== null ? { round, base: baseline, assignments } : null;
+    onUnsavedChange?.(changeCount);
+  }, [assignments, baseline, changeCount, dirty, onUnsavedChange, round]);
+  useEffect(() => () => onUnsavedChange?.(0), [onUnsavedChange]);
+
   const positionOf = useCallback(
     (playerId: string) => squadById.get(playerId)?.position ?? null,
     [squadById]
@@ -160,7 +211,8 @@ export function useMyTeamLineup({
             signal: controller.signal,
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              players: next.map(({ playerId, slot, slotIndex }) => ({ playerId, slot, slotIndex })),
+              players: next.map(toPlacement),
+              base: baseline.map(toPlacement),
             }),
           },
           currentUserId
@@ -169,8 +221,18 @@ export function useMyTeamLineup({
           success?: boolean;
           data?: { players?: MyTeamData['players'] } | null;
           error?: string;
+          code?: string;
           details?: string[];
         } | null;
+        if (payload?.code === 'LINEUP_CHANGED') {
+          // Load what the other device saved and keep these moves on top, for the owner to check.
+          if (controller.signal.aborted) return;
+          const message = payload.details?.join(' ') || 'Save failed.';
+          setSaveState({ kind: 'error', message });
+          keepMovesRef.current = { message };
+          setReloadKey((key) => key + 1);
+          return;
+        }
         if (!response.ok || !payload?.success) {
           throw new Error(payload?.details?.join(' ') || payload?.error || 'Save failed.');
         }
@@ -207,16 +269,8 @@ export function useMyTeamLineup({
         });
       }
     },
-    [currentUserId, editable, leagueId, round]
+    [baseline, currentUserId, editable, leagueId, round]
   );
-
-  // Leaving with unconfirmed changes would lose them.
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
 
   function update(next: LineupAssignment[]) {
     setAssignments(next);
@@ -225,6 +279,7 @@ export function useMyTeamLineup({
   }
 
   function handleDiscard() {
+    keepMovesRef.current = null;
     setAssignments(baseline);
     setSelection(null);
     setSaveState({ kind: 'idle' });
@@ -232,6 +287,7 @@ export function useMyTeamLineup({
 
   function goToRound(value: string) {
     if (!dirty) {
+      keepMovesRef.current = null;
       setRequestedRound(value);
       return;
     }
@@ -242,7 +298,9 @@ export function useMyTeamLineup({
       cancelLabel: 'Keep editing',
       tone: 'danger',
     }).then((discard) => {
-      if (discard) setRequestedRound(value);
+      if (!discard) return;
+      keepMovesRef.current = null;
+      setRequestedRound(value);
     });
   }
 
@@ -261,7 +319,10 @@ export function useMyTeamLineup({
     leagueId,
     currentUserId,
     confirm,
-    onDropped: () => setReloadKey((key) => key + 1),
+    onDropped: () => {
+      keepMovesRef.current = {};
+      setReloadKey((key) => key + 1);
+    },
   });
 
   const rounds = data?.rounds ?? [];

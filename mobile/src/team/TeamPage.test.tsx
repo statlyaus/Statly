@@ -26,11 +26,16 @@ jest.mock('~/league/LeagueGate', () => ({
 const send = jest.mocked(api);
 const user = userEvent.setup();
 let refusal: Error | null;
+/** Another device saves this lineup. */
+let elsewhere: (players: ReturnType<typeof lineupAnswer>['players']) => void;
 
 beforeEach(async () => {
   jest.clearAllMocks();
   refusal = null;
   let stored = lineupAnswer();
+  elsewhere = (players) => {
+    stored = { ...stored, players };
+  };
   send.mockImplementation(async (path, options) => {
     if (options?.method === 'PATCH') {
       if (refusal) throw refusal;
@@ -82,6 +87,22 @@ it('keeps the change and names the player when the server refuses', async () => 
   expect(await screen.findByText('Not saved. Dee Spare is locked.')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: /^Defence 1\. Dee Spare/ })).toBeOnTheScreen();
   expect(screen.queryByText(/lineup saved/)).toBeNull();
+});
+
+it('sends what it started from, and after a clash what the other device saved', async () => {
+  const bases = () => sent().map(([, options]) => (options?.body as { base: unknown[] }).base);
+  refusal = new ApiError('Invalid lineup', 409, 'LINEUP_CHANGED', ['Changed on another device.']);
+  elsewhere([{ playerId: 'bea', slot: 'DEF', slotIndex: 1, lockedAt: null }]);
+  await user.press(screen.getByRole('button', { name: 'Save lineup' }));
+  expect(await screen.findByText('Not saved. Changed on another device.')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: /^Defence 1\. Dee Spare/ })).toBeOnTheScreen();
+  expect(bases()[0]).toHaveLength(3);
+  expect(bases()[0]).toContainEqual({ playerId: 'ann', slot: 'DEF', slotIndex: 0 });
+
+  refusal = null;
+  await user.press(screen.getByRole('button', { name: 'Save lineup' }));
+  expect(await screen.findByText('Round 5 lineup saved.')).toBeOnTheScreen();
+  expect(bases()[1]).toEqual([{ playerId: 'bea', slot: 'DEF', slotIndex: 1 }]);
 });
 
 it('asks before a round change throws the changes away', async () => {
