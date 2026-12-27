@@ -1,4 +1,4 @@
-import { access, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -14,17 +14,16 @@ async function createTemporaryDirectory(): Promise<string> {
   return directory;
 }
 
-async function waitForFile(path: string): Promise<void> {
+async function waitForPid(path: string): Promise<number> {
   const deadline = Date.now() + 5_000;
   while (Date.now() < deadline) {
-    try {
-      await access(path);
-      return;
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
+    // The child's writeFileSync creates the file before its content lands, so an existing file can
+    // still be empty.
+    const content = await readFile(path, 'utf8').catch(() => '');
+    if (/^[1-9]\d*$/.test(content)) return Number(content);
+    await new Promise((resolve) => setTimeout(resolve, 10));
   }
-  throw new Error(`Timed out waiting for ${path}`);
+  throw new Error(`Timed out waiting for a pid in ${path}`);
 }
 
 function processExists(pid: number): boolean {
@@ -68,8 +67,7 @@ describe('AFL trade outcomes command executor', () => {
     });
     const rejection = expect(execution).rejects.toMatchObject({ name: 'AbortError' });
 
-    await waitForFile(pidPath);
-    const pid = Number.parseInt(await readFile(pidPath, 'utf8'), 10);
+    const pid = await waitForPid(pidPath);
     const abortedAt = Date.now();
     controller.abort();
 
@@ -98,8 +96,7 @@ describe('AFL trade outcomes command executor', () => {
     });
     const rejection = expect(execution).rejects.toThrow('exceeded its output limit');
 
-    await waitForFile(pidPath);
-    const pid = Number.parseInt(await readFile(pidPath, 'utf8'), 10);
+    const pid = await waitForPid(pidPath);
 
     await rejection;
     expect(processExists(pid)).toBe(false);
