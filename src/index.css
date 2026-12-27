@@ -571,9 +571,21 @@
     color: var(--brand-ink) !important;
   }
 
+  /* Dark grounds print white, so they take the light grounds' roles too. Whitening the background
+     alone leaves white words on white paper. */
   body .ground-ink,
   body .ground-cobalt,
   body .ground-red {
+    --background: #fff;
+    --foreground: var(--brand-ink);
+    --muted-foreground: var(--brand-secondary-text);
+    --primary: var(--brand-cobalt);
+    --primary-foreground: #fff;
+    --product-accent: var(--product);
+    --product-accent-foreground: var(--product-foreground);
+    --border: var(--brand-hairline);
+    --result-win: var(--brand-cobalt);
+    --result-win-foreground: #fff;
     background-color: #ffffff !important;
     color: var(--brand-ink) !important;
   }
