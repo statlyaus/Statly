@@ -12,14 +12,18 @@ import {
   alertStyles,
   badgeStyles,
   buttonStyles,
+  chipStyles,
   fieldLabelStyles,
   fieldStyles,
   textLinkStyles,
 } from '@/components/ui/controlStyles';
 import { useIsPhone } from '@/hooks/useIsPhone';
+import { ordinal } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
+import type { FreeAgentAvailability } from '@/lib/waivers/freeAgentOrder';
+import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import {
   claimStatusLabel,
   getClaimStatusTone,
@@ -28,6 +32,7 @@ import {
   type WaiverClaimStatus,
   type WaiverNoLosersClub,
   type WaiverSortKey,
+  type WaiverTeamCategoryProfile,
 } from './waiverHelpers';
 
 /** BR-42: "Rd 5 v HAW · 8-3-0", facts only. */
@@ -111,33 +116,68 @@ export function WaiverOverview({ isFaab = false }: { isFaab?: boolean }): React.
 export function WaiverToolbar({
   searchTerm,
   positionFilter,
+  availabilityFilter = 'ALL',
+  minGames = 0,
   sortBy,
   availablePositions,
+  visibleCategories = [],
+  focusCategories = [],
+  weakCategories = [],
+  teamCategoryProfile,
+  isTargetingWeakCategories = false,
   filteredCount,
   totalCount,
   loading,
   onSearchChange,
   onPositionFilterChange,
+  onAvailabilityFilterChange,
+  onMinGamesChange,
   onSortChange,
+  onToggleFocusCategory,
+  onToggleWeakCategories,
+  onClearFocusCategories,
 }: {
   searchTerm: string;
   positionFilter: string;
+  availabilityFilter?: FreeAgentAvailability;
+  minGames?: number;
   sortBy: WaiverSortKey;
   availablePositions: string[];
+  visibleCategories?: readonly FantasyCategoryKey[];
+  focusCategories?: readonly FantasyCategoryKey[];
+  weakCategories?: readonly FantasyCategoryKey[];
+  teamCategoryProfile?: WaiverTeamCategoryProfile | null;
+  isTargetingWeakCategories?: boolean;
   filteredCount: number;
   /** Null while the list for this search, position and order has not arrived. */
   totalCount: number | null;
   loading: boolean;
   onSearchChange: (value: string) => void;
   onPositionFilterChange: (value: string) => void;
+  onAvailabilityFilterChange?: (value: FreeAgentAvailability) => void;
+  onMinGamesChange?: (value: number) => void;
   onSortChange: (value: WaiverSortKey) => void;
+  onToggleFocusCategory?: (category: FantasyCategoryKey) => void;
+  onToggleWeakCategories?: () => void;
+  onClearFocusCategories?: () => void;
 }): React.JSX.Element {
   // Half a phone has no room for "Sort by" twice; the label above already says it.
   const isPhone = useIsPhone();
+  const weakSummary =
+    teamCategoryProfile && weakCategories.length > 0
+      ? weakCategories
+          .map((key) => {
+            const standing = teamCategoryProfile.categories.find((cat) => cat.key === key);
+            if (!standing) return FANTASY_CATEGORIES[key]?.label ?? key;
+            return `${standing.label} (${ordinal(standing.rank)} of ${teamCategoryProfile.teamCount})`;
+          })
+          .join(', ')
+      : null;
+
   return (
     <div className="border-b border-border bg-muted/50 px-4 py-4 max-md:px-3 max-md:py-3 md:px-5">
-      <div className="grid grid-cols-2 gap-3 md:flex md:flex-col md:gap-4 xl:flex-row xl:items-end">
-        <div className="col-span-2 flex-1">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-[minmax(0,1fr)_10rem_9.5rem_7.5rem_12.5rem] xl:items-end">
+        <div className="col-span-2 md:col-span-4 xl:col-span-1">
           <label htmlFor="waiver-player-search" className={fieldLabelStyles}>
             Search players
           </label>
@@ -151,7 +191,7 @@ export function WaiverToolbar({
           />
         </div>
 
-        <div className="xl:w-48">
+        <div>
           <label htmlFor="waiver-position-filter" className={fieldLabelStyles}>
             Position
           </label>
@@ -163,13 +203,51 @@ export function WaiverToolbar({
           >
             {availablePositions.map((position) => (
               <option key={position} value={position}>
-                {position === 'ALL' ? 'All positions' : position}
+                {position === 'ALL'
+                  ? 'All positions'
+                  : position === 'DPP'
+                    ? 'Dual-position (DPP)'
+                    : position}
               </option>
             ))}
           </select>
         </div>
 
-        <div className="xl:w-48">
+        <div>
+          <label htmlFor="waiver-availability-filter" className={fieldLabelStyles}>
+            Availability
+          </label>
+          <select
+            id="waiver-availability-filter"
+            value={availabilityFilter}
+            onChange={(event) =>
+              onAvailabilityFilterChange?.(event.target.value as FreeAgentAvailability)
+            }
+            className={cn(fieldStyles(), 'mt-1 block max-md:px-2')}
+          >
+            <option value="ALL">All available</option>
+            <option value="FREE_AGENT">Free agents</option>
+            <option value="WAIVERS">On waivers</option>
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="waiver-min-games-filter" className={fieldLabelStyles}>
+            Minimum games
+          </label>
+          <select
+            id="waiver-min-games-filter"
+            value={String(minGames)}
+            onChange={(event) => onMinGamesChange?.(Number.parseInt(event.target.value, 10) || 0)}
+            className={cn(fieldStyles(), 'mt-1 block max-md:px-2')}
+          >
+            <option value="0">Any</option>
+            <option value="3">3+</option>
+            <option value="5">5+</option>
+          </select>
+        </div>
+
+        <div className="max-md:col-span-2">
           <label htmlFor="waiver-sort-by" className={fieldLabelStyles}>
             Sort by
           </label>
@@ -180,12 +258,79 @@ export function WaiverToolbar({
             className={cn(fieldStyles(), 'mt-1 block max-md:px-2')}
           >
             <option value="statlyZ">{isPhone ? 'Statly Z' : 'Sort by Statly Z'}</option>
+            <option value="needFit">{isPhone ? 'Fit Z' : 'Sort by Fit Z'}</option>
+            <option value="games">{isPhone ? 'Games played' : 'Sort by games played'}</option>
+            <option value="rosteredPct">{isPhone ? '% rostered' : 'Sort by % rostered'}</option>
             <option value="name">{isPhone ? 'Name' : 'Sort by name'}</option>
             <option value="position">{isPhone ? 'Position' : 'Sort by position'}</option>
             <option value="club">{isPhone ? 'Club' : 'Sort by club'}</option>
+            {visibleCategories.map((category) => {
+              const label = FANTASY_CATEGORIES[category].label;
+              return (
+                <option key={category} value={`category:${category}`}>
+                  {isPhone ? label : `Sort by ${label.toLowerCase()}`}
+                </option>
+              );
+            })}
           </select>
         </div>
       </div>
+
+      {visibleCategories.length > 1 && onToggleFocusCategory ? (
+        <div className="mt-3 border-t border-border pt-3">
+          <div
+            className="flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label="Category focus"
+          >
+            <span className="text-xs font-semibold text-foreground">Category focus</span>
+            {weakCategories.length > 0 && onToggleWeakCategories ? (
+              <button
+                type="button"
+                aria-pressed={isTargetingWeakCategories}
+                onClick={onToggleWeakCategories}
+                className={cn(
+                  chipStyles({ picked: isTargetingWeakCategories, tone: 'ink' }),
+                  'px-3 text-xs'
+                )}
+              >
+                Target my weak categories
+              </button>
+            ) : null}
+            {visibleCategories.map((category) => {
+              const cat = FANTASY_CATEGORIES[category];
+              const isFocused = focusCategories.includes(category);
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  aria-pressed={isFocused}
+                  onClick={() => onToggleFocusCategory(category)}
+                  aria-label={`Focus ${cat.label}`}
+                  className={cn(chipStyles({ picked: isFocused, tone: 'ink' }), 'px-3 text-xs')}
+                >
+                  {cat.abbrev ?? cat.shortLabel ?? cat.label}
+                </button>
+              );
+            })}
+            {focusCategories.length > 0 && onClearFocusCategories ? (
+              <button
+                type="button"
+                onClick={onClearFocusCategories}
+                className={buttonStyles({ variant: 'ghost', size: 'sm' })}
+              >
+                Clear focus
+              </button>
+            ) : null}
+          </div>
+          {weakSummary && teamCategoryProfile ? (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Weakest over {teamCategoryProfile.roundsPlayed} completed{' '}
+              {teamCategoryProfile.roundsPlayed === 1 ? 'round' : 'rounds'}: {weakSummary}.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="mt-3 flex items-center justify-between gap-2 max-md:-mb-2 max-md:mt-1">
         <div className="text-sm text-muted-foreground">

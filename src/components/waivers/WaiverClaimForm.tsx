@@ -3,11 +3,19 @@
 import React from 'react';
 
 import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
+import type { FreeAgentCategoryDirection } from '@/lib/waivers/freeAgentOrder';
 import { cn } from '@/lib/utils';
-import type { PlayerOption } from './waiverHelpers';
+import type { FantasyCategoryKey } from '@/types/fantasyCategories';
+import {
+  computeAddDropCategoryDeltas,
+  formatDropOptionLabel,
+  type PlayerOption,
+} from './waiverHelpers';
 
 export interface WaiverClaimFormProps {
   player: PlayerOption;
+  visibleCategories?: readonly FantasyCategoryKey[];
+  categoryDirections?: Partial<Record<FantasyCategoryKey, FreeAgentCategoryDirection>>;
   isFaab?: boolean;
   bidAmount: number;
   dropPlayerId: string;
@@ -31,9 +39,11 @@ function bidError(draft: string, minimumBid: number): string | null {
   return null;
 }
 
-/** The selected row's bid, drop player, Submit and Cancel controls. */
+/** The selected row's bid, drop player, net category delta, Submit and Cancel controls. */
 export function WaiverClaimForm({
   player,
+  visibleCategories = [],
+  categoryDirections,
   isFaab = true,
   bidAmount,
   dropPlayerId,
@@ -53,6 +63,18 @@ export function WaiverClaimForm({
   const error = isFaab ? bidError(draft, minimumBid) : null;
   const bidId = `waiver-bid-${player.id}`;
   const describedBy = error ? `${bidId}-error` : bidBlockedReason ? `${bidId}-blocked` : undefined;
+  const selectedDropPlayer = dropPlayerId
+    ? (rosterDropOptions.find((option) => option.id === dropPlayerId) ?? null)
+    : null;
+  const addDropDeltas = selectedDropPlayer
+    ? computeAddDropCategoryDeltas(
+        player,
+        selectedDropPlayer,
+        visibleCategories,
+        categoryDirections
+      )
+    : [];
+  const hasInstantAdd = player.waiverOnly === false && Boolean(onAddFreeAgent);
 
   return (
     <div className="space-y-3">
@@ -103,13 +125,41 @@ export function WaiverClaimForm({
             <option value="">None</option>
             {rosterDropOptions.map((option) => (
               <option key={option.id} value={option.id}>
-                {option.name}
+                {formatDropOptionLabel(option)}
               </option>
             ))}
           </select>
         </div>
       </div>
-      {player.waiverOnly === false && onAddFreeAgent ? (
+      {selectedDropPlayer && addDropDeltas.length > 0 ? (
+        <div
+          role="region"
+          aria-label={`Net per-game change: add ${player.name}, drop ${selectedDropPlayer.name}`}
+          className="border-t border-border pt-2"
+        >
+          <p className="text-xs font-semibold text-foreground">Net per-game change (add vs drop)</p>
+          <ul className="mt-1 divide-y divide-border text-xs tabular-nums">
+            {addDropDeltas.map((delta) => (
+              <li key={delta.category} className="flex items-baseline justify-between gap-2 py-1">
+                <span className="font-medium text-muted-foreground" title={delta.label}>
+                  {delta.abbrev}
+                </span>
+                <span
+                  className={
+                    delta.outcome === 'level'
+                      ? 'text-muted-foreground'
+                      : 'font-semibold text-foreground'
+                  }
+                >
+                  {delta.signedDelta}{' '}
+                  <span className="font-normal text-muted-foreground">{delta.word}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {hasInstantAdd && onAddFreeAgent ? (
         <button
           type="button"
           onClick={() => onAddFreeAgent(player)}
@@ -130,7 +180,10 @@ export function WaiverClaimForm({
           onClick={() => onSubmitClaim?.(player)}
           disabled={!onSubmitClaim || submitting || bidBlockedReason !== null || error !== null}
           aria-label={`Submit claim for ${player.name}`}
-          className={cn(buttonStyles({ variant: 'primary', size: 'sm' }), 'min-h-11 px-3 text-xs')}
+          className={cn(
+            buttonStyles({ variant: hasInstantAdd ? 'outline' : 'primary', size: 'sm' }),
+            'min-h-11 px-3 text-xs'
+          )}
         >
           {submitting ? 'Submitting claim…' : 'Submit claim'}
         </button>

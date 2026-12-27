@@ -9,8 +9,9 @@ const players = Array.from({ length: 60 }, (_, index) => ({
   name: `Player ${String(index).padStart(2, '0')}`,
   team: 'COL',
   position: index % 2 ? 'MID' : 'RUC',
+  gamesPlayed: 10,
   statlyZScore: 10 - index / 10,
-  stats: { goals: 0.9, tackles: 5.5 },
+  stats: { goals: 0.9, tackles: index / 10 },
 }));
 
 const onLoadMorePlayers = vi.fn();
@@ -71,5 +72,17 @@ describe('waiver list on a phone', () => {
 
     expect(rows()).toHaveLength(26);
     expect(screen.getByRole('button', { name: 'Submit claim for Player 40' })).toBeInTheDocument();
+  });
+
+  it('lets phone coaches sort by a league category and resets pagination to 25 rows', () => {
+    renderWaivers();
+    expect(screen.getByRole('option', { name: 'Tackles' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show 25 more players' }));
+    expect(rows()).toHaveLength(50);
+
+    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'category:tackles' } });
+    expect(rows()).toHaveLength(25);
+    // Highest tackles is Player 59 (5.9) vs Player 00 (0.0).
+    expect(within(rows()[0]).getByRole('link')).toHaveTextContent('Player 59');
   });
 });

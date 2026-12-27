@@ -3,12 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { readRefusal } from '@/components/league/bloodsucker/bloodsuckerDisplay';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
-import type {
-  WaiverNoLosersClub,
-  WaiverClaimSubmitResult,
-} from '@/components/waivers/WaiverFAABSystem';
+import type { FreeAgentCategoryDirection } from '@/lib/waivers/freeAgentOrder';
+import type { WaiverClaimSubmitResult } from '@/components/waivers/WaiverFAABSystem';
+import type { PlayerOption, WaiverTeamCategoryProfile } from '@/components/waivers/waiverHelpers';
 import type { LeagueWaiverClaim, LeagueRoster, LeagueActivityItem } from '@/types/waivers';
-import type { FantasyCategoryKey, PlayerStats } from '@/types/fantasyCategories';
+import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 
 export interface LeagueWaiversProps {
   leagueId: string;
@@ -30,27 +29,12 @@ export interface LeagueWaiversProps {
   initialSettings?: {
     waiverSettings?: { faabBudget?: number; minimumBid?: number; system?: string };
   };
-  availablePlayers?: Array<{
-    id: string;
-    name: string;
-    team?: string;
-    club?: string;
-    position?: string;
-    ownership?: number;
-    avgPoints?: number;
-    averagePoints?: number;
-    fantasyPoints?: number;
-    gamesPlayed?: number;
-    stats?: Partial<PlayerStats>;
-    statsTotal?: Partial<PlayerStats>;
-    statlyZScore?: number;
-    statlyZBreakdown?: Array<{ category: FantasyCategoryKey; value: number; zScore: number }>;
-    statlyZMissingCategories?: FantasyCategoryKey[];
-    noLosersClub?: WaiverNoLosersClub;
-  }>;
-  playersIndex?: Record<string, { id: string; name: string; team?: string; position?: string }>;
+  availablePlayers?: PlayerOption[];
+  playersIndex?: Record<string, PlayerOption>;
   membersIndex?: Record<string, { userId: string; teamId?: string; teamName?: string }>;
   selectedCategories?: FantasyCategoryKey[];
+  categoryDirections?: Partial<Record<FantasyCategoryKey, FreeAgentCategoryDirection>>;
+  teamCategoryProfile?: WaiverTeamCategoryProfile | null;
   initialPlayersCursor?: string | null;
   initialPlayerId?: string | null;
   timeZone?: string;
@@ -105,6 +89,8 @@ interface WaiverBootstrapResponse {
   availablePlayers?: NonNullable<LeagueWaiversProps['availablePlayers']>;
   playersIndex?: NonNullable<LeagueWaiversProps['playersIndex']>;
   selectedCategories?: FantasyCategoryKey[];
+  categoryDirections?: Partial<Record<FantasyCategoryKey, FreeAgentCategoryDirection>>;
+  teamCategoryProfile?: WaiverTeamCategoryProfile | null;
   nextPlayersCursor?: string | null;
   /** Counts over every free agent; present when players were asked for. */
   playerPool?: { total: number; poolSize: number; positions: string[] };
@@ -198,6 +184,8 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
     playersIndex,
     membersIndex,
     selectedCategories: _selectedCategories,
+    categoryDirections: _categoryDirections,
+    teamCategoryProfile: _teamCategoryProfile,
     initialPlayersCursor,
     initialPlayerId,
   } = props;
@@ -226,6 +214,12 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
   const [selectedCategories, setSelectedCategories] = useState<FantasyCategoryKey[]>(
     _selectedCategories || []
   );
+  const [categoryDirections, setCategoryDirections] = useState<
+    Partial<Record<FantasyCategoryKey, FreeAgentCategoryDirection>> | undefined
+  >(_categoryDirections);
+  const [teamCategoryProfile, setTeamCategoryProfile] = useState<
+    WaiverTeamCategoryProfile | null | undefined
+  >(_teamCategoryProfile);
   const [roster, setRoster] = useState<LeagueRoster | null>(null);
   const [activity, setActivity] = useState<LeagueActivityItem[]>([]);
   const [settings, setSettings] = useState(_initialSettings);
@@ -335,6 +329,12 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
       }
       if (Array.isArray(data.selectedCategories)) {
         setSelectedCategories(data.selectedCategories);
+      }
+      if (data.categoryDirections) {
+        setCategoryDirections(data.categoryDirections);
+      }
+      if (data.teamCategoryProfile !== undefined) {
+        setTeamCategoryProfile(data.teamCategoryProfile);
       }
       // A slower, older answer never replaces a newer list, and a page only joins the list it was
       // asked for.
@@ -491,15 +491,21 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
     shouldRequestInitialPlayers,
   ]);
 
-  const rosterDropOptions = useMemo(() => {
-    if (!roster?.playerIds?.length)
-      return [] as { id: string; name: string; team?: string; position?: string }[];
-    return roster.playerIds.map((id) => ({
-      id,
-      name: playersIdx?.[id]?.name || `Player ${id}`,
-      team: playersIdx?.[id]?.team,
-      position: playersIdx?.[id]?.position,
-    }));
+  const rosterDropOptions = useMemo((): PlayerOption[] => {
+    if (!roster?.playerIds?.length) return [];
+    return roster.playerIds.map((id) => {
+      const entry = playersIdx?.[id];
+      return {
+        id,
+        name: entry?.name || `Player ${id}`,
+        team: entry?.team,
+        position: entry?.position,
+        ...(typeof entry?.gamesPlayed === 'number' ? { gamesPlayed: entry.gamesPlayed } : {}),
+        ...(entry?.stats ? { stats: entry.stats } : {}),
+        ...(typeof entry?.statlyZScore === 'number' ? { statlyZScore: entry.statlyZScore } : {}),
+        ...(entry?.statlyZBreakdown ? { statlyZBreakdown: entry.statlyZBreakdown } : {}),
+      };
+    });
   }, [roster, playersIdx]);
 
   const mappedClaims: UIWaiverClaim[] = useMemo(() => {
@@ -788,6 +794,8 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
     balanceStatus,
     userTeamName: roster?.teamName,
     selectedCategories,
+    categoryDirections,
+    teamCategoryProfile,
     hasMorePlayers,
     playerPool,
     loadingMorePlayers,

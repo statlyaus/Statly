@@ -3,15 +3,23 @@ import {
   listFreeAgentPositions,
   matchesFreeAgentFilters,
   readFreeAgentSort,
+  readFreeAgentSortDir,
+  type FreeAgentCategoryDirection,
   type RankedFreeAgent,
 } from '@/lib/waivers/freeAgentOrder';
+import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 
 export interface AvailablePlayerPageInput {
   limit: number;
   cursor?: string;
   search?: string;
   position?: string;
+  availability?: string;
+  minGames?: number;
   sort?: string;
+  sortDir?: string;
+  focusCategories?: readonly FantasyCategoryKey[];
+  categoryDirections?: Partial<Record<FantasyCategoryKey, FreeAgentCategoryDirection>>;
   requestedPlayerId?: string;
 }
 
@@ -35,9 +43,17 @@ export function pageAvailablePlayers<T extends RankedFreeAgent>(
   players: readonly T[],
   input: AvailablePlayerPageInput
 ): AvailablePlayerPage<T> {
+  const sort = readFreeAgentSort(input.sort);
+  const sortDir = readFreeAgentSortDir(input.sortDir, sort);
   const matching = players
     .filter((player) => matchesFreeAgentFilters(player, input))
-    .sort(compareFreeAgents(readFreeAgentSort(input.sort)));
+    .sort(
+      compareFreeAgents(sort, {
+        sortDir,
+        focusCategories: input.focusCategories,
+        categoryDirections: input.categoryDirections,
+      })
+    );
   const start = input.cursor ? pageStart(matching, input.cursor) : 0;
   const page = matching.slice(start, start + input.limit);
   const end = start + page.length;
