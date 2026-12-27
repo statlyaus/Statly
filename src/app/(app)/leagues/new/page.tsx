@@ -6,9 +6,11 @@ import {
   AlertCircle,
   CalendarClock,
   ChevronLeft,
+  Lock,
   Settings2,
   ShieldCheck,
   Trophy,
+  Users,
 } from 'lucide-react';
 import { alertStyles, buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
 import { disclosureSummary } from '@/components/ui/Disclosure';
@@ -40,7 +42,8 @@ export default function NewLeaguePage(): ReactElement {
     leagueNameInputRef,
     leagueName,
     teamCount,
-    setTeamCount,
+    handleTeamCountChange,
+    migrationFlushRef,
     draftSchedule,
     draftType,
     setDraftType,
@@ -71,6 +74,7 @@ export default function NewLeaguePage(): ReactElement {
   } = useNewLeagueForm();
 
   const selectedPreset = matchCategoryPreset(categories, categoryDirections);
+  const importedTeamTotal = (ownerTeamName ? 1 : 0) + migrationSlots.length;
 
   return (
     <div className="min-h-screen bg-muted text-foreground">
@@ -149,7 +153,7 @@ export default function NewLeaguePage(): ReactElement {
               <select
                 id="teamCount"
                 value={String(teamCount)}
-                onChange={(e) => setTeamCount(Number(e.target.value))}
+                onChange={(e) => handleTeamCountChange(Number(e.target.value))}
                 className={cn(fieldStyles(), 'mt-2 font-semibold')}
               >
                 {NEW_LEAGUE_TEAM_COUNTS.map((count) => (
@@ -177,6 +181,7 @@ export default function NewLeaguePage(): ReactElement {
                 <LeagueMigrationImportSection
                   teamCount={teamCount}
                   disabled={isLoading}
+                  flushRef={migrationFlushRef}
                   onTeamCountSuggest={handleSuggestedTeamCount}
                   onLeagueNameSuggest={handleSuggestedLeagueName}
                   onBusyChange={setIsImportingMigration}
@@ -364,11 +369,31 @@ export default function NewLeaguePage(): ReactElement {
           {[
             { icon: Trophy, label: 'League size', value: `${teamCount} teams` },
             {
+              icon: Users,
+              label: 'Imported teams',
+              value:
+                importedTeamTotal === 0
+                  ? '0 teams'
+                  : migrationSlots.length > 0
+                    ? `${importedTeamTotal} teams (${migrationSlots.length} to claim)`
+                    : '1 team (yours)',
+              preserveCase: true,
+            },
+            {
               icon: Settings2,
               label: 'Scoring',
               value: selectedPreset
                 ? `${selectedPreset.name} (${categories.length}-cat)`
                 : `Custom (${categories.length} categories)`,
+              preserveCase: true,
+            },
+            {
+              icon: Lock,
+              label: 'Keepers',
+              value:
+                keeperCount === 0
+                  ? 'Redraft (0)'
+                  : `${keeperCount} ${keeperCount === 1 ? 'keeper' : 'keepers'} per team`,
               preserveCase: true,
             },
             {

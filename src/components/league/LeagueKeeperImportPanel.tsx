@@ -15,7 +15,11 @@ import {
 } from '@/lib/leagues/keeperImport';
 import { cn } from '@/lib/utils';
 import type { LeagueKeepersReadModel, TeamKeeperState } from '@/server/leagues/keeperCommands';
-import { REAL_DATA_NINE_CATEGORY_PRESET, type FantasyCategoryKey } from '@/types/fantasyCategories';
+import {
+  FANTASY_CATEGORIES,
+  REAL_DATA_NINE_CATEGORY_PRESET,
+  type FantasyCategoryKey,
+} from '@/types/fantasyCategories';
 
 interface LeagueKeeperImportPanelProps {
   leagueId: string;
@@ -55,6 +59,30 @@ function buildInitialTeams(
       }),
     }))
   );
+}
+
+const STANDOUT_PLAYER_Z_THRESHOLD = 0.35;
+
+function topPlayerCategoryBadges(
+  player: KeeperImportPlayerPoolItem,
+  categories: readonly FantasyCategoryKey[],
+  maxBadges: number
+): string[] {
+  if (!player.categoryZScores || maxBadges <= 0) return [];
+  return categories
+    .map((key) => ({
+      shortLabel: FANTASY_CATEGORIES[key]?.shortLabel ?? key,
+      z: player.categoryZScores?.[key],
+    }))
+    .filter(
+      (item): item is { shortLabel: string; z: number } =>
+        typeof item.z === 'number' &&
+        Number.isFinite(item.z) &&
+        item.z >= STANDOUT_PLAYER_Z_THRESHOLD
+    )
+    .sort((a, b) => b.z - a.z)
+    .slice(0, maxBadges)
+    .map((item) => `${item.shortLabel} +${item.z.toFixed(1)}`);
 }
 
 function shouldDefaultApplyAsKeepers(
@@ -263,6 +291,10 @@ export function LeagueKeeperImportPanel({
   );
   const duplicateConflictCount = teamImports.reduce(
     (sum, team) => sum + team.entries.filter((entry) => entry.duplicateAcrossTeams).length,
+    0
+  );
+  const unmatchedCount = teamImports.reduce(
+    (sum, team) => sum + team.entries.filter((entry) => entry.status === 'unmatched').length,
     0
   );
   const anyTeamOverKeeperCap = rostersToSubmit.some(
@@ -516,6 +548,18 @@ export function LeagueKeeperImportPanel({
                           <span className="text-xs text-muted-foreground">
                             {entry.player.position} · {entry.player.club}
                           </span>
+                          {topPlayerCategoryBadges(
+                            entry.player,
+                            leagueCategories,
+                            entry.duplicateAcrossTeams ? 2 : 3
+                          ).map((label) => (
+                            <span
+                              key={label}
+                              className={badgeStyles({ tone: 'neutral', size: 'xs', caps: false })}
+                            >
+                              {label}
+                            </span>
+                          ))}
                           {entry.duplicateAcrossTeams && (
                             <span
                               className={badgeStyles({ tone: 'danger', size: 'xs', caps: false })}
@@ -609,6 +653,14 @@ export function LeagueKeeperImportPanel({
             One or more teams have more than {keeperCount}{' '}
             {keeperCount === 1 ? 'player' : 'players'}, so these squads will be saved as eligible
             prior-season rosters for coaches to pick their keepers from.
+          </p>
+        )}
+
+        {unmatchedCount > 0 && (
+          <p role="status" className="text-xs font-medium text-warning-text">
+            {unmatchedCount === 1
+              ? 'One unmatched row will be skipped when you save.'
+              : `${unmatchedCount} unmatched rows will be skipped when you save.`}
           </p>
         )}
 

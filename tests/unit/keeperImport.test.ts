@@ -1,4 +1,4 @@
-// cspell:words Bazza Boak Bontempeli Bontempelli Curnow Daicos Errol Gawn Gulden Heeney Lachie MaxKing NickDaicos Petracca STKilda Xerri
+// cspell:words Bazza Boak Bontempeli Bontempelli Curnow Daicos Errol Gawn Gulden Heeney Hinge Lachie Lachlan Merrett MaxKing Neale NickDaicos Petracca Rayner Rowell STKilda Xerri Zachary
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -203,6 +203,100 @@ describe('parseKeeperRosterPaste', () => {
 
     const team1 = result.teams.find((t) => t.memberId === 'm1')!;
     expect(team1.entries.map((e) => e.player?.id)).toEqual(['p-nick-daicos', 'p-sam-taylor']);
+  });
+
+  it('keeps activeTeam across plural positional, bench, flex, and slot headings in multi-team pastes', () => {
+    const raw = [
+      'Daicos & Chill:',
+      'Defenders: Sam Taylor',
+      'Mids: Nick Daicos',
+      'Forwards: Max King (STK)',
+      'Bench:',
+      'D1: Josh Daicos',
+      'Emergencies:',
+      '',
+      'Bontempelli FC:',
+      'Backs',
+      'Interchange:',
+      'Flex:',
+      'M1: Marcus Bontempelli',
+      'Rucks:',
+      'F6:',
+    ].join('\n');
+
+    const result = parseKeeperRosterPaste(raw, TEAMS, PLAYERS);
+
+    expect(result.unmatchedTeamNames).toEqual([]);
+    expect(result.teams.find((t) => t.memberId === 'm1')?.entries.map((e) => e.player?.id)).toEqual(
+      ['p-sam-taylor', 'p-nick-daicos', 'p-max-king', 'p-josh-daicos']
+    );
+    expect(result.teams.find((t) => t.memberId === 'm2')?.entries.map((e) => e.player?.id)).toEqual(
+      ['p-bont']
+    );
+  });
+
+  it('parses combined club/position annotations and Last, First player names across plain, TSV, and CSV pastes', () => {
+    const raw = [
+      'Daicos & Chill:',
+      'Nick Daicos (COL - DEF/MID)',
+      'Max King (STK, FWD)',
+      'Sam Taylor (GWS DEF)',
+      'Bontempelli FC:',
+      '1. Bontempelli, Marcus (Western Bulldogs MID)',
+      'Daicos & Chill,"Daicos, Josh",COL,MID',
+      'Bontempelli FC\tKing, Ben (GC - FWD)',
+    ].join('\n');
+
+    const result = parseKeeperRosterPaste(raw, TEAMS, PLAYERS);
+
+    expect(result.unmatchedTeamNames).toEqual([]);
+    expect(result.teams.find((t) => t.memberId === 'm1')?.entries.map((e) => e.player?.id)).toEqual(
+      ['p-nick-daicos', 'p-max-king', 'p-sam-taylor', 'p-josh-daicos']
+    );
+    expect(result.teams.find((t) => t.memberId === 'm2')?.entries.map((e) => e.player?.id)).toEqual(
+      ['p-bont', 'p-ben-king']
+    );
+  });
+
+  it('matches common AFL shortened given-name aliases against formal database names and vice versa', () => {
+    const aliasPool: KeeperImportPlayerPoolItem[] = [
+      { id: 'p-neale', name: 'Lachlan Neale', club: 'Brisbane', position: 'MID', active: true },
+      { id: 'p-rowell', name: 'Matthew Rowell', club: 'Gold Coast', position: 'MID', active: true },
+      { id: 'p-hinge', name: 'Mitchell Hinge', club: 'Adelaide', position: 'DEF', active: true },
+      { id: 'p-stewart', name: 'Thomas Stewart', club: 'Geelong', position: 'DEF', active: true },
+      { id: 'p-wines', name: 'Oliver Wines', club: 'Port Adelaide', position: 'MID', active: true },
+      { id: 'p-rayner', name: 'Cameron Rayner', club: 'Brisbane', position: 'FWD', active: true },
+      { id: 'p-kelly', name: 'Joshua Kelly', club: 'GWS', position: 'MID', active: true },
+      { id: 'p-merrett', name: 'Zachary Merrett', club: 'Essendon', position: 'MID', active: true },
+      { id: 'p-newman', name: 'Nicholas Newman', club: 'Carlton', position: 'DEF', active: true },
+    ];
+
+    const raw = [
+      'Daicos & Chill:',
+      'Lachie Neale',
+      'Matt Rowell',
+      'Mitch Hinge',
+      'Tom Stewart',
+      'Ollie Wines',
+      'Bontempelli FC:',
+      'Cam Rayner',
+      'Josh Kelly',
+      'Zac Merrett',
+      'Zach Merrett',
+      'Nic Newman',
+      'Nick Newman',
+    ].join('\n');
+
+    const result = parseKeeperRosterPaste(raw, TEAMS, aliasPool);
+
+    expect(result.unmatchedTeamNames).toEqual([]);
+    expect(result.teams.find((t) => t.memberId === 'm1')?.entries.map((e) => e.player?.id)).toEqual(
+      ['p-neale', 'p-rowell', 'p-hinge', 'p-stewart', 'p-wines']
+    );
+    // Deduped within Bontempelli FC after both Zac/Zach and Nic/Nick resolve to the same player IDs
+    expect(result.teams.find((t) => t.memberId === 'm2')?.entries.map((e) => e.player?.id)).toEqual(
+      ['p-rayner', 'p-kelly', 'p-merrett', 'p-newman']
+    );
   });
 });
 
