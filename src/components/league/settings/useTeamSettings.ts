@@ -73,10 +73,14 @@ export function useTeamSettings({
     teamSymbolPositionY !== savedTeamSymbol.positionY ||
     teamSymbolZoom !== savedTeamSymbol.zoom;
 
+  const memberTeamName = currentMember?.teamName;
+  const memberNotificationSettings = currentMember?.notificationSettings;
   useEffect(() => {
-    setTeamName(currentMember?.teamName ?? '');
-    setNotificationSettings(getMemberNotificationSettings(currentMember));
-  }, [currentMember?.notificationSettings, currentMember?.teamName]);
+    setTeamName(memberTeamName ?? '');
+    setNotificationSettings(
+      getMemberNotificationSettings({ notificationSettings: memberNotificationSettings })
+    );
+  }, [memberNotificationSettings, memberTeamName]);
 
   // Its own effect, so saving the team name doesn't wipe a symbol edit that isn't saved yet.
   useEffect(() => {

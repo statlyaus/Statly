@@ -33,7 +33,7 @@ export function useTradesExplorerMotion({
     if (!activeTradeId || !filteredTrades.some((trade) => trade.tradeId === activeTradeId)) {
       setActiveTradeId(filteredTrades[0].tradeId);
     }
-  }, [activeTradeId, filteredTrades]);
+  }, [activeTradeId, filteredTrades, setActiveTradeId]);
 
   useEffect(() => {
     function isTextInputTarget(target: EventTarget | null): boolean {
@@ -76,7 +76,7 @@ export function useTradesExplorerMotion({
 
     window.addEventListener('keydown', onKeydown);
     return () => window.removeEventListener('keydown', onKeydown);
-  }, [activeTradeId, filteredTrades]);
+  }, [activeTradeId, filteredTrades, setActiveTradeId]);
 
   useEffect(() => {
     if (!expandedTradeId) return;

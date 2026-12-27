@@ -13,7 +13,7 @@ const DEFAULT_MEMBER_NOTIFICATION_SETTINGS: LeagueMemberNotificationSettings = {
 };
 
 export function getMemberNotificationSettings(
-  member?: LeagueMember
+  member?: Pick<LeagueMember, 'notificationSettings'>
 ): LeagueMemberNotificationSettings {
   return {
     ...DEFAULT_MEMBER_NOTIFICATION_SETTINGS,

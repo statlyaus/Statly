@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 
@@ -52,65 +52,71 @@ export function useCompetitionSettings({
     return `${snapshot.teamCount} teams, ${effectiveRules.regularSeasonRounds} regular rounds, ${effectiveRules.finalsTeams || 'no'} finals teams, ${effectiveRules.interchangeSlots} interchange slots`;
   }, [effectiveRules, snapshot]);
 
-  async function loadSnapshot({ preserveMessage = false }: { preserveMessage?: boolean } = {}) {
-    const controller = new AbortController();
-    const generation = loadGenerationRef.current + 1;
-    loadGenerationRef.current = generation;
-    loadAbortControllerRef.current?.abort();
-    loadAbortControllerRef.current = controller;
-    setIsLoading(true);
-    try {
-      const response = await authenticatedFetch(
-        `/api/leagues/${leagueId}/competition`,
-        { signal: controller.signal },
-        currentUserId
-      );
-      // An outage can answer with no body, which is not JSON.
-      const payload = await response.json().catch(() => null);
-      if (!response.ok || !payload?.success) throw new Error(payload?.error ?? LOAD_FAILED);
-      if (controller.signal.aborted || generation !== loadGenerationRef.current) return;
+  const onFixtureGenerationModeChangeRef = useRef(onFixtureGenerationModeChange);
+  onFixtureGenerationModeChangeRef.current = onFixtureGenerationModeChange;
 
-      const nextSnapshot = payload.data as CompetitionSnapshot;
-      setSnapshot(nextSnapshot);
-      setRules(nextSnapshot.rules);
-      onFixtureGenerationModeChange(nextSnapshot.rules.fixtureGenerationMode);
-      setExcludedRounds(nextSnapshot.rules.excludedAflRounds.join(', '));
-      setFixtureDrafts(
-        Object.fromEntries(
-          nextSnapshot.rounds.flatMap((competitionRound) => [
-            ...competitionRound.matchups.map((matchup) => [
-              matchup.id,
-              {
-                matchupId: matchup.id,
-                homeMemberId: matchup.homeMemberId ?? '',
-                awayMemberId: matchup.awayMemberId ?? '',
-                byeMemberId: matchup.byeMemberId ?? '',
-              },
-            ]),
-            [
-              `new-${competitionRound.round}`,
-              { matchupId: null, homeMemberId: '', awayMemberId: '', byeMemberId: '' },
-            ],
-          ])
-        )
-      );
-      if (!preserveMessage) setMessage(null);
-    } catch (error) {
-      if (
-        controller.signal.aborted ||
-        generation !== loadGenerationRef.current ||
-        isAbortError(error)
-      ) {
-        return;
+  const loadSnapshot = useCallback(
+    async ({ preserveMessage = false }: { preserveMessage?: boolean } = {}) => {
+      const controller = new AbortController();
+      const generation = loadGenerationRef.current + 1;
+      loadGenerationRef.current = generation;
+      loadAbortControllerRef.current?.abort();
+      loadAbortControllerRef.current = controller;
+      setIsLoading(true);
+      try {
+        const response = await authenticatedFetch(
+          `/api/leagues/${leagueId}/competition`,
+          { signal: controller.signal },
+          currentUserId
+        );
+        // An outage can answer with no body, which is not JSON.
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload?.success) throw new Error(payload?.error ?? LOAD_FAILED);
+        if (controller.signal.aborted || generation !== loadGenerationRef.current) return;
+
+        const nextSnapshot = payload.data as CompetitionSnapshot;
+        setSnapshot(nextSnapshot);
+        setRules(nextSnapshot.rules);
+        onFixtureGenerationModeChangeRef.current(nextSnapshot.rules.fixtureGenerationMode);
+        setExcludedRounds(nextSnapshot.rules.excludedAflRounds.join(', '));
+        setFixtureDrafts(
+          Object.fromEntries(
+            nextSnapshot.rounds.flatMap((competitionRound) => [
+              ...competitionRound.matchups.map((matchup) => [
+                matchup.id,
+                {
+                  matchupId: matchup.id,
+                  homeMemberId: matchup.homeMemberId ?? '',
+                  awayMemberId: matchup.awayMemberId ?? '',
+                  byeMemberId: matchup.byeMemberId ?? '',
+                },
+              ]),
+              [
+                `new-${competitionRound.round}`,
+                { matchupId: null, homeMemberId: '', awayMemberId: '', byeMemberId: '' },
+              ],
+            ])
+          )
+        );
+        if (!preserveMessage) setMessage(null);
+      } catch (error) {
+        if (
+          controller.signal.aborted ||
+          generation !== loadGenerationRef.current ||
+          isAbortError(error)
+        ) {
+          return;
+        }
+        setMessage(error instanceof Error ? error.message : LOAD_FAILED);
+      } finally {
+        if (generation === loadGenerationRef.current) {
+          if (loadAbortControllerRef.current === controller) loadAbortControllerRef.current = null;
+          setIsLoading(false);
+        }
       }
-      setMessage(error instanceof Error ? error.message : LOAD_FAILED);
-    } finally {
-      if (generation === loadGenerationRef.current) {
-        if (loadAbortControllerRef.current === controller) loadAbortControllerRef.current = null;
-        setIsLoading(false);
-      }
-    }
-  }
+    },
+    [currentUserId, leagueId]
+  );
 
   useEffect(() => {
     mutationAbortControllerRef.current?.abort();
@@ -124,7 +130,7 @@ export function useCompetitionSettings({
       mutationAbortControllerRef.current?.abort();
       mutationGenerationRef.current += 1;
     };
-  }, [currentUserId, leagueId]);
+  }, [loadSnapshot]);
 
   /**
    * Sends one change to the competition endpoint. A newer change or a reload aborts this one, and
