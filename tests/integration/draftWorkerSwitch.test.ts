@@ -117,11 +117,13 @@ describe('findDraftsNeedingWorker', () => {
     expect(await needsWorker()).toBe(false);
   });
 
-  it('counts a live draft until its clock has been out for an hour', async () => {
+  it('counts a live draft only within its 15-minute lead window until an hour past deadline', async () => {
     await createDraft({ status: 'LIVE', pickDeadlineAt: minutesFromNow(1) });
     expect(await needsWorker()).toBe(true);
 
     for (const [minutes, needed] of [
+      [16, false],
+      [15, true],
       [-60, true],
       [-61, false],
     ] as const) {

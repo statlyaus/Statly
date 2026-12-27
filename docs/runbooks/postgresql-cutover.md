@@ -251,6 +251,20 @@ changes no rows. Apply it the same way, from the pull request's branch before me
 before it works with the table there. This release fails without it when it loads a league, saves league
 settings, joins or leaves a league, or previews an invite.
 
+### Slow-draft overnight quiet-hours pause
+
+`20261227010000_slow_draft_overnight_pause` adds two nullable integer columns
+(`overnightPauseStartHour` and `overnightPauseEndHour`) to `LeagueSettings` and changes no existing
+rows. Apply it from the pull request's branch before merging. The release before it ignores both
+columns; this release reads them when computing slow-draft pick deadlines.
+
+### Pre-draft pick swaps
+
+`20261227020000_draft_pick_ownership` adds the `DraftPickOwnership` table with foreign keys to
+`Draft` and `LeagueMember` and changes no existing rows. Apply it from the pull request's branch
+before merging. The release before it ignores the table; this release reads it when resolving draft
+turns and projections.
+
 ### Using a Gauntlet club again
 
 `20261224000000_gauntlet_club_reuse` drops the unique index on a player's season and club in

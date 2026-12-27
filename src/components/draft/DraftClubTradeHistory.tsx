@@ -10,10 +10,10 @@ import { draftHubHeroShellClass, draftHubSkyPillClass } from '@/components/draft
 import type { DraftClubTradeRefRow } from '@/lib/draftTrades/contracts';
 import { filterClubTradeRefs } from '@/lib/draftTrades/clubTradeRefSearch';
 import {
-  deriveAflTradeStatlyGrades,
+  statlyGradesForSummary,
   type AflTradeStatlyClubGrade,
-} from '@/lib/aflTradeIntelligence/statlyGradePolicy';
-import { AFL_TRADE_METHODOLOGY_HREF } from '@/types/aflTradeIntelligence';
+} from '@/lib/aflTradeIntelligence/statlyGrade';
+import { AFL_TRADE_METHODOLOGY_HREF } from '@/types/aflTradeIntelligence/methodologyHref';
 import type { AflTradeValueSummary } from '@/types/aflTradeIntelligence';
 import {
   badgeStyles,
@@ -43,7 +43,7 @@ function clubGrade(
   if (!summary) return null;
   const expectedName = normalizedClubName(clubName);
   return (
-    deriveAflTradeStatlyGrades(summary).clubs.find(
+    statlyGradesForSummary(summary).clubs.find(
       (club) => normalizedClubName(club.clubName) === expectedName
     ) ?? null
   );

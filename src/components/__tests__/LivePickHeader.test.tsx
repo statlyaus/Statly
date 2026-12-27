@@ -212,4 +212,106 @@ describe('LivePickHeader', () => {
       expect(screen.queryByRole('button', { name: 'Make the pick now' })).not.toBeInTheDocument();
     });
   });
+
+  it('formats multi-hour slow-draft clocks and renders the slow-draft badge', () => {
+    const fourHoursMs = 4 * 3_600 * 1_000;
+    render(
+      <LivePickHeader
+        draftData={{
+          ...draftData,
+          pickDeadlineAt: new Date(Date.now() + fourHoursMs - 65_000).toISOString(),
+        }}
+        timePerPick={14_400}
+        isYourTurn={false}
+        yourSlot={3}
+      />
+    );
+
+    expect(screen.getByText('Slow draft · 4 hours')).toBeInTheDocument();
+    expect(screen.getByRole('timer')).toHaveTextContent('3h 58m');
+  });
+
+  it('keeps the slow-draft badge and 60s urgency threshold after a pause/resume narrows clock duration', () => {
+    const now = Date.now();
+    render(
+      <LivePickHeader
+        draftData={{
+          ...draftData,
+          pickDeadlineAt: new Date(now + 45_000).toISOString(),
+          clock: {
+            status: 'LIVE',
+            revision: 3,
+            durationSeconds: 600,
+            serverNow: new Date(now).toISOString(),
+            startedAt: new Date(now - 555_000).toISOString(),
+            deadlineAt: new Date(now + 45_000).toISOString(),
+          },
+          clockReceivedAt: now,
+        }}
+        timePerPick={28_800}
+        isYourTurn={false}
+        yourSlot={3}
+      />
+    );
+
+    expect(screen.getByText('Slow draft · 8 hours')).toBeInTheDocument();
+    expect(screen.getByText('Urgent')).toBeInTheDocument();
+  });
+
+  it('deterministically shows outside-quiet-hours and active-quiet-hours badges without distorting pace', () => {
+    vi.useFakeTimers();
+    try {
+      // 2026-06-15 15:00 AEST (05:00 UTC): outside 22:00-07:00 quiet hours.
+      vi.setSystemTime(new Date('2026-06-15T05:00:00.000Z'));
+      const { rerender } = render(
+        <LivePickHeader
+          draftData={{
+            ...draftData,
+            timeZone: 'Australia/Melbourne',
+            overnightPauseStartHour: 22,
+            overnightPauseEndHour: 7,
+            pickDeadlineAt: new Date('2026-06-15T09:00:00.000Z').toISOString(),
+            clock: {
+              status: 'LIVE',
+              revision: 2,
+              // Quiet-hours-extended 13h wall-clock span should not distort the 4h pace badge.
+              durationSeconds: 13 * 3_600,
+              serverNow: '2026-06-15T05:00:00.000Z',
+              startedAt: '2026-06-15T05:00:00.000Z',
+              deadlineAt: '2026-06-15T18:00:00.000Z',
+            },
+            clockReceivedAt: Date.now(),
+          }}
+          timePerPick={14_400}
+          isYourTurn={false}
+          yourSlot={3}
+        />
+      );
+
+      expect(screen.getByText('Slow draft · 4 hours')).toBeInTheDocument();
+      expect(screen.getByText('Overnight pause · 10:00 pm – 7:00 am')).toBeInTheDocument();
+
+      // 2026-06-15 23:00 AEST (13:00 UTC): inside 22:00-07:00 quiet hours.
+      vi.setSystemTime(new Date('2026-06-15T13:00:00.000Z'));
+      rerender(
+        <LivePickHeader
+          draftData={{
+            ...draftData,
+            timeZone: 'Australia/Melbourne',
+            overnightPauseStartHour: 22,
+            overnightPauseEndHour: 7,
+            pickDeadlineAt: new Date('2026-06-16T00:00:00.000Z').toISOString(),
+          }}
+          timePerPick={14_400}
+          isYourTurn={false}
+          yourSlot={3}
+        />
+      );
+
+      expect(screen.getByText('Slow draft · 4 hours')).toBeInTheDocument();
+      expect(screen.getByText('Quiet hours active (resumes 7:00 am)')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

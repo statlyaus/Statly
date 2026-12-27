@@ -93,6 +93,28 @@ describe('matchIntel', () => {
     });
   });
 
+  it('ranks clubs level to one decimal place by their exact percentage, and leaves finals out', () => {
+    const game = (homeClub: string, homePoints: number, final = false) => ({
+      season: 2027,
+      round: final ? 24 : 1,
+      matchUid: `2027-${homeClub}-${final}`,
+      homeClub,
+      awayClub: `${homeClub} opponent`,
+      homePoints,
+      awayPoints: 5000,
+      venue: null,
+      venueKey: '',
+      final,
+    });
+    // 104.32% and 104.34% both read 104.3.
+    const ladder = computeLadderStandings(
+      [game('Adelaide', 5216), game('Sydney', 5217), game('Adelaide', 9000, true)],
+      2027
+    );
+    expect(ladder.get('Sydney')).toMatchObject({ rank: 1, percentage: 104.3 });
+    expect(ladder.get('Adelaide')).toMatchObject({ rank: 2, percentage: 104.3, played: 1 });
+  });
+
   it('ranks teams by premiership points then percentage', () => {
     const ladder = computeLadderStandings(
       [
@@ -104,7 +126,9 @@ describe('matchIntel', () => {
           awayClub: 'Richmond',
           homePoints: 100,
           awayPoints: 50,
+          venue: 'MCG',
           venueKey: 'mcg',
+          final: false,
         },
         {
           season: 2027,
@@ -114,7 +138,9 @@ describe('matchIntel', () => {
           awayClub: 'Geelong',
           homePoints: 80,
           awayPoints: 70,
+          venue: 'SCG',
           venueKey: 'scg',
+          final: false,
         },
       ],
       2027

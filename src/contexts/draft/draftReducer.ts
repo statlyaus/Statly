@@ -40,6 +40,7 @@ export type Action =
   | {
       type: 'SET_AVAILABLE_PLAYERS';
       players: DraftPlayer[];
+      draftedPlayers?: DraftPlayer[];
       selectedCategories?: FantasyCategoryKey[];
       categoryDirections?: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
       positionLimits?: DraftPositionLimits | null;
@@ -106,12 +107,24 @@ export function mergeSnapshotState(
   if (!snapshot.draft && state.draft) return { ...state, isLoading: false };
 
   const incomingDraft =
-    !snapshot.includesDraftType && snapshot.draft && state.draft
+    snapshot.draft && state.draft
       ? {
           ...snapshot.draft,
+          ...(!snapshot.includesPickOwnerships && state.draft.pickOwnerships !== undefined
+            ? { pickOwnerships: state.draft.pickOwnerships }
+            : {}),
           settings: {
             ...snapshot.draft.settings,
-            draftType: state.draft.settings.draftType,
+            ...(!snapshot.includesDraftType ? { draftType: state.draft.settings.draftType } : {}),
+            ...(!snapshot.includesTimePerPick
+              ? { timePerPick: state.draft.settings.timePerPick }
+              : {}),
+            ...(!snapshot.includesOvernightPause
+              ? {
+                  overnightPauseStartHour: state.draft.settings.overnightPauseStartHour ?? null,
+                  overnightPauseEndHour: state.draft.settings.overnightPauseEndHour ?? null,
+                }
+              : {}),
           },
         }
       : snapshot.draft;
@@ -525,10 +538,18 @@ export function reducer(state: DraftState, action: Action): DraftState {
       const next = mergeSnapshotState(state, action.snapshot);
       return { ...next, connection: { ...next.connection, lastPersistedSyncAt: Date.now() } };
     }
-    case 'SET_AVAILABLE_PLAYERS':
+    case 'SET_AVAILABLE_PLAYERS': {
+      const nextDirectory: Record<string, DraftPlayer> = { ...(state.playerDirectory ?? {}) };
+      for (const player of action.players) {
+        nextDirectory[String(player.id)] = player;
+      }
+      for (const player of action.draftedPlayers ?? []) {
+        nextDirectory[String(player.id)] = player;
+      }
       return {
         ...state,
         availablePlayers: excludeDraftedAvailablePlayers(action.players, state.picks),
+        playerDirectory: nextDirectory,
         draftReadiness: action.draftReadiness ?? state.draftReadiness,
         selectedCategories: action.selectedCategories ?? state.selectedCategories,
         categoryDirections: action.categoryDirections ?? state.categoryDirections,
@@ -537,11 +558,13 @@ export function reducer(state: DraftState, action: Action): DraftState {
         statSeasons: action.statSeasons ?? state.statSeasons,
         error: null,
       };
+    }
     case 'SET_STAT_SEASON':
       return {
         ...state,
         statSeason: action.season,
         availablePlayers: [],
+        playerDirectory: {},
         error: null,
       };
     case 'SET_WATCHLIST':

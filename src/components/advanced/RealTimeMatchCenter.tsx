@@ -2,8 +2,6 @@
 
 import React, { useState, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
-import Badge from '@/components/ui/Badge';
 import {
   badgeStyles,
   chipStyles,
@@ -94,24 +92,14 @@ export default function RealTimeMatchCenter({
   );
 
   const matchesSection = (
-    <motion.div
-      key="matches"
-      id="tabpanel-matches"
-      role="tabpanel"
-      aria-labelledby="tab-matches"
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -20 }}
-      className="space-y-6"
-    >
+    <div id="tabpanel-matches" role="tabpanel" aria-labelledby="tab-matches" className="space-y-6">
       {liveMatches.length > 0 ? (
         <div>
           <h2 className="heading-card text-foreground mb-4">Live now</h2>
           <div className="grid gap-4 md:grid-cols-2">
             {liveMatches.map((m) => (
-              <motion.div
+              <div
                 key={`${m.home_team}-${m.away_team}-${m.start_time_utc}`}
-                layout
                 className="bg-card rounded-lg border-2 p-4"
               >
                 <div className="flex items-center justify-between mb-3">
@@ -133,7 +121,7 @@ export default function RealTimeMatchCenter({
                     <div className="font-semibold text-foreground">{m.away_team}</div>
                   </div>
                 </div>
-              </motion.div>
+              </div>
             ))}
           </div>
         </div>
@@ -145,21 +133,13 @@ export default function RealTimeMatchCenter({
           </div>
         </div>
       )}
-    </motion.div>
+    </div>
   );
 
   const topPerformersSection = (
-    <motion.div
-      key="live-players"
-      id="tabpanel-live-players"
-      role="tabpanel"
-      aria-labelledby="tab-live-players"
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -20 }}
-    >
+    <div id="tabpanel-live-players" role="tabpanel" aria-labelledby="tab-live-players">
       <LivePlayersTable players={playerStats.slice(0, 12)} />
-    </motion.div>
+    </div>
   );
 
   const formattedLastUpdate = useMemo(
@@ -207,19 +187,13 @@ export default function RealTimeMatchCenter({
             })}
           >
             <span>{tab.label}</span>
-            {tab.count > 0 && (
-              <Badge variant="secondary" size="sm">
-                {tab.count}
-              </Badge>
-            )}
+            {tab.count > 0 && <span className={badgeStyles()}>{tab.count}</span>}
           </button>
         ))}
       </div>
 
-      <AnimatePresence mode="wait">
-        {activeTab === 'matches' && matchesSection}
-        {activeTab === 'live-players' && topPerformersSection}
-      </AnimatePresence>
+      {activeTab === 'matches' && matchesSection}
+      {activeTab === 'live-players' && topPerformersSection}
     </div>
   );
 }
@@ -340,11 +314,7 @@ function LivePlayersTable({ players }: { players: readonly LivePlayerRow[] }) {
                 </Link>
                 <span className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
                   <span>{p.team}</span>
-                  {p.position ? (
-                    <Badge variant="outline" size="sm">
-                      {p.position}
-                    </Badge>
-                  ) : null}
+                  {p.position ? <span className={badgeStyles()}>{p.position}</span> : null}
                 </span>
               </th>
               {REAL_DATA_NINE_CATEGORY_PRESET.map((key) => (

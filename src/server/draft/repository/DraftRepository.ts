@@ -142,6 +142,9 @@ function toSettingsSnapshot(settings: {
   rosterSize: number;
   benchSize: number;
   pickSeconds: number;
+  timeZone?: string | null;
+  overnightPauseStartHour?: number | null;
+  overnightPauseEndHour?: number | null;
   positionLimitsJson: PrismaNS.JsonValue;
   draftType: 'SNAKE' | 'LINEAR';
 }): DraftSettingsSnapshot {
@@ -150,6 +153,9 @@ function toSettingsSnapshot(settings: {
     rosterSize: settings.rosterSize,
     benchSize: settings.benchSize,
     pickSeconds: settings.pickSeconds,
+    timeZone: settings.timeZone ?? 'UTC',
+    overnightPauseStartHour: settings.overnightPauseStartHour ?? null,
+    overnightPauseEndHour: settings.overnightPauseEndHour ?? null,
     selectedCategories,
     categoryDirections: normalizeCategoryDirections(
       selectedCategories,
@@ -447,6 +453,10 @@ export class DraftRepository {
           },
         },
         picks: { orderBy: { overall: 'asc' } },
+        pickOwnerships: {
+          orderBy: [{ round: 'asc' }, { originalSlot: 'asc' }],
+          select: { round: true, originalSlot: true, ownerMemberId: true },
+        },
       },
     });
 
@@ -477,6 +487,11 @@ export class DraftRepository {
       participants: draft.orders.map(toParticipantSnapshot),
       managerUserIds: leagueManagerUserIds(draft.league),
       picks: draft.picks.map(toPickSnapshot),
+      pickOwnerships: (draft.pickOwnerships ?? []).map((entry) => ({
+        round: entry.round,
+        originalSlot: entry.originalSlot,
+        ownerMemberId: entry.ownerMemberId,
+      })),
     };
   }
 

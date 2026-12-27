@@ -1,10 +1,12 @@
 'use client';
 
-import { motion } from 'framer-motion';
 import { CheckCircle2, Play } from 'lucide-react';
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { formatOvernightPauseWindow, normalizeOvernightPauseWindow } from '@/lib/draftQuietHours';
+import { formatPickClock, isSlowDraftPickSeconds } from '@/lib/draftSettings';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { DraftOrderSection } from './DraftOrderSection';
+import { DraftPickTradesSection } from './DraftPickTradesSection';
 import { getStatusBadge } from './draftManagerParts';
 import type { ExistingDraft } from '../draftManagerHelpers';
 import type { DraftManagerState } from './useDraftManager';
@@ -22,13 +24,17 @@ export function ExistingDraftCard({
   const { isSavingOrder, ...order } = useExistingDraftOrder(manager, existingDraft);
   const canSetOrder =
     isCommissioner && existingDraft.status === 'SCHEDULED' && existingDraft.order.length > 0;
+  const quietWindowLabel = isSlowDraftPickSeconds(draftSettings.timePerPick)
+    ? formatOvernightPauseWindow(
+        normalizeOvernightPauseWindow(
+          draftSettings.overnightPauseStartHour,
+          draftSettings.overnightPauseEndHour
+        )
+      )
+    : null;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="p-6 max-md:p-4"
-    >
+    <div className="p-6 max-md:p-4">
       <div className="flex items-center justify-between max-md:flex-col max-md:items-stretch max-md:gap-4">
         <div>
           <div className="mb-2 flex items-center space-x-3 max-md:flex-wrap">
@@ -41,6 +47,10 @@ export function ExistingDraftCard({
           </p>
           <p className="text-sm text-muted-foreground">
             Scheduled: {formatLeagueTime(existingDraft.startAt, draftSettings.timeZone)}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Pick clock: {formatPickClock(draftSettings.timePerPick)}
+            {quietWindowLabel ? ` · overnight pause ${quietWindowLabel}` : ''}
           </p>
         </div>
         <button
@@ -65,6 +75,7 @@ export function ExistingDraftCard({
           />
         </div>
       )}
-    </motion.div>
+      <DraftPickTradesSection manager={manager} existingDraft={existingDraft} />
+    </div>
   );
 }

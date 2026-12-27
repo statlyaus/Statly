@@ -91,6 +91,7 @@ interface PlayerGridControlsProps {
   totalPlayers: number;
   hasActiveFilters: boolean;
   onClearAllFilters?: () => void;
+  onExportCsv?: () => void;
   canManageShortlist?: boolean;
   canManageQueue?: boolean;
 }
@@ -130,6 +131,7 @@ export function PlayerGridControls({
   totalPlayers,
   hasActiveFilters,
   onClearAllFilters,
+  onExportCsv,
   canManageShortlist = true,
   canManageQueue = canManageShortlist,
 }: PlayerGridControlsProps): React.JSX.Element {
@@ -432,6 +434,8 @@ export function PlayerGridControls({
             >
               <option value="ALL">All available players</option>
               {canManageShortlist ? <option value="WATCHLIST">Watchlist only</option> : null}
+              {canManageShortlist ? <option value="HIDE_AVOID">Hide Avoid / Fade</option> : null}
+              {canManageShortlist ? <option value="AVOID">Avoid / Fade only</option> : null}
               {canManageQueue ? <option value="QUEUED">Pre-draft queue only</option> : null}
               <option value="HEALTHY">Healthy only</option>
             </select>
@@ -494,15 +498,34 @@ export function PlayerGridControls({
             <span className="ml-2">Filtered by your current search and sort.</span>
           )}
         </div>
-        {hasActiveFilters && onClearAllFilters ? (
-          <button
-            type="button"
-            onClick={onClearAllFilters}
-            className={buttonStyles({ variant: 'outline', size: 'sm' })}
-          >
-            Reset filters
-          </button>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {onExportCsv && filteredPlayerCount > 0 ? (
+            <button
+              type="button"
+              onClick={onExportCsv}
+              className={buttonStyles({
+                variant: 'outline',
+                size: 'sm',
+                className: 'max-sm:min-h-11',
+              })}
+            >
+              Export CSV
+            </button>
+          ) : null}
+          {hasActiveFilters && onClearAllFilters ? (
+            <button
+              type="button"
+              onClick={onClearAllFilters}
+              className={buttonStyles({
+                variant: 'outline',
+                size: 'sm',
+                className: 'max-sm:min-h-11',
+              })}
+            >
+              Reset filters
+            </button>
+          ) : null}
+        </div>
       </div>
     </div>
   );

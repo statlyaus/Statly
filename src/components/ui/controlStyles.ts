@@ -126,17 +126,24 @@ export const badgeStyles = cva(
 /**
  * Filter and choice chips (style guide, "Chips and segmented controls"): crisp 6px corners with a
  * 1px edge, a quiet fill on hover, and sun with ink text when picked. 44px tall for phones.
+ * `tone: 'ink'` picks in the ground's text colour, for a screen whose one sun area is elsewhere;
+ * `onGround` leaves the unpicked chips clear on a cobalt or ink ground.
  */
 export const chipStyles = cva(
   `inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-cut border border-input px-4 font-display text-sm font-semibold transition ${focusOutline}`,
   {
     variants: {
-      picked: {
-        true: 'border-foreground bg-warning text-warning-foreground',
-        false: 'bg-card text-foreground hover:bg-muted',
-      },
+      picked: { true: 'border-foreground', false: 'text-foreground' },
+      tone: { sun: '', ink: '' },
+      onGround: { true: '', false: '' },
     },
-    defaultVariants: { picked: false },
+    compoundVariants: [
+      { picked: true, tone: 'sun', class: 'bg-warning text-warning-foreground' },
+      { picked: true, tone: 'ink', class: 'bg-foreground text-background' },
+      { picked: false, onGround: false, class: 'bg-card hover:bg-muted' },
+      { picked: false, onGround: true, class: 'bg-transparent hover:bg-foreground/15' },
+    ],
+    defaultVariants: { picked: false, tone: 'sun', onGround: false },
   }
 );
 

@@ -71,7 +71,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
                 name: true,
                 ownerId: true,
                 categoriesJson: true,
-                settings: { select: { draftType: true, pickSeconds: true } },
+                settings: {
+                  select: {
+                    draftType: true,
+                    pickSeconds: true,
+                    timeZone: true,
+                    overnightPauseStartHour: true,
+                    overnightPauseEndHour: true,
+                  },
+                },
                 members: { select: LEAGUE_MANAGER_MEMBER_SELECT },
               },
             },
@@ -92,6 +100,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
               select: { madeAt: true, overall: true },
               orderBy: [{ overall: 'desc' }],
               take: 1,
+            },
+            pickOwnerships: {
+              orderBy: [{ round: 'asc' }, { originalSlot: 'asc' }],
+              select: { round: true, originalSlot: true, ownerMemberId: true },
             },
             _count: { select: { picks: true } },
           },
@@ -120,6 +132,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const lastUpdated = new Date(Math.max(...timestamps));
     const managerUserIds = draftTimes.league ? leagueManagerUserIds(draftTimes.league) : [];
 
+    const pickOwnerships = (draftTimes.pickOwnerships ?? []).map((entry) => ({
+      round: entry.round,
+      originalSlot: entry.originalSlot,
+      ownerMemberId: entry.ownerMemberId,
+    }));
+    const pickOwnershipDigest = pickOwnerships
+      .map((entry) => `${entry.round}:${entry.originalSlot}=${entry.ownerMemberId}`)
+      .join(',');
+
     // Include every durable clock discriminator so timer-only transitions cannot return 304.
     const etagBase = [
       id,
@@ -133,6 +154,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       draftTimes.pickStartedAt?.toISOString() ?? '',
       draftTimes.pickDeadlineAt?.toISOString() ?? '',
       draftTimes.pausedRemainingSeconds ?? '',
+      draftTimes.league?.settings?.timeZone ?? '',
+      draftTimes.league?.settings?.overnightPauseStartHour ?? '',
+      draftTimes.league?.settings?.overnightPauseEndHour ?? '',
+      pickOwnershipDigest,
       draftReadiness.playerPool.availableCount,
       draftReadiness.status,
       managerUserIds.join(','),
@@ -208,6 +233,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       leagueSize: draft.orders.length,
       draftType: draft.league?.settings?.draftType || 'SNAKE',
       timePerPick: draft.league?.settings?.pickSeconds || 120,
+      timeZone: draft.league?.settings?.timeZone || 'Australia/Melbourne',
+      overnightPauseStartHour: draft.league?.settings?.overnightPauseStartHour ?? null,
+      overnightPauseEndHour: draft.league?.settings?.overnightPauseEndHour ?? null,
       status: draft.status,
       currentPick: draft.currentPick,
       totalPicks: draft.totalPicks,
@@ -233,6 +261,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         },
       })),
       managerUserIds,
+      pickOwnerships,
       // Summaries instead of heavy arrays
       picksSummary: {
         count: picksCount,

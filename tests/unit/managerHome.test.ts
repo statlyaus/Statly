@@ -112,9 +112,10 @@ function round(status: 'scheduled' | 'no_matchup' | 'in_progress' | 'final', n: 
   };
 }
 
-function standing(memberId: string, wins: number, losses: number) {
+function standing(memberId: string, wins: number, losses: number, leagueId = 'league-1') {
   return {
     id: `standing-${memberId}`,
+    leagueId,
     memberId,
     wins,
     losses,

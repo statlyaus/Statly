@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 import { AflTradeValueUnavailablePanel } from '@/components/draft/AflTradeValueUnavailablePanel';
-import { deriveAflTradeStatlyGradesFromDetail } from '@/lib/aflTradeIntelligence/statlyGradePolicy';
+import { statlyGradesForDetail } from '@/lib/aflTradeIntelligence/statlyGrade';
 import type {
   AflTradeAssetValueResult,
   AflTradeClubValue,
@@ -211,7 +211,7 @@ export function AflTradeValueDetailPanel({ analysis }: AflTradeValueDetailPanelP
         </h3>
         <div className="mt-4 space-y-4">
           {numerical.map((value) => {
-            const statlyGrades = deriveAflTradeStatlyGradesFromDetail(value);
+            const statlyGrades = statlyGradesForDetail(value);
             return (
               <section key={value.view} aria-labelledby={`trade-value-${value.view}-heading`}>
                 <h4

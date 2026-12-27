@@ -12,12 +12,13 @@ import {
   type ByeRoundFilter,
   type PositionalVorpConfig,
 } from '@/lib/players/positionalVorp';
+import { isAvoidWatchlistNote } from '@/lib/players/watchlistNotes';
 import { getTeamName } from '@/lib/teamLogos';
 import type { DraftPlayer, DraftPlayerSeasonSummary } from '@/types/draft';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 
 export type StatDisplayBasis = 'perGame' | 'totals';
-export type ShortlistFilter = 'ALL' | 'WATCHLIST' | 'QUEUED' | 'HEALTHY';
+export type ShortlistFilter = 'ALL' | 'WATCHLIST' | 'QUEUED' | 'HEALTHY' | 'HIDE_AVOID' | 'AVOID';
 
 export interface ProjectedResearchPlayer extends DraftPlayer {
   /** Year-over-year Statly Z change vs `statsSeason - 1` when both seasons have games played. */
@@ -237,6 +238,7 @@ export interface ResearchFilterCriteria {
   shortlistFilter?: ShortlistFilter;
   watchedIds?: ReadonlySet<string>;
   queuedIds?: ReadonlySet<string>;
+  notesByPlayerId?: ReadonlyMap<string, string>;
 }
 
 function normalizeSearchText(value: string | null | undefined): string {
@@ -307,6 +309,18 @@ export function filterResearchPlayers<T extends ProjectedResearchPlayer>(
       return false;
     }
     if (shortlistFilter === 'HEALTHY' && player.injuryStatus && player.injuryStatus !== 'healthy') {
+      return false;
+    }
+    if (
+      shortlistFilter === 'HIDE_AVOID' &&
+      isAvoidWatchlistNote(criteria.notesByPlayerId?.get(player.id))
+    ) {
+      return false;
+    }
+    if (
+      shortlistFilter === 'AVOID' &&
+      !isAvoidWatchlistNote(criteria.notesByPlayerId?.get(player.id))
+    ) {
       return false;
     }
 

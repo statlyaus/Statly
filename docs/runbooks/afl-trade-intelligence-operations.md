@@ -125,9 +125,9 @@ page that fails those checks is a warning and does not fail the run.
 `_acme-challenge` text records, which Google uses for ownership and certificates. The old Netlify site
 (`statly-staging`) still holds the last version deployed there, on 2026-12-21 (`39df78b3b`). To go back
 to it, point the `A` record at `75.2.60.5` and `www` at `statly-staging.netlify.app`; the records are
-cached for an hour, so allow that long. The "Deploy production" workflow is the old Netlify deploy and
-no longer changes the live site. Netlify builds nothing by itself: `netlify.toml` cancels every build that a
-push or pull request starts. If a trades-only deployment ever serves the real site again, a passing
+cached for an hour, so allow that long. The old Netlify deploy workflow and scheduled functions have
+been retired, and `netlify.toml` cancels every build that a push or pull request starts while the
+legacy site stays linked in Netlify. If a trades-only deployment ever serves the real site again, a passing
 load failure there counts as switched off, and trade and club pages keep saying so until the next deploy.
 
 **Caching.** The home, `/afl`, `/draft`, legal pages and `/sitemap.xml` are cached at Firebase Hosting's
@@ -4024,6 +4024,9 @@ npm run outcomes:grading:close-traded-on -- --in <absolute-path.json> --out <abs
 
 - It checks the input bundle's content addresses, never overwrites `--out`, and prints the new bundle id
   and each player whose latest value moved, old and new.
+- It also closes the stint of each player in `valuation/reviewedDelistings.ts`. To fix a player who shows as
+  still at a club that delisted him, add him there with the club's announcement as the source, then run
+  this command on the live bundle's file.
 - A bid's last spent pick can carry two players: its share of the nominee, and the leftover pick's player.
   When one was traded on, another pick spent on the bid gives the nominee's part by the shares. With no such
   pick it refuses; compute the value lines again for that bundle.
@@ -4894,6 +4897,21 @@ the builder wrote it from, and only an unproven row is tested against the whole 
 envelopes meet in one window partition per fact ID. On a local PostgreSQL 16 the season finalization
 fell from about 155 to about 50 seconds, and to about 46 seconds with hash and merge joins
 disabled. The checks, exceptions and outcomes are unchanged.
+
+The build analyses the new input set's tables just before it finalizes them, in the same transaction.
+Autovacuum cannot do that, because it does not see uncommitted rows. PostgreSQL would otherwise plan
+the checks with statistics that cover only earlier seasons, or none, and expect a single row for the
+new season. On a local PostgreSQL 16 a 20,093-row season took 83 seconds to finalize with only earlier
+seasons analysed, and 49 seconds with the `ANALYZE`, which itself takes about one second.
+
+`ANALYZE` holds its lock on those tables until the build commits. It runs with `SKIP_LOCKED`, so a
+second season written at the same time does not wait: PostgreSQL logs a warning that it skipped the
+tables, and that season may finalize more slowly with the same outcome. A manual `VACUUM` or `ANALYZE`
+of the same tables has the same effect on a build.
+
+The role that runs the build must own these tables, or own the database. For any other role
+PostgreSQL skips the `ANALYZE` with a "permission denied to analyze" warning, and the season finalizes
+at the slower speed.
 
 Migration 0242 evaluates provider identity-assignment continuity once per assignment case rather
 than once per row. The season build's decoded-row load asked

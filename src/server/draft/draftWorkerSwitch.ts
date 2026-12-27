@@ -46,7 +46,10 @@ export async function findDraftsNeedingWorker(now = new Date()): Promise<string[
     prisma.draft.findMany({
       where: {
         status: DraftStatus.LIVE,
-        pickDeadlineAt: { gte: new Date(nowMs - DRAFT_WORKER_STALLED_MS) },
+        pickDeadlineAt: {
+          gte: new Date(nowMs - DRAFT_WORKER_STALLED_MS),
+          lte: new Date(nowMs + DRAFT_WORKER_LEAD_MS),
+        },
       },
       select: { id: true },
     }),
@@ -153,9 +156,19 @@ export async function startDraftWorkerIfNeeded(now = new Date()): Promise<DraftW
  * no worker made it), so it does not wait for the next check. Never throws: the change is already
  * saved, and the check retries.
  */
-export async function wakeDraftWorker(draftId: string): Promise<void> {
+export async function wakeDraftWorker(
+  draftId: string,
+  pickDeadlineAt?: string | Date | null
+): Promise<void> {
   const job = configuredJob();
   if (!job) return;
+  if (pickDeadlineAt) {
+    const deadlineMs =
+      pickDeadlineAt instanceof Date ? pickDeadlineAt.getTime() : Date.parse(pickDeadlineAt);
+    if (Number.isFinite(deadlineMs) && deadlineMs - Date.now() > DRAFT_WORKER_LEAD_MS) {
+      return;
+    }
+  }
   try {
     await startDraftWorker(job);
   } catch (error) {

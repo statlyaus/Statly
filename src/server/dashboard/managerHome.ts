@@ -466,7 +466,7 @@ export async function loadManagerHome(
   type StandingRow = (typeof allStandings)[number];
   const standingsByLeague = new Map<string, StandingRow[]>();
   for (const row of allStandings) {
-    const leagueId = row.leagueId ?? completedMemberships[0]?.league.id;
+    const leagueId = row.leagueId;
     if (!leagueId) continue;
     const list = standingsByLeague.get(leagueId);
     if (list) list.push(row);
@@ -476,7 +476,7 @@ export async function loadManagerHome(
   type FinalScoreRow = (typeof allFinalScores)[number];
   const finalScoresByLeague = new Map<string, FinalScoreRow[]>();
   for (const row of allFinalScores) {
-    const leagueId = row.leagueId ?? completedMemberships[0]?.league.id;
+    const leagueId = row.leagueId;
     if (!leagueId) continue;
     const list = finalScoresByLeague.get(leagueId);
     if (list) list.push(row);

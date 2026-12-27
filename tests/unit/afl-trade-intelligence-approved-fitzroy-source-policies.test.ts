@@ -5,7 +5,7 @@ import {
   type ApprovedAflTradeFitzRoyFieldSets,
 } from '@/server/aflTradeIntelligence/source/approvedFitzRoySourcePolicies';
 import { createApprovedAflTradeFitzRoyGateRecords } from '@/server/aflTradeIntelligence/source/approvedFitzRoyGateRecords';
-import { evaluateAflTradeGate0A } from '@/server/aflTradeIntelligence/source/sourceContracts';
+import { evaluateAflTradeGate0A } from '@/server/aflTradeIntelligence/source/gate0aEvaluation';
 import { createRetainedFitzRoyPrivateUseRenewal } from '@/server/aflTradeIntelligence/source/retainedFitzRoyPrivateUseRenewal';
 import { createAflTradeContentAddress } from '@/server/aflTradeIntelligence/artifacts/contentAddress';
 

@@ -1,10 +1,6 @@
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const routeMocks = vi.hoisted(() => ({
-  loadLobbySchemaDiagnostic: vi.fn(),
-}));
-
 vi.mock('@/lib/firebaseAdmin', () => ({ adminDb: {} }));
 vi.mock('@/lib/logger', () => ({
   logger: {
@@ -15,23 +11,12 @@ vi.mock('@/lib/logger', () => ({
   },
 }));
 vi.mock('@/lib/prisma', () => ({ prisma: {} }));
-vi.mock('@/server/diagnostics/lobbySchemaDiagnostic', () => ({
-  loadLobbySchemaDiagnostic: routeMocks.loadLobbySchemaDiagnostic,
-}));
 
 import { GET as getTestDraft, POST as createTestDraft } from '@/app/api/create-test-draft/route';
-import { GET as getDraftDebug } from '@/app/api/drafts/[id]/debug/route';
-import { GET as getLobbyDiagnostic } from '@/app/api/test-lobby/route';
 
 const guardedHandlers = [
   { name: 'create-test-draft POST', invoke: () => createTestDraft(request('POST')) },
   { name: 'create-test-draft GET', invoke: () => getTestDraft(request('GET')) },
-  {
-    name: 'draft debug GET',
-    invoke: () =>
-      getDraftDebug(request('GET'), { params: Promise.resolve({ id: 'draft-not-read' }) }),
-  },
-  { name: 'test-lobby GET', invoke: () => getLobbyDiagnostic(request('GET')) },
 ] as const;
 
 describe('disabled development tool routes', () => {
@@ -50,7 +35,6 @@ describe('disabled development tool routes', () => {
       success: false,
       error: { message: 'Not Found', code: 'NOT_FOUND' },
     });
-    expect(routeMocks.loadLobbySchemaDiagnostic).not.toHaveBeenCalled();
   });
 });
 

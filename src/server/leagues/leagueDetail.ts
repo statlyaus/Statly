@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { cache } from 'react';
+
 import { logger } from '@/lib/logger';
 import { inActiveSeason } from '@/server/leagues/activeSeason';
 import { prisma } from '@/lib/prisma';
@@ -35,7 +37,8 @@ export type LeagueDetailFailure = {
 
 export type LeagueDetailResult = LeagueDetailSuccess | LeagueDetailFailure;
 
-export async function loadAuthorizedLeagueDetail(
+/** Read once per page render: the page and its title both ask for it. */
+export const loadAuthorizedLeagueDetail = cache(async function loadAuthorizedLeagueDetail(
   leagueId: string,
   userId: string | null
 ): Promise<LeagueDetailResult> {
@@ -49,29 +52,28 @@ export async function loadAuthorizedLeagueDetail(
   }
 
   return loadLeagueDetail(leagueId, userId);
-}
+});
 
 async function loadLeagueDetail(
   leagueId: string,
   viewerUserId: string
 ): Promise<LeagueDetailResult> {
   try {
-    const prismaLeague = await prisma.league.findUnique({
-      where: { id: leagueId },
-      include: {
-        settings: true,
-        members: {
+    const [prismaLeague, draftReadiness, waiverPriorityRows, unclaimedMigrationSlotCount] =
+      await Promise.all([
+        prisma.league.findUnique({
+          where: { id: leagueId },
           include: {
-            user: true,
+            settings: true,
+            members: {
+              include: {
+                user: true,
+              },
+              orderBy: { joinedAt: 'asc' },
+            },
+            drafts: ACTIVE_SEASON_DRAFT,
           },
-          orderBy: { joinedAt: 'asc' },
-        },
-        drafts: ACTIVE_SEASON_DRAFT,
-      },
-    });
-
-    if (prismaLeague) {
-      const [draftReadiness, waiverPriorityRows, unclaimedMigrationSlotCount] = await Promise.all([
+        }),
         getLeagueDraftOperationalReadiness(prisma, { leagueId }),
         prisma.waiverPriority.findMany({
           where: { leagueId, ...inActiveSeason(leagueId) },
@@ -80,6 +82,8 @@ async function loadLeagueDetail(
         }),
         prisma.leagueMigrationSlot.count({ where: { leagueId, status: 'UNCLAIMED' } }),
       ]);
+
+    if (prismaLeague) {
       const activeMembers = prismaLeague.members.filter(isActivePrismaMembership);
       const members = activeMembers.map((member) => ({
         id: member.id,

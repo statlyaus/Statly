@@ -1,5 +1,7 @@
 import type { DraftClockPayload } from '@/services/realtime/draftStateWire';
 import { getDraftPickCoordinate, type DraftOrderType } from '@/lib/draftOrder';
+import { resolvePickOwnerMemberId, type DraftPickOwnershipEntry } from '@/lib/draftPickOwnership';
+import { isSlowDraftPickSeconds } from '@/lib/draftSettings';
 
 export type DraftRoomStatus =
   'SCHEDULED' | 'LOBBY' | 'COUNTDOWN' | 'LIVE' | 'PAUSED' | 'COMPLETED' | 'CANCELLED' | string;
@@ -47,6 +49,7 @@ export type DraftRoomSequenceSlot = {
   isUserPick: boolean;
   displayName: string;
   teamName?: string;
+  tradedFromName?: string;
   picksUntil: number;
   estimatedSecondsUntil: number;
   player?: NonNullable<DraftRoomPick['player']>;
@@ -78,6 +81,11 @@ function toSlot(participant: DraftRoomParticipant): number {
   return Number(participant.slot ?? participant.draftOrder ?? 0);
 }
 
+function toMemberId(participant: DraftRoomParticipant | undefined): string | undefined {
+  const id = participant?.member?.id ?? participant?.id;
+  return id ? String(id) : undefined;
+}
+
 export function getSlotForOverallPick(
   overall: number,
   teamCount: number,
@@ -100,6 +108,7 @@ export function buildDraftRoomSequence(input: {
   totalPicks: number;
   participants: DraftRoomParticipant[];
   picks: DraftRoomPick[];
+  pickOwnerships?: ReadonlyArray<DraftPickOwnershipEntry>;
   yourSlot?: number;
   status?: DraftRoomStatus;
   timePerPick?: number;
@@ -116,6 +125,16 @@ export function buildDraftRoomSequence(input: {
   const participantsBySlot = new Map(
     input.participants.map((participant) => [toSlot(participant), participant])
   );
+  const participantsByMemberId = new Map<string, DraftRoomParticipant>();
+  const slotToMemberId = new Map<number, string>();
+  for (const participant of input.participants) {
+    const slot = toSlot(participant);
+    const memberId = toMemberId(participant);
+    if (memberId) {
+      participantsByMemberId.set(memberId, participant);
+      if (slot > 0) slotToMemberId.set(slot, memberId);
+    }
+  }
   const picksByOverall = new Map(input.picks.map((pick) => [Number(pick.overall), pick]));
   const isComplete = phase === 'COMPLETED' || currentPick > totalPicks;
   const safeCurrent = isComplete ? totalPicks : Math.min(currentPick, Math.max(totalPicks, 1));
@@ -134,9 +153,31 @@ export function buildDraftRoomSequence(input: {
       ? Number(input.yourSlot)
       : null;
 
-  const buildSlot = (overall: number): DraftRoomSequenceSlot => {
+  const resolveOwnerForPick = (overall: number) => {
+    const round = teamCount > 0 ? Math.ceil(overall / teamCount) : 1;
     const slot = getSlotForOverallPick(overall, teamCount, draftType);
-    const participant = participantsBySlot.get(slot);
+    const originalParticipant = participantsBySlot.get(slot);
+    const ownerMemberId = resolvePickOwnerMemberId(
+      round,
+      slot,
+      slotToMemberId,
+      input.pickOwnerships
+    );
+    const ownerParticipant =
+      (ownerMemberId ? participantsByMemberId.get(ownerMemberId) : undefined) ??
+      originalParticipant;
+    const ownerSlot = ownerParticipant ? toSlot(ownerParticipant) : slot;
+    const isTraded = Boolean(
+      ownerParticipant &&
+      originalParticipant &&
+      toMemberId(ownerParticipant) !== toMemberId(originalParticipant)
+    );
+    return { round, slot, ownerSlot, ownerParticipant, originalParticipant, isTraded };
+  };
+
+  const buildSlot = (overall: number): DraftRoomSequenceSlot => {
+    const { round, slot, ownerSlot, ownerParticipant, originalParticipant, isTraded } =
+      resolveOwnerForPick(overall);
     const pick = picksByOverall.get(overall);
     const status: DraftRoomSequenceSlot['status'] =
       overall === safeCurrent && !isComplete
@@ -144,16 +185,25 @@ export function buildDraftRoomSequence(input: {
         : overall < safeCurrent || Boolean(pick)
           ? 'completed'
           : 'upcoming';
-    const member = participant?.member;
+    const member = ownerParticipant?.member;
+    const originalMember = originalParticipant?.member;
+    const tradedFromName = isTraded
+      ? (originalMember?.teamName ??
+        originalParticipant?.teamName ??
+        originalMember?.displayName ??
+        originalParticipant?.displayName ??
+        `Team ${slot}`)
+      : undefined;
 
     return {
       overall,
-      round: teamCount > 0 ? Math.ceil(overall / teamCount) : 1,
+      round,
       slot,
       status,
-      isUserPick: slot === validYourSlot,
-      displayName: member?.displayName ?? participant?.displayName ?? `Team ${slot}`,
-      teamName: member?.teamName ?? participant?.teamName,
+      isUserPick: validYourSlot !== null && ownerSlot === validYourSlot,
+      displayName: member?.displayName ?? ownerParticipant?.displayName ?? `Team ${slot}`,
+      teamName: member?.teamName ?? ownerParticipant?.teamName,
+      ...(tradedFromName ? { tradedFromName } : {}),
       picksUntil: Math.max(0, overall - safeCurrent),
       estimatedSecondsUntil: Math.max(0, overall - safeCurrent) * timePerPick,
       player: pick?.player,
@@ -165,7 +215,7 @@ export function buildDraftRoomSequence(input: {
 
   if (validYourSlot !== null && !isComplete) {
     for (let overall = safeCurrent; overall <= totalPicks; overall += 1) {
-      if (getSlotForOverallPick(overall, teamCount, draftType) === validYourSlot) {
+      if (resolveOwnerForPick(overall).ownerSlot === validYourSlot) {
         nextUserPick = slots.find((slot) => slot.overall === overall) ?? buildSlot(overall);
         break;
       }
@@ -314,7 +364,15 @@ export function getDraftRoomTimerState(input: {
     };
   }
 
-  if (remainingSeconds <= 15) {
+  // Resuming a paused slow draft narrows clock.durationSeconds to the remaining time, so check the
+  // configured pick duration when selecting slow-draft urgency and warning thresholds.
+  const isSlowDraft = isSlowDraftPickSeconds(
+    Math.max(input.timePerPick, input.clock?.durationSeconds ?? 0)
+  );
+  const urgentThresholdSeconds = isSlowDraft ? 60 : 15;
+  const warningThresholdSeconds = isSlowDraft ? 300 : 60;
+
+  if (remainingSeconds <= urgentThresholdSeconds) {
     return {
       phase: 'LIVE',
       remainingSeconds,
@@ -325,7 +383,7 @@ export function getDraftRoomTimerState(input: {
     };
   }
 
-  if (remainingSeconds <= 60) {
+  if (remainingSeconds <= warningThresholdSeconds) {
     return {
       phase: 'LIVE',
       remainingSeconds,

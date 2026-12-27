@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createAflTradeContentAddress } from '@/server/aflTradeIntelligence/artifacts/contentAddress';
 import {
   aflTradeStoryLeftoverLabels,
+  aflTradeStoryLeftoverPlayers,
   aflTradeStoryOrderSpentLabel,
   aflTradeStoryPickLabel,
   createAflTradeStoryBundle,
@@ -422,6 +423,11 @@ describe('trade story bundle: Draftguru order bids (owner, 2026-11-24)', () => {
     // A new pick, used on a player: never "pick 13 became pick 13".
     expect(carried!.leftoverLabels).toEqual(['a new pick 13, used on Jake Eime']);
     expect(carried!.leftoverPlayers).toEqual([{ name: 'Jake Eime', whole: true }]);
+    // A club's page names him beside the bid's player, on the pick whose points were left over.
+    const spentPicks = carried!.match.spentPicks.map((pick, at) => ({ ...pick, pickId: `p${at}` }));
+    expect([
+      ...aflTradeStoryLeftoverPlayers([{ ...carried!, match: { ...carried!.match, spentPicks } }]),
+    ]).toEqual([['p1', ['Jake Eime']]]);
     expect(carried!.nomineeName).toBe('Ethan Matthews');
     // The leftover's player is named in the bundle, as every player its lines carry is.
     expect(new Map(bundle.content.names.players).get('eime')).toBe('Jake Eime');

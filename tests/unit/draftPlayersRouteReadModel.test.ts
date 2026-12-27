@@ -550,4 +550,52 @@ describe('draft players read model route', () => {
       injuryReturn: '2-3 weeks',
     });
   });
+
+  it('includes already-drafted players with statlyZBreakdown and byeRounds on page 1 when picks exist', async () => {
+    prismaMocks.pick.findFirst.mockResolvedValueOnce({
+      madeAt: new Date('2026-06-07T02:00:00.000Z'),
+    });
+    prismaMocks.player.findMany.mockImplementation(
+      async ({ where }: { where?: { picks?: { some?: unknown } } }) => {
+        if (where?.picks?.some) {
+          return [
+            {
+              id: 'caleb_daniel',
+              name: 'Caleb Daniel',
+              position: 'DEF',
+              club: 'North Melbourne',
+              active: true,
+            },
+          ];
+        }
+        return [
+          {
+            id: 'unknown_player',
+            name: 'Unknown Player',
+            position: 'MID',
+            club: 'Adelaide',
+            active: true,
+          },
+        ];
+      }
+    );
+    prismaMocks.aflMatch.findMany.mockResolvedValueOnce([
+      { roundNumber: 12, homeTeam: 'North Melbourne', awayTeam: 'Adelaide' },
+      { roundNumber: 13, homeTeam: 'Adelaide', awayTeam: 'Carlton' },
+    ]);
+
+    const response = await GET(request(), {
+      params: Promise.resolve({ id: 'cmq29ngg50004ux5s39ya2azu' }),
+    });
+    expect(response.status).toBe(200);
+    const body = await response.json();
+
+    expect(body.data.draftedPlayers).toHaveLength(1);
+    expect(body.data.draftedPlayers[0]).toMatchObject({
+      id: 'caleb_daniel',
+      isAvailable: false,
+      byeRounds: [13],
+    });
+    expect(body.data.draftedPlayers[0].statlyZBreakdown.length).toBeGreaterThan(0);
+  });
 });

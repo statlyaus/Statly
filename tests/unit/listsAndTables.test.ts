@@ -69,7 +69,7 @@ describe('lists and tables', () => {
   });
 
   it.each([
-    'src/components/aflTradeStory/ClubChainsPage.tsx',
+    'src/components/aflClubTrades/ClubRivals.tsx',
     'src/components/aflTradeStory/TradesSearchableList.tsx',
     'src/components/league/NotLeagueMember.tsx',
     'src/components/league/standings/StandingsTeamDetail.tsx',

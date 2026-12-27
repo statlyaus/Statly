@@ -27,7 +27,17 @@ import type { TeamLadderStanding } from '@/server/tipping/matchIntel';
 const SUNDAY_LAST = '2026-04-19T07:10:00.000Z';
 
 function standing(club: string, changes: Partial<TeamLadderStanding>): TeamLadderStanding {
-  const level = { rank: 1, played: 5, wins: 0, losses: 0, draws: 0, percentage: 100 };
+  const level = {
+    rank: 1,
+    played: 5,
+    wins: 0,
+    losses: 0,
+    draws: 0,
+    pointsFor: 400,
+    pointsAgainst: 400,
+    premiershipPoints: 0,
+    percentage: 100,
+  };
   return { club, ladderSeason: 2026, ...level, ...changes };
 }
 

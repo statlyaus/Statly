@@ -54,6 +54,12 @@ const DraftRoomSnapshotParticipantSchema = z.object({
   draftOrder: z.number().int().positive(),
 });
 
+const DraftRoomSnapshotPickOwnershipSchema = z.object({
+  round: z.number().int().positive(),
+  originalSlot: z.number().int().positive(),
+  ownerMemberId: z.string(),
+});
+
 const DraftRoomSnapshotPickSchema = z.object({
   id: z.string(),
   overall: z.number().int().positive(),
@@ -98,6 +104,10 @@ export const DraftRoomSnapshotPayloadSchema = z
       draftType: z.enum(['SNAKE', 'LINEAR']).optional(),
       /** The league's IANA timezone, so pick times show in it. */
       timeZone: z.string().optional(),
+      /** Configured base pick clock in seconds, independent of paused/quiet-hours clock extensions. */
+      timePerPick: z.number().int().positive().optional(),
+      overnightPauseStartHour: z.number().int().min(0).max(23).nullable().optional(),
+      overnightPauseEndHour: z.number().int().min(0).max(23).nullable().optional(),
       clock: DraftClockPayloadSchema,
       onClockMemberId: z.string().nullable(),
       participants: z.array(DraftRoomSnapshotParticipantSchema),
@@ -107,6 +117,7 @@ export const DraftRoomSnapshotPayloadSchema = z
        * list it had.
        */
       managerUserIds: z.array(z.string()).optional(),
+      pickOwnerships: z.array(DraftRoomSnapshotPickOwnershipSchema).optional(),
       picks: z.array(DraftRoomSnapshotPickSchema),
     }),
   })

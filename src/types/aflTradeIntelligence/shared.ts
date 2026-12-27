@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { AFL_TRADE_METHODOLOGY_HREF } from './methodologyHref';
+
 export const AFL_TRADE_PUBLICATION_STATES = [
   'candidate',
   'validated',
@@ -22,7 +24,7 @@ export const AFL_TRADE_NEXT_ACTION_KINDS = [
 ] as const;
 
 /** General methodology page used when no publication-specific methodology is selected. */
-export const AFL_TRADE_METHODOLOGY_HREF = '/draft/trades/methodology' as const;
+export { AFL_TRADE_METHODOLOGY_HREF };
 
 export const aflTradePublicIdSchema = z
   .string()

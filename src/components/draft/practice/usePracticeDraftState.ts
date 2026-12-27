@@ -54,7 +54,15 @@ import {
   type SortKey,
 } from './practiceDraftHelpers';
 
-export function usePracticeDraftState(players: PracticeDraftPlayer[]) {
+export interface UsePracticeDraftStateOptions {
+  leaguePresets?: readonly PracticeLeaguePreset[];
+  initialLeagueId?: string | null;
+}
+
+export function usePracticeDraftState(
+  players: PracticeDraftPlayer[],
+  options?: UsePracticeDraftStateOptions
+) {
   // Setup state
   const [teamCount, setTeamCount] = useState<number>(8);
   const [userSlotChoice, setUserSlotChoice] = useState<number | 'RANDOM'>('RANDOM');
@@ -140,8 +148,27 @@ export function usePracticeDraftState(players: PracticeDraftPlayer[]) {
     setCustomLimits({ ...league.positionLimits });
     setSelectedLeagueName(league.leagueName);
     setPresetId('STANDARD_22');
-    setUserSlotChoice('RANDOM');
+    setUserSlotChoice(
+      typeof league.userDraftSlot === 'number' &&
+        league.userDraftSlot >= 1 &&
+        league.userDraftSlot <= league.teamCount
+        ? league.userDraftSlot
+        : 'RANDOM'
+    );
   }, []);
+
+  const appliedInitialLeagueRef = useRef<string | null>(null);
+  const initialLeagueId = options?.initialLeagueId ?? null;
+  const leaguePresets = options?.leaguePresets;
+
+  useEffect(() => {
+    if (!initialLeagueId || !leaguePresets || leaguePresets.length === 0) return;
+    if (appliedInitialLeagueRef.current === initialLeagueId) return;
+    const matched = leaguePresets.find((preset) => preset.leagueId === initialLeagueId);
+    if (!matched) return;
+    appliedInitialLeagueRef.current = initialLeagueId;
+    applyLeaguePreset(matched);
+  }, [applyLeaguePreset, initialLeagueId, leaguePresets]);
 
   const selectPreset = useCallback((id: PracticeDraftPresetId) => {
     setPresetId(id);

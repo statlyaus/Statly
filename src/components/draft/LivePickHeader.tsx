@@ -20,6 +20,13 @@ import {
 import { useLivePickClock, type PickAlert } from '@/components/draft/useLivePickClock';
 import { useOverduePick } from '@/components/draft/useOverduePick';
 import { buttonStyles } from '@/components/ui/controlStyles';
+import {
+  formatHourLabel,
+  formatOvernightPauseWindow,
+  isTimeInQuietHours,
+  normalizeOvernightPauseWindow,
+} from '@/lib/draftQuietHours';
+import { formatPickDuration, isSlowDraftPickSeconds } from '@/lib/draftSettings';
 import type { LivePickHeaderData } from '@/lib/mappers/draftUiMappers';
 
 export interface LivePickHeaderProps {
@@ -119,6 +126,19 @@ export default function LivePickHeader({
   const timerDisplay = timerState.phase === 'SYNCING' ? '—' : formatClock(timeLeft);
   const timerAriaLabel = getTimerAriaLabel(timerState.phase, timeLeft);
   const effectiveDuration = draftData.clock?.durationSeconds ?? timePerPick;
+  // Use the league's configured timePerPick for the pace badge so neither pause/resume narrowing
+  // nor overnight quiet-hours extension distorts the slow-draft pace label.
+  const quietWindow = isSlowDraftPickSeconds(timePerPick)
+    ? normalizeOvernightPauseWindow(
+        draftData.overnightPauseStartHour,
+        draftData.overnightPauseEndHour
+      )
+    : null;
+  const quietWindowLabel = formatOvernightPauseWindow(quietWindow);
+  const inQuietHoursNow =
+    timerState.phase === 'LIVE' &&
+    quietWindow !== null &&
+    isTimeInQuietHours(new Date(), draftData.timeZone ?? 'UTC', quietWindow);
 
   return (
     <section
@@ -142,6 +162,18 @@ export default function LivePickHeader({
               <span className="border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
                 Round {draftData.round} / {draftData.direction}
               </span>
+              {isSlowDraftPickSeconds(timePerPick) && (
+                <span className="border border-border bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
+                  Slow draft · {formatPickDuration(timePerPick)}
+                </span>
+              )}
+              {quietWindowLabel && (
+                <span className="border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                  {inQuietHoursNow
+                    ? `Quiet hours active (resumes ${formatHourLabel(quietWindow!.endHour)})`
+                    : `Overnight pause · ${quietWindowLabel}`}
+                </span>
+              )}
               {isYourTurn && (
                 <span className="border border-warning bg-warning px-3 py-1 text-sm font-bold text-warning-foreground">
                   {/* Visual only: the pick clock announcer speaks the turn once. */}

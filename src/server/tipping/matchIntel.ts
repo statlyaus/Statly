@@ -10,6 +10,10 @@ import type { PrismaClient } from '@prisma/client';
 
 import { getTeamName } from '@/lib/teamLogos';
 import { prisma } from '@/lib/prisma';
+import { aflMatchJoinKey } from '@/server/etl/aflMatchJoinKey';
+import { LISTED_AFL_MATCHES } from '@/server/etl/listedAflMatches';
+
+import { countedRounds } from './gauntletRules';
 
 export interface HistoricalMatchResult {
   readonly season: number;
@@ -21,6 +25,8 @@ export interface HistoricalMatchResult {
   readonly awayPoints: number | null;
   readonly status: 'FINAL' | 'ABANDONED';
   readonly venue?: string | null;
+  /** A finals match, where the season's fixture shows it. */
+  readonly final?: boolean;
 }
 
 export interface TeamFormPip {
@@ -38,6 +44,10 @@ export interface TeamLadderStanding {
   readonly wins: number;
   readonly losses: number;
   readonly draws: number;
+  readonly pointsFor: number;
+  readonly pointsAgainst: number;
+  /** Four for a win and two for a draw. */
+  readonly premiershipPoints: number;
   readonly percentage: number;
   readonly ladderSeason: number;
 }
@@ -82,7 +92,7 @@ function canonicalVenue(venue: string | null | undefined): string {
   return (venue ?? '').trim().toLowerCase().replaceAll('.', '').replace(/\s+/g, ' ');
 }
 
-interface CompletedGame {
+export interface CompletedGame {
   readonly season: number;
   readonly round: number;
   readonly matchUid: string;
@@ -90,10 +100,17 @@ interface CompletedGame {
   readonly awayClub: string;
   readonly homePoints: number;
   readonly awayPoints: number;
+  /** As the fixture lists it, or null where the fixture has no such match. */
+  readonly venue: string | null;
   readonly venueKey: string;
+  /** Finals do not count on the ladder. */
+  readonly final: boolean;
 }
 
-function toCompletedGames(rows: readonly HistoricalMatchResult[]): CompletedGame[] {
+/** Rounds in a home-and-away season, for a season with no fixture to count them from. */
+const USUAL_ROUNDS = 24;
+
+export function toCompletedGames(rows: readonly HistoricalMatchResult[]): CompletedGame[] {
   const games: CompletedGame[] = [];
   for (const row of rows) {
     if (row.status !== 'FINAL' || row.homePoints === null || row.awayPoints === null) continue;
@@ -105,7 +122,9 @@ function toCompletedGames(rows: readonly HistoricalMatchResult[]): CompletedGame
       awayClub: canonicalClub(row.awayClub),
       homePoints: row.homePoints,
       awayPoints: row.awayPoints,
+      venue: row.venue ?? null,
       venueKey: canonicalVenue(row.venue),
+      final: row.final ?? row.round > USUAL_ROUNDS,
     });
   }
   games.sort(
@@ -125,9 +144,9 @@ export function computeLadderStandings(
       : games.reduce((max, g) => (g.season < targetSeason ? Math.max(max, g.season) : max), 0);
   if (ladderSeason === 0) return new Map();
 
-  // Regular-season ladder uses home-and-away rounds (<= 24) if available, else all games in that season.
+  // The ladder counts home-and-away matches if there are any, else every match in that season.
   const seasonGames = games.filter((g) => g.season === ladderSeason);
-  const hAndA = seasonGames.filter((g) => g.round <= 24);
+  const hAndA = seasonGames.filter((g) => !g.final);
   const pool = hAndA.length > 0 ? hAndA : seasonGames;
 
   const stats = new Map<
@@ -178,10 +197,7 @@ export function computeLadderStandings(
     .map((entry) => ({
       ...entry,
       premiershipPoints: entry.wins * 4 + entry.draws * 2,
-      percentage:
-        entry.pointsAgainst > 0
-          ? Number(((entry.pointsFor / entry.pointsAgainst) * 100).toFixed(1))
-          : 100,
+      percentage: entry.pointsAgainst > 0 ? (entry.pointsFor / entry.pointsAgainst) * 100 : 100,
     }))
     .sort(
       (a, b) =>
@@ -199,7 +215,11 @@ export function computeLadderStandings(
       wins: entry.wins,
       losses: entry.losses,
       draws: entry.draws,
-      percentage: entry.percentage,
+      pointsFor: entry.pointsFor,
+      pointsAgainst: entry.pointsAgainst,
+      premiershipPoints: entry.premiershipPoints,
+      // Rounded only once the clubs are ranked: clubs can be level to one decimal place.
+      percentage: Number(entry.percentage.toFixed(1)),
       ladderSeason,
     });
   });
@@ -347,7 +367,16 @@ export async function loadRoundMatchIntel(
   client: Pick<PrismaClient, 'aflMatch' | 'aflMatchResult'> = prisma
 ): Promise<Map<string, MatchIntel>> {
   if (input.matches.length === 0) return new Map();
-  const seasons = [input.season, input.season - 1, input.season - 2].filter((s) => s >= 1897);
+  const history = await loadMatchHistory(input.season, client);
+  return buildRoundMatchIntel({ season: input.season, matches: input.matches, history });
+}
+
+/** Every finished match of a season and the two before it, with its venue. */
+export async function loadMatchHistory(
+  season: number,
+  client: Pick<PrismaClient, 'aflMatch' | 'aflMatchResult'> = prisma
+): Promise<HistoricalMatchResult[]> {
+  const seasons = [season, season - 1, season - 2].filter((s) => s >= 1897);
   const [results, fixtures] = await Promise.all([
     client.aflMatchResult.findMany({
       where: { season: { in: seasons }, supersededById: null, status: 'FINAL' },
@@ -363,14 +392,32 @@ export async function loadRoundMatchIntel(
       },
     }),
     client.aflMatch.findMany({
-      where: { season: { in: seasons } },
-      select: { matchUid: true, venue: true },
+      where: { season: { in: seasons }, ...LISTED_AFL_MATCHES },
+      select: {
+        season: true,
+        roundNumber: true,
+        matchUid: true,
+        homeTeam: true,
+        awayTeam: true,
+        venue: true,
+      },
     }),
   ]);
-  const venueByUid = new Map(fixtures.map((f) => [f.matchUid, f.venue]));
-  const history: HistoricalMatchResult[] = results.map((r) => ({
-    ...r,
-    venue: venueByUid.get(r.matchUid) ?? null,
-  }));
-  return buildRoundMatchIntel({ season: input.season, matches: input.matches, history });
+  // A result can name its clubs the other way round from the fixture, so the two join on a key.
+  const listed = new Map(fixtures.map((f) => [aflMatchJoinKey(f.matchUid) ?? f.matchUid, f]));
+  const lastRound = new Map(
+    seasons.map((year) => {
+      const rows = fixtures.filter((f) => f.season === year);
+      return [year, countedRounds(rows.map((f) => ({ ...f, round: f.roundNumber }))).at(-1)];
+    })
+  );
+  return results.map((r) => {
+    const match = listed.get(aflMatchJoinKey(r.matchUid) ?? r.matchUid);
+    return {
+      ...r,
+      matchUid: match?.matchUid ?? r.matchUid,
+      venue: match?.venue ?? null,
+      final: r.round > (lastRound.get(r.season) ?? USUAL_ROUNDS),
+    };
+  });
 }

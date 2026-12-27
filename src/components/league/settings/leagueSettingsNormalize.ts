@@ -63,6 +63,8 @@ export interface LeagueSettingsResponse {
     draftDate: string;
     draftType: LeagueSettingsDraftType;
     timePerPick: number;
+    overnightPauseStartHour: number | null;
+    overnightPauseEndHour: number | null;
     pickOrder: DraftPickOrderMode;
     timeZone: string;
   };
@@ -184,6 +186,8 @@ export function createFallbackLeagueSettings(league: League): LeagueSettingsResp
       draftDate,
       draftType: league.draftType ?? 'snake',
       timePerPick: 120,
+      overnightPauseStartHour: null,
+      overnightPauseEndHour: null,
       pickOrder: league.pickOrder ?? 'random',
       timeZone: 'Australia/Melbourne',
     },
@@ -273,6 +277,14 @@ export function normalizeLeagueSettingsPayload(
       draftDate: asString(draftSource.draftDate, fallback.draft.draftDate),
       draftType: asDraftType(draftSource.draftType, fallback.draft.draftType),
       timePerPick: asNumber(draftSource.timePerPick, fallback.draft.timePerPick),
+      overnightPauseStartHour:
+        typeof draftSource.overnightPauseStartHour === 'number'
+          ? draftSource.overnightPauseStartHour
+          : null,
+      overnightPauseEndHour:
+        typeof draftSource.overnightPauseEndHour === 'number'
+          ? draftSource.overnightPauseEndHour
+          : null,
       pickOrder: asPickOrder(draftSource.pickOrder, fallback.draft.pickOrder),
       timeZone: asString(draftSource.timeZone, fallback.draft.timeZone),
     },

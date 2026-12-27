@@ -611,4 +611,36 @@ describe('DraftPrivateStateService', () => {
     );
     expect(prisma.preDraftQueue.findMany).not.toHaveBeenCalled();
   });
+
+  it('defaults omitted priority on watchlist creation to max existing priority + 1', async () => {
+    prisma.draftWatchlist.findMany.mockResolvedValueOnce([{ priority: 1 }, { priority: 4 }]);
+    prisma.draftWatchlist.upsert.mockResolvedValueOnce({
+      id: 'watch-2',
+      draftId: actor.draftId,
+      memberId,
+      playerId: player.id,
+      priority: 5,
+      notes: '[Tier 1] Must draft',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      player,
+    });
+
+    const service = new DraftPrivateStateService();
+    await service.addToWatchlist({
+      ...actor,
+      playerId: player.id,
+      notes: '[Tier 1] Must draft',
+    });
+
+    expect(prisma.draftWatchlist.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          priority: 5,
+          notes: '[Tier 1] Must draft',
+        }),
+        update: { notes: '[Tier 1] Must draft' },
+      })
+    );
+  });
 });

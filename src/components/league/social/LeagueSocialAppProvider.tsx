@@ -1,12 +1,14 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { Fragment, Suspense, type ReactNode } from 'react';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { SocketProvider } from '@/providers/SocketProvider';
 
-import LeagueSocialWidget from './LeagueSocialWidget';
 import { LeagueSocialWidgetProvider } from './LeagueSocialWidgetProvider';
+
+const LeagueSocialWidget = dynamic(() => import('./LeagueSocialWidget'), { ssr: false });
 
 export default function LeagueSocialAppProvider({
   children,

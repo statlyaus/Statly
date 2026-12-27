@@ -8,6 +8,7 @@ import {
   loadRecentScores,
   loadUpcomingFixture,
 } from '@/server/aflFixture/loadFixture';
+import { loadClubSeason, loadLadder, loadMatchPage } from '@/server/aflFixture/loadMatch';
 
 import { pgLiveScoreStore } from '../../etl/liveScoreStore';
 
@@ -135,5 +136,47 @@ describe('AFL live scores', () => {
     const upcoming = await loadUpcomingFixture(before);
     expect(upcoming).toMatchObject({ season: SEASON, preseason: true });
     expect(upcoming?.rounds.map((round) => round.round)).toEqual([1, 2]);
+  });
+
+  it('shows a match, a club season and a ladder without the result in the form before it', async () => {
+    await prisma.aflMatchResult.create({
+      data: {
+        season: SEASON,
+        round: 1,
+        matchId: '20910001',
+        // Stored the other way round from the fixture.
+        matchUid: `${SEASON}-R1-GEE-SYD`,
+        homeClub: 'Geelong',
+        awayClub: 'Sydney',
+        homePoints: 91,
+        awayPoints: 90,
+        margin: 1,
+        status: 'FINAL',
+        fetchedAt: during,
+        contentHash: 'match-page-test',
+      },
+    });
+    const after = new Date(START.getTime() + 24 * HOUR);
+
+    const opener = await loadMatchPage(uid, after);
+    expect(opener?.match.score).toMatchObject({ state: 'final', homePoints: 90 });
+    expect(opener?.away.recent).toEqual([]);
+    expect(opener?.home.standing).toBeNull();
+
+    const next = await loadMatchPage(`${SEASON}-R2-GEE-HAW`, after);
+    expect(next?.home.recent).toMatchObject([{ matchUid: uid, homePoints: 91, awayPoints: 90 }]);
+    expect(next?.home.standing).toMatchObject({ rank: 1, wins: 1, ladderSeason: SEASON });
+    expect(await loadMatchPage(`${SEASON}-R3-GEE-HAW`, after)).toBeNull();
+
+    const season = await loadClubSeason('geelong', after);
+    expect(season?.matches.map((match) => match.round)).toEqual([1, 2]);
+    expect(await loadClubSeason('nobody', after)).toBeNull();
+
+    const ladder = await loadLadder(after);
+    expect(ladder?.rows.map(({ club, played, form }) => [club, played, form])).toEqual([
+      ['Geelong', 1, ['W']],
+      ['Sydney', 1, ['L']],
+      ['Hawthorn', 0, []],
+    ]);
   });
 });

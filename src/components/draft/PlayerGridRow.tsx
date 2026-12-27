@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/controlStyles';
 import { describeClubChange, describePositionChange } from '@/lib/players/positionChange';
 import { formatByeRoundsBadge, formatInjurySummary } from '@/lib/players/positionalVorp';
+import { getWatchlistTagMeta, parseWatchlistNote } from '@/lib/players/watchlistNotes';
 import { getStatlyZPresentation } from '@/lib/statlyZPresentation';
 import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
@@ -78,6 +79,7 @@ interface PlayerIdentityCellProps {
   player: ProjectedResearchPlayer;
   isQueued: boolean;
   isWatched: boolean;
+  watchlistNote?: string;
   isCompared?: boolean;
   isCompareFull?: boolean;
   onInspectPlayer?: (player: ProjectedResearchPlayer) => void;
@@ -88,6 +90,7 @@ function PlayerIdentityCell({
   player,
   isQueued,
   isWatched,
+  watchlistNote,
   isCompared = false,
   isCompareFull = false,
   onInspectPlayer,
@@ -97,6 +100,8 @@ function PlayerIdentityCell({
   const byeBadge = formatByeRoundsBadge(player.byeRounds);
   const positionChange = describePositionChange(player.position, player.previousPosition);
   const clubChange = describeClubChange(player.club, resolveTransferSourceClub(player));
+  const parsedNote = parseWatchlistNote(watchlistNote);
+  const tagMeta = parsedNote.tag ? getWatchlistTagMeta(parsedNote.tag) : null;
   const adpDelta =
     typeof player.adpValueDelta === 'number' && Math.abs(player.adpValueDelta) >= 4
       ? player.adpValueDelta
@@ -176,11 +181,24 @@ function PlayerIdentityCell({
                 Queued
               </span>
             )}
-            {isWatched && (
+            {isWatched && !tagMeta && (
               <span className="border border-border bg-accent px-2 py-0.5 font-medium text-accent-foreground">
                 Watchlist
               </span>
             )}
+            {tagMeta ? (
+              <span className={badgeStyles({ tone: tagMeta.badgeTone, size: 'xs', caps: false })}>
+                {tagMeta.label}
+              </span>
+            ) : null}
+            {parsedNote.text ? (
+              <span
+                title={parsedNote.text}
+                className={badgeStyles({ tone: 'neutral', size: 'xs', caps: false })}
+              >
+                Note
+              </span>
+            ) : null}
             {injurySummary && (
               <span className="border border-warning/40 bg-warning/15 px-2 py-0.5 font-medium text-warning-foreground">
                 {injurySummary}
@@ -572,6 +590,7 @@ interface PlayerTableRowProps {
   isSelected: boolean;
   isQueued: boolean;
   isWatched: boolean;
+  watchlistNote?: string;
   isCompared?: boolean;
   isCompareFull?: boolean;
   isLoading: boolean;
@@ -605,6 +624,7 @@ export function PlayerTableRow({
   isSelected,
   isQueued,
   isWatched,
+  watchlistNote,
   isCompared = false,
   isCompareFull = false,
   isLoading,
@@ -623,9 +643,11 @@ export function PlayerTableRow({
   onToggleCompare,
   registerRow,
 }: PlayerTableRowProps): React.JSX.Element {
+  const isAvoid = parseWatchlistNote(watchlistNote).tag === 'AVOID';
   const rowClassName = cn(
     tableStyles.linkRow,
     'group cursor-pointer bg-card [content-visibility:auto] hover:bg-muted',
+    isAvoid && 'opacity-75',
     isFocused && 'bg-muted',
     isSelected && 'bg-primary/15'
   );
@@ -661,6 +683,7 @@ export function PlayerTableRow({
         player={player}
         isQueued={isQueued}
         isWatched={isWatched}
+        watchlistNote={watchlistNote}
         isCompared={isCompared}
         isCompareFull={isCompareFull}
         onInspectPlayer={onInspectPlayer}

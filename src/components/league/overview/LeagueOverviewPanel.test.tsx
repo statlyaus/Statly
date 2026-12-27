@@ -56,6 +56,37 @@ function renderPanel(overrides: Partial<React.ComponentProps<typeof LeagueOvervi
   return { onNavigate };
 }
 
+describe('LeagueOverviewPanel data that came with the page', () => {
+  const fromPage = () =>
+    ({
+      round: { round: 7, roundEndsAt: null, nextLineupLock: null, matchup: null, standings: [] },
+      standings: null,
+    }) as unknown as NonNullable<
+      React.ComponentProps<typeof LeagueOverviewPanel>['initialOverview']
+    >;
+
+  it('shows it without asking the API again, then reads fresh data when reopened', () => {
+    vi.mocked(authenticatedFetch).mockReturnValue(new Promise(() => undefined));
+    const initialOverview = fromPage();
+
+    renderPanel({ currentUserId: 'user-0', initialOverview });
+    expect(authenticatedFetch).not.toHaveBeenCalled();
+    cleanup();
+
+    renderPanel({ currentUserId: 'user-0', initialOverview });
+    expect(vi.mocked(authenticatedFetch).mock.calls.map(([url]) => url)).toEqual([
+      '/api/leagues/league-1/matchups',
+      '/api/leagues/league-1/standings',
+    ]);
+  });
+
+  it('asks the API when the page could not read it', () => {
+    vi.mocked(authenticatedFetch).mockReturnValue(new Promise(() => undefined));
+    renderPanel({ currentUserId: 'user-0', initialOverview: null });
+    expect(authenticatedFetch).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('LeagueOverviewPanel first-run checklist', () => {
   const checklist = () => screen.getByRole('region', { name: /get your league ready/i });
 

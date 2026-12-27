@@ -8,7 +8,7 @@ import {
 
 // Migration 0240 bounded the finalization's memory and time without changing any outcome. The cost
 // itself is measured in afl-hpn-input-finalization-memory-postgres.test.ts.
-const fixture = registerHpnFinalizationFixture();
+const fixture = registerHpnFinalizationFixture({ whileAnotherSeasonIsWritten: true });
 
 const FINALIZE = `UPDATE outcome_hpn_pav_input_set SET status='finalized', finalized_at=created_at
   WHERE input_set_id=$1 AND status='building'`;
@@ -55,6 +55,14 @@ const tamperContent = (path: string, value: string) =>
 const lastPlayerSpell = `(SELECT row_json#>>'{acquisitionSpell,spellVersionId}'
   FROM outcome_hpn_pav_input_row WHERE input_set_id=$1 AND row_kind='player_match_stats'
   ORDER BY ordinal DESC LIMIT 1)`;
+
+it('builds and finalizes a season while another holds the statistics locks', async () => {
+  const built = await fixture.pool.query(
+    `SELECT status FROM outcome_hpn_pav_input_set WHERE input_set_id=$1`,
+    [fixture.sourceInputSetId]
+  );
+  expect(built.rows).toEqual([{ status: 'finalized' }]);
+});
 
 it('keeps every finalization outcome identical to the pre-0240 finalization', async () => {
   // Everything here is rolled back.

@@ -138,7 +138,7 @@ export function TradesListPage({
                 prefetch={false}
                 className={`ts-small ${underline}`}
               >
-                {club.name}’s trade chains
+                {club.name}’s trades
               </Link>
             ) : null}
           </div>

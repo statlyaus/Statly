@@ -2,22 +2,8 @@
 
 import type { ReactElement, ReactNode } from 'react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import {
-  onAuthStateChanged,
-  GoogleAuthProvider,
-  FacebookAuthProvider,
-  OAuthProvider,
-  signInWithPopup,
-  signOut,
-  createUserWithEmailAndPassword,
-  sendEmailVerification,
-  signInWithEmailAndPassword,
-  getMultiFactorResolver,
-  TotpMultiFactorGenerator,
-  type MultiFactorError,
-  type MultiFactorResolver,
-} from 'firebase/auth';
-import { auth, authEmulatorReady } from '@/lib/firebase/clientAuth';
+import type { MultiFactorError, MultiFactorResolver } from 'firebase/auth';
+import { loadClientAuth, loadedClientAuth } from '@/lib/firebase/loadClientAuth';
 import { ensureAuthServiceWorkerReady } from '@/lib/authServiceWorker';
 import {
   clearDevelopmentAuthUser,
@@ -106,10 +92,13 @@ async function prepareSignedInNavigation(): Promise<void> {
   try {
     await ensureAuthServiceWorkerReady();
   } catch (error) {
+    const { auth, signOut } = await loadClientAuth();
     if (auth) await signOut(auth).catch(() => undefined);
     throw error;
   }
 }
+
+const AUTH_LOAD_RETRY_MS = 3_000;
 
 export function AuthProvider({
   children,
@@ -122,23 +111,26 @@ export function AuthProvider({
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Skip Firebase auth if not available
-    if (!auth) {
-      if (isDevelopmentAuthEnabled() && readStoredDevelopmentAuthUser()) {
-        setUser(toDevelopmentAuthUser());
-      }
-      setLoading(false);
-      return;
-    }
-
-    const currentAuth = auth;
     let unsubscribe: (() => void) | undefined;
     let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let authStateVersion = 0;
 
-    void authEmulatorReady.finally(() => {
+    const watchAuthState = async () => {
+      const { auth, authEmulatorReady, onAuthStateChanged } = await loadClientAuth();
+      await authEmulatorReady;
       if (cancelled) return;
-      unsubscribe = onAuthStateChanged(currentAuth, (firebaseUser) => {
+
+      // Skip Firebase auth if not available
+      if (!auth) {
+        if (isDevelopmentAuthEnabled() && readStoredDevelopmentAuthUser()) {
+          setUser(toDevelopmentAuthUser());
+        }
+        setLoading(false);
+        return;
+      }
+
+      unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
         const version = ++authStateVersion;
 
         if (!firebaseUser) {
@@ -191,15 +183,27 @@ export function AuthProvider({
             }
           });
       });
-    });
+    };
+
+    // A failed download says nothing about who is signed in, so this stays loading and tries again.
+    const watchUntilLoaded = () => {
+      watchAuthState().catch((error: unknown) => {
+        if (cancelled) return;
+        console.error('Firebase Auth did not load:', error);
+        retryTimer = setTimeout(watchUntilLoaded, AUTH_LOAD_RETRY_MS);
+      });
+    };
+    watchUntilLoaded();
 
     return () => {
       cancelled = true;
+      clearTimeout(retryTimer);
       unsubscribe?.();
     };
   }, []);
 
   const login = useCallback(async (email: string, pass: string) => {
+    const { auth, authEmulatorReady, signInWithEmailAndPassword } = await loadClientAuth();
     if (!auth) {
       if (isDevelopmentLogin(email, pass)) {
         persistDevelopmentAuthUser();
@@ -215,6 +219,8 @@ export function AuthProvider({
   }, []);
 
   const signup = useCallback(async (email: string, pass: string) => {
+    const { auth, authEmulatorReady, createUserWithEmailAndPassword, sendEmailVerification } =
+      await loadClientAuth();
     if (!auth) throw new Error('Firebase Auth not available');
     await authEmulatorReady;
     const { user: created } = await createUserWithEmailAndPassword(auth, email, pass);
@@ -226,6 +232,7 @@ export function AuthProvider({
   }, []);
 
   const loginWithGoogle = useCallback(async () => {
+    const { auth, authEmulatorReady, GoogleAuthProvider, signInWithPopup } = await loadClientAuth();
     if (!auth) throw new Error('Firebase Auth not available');
     await authEmulatorReady;
     const provider = new GoogleAuthProvider();
@@ -234,6 +241,8 @@ export function AuthProvider({
   }, []);
 
   const loginWithFacebook = useCallback(async () => {
+    const { auth, authEmulatorReady, FacebookAuthProvider, signInWithPopup } =
+      await loadClientAuth();
     if (!auth) throw new Error('Firebase Auth not available');
     await authEmulatorReady;
     const provider = new FacebookAuthProvider();
@@ -242,6 +251,7 @@ export function AuthProvider({
   }, []);
 
   const loginWithApple = useCallback(async () => {
+    const { auth, authEmulatorReady, OAuthProvider, signInWithPopup } = await loadClientAuth();
     if (!auth) throw new Error('Firebase Auth not available');
     await authEmulatorReady;
     const provider = new OAuthProvider('apple.com');
@@ -254,6 +264,7 @@ export function AuthProvider({
   // A deliberate sign-out is not an expired sign-in. The notice is cleared once signed out, so a
   // request refused while signing out does not raise it again.
   const logout = useCallback(async () => {
+    const { auth, signOut } = await loadClientAuth();
     if (!auth && isDevelopmentAuthEnabled()) {
       clearDevelopmentAuthUser();
       setUser(null);
@@ -267,17 +278,21 @@ export function AuthProvider({
   }, []);
 
   const refreshIdToken = useCallback(async () => {
+    const { auth } = await loadClientAuth();
     if (!auth?.currentUser) return;
     await auth.currentUser.getIdToken(true);
   }, []);
 
   const getMfaResolver = useCallback((error: unknown): MultiFactorResolver | null => {
     const code = (error as { code?: unknown } | null)?.code;
-    if (code !== 'auth/multi-factor-auth-required' || !auth) {
+    // The sign-in that raised this error loaded Firebase Auth.
+    const sdk = loadedClientAuth();
+    const auth = sdk?.auth;
+    if (code !== 'auth/multi-factor-auth-required' || !sdk || !auth) {
       return null;
     }
     try {
-      return getMultiFactorResolver(auth, error as MultiFactorError);
+      return sdk.getMultiFactorResolver(auth, error as MultiFactorError);
     } catch {
       return null;
     }
@@ -285,6 +300,7 @@ export function AuthProvider({
 
   const completeTotpSignIn = useCallback(
     async (resolver: MultiFactorResolver, factorUid: string, verificationCode: string) => {
+      const { TotpMultiFactorGenerator } = await loadClientAuth();
       const assertion = TotpMultiFactorGenerator.assertionForSignIn(factorUid, verificationCode);
       await resolver.resolveSignIn(assertion);
       await prepareSignedInNavigation();

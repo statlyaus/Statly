@@ -1,4 +1,5 @@
 import type { DraftDirection, DraftStatus } from '@prisma/client';
+import type { DraftPickOwnershipEntry } from '@/lib/draftPickOwnership';
 import type { DraftPositionLimits } from '@/lib/draftSettings';
 import type { CategoryDirection } from '@/server/leagues/scoringTypes';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
@@ -17,6 +18,9 @@ export interface DraftSettingsSnapshot {
   rosterSize: number;
   benchSize: number;
   pickSeconds: number;
+  timeZone?: string;
+  overnightPauseStartHour?: number | null;
+  overnightPauseEndHour?: number | null;
   selectedCategories: string[];
   /** The league's HIGH_WINS or LOW_WINS direction for each selected category. */
   categoryDirections?: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
@@ -58,6 +62,8 @@ export interface DraftAggregate {
   managerUserIds: string[];
   settings: DraftSettingsSnapshot;
   picks: DraftPickSnapshot[];
+  /** Per-round pre-draft pick swaps; absent entries belong to the slot holder in `participants`. */
+  pickOwnerships?: DraftPickOwnershipEntry[];
 }
 
 interface DraftClockTokenBase {

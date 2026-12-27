@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createAflTradeContentAddress } from '@/server/aflTradeIntelligence/artifacts/contentAddress';
-import { aflTradePublicationManifestSchema } from '@/server/aflTradeIntelligence/artifacts/manifestContracts';
+import { aflTradePublicationManifestSchema } from '@/server/aflTradeIntelligence/artifacts/publicationProjectionManifests';
 import {
   authenticateAflTradePublicationRegistryPersistence,
   createAflTradePublicationPersistenceEvent,

@@ -1,3 +1,4 @@
+import type { DraftPickOwnershipEntry } from '@/lib/draftPickOwnership';
 import type { DraftScheduleValue } from '@/lib/draftSchedule';
 import {
   getBenchSizeFromPositionLimits,
@@ -29,6 +30,8 @@ export interface DraftSettings {
   scheduledTime: string;
   draftType: 'snake' | 'linear';
   timePerPick: number;
+  overnightPauseStartHour?: number | null;
+  overnightPauseEndHour?: number | null;
   timeZone: string;
   enableReminders: boolean;
   pickOrder: DraftPickOrderMode;
@@ -41,8 +44,11 @@ export interface ExistingDraft {
   startAt: string;
   createdAt: string;
   pickOrder: DraftPickOrderMode;
+  totalRounds: number;
   /** The drafting teams in order; empty until the league's draft has been read back. */
   order: DraftOrderTeam[];
+  /** Per-round pick ownership overrides from pre-draft pick swaps. */
+  pickOwnerships: DraftPickOwnershipEntry[];
 }
 
 export interface DraftResponseShape {
@@ -52,7 +58,10 @@ export interface DraftResponseShape {
   scheduledTime?: string | null;
   createdAt?: string | null;
   pickOrder?: string | null;
+  totalPicks?: number | null;
+  totalRounds?: number | null;
   order?: DraftOrderTeam[] | null;
+  pickOwnerships?: DraftPickOwnershipEntry[] | null;
   leagueId?: string | null;
   league?: { id?: string | null } | null;
 }
@@ -102,6 +111,13 @@ export function normalizeExistingDraftStatus(
 export function toExistingDraft(draft: DraftResponseShape): ExistingDraft {
   const startAt =
     draft.startAt ?? draft.scheduledTime ?? draft.createdAt ?? new Date().toISOString();
+  const order = draft.order ?? [];
+  const totalRounds =
+    typeof draft.totalRounds === 'number' && draft.totalRounds > 0
+      ? draft.totalRounds
+      : typeof draft.totalPicks === 'number' && order.length > 0
+        ? Math.floor(draft.totalPicks / order.length)
+        : 0;
 
   return {
     id: draft.id,
@@ -109,7 +125,9 @@ export function toExistingDraft(draft: DraftResponseShape): ExistingDraft {
     startAt,
     createdAt: draft.createdAt ?? startAt,
     pickOrder: normalizeDraftPickOrderMode(draft.pickOrder),
-    order: draft.order ?? [],
+    totalRounds,
+    order,
+    pickOwnerships: Array.isArray(draft.pickOwnerships) ? draft.pickOwnerships : [],
   };
 }
 
@@ -165,6 +183,8 @@ export function buildDraftCreatePayload(input: {
     leagueSize: input.members.length,
     draftType: input.draftSettings.draftType,
     timePerPick: input.draftSettings.timePerPick,
+    overnightPauseStartHour: input.draftSettings.overnightPauseStartHour ?? null,
+    overnightPauseEndHour: input.draftSettings.overnightPauseEndHour ?? null,
     scheduledTime: input.draftSettings.scheduledTime,
     timeZone: input.draftSettings.timeZone,
     enableReminders: input.draftSettings.enableReminders,

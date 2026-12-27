@@ -208,7 +208,9 @@ describe('LeagueTabs overview snapshot', () => {
     expect(
       within(leagueNavigation).getByRole('button', { name: /^Trades\s+1\s+pending$/ })
     ).toBeInTheDocument();
-    expect(within(leagueNavigation).getByRole('button', { name: 'More' })).toBeInTheDocument();
+    expect(
+      await within(leagueNavigation).findByRole('button', { name: 'More' })
+    ).toBeInTheDocument();
     expect(within(leagueNavigation).getByRole('button', { name: 'Overview' })).toHaveAttribute(
       'aria-current',
       'page'

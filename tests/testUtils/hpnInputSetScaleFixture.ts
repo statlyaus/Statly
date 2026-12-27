@@ -1,4 +1,5 @@
 import { Pool, type PoolClient } from 'pg';
+import { ANALYZE_HPN_PAV_INPUT_MEMBERS } from '@/server/aflTradeIntelligence/modeling/postgresHpnPavInputRepository';
 
 /**
  * Inflates one genuinely built and finalized HPN PAV season input set into a second, still
@@ -108,8 +109,9 @@ const residentKib = (status: string) => ({
  * A second connection samples the finalizing backend's /proc status (the disposable service's own
  * process; the test role is its superuser) and cancels it once its peak resident set exceeds
  * `cancelAboveKib`, so an unbounded finalization is measured without exhausting the host.
- * `finalizer`, when given, replaces the deployed finalization trigger function for this
- * transaction only.
+ * As in production, the finalizing transaction analyses the input set's tables first; that is part
+ * of the measured time. `finalizer`, when given, replaces the deployed finalization trigger function
+ * for this transaction only.
  */
 export async function measureHpnInputFinalization(
   connectionString: string,
@@ -165,6 +167,7 @@ export async function measureHpnInputFinalization(
     let error: string | null = null;
     await client.query('SAVEPOINT finalization');
     try {
+      await client.query(ANALYZE_HPN_PAV_INPUT_MEMBERS);
       await client.query(
         `UPDATE outcome_hpn_pav_input_set SET status='finalized', finalized_at=created_at
           WHERE input_set_id=$1 AND status='building'`,

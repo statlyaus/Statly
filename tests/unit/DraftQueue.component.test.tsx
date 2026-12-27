@@ -478,4 +478,67 @@ describe('DraftQueue component', () => {
     expect(screen.getByText('Injured: Hamstring (2-3 weeks)')).toBeInTheDocument();
     expect(screen.getByText(/3 queued players share the R13 bye/i)).toBeInTheDocument();
   });
+
+  it('bulk-imports a pasted custom ranking list into the draft queue', async () => {
+    const user = userEvent.setup();
+    const onQueueUpdate = vi.fn().mockResolvedValue(undefined);
+    const pool: DraftPlayer[] = [
+      { ...knownPlayer, id: 'p-daicos', name: 'Nick Daicos', club: 'Collingwood' },
+      { ...knownPlayer, id: 'p-bont', name: 'Marcus Bontempelli', club: 'Western Bulldogs' },
+      { ...knownPlayer, id: 'p-gawn', name: 'Max Gawn', club: 'Melbourne' },
+    ];
+
+    render(
+      <DraftQueue
+        queue={['p-gawn']}
+        availablePlayers={pool}
+        onQueueUpdate={onQueueUpdate}
+        isLoading={false}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Import custom rankings to draft queue' }));
+    const dialog = screen.getByRole('dialog', { name: 'Import custom rankings to queue' });
+    const textarea = within(dialog).getByLabelText('Ranked player list');
+    await user.type(
+      textarea,
+      '1. Nick Daicos (COL)\n2. Marcus Bontempelli - WB\n3. Mystery Rookie'
+    );
+
+    expect(within(dialog).getByText('2 matched')).toBeInTheDocument();
+    expect(within(dialog).getByText('1 unmatched')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Replace queue (2)' }));
+
+    await waitFor(() => {
+      expect(onQueueUpdate).toHaveBeenCalledWith(['p-daicos', 'p-bont']);
+    });
+  });
+
+  it('keeps the bulk-import modal open with pasted text and error alert when saving fails', async () => {
+    const user = userEvent.setup();
+    const onQueueUpdate = vi.fn().mockResolvedValue(false);
+    const pool: DraftPlayer[] = [
+      { ...knownPlayer, id: 'p-daicos', name: 'Nick Daicos', club: 'Collingwood' },
+    ];
+
+    render(
+      <DraftQueue
+        queue={[]}
+        availablePlayers={pool}
+        onQueueUpdate={onQueueUpdate}
+        isLoading={false}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Import custom rankings to draft queue' }));
+    const dialog = screen.getByRole('dialog', { name: 'Import custom rankings to queue' });
+    const textarea = within(dialog).getByLabelText('Ranked player list');
+    await user.type(textarea, '1. Nick Daicos');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Replace queue (1)' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/could not be saved/i);
+    expect(textarea).toHaveValue('1. Nick Daicos');
+  });
 });

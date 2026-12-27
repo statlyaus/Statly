@@ -82,7 +82,9 @@ const nextConfig = {
 
   // Experimental features
   experimental: {
-    optimizePackageImports: ['lucide-react', 'date-fns', 'framer-motion'],
+    optimizePackageImports: ['lucide-react', 'date-fns'],
+    // Cloud Run starts from zero, so load each route when it is asked for, not all of them at boot.
+    preloadEntriesOnStart: false,
   },
 };
 

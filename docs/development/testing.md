@@ -19,6 +19,10 @@ step and exits non-zero if any step failed. A Prettier failure is fixed with
 `npx prettier --write <file>`. `npm run lint:changed -- <base-sha>` remains the narrower zero-warning
 ESLint ratchet on changed `src` files.
 
+`npm run lint:ci` enables no rule that reads types, so it loads none. Only the advisory rules do, and
+they run in `npm run lint` and `npm run lint:changed`. A type-aware rule added to the CI set needs
+`project` back in `eslint.config.js`, and lint would then take several times as long.
+
 Run the narrowest check while editing, then the complete relevant set before publishing:
 
 ```sh
@@ -364,8 +368,8 @@ it only after checking the affected games' box scores against the stored rows, b
 feed can be one off its own box scores. Both scripts refuse a non-local `DATABASE_URL` without
 `--allow-remote`, and treat a remote database as production for the licensing guard.
 
-`Scripts/dev/curl-admin.sh cron /api/cron/scoring` runs round scoring once, as
-`netlify/functions/cron-scoring.mts` does every hour (`src/server/leagues/roundScoringSchedule.ts`).
+`Scripts/dev/curl-admin.sh cron /api/cron/scoring` runs round scoring once, as Cloud Scheduler
+(`infrastructure/fantasy-production/scheduler.tf`) does every hour (`src/server/leagues/roundScoringSchedule.ts`).
 For every league with a published competition it recalculates each round that has an official start
 time in the past and is not `FINAL` or a no-matchup week, through the same
 `recalculateLeagueRoundMatchups` the commissioner route uses, never forcing finalization. It also
@@ -447,18 +451,18 @@ npm --prefix etl run build
 ```
 
 Root `npm run lint:ci` intentionally excludes `etl/**`; the stable `ETL` CI job owns that
-package-local lint boundary. In CI, the nested package builds once and then runs `test:compiled`
-against that output. The public `npm test` command remains self-contained by
+package-local lint boundary. In CI, `test:compiled` runs inside the live ETL image, against that
+image's compiled output, Node and R. The public `npm test` command remains self-contained by
 building before it runs the same compiled tests.
 
 The nested tests load compiled artifacts but remain credential-free and network-free. ETL's nested
-Node tests do not invoke R or write to Firestore. CI separately builds the pinned
+Node tests run R only on local fixtures, without loading fitzRoy, and never write to Firestore. CI separately builds the pinned
 `etl/afl-trade-intelligence` image and runs `test_decode_contract.R` against its locked R, fitzRoy,
 `jsonlite`, and `digest` versions. That test creates only local fixture RDS bytes and makes no provider
 request; external capture commands retain their separate authorization and environment requirements.
 
-ETL `npm run lint` composes `lint:node` with `lint:r`. The R check parses `fetch_fw_round.R` and
-`fetch_fw_fixture.R` without loading fitzRoy or contacting FootyWire. CI pins R 4.5.1 to match the ETL container's build stage; local
+ETL `npm run lint` composes `lint:node` with `lint:r`. The R check parses `fetch_fw_round.R`,
+`fetch_fw_fixture.R` and `fetch_fw_results.R` without loading fitzRoy or contacting FootyWire. CI runs it in the live ETL image, which pins R 4.5.1; local
 verification requires an available `Rscript` and may use a newer compatible R release.
 
 ## Database isolation
@@ -524,7 +528,7 @@ schemas of one database produce identical lock keys. A four-worker run on one da
 seven tests this way: lock waits past the test budget, a try-lock raising `changed concurrently` for a
 row in another schema, and a cancelled statement landing on the wrong finalizer.
 
-CI splits the suite across four matrix jobs with `vitest --shard=<n>/4`. Each shard has its own
+CI splits the suite across five matrix jobs with `vitest --shard=<n>/5`. Each shard has its own
 runner and PostgreSQL service, so shards share no database, role or CPU. Vitest's own sharding
 assigns files by a hash of their path, and with three shards it put the four heaviest files in one
 shard: on PR #977's run that shard took 9m45s and the other two 6m28s and 4m44s.
@@ -574,11 +578,9 @@ the real command.
 
 A file that needs several schemas should therefore give each one its own database, from
 `tests/outcomes-integration/outcomesWorkspaceDatabase.ts`. `createOutcomesWorkspaceDatabase()` returns
-the URL of a new template clone, so the next `migrate deploy` adopts. `createOutcomesDatabaseBefore()`
-is for migration tests: it deploys the history before one migration once per file and clones that for
-each case. Every case still starts from its own untouched database, and the helper drops them all
-after the file. A migrated database takes about 29 MB of the local harness's 1 GB, so a file with more
-than about ten cases should drop each one as it finishes with `dropOutcomesWorkspaceDatabase()`.
+the URL of a new template clone, so the next `migrate deploy` adopts, and the helper drops all
+created databases after the file. A migrated database takes about 29 MB of the local harness's 1 GB,
+so a file with more than about ten cases should drop each one as it finishes with `dropOutcomesWorkspaceDatabase()`.
 
 The global setup proves adoption on every run before enabling it: it deploys into one fresh database,
 adopts into a template clone under the same schema name, and compares every routine definition and

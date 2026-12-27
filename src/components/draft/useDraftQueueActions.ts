@@ -81,8 +81,8 @@ export function useDraftQueueActions({
 
   // Handle queue update
   const handleQueueUpdate = useCallback(
-    async (queue: string[]) => {
-      await commitQueue(queue);
+    async (queue: string[]): Promise<boolean> => {
+      return commitQueue(queue);
     },
     [commitQueue]
   );

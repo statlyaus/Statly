@@ -1,3 +1,4 @@
+import type { StandingsData } from '@/components/league/standings/standingsFormat';
 import type { BoxScoreCategory } from '@/components/scores/MatchupScore';
 import { readForfeit, viewerForfeitLine, type ForfeitSide } from '@/lib/leagues/forfeit';
 import type { LeagueTradeDigest } from '@/server/leagues/trades/tradeContracts';
@@ -39,6 +40,8 @@ export interface LeagueOverviewPanelProps {
   waiversStatus: 'idle' | 'loading' | 'ready' | 'error';
   onRetryWaivers: () => void;
   onNavigate: (target: OverviewTarget) => void;
+  /** Read with the page. Missing when the page opened on another tab or could not read it. */
+  initialOverview?: LeagueOverviewSnapshot | null;
   /** Commissioners get a first-run checklist while the league is not ready to start. */
   isCommissioner?: boolean;
   /** Real reasons the draft cannot start, from the draft readiness payload. */
@@ -93,6 +96,12 @@ export interface RoundSnapshot {
   nextLineupLock: LineupLock | null;
   matchup: RoundMatchup | null;
   standings: StandingRow[];
+}
+
+/** What the server reads for the Overview tab, so its cards do not wait for the browser to ask. */
+export interface LeagueOverviewSnapshot {
+  round: RoundSnapshot;
+  standings: StandingsData;
 }
 
 /** The league's next lineup lock: the whole round's, or its first game when players lock one by one. */

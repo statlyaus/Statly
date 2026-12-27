@@ -141,17 +141,16 @@ when `NEXT_PUBLIC_STATLY_ENABLE_BLOODSUCKER=true`. Set it locally to try the for
 
 This is an owner step. Do it in this order:
 
-1. In Netlify, confirm `CRON_SECRET` is set. The 5-minute Bloodsucker sweep
-   (`netlify/functions/cron-bloodsucker.mts` → `/api/cron/bloodsucker`) closes exclusive windows
-   and runs bites at their deadline, and the route refuses every call without the secret.
-2. In Netlify, confirm `SENTRY_DSN` is set. Without it the sweep's failures and missed runs alert
-   nobody.
-3. Set `NEXT_PUBLIC_STATLY_ENABLE_BLOODSUCKER=true` in Netlify.
-4. Redeploy. A `NEXT_PUBLIC_` value is inlined into the bundle at build time, so changing the
-   variable does nothing until a new build is deployed.
-5. Within 10 minutes, confirm Sentry Crons shows a `cron-bloodsucker` monitor with successful
-   check-ins. The first run creates the monitor; no monitor means the sweep is not running, so
-   switch the flag back off until it is. See
+1. Confirm the 5-minute Cloud Scheduler Bloodsucker job
+   (`infrastructure/fantasy-production/scheduler.tf` → `/api/cron/bloodsucker`) is active and
+   authorised (Google OIDC or `CRON_SECRET`), so exclusive windows close and overdue bites run on
+   time.
+2. Confirm `SENTRY_DSN` is set on the Cloud Run web service so sweep failures alert Sentry.
+3. Set `NEXT_PUBLIC_STATLY_ENABLE_BLOODSUCKER=true` in the web build/runtime config.
+4. Redeploy via `.github/workflows/deploy-fantasy-gcp.yml`. A `NEXT_PUBLIC_` value is inlined into
+   the bundle at build time, so changing the variable does nothing until a new build is deployed.
+5. Within 10 minutes, confirm Cloud Scheduler shows successful `/api/cron/bloodsucker` runs (and
+   Sentry Crons shows `cron-bloodsucker` check-ins if `SENTRY_CRON_MONITORS_DISABLED` is off). See
    [Bloodsucker sweep](../runbooks/monitoring-and-alerts.md#bloodsucker-sweep).
 
 **Rollback.** Remove the variable (or set it to anything but `true`) and redeploy. That only stops

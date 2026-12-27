@@ -26,7 +26,14 @@ export function useExistingDraftOrder(manager: DraftManagerState, existingDraft:
         method: 'PUT',
         body: JSON.stringify({ draftId: existingDraft.id, ...change }),
       });
-      setExistingDraft({ ...existingDraft, ...(response.data as SavedDraftOrder) });
+      const savedOrder = response.data as SavedDraftOrder;
+      const previousIds = existingDraft.order.map((team) => team.id).join(',');
+      const nextIds = savedOrder.order.map((team) => team.id).join(',');
+      setExistingDraft({
+        ...existingDraft,
+        ...savedOrder,
+        ...(previousIds !== nextIds ? { pickOwnerships: [] } : {}),
+      });
       setDraftOrderRandomized('randomise' in change);
     } catch (error) {
       await refreshDraftState();

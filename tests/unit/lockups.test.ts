@@ -70,7 +70,7 @@ describe('lockups: room to grow', () => {
 
   it.each([
     ['src/components/navigation/MainNavigation.tsx', 2],
-    ['src/components/navigation/AccountMenu.tsx', 2],
+    ['src/components/navigation/MobileAccountCard.tsx', 2],
     ['src/components/auth/AuthSocialButtons.tsx', 3],
     ['src/components/auth/AuthForm.tsx', 1],
     ['src/app/(auth)/forgot-password/ForgotPasswordForm.tsx', 1],
@@ -210,10 +210,11 @@ describe('lockups: monograms', () => {
   });
 
   it('the account button and phone account card show the sign-in picture before the initial', () => {
-    const accountMenu = read('src/components/navigation/AccountMenu.tsx');
-    expect(
-      accountMenu.match(/<AccountAvatar\s+photoURL=\{user\.photoURL \?\? null\}/g)?.length
-    ).toBe(2);
+    for (const name of ['AccountMenu', 'MobileAccountCard']) {
+      expect(read(`src/components/navigation/${name}.tsx`)).toMatch(
+        /<AccountAvatar\s+photoURL=\{user\.photoURL \?\? null\}/
+      );
+    }
     const mainNav = read('src/components/navigation/MainNavigation.tsx');
     expect(mainNav).toContain('<AccountMenu');
     expect(mainNav).toContain('<MobileAccountCard');

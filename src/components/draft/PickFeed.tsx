@@ -87,10 +87,16 @@ export default function PickFeed({
     }
   }, [picks, filter, userMemberId, watchlistPlayerIds]);
 
-  // Get team name for a slot
-  const getTeamName = (slot: number) => {
-    const participant = participants.find((p) => p.slot === slot);
-    return participant?.member.displayName || `Team ${slot}`;
+  // Get original slot owner display name
+  const getSlotParticipant = (slot: number) => participants.find((p) => p.slot === slot);
+
+  // Resolve the team that actually made the pick, plus original slot attribution when traded
+  const getPickAttribution = (pick: Pick) => {
+    const slotParticipant = getSlotParticipant(pick.slot);
+    const slotTeamName = slotParticipant?.member.displayName || `Team ${pick.slot}`;
+    const ownerName = pick.member.displayName || slotTeamName;
+    const isTraded = Boolean(slotParticipant && slotParticipant.member.id !== pick.member.id);
+    return { ownerName, tradedFromName: isTraded ? slotTeamName : null };
   };
 
   // Check if pick is mine
@@ -305,9 +311,19 @@ export default function PickFeed({
                           )}
                         </div>
                         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                          <span className="font-medium text-foreground">
-                            {getTeamName(pick.slot)}
-                          </span>
+                          {(() => {
+                            const { ownerName, tradedFromName } = getPickAttribution(pick);
+                            return (
+                              <span className="font-medium text-foreground">
+                                {ownerName}
+                                {tradedFromName ? (
+                                  <span className="ml-1 font-normal text-muted-foreground">
+                                    (via {tradedFromName})
+                                  </span>
+                                ) : null}
+                              </span>
+                            );
+                          })()}
                           <span>Round {pick.round}</span>
                           <span className="max-md:hidden">Slot {pick.slot}</span>
                           <span className="max-md:hidden">{pick.player.club}</span>

@@ -160,6 +160,14 @@ export class DraftProjectionService {
               },
             },
           },
+          pickOwnerships: {
+            orderBy: [{ round: 'asc' }, { originalSlot: 'asc' }],
+            select: {
+              round: true,
+              originalSlot: true,
+              ownerMemberId: true,
+            },
+          },
         },
       });
 
@@ -179,12 +187,18 @@ export class DraftProjectionService {
       displayName: order.member.user.displayName || order.member.user.email || 'Unknown',
       role: order.member.role,
     }));
+    const pickOwnerships = (draft.pickOwnerships ?? []).map((entry) => ({
+      round: entry.round,
+      originalSlot: entry.originalSlot,
+      ownerMemberId: entry.ownerMemberId,
+    }));
     const onClockMemberId =
       (status === 'LIVE' || status === 'PAUSED') && turnParticipants.length > 0
         ? calculateDraftTurn(
             draft.league.settings.draftType ?? DraftType.SNAKE,
             Math.min(draft.currentPick, Math.max(draft.totalPicks, 1)),
-            turnParticipants
+            turnParticipants,
+            pickOwnerships
           ).participant.memberId
         : null;
     const clock = buildDraftClockPayload({
@@ -218,6 +232,9 @@ export class DraftProjectionService {
         direction: draft.direction,
         draftType: draft.league.settings.draftType ?? DraftType.SNAKE,
         timeZone: draft.league.settings.timeZone,
+        timePerPick: draft.league.settings.pickSeconds,
+        overnightPauseStartHour: draft.league.settings.overnightPauseStartHour ?? null,
+        overnightPauseEndHour: draft.league.settings.overnightPauseEndHour ?? null,
         clock,
         onClockMemberId,
         participants: draft.orders.map((order) => ({
@@ -228,6 +245,7 @@ export class DraftProjectionService {
           draftOrder: order.slot,
         })),
         managerUserIds: leagueManagerUserIds(draft.league),
+        pickOwnerships,
         picks: draft.picks.map((pick) => ({
           id: pick.id,
           overall: pick.overall,
@@ -310,6 +328,14 @@ export class DraftProjectionService {
               },
             },
           },
+          pickOwnerships: {
+            orderBy: [{ round: 'asc' }, { originalSlot: 'asc' }],
+            select: {
+              round: true,
+              originalSlot: true,
+              ownerMemberId: true,
+            },
+          },
         },
       });
 
@@ -332,7 +358,12 @@ export class DraftProjectionService {
     const totalRounds = totalTeams > 0 ? Math.ceil(draft.totalPicks / totalTeams) : 0;
     const safePickNumber = Math.min(draft.currentPick, Math.max(draft.totalPicks, 1));
     const draftType = draft.league.settings.draftType ?? DraftType.SNAKE;
-    const turn = calculateDraftTurn(draftType, safePickNumber, participants);
+    const pickOwnerships = (draft.pickOwnerships ?? []).map((entry) => ({
+      round: entry.round,
+      originalSlot: entry.originalSlot,
+      ownerMemberId: entry.ownerMemberId,
+    }));
+    const turn = calculateDraftTurn(draftType, safePickNumber, participants, pickOwnerships);
     const timerAnchor = draft.pickStartedAt ?? draft.startedAt ?? draft.createdAt;
     const pickTimeLimit = resolveProjectedClockDuration({
       status: draft.status,

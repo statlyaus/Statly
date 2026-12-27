@@ -2,13 +2,22 @@
 
 import { useId } from 'react';
 import { fieldStyles } from '@/components/ui/controlStyles';
-import { TIME_PER_PICK_OPTIONS } from '@/lib/draftSettings';
+import {
+  DEFAULT_OVERNIGHT_PAUSE_WINDOW,
+  isValidOvernightHour,
+  OVERNIGHT_HOUR_OPTIONS,
+} from '@/lib/draftQuietHours';
+import { isSlowDraftPickSeconds, TIME_PER_PICK_OPTIONS } from '@/lib/draftSettings';
 import type { DraftManagerState } from './useDraftManager';
 
 /** Draft type, pick timer, pick order and reminder settings. */
 export function DraftPositionLimitsSection({ manager }: { manager: DraftManagerState }) {
   const titleId = useId();
   const { draftSettings, setDraftSettings } = manager;
+  const isSlowDraft = isSlowDraftPickSeconds(draftSettings.timePerPick);
+  const hasQuietHours =
+    isValidOvernightHour(draftSettings.overnightPauseStartHour) &&
+    isValidOvernightHour(draftSettings.overnightPauseEndHour);
 
   return (
     <section className="border border-border bg-background p-5" aria-labelledby={titleId}>
@@ -50,12 +59,16 @@ export function DraftPositionLimitsSection({ manager }: { manager: DraftManagerS
           <select
             id="timePerPick"
             value={draftSettings.timePerPick}
-            onChange={(e) =>
+            onChange={(e) => {
+              const nextSeconds = parseInt(e.target.value, 10);
               setDraftSettings((prev) => ({
                 ...prev,
-                timePerPick: parseInt(e.target.value),
-              }))
-            }
+                timePerPick: nextSeconds,
+                ...(isSlowDraftPickSeconds(nextSeconds)
+                  ? {}
+                  : { overnightPauseStartHour: null, overnightPauseEndHour: null }),
+              }));
+            }}
             className={fieldStyles()}
           >
             {TIME_PER_PICK_OPTIONS.map((option) => (
@@ -64,8 +77,91 @@ export function DraftPositionLimitsSection({ manager }: { manager: DraftManagerS
               </option>
             ))}
           </select>
+          {isSlowDraft && (
+            <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
+              Slow draft — coaches draft asynchronously across the day.
+            </p>
+          )}
         </div>
       </div>
+
+      {isSlowDraft && (
+        <div className="mt-4 border-t border-border pt-4">
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-foreground">
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={hasQuietHours}
+              onChange={(event) => {
+                if (event.target.checked) {
+                  setDraftSettings((prev) => ({
+                    ...prev,
+                    overnightPauseStartHour: DEFAULT_OVERNIGHT_PAUSE_WINDOW.startHour,
+                    overnightPauseEndHour: DEFAULT_OVERNIGHT_PAUSE_WINDOW.endHour,
+                  }));
+                } else {
+                  setDraftSettings((prev) => ({
+                    ...prev,
+                    overnightPauseStartHour: null,
+                    overnightPauseEndHour: null,
+                  }));
+                }
+              }}
+            />
+            Pause slow-draft clock overnight ({draftSettings.timeZone})
+          </label>
+          {hasQuietHours && (
+            <div className="mt-3 grid gap-4 sm:grid-cols-2">
+              <label className="flex flex-col gap-1 text-sm font-medium text-foreground">
+                Pause from
+                <select
+                  value={draftSettings.overnightPauseStartHour as number}
+                  onChange={(event) =>
+                    setDraftSettings((prev) => ({
+                      ...prev,
+                      overnightPauseStartHour: parseInt(event.target.value, 10),
+                    }))
+                  }
+                  className={fieldStyles()}
+                >
+                  {OVERNIGHT_HOUR_OPTIONS.map((option) => (
+                    <option
+                      key={option.value}
+                      value={option.value}
+                      disabled={option.value === draftSettings.overnightPauseEndHour}
+                    >
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-sm font-medium text-foreground">
+                Resume at
+                <select
+                  value={draftSettings.overnightPauseEndHour as number}
+                  onChange={(event) =>
+                    setDraftSettings((prev) => ({
+                      ...prev,
+                      overnightPauseEndHour: parseInt(event.target.value, 10),
+                    }))
+                  }
+                  className={fieldStyles()}
+                >
+                  {OVERNIGHT_HOUR_OPTIONS.map((option) => (
+                    <option
+                      key={option.value}
+                      value={option.value}
+                      disabled={option.value === draftSettings.overnightPauseStartHour}
+                    >
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }

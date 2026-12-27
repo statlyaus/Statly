@@ -64,7 +64,11 @@ export async function POST(
 
     await publishPickToRoom(draftId, 'auto-pick', result);
     // The clock ran out and no worker made the pick, so there may be none for the next one either.
-    if (!result.isComplete) await wakeDraftWorker(draftId);
+    if (!result.isComplete) {
+      await (result.data.pickDeadlineAt
+        ? wakeDraftWorker(draftId, result.data.pickDeadlineAt)
+        : wakeDraftWorker(draftId));
+    }
 
     return successResponse({
       pick: result.data.pick,

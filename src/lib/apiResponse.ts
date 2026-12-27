@@ -101,10 +101,10 @@ export function errorResponse(
  * a 500. Without it Next.js replies with no body, which the caller cannot read as JSON. For routes
  * whose errors are a plain string; `message` is shown to people.
  */
-export async function withJsonError(
+export async function withJsonError<Answer extends NextResponse>(
   message: string,
-  handler: () => Promise<NextResponse>
-): Promise<NextResponse> {
+  handler: () => Promise<Answer>
+): Promise<Answer | NextResponse<{ error: string }>> {
   try {
     return await handler();
   } catch (error) {

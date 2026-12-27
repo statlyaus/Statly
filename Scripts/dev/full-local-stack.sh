@@ -170,7 +170,6 @@ npm run dev:seed:local
 if [[ "$STATLY_LOCAL_REUSE_OUTCOMES_DATABASE" == "true" ]]; then
   echo "local stack: preserving the caller-owned outcomes migrations and data"
 else
-  npm run outcomes:prisma:generate
   npm run outcomes:prisma:migrate:deploy
   npm run dev:outcomes:seed
 fi

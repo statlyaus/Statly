@@ -1,4 +1,5 @@
 import { fetchApi } from '@/lib/api';
+import type { DraftPickOwnershipEntry } from '@/lib/draftPickOwnership';
 import { normalizeDraftPositionLimits, type DraftPositionLimits } from '@/lib/draftSettings';
 import { getDraftPickCoordinate } from '@/lib/draftOrder';
 import {
@@ -207,6 +208,29 @@ export function toOptionalDate(value: unknown): Date | undefined {
   return Number.isNaN(parsed.getTime()) ? undefined : parsed;
 }
 
+function normalizePickOwnerships(raw: unknown): DraftPickOwnershipEntry[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  return raw
+    .map((item) => {
+      if (!item || typeof item !== 'object') return null;
+      const entry = item as Record<string, unknown>;
+      const round = Number(entry.round);
+      const originalSlot = Number(entry.originalSlot);
+      const ownerMemberId = typeof entry.ownerMemberId === 'string' ? entry.ownerMemberId : '';
+      if (
+        !Number.isInteger(round) ||
+        round <= 0 ||
+        !Number.isInteger(originalSlot) ||
+        originalSlot <= 0 ||
+        !ownerMemberId
+      ) {
+        return null;
+      }
+      return { round, originalSlot, ownerMemberId };
+    })
+    .filter((entry): entry is DraftPickOwnershipEntry => entry !== null);
+}
+
 export function normalizeDraftCore(raw: unknown): DraftCore | null {
   if (!raw || typeof raw !== 'object') return null;
   if (
@@ -218,9 +242,11 @@ export function normalizeDraftCore(raw: unknown): DraftCore | null {
 
   const source = raw as Record<string, any>;
   const participants = toArray(source.participants);
+  const pickOwnerships = normalizePickOwnerships(source.pickOwnerships);
 
   return {
     ...source,
+    ...(pickOwnerships !== undefined ? { pickOwnerships } : {}),
     id: String(source.id),
     leagueId: String(source.leagueId ?? ''),
     name: String(source.name ?? 'Draft'),
@@ -238,7 +264,16 @@ export function normalizeDraftCore(raw: unknown): DraftCore | null {
         source.settings?.draftType ?? source.draftType ?? 'SNAKE'
       ) as DraftCore['settings']['draftType'],
       timePerPick: Number(source.settings?.timePerPick ?? source.timePerPick ?? 120),
-      timeZone: String(source.settings?.timeZone ?? 'Australia/Melbourne'),
+      timeZone: String(source.settings?.timeZone ?? source.timeZone ?? 'Australia/Melbourne'),
+      overnightPauseStartHour:
+        typeof (source.settings?.overnightPauseStartHour ?? source.overnightPauseStartHour) ===
+        'number'
+          ? (source.settings?.overnightPauseStartHour ?? source.overnightPauseStartHour)
+          : null,
+      overnightPauseEndHour:
+        typeof (source.settings?.overnightPauseEndHour ?? source.overnightPauseEndHour) === 'number'
+          ? (source.settings?.overnightPauseEndHour ?? source.overnightPauseEndHour)
+          : null,
       enableReminders: Boolean(source.settings?.enableReminders ?? true),
       totalRounds: Number(source.settings?.totalRounds ?? 0),
       rosterSize: Number(source.settings?.rosterSize ?? 0),
@@ -280,6 +315,9 @@ export function normalizeSnapshot(raw?: DraftSnapshot | null): {
   includesPicks: boolean;
   includesAvailablePlayers: boolean;
   includesDraftType: boolean;
+  includesTimePerPick: boolean;
+  includesOvernightPause: boolean;
+  includesPickOwnerships: boolean;
   ts?: number;
   revision?: number;
   throughSequence?: number;
@@ -299,6 +337,9 @@ export function normalizeSnapshot(raw?: DraftSnapshot | null): {
       includesPicks: false,
       includesAvailablePlayers: false,
       includesDraftType: false,
+      includesTimePerPick: false,
+      includesOvernightPause: false,
+      includesPickOwnerships: false,
     };
   }
 
@@ -321,7 +362,11 @@ export function normalizeSnapshot(raw?: DraftSnapshot | null): {
       round: snapshot.state.round,
       direction: snapshot.state.direction,
       draftType: snapshot.state.draftType,
-      settings: { timeZone: snapshot.state.timeZone },
+      settings: {
+        timeZone: snapshot.state.timeZone,
+        overnightPauseStartHour: snapshot.state.overnightPauseStartHour ?? null,
+        overnightPauseEndHour: snapshot.state.overnightPauseEndHour ?? null,
+      },
       schedulingVersion: snapshot.revision,
       serverNow: snapshot.serverNow,
       clock,
@@ -330,7 +375,10 @@ export function normalizeSnapshot(raw?: DraftSnapshot | null): {
       pausedRemainingSeconds: clock.status === 'PAUSED' ? clock.remainingSeconds : null,
       participants: snapshot.state.participants,
       ...(snapshot.state.managerUserIds ? { managerUserIds: snapshot.state.managerUserIds } : {}),
-      timePerPick: clock.durationSeconds,
+      ...(snapshot.state.pickOwnerships !== undefined
+        ? { pickOwnerships: snapshot.state.pickOwnerships }
+        : {}),
+      timePerPick: snapshot.state.timePerPick ?? clock.durationSeconds,
     });
 
     return {
@@ -353,6 +401,11 @@ export function normalizeSnapshot(raw?: DraftSnapshot | null): {
       includesPicks: true,
       includesAvailablePlayers: false,
       includesDraftType: snapshot.state.draftType !== undefined,
+      includesTimePerPick: snapshot.state.timePerPick !== undefined,
+      includesOvernightPause:
+        snapshot.state.overnightPauseStartHour !== undefined ||
+        snapshot.state.overnightPauseEndHour !== undefined,
+      includesPickOwnerships: snapshot.state.pickOwnerships !== undefined,
       ts: Date.parse(snapshot.serverNow),
       revision: snapshot.revision,
       throughSequence: snapshot.throughSequence,
@@ -372,6 +425,19 @@ export function normalizeSnapshot(raw?: DraftSnapshot | null): {
     (draftSource.settings &&
       typeof draftSource.settings === 'object' &&
       'draftType' in draftSource.settings);
+  const includesTimePerPick =
+    'timePerPick' in draftSource ||
+    (draftSource.settings &&
+      typeof draftSource.settings === 'object' &&
+      'timePerPick' in draftSource.settings);
+  const includesOvernightPause =
+    'overnightPauseStartHour' in draftSource ||
+    'overnightPauseEndHour' in draftSource ||
+    (draftSource.settings &&
+      typeof draftSource.settings === 'object' &&
+      ('overnightPauseStartHour' in draftSource.settings ||
+        'overnightPauseEndHour' in draftSource.settings));
+  const includesPickOwnerships = 'pickOwnerships' in draftSource;
 
   const picks = toArray<DraftPick>(legacyRaw.picks)
     .slice()
@@ -424,6 +490,9 @@ export function normalizeSnapshot(raw?: DraftSnapshot | null): {
     includesPicks,
     includesAvailablePlayers,
     includesDraftType: Boolean(includesDraftType),
+    includesTimePerPick: Boolean(includesTimePerPick),
+    includesOvernightPause: Boolean(includesOvernightPause),
+    includesPickOwnerships: Boolean(includesPickOwnerships),
     ts: legacyRaw.ts ?? (clockResult.success ? Date.parse(clockResult.data.serverNow) : undefined),
     revision: clockResult.success ? clockResult.data.revision : normalizedRevision,
     throughSequence:
@@ -697,6 +766,7 @@ export function buildDraftStateBackfillDelta(rawDraftState: unknown): DraftDelta
 
 export type AvailablePlayersHydration = {
   players: DraftPlayer[];
+  draftedPlayers?: DraftPlayer[];
   selectedCategories: FantasyCategoryKey[];
   categoryDirections: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
   /** The league's starter counts per line, for positional VORP. */
@@ -731,6 +801,7 @@ export async function loadAvailablePlayersHydration({
     typeof statSeason === 'number' ? `&statSeason=${encodeURIComponent(statSeason)}` : '';
   const hydration: AvailablePlayersHydration = {
     players: [],
+    draftedPlayers: [],
     selectedCategories: [],
     categoryDirections: {},
     positionLimits: null,
@@ -754,6 +825,7 @@ export async function loadAvailablePlayersHydration({
       hydration.draftReadiness;
 
     if (page === 1) {
+      hydration.draftedPlayers = toArray<DraftPlayer>(res?.data?.draftedPlayers);
       hydration.selectedCategories = toArray<FantasyCategoryKey>(
         res?.data?.selectedCategories ?? res?.selectedCategories
       );

@@ -1,14 +1,13 @@
 'use client';
 
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { AnimatePresence, motion } from 'framer-motion';
-
 import SignInExpiredPrompt from '@/components/auth/SignInExpiredPrompt';
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import LegalLinks from '@/components/LegalLinks';
-import { AccountMenu, MobileAccountCard } from '@/components/navigation/AccountMenu';
+import { MobileAccountCard } from '@/components/navigation/MobileAccountCard';
 import { SkipToContentLink } from '@/components/navigation/SkipToContentLink';
 import { StatlyProductBar, StatlyProductList } from '@/components/navigation/StatlyProductNav';
 import {
@@ -36,6 +35,12 @@ interface TippingNavItem {
   readonly description: string;
   readonly icon: StatlyIconName;
 }
+
+// The signed-in, wide-window menu. Its library loads after the page works, not before.
+const AccountMenu = dynamic(
+  () => import('@/components/navigation/AccountMenu').then((module) => module.AccountMenu),
+  { ssr: false }
+);
 
 const TIPPING_NAV_ITEMS: readonly TippingNavItem[] = [
   {
@@ -225,72 +230,67 @@ export function TippingAppShell({ children }: { readonly children: ReactNode }):
             </button>
           </div>
 
-          <AnimatePresence>
-            {isMobileOpen ? (
-              <motion.nav
-                id="mobile-tipping-navigation"
-                aria-label="Tipping menu"
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                className="ground-white max-h-[calc(100dvh-4rem-45px)] overflow-y-auto border-t border-border bg-card lg:hidden"
-              >
-                <div className="space-y-4 px-4 py-4">
-                  <div className="border border-border bg-card p-2">
-                    <p className="px-3 pt-2 text-xs font-semibold text-muted-foreground">
-                      Statly Tipping
-                    </p>
-                    <div className="mt-2 space-y-1">
-                      {TIPPING_NAV_ITEMS.map((item) => {
-                        const active = isTippingTabActive(pathname, item.href);
-                        return (
-                          <Link
-                            key={item.href}
-                            href={item.href}
-                            onClick={() => setIsMobileOpen(false)}
-                            aria-current={active ? 'page' : undefined}
-                            className={cn(
-                              menuItemStyles(),
-                              'items-start gap-3 py-2.5',
-                              active ? 'bg-accent text-brand-bar' : 'text-muted-foreground'
-                            )}
-                          >
-                            <span className="mt-0.5 shrink-0">
-                              <StatlyIcon name={item.icon} className="size-5" />
+          {isMobileOpen ? (
+            <nav
+              id="mobile-tipping-navigation"
+              aria-label="Tipping menu"
+              className="ground-white animate-in fade-in-0 max-h-[calc(100dvh-4rem-45px)] overflow-y-auto border-t border-border bg-card lg:hidden"
+            >
+              <div className="space-y-4 px-4 py-4">
+                <div className="border border-border bg-card p-2">
+                  <p className="px-3 pt-2 text-xs font-semibold text-muted-foreground">
+                    Statly Tipping
+                  </p>
+                  <div className="mt-2 space-y-1">
+                    {TIPPING_NAV_ITEMS.map((item) => {
+                      const active = isTippingTabActive(pathname, item.href);
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={() => setIsMobileOpen(false)}
+                          aria-current={active ? 'page' : undefined}
+                          className={cn(
+                            menuItemStyles(),
+                            'items-start gap-3 py-2.5',
+                            active ? 'bg-accent text-brand-bar' : 'text-muted-foreground'
+                          )}
+                        >
+                          <span className="mt-0.5 shrink-0">
+                            <StatlyIcon name={item.icon} className="size-5" />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block text-sm font-semibold text-foreground">
+                              {item.label}
                             </span>
-                            <span className="min-w-0">
-                              <span className="block text-sm font-semibold text-foreground">
-                                {item.label}
-                              </span>
-                              <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
-                                {item.description}
-                              </span>
+                            <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
+                              {item.description}
                             </span>
-                          </Link>
-                        );
-                      })}
-                    </div>
+                          </span>
+                        </Link>
+                      );
+                    })}
                   </div>
-
-                  <StatlyProductList current="tipping" onSelect={() => setIsMobileOpen(false)} />
-
-                  {user ? (
-                    <MobileAccountCard
-                      user={user}
-                      links={[{ href: '/account', label: 'Account settings' }]}
-                      includeLegalLinks={false}
-                      onNavigate={() => setIsMobileOpen(false)}
-                      onSignOut={() => {
-                        void handleLogout();
-                      }}
-                      isLoggingOut={isLoggingOut}
-                      disabled={isLoggingOut || loading}
-                    />
-                  ) : null}
                 </div>
-              </motion.nav>
-            ) : null}
-          </AnimatePresence>
+
+                <StatlyProductList current="tipping" onSelect={() => setIsMobileOpen(false)} />
+
+                {user ? (
+                  <MobileAccountCard
+                    user={user}
+                    links={[{ href: '/account', label: 'Account settings' }]}
+                    includeLegalLinks={false}
+                    onNavigate={() => setIsMobileOpen(false)}
+                    onSignOut={() => {
+                      void handleLogout();
+                    }}
+                    isLoggingOut={isLoggingOut}
+                    disabled={isLoggingOut || loading}
+                  />
+                ) : null}
+              </div>
+            </nav>
+          ) : null}
         </header>
 
         <main id="main-content" tabIndex={-1} className="w-full min-w-0 flex-1 outline-none">

@@ -164,22 +164,29 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       ...(nameFilter ? { name: nameFilter } : {}),
     } as const;
 
-    const [playersFetched, availablePlayersForStatlyZ, poolIntelligence] = await Promise.all([
-      prisma.player.findMany({
-        where,
-        orderBy: [{ position: 'asc' }, { name: 'asc' }],
-        skip,
-        take: pageSize + 1, // over-fetch by one to determine hasMore without a separate count
-      }),
-      prisma.player.findMany({
-        where: availablePlayerWhere,
-        orderBy: [{ position: 'asc' }, { name: 'asc' }],
-      }),
-      loadDraftPoolIntelligence({
-        statsSeason: statSeasonOptions.selectedSeason,
-        targetSeasonYear: draftMeta.season?.year ?? null,
-      }),
-    ]);
+    const [playersFetched, availablePlayersForStatlyZ, poolIntelligence, draftedPlayersRaw] =
+      await Promise.all([
+        prisma.player.findMany({
+          where,
+          orderBy: [{ position: 'asc' }, { name: 'asc' }],
+          skip,
+          take: pageSize + 1, // over-fetch by one to determine hasMore without a separate count
+        }),
+        prisma.player.findMany({
+          where: availablePlayerWhere,
+          orderBy: [{ position: 'asc' }, { name: 'asc' }],
+        }),
+        loadDraftPoolIntelligence({
+          statsSeason: statSeasonOptions.selectedSeason,
+          targetSeasonYear: draftMeta.season?.year ?? null,
+        }),
+        page === 1 && latestPick
+          ? prisma.player.findMany({
+              where: { picks: { some: { draftId: id } } },
+              orderBy: [{ position: 'asc' }, { name: 'asc' }],
+            })
+          : Promise.resolve([]),
+      ]);
 
     const injuryDetailsByPlayerId = injuriesMeta.detailsByPlayerId;
     const catalogueDigest = createHash('sha1')
@@ -311,6 +318,32 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       categoryDirections,
     });
 
+    const availableIds = new Set(availablePlayersForStatlyZ.map((player) => player.id));
+    const draftedSources = draftedPlayersRaw
+      .filter((player) => !availableIds.has(player.id))
+      .map(withPoolIntelligence);
+    const draftedBasePlayers = draftedSources.map((player) =>
+      buildAvailableDraftPlayer(player, statsLookup)
+    );
+    const draftedZScores =
+      draftedBasePlayers.length > 0
+        ? calculateStatlyZScores(
+            [...statlyZCohortPlayers, ...draftedBasePlayers],
+            selectedCategories,
+            categoryDirections
+          )
+        : null;
+    const draftedPlayersPayload = draftedBasePlayers.map((player) => {
+      const z = draftedZScores?.get(player.id);
+      return {
+        ...player,
+        isAvailable: false,
+        statlyZScore: z?.score ?? 0,
+        statlyZBreakdown: z?.breakdown ?? [],
+        statlyZMissingCategories: z?.missingCategories ?? selectedCategories,
+      };
+    });
+
     const data = {
       draftId: id,
       players: basePlayers.map((player) => {
@@ -324,6 +357,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           statlyZMissingCategories: statlyZScore?.missingCategories ?? selectedCategories,
         };
       }),
+      ...(draftedPlayersPayload.length > 0 ? { draftedPlayers: draftedPlayersPayload } : {}),
       pagination: {
         page,
         pageSize,
