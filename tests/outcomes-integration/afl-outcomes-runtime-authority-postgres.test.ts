@@ -2,15 +2,9 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createAflTradeContentAddress } from '@/server/aflTradeIntelligence/artifacts/contentAddress';
-import {
-  aflTradeProjectionManifestSchema,
-  aflTradePublicationManifestSchema,
-} from '@/server/aflTradeIntelligence/artifacts/publicationProjectionManifests';
 import { createPostgresAflTradeGateDecisionLedgerRepository } from '@/server/aflTradeIntelligence/governance/postgresGateDecisionLedgerRepository';
 import { recordApprovedAflTradeFitzRoySources } from '@/server/aflTradeIntelligence/governance/recordApprovedFitzRoySources';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
-import { createPostgresAflTradeProjectionFreshnessHighWaterStore } from '@/server/aflTradeIntelligence/publication/postgresProjectionFreshnessHighWaterStore';
-import { createPostgresAflTradePublicationRepository } from '@/server/aflTradeIntelligence/publication/postgresPublicationRepository';
 import { retainTestGateEvidenceValues } from '../testUtils/testEvidenceStore';
 import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
 
@@ -35,47 +29,10 @@ function scopedDatabaseUrl(): string {
   return scoped.toString();
 }
 
-const artifact = (letter: string) => `artifact:${letter.repeat(64)}`;
 /** Approval evidence the Gate records cite; each id is the SHA-256 of its stored canonical JSON. */
 const gateEvidenceValue = (marker: string) => ({ runtimeAuthorityEvidence: marker });
 const gateEvidence = (marker: string) =>
   createAflTradeContentAddress('artifact', gateEvidenceValue(marker));
-const artifactReference = (letter: string) => ({
-  artifactId: artifact(letter),
-  contentSha256: letter.repeat(64),
-  storageUri: `artifact://sha256/${letter.repeat(64)}`,
-  mediaType: 'application/json',
-  byteLength: 1,
-  createdAt: '2026-08-08T00:00:00.000Z',
-});
-
-function publicationManifest(
-  scopeKey = 'runtime-authority-fixture',
-  createdAt = '2026-08-08T00:00:00.000Z'
-) {
-  const content = {
-    schemaVersion: 'afl-trade-publication/v2' as const,
-    environment: 'test_fixture' as const,
-    scopeKey,
-    createdAt,
-    valuationBundleId: `valuation-bundle:${'1'.repeat(64)}`,
-    gate3DecisionId: `gate-decision:${'2'.repeat(64)}`,
-    sourceRegisterIds: [`${scopeKey}-source`],
-    supportedViews: ['current' as const],
-    supportedCohorts: [`${scopeKey}-supported`],
-    excludedCohorts: [],
-    valueUnitId: `${scopeKey}-unit`,
-    entryCount: 1,
-    publicationBundleArtifact: artifactReference('3'),
-    methodologyArtifact: artifactReference('4'),
-    validationReportArtifact: artifactReference('5'),
-    modelCardArtifact: artifactReference('6'),
-  };
-  return aflTradePublicationManifestSchema.parse({
-    publicationId: createAflTradeContentAddress('publication', content),
-    content,
-  });
-}
 const field = {
   sourceField: 'Player',
   normalizedField: 'player.displayName',
@@ -227,139 +184,5 @@ describe('PostgreSQL AFL trade runtime authority', () => {
       await connection.query('ROLLBACK').catch(() => undefined);
       connection.release();
     }
-  });
-
-  it('persists projection freshness across repository restarts and rejects clock rollback', async () => {
-    const publication = publicationManifest('runtime-freshness-fixture');
-    const publicationId = publication.publicationId;
-    const projectionArtifactId = `artifact:${'9'.repeat(64)}`;
-    const projectionCreatedAt = '2026-08-08T01:00:00.000Z';
-    const projectionContent = {
-      schemaVersion: 'afl-trade-projection/v1' as const,
-      environment: 'test_fixture' as const,
-      scopeKey: 'runtime-freshness-fixture',
-      createdAt: projectionCreatedAt,
-      publicationId,
-      buildJobId: 'runtime-freshness-fixture-build',
-      responseContractVersion: 'afl-trade-value/v2' as const,
-      documentCount: 1,
-      projectionArtifact: {
-        ...artifactReference('9'),
-        createdAt: projectionCreatedAt,
-      },
-      schemaArtifact: artifactReference('a'),
-      parityReportArtifact: artifactReference('b'),
-    };
-    const projection = aflTradeProjectionManifestSchema.parse({
-      projectionId: createAflTradeContentAddress('projection', projectionContent),
-      content: projectionContent,
-    });
-    const projectionId = projection.projectionId;
-    await outcomesPool.query(
-      `INSERT INTO outcome_artifact_custody
-        (artifact_id,content_sha256,storage_uri,media_type,byte_length,artifact_class,
-         environment,created_at,verified_at,custody_json)
-       VALUES ($1,$2,$3,'application/json',1,'public_projection','test_fixture',$4,$4,'{}'::jsonb)`,
-      [
-        projectionArtifactId,
-        '9'.repeat(64),
-        `artifact://sha256/${'9'.repeat(64)}`,
-        projectionCreatedAt,
-      ]
-    );
-    const client = createPgAflOutcomeSqlClient(outcomesPool);
-    const publicationRepository = createPostgresAflTradePublicationRepository(client);
-    const beforeRegistration = await publicationRepository.load();
-    const registered = await publicationRepository.register({
-      expectedRevision: beforeRegistration.revision,
-      manifest: publication,
-      actor: 'runtime-freshness-fixture-worker',
-      evidenceId: projectionArtifactId,
-    });
-    await publicationRepository.apply({
-      expectedRevision: registered.registry.revision,
-      command: {
-        action: 'validate',
-        publicationId,
-        occurredAt: projectionCreatedAt,
-        actor: 'runtime-freshness-fixture-reviewer',
-        evidenceId: projectionArtifactId,
-        projectionManifest: projection,
-      },
-      projectionArtifactId,
-    });
-    const firstProcess = createPostgresAflTradeProjectionFreshnessHighWaterStore(client);
-    await firstProcess.advance(projectionId, '2026-08-08T02:00:00.000Z');
-
-    const restartedProcess = createPostgresAflTradeProjectionFreshnessHighWaterStore(client);
-    await restartedProcess.advance(projectionId, '2026-08-08T02:01:00.000Z');
-    await expect(
-      restartedProcess.advance(projectionId, '2026-08-08T02:00:30.000Z')
-    ).rejects.toThrow(/clock rollback/i);
-
-    expect(
-      await outcomesPool.query(
-        `SELECT evaluated_at, revision FROM outcome_projection_freshness_high_water WHERE projection_id = $1`,
-        [projectionId]
-      )
-    ).toMatchObject({
-      rows: [{ evaluated_at: new Date('2026-08-08T02:01:00.000Z'), revision: 2 }],
-    });
-  });
-
-  it('persists valuation publication state, exact replay, and stale-revision CAS', async () => {
-    const client = createPgAflOutcomeSqlClient(outcomesPool);
-    const repository = createPostgresAflTradePublicationRepository(client);
-    const beforeRegistration = await repository.load();
-    const manifest = publicationManifest('runtime-authority-fixture', '2026-08-08T03:00:00.000Z');
-    const registered = await repository.register({
-      expectedRevision: beforeRegistration.revision,
-      manifest,
-      actor: 'runtime-authority-publication-worker',
-      evidenceId: artifact('7'),
-    });
-    expect(registered.registry.revision).toBe(beforeRegistration.revision + 1);
-    expect(registered.idempotentReplay).toBe(false);
-
-    const restarted = createPostgresAflTradePublicationRepository(client);
-    expect(await restarted.load()).toEqual(registered.registry);
-    expect(
-      await restarted.register({
-        expectedRevision: registered.registry.revision,
-        manifest,
-        actor: 'runtime-authority-publication-worker',
-        evidenceId: artifact('7'),
-      })
-    ).toMatchObject({
-      registry: { revision: registered.registry.revision },
-      idempotentReplay: true,
-    });
-
-    const rejectionCommand = {
-      action: 'reject' as const,
-      publicationId: manifest.publicationId,
-      occurredAt: '2026-08-08T04:00:00.000Z',
-      actor: 'runtime-authority-publication-reviewer',
-      evidenceId: artifact('8'),
-      reason: 'Real PostgreSQL rejection proves durable publication state.',
-    };
-    const rejected = await restarted.apply({
-      expectedRevision: registered.registry.revision,
-      command: rejectionCommand,
-    });
-    expect(rejected.registry.publications[manifest.publicationId]?.state).toBe('rejected');
-
-    await expect(
-      restarted.apply({
-        expectedRevision: registered.registry.revision,
-        command: {
-          ...rejectionCommand,
-          reason: 'A conflicting stale command must not replay the committed rejection.',
-        },
-      })
-    ).rejects.toMatchObject({ code: 'STALE_REVISION' });
-    expect(await createPostgresAflTradePublicationRepository(client).load()).toEqual(
-      rejected.registry
-    );
   });
 });

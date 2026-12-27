@@ -74,11 +74,4 @@ export const PUBLIC_API_ROUTES: readonly PublicRouteEntry[] = [
   { route: '/draft-trades/[tradeId]/valuation', reason: 'Public research surface detail.' },
   { route: '/draft-trades/[tradeId]/export', reason: 'CSV export of a public research record.' },
   { route: '/draft-trades/club/[clubSlug]', reason: 'Public club draft and trade history.' },
-
-  // Private evaluation export.
-  {
-    route: '/dev/afl-trade-evaluation/[tradeId]/export',
-    reason:
-      'Development-only surface: it reads through privateLocalWorkbookReads, which carries local test-fixture custody and cannot operate against a production environment.',
-  },
 ];

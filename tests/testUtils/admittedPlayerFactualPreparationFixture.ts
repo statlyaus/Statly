@@ -3,7 +3,7 @@ import { createAflTradeValuationDatasetAdmissionReceipt } from '@/server/aflTrad
 import { prepareLocalAflTradeFitzRoyFactualReleaseCandidate } from '@/server/aflTradeIntelligence/development/localFitzRoyFactualRehearsal';
 import { PostgresAflTradePrivateValuationSourceAdmission } from '@/server/aflTradeIntelligence/valuation/postgresPrivateValuationSourceAdmission';
 import type { AflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/postgresOutcomeReleaseRepository';
-import { admittedRunFixture } from './admittedPlayerModelRunFixture';
+import { admittedPlayerDatasetFixture } from './admittedPlayerDatasetFixture';
 import {
   persistPrivateValuationFactualCandidateFixture,
   seedPrivateValuationAcquisitionSpellFixture,
@@ -34,7 +34,7 @@ export async function admittedPlayerFactualPreparationFixture(
     spell,
     staged.claim.request.scopeKey
   );
-  const fixture = admittedRunFixture('non_production', {
+  const fixture = admittedPlayerDatasetFixture('non_production', {
     scopeKey: staged.claim.request.scopeKey,
     factualReleaseId: candidate.content.targetRelease.id,
     factualCandidateId: candidate.candidateId,

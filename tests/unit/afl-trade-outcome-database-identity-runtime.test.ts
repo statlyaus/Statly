@@ -15,6 +15,7 @@ vi.mock('pg', () => ({
 
 import { OUTCOME_DATABASE_IDENTITY } from '@/server/aflTradeIntelligence/outcomes/outcomeDatabaseIdentity';
 import { createAflTradePublicReadRuntime } from '@/server/aflTradeIntelligence/runtime/publicReadRuntime';
+import { AFL_TRADE_PUBLIC_VALUE_SCOPE } from '@/server/aflTradeIntelligence/publication/publicationReadContracts';
 import type { AflTradePublicReadConfig } from '@/server/aflTradeIntelligence/runtime/publicReadConfig';
 
 const config = {
@@ -22,11 +23,7 @@ const config = {
   environment: 'production',
   databaseUrl: 'postgresql://statly.invalid/outcomes',
   cursorSecret: new Uint8Array(32),
-  artifactStorage: {
-    kind: 'local_filesystem',
-    rootDirectory: '/tmp/statly-identity-test-artifacts',
-  },
-} as unknown as AflTradePublicReadConfig;
+} satisfies AflTradePublicReadConfig;
 
 const identityRow = {
   application_id: OUTCOME_DATABASE_IDENTITY.applicationId,
@@ -48,6 +45,19 @@ describe('public read runtime checks the outcomes database identity before servi
       expect.stringMatching(/FROM outcome_database_identity/),
       undefined
     );
+    // No valuation is published, so the live runtime answers without reading the database again.
+    await expect(
+      runtime.valueReadService.list({
+        scopeKey: AFL_TRADE_PUBLIC_VALUE_SCOPE,
+        requestedView: 'current',
+        tradeIds: ['trade-1'],
+        limit: 1,
+        cursor: null,
+      })
+    ).resolves.toMatchObject({
+      items: [{ valuation: { reasonCode: 'no-active-publication' } }],
+    });
+    expect(pg.query).toHaveBeenCalledTimes(1);
     await runtime.close();
   });
 

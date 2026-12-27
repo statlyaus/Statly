@@ -176,10 +176,6 @@ attribution, correction/withdrawal, deletion, and publication.
 The admitted-player outcome contract is currently exact and closed: `games`, `goals`,
 `brownlow_votes`, and `coaches_votes`, each represented as a non-negative integer string
 (`src/server/aflTradeIntelligence/modeling/playerContributionContracts.ts:37-88,324-344`).
-The candidate then applies a separately declared finite weight to each of those four
-values (`src/server/aflTradeIntelligence/modeling/admittedPlayerContributionCandidate.ts:62-75,230-239,354-372`).
-The architecture describes that scalar as a named, governed transform with chronological
-validation (`docs/architecture/afl-trade-intelligence.md:1221-1238`).
 
 `ratingPoints` has attractive properties: it is match-grain, signed, and intended to
 measure net action value rather than only participation, scoring, and awards. But it is

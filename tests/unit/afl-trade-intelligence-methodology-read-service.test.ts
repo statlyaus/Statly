@@ -5,7 +5,7 @@ import {
   createAflTradeMethodologyReadService,
   type AflTradeMethodologyProjectionRepository,
 } from '@/server/aflTradeIntelligence/publication/methodologyReadService';
-import type { AflTradePublicationReadSelection } from '@/server/aflTradeIntelligence/publication/publicationState';
+import type { AflTradePublicationReadSelection } from '@/server/aflTradeIntelligence/publication/publicationReadContracts';
 import type { AflTradeProjectionReadMetadata } from '@/server/aflTradeIntelligence/publication/valueReadService';
 import type { AflTradePublishedMethodology } from '@/types/aflTradeIntelligence';
 
@@ -37,7 +37,9 @@ function selection(
   };
 }
 
-function metadata(active: AflTradePublicationReadSelection = selection()): AflTradeProjectionReadMetadata {
+function metadata(
+  active: AflTradePublicationReadSelection = selection()
+): AflTradeProjectionReadMetadata {
   return {
     publicationId: active.publication.publicationId,
     projectionBuildId: active.projectionBuildId,
@@ -49,7 +51,9 @@ function metadata(active: AflTradePublicationReadSelection = selection()): AflTr
   };
 }
 
-function methodology(active: AflTradePublicationReadSelection = selection()): AflTradePublishedMethodology {
+function methodology(
+  active: AflTradePublicationReadSelection = selection()
+): AflTradePublishedMethodology {
   return {
     valuationBundleId: active.publication.valuationBundleId,
     modelVersion: 'fixture-model-2026.1',
@@ -166,8 +170,9 @@ describe('AFL trade methodology read service', () => {
 
   it('rejects a selection captured at a different registry revision', async () => {
     const active = selection();
-    await expect(service(active, repository(active), active.registryRevision + 1).value.read(request))
-      .rejects.toMatchObject({ code: 'PROJECTION_MISMATCH' });
+    await expect(
+      service(active, repository(active), active.registryRevision + 1).value.read(request)
+    ).rejects.toMatchObject({ code: 'PROJECTION_MISMATCH' });
   });
 
   it('maps repository failures without disguising them as source blockers', async () => {
@@ -177,9 +182,9 @@ describe('AFL trade methodology read service', () => {
       }),
     };
 
-    await expect(service(selection(), projectionRepository).value.read(request)).rejects.toMatchObject(
-      { code: 'PROJECTION_READ_FAILED' }
-    );
+    await expect(
+      service(selection(), projectionRepository).value.read(request)
+    ).rejects.toMatchObject({ code: 'PROJECTION_READ_FAILED' });
   });
 
   it('rejects projection identity drift', async () => {

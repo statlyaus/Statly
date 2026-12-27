@@ -73,7 +73,6 @@ describe('local full stack development architecture', () => {
     expect(source).toContain('npm:dev');
     expect(source).toContain('npm:socket');
     expect(source).toContain('npm:draft-worker:dev');
-    expect(source).toContain('npm:outcomes:valuation:worker-local');
     expect(source).not.toContain('launchctl');
     expect(source).toContain('export SOCKET_PORT="3002"');
     expect(source).toContain('export SOCKETIO_PORT="3002"');
@@ -84,31 +83,9 @@ describe('local full stack development architecture', () => {
     expect(firebaseAuth).toContain('if (!useFirebaseEmulators || !authInstance)');
   });
 
-  it('reuses only an explicitly supplied disposable outcomes database for workbook evaluation', () => {
+  it('checks its own disposable outcomes database and can start Next.js with webpack', () => {
     const localStack = read('Scripts/dev/full-local-stack.sh');
-    const workbookStack = read('Scripts/dev/full-local-workbook-evaluation.sh');
 
-    expect(workbookStack).toContain('STATLY_LOCAL_REUSE_OUTCOMES_DATABASE="true"');
-    expect(workbookStack).toContain('AFL_OUTCOMES_DATABASE_URL is required');
-    expect(workbookStack).toContain('statly_outcomes_test');
-    expect(workbookStack).toContain('STATLY_LOCAL_OUTCOMES_RUNTIME_NONCE');
-    expect(workbookStack).toContain('AFL_TRADE_PUBLIC_READ_ENVIRONMENT="test_fixture"');
-    expect(workbookStack).toContain('STATLY_NEXT_DEV_BUNDLER="webpack"');
-    expect(workbookStack).toContain('Scripts/dev/verify-local-afl-trade-outcomes-db.ts');
-    expect(workbookStack).toContain('npm run outcomes:prisma:migrate:deploy');
-    expect(workbookStack).toContain('Scripts/dev/review-local-workbook-player-identities.ts');
-    expect(workbookStack.indexOf('verify-local-afl-trade-outcomes-db.ts')).toBeLessThan(
-      workbookStack.indexOf('outcomes:prisma:migrate:deploy')
-    );
-    expect(workbookStack.indexOf('outcomes:prisma:migrate:deploy')).toBeLessThan(
-      workbookStack.indexOf('review-local-workbook-player-identities.ts')
-    );
-    expect(workbookStack).toContain('mkdir -p "$ROOT_DIR/.statly-local"');
-    expect(workbookStack).toContain(
-      'DATABASE_URL="${DATABASE_URL:?set DATABASE_URL to a disposable fantasy PostgreSQL database}"'
-    );
-    expect(localStack).toContain('STATLY_LOCAL_REUSE_OUTCOMES_DATABASE');
-    expect(localStack).toContain('reusing the caller-owned disposable AFL outcomes database');
     expect(localStack).toContain('Scripts/dev/verify-local-afl-trade-outcomes-db.ts');
     expect(localStack).toContain('STATLY_NEXT_DEV_BUNDLER');
     expect(localStack).toContain('./node_modules/.bin/next dev --webpack');
