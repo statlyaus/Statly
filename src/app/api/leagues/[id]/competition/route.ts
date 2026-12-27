@@ -118,7 +118,11 @@ async function loadCompetition(
       orderBy: { round: 'asc' },
       include: {
         matchups: {
-          include: { homeMember: true, awayMember: true, byeMember: true },
+          include: {
+            homeMember: { select: { teamName: true } },
+            awayMember: { select: { teamName: true } },
+            byeMember: { select: { teamName: true } },
+          },
           orderBy: { createdAt: 'asc' },
         },
       },

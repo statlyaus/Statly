@@ -67,7 +67,7 @@ async function loadLeagueDetail(
             settings: true,
             members: {
               include: {
-                user: true,
+                user: { select: { displayName: true } },
               },
               orderBy: { joinedAt: 'asc' },
             },

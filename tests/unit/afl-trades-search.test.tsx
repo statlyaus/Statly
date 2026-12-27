@@ -15,6 +15,7 @@ import {
   filterTrades,
   matchesTradeSearch,
   parseTradesListQuery,
+  tradesListRow,
   type TradesListQuery,
 } from '@/components/aflTradeStory/tradesListQuery';
 import { isKnownTeam } from '@/lib/teamLogos';
@@ -46,6 +47,25 @@ const bulldogs = trade('bulldogs', 2017, ['Western Bulldogs', 'Melbourne'], 'Ano
 const stories = [latest, cameron, earlier, west, bulldogs];
 const found = (search: string) =>
   stories.filter((story) => matchesTradeSearch(story, search)).map(({ tradeId }) => tradeId);
+
+describe('a trade as the list sends it to the browser', () => {
+  it('leaves out only the season line and the asset values', () => {
+    const { results, ...rest } = cameron;
+    expect(tradesListRow(cameron)).toStrictEqual({
+      ...rest,
+      results: results.map(({ clubId, clubName, net, provisional, projected, received }) => ({
+        clubId,
+        clubName,
+        net,
+        provisional,
+        projected,
+        received,
+      })),
+    });
+    const { results: _results, ...unvalued } = cameron;
+    expect(tradesListRow(unvalued)).toStrictEqual(unvalued);
+  });
+});
 
 describe('what a trade search matches', () => {
   it('matches every word in any order, a year being the year of the trade', () => {

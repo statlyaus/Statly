@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { PrismaClient } from '@prisma/client';
+import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
 
 import {
@@ -96,29 +97,6 @@ export function toStatLine(row: Record<NbaStatKey, number | null>): NbaStatLine 
   return Object.fromEntries(NBA_STAT_KEYS.map((key) => [key, row[key] ?? 0])) as NbaStatLine;
 }
 
-/** Played regular-season (all stored games are) FINAL games, summed per player for one season. */
-const loadSeasonTotals = cache(
-  async (client: NbaReadClient, season: number): Promise<Map<string, PlayerSeasonTotals>> => {
-    const rows = await client.nbaPlayerGameStat.groupBy({
-      by: ['playerId'],
-      where: { played: true, game: { season, status: 'FINAL' } },
-      _count: { _all: true },
-      _sum: { secondsPlayed: true, ...STAT_LINE_SELECT },
-    });
-    return new Map(
-      rows.map((row) => {
-        const totals: PlayerSeasonTotals = {
-          ...toStatLine(row._sum),
-          playerId: row.playerId,
-          gamesPlayed: row._count._all,
-          secondsPlayed: row._sum.secondsPlayed ?? 0,
-        };
-        return [row.playerId, totals];
-      })
-    );
-  }
-);
-
 /** When the latest successful box-score ingest (or backfill) finished, as ISO; null if never. */
 export const loadStatsUpdatedAt = cache(
   async (client: Pick<NbaReadClient, 'nbaIngestRun'>): Promise<string | null> => {
@@ -128,6 +106,40 @@ export const loadStatsUpdatedAt = cache(
       select: { finishedAt: true },
     });
     return run?.finishedAt?.toISOString() ?? null;
+  }
+);
+
+/** Played regular-season (all stored games are) FINAL games, summed per player for one season. */
+async function readSeasonTotals(
+  client: NbaReadClient,
+  season: number
+): Promise<PlayerSeasonTotals[]> {
+  const rows = await client.nbaPlayerGameStat.groupBy({
+    by: ['playerId'],
+    where: { played: true, game: { season, status: 'FINAL' } },
+    _count: { _all: true },
+    _sum: { secondsPlayed: true, ...STAT_LINE_SELECT },
+  });
+  return rows.map((row) => ({
+    ...toStatLine(row._sum),
+    playerId: row.playerId,
+    gamesPlayed: row._count._all,
+    secondsPlayed: row._sum.secondsPlayed ?? 0,
+  }));
+}
+
+/** One season's totals by player; shared by every league on that season. */
+const loadSeasonTotals = cache(
+  async (client: NbaReadClient, season: number): Promise<Map<string, PlayerSeasonTotals>> => {
+    // As in rotationModel: the totals only change when an ingest run lands, so its finish time keys
+    // the cache and the revalidate is a backstop. The data cache stores JSON, so it holds an array.
+    const statsUpdatedAt = await loadStatsUpdatedAt(client);
+    const totals = await unstable_cache(
+      () => readSeasonTotals(client, season),
+      ['basketball:season-totals', String(season), statsUpdatedAt ?? 'never'],
+      { revalidate: 300 }
+    )();
+    return new Map(totals.map((player) => [player.playerId, player]));
   }
 );
 

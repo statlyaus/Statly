@@ -292,13 +292,16 @@ function storyLineage(
  * beside it, never subtracted. Each club's net on the trade comes from the value lines, so it is
  * zero-sum. A player traded on has a line per receiving club, so unlike a pick he does not cancel out
  * along a chain.
+ *
+ * Making an index checks and hashes all the lines, so a caller building several stories from the same
+ * `lines` and `names` passes one `index` for them all.
  */
 export function buildAflTradeStory(
   lines: AflTradeStoryLines,
   tradeId: string,
-  names: AflTradeStoryNames
+  names: AflTradeStoryNames,
+  index: AflTradeStoryIndex = new AflTradeStoryIndex(lines, names)
 ): AflTradeStory {
-  const index = new AflTradeStoryIndex(lines, names);
   const trade = index.trade(tradeId);
   const clubIds = trade.clubs.map(({ clubId }) => clubId);
   const linked = linkedTrades(index, trade);

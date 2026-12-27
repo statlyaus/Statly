@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactElement } from 'react';
+import { memo, type ReactElement } from 'react';
 import { Search, Star, X } from 'lucide-react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
@@ -57,7 +57,8 @@ interface PracticeDraftPlayerPoolProps {
   onShowMore: () => void;
 }
 
-export function PracticeDraftPlayerPool({
+/** Memoized: the pick clock re-renders the room every second, and this table shows none of it. */
+export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
   inspectedPlayer,
   inspectedPlayerId,
   filteredPlayers,
@@ -459,4 +460,4 @@ export function PracticeDraftPlayerPool({
       </div>
     </section>
   );
-}
+});

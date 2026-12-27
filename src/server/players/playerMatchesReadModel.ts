@@ -209,7 +209,14 @@ export async function loadPlayerMatches(requestedId: string): Promise<PlayerMatc
 
   const rows = await prisma.playerMatchStat.findMany({
     where: { OR: whereConditions },
-    include: {
+    // Only what the match log reads, so the stored raw Footywire row is not loaded.
+    select: {
+      season: true,
+      roundNumber: true,
+      opposition: true,
+      team: true,
+      togPct: true,
+      statsJson: true,
       match: {
         select: {
           startTimeUtc: true,

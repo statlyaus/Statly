@@ -4,8 +4,6 @@ import { useEffect, useId, useMemo, useRef, useState, useTransition } from 'reac
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 
-import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
-
 import { EmptyState } from '@/components/ui/EmptyState';
 import { RowChevron } from '@/components/ui/RowChevron';
 import { SearchField } from '@/components/ui/SearchField';
@@ -21,6 +19,7 @@ import {
   tradeSearchText,
   tradesListHref,
   type TradesListQuery,
+  type TradesListRow,
 } from './tradesListQuery';
 import { rowSides } from './tradesPreviewModel';
 
@@ -36,7 +35,7 @@ function TradeRow({
   search,
   selected,
 }: {
-  story: AflTradeStorySampleSummary;
+  story: TradesListRow;
   query: TradesListQuery;
   search: string;
   selected: boolean;
@@ -191,7 +190,7 @@ export function TradesSearchableList({
   clubName,
   yearsShown,
 }: {
-  shown: readonly AflTradeStorySampleSummary[];
+  shown: readonly TradesListRow[];
   query: TradesListQuery;
   selectedId: string | null;
   listKey: string;

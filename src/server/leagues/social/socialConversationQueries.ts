@@ -27,9 +27,10 @@ import {
 import { SocialError } from './socialErrors';
 import { countUnreadEvents, listSocialMessages, SOCIAL_UNREAD_EVENT_TYPES } from './socialQueries';
 import {
+  afterSocialCursor,
   conversationIdParamSchema,
   decodeSocialCursor,
-  encodeSocialCursor,
+  toSocialPage,
 } from './socialValidation';
 
 type ConversationClient = Pick<Prisma.TransactionClient, 'socialConversation'>;
@@ -258,41 +259,31 @@ export async function listConversationMessages(
 ): Promise<SocialCursorPage<SocialMessage>> {
   const access = await requireLeagueSocialAccess(leagueId, userId);
   const conversation = await findSeasonConversation(prisma, access, conversationId);
-  if (conversation.kind === 'LEAGUE') return listSocialMessages(leagueId, userId, options);
+  if (conversation.kind === 'LEAGUE') {
+    return listSocialMessages(leagueId, userId, options, access);
+  }
   await requireConversationAccess(prisma, conversation.id, userId, 'read');
 
   const cursor = decodeSocialCursor(options.cursor ?? null);
   if (options.cursor && !cursor) {
     throw new SocialError('VALIDATION', 'Invalid message cursor');
   }
-  const records = await prisma.socialMessage.findMany({
+  const rows = await prisma.socialMessage.findMany({
     where: {
       leagueId,
       seasonId: access.seasonId,
       conversationId: conversation.id,
       type: 'MEMBER',
-      ...(cursor
-        ? {
-            OR: [
-              { createdAt: { lt: new Date(cursor.createdAt) } },
-              { createdAt: new Date(cursor.createdAt), id: { lt: cursor.id } },
-            ],
-          }
-        : {}),
+      ...(cursor ? afterSocialCursor(cursor) : {}),
     },
     include: socialMessageInclude,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: options.limit + 1,
   });
 
-  const hasMore = records.length > options.limit;
-  if (hasMore) records.pop();
-  const oldest = records.at(-1);
+  const { records, nextCursor } = toSocialPage(rows, options.limit);
   return {
     items: records.reverse().map((record) => toSocialMessage(record, userId)),
-    nextCursor:
-      hasMore && oldest
-        ? encodeSocialCursor({ createdAt: oldest.createdAt.toISOString(), id: oldest.id })
-        : null,
+    nextCursor,
   };
 }

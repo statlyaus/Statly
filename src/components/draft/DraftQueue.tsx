@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useId, useState } from 'react';
+import React, { useCallback, useId, useMemo, useState } from 'react';
 import { ListPlus, Pencil, Pin, Trash2, Upload, X } from 'lucide-react';
 import type { DraftPlayer } from '@/types/draft';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -57,9 +57,16 @@ export default function DraftQueue({
   const controlsDisabled = isLoading || pendingQueue !== null;
   const shownQueue = pendingQueue ?? queue;
 
+  const playersById = useMemo(() => {
+    const byId = new Map<string, DraftPlayer>();
+    for (const player of availablePlayers) {
+      if (!byId.has(player.id)) byId.set(player.id, player);
+    }
+    return byId;
+  }, [availablePlayers]);
   const queueEntries = shownQueue.map((playerId) => ({
     playerId,
-    player: availablePlayers.find((player) => player.id === playerId),
+    player: playersById.get(playerId),
   }));
   const byeStackWarnings = computeByeStackWarningsForPlayers(
     queueEntries
@@ -137,9 +144,11 @@ export default function DraftQueue({
     [commitQueue, shownQueue]
   );
 
-  const availableForQueue = availablePlayers.filter(
-    (player) => !shownQueue.includes(player.id) && player.isAvailable
-  );
+  const availableForQueue = useMemo(() => {
+    if (!showAvailableList) return [];
+    const queuedIds = new Set(shownQueue);
+    return availablePlayers.filter((player) => !queuedIds.has(player.id) && player.isAvailable);
+  }, [availablePlayers, showAvailableList, shownQueue]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

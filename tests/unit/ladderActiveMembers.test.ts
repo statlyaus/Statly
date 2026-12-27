@@ -216,6 +216,132 @@ describe('ladder members', () => {
     ]);
   });
 
+  it('hides the lineup and score of a finalist who has left', async () => {
+    const team = (id: string, isActive: boolean) => ({
+      id,
+      teamName: `Team ${id}`,
+      teamLogoUrl: null,
+      isActive,
+    });
+    const lineup = (memberId: string, playerId: string) => ({
+      memberId,
+      players: [
+        {
+          playerId,
+          slot: 'MID',
+          slotIndex: 0,
+          player: { name: playerId, position: 'MID', club: 'Carlton' },
+        },
+      ],
+    });
+    prismaMocks.leagueCompetitionRound.findMany.mockResolvedValue([
+      { id: 'r1', round: 1, aflRound: 1, status: 'LIVE', season: { year: 2026 } },
+    ]);
+    prismaMocks.leagueMatchup.findMany.mockResolvedValue([
+      {
+        id: 'final',
+        round: 1,
+        phase: 'FINALS',
+        status: 'LIVE',
+        homeMemberId: 'member-1',
+        awayMemberId: 'departed',
+        byeMemberId: null,
+        homeMember: team('member-1', true),
+        awayMember: team('departed', false),
+        byeMember: null,
+        scores: [],
+      },
+    ]);
+    prismaMocks.leagueLineup.findMany.mockResolvedValue([
+      lineup('member-1', 'stayed'),
+      lineup('departed', 'gone'),
+    ]);
+    etlMocks.getRoundMatchesResult.mockResolvedValueOnce({
+      ok: true,
+      matches: [
+        {
+          match_uid: '2026-R1-CAR-SYD',
+          home_team: 'Carlton',
+          away_team: 'Sydney',
+          status: 'final',
+        },
+      ],
+    });
+    etlMocks.getRoundPlayerStatsResult.mockResolvedValueOnce({
+      ok: true,
+      stats: [
+        ['stayed', 2],
+        ['gone', 5],
+      ].map(([player_uid, goals]) => ({
+        player_uid,
+        match_uid: '2026-R1-CAR-SYD',
+        team: 'Carlton',
+        round: 1,
+        stats: { goals },
+      })),
+    });
+
+    const model = await loadLeagueMatchupReadModel({
+      leagueId: 'league-1',
+      userId: 'user-1',
+      canManage: false,
+    });
+
+    const card = model?.matchups[0];
+    expect(card?.homeMember?.players.map((player) => player.playerId)).toEqual(['stayed']);
+    expect(card?.awayMember?.players).toEqual([]);
+    expect(card?.categoryRows[0]).toMatchObject({ homeValue: 2, awayValue: null });
+    // The forfeit hangs on this field, so the read has to ask for it.
+    const member = { select: expect.objectContaining({ isActive: true }) };
+    expect(prismaMocks.leagueMatchup.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          homeMember: member,
+          awayMember: member,
+          byeMember: member,
+        }),
+      })
+    );
+  });
+
+  it.each([
+    ['on a bye', [{ id: 'my-bye', byeMemberId: 'member-1', byeMember: { id: 'member-1' } }]],
+    ['with no matchup', []],
+  ])("shows a No Losers viewer %s the round's stored results, read once", async (_, rows) => {
+    prismaMocks.league.findUnique.mockResolvedValue({
+      ...league,
+      settings: { ...league.settings, leagueFormat: 'NO_LOSERS' },
+    });
+    prismaMocks.leagueCompetitionRound.findMany.mockResolvedValue([
+      { id: 'r1', round: 1, aflRound: 4, status: 'FINAL', season: { year: 2026 } },
+    ]);
+    prismaMocks.leagueMatchup.findMany.mockResolvedValue(
+      rows.map((row) => ({ ...row, round: 1, status: 'SCHEDULED', scores: [] }))
+    );
+    prismaMocks.aflMatchResult.findMany.mockResolvedValueOnce([
+      {
+        id: 'result-1',
+        matchUid: '2026-R4-GEE-HAW',
+        homeClub: 'Geelong',
+        awayClub: 'Hawthorn',
+        homePoints: 90,
+        awayPoints: 60,
+        status: 'FINAL',
+      },
+    ]);
+
+    const model = await loadLeagueMatchupReadModel({
+      leagueId: 'league-1',
+      userId: 'user-1',
+      canManage: false,
+    });
+
+    expect(model?.noLosersRound?.games).toEqual([
+      expect.objectContaining({ matchUid: '2026-R4-GEE-HAW', homePoints: 90, awayPoints: 60 }),
+    ]);
+    expect(prismaMocks.aflMatchResult.findMany).toHaveBeenCalledTimes(1);
+  });
+
   it('builds the Standings ladder from active members only', async () => {
     await loadLeagueStandingsHistory('league-1');
 

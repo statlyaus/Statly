@@ -1,6 +1,6 @@
 import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 
-import { clubSlug, tooEarly, tradeLadder } from './tradesListQuery';
+import { clubSlug, tooEarly, tradeLadder, type TradesListRow } from './tradesListQuery';
 
 /**
  * The trade list's rail counts, its rows and the preview's "Where next" links, all from the list's
@@ -8,7 +8,7 @@ import { clubSlug, tooEarly, tradeLadder } from './tradesListQuery';
  */
 
 type Summary = AflTradeStorySampleSummary;
-type Result = NonNullable<Summary['results']>[number];
+type Result = NonNullable<TradesListRow['results']>[number];
 
 const involves = (story: Summary, slug: string) =>
   story.clubNames.some((name) => clubSlug(name) === slug);
@@ -81,7 +81,7 @@ export function clubTotals(stories: readonly Summary[], slug: string) {
  * the trade has no results yet.
  */
 export function rowSides(
-  story: Summary,
+  story: TradesListRow,
   club: string | null
 ): { lead: Result; others: Result[] } | null {
   const results = story.results ?? [];

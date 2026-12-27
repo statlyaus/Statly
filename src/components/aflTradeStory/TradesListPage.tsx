@@ -14,7 +14,12 @@ import { TradePreview } from './TradePreview';
 import { buildTradesFilterChoices, TradesFilterForm, TradesRail } from './TradesRail';
 import { TradesSearchableList } from './TradesSearchableList';
 import { clubChainsHref, nameList, type AflTradePageModel } from './tradePageModel';
-import { filterTrades, tradesListHref, type TradesListQuery } from './tradesListQuery';
+import {
+  filterTrades,
+  tradesListHref,
+  tradesListRow,
+  type TradesListQuery,
+} from './tradesListQuery';
 import { rowSides } from './tradesPreviewModel';
 
 const underline = 'underline underline-offset-2';
@@ -151,7 +156,7 @@ export function TradesListPage({
             </a>
           ) : null}
           <TradesSearchableList
-            shown={shown}
+            shown={shown.map(tradesListRow)}
             query={query}
             selectedId={selectedId}
             listKey={listKey}

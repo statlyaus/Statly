@@ -13,6 +13,7 @@ import type {
 import { buildAflTradeClubChains } from '../valuation/clubTradeChains';
 import { buildAflTradeClubPage } from '../valuation/clubTradePage';
 import { buildAflTradeStory } from '../valuation/realizedTradeStory';
+import { AflTradeStoryIndex } from '../valuation/realizedTradeStoryAssets';
 import type { AflTradeStoryNames } from '../valuation/realizedTradeStoryContracts';
 import {
   aflTradeStructureSchema,
@@ -393,13 +394,18 @@ export function createAflTradeStoryBundleSource(
   const clubs = new Set(
     structure.content.trades.flatMap((trade) => trade.clubs.map(({ clubId }) => clubId))
   );
-  // Computed on first use and kept: the bundle never changes. Building one trade's story takes
-  // about a tenth of a second, and a page asks twice (once for its metadata), so a warm server
-  // builds each trade and club once. Only known ids are kept, so made-up addresses add nothing.
+  // Computed on first use and kept: the bundle never changes, and a page asks twice (once for its
+  // metadata). Only known ids are kept, so made-up addresses add nothing.
   let results: ReturnType<typeof aflTradeStoryListResults> | null = null;
   let builtList: ReturnType<AflTradeStorySampleSource['list']> | null = null;
   const builtStories = new Map<string, AflTradePageModel>();
   const builtClubs = new Map<string, AflTradeClubChainsModel>();
+  // Making the index checks and hashes the whole bundle, which costs far more than reading a story from
+  // it, so every trade and club shares one. It is made by the first page that needs it, never by the
+  // list, and lines it refuses fail each page that asks.
+  const lines = { structure, valueLines };
+  let index: AflTradeStoryIndex | null = null;
+  const storyIndex = () => (index ??= new AflTradeStoryIndex(lines, storyNames));
   const remember = <T>(built: Map<string, T>, key: string, build: () => T): T => {
     const kept = built.get(key) ?? build();
     built.set(key, kept);
@@ -422,12 +428,13 @@ export function createAflTradeStoryBundleSource(
     loadClub: (clubId) =>
       clubs.has(clubId)
         ? remember(builtClubs, clubId, () => ({
-            chains: buildAflTradeClubChains({ structure, valueLines }, clubId, storyNames),
+            chains: buildAflTradeClubChains(lines, clubId, storyNames),
             page: buildAflTradeClubPage(
-              { structure, valueLines },
+              lines,
               clubId,
               storyNames,
-              aflTradeStoryLeftoverPlayers(bidMatches)
+              aflTradeStoryLeftoverPlayers(bidMatches),
+              storyIndex()
             ),
             source,
           }))
@@ -437,7 +444,7 @@ export function createAflTradeStoryBundleSource(
   };
 
   function buildStory(tradeId: string): AflTradePageModel {
-    const story = buildAflTradeStory({ structure, valueLines }, tradeId, storyNames);
+    const story = buildAflTradeStory(lines, tradeId, storyNames, storyIndex());
     const pickIds = new Set(
       story.lineage.trades.flatMap(({ assets }) => assets.map(({ assetId }) => assetId))
     );

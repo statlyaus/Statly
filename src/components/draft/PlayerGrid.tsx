@@ -177,6 +177,11 @@ export default function PlayerGrid({
     [controlledInspectedPlayerId, onInspectedPlayerIdChange]
   );
 
+  const handleInspectPlayer = useCallback(
+    (player: DraftPlayer) => setInspectedPlayerId(player.id),
+    [setInspectedPlayerId]
+  );
+
   const comparedPlayerIds = controlledComparedPlayerIds ?? internalComparedPlayerIds;
 
   useEffect(() => {
@@ -626,7 +631,7 @@ export default function PlayerGrid({
             pickControls,
             onAddToQueue: handleAddToQueueAction,
             onToggleWatchlist: handleToggleWatchlistAction,
-            onInspectPlayer: (player) => setInspectedPlayerId(player.id),
+            onInspectPlayer: handleInspectPlayer,
             onToggleCompare: handleToggleCompare,
           }}
         />

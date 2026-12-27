@@ -1,7 +1,10 @@
 'use client';
 
+import { useCallback } from 'react';
+
 import PracticeDraftBoardModal from '@/components/draft/PracticeDraftBoardModal';
 import type { PracticeDraftPlayer, PracticeLeaguePreset } from '@/lib/draft/practiceDraftEngine';
+import type { PositionFilter } from './practice/practiceDraftHelpers';
 import { PracticeDraftPlayerPool } from './practice/PracticeDraftPlayerPool';
 import { PracticeDraftReportCard } from './practice/PracticeDraftReportCard';
 import { PracticeDraftRightRail } from './practice/PracticeDraftRightRail';
@@ -25,6 +28,35 @@ export default function PracticeDraftWorkspace({
   isAuthenticated = true,
 }: PracticeDraftWorkspaceProps) {
   const state = usePracticeDraftState(players, { leaguePresets, initialLeagueId });
+  const { setSearch, setPositionFilter, setClubFilter, setUseCheatSheetOrder, setVisibleLimit } =
+    state;
+
+  const handleSearchChange = useCallback(
+    (value: string) => {
+      setSearch(value);
+      setVisibleLimit(80);
+    },
+    [setSearch, setVisibleLimit]
+  );
+  const handlePositionFilterChange = useCallback(
+    (pos: PositionFilter) => {
+      setPositionFilter(pos);
+      setVisibleLimit(80);
+    },
+    [setPositionFilter, setVisibleLimit]
+  );
+  const handleClubFilterChange = useCallback(
+    (club: string) => {
+      setClubFilter(club);
+      setVisibleLimit(80);
+    },
+    [setClubFilter, setVisibleLimit]
+  );
+  const handleToggleCheatSheetOrder = useCallback(
+    () => setUseCheatSheetOrder((prev) => !prev),
+    [setUseCheatSheetOrder]
+  );
+  const handleShowMore = useCallback(() => setVisibleLimit((prev) => prev + 80), [setVisibleLimit]);
 
   if (!state.draftState) {
     return (
@@ -122,26 +154,17 @@ export default function PracticeDraftWorkspace({
             isUserTurn={state.isUserTurn}
             userRosterAllocation={state.userRosterAllocation}
             checkUserRosterFit={state.checkUserRosterFit}
-            onSearchChange={(value) => {
-              state.setSearch(value);
-              state.setVisibleLimit(80);
-            }}
-            onPositionFilterChange={(pos) => {
-              state.setPositionFilter(pos);
-              state.setVisibleLimit(80);
-            }}
-            onClubFilterChange={(club) => {
-              state.setClubFilter(club);
-              state.setVisibleLimit(80);
-            }}
+            onSearchChange={handleSearchChange}
+            onPositionFilterChange={handlePositionFilterChange}
+            onClubFilterChange={handleClubFilterChange}
             onHideUnrankedChange={state.setHideUnranked}
             onSortKeyChange={state.setSortKey}
-            onToggleUseCheatSheetOrder={() => state.setUseCheatSheetOrder((prev) => !prev)}
+            onToggleUseCheatSheetOrder={handleToggleCheatSheetOrder}
             onToggleInspectPlayer={state.setInspectedPlayerId}
             onToggleCheatSheet={state.toggleCheatSheet}
             onToggleQueue={state.toggleQueue}
             onDraftPlayer={state.handleUserDraft}
-            onShowMore={() => state.setVisibleLimit((prev) => prev + 80)}
+            onShowMore={handleShowMore}
           />
 
           <PracticeDraftRightRail

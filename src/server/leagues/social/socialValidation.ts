@@ -204,6 +204,28 @@ export function encodeSocialCursor(cursor: SocialPageCursor): string {
   return Buffer.from(JSON.stringify(cursor), 'utf8').toString('base64url');
 }
 
+/** Rows after the cursor in the newest-first (createdAt, id) order social pages use. */
+export function afterSocialCursor(cursor: SocialPageCursor) {
+  const createdAt = new Date(cursor.createdAt);
+  return { OR: [{ createdAt: { lt: createdAt } }, { createdAt, id: { lt: cursor.id } }] };
+}
+
+/** One page of rows read newest first with `take: limit + 1`; the extra row only says there are more. */
+export function toSocialPage<T extends { createdAt: Date; id: string }>(
+  rows: readonly T[],
+  limit: number
+): { records: T[]; nextCursor: string | null } {
+  const records = rows.slice(0, limit);
+  const oldest = records.at(-1);
+  return {
+    records,
+    nextCursor:
+      rows.length > limit && oldest
+        ? encodeSocialCursor({ createdAt: oldest.createdAt.toISOString(), id: oldest.id })
+        : null,
+  };
+}
+
 export function decodeSocialCursor(value: string | null): SocialPageCursor | null {
   if (!value) return null;
 

@@ -140,37 +140,9 @@ export function toLivePickHeaderData(
     pickDeadlineAt: draft.pickDeadlineAt ? formatDateToIso(draft.pickDeadlineAt) : null,
     clock: liveState?.clock,
     clockReceivedAt: liveState?.clockReceivedAt,
-    participants: participants.map((p) => ({
-      slot: p.draftOrder,
-      member: {
-        id: p.id,
-        userId: p.userId,
-        displayName: p.displayName,
-        email: '',
-        teamName: p.teamName,
-      },
-    })),
+    participants: toFeedParticipants(participants),
     ...(draft.pickOwnerships !== undefined ? { pickOwnerships: draft.pickOwnerships } : {}),
-    picks: picks.map((pk) => ({
-      id: pk.id,
-      overall: pk.overall,
-      round: pk.round,
-      slot: pk.slot,
-      player: {
-        id: pk.player.id,
-        name: pk.player.name,
-        position: pk.player.position,
-        club: pk.player.club,
-      },
-      member: {
-        id: pk.member.id,
-        displayName: pk.member.displayName,
-        teamName: pk.member.teamName,
-      },
-      auto: pk.auto,
-      ...(pk.isKeeper ? { isKeeper: true } : {}),
-      madeAt: formatDateToIso(pk.madeAt),
-    })),
+    picks: toFeedPicks(picks),
   };
 }
 
