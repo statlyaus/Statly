@@ -14,7 +14,6 @@ vi.mock('@/lib/firebaseAdmin', () => {
   };
 });
 vi.mock('@/lib/serverAuth', () => authMocks);
-vi.mock('server-only', () => ({}));
 
 import { PATCH } from '@/app/api/leagues/[id]/members/me/route';
 import { prisma } from '@/lib/prisma';

@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { prisma } from '@/lib/prisma';
 import { createCanonicalLeague } from '@/server/leagues/createLeagueService';
@@ -12,8 +12,6 @@ import {
 import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
 import type { MigrationSlotInput } from '@/types/leagues';
 import { deleteLeagueFixtures } from './helpers/deleteLeagueFixtures';
-
-vi.mock('server-only', () => ({}));
 
 const INVITE_CODE = 'INTMIGR1';
 const userIds = ['owner', 'alpha', 'bravo', 'charlie'].map(

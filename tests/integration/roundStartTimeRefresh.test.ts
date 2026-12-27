@@ -5,8 +5,6 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
-
 const fixture = vi.hoisted(() => ({ matches: [] as Array<Record<string, unknown>> }));
 vi.mock('@/server/etl/etlRoundData', () => ({
   getRoundMatches: vi.fn((season: number, round: number) =>

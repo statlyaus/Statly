@@ -3,9 +3,7 @@
  * (method and candidates) before any client sees it, every reader gets the same committed winner,
  * and a draw can never be repeated.
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('server-only', () => ({}));
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { prisma } from '@/lib/prisma';
 import {

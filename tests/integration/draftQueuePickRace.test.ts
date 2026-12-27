@@ -3,8 +3,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { deleteLeagueFixtures } from './helpers/deleteLeagueFixtures';
 import { activateLeagueSeason } from './helpers/leagueSeason';
 
-vi.mock('server-only', () => ({}));
-
 const ids = {
   draft: 'queue-pick-race-draft',
   league: 'queue-pick-race-league',

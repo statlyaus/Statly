@@ -6,7 +6,6 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/lib/firebaseAdmin', () => {
   throw new Error('PostgreSQL app readers must never import or call Firebase Admin');
 });

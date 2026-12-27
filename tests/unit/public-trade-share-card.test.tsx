@@ -15,7 +15,6 @@ const { loadStoryMock, imageResponseMock } = vi.hoisted(() => ({
   imageResponseMock: vi.fn(),
 }));
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/server/aflTradeIntelligence/publication/publicTradeStoryReads', () => ({
   publicTradeStoryReads: { loadStory: loadStoryMock },
 }));

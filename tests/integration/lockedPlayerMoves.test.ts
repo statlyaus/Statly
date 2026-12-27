@@ -6,8 +6,6 @@
 import type { NextRequest } from 'next/server';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
-
 // Round 2 (AFL round 2): Carlton played Friday night, Geelong plays Sunday afternoon.
 vi.mock('@/server/etl/etlRoundData', () => ({
   getRoundMatchesResult: vi.fn(async (season: number, round: number) => ({

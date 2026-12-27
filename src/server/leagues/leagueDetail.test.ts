@@ -7,8 +7,6 @@ const mocks = vi.hoisted(() => ({
   getLeagueDraftOperationalReadiness: vi.fn(),
 }));
 
-vi.mock('server-only', () => ({}));
-
 vi.mock('@/server/leagues/membership', () => ({
   getLeagueMembershipAccess: mocks.getLeagueMembershipAccess,
   isActivePrismaMembership: () => true,

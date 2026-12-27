@@ -7,7 +7,6 @@ const mocks = vi.hoisted(() => ({
   loadPastSeasons: vi.fn(),
 }));
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/lib/prisma', () => ({ prisma: {} }));
 vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: mocks.userId }));
 vi.mock('@/server/leagues/startNextSeason', async (importOriginal) => ({

@@ -5,8 +5,6 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
-
 import { prisma } from '@/lib/prisma';
 import { executeBite } from '@/server/leagues/bloodsuckerBites';
 import { ensureDefaultLineups } from '@/server/leagues/defaultLineups';

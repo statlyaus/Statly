@@ -6,8 +6,6 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
-
 const provider = vi.hoisted(() => ({
   stats: [] as unknown[],
   /** How many stat reads to wait for before answering any of them. */

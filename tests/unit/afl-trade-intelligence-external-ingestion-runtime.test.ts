@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
-
 vi.mock('@/server/aflTradeIntelligence/source/externalDraftTradeProviderIngestion', () => ({
   ingestAuthorizedAflTradeExternalPage: async (
     command: { request: { sourceUrl: string; parserVersion: string } },

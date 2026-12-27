@@ -5,8 +5,6 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
-
 const stats = vi.hoisted(() => ({ goalsByPlayerId: new Map<string, number>() }));
 vi.mock('@/server/draft/readModels/draftPlayerReadModel', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/server/draft/readModels/draftPlayerReadModel')>()),

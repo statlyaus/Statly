@@ -5,7 +5,6 @@ const lockMocks = vi.hoisted(() => ({
   removePlayersFromOpenLineups: vi.fn(),
 }));
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/server/leagues/playerMoveLock', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/server/leagues/playerMoveLock')>()),
   findPlayersLockedForMove: lockMocks.findPlayersLockedForMove,

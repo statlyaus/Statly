@@ -7,8 +7,6 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
-
 const provider = vi.hoisted(() => ({
   aflRound: 5,
   goalsByPlayer: {} as Record<string, number>,

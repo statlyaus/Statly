@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { deriveSeasonStatus, loadManagerHome } from '@/server/dashboard/managerHome';
 import type { LeagueSeasonState } from '@/server/leagues/seasonState';
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/lib/prisma', () => ({ prisma: {} }));
 vi.mock('@/lib/firebaseAdmin', () => ({ adminDb: {} }));
 vi.mock('@/lib/leagueMembership', () => ({

@@ -21,7 +21,6 @@ const { loadStoryMock, listStoriesMock, loadClubChainsMock, notFoundMock } = vi.
   }),
 }));
 
-vi.mock('server-only', () => ({}));
 // The home page's lead story loads its typefaces through next/font, which only runs inside Next.
 vi.mock('next/font/google', () => {
   const font = () => ({ className: 'font', variable: 'font' });

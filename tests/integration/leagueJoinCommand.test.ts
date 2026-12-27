@@ -21,7 +21,6 @@ import { activateLeagueSeason } from './helpers/leagueSeason';
 // Publication looks up AFL round timings; `duringPublish` runs once inside that lookup, after
 // publication has read the teams and before it writes the fixtures.
 const publishHook = vi.hoisted(() => ({ duringPublish: null as null | (() => Promise<unknown>) }));
-vi.mock('server-only', () => ({}));
 vi.mock('@/server/etl/etlRoundData', () => ({
   getRoundMatches: async () => {
     const run = publishHook.duringPublish;

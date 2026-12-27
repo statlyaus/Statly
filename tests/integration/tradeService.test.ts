@@ -2,8 +2,6 @@ import type { PrismaClient, TradeReviewMode } from '@prisma/client';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteLeagueFixtures } from './helpers/deleteLeagueFixtures';
 
-vi.mock('server-only', () => ({}));
-
 const ids = {
   league: 'trade-test-league',
   season: 'trade-test-season',

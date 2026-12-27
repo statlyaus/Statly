@@ -2,9 +2,7 @@
  * Draft reminders against PostgreSQL: a due reminder is posted to the league's Activity feed once,
  * recorded with its league and season, and never posted again, even by two runs at the same moment.
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('server-only', () => ({}));
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { prisma } from '@/lib/prisma';
 import { sendDueDraftReminders } from '@/server/draft/draftReminders';

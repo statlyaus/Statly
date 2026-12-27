@@ -18,8 +18,6 @@ const mocks = vi.hoisted(() => {
   };
 });
 
-vi.mock('server-only', () => ({}));
-
 vi.mock('@/server/leagues/membership', () => ({
   getLeagueMembershipAccess: mocks.getLeagueMembershipAccess,
 }));

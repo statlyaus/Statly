@@ -6,8 +6,6 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
-
 // Runs while a recalculation is reading AFL data, before it takes any lock.
 const etlHook = vi.hoisted(() => ({ duringRead: null as null | (() => Promise<unknown>) }));
 

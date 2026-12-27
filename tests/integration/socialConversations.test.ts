@@ -7,7 +7,6 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/server/leagues/membership', () => ({
   getLeagueMembershipAccess: vi.fn(async (_leagueId: string, userId: string) => ({
     isMember: true,

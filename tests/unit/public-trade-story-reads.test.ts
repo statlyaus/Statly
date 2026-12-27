@@ -8,7 +8,6 @@ import { loadStoredTradeStoryBundle } from '@/server/aflTradeIntelligence/public
 
 import { sampleTradeStoryBundle } from '../fixtures/aflTradeStorySampleBundle';
 
-vi.mock('server-only', () => ({}));
 const logger = vi.hoisted(() => ({ error: vi.fn(), warn: vi.fn() }));
 vi.mock('@/lib/logger', () => ({ logger }));
 

@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({
   memberFindMany: vi.fn(),
 }));
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     leagueNotification: {
