@@ -80,6 +80,22 @@ function Part({
   );
 }
 
+/**
+ * Jumper hoops that thicken from one ground into the next, so a change of colour arrives in steps.
+ * Sections that share a ground need none.
+ */
+function Join({ from, to }: { from: string; to: string }) {
+  return (
+    <div aria-hidden="true" className={cn('grid', from)}>
+      {[4, 8, 12, 16, 24].map((height) => (
+        <span key={height} className="flex h-7 items-end">
+          <span className={cn('w-full', to)} style={{ height }} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /** The day the page's numbers were last compared with the live trade page. */
 const METHOD_CHECKED_ON = '27 December 2026';
 
@@ -192,6 +208,8 @@ export function TradeMethodPage() {
         </div>
       </section>
 
+      <Join from="ground-cobalt" to="ground-white" />
+
       <Part
         id="seasons-add-up"
         className="ground-white"
@@ -209,7 +227,7 @@ export function TradeMethodPage() {
 
       <Part
         id="lead"
-        className="ground-stone"
+        className="ground-white"
         title="How the lead moved"
         intro={
           <p>
@@ -222,6 +240,8 @@ export function TradeMethodPage() {
       >
         <LeadLines />
       </Part>
+
+      <Join from="ground-white" to="ground-ink" />
 
       <Part
         id="one-season"
@@ -255,6 +275,8 @@ export function TradeMethodPage() {
         <SeasonNumber d={d} />
       </Part>
 
+      <Join from="ground-ink" to="ground-white" />
+
       <Part
         id="where-from"
         className="ground-white"
@@ -271,7 +293,7 @@ export function TradeMethodPage() {
 
       <Part
         id="stats-that-count"
-        className="ground-stone"
+        className="ground-white"
         title="The stats that count"
         intro={
           <p>
@@ -288,6 +310,8 @@ export function TradeMethodPage() {
         </div>
       </Part>
 
+      <Join from="ground-white" to="ground-cobalt" />
+
       <Part id="rules" className="ground-cobalt" title="What counts">
         <ul className="grid gap-x-12 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
           {RULES.map(({ title, picture, text }) => (
@@ -300,7 +324,7 @@ export function TradeMethodPage() {
         </ul>
       </Part>
 
-      <section aria-labelledby="misses" className="ground-white py-12 sm:py-16">
+      <section aria-labelledby="misses" className="ground-cobalt py-12 sm:py-16">
         <div className={cn(edge, 'grid gap-8 lg:grid-cols-[5fr_7fr] lg:gap-12')}>
           <h2 id="misses" className="heading-section">
             What PAV misses
@@ -319,6 +343,8 @@ export function TradeMethodPage() {
         </div>
       </section>
 
+      <Join from="ground-cobalt" to="ground-ink" />
+
       <Part
         id="working"
         className="ground-ink"
@@ -333,6 +359,8 @@ export function TradeMethodPage() {
       >
         <ClubRatings d={d} />
       </Part>
+
+      <Join from="ground-ink" to="ground-white" />
 
       <Part
         id="expected"
@@ -352,7 +380,7 @@ export function TradeMethodPage() {
 
       <Part
         id="history"
-        className="ground-stone"
+        className="ground-white"
         title="From Moneyball to the AFL"
         intro={<p>PAV is the footy version of an idea from baseball.</p>}
       >
@@ -374,10 +402,7 @@ export function TradeMethodPage() {
         </ol>
       </Part>
 
-      <section
-        aria-labelledby="sources"
-        className="ground-white border-t border-border py-12 sm:py-16"
-      >
+      <section aria-labelledby="sources" className="ground-white py-12 sm:py-16">
         <div className={cn(edge, 'grid gap-x-12 gap-y-6 lg:grid-cols-[4fr_8fr]')}>
           <div className="grid content-start gap-3">
             <h2 id="sources" className="heading-section">
