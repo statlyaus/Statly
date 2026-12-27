@@ -84,11 +84,17 @@ function Part({
 const FADE_OUT =
   'linear-gradient(#000, rgb(0 0 0 / 90%) 20%, rgb(0 0 0 / 72%) 35%, rgb(0 0 0 / 50%) 50%, rgb(0 0 0 / 28%) 65%, rgb(0 0 0 / 10%) 80%, transparent)';
 
-/** One ground fading into the next. Sections that share a ground need none. */
+/**
+ * One ground fading into the next. It lies over the empty padding of the sections either side, so the
+ * fade is long and gentle without making the page longer. Sections that share a ground need none.
+ */
 function Fade({ from, to }: { from: string; to: string }) {
   return (
-    <div aria-hidden="true" className={cn('print:hidden', to)}>
-      <div className={cn('h-28 sm:h-44', from)} style={{ maskImage: FADE_OUT }} />
+    <div
+      aria-hidden="true"
+      className={cn('pointer-events-none relative -my-12 sm:-my-16 print:hidden', to)}
+    >
+      <div className={cn('h-52 sm:h-76', from)} style={{ maskImage: FADE_OUT }} />
     </div>
   );
 }
