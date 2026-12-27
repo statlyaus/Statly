@@ -1,8 +1,9 @@
 import 'server-only';
 
-import { Prisma, type PrismaClient } from '@prisma/client';
+import type { PrismaClient } from '@prisma/client';
 
 import { prisma as defaultPrisma } from '@/lib/prisma';
+import { isPrismaUniqueViolation } from '@/lib/prismaErrors';
 import { leagueSeasonData, SEASON_CHANGE_LOCKED_MESSAGE } from '@/server/leagues/seasonYear';
 
 type ChangeSeasonYearClient = Pick<PrismaClient, '$transaction'>;
@@ -38,7 +39,7 @@ export async function changeLeagueSeasonYear(
     });
   } catch (error) {
     // One season per league and year: the year belongs to a season this league has already played.
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+    if (isPrismaUniqueViolation(error)) {
       return {
         ok: false,
         status: 409,

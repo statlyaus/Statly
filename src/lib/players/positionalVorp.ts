@@ -131,7 +131,6 @@ export function computePositionalVorpMap(
   return result;
 }
 
-/** Formats Footywire injury status + diagnosis + return ETA concisely without repeating "Test (Test)". */
 /**
  * Counts drafted players per AFL line for `draftedCountByLine`.
  * ponytail: a dual-position pick counts at its first listed line; assign DPP picks to the scarcer

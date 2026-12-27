@@ -11,6 +11,7 @@ import type { StandingsData } from '@/components/league/standings/standingsForma
 import { EmptyState } from '@/components/ui/EmptyState';
 import { focusInset } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { ordinal } from '@/lib/formatters';
 
 interface LeagueStandingsPanelProps {
   leagueId: string;
@@ -197,12 +198,6 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
       </div>
     </section>
   );
-}
-
-function ordinal(value: number): string {
-  const mod100 = value % 100;
-  if (mod100 >= 11 && mod100 <= 13) return `${value}th`;
-  return `${value}${['th', 'st', 'nd', 'rd'][value % 10] ?? 'th'}`;
 }
 
 /** Games or categories behind the last finals place, e.g. "1.5 games". */

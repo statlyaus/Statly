@@ -1,4 +1,6 @@
-import { Prisma, type PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
+
+import { isPrismaUniqueViolation } from '@/lib/prismaErrors';
 
 import {
   fetchFootywireInjuryList,
@@ -111,10 +113,6 @@ function countMatches(matched: readonly MatchedInjuryRow[]): InjuryListCounts {
   };
 }
 
-function isUniqueViolation(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
-}
-
 export async function ingestFootywireInjuryList({
   prisma,
   fetchImpl,
@@ -165,7 +163,7 @@ export async function ingestFootywireInjuryList({
   try {
     return await prisma.$transaction(attempt);
   } catch (error) {
-    if (!isUniqueViolation(error)) throw error;
+    if (!isPrismaUniqueViolation(error)) throw error;
     // A concurrent run created this list between our read and our insert. PostgreSQL has aborted
     // our transaction, so the retry runs in a fresh one and finds the other run's snapshot.
     return prisma.$transaction(attempt);
