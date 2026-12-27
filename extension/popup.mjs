@@ -13,6 +13,7 @@ const badgesToggle = document.getElementById('badgesToggle');
 
 let currentState = {
   connected: false,
+  problem: null,
   prefs: {
     statlyOrigin: 'https://fantasy.statly.com.au',
     badgesEnabled: true,
@@ -52,6 +53,20 @@ function setImportNotice(message, isError = false) {
 function renderMatchup(matchup, leagueId, statlyOrigin) {
   matchupBody.textContent = '';
   matchupBadge.classList.remove('badge-live');
+
+  if (currentState.problem === 'unavailable') {
+    matchupBadge.textContent = 'No answer';
+    matchupBody.textContent =
+      'Statly did not answer, so your league is missing here. You are still connected. Open this again in a minute.';
+    return;
+  }
+
+  if (currentState.problem === 'expired') {
+    matchupBadge.textContent = 'Not linked';
+    matchupBody.textContent =
+      'Your connection ran out, which it does after about an hour. Press Connect to link your account again.';
+    return;
+  }
 
   if (!currentState.connected) {
     matchupBadge.textContent = 'Not linked';

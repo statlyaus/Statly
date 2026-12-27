@@ -144,6 +144,38 @@ async function mergeRosterOwnership(
   }
 }
 
+/** Keepers and last season's squad. The preflight refused two teams holding one player in a season. */
+async function mergeCarriedOverPlayers(
+  tx: Prisma.TransactionClient,
+  aliasId: string,
+  canonicalPlayerId: string
+) {
+  const seasonKey = (row: { leagueId: string; seasonId: string }) => ({
+    leagueId_seasonId_playerId: {
+      leagueId: row.leagueId,
+      seasonId: row.seasonId,
+      playerId: canonicalPlayerId,
+    },
+  });
+  const move = { playerId: canonicalPlayerId };
+  for (const row of await tx.leagueKeeper.findMany({ where: { playerId: aliasId } })) {
+    const existing = await tx.leagueKeeper.findUnique({ where: seasonKey(row) });
+    if (existing && existing.memberId !== row.memberId) {
+      throw new Error(`Keepers changed after preflight for league ${row.leagueId}`);
+    }
+    if (existing) await tx.leagueKeeper.delete({ where: { id: row.id } });
+    else await tx.leagueKeeper.update({ where: { id: row.id }, data: move });
+  }
+  for (const row of await tx.leaguePriorRosterPlayer.findMany({ where: { playerId: aliasId } })) {
+    const existing = await tx.leaguePriorRosterPlayer.findUnique({ where: seasonKey(row) });
+    if (existing && existing.memberId !== row.memberId) {
+      throw new Error(`Previous squads changed after preflight for league ${row.leagueId}`);
+    }
+    if (existing) await tx.leaguePriorRosterPlayer.delete({ where: { id: row.id } });
+    else await tx.leaguePriorRosterPlayer.update({ where: { id: row.id }, data: move });
+  }
+}
+
 async function mergeSeasonStats(
   tx: Prisma.TransactionClient,
   aliasId: string,
@@ -207,6 +239,8 @@ async function assertNoRelationalReferences(tx: Prisma.TransactionClient, aliasI
     tx.preDraftQueue.count({ where: { playerId: aliasId } }),
     tx.queueItem.count({ where: { playerId: aliasId } }),
     tx.leagueRosterPlayer.count({ where: { playerId: aliasId } }),
+    tx.leagueKeeper.count({ where: { playerId: aliasId } }),
+    tx.leaguePriorRosterPlayer.count({ where: { playerId: aliasId } }),
     tx.leagueLineupPlayer.count({ where: { playerId: aliasId } }),
     tx.leagueLineupAutosub.count({
       where: { OR: [{ outgoingPlayerId: aliasId }, { replacementPlayerId: aliasId }] },
@@ -234,6 +268,7 @@ async function applyMapping(
   await mergePreDraftQueues(tx, aliasId, canonicalPlayerId);
   await mergeLegacyQueues(tx, aliasId, canonicalPlayerId);
   await mergeRosterOwnership(tx, aliasId, canonicalPlayerId);
+  await mergeCarriedOverPlayers(tx, aliasId, canonicalPlayerId);
   await tx.leagueLineupPlayer.updateMany({
     where: { playerId: aliasId },
     data: { playerId: canonicalPlayerId },

@@ -322,12 +322,20 @@ async function carryActiveMutes(
 /** Best effort, after the commit: the season has started whether or not the post goes through. */
 async function announceSeasonStarted(leagueId: string, season: StartedSeason): Promise<void> {
   try {
+    const league = await prisma.league.findUnique({
+      where: { id: leagueId },
+      select: { settings: { select: { keeperCount: true } } },
+    });
+    const keepers =
+      (league?.settings.keeperCount ?? 0) > 0
+        ? ' Pick your keepers in the Draft tab before it starts.'
+        : '';
     await publishLeagueSystemMessage({
       leagueId,
       seasonId: season.seasonId,
       eventType: SEASON_STARTED_EVENT_TYPE,
       relatedEntityId: season.seasonId,
-      content: `The ${season.year} season has started. Every roster is empty until the draft.`,
+      content: `The ${season.year} season has started. Every roster is empty until the draft.${keepers}`,
       context: { seasonId: season.seasonId, year: season.year },
     });
   } catch (error) {

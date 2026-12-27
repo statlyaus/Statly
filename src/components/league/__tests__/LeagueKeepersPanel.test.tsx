@@ -42,6 +42,17 @@ describe('LeagueKeepersPanel', () => {
     expect(container.firstChild).toBeNull();
   });
 
+  it('says keepers did not load, and loads them on a second try', async () => {
+    authenticatedFetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({}) });
+    render(<LeagueKeepersPanel leagueId="l1" currentUserId="u1" />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Keepers did not load.');
+    authenticatedFetchMock.mockRejectedValueOnce(new Error('offline'));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(authenticatedFetchMock).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
   it('allows a coach to select and save keepers from last season roster', async () => {
     const initialModel = {
       leagueId: 'l1',

@@ -50,6 +50,7 @@ async function getPrefs() {
 async function getSessionAuth() {
   return chrome.storage.session.get({
     authHeader: null,
+    signInExpired: false,
     cachedContext: null,
     cachedAt: 0,
     cachedLeagueKey: null,
@@ -109,12 +110,15 @@ async function loadContextData({ forceRefresh = false } = {}) {
   ) {
     return {
       connected: Boolean(session.authHeader),
+      problem: session.signInExpired ? 'expired' : null,
       prefs,
       context: session.cachedContext,
     };
   }
 
+  let problem = session.signInExpired ? 'expired' : null;
   if (session.authHeader) {
+    problem = 'unavailable';
     const leagueQuery = prefs.activeLeagueId
       ? `?leagueId=${encodeURIComponent(prefs.activeLeagueId)}`
       : '';
@@ -126,6 +130,8 @@ async function loadContextData({ forceRefresh = false } = {}) {
     }).catch(() => null);
 
     if (response && response.status === 401) {
+      problem = 'expired';
+      await chrome.storage.session.set({ signInExpired: true });
       await chrome.storage.session.remove([
         'authHeader',
         'cachedContext',
@@ -151,6 +157,7 @@ async function loadContextData({ forceRefresh = false } = {}) {
         });
         return {
           connected: true,
+          problem: null,
           prefs,
           context: json.data,
         };
@@ -165,14 +172,18 @@ async function loadContextData({ forceRefresh = false } = {}) {
     players: publicPlayers,
     matchup: null,
   };
-  await chrome.storage.session.set({
-    cachedContext: fallbackContext,
-    cachedAt: Date.now(),
-    cachedLeagueKey: `${prefs.statlyOrigin}::anon::`,
-  });
+  // An outage is not kept, so the next look asks Statly again.
+  if (problem !== 'unavailable') {
+    await chrome.storage.session.set({
+      cachedContext: fallbackContext,
+      cachedAt: Date.now(),
+      cachedLeagueKey: `${prefs.statlyOrigin}::anon::`,
+    });
+  }
 
   return {
-    connected: false,
+    connected: problem === 'unavailable',
+    problem,
     prefs,
     context: fallbackContext,
   };
@@ -250,6 +261,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
         await chrome.storage.session.set({
           authHeader,
+          signInExpired: false,
           cachedContext: null,
           cachedAt: 0,
           cachedLeagueKey: null,

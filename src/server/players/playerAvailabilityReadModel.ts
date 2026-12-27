@@ -2,6 +2,7 @@ import { formatLeagueTime } from '@/lib/leagueTime';
 import { buildCanonicalPlayerId } from '@/lib/playerIdentity';
 import { prisma } from '@/lib/prisma';
 import { ACTIVE_SEASON_DRAFT } from '@/server/draft/activeSeasonDraft';
+import { loadKeptPlayers } from '@/server/leagues/keptPlayers';
 import { loadWaiverOnlyHolds } from '@/server/waivers/waiverOnlyPlayers';
 
 // Prisma owns membership, rosters, picks and waiver claims, so it alone decides availability. A failed
@@ -24,6 +25,8 @@ export interface AvailabilityOwner {
   userId: string;
   teamName: string;
   isCurrentUser: boolean;
+  /** Named as a keeper for a draft that has not started, so on no roster yet. */
+  kept?: true;
 }
 
 interface AvailabilityWaiver {
@@ -121,6 +124,21 @@ function buildAvailabilityRow(input: {
     teamName: input.league.teamName,
     timeZone: input.league.timeZone,
   };
+
+  if (input.owner?.kept) {
+    return {
+      ...base,
+      status: input.owner.isCurrentUser ? 'your-roster' : 'owned',
+      statusLabel: input.owner.isCurrentUser ? 'Your keeper' : 'Kept',
+      statusDetail: `Kept by ${input.owner.teamName} for the coming draft`,
+      owner: input.owner,
+      action: {
+        type: 'roster',
+        label: 'View keepers',
+        href: `/leagues/${encodeURIComponent(input.league.leagueId)}?tab=draft`,
+      },
+    };
+  }
 
   if (input.owner) {
     const actionType: AvailabilityActionType = input.owner.isCurrentUser ? 'roster' : 'trade';
@@ -282,6 +300,20 @@ async function loadPrismaOwnerships(input: {
       userId: pick.member.userId,
       teamName: pick.member.teamName,
       isCurrentUser: pick.member.userId === input.userId,
+    });
+  }
+
+  for (const keeper of await loadKeptPlayers(prisma, {
+    leagueIds: missingLeagueIds,
+    playerIds: input.playerIds,
+  })) {
+    if (ownerByLeagueId.has(keeper.leagueId)) continue;
+    ownerByLeagueId.set(keeper.leagueId, {
+      memberId: keeper.memberId,
+      userId: keeper.member.userId,
+      teamName: keeper.member.teamName,
+      isCurrentUser: keeper.member.userId === input.userId,
+      kept: true,
     });
   }
 

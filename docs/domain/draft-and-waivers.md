@@ -146,7 +146,10 @@ reason `KEEPERS_UPDATED`). When `startDraft` runs, each drafting team's locked k
 materialised as `Pick` rows (`isKeeper: true`) in that team's earliest owned pick slots (honouring
 `DraftPickOwnership` swaps and positional roster limits), removed from all pre-draft queues, and
 skipped automatically by `findNextUnfilledPick` / `buildNextDraftState` so the live draft opens on
-the first unfilled pick and projects kept players straight onto each team's roster.
+the first unfilled pick and projects kept players straight onto each team's roster. A keeper who has
+left the AFL list or fits no open spot is not placed; league activity then names the player and
+the team. Until the draft starts, player lists show a kept player as that team's (`loadKeptPlayers`), not as a
+free agent.
 
 ## Queue and watchlist
 
@@ -369,7 +372,8 @@ BullMQ retries it.
 
 `clockDurationSeconds` is captured for the current turn and is immutable for that scheduling revision.
 Changing league settings affects a later turn; it cannot stretch or reset the clock already on the
-clock. A LIVE clock is valid only when it has a positive captured duration, start, deadline, no paused
+clock. The overnight pause, the time zone and a switch between fast and slow clocks move deadlines, so
+those are refused with `DRAFT_CLOCK_RUNNING` while the draft is `LIVE`: pause it first. A LIVE clock is valid only when it has a positive captured duration, start, deadline, no paused
 remainder, and a deadline at or after its start. Durable convergence repairs malformed legacy anchors
 with a compare-and-swap transition, increments the scheduling revision, and writes a
 `draft:clock-repaired` outbox intent. If another process wins, the loser reloads the winner rather than

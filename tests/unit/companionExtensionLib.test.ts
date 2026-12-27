@@ -171,6 +171,21 @@ describe('companion extension playerBadgeScanner', () => {
     },
   ];
 
+  it('badges a player on waivers, and nobody whose name two players share', () => {
+    const doc = document.implementation.createHTMLDocument('Players');
+    doc.body.innerHTML = '<p>Sam Taylor</p><p>Max King</p>';
+    const [, taylor, king] = SAMPLE_PLAYERS;
+    annotatePlayerBadgesInRoot(doc.body, [
+      { ...taylor, availability: 'waivers' },
+      king,
+      { ...king, id: 'p-king-2', club: 'Gold Coast', availability: 'free-agent' },
+    ]);
+
+    const badges = doc.body.querySelectorAll('[data-statly-companion-badge]');
+    expect(badges).toHaveLength(1);
+    expect(badges[0]?.textContent).toContain('Waivers');
+  });
+
   it('injects idempotent 9-cat and availability badges next to full AFL player names (including curly apostrophes and line wraps) while skipping controls, scripts, and bare surnames', () => {
     const doc = document.implementation.createHTMLDocument('FootyWire Stats');
     doc.body.innerHTML = `

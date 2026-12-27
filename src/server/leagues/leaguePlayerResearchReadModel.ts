@@ -6,6 +6,7 @@ import { normalizeDraftPositionLimits, type DraftPositionLimits } from '@/lib/dr
 import { prisma } from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
+import { loadKeptPlayers } from '@/server/leagues/keptPlayers';
 import {
   buildAvailableDraftPlayer,
   buildMultiSeasonPlayerSummaries,
@@ -64,6 +65,8 @@ export interface LeaguePlayerResearchSnapshot {
   queuePlayerIds: string[];
   watchedPlayerIds: string[];
   watchlistItems: LeaguePlayerResearchWatchlistEntry[];
+  /** Kept for a draft that has not started, so nobody can draft them. */
+  keptPlayerIds: string[];
   players: DraftPlayer[];
 }
 
@@ -267,6 +270,7 @@ export async function loadLeaguePlayerResearchSnapshot(input: {
     watchlistRows,
     poolIntelligence,
     { primaryLookup, recentSeasonYears, lookupsBySeason },
+    keptPlayers,
   ] = await Promise.all([
     prisma.player.findMany({
       where: {
@@ -314,6 +318,7 @@ export async function loadLeaguePlayerResearchSnapshot(input: {
       targetSeasonYear: league.activeSeason?.year ?? null,
     }),
     loadResearchStatLookups(input.leagueId, statSeasonOptions),
+    loadKeptPlayers(prisma, { leagueIds: [league.id] }),
   ]);
 
   const availableSources: AvailableDraftPlayerSource[] = rawPlayers
@@ -398,6 +403,7 @@ export async function loadLeaguePlayerResearchSnapshot(input: {
       priority: row.priority ?? 1,
       ...(row.notes ? { notes: row.notes } : {}),
     })),
+    keptPlayerIds: keptPlayers.map((row) => row.playerId),
     players,
   };
 }

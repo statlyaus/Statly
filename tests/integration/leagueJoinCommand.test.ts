@@ -355,6 +355,28 @@ describe('league join command', () => {
     }
   );
 
+  it('makes the next manager the owner of a league everyone has left', async () => {
+    for (const userId of [alphaUserId, ownerUserId]) {
+      await prisma.$transaction((tx) =>
+        removeDeletedAccountFromLeague(tx, { leagueId: FIXTURE.leagueId, userId })
+      );
+    }
+
+    await expect(
+      joinLeague({ leagueId: FIXTURE.leagueId, userId: charlieUserId, teamName: 'Charlie' })
+    ).resolves.toMatchObject({ ok: true, data: { member: { role: 'owner' }, memberCount: 1 } });
+    await expect(
+      joinLeague({ leagueId: FIXTURE.leagueId, userId: deltaUserId, teamName: 'Delta' })
+    ).resolves.toMatchObject({ ok: true, data: { member: { role: 'member' } } });
+
+    const league = await prisma.league.findUniqueOrThrow({
+      where: { id: FIXTURE.leagueId },
+      include: { members: { where: { role: LeagueRole.OWNER } } },
+    });
+    expect(league.ownerId).toBe(charlieUserId);
+    expect(league.members.map((member) => member.userId)).toEqual([charlieUserId]);
+  });
+
   it('reports an unknown league', async () => {
     expect(
       await joinLeague({ leagueId: 'integration-join-command-missing', userId: charlieUserId })

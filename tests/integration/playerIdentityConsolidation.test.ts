@@ -33,6 +33,8 @@ const fixturePlayerIds = [
   'draft-history-player-club',
   'draft_history_player',
   'fingerprint-guard-alias',
+  'keeper-merge-player-club',
+  'keeper_merge_player',
   'fingerprint_guard_canonical',
   'legacy-conflict-player-club',
   'legacy_conflict_player',
@@ -275,6 +277,54 @@ describe.sequential('player identity consolidation', () => {
 
     const repeatedPlan = await consolidatePlayerIdentities(prisma, mapping);
     expect(repeatedPlan.mappings).toEqual([]);
+  });
+
+  it('carries keepers and previous squads over, and blocks two teams keeping one player', async () => {
+    const canonicalId = 'keeper_merge_player';
+    const aliasId = 'keeper-merge-player-club';
+    await prisma.player.createMany({
+      data: [canonicalId, aliasId].map((id) => ({
+        id,
+        name: 'Keeper Merge',
+        club: 'Club',
+        position: 'DEF',
+      })),
+    });
+    await prisma.playerExternalIdentity.createMany({
+      data: [canonicalId, aliasId].map((playerId) => ({
+        playerId,
+        provider: 'statly-legacy',
+        externalId: playerId,
+      })),
+    });
+    const seasonId = await activateLeagueSeason(prisma, 'league-a');
+    const held = (memberId: string, playerId: string) => ({
+      leagueId: 'league-a',
+      seasonId,
+      memberId,
+      playerId,
+    });
+    await prisma.leagueKeeper.create({ data: held('member-a', aliasId) });
+    await prisma.leaguePriorRosterPlayer.createMany({
+      data: [aliasId, canonicalId].map((playerId) => ({
+        ...held('member-a', playerId),
+        sourceSeasonId: seasonId,
+      })),
+    });
+    const rival = await prisma.leagueKeeper.create({ data: held('member-c', canonicalId) });
+
+    const mapping = [{ aliasId, canonicalPlayerId: canonicalId }];
+    await expect(planPlayerIdentityConsolidation(prisma, mapping)).resolves.toMatchObject({
+      status: 'blocked',
+      blockers: [{ code: 'KEEPER_CONFLICT', scopeId: 'league-a' }],
+    });
+
+    await prisma.leagueKeeper.delete({ where: { id: rival.id } });
+    await consolidatePlayerIdentities(prisma, mapping);
+    const where = { playerId: { in: [canonicalId, aliasId] } };
+    const kept = [expect.objectContaining(held('member-a', canonicalId))];
+    expect(await prisma.leagueKeeper.findMany({ where })).toEqual(kept);
+    expect(await prisma.leaguePriorRosterPlayer.findMany({ where })).toEqual(kept);
   });
 
   it('blocks two different owners of aliases inside the same league', async () => {

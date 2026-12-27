@@ -7,6 +7,8 @@ vi.mock('server-only', () => ({}));
 const mockGetAuthenticatedUserId = vi.fn();
 const mockPrisma = vi.hoisted(() => ({
   leagueMember: { findMany: vi.fn() },
+  leagueKeeper: { findMany: vi.fn() },
+  draft: { findFirst: vi.fn() },
   leagueRosterPlayer: { findMany: vi.fn() },
   player: { findMany: vi.fn() },
 }));
@@ -17,6 +19,11 @@ vi.mock('@/lib/serverAuth', () => ({
   getAuthenticatedUserId: (...args: unknown[]) => mockGetAuthenticatedUserId(...args),
 }));
 vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }));
+const mockHolds = vi.hoisted(() => vi.fn());
+vi.mock('@/server/waivers/waiverOnlyPlayers', () => ({ loadWaiverOnlyHolds: mockHolds }));
+vi.mock('@/server/leagues/transactionWindow', () => ({
+  getTransactionWindow: vi.fn().mockResolvedValue({ open: true }),
+}));
 vi.mock('@/server/players/currentStatsSeason', () => ({
   resolveCurrentStatsSeason: vi.fn().mockResolvedValue(2026),
 }));
@@ -33,6 +40,10 @@ import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
 describe('GET /api/companion/context', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockPrisma.leagueKeeper.findMany.mockResolvedValue([]);
+    mockPrisma.leagueRosterPlayer.findMany.mockResolvedValue([]);
+    mockPrisma.draft.findFirst.mockResolvedValue(null);
+    mockHolds.mockResolvedValue([]);
   });
 
   it('returns 401 when unauthenticated and 403 when requesting a league the user is not in', async () => {
@@ -74,7 +85,6 @@ describe('GET /api/companion/context', () => {
         },
       },
     ]);
-    mockPrisma.leagueRosterPlayer.findMany.mockResolvedValueOnce([]);
     mockGetCategoryRankings.mockResolvedValueOnce({ players: [] });
     mockPrisma.player.findMany.mockResolvedValueOnce([]);
     mockLoadLeagueMatchupReadModel.mockRejectedValueOnce(new Error('Live totals unavailable'));
