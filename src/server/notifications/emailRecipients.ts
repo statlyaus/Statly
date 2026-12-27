@@ -1,6 +1,8 @@
 import { isPlaceholderEmail } from '@/lib/externalUserEmail';
 import { adminAuth, firebaseAdminIsDisabled } from '@/lib/firebaseAdmin';
 
+export const UNVERIFIED_ADDRESS = 'Email address is not verified';
+
 export type EmailRecipient = { email: string } | { skipReason: string };
 
 /**
@@ -32,7 +34,7 @@ export async function resolveEmailRecipients(
       if (account.disabled) return [uid, { skipReason: 'Firebase account is disabled' }];
       if (!account.email) return [uid, { skipReason: 'Firebase account has no email address' }];
       if (isPlaceholderEmail(account.email)) return [uid, { skipReason: 'Placeholder address' }];
-      if (!account.emailVerified) return [uid, { skipReason: 'Email address is not verified' }];
+      if (!account.emailVerified) return [uid, { skipReason: UNVERIFIED_ADDRESS }];
       return [uid, { email: account.email }];
     })
   );

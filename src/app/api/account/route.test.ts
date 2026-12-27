@@ -145,6 +145,7 @@ describe('DELETE /api/account', () => {
         displayName: 'Deleted user',
         passwordHash: '',
         timeZone: 'UTC',
+        tippingReminders: false,
       },
     });
     expect(mocks.deleteUser).toHaveBeenCalledWith('user-member-1');

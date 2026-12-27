@@ -46,6 +46,18 @@ describe('unsubscribe page', () => {
     );
   });
 
+  it('names tip reminders for a tipping link, and never league emails', async () => {
+    mocks.readEmailSubscription.mockResolvedValue({ state: 'on', topic: 'tipping', league: null });
+    await open({ token: 'a.b' });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Stop tip reminders?');
+    expect(screen.getByRole('button', { name: 'Turn off tip reminders' })).toBeInTheDocument();
+    expect(screen.queryByText(/league emails|trade emails/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open My tips' })).toHaveAttribute(
+      'href',
+      'https://tipping.statly.com.au/tipping/play'
+    );
+  });
+
   it('explains an expired or broken link', async () => {
     mocks.readEmailSubscription.mockResolvedValue({ state: 'invalid' });
     await open({});

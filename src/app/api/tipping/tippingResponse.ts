@@ -4,12 +4,14 @@ import { PRIVATE_NO_STORE_HEADERS } from '@/lib/apiResponse';
 import type { CompCommandCode } from '@/server/tipping/compCommands';
 import type { GauntletCommandCode } from '@/server/tipping/gauntlet';
 import type { JokerCommandCode } from '@/server/tipping/jokerCommands';
+import type { TipReminderCode } from '@/server/tipping/tipReminders';
 import type { SaveTipsResult } from '@/server/tipping/tipCommands';
 
 type FailureCode =
   | CompCommandCode
   | GauntletCommandCode
   | JokerCommandCode
+  | TipReminderCode
   | Extract<SaveTipsResult, { ok: false }>['code'];
 
 const STATUS: Record<FailureCode, number> = {
@@ -31,6 +33,8 @@ const STATUS: Record<FailureCode, number> = {
   'comp-renewed': 409,
   'name-required': 409,
   'account-deleted': 403,
+  'email-unverified': 409,
+  'no-email': 409,
   'entries-closed': 409,
   'enter-first': 409,
   finished: 409,

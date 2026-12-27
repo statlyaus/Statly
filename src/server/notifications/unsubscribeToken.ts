@@ -1,8 +1,12 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
+/** What a link turns off when it is not league emails. */
+export type UnsubscribeTopic = 'tipping';
+
 export interface UnsubscribeTokenPayload {
   userId: string;
   leagueId?: string;
+  topic?: UnsubscribeTopic;
   /** Expiry in Unix epoch seconds. */
   exp: number;
 }
@@ -27,7 +31,13 @@ function signPayload(encodedPayload: string, secret: string): string {
 }
 
 export function createUnsubscribeToken(
-  input: { userId: string; leagueId?: string; ttlSeconds?: number; nowMs?: number },
+  input: {
+    userId: string;
+    leagueId?: string;
+    topic?: UnsubscribeTopic;
+    ttlSeconds?: number;
+    nowMs?: number;
+  },
   explicitSecret?: string
 ): string {
   const secret = resolveSigningSecret(explicitSecret);
@@ -35,6 +45,7 @@ export function createUnsubscribeToken(
   const payload: UnsubscribeTokenPayload = {
     userId: input.userId,
     ...(input.leagueId ? { leagueId: input.leagueId } : {}),
+    ...(input.topic ? { topic: input.topic } : {}),
     exp: nowSeconds + (input.ttlSeconds ?? DEFAULT_TTL_SECONDS),
   };
   const encodedPayload = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
@@ -74,6 +85,7 @@ export function verifyUnsubscribeToken(
     if (typeof parsed.userId !== 'string' || !parsed.userId.trim()) return null;
     if (typeof parsed.exp !== 'number' || !Number.isFinite(parsed.exp)) return null;
     if (parsed.leagueId !== undefined && typeof parsed.leagueId !== 'string') return null;
+    if (parsed.topic !== undefined && parsed.topic !== 'tipping') return null;
 
     const nowSeconds = Math.floor((options.nowMs ?? Date.now()) / 1000);
     if (parsed.exp < nowSeconds) return null;
@@ -81,6 +93,7 @@ export function verifyUnsubscribeToken(
     return {
       userId: parsed.userId.trim(),
       ...(parsed.leagueId ? { leagueId: parsed.leagueId } : {}),
+      ...(parsed.topic ? { topic: parsed.topic } : {}),
       exp: parsed.exp,
     };
   } catch {

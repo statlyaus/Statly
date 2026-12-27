@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
 import { logger } from '@/lib/logger';
-import { unsubscribeFromLeagueEmails } from '@/server/notifications/emailUnsubscribe';
+import { unsubscribeFromEmails } from '@/server/notifications/emailUnsubscribe';
 
 export const runtime = 'nodejs';
 
@@ -37,14 +37,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   let updatedLeagues: number | null;
   try {
-    updatedLeagues = await unsubscribeFromLeagueEmails(token);
+    updatedLeagues = await unsubscribeFromEmails(token);
   } catch (error) {
-    logger.error('Failed to turn league emails off', {
+    logger.error('Failed to turn emails off', {
       error: error instanceof Error ? error.message : String(error),
     });
     if (isPage) return redirectToPage(token, true);
     return NextResponse.json(
-      { error: 'Failed to turn league emails off.' },
+      { error: 'Failed to turn emails off.' },
       { status: 500, headers: noStore }
     );
   }

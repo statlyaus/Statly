@@ -69,8 +69,8 @@ export default function PrivacyPolicyPage() {
             your account ID, and an error message can quote text you entered.
           </li>
           <li>
-            Resend delivers our league emails. It receives your email address and the text of the
-            email.
+            Resend delivers our league emails, and tip reminders if you turn them on. It receives
+            your email address and the text of the email.
           </li>
           <li>
             GIPHY supplies the GIFs in league chat and direct messages. When you open the GIF picker

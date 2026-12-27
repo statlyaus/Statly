@@ -7,6 +7,7 @@ import { loginRedirectPath } from '@/lib/safeRedirect';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { loadGauntletCard } from '@/server/tipping/gauntlet';
 import { loadMyTippingComps, loadTippingRound } from '@/server/tipping/readModels';
+import { tipRemindersOn } from '@/server/tipping/tipReminders';
 
 export const metadata: Metadata = { title: 'My tips' };
 export const dynamic = 'force-dynamic';
@@ -25,10 +26,11 @@ export default async function TippingPlayPage({
   if (!userId) redirect(loginRedirectPath('/tipping/play', params));
   const season = wholeNumber(params.season);
   const round = wholeNumber(params.round);
-  const [view, comps, gauntlet] = await Promise.all([
+  const [view, comps, gauntlet, remindersOn] = await Promise.all([
     loadTippingRound({ userId, season, round }),
     loadMyTippingComps({ userId }),
     loadGauntletCard({ userId, season }).catch(() => null),
+    tipRemindersOn(userId),
   ]);
   if (!view) notFound();
   // Keyed by round so moving between rounds starts a fresh sheet.
@@ -38,6 +40,7 @@ export default async function TippingPlayPage({
       initialView={view}
       comps={comps}
       gauntlet={gauntlet}
+      remindersOn={remindersOn}
     />
   );
 }

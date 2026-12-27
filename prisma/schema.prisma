@@ -18,6 +18,8 @@ model User {
   passwordHash           String
   displayName            String
   timeZone               String                  @default("UTC")
+  /// Emails before a round starts while tips are missing. Off until the person turns it on.
+  tippingReminders       Boolean                 @default(false)
   leagues                LeagueMember[]
   sessions               Session[]
   ownedLeagues           League[]                @relation("LeagueOwner")

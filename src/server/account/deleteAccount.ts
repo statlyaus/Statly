@@ -134,6 +134,7 @@ async function deleteFromPrisma(userId: string): Promise<PrismaDeletion> {
         displayName: 'Deleted user',
         passwordHash: '',
         timeZone: 'UTC',
+        tippingReminders: false,
       },
     });
 

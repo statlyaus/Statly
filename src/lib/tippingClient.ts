@@ -209,3 +209,9 @@ export async function saveAccountName(displayName: string): Promise<TippingActio
     return { ok: false, error: CONNECTION_ERROR };
   }
 }
+
+export function setTipReminders(
+  enabled: boolean
+): Promise<TippingActionResult<{ enabled: boolean }>> {
+  return requestJson('/api/tipping/reminders', 'PUT', { enabled });
+}

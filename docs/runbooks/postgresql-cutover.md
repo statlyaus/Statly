@@ -246,6 +246,11 @@ season's year, starts a next season or loads past seasons. If the merge comes fi
 stops the deploy and the running version stays up; see
 [When the migration gate fails](#when-the-migration-gate-fails).
 
+### The tip reminder column
+
+`20261227050000_tipping_reminders` adds `User.tippingReminders`, off for everyone, and changes nothing
+else. Apply it the same way, before merging. The release before it works with the column there.
+
 ### Imported teams
 
 `20261226000000_league_migration_slots` adds the `LeagueMigrationSlot` table and its two enums, and

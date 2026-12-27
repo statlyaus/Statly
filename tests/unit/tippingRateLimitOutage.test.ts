@@ -16,6 +16,7 @@ vi.mock('@/server/tipping/jokerCommands', () => ({
   setJokerRound: command,
 }));
 vi.mock('@/server/tipping/readModels', () => ({ loadTippingRound: command }));
+vi.mock('@/server/tipping/tipReminders', () => ({ setTipReminders: command }));
 vi.mock('@/server/tipping/tipCommands', () => ({ saveTips: command }));
 vi.mock('@/server/tipping/compCommands', () => ({
   renameTippingMember: command,
@@ -26,6 +27,7 @@ import { PATCH as rename } from '@/app/api/tipping/comps/[id]/members/me/route';
 import { POST as renew } from '@/app/api/tipping/comps/[id]/renew/route';
 import { PUT as gauntlet } from '@/app/api/tipping/gauntlet/route';
 import { PUT as joker } from '@/app/api/tipping/joker/route';
+import { PUT as reminders } from '@/app/api/tipping/reminders/route';
 import { PUT as round } from '@/app/api/tipping/rounds/[season]/[round]/route';
 
 const request = (method: string) =>
@@ -34,6 +36,7 @@ const request = (method: string) =>
 describe.each([
   ['gauntlet', () => gauntlet(request('PUT'))],
   ['joker', () => joker(request('PUT'))],
+  ['reminders', () => reminders(request('PUT'))],
   [
     'round',
     () => round(request('PUT'), { params: Promise.resolve({ season: '2026', round: '1' }) }),
