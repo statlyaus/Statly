@@ -2,9 +2,9 @@ import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-const { push } = vi.hoisted(() => ({ push: vi.fn() }));
+const { push, refresh } = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push, refresh: vi.fn() }),
+  useRouter: () => ({ push, refresh }),
 }));
 
 import { CompView } from '@/components/tipping/CompView';
@@ -180,6 +180,75 @@ describe('CompView renewal', () => {
       '/tipping/comps/comp-1'
     );
     expect(screen.getByRole('button', { name: 'Leave comp' })).toBeInTheDocument();
+  });
+});
+
+describe('CompView, the things tipsters say other sites get wrong', () => {
+  it('says who won once the Grand Final is decided, sharing a tie', () => {
+    const [sam] = SAMPLE_COMP_VIEW.ladder;
+    const { rerender } = render(<CompView view={SAMPLE_COMP_VIEW} />);
+    expect(screen.queryByText(/the 2026 comp on/)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Ladder' })).toBeInTheDocument();
+
+    rerender(<CompView view={{ ...SAMPLE_COMP_VIEW, finished: true }} />);
+    expect(screen.getByText('Sam won the 2026 comp on 12 points.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Final ladder' })).toBeInTheDocument();
+
+    const tied = [sam, { ...sam, userId: 'user-2', name: 'Alex', isMe: false }];
+    rerender(<CompView view={{ ...SAMPLE_COMP_VIEW, finished: true, ladder: tied }} />);
+    expect(screen.getByText('Sam and Alex shared the 2026 comp on 12 points.')).toBeInTheDocument();
+  });
+
+  it('names the finals and says that they count', () => {
+    render(
+      <CompView
+        view={{ ...SAMPLE_COMP_VIEW, round: 27, rounds: [25, 26, 27, 28], lastHomeAwayRound: 24 }}
+      />
+    );
+    expect(screen.getByRole('heading', { name: 'Preliminary finals tips' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Semi-finals' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Grand final' })).toBeInTheDocument();
+    expect(screen.getByText(/finals included/)).toBeInTheDocument();
+  });
+
+  it('lists who is still to tip when the server sends it', () => {
+    render(
+      <CompView
+        view={{
+          ...SAMPLE_COMP_VIEW,
+          stillToTip: [
+            { userId: 'user-1', name: 'Sam', matches: 1 },
+            { userId: 'user-2', name: 'Alex', matches: 9 },
+          ],
+        }}
+      />
+    );
+    expect(
+      screen.getByText(/Still to tip: Sam \(1 match\) and Alex \(9 matches\)/)
+    ).toBeInTheDocument();
+  });
+
+  it('asks for the page again only after a minute or more away', () => {
+    vi.useFakeTimers();
+    refresh.mockClear();
+    const visible = vi.spyOn(document, 'visibilityState', 'get');
+    const go = (state: DocumentVisibilityState) => {
+      visible.mockReturnValue(state);
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    render(<CompView view={SAMPLE_COMP_VIEW} />);
+
+    go('hidden');
+    vi.advanceTimersByTime(20_000);
+    go('visible');
+    expect(refresh).not.toHaveBeenCalled();
+
+    go('hidden');
+    vi.advanceTimersByTime(60_000);
+    go('visible');
+    expect(refresh).toHaveBeenCalledTimes(1);
+    visible.mockRestore();
+    vi.useRealTimers();
   });
 });
 

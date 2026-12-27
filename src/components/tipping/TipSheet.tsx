@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 
+import { roundIn, roundName } from '@/components/aflFixture/roundNames';
 import {
   alertStyles,
   badgeStyles,
@@ -27,7 +28,7 @@ import { RoundStrip } from './sheet/RoundStrip';
 import { TipSheetSidebar } from './sheet/TipSheetSidebar';
 import { useNowMs } from './sheet/useNowMs';
 import { useUnsavedTipsGuard } from './sheet/useUnsavedTipsGuard';
-import { formatBounce, formatMatchDayKey, roundLabel } from './tippingFormat';
+import { formatBounce, formatMatchDayKey } from './tippingFormat';
 
 type Draft = Record<string, { pickedClub: string | null; margin: number | null }>;
 
@@ -193,7 +194,7 @@ export function TipSheet({
       const saved = result.data.saved.length;
       setMessage({
         tone: refused ? 'error' : 'success',
-        text: `${saved === 1 ? 'One tip' : `${saved} tips`} saved for ${roundLabel(view.round)}.${refused ? ` Not saved: ${refused}.` : ''}`,
+        text: `${saved === 1 ? 'One tip' : `${saved} tips`} saved for ${roundName(roundIn(view.round, view.lastHomeAwayRound))}.${refused ? ` Not saved: ${refused}.` : ''}`,
       });
     } finally {
       setSaving(false);
@@ -232,7 +233,9 @@ export function TipSheet({
               {view.season} season
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="heading-page text-foreground">{roundLabel(view.round)}</h1>
+              <h1 className="heading-page text-foreground">
+                {roundName(roundIn(view.round, view.lastHomeAwayRound))}
+              </h1>
               {openMatches.length > 0 ? (
                 <span
                   className={badgeStyles({
@@ -284,6 +287,7 @@ export function TipSheet({
           season={view.season}
           round={view.round}
           rounds={view.rounds}
+          lastHomeAwayRound={view.lastHomeAwayRound}
           summaries={roundSummariesWithJoker}
           onJump={(href) => void go(href)}
         />
@@ -407,6 +411,7 @@ export function TipSheet({
         <TipSheetSidebar
           season={view.season}
           round={view.round}
+          lastHomeAwayRound={view.lastHomeAwayRound}
           tippedCount={totalTipped}
           totalMatches={view.matches.length}
           correctCount={view.correct}

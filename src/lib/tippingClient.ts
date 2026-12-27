@@ -128,6 +128,16 @@ export function updateTippingComp(
   return requestJson(`/api/tipping/comps/${encodeURIComponent(compId)}`, 'PATCH', changes);
 }
 
+/** Changes the signed-in person's own name in one comp. */
+export function renameMeInTippingComp(
+  compId: string,
+  displayName: string
+): Promise<TippingActionResult<unknown>> {
+  return requestJson(`/api/tipping/comps/${encodeURIComponent(compId)}/members/me`, 'PATCH', {
+    displayName,
+  });
+}
+
 export function rotateTippingCompInvite(compId: string): Promise<TippingActionResult<unknown>> {
   return requestJson(`/api/tipping/comps/${encodeURIComponent(compId)}/invite/rotate`, 'POST');
 }

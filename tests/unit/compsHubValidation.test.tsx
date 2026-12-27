@@ -99,7 +99,7 @@ describe('CompsHub tipping name validation', () => {
     render(<CompsHub comps={[]} initialCode="" initialDisplayName="Robert Addison" />);
 
     expect(
-      screen.getByText('Away team for missed tips · no perfect-round bonus')
+      screen.getByText('No points for missed tips · no perfect-round bonus')
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Home team' })).toBeNull();
 

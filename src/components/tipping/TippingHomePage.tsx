@@ -12,12 +12,13 @@ import {
   STATLY_FANTASY_ORIGIN,
   STATLY_PUBLIC_ORIGIN,
 } from '@/components/navigation/statlyProducts';
+import { roundIn, roundName } from '@/components/aflFixture/roundNames';
 import { ClubSquare } from '@/components/ui/ClubSquare';
 import { badgeStyles, buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import type { PublicTippingPreview } from '@/server/tipping/readModels';
 
-import { formatBounce, roundLabel } from './tippingFormat';
+import { formatBounce } from './tippingFormat';
 
 const HUB_LOGIN_HREF = '/login?next=%2Ftipping%2Fhub';
 const PLAY_LOGIN_HREF = '/login?next=%2Ftipping%2Fplay';
@@ -178,7 +179,8 @@ export function TippingHomePage({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 id="upcoming-round-heading" className="heading-card text-foreground">
-                      {preview.season} · {roundLabel(preview.round)}
+                      {preview.season} ·{' '}
+                      {roundName(roundIn(preview.round, preview.lastHomeAwayRound))}
                     </h2>
                     <span className={badgeStyles({ tone: 'brand', size: 'sm' })}>
                       {preview.nextLockAt ? 'Open for tips' : 'Round underway'}
@@ -218,7 +220,7 @@ export function TippingHomePage({
                       href={PLAY_LOGIN_HREF}
                       className={buttonStyles({ variant: 'primary', size: 'sm' })}
                     >
-                      Sign in to tip {roundLabel(preview.round)}
+                      Sign in to tip {roundName(roundIn(preview.round, preview.lastHomeAwayRound))}
                       <ArrowRight className="size-4" aria-hidden="true" />
                     </Link>
                   </div>

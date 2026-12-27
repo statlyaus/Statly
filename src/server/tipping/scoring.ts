@@ -16,8 +16,6 @@ export interface TippingRules {
   readonly jokerEnabled?: boolean;
 }
 
-export const DEFAULT_TIPPING_RULES: TippingRules = { missedTip: 'AWAY', perfectRoundBonus: 0 };
-
 export interface TippingFixtureMatch {
   readonly matchUid: string;
   readonly season: number;

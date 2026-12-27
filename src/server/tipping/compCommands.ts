@@ -5,7 +5,7 @@ import type { Prisma, PrismaClient, TippingMissedTipRule } from '@prisma/client'
 import { prisma } from '@/lib/prisma';
 import { isPrismaUniqueViolation } from '@/lib/prismaErrors';
 
-import { compSeason, loadSeasonFixture } from './fixture';
+import { compSeason, isCompSeasonOver, loadSeasonFixture } from './fixture';
 import { ACCOUNT_DELETED, ensureAccountRow } from '@/server/account/accountRow';
 
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -26,6 +26,8 @@ export type CompCommandCode =
   | 'owner-cannot-leave'
   | 'not-member'
   | 'season-not-over'
+  | 'season-over'
+  | 'name-taken'
   | 'already-renewed'
   | 'comp-renewed'
   | 'account-deleted';
@@ -169,7 +171,7 @@ export async function createTippingComp(
             inviteCode,
             ownerId: input.userId,
             season,
-            missedTip: rules.missedTip ?? 'AWAY',
+            missedTip: rules.missedTip ?? 'NONE',
             perfectRoundBonus: rules.perfectRoundBonus ?? 0,
             jokerEnabled: rules.jokerEnabled ?? false,
           },
@@ -190,7 +192,7 @@ export async function createTippingComp(
 }
 
 export async function joinTippingComp(
-  input: { userId: string; code: unknown; displayName: unknown },
+  input: { userId: string; code: unknown; displayName: unknown; now?: Date },
   client: CompClient = prisma
 ): Promise<CompCommandResult<{ id: string; name: string }>> {
   const code = typeof input.code === 'string' ? normalizeTippingInviteCode(input.code) : '';
@@ -239,12 +241,43 @@ export async function joinTippingComp(
         `${comp.name} has ${MAX_COMP_MEMBERS} tipsters, the most a comp holds.`
       );
     }
+    // Tips belong to the account, so somebody joining now could take first place off the winner.
+    if (await isCompSeasonOver(comp.season, input.now, tx)) {
+      return fail('season-over', `${comp.name} finished with the ${comp.season} season.`);
+    }
     if (!(await ensureAccountRow(tx, input.userId, displayName))) return ACCOUNT_DELETED;
     await tx.tippingCompMember.create({
       data: { compId: comp.id, userId: input.userId, displayName },
     });
     return { ok: true as const, data: { id: comp.id, name: comp.name } };
   });
+}
+
+/** Changes the caller's own name in one comp. Their account name and other comps keep theirs. */
+export async function renameTippingMember(
+  input: { userId: string; compId: string; displayName: unknown },
+  client: Pick<PrismaClient, 'tippingCompMember'> = prisma
+): Promise<CompCommandResult<{ displayName: string }>> {
+  const displayName = cleanName(input.displayName, 40);
+  if (!displayName)
+    return fail('invalid-input', 'Give yourself a tipping name of up to 40 characters.');
+  const taken = await client.tippingCompMember.findFirst({
+    where: {
+      compId: input.compId,
+      userId: { not: input.userId },
+      displayName: { equals: displayName, mode: 'insensitive' },
+      comp: { members: { some: { userId: input.userId } } },
+    },
+    select: { id: true },
+  });
+  if (taken) return fail('name-taken', `Somebody in this comp is already called ${displayName}.`);
+  const renamed = await client.tippingCompMember.updateMany({
+    where: { compId: input.compId, userId: input.userId },
+    data: { displayName },
+  });
+  // The same answer as no comp at all, so a guessed id reveals nothing.
+  if (renamed.count === 0) return fail('not-found', 'Comp not found.');
+  return { ok: true, data: { displayName } };
 }
 
 export async function updateTippingComp(
