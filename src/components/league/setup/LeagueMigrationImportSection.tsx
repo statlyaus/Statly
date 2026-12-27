@@ -2,6 +2,7 @@
 'use client';
 
 import {
+  useEffect,
   useId,
   useRef,
   useState,
@@ -24,6 +25,10 @@ import {
   parseMigrationPaste,
   type ParsedMigrationSlot,
 } from '@/lib/leagues/migrationImport';
+import {
+  consumePendingMigrationImportHash,
+  decodeMigrationImportHash,
+} from '@/lib/leagues/migrationImportHash';
 import { prepareMigrationScreenshotDataUrl } from '@/lib/leagues/migrationScreenshotClient';
 import { cn } from '@/lib/utils';
 import {
@@ -144,6 +149,24 @@ export function LeagueMigrationImportSection({
     }
     emitChange(editable, defaultOwnerKey);
   };
+
+  const applyImportedSlotsRef = useRef(applyImportedSlots);
+  applyImportedSlotsRef.current = applyImportedSlots;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const fromHash = window.location.hash ? decodeMigrationImportHash(window.location.hash) : null;
+    const decoded = fromHash ?? consumePendingMigrationImportHash();
+    if (!decoded) return;
+    // Clear any stashed copy if the URL hash itself satisfied the import.
+    if (fromHash) {
+      consumePendingMigrationImportHash();
+    }
+    applyImportedSlotsRef.current(decoded.slots, decoded.leagueName);
+    if (window.location.hash) {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
+  }, []);
 
   const handleParsePaste = () => {
     if (controlsDisabled) return;

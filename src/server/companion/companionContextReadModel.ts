@@ -1,0 +1,361 @@
+import 'server-only';
+
+import { normalizeCategoryDirections } from '@/lib/leagues/categoryDirections';
+import { matchCategoryPreset } from '@/lib/leagues/categoryPresets';
+import { prisma } from '@/lib/prisma';
+import {
+  loadLeagueMatchupReadModel,
+  type LeagueMatchupCard,
+  type LeagueMatchupCategoryRow,
+} from '@/server/leagues/matchupReadModel';
+import { resolveCurrentStatsSeason } from '@/server/players/currentStatsSeason';
+import { getCategoryRankings } from '@/server/rankings/getCategoryRankings';
+import {
+  FANTASY_CATEGORIES,
+  normalizeFantasyCategoryKeys,
+  REAL_DATA_NINE_CATEGORY_PRESET,
+  type FantasyCategoryKey,
+} from '@/types/fantasyCategories';
+import type { CategoryDirection } from '@/types/leagues';
+
+export class CompanionContextError extends Error {
+  constructor(
+    public readonly code: 'FORBIDDEN',
+    message: string,
+    public readonly status: 403
+  ) {
+    super(message);
+    this.name = 'CompanionContextError';
+  }
+}
+
+export interface CompanionLeagueSummary {
+  id: string;
+  name: string;
+  teamName: string;
+  presetName: string | null;
+  categories: FantasyCategoryKey[];
+}
+
+export type CompanionPlayerAvailability = 'your-team' | 'owned' | 'free-agent';
+
+export interface CompanionPlayerBadgeEntry {
+  id: string;
+  name: string;
+  club: string;
+  position: string;
+  rank: number | null;
+  overallZ: number | null;
+  topCategories: string[];
+  availability: CompanionPlayerAvailability;
+  ownerTeamName: string | null;
+}
+
+export interface CompanionMatchupCategorySummary {
+  key: FantasyCategoryKey;
+  shortLabel: string;
+  myValue: number | null;
+  opponentValue: number | null;
+  state: 'winning' | 'losing' | 'tied';
+  margin: number | null;
+}
+
+export interface CompanionMatchupSummary {
+  round: number;
+  status: 'SCHEDULED' | 'LIVE' | 'FINAL';
+  provisional: boolean;
+  myTeamName: string;
+  opponentTeamName: string;
+  wins: number;
+  losses: number;
+  draws: number;
+  categories: CompanionMatchupCategorySummary[];
+  swingCategories: CompanionMatchupCategorySummary[];
+}
+
+export interface CompanionContextPayload {
+  leagues: CompanionLeagueSummary[];
+  activeLeagueId: string | null;
+  players: CompanionPlayerBadgeEntry[];
+  matchup: CompanionMatchupSummary | null;
+}
+
+const TOP_CATEGORY_Z_THRESHOLD = 0.35;
+
+function roundDisplayStat(value: number | null): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? Number(value.toFixed(2)) : null;
+}
+
+function mapViewerMatchup(
+  card: LeagueMatchupCard,
+  viewerMemberId: string
+): CompanionMatchupSummary | null {
+  const isHome = card.homeMember?.id === viewerMemberId;
+  const isAway = card.awayMember?.id === viewerMemberId;
+  if (!isHome && !isAway) return null;
+  if (!card.homeMember || !card.awayMember) return null;
+
+  const myMember = isHome ? card.homeMember : card.awayMember;
+  const oppMember = isHome ? card.awayMember : card.homeMember;
+  const wins = isHome ? card.homeCategoryWins : card.awayCategoryWins;
+  const losses = isHome ? card.awayCategoryWins : card.homeCategoryWins;
+
+  const mapRow = (row: LeagueMatchupCategoryRow): CompanionMatchupCategorySummary => {
+    const rawMy = isHome ? row.homeValue : row.awayValue;
+    const rawOpp = isHome ? row.awayValue : row.homeValue;
+    const myValue = roundDisplayStat(rawMy);
+    const opponentValue = roundDisplayStat(rawOpp);
+    const state: 'winning' | 'losing' | 'tied' =
+      row.winner === 'draw'
+        ? 'tied'
+        : (isHome && row.winner === 'home') || (!isHome && row.winner === 'away')
+          ? 'winning'
+          : 'losing';
+
+    let margin: number | null = null;
+    if (typeof rawMy === 'number' && typeof rawOpp === 'number') {
+      const signedDiff = row.direction === 'LOW_WINS' ? rawOpp - rawMy : rawMy - rawOpp;
+      margin = Number(signedDiff.toFixed(2));
+    }
+
+    return {
+      key: row.category,
+      shortLabel: row.shortLabel,
+      myValue,
+      opponentValue,
+      state,
+      margin,
+    };
+  };
+
+  const categories = card.categoryRows.map(mapRow);
+
+  // Before bounce-down (SCHEDULED), every category is 0 vs 0 so listing swing categories is noise.
+  const swingCategories =
+    card.status === 'SCHEDULED'
+      ? []
+      : [...categories]
+          .filter((cat) => cat.myValue !== null && cat.opponentValue !== null)
+          .sort((a, b) => {
+            const denomA = Math.max(Math.abs(a.myValue ?? 0) + Math.abs(a.opponentValue ?? 0), 1);
+            const denomB = Math.max(Math.abs(b.myValue ?? 0) + Math.abs(b.opponentValue ?? 0), 1);
+            const ratioA = Math.abs(a.margin ?? 0) / denomA;
+            const ratioB = Math.abs(b.margin ?? 0) / denomB;
+            return ratioA - ratioB;
+          })
+          .slice(0, 3);
+
+  return {
+    round: card.round,
+    status: card.status,
+    provisional: card.provisional,
+    myTeamName: myMember.teamName,
+    opponentTeamName: oppMember.teamName,
+    wins,
+    losses,
+    draws: card.drawnCategories,
+    categories,
+    swingCategories,
+  };
+}
+
+export async function loadCompanionContext(input: {
+  userId: string;
+  requestedLeagueId?: string | null;
+}): Promise<CompanionContextPayload> {
+  const memberships = await prisma.leagueMember.findMany({
+    where: {
+      userId: input.userId,
+      isActive: true,
+      status: 'ACTIVE',
+    },
+    orderBy: [{ joinedAt: 'desc' }],
+    select: {
+      id: true,
+      teamName: true,
+      league: {
+        select: {
+          id: true,
+          name: true,
+          categoriesJson: true,
+          settings: {
+            select: {
+              categoryDirectionsJson: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (memberships.length === 0) {
+    return {
+      leagues: [],
+      activeLeagueId: null,
+      players: [],
+      matchup: null,
+    };
+  }
+
+  const leagues: CompanionLeagueSummary[] = memberships.map((membership) => {
+    const categories = normalizeFantasyCategoryKeys(
+      Array.isArray(membership.league.categoriesJson)
+        ? (membership.league.categoriesJson as string[])
+        : [],
+      [...REAL_DATA_NINE_CATEGORY_PRESET]
+    );
+    const directions = normalizeCategoryDirections(
+      categories,
+      membership.league.settings?.categoryDirectionsJson as
+        Partial<Record<FantasyCategoryKey, CategoryDirection>> | null | undefined
+    );
+    const preset = matchCategoryPreset(categories, directions);
+    return {
+      id: membership.league.id,
+      name: membership.league.name,
+      teamName: membership.teamName,
+      presetName: preset?.name ?? null,
+      categories,
+    };
+  });
+
+  const activeIndex = input.requestedLeagueId
+    ? memberships.findIndex((m) => m.league.id === input.requestedLeagueId)
+    : 0;
+  if (activeIndex < 0) {
+    throw new CompanionContextError(
+      'FORBIDDEN',
+      'You are not an active member of that league.',
+      403
+    );
+  }
+
+  const activeMembership = memberships[activeIndex]!;
+  const activeLeagueSummary = leagues[activeIndex]!;
+  const activeCategories = activeLeagueSummary.categories;
+  const activeDirections = normalizeCategoryDirections(
+    activeCategories,
+    activeMembership.league.settings?.categoryDirectionsJson as
+      Partial<Record<FantasyCategoryKey, CategoryDirection>> | null | undefined
+  );
+
+  const season = await resolveCurrentStatsSeason();
+
+  // Fail closed on Prisma or live-stats errors (AGENTS.md Review Rule 4) rather than caching degraded state.
+  const [rosterRows, rankingsResult, activePlayers, matchupModel] = await Promise.all([
+    prisma.leagueRosterPlayer.findMany({
+      where: {
+        leagueId: activeLeagueSummary.id,
+        member: { isActive: true },
+      },
+      select: {
+        playerId: true,
+        memberId: true,
+        member: { select: { teamName: true, isActive: true } },
+      },
+    }),
+    getCategoryRankings({
+      season,
+      limit: 0,
+      categories: activeCategories,
+      categoryDirections: activeDirections,
+    }),
+    prisma.player.findMany({
+      where: { active: true },
+      orderBy: [{ name: 'asc' }],
+      select: { id: true, name: true, club: true, position: true },
+    }),
+    loadLeagueMatchupReadModel({
+      leagueId: activeLeagueSummary.id,
+      userId: input.userId,
+      canManage: false,
+    }),
+  ]);
+
+  const rosterOwnerByPlayerId = new Map<string, { memberId: string; teamName: string }>();
+  for (const row of rosterRows) {
+    if (row.member.isActive) {
+      rosterOwnerByPlayerId.set(row.playerId, {
+        memberId: row.memberId,
+        teamName: row.member.teamName,
+      });
+    }
+  }
+
+  const resolveAvailability = (
+    playerId: string
+  ): { availability: CompanionPlayerAvailability; ownerTeamName: string | null } => {
+    const owner = rosterOwnerByPlayerId.get(playerId) ?? null;
+    if (!owner) return { availability: 'free-agent', ownerTeamName: null };
+    return {
+      availability: owner.memberId === activeMembership.id ? 'your-team' : 'owned',
+      ownerTeamName: owner.teamName,
+    };
+  };
+
+  const seenPlayerIds = new Set<string>();
+  const players: CompanionPlayerBadgeEntry[] = [];
+
+  for (const ranked of rankingsResult.players) {
+    seenPlayerIds.add(ranked.playerId);
+    const topCategories = activeCategories
+      .map((cat) => ({
+        shortLabel: FANTASY_CATEGORIES[cat]?.shortLabel ?? cat,
+        zScore: ranked.categories[cat]?.zScore ?? null,
+      }))
+      .filter(
+        (entry): entry is { shortLabel: string; zScore: number } =>
+          typeof entry.zScore === 'number' &&
+          Number.isFinite(entry.zScore) &&
+          entry.zScore >= TOP_CATEGORY_Z_THRESHOLD
+      )
+      .sort((a, b) => b.zScore - a.zScore)
+      .slice(0, 2)
+      .map((entry) => entry.shortLabel);
+
+    const { availability, ownerTeamName } = resolveAvailability(ranked.playerId);
+    players.push({
+      id: ranked.playerId,
+      name: ranked.playerName,
+      club: ranked.team,
+      position: ranked.position,
+      rank: ranked.rank,
+      overallZ: Number(ranked.overall.toFixed(2)),
+      topCategories,
+      availability,
+      ownerTeamName,
+    });
+  }
+
+  // Merge active players who have not played a match yet this season (Opening Round / bye / rookies)
+  // so they still receive accurate Your team / Owned / FA availability badges.
+  for (const player of activePlayers) {
+    if (seenPlayerIds.has(player.id)) continue;
+    const { availability, ownerTeamName } = resolveAvailability(player.id);
+    players.push({
+      id: player.id,
+      name: player.name,
+      club: player.club,
+      position: player.position,
+      rank: null,
+      overallZ: null,
+      topCategories: [],
+      availability,
+      ownerTeamName,
+    });
+  }
+
+  const viewerCard =
+    matchupModel?.matchups.find(
+      (card) =>
+        card.homeMember?.id === activeMembership.id || card.awayMember?.id === activeMembership.id
+    ) ?? null;
+  const matchup = viewerCard ? mapViewerMatchup(viewerCard, activeMembership.id) : null;
+
+  return {
+    leagues,
+    activeLeagueId: activeLeagueSummary.id,
+    players,
+    matchup,
+  };
+}

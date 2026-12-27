@@ -226,6 +226,7 @@ export function useNewLeagueForm() {
     categories,
     categoryDirections,
     handleScoringCategoriesChange,
+    ownerTeamName,
     migrationSlots,
     handleMigrationImportChange,
     handleSuggestedTeamCount,

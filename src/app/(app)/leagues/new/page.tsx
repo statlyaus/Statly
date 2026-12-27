@@ -53,6 +53,7 @@ export default function NewLeaguePage(): ReactElement {
     categories,
     categoryDirections,
     handleScoringCategoriesChange,
+    ownerTeamName,
     migrationSlots,
     handleMigrationImportChange,
     handleSuggestedTeamCount,
@@ -159,7 +160,15 @@ export default function NewLeaguePage(): ReactElement {
               </select>
             </div>
 
-            <details className="border border-border bg-card p-4">
+            <details
+              ref={(el) => {
+                if (el && (ownerTeamName || migrationSlots.length > 0) && !el.dataset.autoOpened) {
+                  el.open = true;
+                  el.dataset.autoOpened = '1';
+                }
+              }}
+              className="border border-border bg-card p-4"
+            >
               <summary className={cn(disclosureSummary, 'text-sm font-semibold text-foreground')}>
                 Moving a league? Add your mates&apos; teams
                 {migrationSlots.length > 0 ? ` (${migrationSlots.length} ready to claim)` : ''}

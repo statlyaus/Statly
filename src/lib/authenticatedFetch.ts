@@ -42,6 +42,33 @@ export async function getAuthHeader(userId?: string): Promise<string | null> {
   return null;
 }
 
+/**
+ * Waits for Firebase Auth hydration and mints a fresh 60-minute ID token (or returns the local
+ * development credential), used when pairing an external session such as Statly Companion.
+ */
+export async function getFreshAuthHeader(userId?: string): Promise<string | null> {
+  const loaded = await loadAuthIfReachable();
+  const auth = loaded?.auth as
+    | {
+        authStateReady?: () => Promise<void>;
+        currentUser?: { getIdToken: (forceRefresh?: boolean) => Promise<string> } | null;
+      }
+    | undefined;
+  if (auth?.authStateReady) {
+    await auth.authStateReady().catch(() => undefined);
+  }
+  if (auth?.currentUser) {
+    const token = await forceFreshIdToken(auth.currentUser);
+    return `Bearer ${token}`;
+  }
+
+  if (isDevelopmentAuthEnabled() && userId) {
+    return `Bearer dev:${userId}`;
+  }
+
+  return null;
+}
+
 // Requests refused at the same moment share one forced refresh instead of each asking Firebase.
 let forcedRefresh: Promise<string> | null = null;
 
