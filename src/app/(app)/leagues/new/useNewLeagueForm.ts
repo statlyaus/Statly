@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
+import type { FlushedMigrationPasteResult } from '@/components/league/setup/LeagueMigrationImportSection';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchApi } from '@/lib/api';
 import { resolveDraftSchedule, type DraftScheduleValue } from '@/lib/draftSchedule';
@@ -48,6 +49,17 @@ function getCreateLeagueErrorMessage(err: unknown): string {
   return 'We could not confirm that your league was created. Look for it on your dashboard before you try again.';
 }
 
+function resolveSuggestedTeamCount(
+  suggestedCount: number,
+  current: number,
+  hasManualTeamCount: boolean
+): number {
+  const nextOption =
+    NEW_LEAGUE_TEAM_COUNTS.find((option) => option >= suggestedCount) ??
+    Math.max(...NEW_LEAGUE_TEAM_COUNTS);
+  return !hasManualTeamCount || nextOption > current ? nextOption : current;
+}
+
 export function useNewLeagueForm() {
   const [leagueName, setLeagueName] = useState('');
   const [teamCount, setTeamCount] = useState(12);
@@ -78,6 +90,8 @@ export function useNewLeagueForm() {
   );
   const formRef = useRef<HTMLFormElement>(null);
   const leagueNameInputRef = useRef<HTMLInputElement>(null);
+  const hasManualTeamCountRef = useRef(false);
+  const migrationFlushRef = useRef<(() => FlushedMigrationPasteResult) | null>(null);
   // Set at once, so a second click before the button redraws cannot create a second league.
   const submittingRef = useRef(false);
   const router = useRouter();
@@ -127,11 +141,15 @@ export function useNewLeagueForm() {
     setMigrationSlots(next.migrationSlots);
   };
 
+  const handleTeamCountChange = (nextCount: number) => {
+    hasManualTeamCountRef.current = true;
+    setTeamCount(nextCount);
+  };
+
   const handleSuggestedTeamCount = (suggestedCount: number) => {
-    const nextOption =
-      NEW_LEAGUE_TEAM_COUNTS.find((option) => option >= suggestedCount) ??
-      Math.max(...NEW_LEAGUE_TEAM_COUNTS);
-    setTeamCount((current) => (nextOption > current ? nextOption : current));
+    setTeamCount((current) =>
+      resolveSuggestedTeamCount(suggestedCount, current, hasManualTeamCountRef.current)
+    );
   };
 
   const handleSuggestedLeagueName = (suggestedName: string) => {
@@ -172,6 +190,26 @@ export function useNewLeagueForm() {
       return;
     }
 
+    // A paste nobody pressed Import teams on is read now, so its teams are not dropped.
+    const flushed = migrationFlushRef.current?.();
+    if (flushed?.status === 'invalid') {
+      const details = formRef.current?.querySelector('details');
+      if (details) details.open = true;
+      return;
+    }
+    const effectiveTeamCount =
+      flushed?.status === 'applied' && flushed.suggestedTeamCount
+        ? resolveSuggestedTeamCount(
+            flushed.suggestedTeamCount,
+            teamCount,
+            hasManualTeamCountRef.current
+          )
+        : teamCount;
+    const effectiveOwnerTeamName =
+      flushed?.status === 'applied' ? flushed.ownerTeamName : ownerTeamName;
+    const effectiveMigrationSlots =
+      flushed?.status === 'applied' ? flushed.migrationSlots : migrationSlots;
+
     setValidationIssue(null);
     submittingRef.current = true;
     setIsLoading(true);
@@ -181,13 +219,15 @@ export function useNewLeagueForm() {
         method: 'POST',
         body: JSON.stringify({
           name: leagueName.trim(),
-          maxTeams: teamCount,
+          maxTeams: effectiveTeamCount,
           privacy: 'private',
           scoringFormat: NEW_LEAGUE_SCORING_FORMAT,
           categories,
           categoryDirections,
-          ...(ownerTeamName ? { ownerTeamName } : {}),
-          ...(migrationSlots.length > 0 ? { migrationSlots } : {}),
+          ...(effectiveOwnerTeamName ? { ownerTeamName: effectiveOwnerTeamName } : {}),
+          ...(effectiveMigrationSlots.length > 0
+            ? { migrationSlots: effectiveMigrationSlots }
+            : {}),
           draftDate:
             scheduleResolution.status === 'valid'
               ? scheduleResolution.instant.toISOString()
@@ -217,6 +257,8 @@ export function useNewLeagueForm() {
     leagueName,
     teamCount,
     setTeamCount,
+    handleTeamCountChange,
+    migrationFlushRef,
     draftSchedule,
     draftType,
     setDraftType,

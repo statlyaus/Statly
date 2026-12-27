@@ -1,3 +1,5 @@
+import { ArrowDown } from 'lucide-react';
+
 import { tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
@@ -43,9 +45,22 @@ export function TableHead({ statColumns }: { statColumns: LeaguePlayerStatDatase
               'w-[4.25rem] whitespace-nowrap px-3 py-2 last:pr-4'
             )}
           >
-            <abbr title={`${column.label}, season average per game`} className="no-underline">
+            <abbr
+              title={
+                column.direction === 'LOW_WINS'
+                  ? `${column.label}, season average per game (lower wins)`
+                  : `${column.label}, season average per game`
+              }
+              className="no-underline"
+            >
               {column.shortLabel}
             </abbr>
+            {column.direction === 'LOW_WINS' ? (
+              <span className="ml-0.5 inline-flex align-middle">
+                <ArrowDown aria-hidden="true" className="size-3" />
+                <span className="sr-only"> lower wins</span>
+              </span>
+            ) : null}
           </th>
         ))}
       </tr>

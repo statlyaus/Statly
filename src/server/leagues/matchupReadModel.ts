@@ -146,6 +146,8 @@ export interface LeagueMatchupCategoryRow {
   /** Null when the side has no value, such as DE% for a team with no disposals. */
   homeValue: number | null;
   awayValue: number | null;
+  homeRatio?: RatioParts;
+  awayRatio?: RatioParts;
   direction: 'HIGH_WINS' | 'LOW_WINS';
   winner: MatchupTeamSide;
 }
@@ -399,6 +401,8 @@ function buildCategoryRows({
       shortLabel: meta?.shortLabel ?? meta?.abbrev ?? category,
       homeValue: storedRow ? storedRow.homeValue : 0,
       awayValue: storedRow ? storedRow.awayValue : 0,
+      ...(storedRow?.homeRatio ? { homeRatio: storedRow.homeRatio } : {}),
+      ...(storedRow?.awayRatio ? { awayRatio: storedRow.awayRatio } : {}),
       direction: storedRow?.direction ?? categoryDirections[category] ?? 'HIGH_WINS',
       winner: storedRow?.winner ?? 'draw',
     };

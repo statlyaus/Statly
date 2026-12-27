@@ -1,3 +1,4 @@
+// cspell:words Bazza Bontempelli Daicos Lachie Tommo
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -239,5 +240,70 @@ describe('NewLeaguePage draft schedule', () => {
     render(<NewLeaguePage />);
 
     expect(screen.getByLabelText(/League name/)).toHaveAttribute('maxLength', '50');
+  });
+
+  it('snaps untouched teamCount down to 8 or 10 on import, respects manual teamCount, flushes unparsed paste on submit, and shows Keepers + Imported teams in League summary', async () => {
+    render(<NewLeaguePage />);
+
+    // Sticky League summary shows default Keepers and Imported teams counts
+    expect(screen.getByText('Keepers', { selector: 'p' }).parentElement).toHaveTextContent(
+      'Redraft (0)'
+    );
+    expect(screen.getByText('Imported teams', { selector: 'p' }).parentElement).toHaveTextContent(
+      '0 teams'
+    );
+
+    fireEvent.change(screen.getByLabelText(/League name/), {
+      target: { value: 'Bayside 10-Team Keeper' },
+    });
+    fireEvent.change(screen.getByLabelText(/Keepers per team/), {
+      target: { value: '4' },
+    });
+    expect(screen.getByText('Keepers', { selector: 'p' }).parentElement).toHaveTextContent(
+      '4 keepers per team'
+    );
+
+    // Paste a 10-team ladder WITHOUT clicking "Import teams" or blurring, then submit directly
+    const tenTeamLadder = Array.from(
+      { length: 10 },
+      (_, idx) => `${idx + 1}. Bayside Team ${idx + 1} - Coach ${idx + 1}`
+    ).join('\n');
+    fireEvent.change(screen.getByLabelText(/Paste teams or last season's ladder/i), {
+      target: { value: tenTeamLadder },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create league' }));
+
+    await waitFor(() => expect(mocks.fetchApi).toHaveBeenCalledTimes(1));
+    const [, request] = mocks.fetchApi.mock.calls[0] as [string, { body: string }];
+    const submitted = JSON.parse(request.body);
+    expect(submitted).toMatchObject({
+      name: 'Bayside 10-Team Keeper',
+      maxTeams: 10,
+      keeperCount: 4,
+      ownerTeamName: 'Bayside Team 1',
+    });
+    expect(submitted.migrationSlots).toHaveLength(9);
+  });
+
+  it('preserves a manually chosen larger teamCount when importing an 8-team ladder', () => {
+    render(<NewLeaguePage />);
+
+    const teamCountSelect = screen.getByLabelText(/Number of teams/) as HTMLSelectElement;
+    fireEvent.change(teamCountSelect, { target: { value: '14' } });
+    expect(teamCountSelect.value).toBe('14');
+
+    const eightTeamLadder = Array.from(
+      { length: 8 },
+      (_, idx) => `${idx + 1}. Club ${idx + 1}`
+    ).join('\n');
+    const textarea = screen.getByLabelText(/Paste teams or last season's ladder/i);
+    fireEvent.change(textarea, { target: { value: eightTeamLadder } });
+    fireEvent.click(screen.getByRole('button', { name: /Import teams/i }));
+
+    expect(teamCountSelect.value).toBe('14');
+    expect(screen.getByText('Imported teams', { selector: 'p' }).parentElement).toHaveTextContent(
+      '8 teams (7 to claim)'
+    );
   });
 });

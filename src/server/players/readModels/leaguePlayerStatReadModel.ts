@@ -1,4 +1,8 @@
-import { readPerGameValue, readPlayerSeasonStatAverage } from '@/lib/players/readPerGameValue';
+import {
+  readPerGameValue,
+  readPlayerSeasonStatAverage,
+  readSeasonRatioTotals,
+} from '@/lib/players/readPerGameValue';
 import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
 import {
   FANTASY_CATEGORIES,
@@ -86,10 +90,27 @@ export function projectLeaguePlayerStatLine(
   const values = Object.fromEntries(
     categories.map((category) => [category, source ? readPerGameValue(source, category) : null])
   );
+  const ratioInputs = Object.fromEntries(
+    categories.flatMap((category) => {
+      const totals = source ? readSeasonRatioTotals(source, category) : null;
+      return totals && totals.games > 0
+        ? [
+            [
+              category,
+              {
+                numerator: totals.numerator / totals.games,
+                denominator: totals.denominator / totals.games,
+              },
+            ],
+          ]
+        : [];
+    })
+  );
 
   return {
     gamesPlayed: source?.games ?? 0,
     values,
+    ...(Object.keys(ratioInputs).length ? { ratioInputs } : {}),
   };
 }
 

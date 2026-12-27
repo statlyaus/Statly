@@ -1,3 +1,4 @@
+// cspell:words Bazza Bontempelli NEWCODE
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -139,4 +140,50 @@ describe('LeagueTabs manage teams tab', () => {
       expect(navigationMocks.refresh).toHaveBeenCalled();
     }
   );
+
+  it('copies a direct per-team claim URL for an unclaimed Ghost Team slot', async () => {
+    authenticatedFetchMock.mockReset();
+    authenticatedFetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          slots: [
+            {
+              id: 'slot-bont',
+              teamName: 'Bontempelli FC',
+              placeholderCoach: 'Bazza',
+              prevFinishRank: 2,
+              legacyBadge: null,
+              status: 'UNCLAIMED',
+            },
+          ],
+        },
+      }),
+    });
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    render(
+      <LeagueTabs league={league} members={[ownerMember]} currentUserId={ownerMember.userId} />
+    );
+
+    const copyBtn = await screen.findByRole('button', {
+      name: 'Copy claim link for Bontempelli FC',
+    });
+    fireEvent.click(copyBtn);
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith(
+        'https://fantasy.statly.com.au/leagues/join?code=ABC12345&slot=slot-bont&team=Bontempelli%20FC'
+      );
+    });
+    expect(
+      await screen.findByRole('button', { name: 'Claim link copied for Bontempelli FC' })
+    ).toBeInTheDocument();
+  });
 });
