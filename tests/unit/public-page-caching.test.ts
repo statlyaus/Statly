@@ -39,7 +39,10 @@ const cacheControlFor = (pathname: string) =>
 function publicPages() {
   const root = join(process.cwd(), 'src', 'app', '(public)');
   return readdirSync(root, { recursive: true, encoding: 'utf8' })
-    .filter((file) => file.split(sep).at(-1) === 'page.tsx')
+    .filter((file) => {
+      const parts = file.split(sep);
+      return parts.at(-1) === 'page.tsx' && !parts.some((segment) => segment.startsWith('@'));
+    })
     .map((file) => {
       const segments = file
         .split(sep)

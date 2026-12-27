@@ -65,7 +65,7 @@ export function PublicNavigation({ markCurrentPage = true }: { markCurrentPage?:
             aria-current={active ? 'page' : undefined}
             aria-label={phoneLabel ? label : undefined}
             className={`relative -mx-2 inline-flex min-h-11 items-center px-2 text-[0.9375rem] whitespace-nowrap transition focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-solid focus-visible:outline-ring ${
-              active ? 'font-bold text-foreground' : 'text-foreground/90 hover:text-foreground'
+              active ? 'font-bold text-foreground' : 'font-medium text-foreground hover:underline'
             }`}
           >
             {phoneLabel ? (

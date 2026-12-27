@@ -5,6 +5,8 @@ import { logger } from '@/lib/logger';
 import { isTradesOnlyMode } from '@/lib/tradesOnlyMode';
 import { loadUpcomingFixture, type UpcomingFixture } from '@/server/aflFixture/loadFixture';
 
+import { HomeOnlyStrip } from './HomeOnlyStrip';
+
 export const dynamic = 'force-dynamic';
 
 const FIXTURE_WAIT_MS = 3_000;
@@ -29,5 +31,9 @@ async function readUpcomingFixture(): Promise<UpcomingFixture | null> {
 /** AFL games strip rendered above the public cobalt nav on Statly home (`/`). */
 export default async function HomeTopStrip(): Promise<ReactElement | null> {
   const fixture = await readUpcomingFixture();
-  return fixture ? <ScoreStrip fixture={fixture} /> : null;
+  return fixture ? (
+    <HomeOnlyStrip>
+      <ScoreStrip fixture={fixture} />
+    </HomeOnlyStrip>
+  ) : null;
 }
