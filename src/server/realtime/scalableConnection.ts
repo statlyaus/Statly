@@ -120,7 +120,6 @@ class ScalableRedisConnection {
   // Per-role ioredis clients (created lazily)
   private publisherClient?: IORedisClient | IORedisCluster;
   private workerClient?: IORedisClient | IORedisCluster;
-  private queueEventsClient?: IORedisClient | IORedisCluster;
   private genericClient?: IORedisClient | IORedisCluster;
   private subscriberClient?: IORedisClient | IORedisCluster; // dedicated Pub/Sub client
 
@@ -139,10 +138,6 @@ class ScalableRedisConnection {
 
     this.connectionType = process.env.REDIS_CLUSTER_NODES ? 'cluster' : 'standalone';
 
-    // Validate minimum configuration
-    if (this.connectionType === 'cluster' && !process.env.REDIS_CLUSTER_NODES) {
-      throw new Error('REDIS_CLUSTER_NODES is required for cluster mode');
-    }
     if (this.connectionType === 'standalone' && !process.env.REDIS_HOST && !process.env.REDIS_URL) {
       logger.warn('REDIS_HOST and REDIS_URL not set, defaulting to localhost');
     }
@@ -407,13 +402,6 @@ class ScalableRedisConnection {
     return this.workerClient;
   }
 
-  getQueueEventsClient(): IORedisClient | IORedisCluster {
-    if (!this.queueEventsClient) {
-      this.queueEventsClient = this.createClientInstance('queueEvents');
-    }
-    return this.queueEventsClient;
-  }
-
   getSubscriberClient(): IORedisClient | IORedisCluster {
     if (!this.subscriberClient) {
       this.subscriberClient = this.createClientInstance('subscriber');
@@ -444,14 +432,8 @@ class ScalableRedisConnection {
 
     const intervalMs = this.resolveHealthCheckIntervalMs();
 
-    // Initial health check (non-blocking)
-    try {
-      await this.performHealthCheck();
-    } catch (error) {
-      logger.warn('Initial health check failed', {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
+    // Initial health check (performHealthCheck handles its own errors)
+    await this.performHealthCheck();
 
     // Set up periodic health checks based on resolved interval
     this.healthCheckInterval = setInterval(() => {
@@ -503,24 +485,6 @@ class ScalableRedisConnection {
     }
   }
 
-  getHealthStatus(): ConnectionHealth {
-    return { ...this.healthStatus };
-  }
-
-  async forceHealthCheck(): Promise<ConnectionHealth> {
-    await this.performHealthCheck();
-    return this.getHealthStatus();
-  }
-
-  async healthCheck(): Promise<{ healthy: boolean; latency?: number; error?: string }> {
-    const healthStatus = await this.forceHealthCheck();
-    return {
-      healthy: healthStatus.isHealthy,
-      latency: healthStatus.latency,
-      error: healthStatus.error,
-    };
-  }
-
   async shutdown(): Promise<void> {
     logger.info('Shutting down Redis connection manager');
 
@@ -545,7 +509,6 @@ class ScalableRedisConnection {
     await Promise.allSettled([
       closeIfExists(this.publisherClient, 'publisher'),
       closeIfExists(this.workerClient, 'worker'),
-      closeIfExists(this.queueEventsClient, 'queueEvents'),
       closeIfExists(this.genericClient, 'generic'),
       closeIfExists(this.subscriberClient, 'subscriber'),
     ]);
@@ -564,9 +527,6 @@ export function getPublisherClient(): IORedisClient | IORedisCluster {
 }
 export function getWorkerClient(): IORedisClient | IORedisCluster {
   return ScalableRedisConnection.getInstance().getWorkerClient();
-}
-export function getQueueEventsClient(): IORedisClient | IORedisCluster {
-  return ScalableRedisConnection.getInstance().getQueueEventsClient();
 }
 export function getSubscriberClient(): IORedisClient | IORedisCluster {
   return ScalableRedisConnection.getInstance().getSubscriberClient();

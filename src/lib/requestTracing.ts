@@ -56,20 +56,6 @@ export class RequestTracer {
   }
 
   /**
-   * Add metadata to the trace
-   */
-  addMetadata(metadata: Record<string, unknown>): void {
-    this.trace.metadata = { ...this.trace.metadata, ...metadata };
-  }
-
-  /**
-   * Set user ID for the trace
-   */
-  setUserId(userId: string): void {
-    this.trace.userId = userId;
-  }
-
-  /**
    * Complete the trace with success
    */
   complete(statusCode: number, additionalMetadata?: Record<string, unknown>): void {
@@ -78,7 +64,7 @@ export class RequestTracer {
     this.trace.statusCode = statusCode;
 
     if (additionalMetadata) {
-      this.addMetadata(additionalMetadata);
+      this.trace.metadata = { ...this.trace.metadata, ...additionalMetadata };
     }
 
     logger.info('Request completed', {
@@ -87,7 +73,6 @@ export class RequestTracer {
       url: this.trace.url,
       statusCode: this.trace.statusCode,
       duration: this.trace.duration,
-      userId: this.trace.userId,
       ...this.trace.metadata,
     });
   }
@@ -106,7 +91,7 @@ export class RequestTracer {
     this.trace.error = error instanceof Error ? error.message : error;
 
     if (additionalMetadata) {
-      this.addMetadata(additionalMetadata);
+      this.trace.metadata = { ...this.trace.metadata, ...additionalMetadata };
     }
 
     logger.error('Request failed', error instanceof Error ? error : new Error(error), {
@@ -115,23 +100,8 @@ export class RequestTracer {
       url: this.trace.url,
       statusCode: this.trace.statusCode,
       duration: this.trace.duration,
-      userId: this.trace.userId,
       ...this.trace.metadata,
     });
-  }
-
-  /**
-   * Get the current trace data
-   */
-  getTrace(): RequestTrace {
-    return { ...this.trace };
-  }
-
-  /**
-   * Get the trace ID for correlation
-   */
-  getTraceId(): string {
-    return this.trace.traceId;
   }
 
   /**

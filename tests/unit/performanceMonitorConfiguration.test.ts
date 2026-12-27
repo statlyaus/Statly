@@ -8,6 +8,7 @@ const performanceMonitorSource = readFileSync(
   join(process.cwd(), 'src/components/PerformanceMonitor.tsx'),
   'utf8'
 );
+const performanceSource = readFileSync(join(process.cwd(), 'src/lib/performance.ts'), 'utf8');
 
 describe('performance monitoring environment boundary', () => {
   afterEach(() => {
@@ -40,9 +41,10 @@ describe('performance monitoring environment boundary', () => {
     expect(shouldSendPerformanceAnalytics()).toBe(false);
   });
 
-  it('disables unbounded localStorage perf_* persistence while keeping analytics reporting', () => {
-    expect(performanceMonitorSource).toContain('enableLocalStorage: false');
-    expect(performanceMonitorSource).not.toContain('enableLocalStorage: true');
+  it('does not persist performance metrics in localStorage', () => {
+    expect(performanceSource).not.toContain('localStorage');
+    expect(performanceMonitorSource).not.toContain('localStorage');
+    expect(performanceMonitorSource).not.toContain('enableLocalStorage');
   });
 
   it('loads no third-party analytics: the privacy policy says there is none', () => {
