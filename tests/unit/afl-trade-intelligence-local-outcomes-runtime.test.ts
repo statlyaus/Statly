@@ -1,35 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  AFL_TRADE_LOCAL_OUTCOMES_DATABASE_URL,
-  createLocalAflTradePublicReadEnvironment,
-} from '@/server/aflTradeIntelligence/development/localOutcomesRuntime';
 import { createLocalAflTradeArchiveFixture } from '@/server/aflTradeIntelligence/development/localSourceArchiveFixture';
-import { parseAflTradePublicReadConfig } from '@/server/aflTradeIntelligence/runtime/publicReadConfig';
 
-describe('local AFL trade outcomes runtime', () => {
-  it('builds an explicit test-fixture PostgreSQL public-read configuration', () => {
-    const environment = createLocalAflTradePublicReadEnvironment({
-      artifactRootDirectory: '/tmp/statly-local-afl-trade-artifacts',
-    });
-    const config = parseAflTradePublicReadConfig(environment);
-
-    expect(config).toMatchObject({
-      mode: 'postgres',
-      environment: 'test_fixture',
-      databaseUrl: AFL_TRADE_LOCAL_OUTCOMES_DATABASE_URL,
-      artifactStorage: {
-        kind: 'local_filesystem',
-        rootDirectory: '/tmp/statly-local-afl-trade-artifacts',
-      },
-    });
-    expect(environment).not.toHaveProperty('AFL_TRADE_WORKBOOK_PATH');
-    expect(environment).not.toHaveProperty('GOOGLE_APPLICATION_CREDENTIALS');
-    expect(environment).not.toHaveProperty('AFL_TRADE_OBJECT_BUCKET');
-    expect(environment).not.toHaveProperty('AFL_TRADE_OBJECT_KMS_KEY_ID');
-    expect(environment).not.toHaveProperty('AWS_REGION');
-  });
-
+describe('local AFL trade archive fixture', () => {
   it('provides 783 deterministic local trades across 1988-2025 without workbook data', () => {
     const fixture = createLocalAflTradeArchiveFixture();
 

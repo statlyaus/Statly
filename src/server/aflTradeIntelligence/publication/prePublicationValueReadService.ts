@@ -14,10 +14,7 @@ const unavailableProjectionRepository: AflTradeValueProjectionRepository = {
   },
 };
 
-/**
- * Verified prepublication composition. This is replaced only when durable registry and projection
- * adapters have passed the required gates; it never impersonates an empty production registry.
- */
+/** The only value read composition: no valuation is published, and every read says so. */
 export const aflTradePrePublicationValueReadService = createAflTradeValueReadService({
   publicationSelector: {
     async capture() {

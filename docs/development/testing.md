@@ -78,46 +78,6 @@ reuse, governed identity review, current-head resolution loading and post-finali
 Production source commands additionally require reviewed
 JSON, durable Gate records, Redis admission and isolated KMS-backed object custody.
 
-For the current valuation evidence coordinator, run the focused unit and disposable PostgreSQL
-boundaries while editing:
-
-```sh
-npx vitest run --config vitest.config.unit.ts --coverage.enabled=false \
-  tests/unit/afl-trade-intelligence-current-valuation-evidence-orchestration.test.ts \
-  tests/unit/afl-trade-intelligence-local-egress-signing-authority.test.ts \
-  tests/unit/afl-trade-intelligence-private-valuation-worker.test.ts
-
-AFL_OUTCOMES_TEST_DATABASE_URL='<owned-disposable-loopback-postgresql>' \
-  npx vitest run --config vitest.config.outcomes-int.ts \
-  tests/outcomes-integration/afl-current-valuation-evidence-orchestration-postgres.test.ts
-```
-
-The PostgreSQL proof applies the complete migration history and runs all seven exact source lanes
-through the real Gate resolver, cryptographically signed capture receipt, artifact custody, source
-snapshot, contract-faithful offline fixture decoder, normalizer, stage-receipt, and
-reconciliation-fence boundaries. Only the external fitzRoy/network execution and decoded provider
-rows are bounded no-network fixtures. The scenario first retains the missing-reconciliation stop,
-then supplies explicit fixture-owned human review markers, retains the reviewed-authority stop, and
-uses a bounded reviewed-bundle assembler. With production SQL guards still enabled, it first proves
-that this incomplete fixture is rejected and leaves no reviewed bundle, decision, or head. It then
-expands a disposable corpus containing 48,769 historical candidates and 12 official candidates with
-all 146,343 current decisions. The fixture temporarily suppresses immutable-ledger triggers only
-while expanding already-finalized normalization runs; normal trigger behavior is restored before
-reviewed-evidence evaluation. The scenario proves the real
-`outcome_private_reviewed_evidence_is_current()` result and exercises the real `recordDecision`
-transaction, head persistence, and private factual-refresh authority through the unchanged production
-exact-set admission guard. It also proves new operation keys reuse the seven effective
-normalizations, the captured lineage reaches the private factual head without duplicate normalization
-runs, and the public active release and registry remain unchanged. Production construction does not
-inject the fixture assembler; it uses the complete exact reviewed-provider evidence loader and the
-same unchanged SQL guards.
-
-The three distinct operation keys each retain seven fresh observed captures. Because the fixture raw
-bytes and governing authority are unchanged, all three operations converge on seven effective
-normalization claims and create only seven finalized normalization runs. The test also covers restart
-after observed-capture custody and verifies that a later receipt may intentionally bind a new observed
-capture to a historical effective capture and normalization.
-
 `npm run test:all` runs lint, application and test typechecks, unit, integration, and browser tests. Its integration stage
 includes the persisted 12-team, 22-player-roster, 264-pick draft convergence contract. CI exposes
 these boundaries as stable merge checks so a failure identifies its owning verification stage. The
@@ -133,10 +93,10 @@ a per-launch nonce stored inside a local-only identity schema before it deploys 
 While it is running, the database process also writes that nonce to the mode-`0600`, ignored
 `.statly-local/afl-trade-outcomes-runtime-nonce` handoff and removes the file on shutdown. A separately
 invoked seed can therefore authenticate the same exact loopback process without printing the nonce.
-It then deploys all outcomes migrations, exact-replays a deterministic `test_fixture` factual release,
-and rehearses a separately governed synthetic valuation publication before Next starts. PostgreSQL and
-content-addressed artifact bytes live under ignored `.statly-local/`; they are never a production
-database, durable hosted custody, real AFL evidence, or source authority.
+It then deploys all outcomes migrations and exact-replays a deterministic `test_fixture` factual
+release before Next starts. PostgreSQL data and content-addressed artifact bytes live under ignored
+`.statly-local/`; they are never a production database, durable hosted custody, real AFL evidence, or
+source authority.
 
 The `0045_fixture_filesystem_custody_assurance` migration deliberately stops describing local files as
 provider-managed storage. A disposable outcomes store created before that migration contains immutable
@@ -149,28 +109,17 @@ Migration `0081_corrected_local_review_lineage` has the same no-rewrite rule for
 reviewed local provider lane. A disposable database that already contains decisions under the
 superseded historical evidence digest cannot migrate in place. Preserve that database and its private
 artifact roots read-only. Retained artifact bytes cannot authenticate corrected pre-capture Gate
-lineage and must not be relabeled as a new capture. In a new empty loopback
-`statly_outcomes_test` database, deploy the complete migration history and use the current-evidence
-coordinator to create the replacement governed capture and normalization chain. It stops at the
-separately retained human reconciliation and reviewed-head authorities before continuing. The exact
-hard stop, preservation,
-seven-capture/three-rights preflight, and retirement conditions are
-in [AFL trade intelligence operations](../runbooks/afl-trade-intelligence-operations.md#inspecting-the-governed-five-season-workbook-evaluation).
-Never use this replacement procedure for shared or hosted state.
+lineage and must not be relabeled as a new capture.
 
 The local AFL fixture is generated code rather than workbook-backed. It contains 783 deterministic
 archive trades across 1988–2025: one source-shaped 2025 GWS–Western Bulldogs pick exchange and 782
 records whose titles, clubs, players and source references explicitly identify them as synthetic local
 volume data. The source-shaped member includes nominal Pick 14 resolving through a typed draft
-selection to Harry Kyle and one unresolved 2026 future pick. The valuation fixture fabricates baseline
-and replacement values only for that governed rehearsal trade, activates both in sequence, rolls back,
-withdraws to the original empty value scope, and leaves the recovered replacement active. Synthetic
-archive-only trades must remain `not_calculated` even while that valuation publication is active. Every
-fixture artifact remains `test_fixture`, `productionEligible: false`, and independent of Draftguru
-model-training rights.
+selection to Harry Kyle and one unresolved 2026 future pick. Every fixture artifact remains
+`test_fixture`, `productionEligible: false`, and independent of Draftguru model-training rights.
 
-Both generated evidence batches are persisted under provider `statly_local_fixture` with
-`fixture://statly/` source references. They never claim Draftguru, Footywire or official-AFL
+The generated evidence is persisted under provider `statly_local_fixture` with
+`fixture://statly/` source references. It never claims Draftguru, Footywire or official-AFL
 provenance, and the live provider-ingestion boundary rejects `statly_local_fixture` entirely.
 
 ### Waiver walk-through
@@ -192,81 +141,7 @@ the local development phrase (`STATLY_LOCAL_AUTH_PHRASE`, or the default in `src
 4. Expect the higher bid to own the player and be debited once, the lower claim to fail, both outcomes
    in the league's Activity tab, and neither bid visible to the other manager before processing.
 
-### Private workbook evaluation lane
-
-Use the separate workbook evaluation launcher when product testing needs the historical transaction
-volume in a privately held workbook. This lane is development-only, production-disabled and excluded
-from every factual-release, public API, export and archive-reader boundary. It evaluates recorded
-transactions and Statly's local model outputs; it never treats workbook `Expected`, `Actual` or grade
-cells as source evidence or a publication value.
-
-The route deliberately presents two independent lanes:
-
-- the factual-evidence lane retains reconciled acquisition-spell observations and remains unavailable
-  when reviewed evidence is missing, ambiguous or incomplete; and
-- the synthetic-scenario lane sends each structurally valid workbook trade through the same lineage,
-  joint-draw, realized-ledger, four-view, snapshot and explanation machinery used by the valuation
-  kernel. Its component numbers are deterministic fabricated test evidence, not AFL observations,
-  calibrated estimates or release facts.
-
-Workbook rows identify the receiving club but not the sending club for each asset. A two-party
-scenario explicitly assumes that the other party sent the asset. A multi-party scenario uses the
-versioned deterministic fixture transfer map. Both assumptions are content-addressed and rendered in
-the detail page. They must never be silently promoted into transaction facts.
-
-Pin the exact private file for each run without adding its path or digest to repository configuration:
-
-```sh
-export AFL_OUTCOMES_DATABASE_URL="postgresql://<local-user>:<local-password>@127.0.0.1:<port>/statly_outcomes_test?sslmode=disable"
-npm run dev:outcomes:authenticate
-npm run dev:outcomes:review-afl-tables-2021-2025
-npm run dev:outcomes:review-official-2026
-export AFL_OUTCOMES_DEV_WORKBOOK_PATH="/absolute/private/path/to/workbook.xlsx"
-export AFL_OUTCOMES_DEV_WORKBOOK_SHA256="<64-character-sha256>"
-export DATABASE_URL="postgresql://<local-user>:<local-password>@127.0.0.1:<port>/statly_workbook_scratch"
-npm run dev:full:workbook-evaluation
-```
-
-`DATABASE_URL` must name a disposable fantasy database, never the development one. The launcher
-points `DIRECT_DATABASE_URL` at the same database so the fantasy migrations and seed cannot fall back
-to the `.env` connection.
-
-The authentication command first requires the exact loopback database name and installs a private
-runtime nonce. Capture staging and the launcher must re-authenticate that nonce before mutation or
-reuse. Neither review command performs capture. The five-season command pins 48,769 reviewable
-appearances from the exact 2021–2025 candidate set, records identity, match and player-match receipts
-in bounded transactions, and exposes them only after one complete-set admission decision. It retains
-32,883 ambiguous zero-like goals rows as quarantined. The official command atomically records 12
-identity, 12 match and 12 player-match approvals for the exact pinned Sam Flanders match/date set.
-The launcher then fails closed in production mode, verifies the workbook digest and structure, and
-runs `Scripts/dev/verify-local-workbook-synthetic-valuations.ts`. That verifier requires every
-projected workbook trade to produce finite received, given-up and net values across all four views;
-it also rejects any scenario that is not publication-prohibited. A malformed trade or unsupported
-asset stops launch instead of receiving a made-up zero. The launcher then selects only the local
-`test_fixture` public-read adapter, enables the private reader for the child stack, and starts the same
-disposable local services as `dev:full:local`. Sign in through the Firebase Auth emulator as
-`admin@statly.dev` using the local password printed by the stack, then open
-`http://localhost:3000/dev/afl-trade-evaluation` to filter the private archive and review each trade's
-scenario-ready state and synthetic net for at-trade, realized, remaining and current views, then open
-a detail to inspect each view's received, given-up and net values. Every page must label fabricated test
-evidence, show production authority `none` and publication authority `none`, and retain the separate
-asset-level factual evidence state. The route requires that verified emulator session before it reads
-the workbook or disposable outcomes database; the credential-free development-auth fallback is not
-accepted. Missing or rejected credentials return not found. No export or activation control exists in
-this route.
-
-To prove withdrawal, stop the launcher and explicitly override any local environment-file value:
-
-```sh
-AFL_OUTCOMES_DEV_WORKBOOK_READ_ENABLED=false \
-DATABASE_URL="file:$PWD/.statly-local/statly-app.db" \
-npm run dev:full:local
-```
-
-The `/dev/afl-trade-evaluation` route must return not found while the governed fixture archive, APIs,
-projections and exports retain their prior local release identity. This removes only private evaluation
-access; it does not activate, roll back or alter a factual release. Unsetting variables alone is not a
-withdrawal proof because Next development environment files may supply a configured value.
+### Private trade page and public archive
 
 The private trade page (statlyaus/Statly#789) has its own switch. Set `STATLY_ENABLE_DEV_TOOLS=true`
 and `AFL_TRADE_STORY_READER_ENABLED=true` for the web process, sign in through the Firebase Auth
@@ -285,12 +160,9 @@ in 2025, and the 20 trades in 1988. Then compare the governed 2025 trade detail 
 - `GET /api/draft-trades/<tradeId>/export`; and
 - `GET /api/draft-trades/export?year=2025`.
 
-The valuation APIs and detail page must name one publication/projection pair; both CSV routes must
-retain the same factual trade identity. Open an archive-only synthetic trade and confirm its factual
-detail still renders while its valuation API and UI display `not_calculated` against that same active
-publication. That fallback is permitted only after the trade is found in the active governed factual
-archive; an unknown trade ID must remain `TRADE_NOT_IN_PROJECTION`. Run the seed again with
-`npm run dev:outcomes:seed` to prove an idempotent replay. Run the
+Both CSV routes must retain the same factual trade identity. No valuation is published, so both
+valuation APIs answer with the reason code `no-active-publication` and the detail page still renders
+its facts. Run the seed again with `npm run dev:outcomes:seed` to prove an idempotent replay. Run the
 database or seed independently with `npm run dev:outcomes-db` and `npm run dev:outcomes:seed`; the
 standalone database command generates its own local identity nonce, while the full-stack launcher
 supplies the nonce it subsequently authenticates before writes. The seed always targets the fixed
@@ -498,13 +370,12 @@ npm run test:outcomes:int
 
 The harness invokes Docker directly so Compose cannot load repository environment files. It creates a
 uniquely named `postgres:16-alpine` container with test-only credentials, binds Docker's dynamic port
-to `127.0.0.1`, stores `PGDATA` on `tmpfs`, and replaces both outcomes database URLs only for its child
-checks. It validates and generates the isolated Prisma schema, then runs the PostgreSQL suite. The
-suite creates unique temporary schemas, applies the complete ordered migration history, exercises
-native triggers, rollback, concurrency behavior, the 783-trade idempotent local seed and valuation
-isolation for archive-only trades, and removes those schemas afterward. The harness attempts bounded
-force-removal by immutable container ID after success, failure, `SIGINT`, or `SIGTERM`, and reports
-cleanup failure alongside any check failure.
+to `127.0.0.1`, stores `PGDATA` on `tmpfs`, and replaces both outcomes database URLs only for its
+child checks. It validates and generates the isolated Prisma schema, then runs the PostgreSQL suite.
+The suite creates unique temporary schemas, applies the complete ordered migration history, exercises
+native triggers, rollback, concurrency behavior, and the 783-trade idempotent local seed, and removes
+those schemas afterward. The harness attempts bounded force-removal by immutable container ID after
+success, failure, `SIGINT`, or `SIGTERM`, and reports cleanup failure alongside any check failure.
 
 It also starts PostgreSQL with `max_locks_per_transaction=2048`. Each temporary schema holds the
 complete ordered migration history, about 1,200 relations, and `DROP SCHEMA ... CASCADE` has to lock
@@ -589,9 +460,8 @@ and recorded migration. Any difference prints a `::warning::` with the differing
 replay migrations as before, so a new migration that embeds the schema name another way slows the job
 down rather than producing a wrong schema.
 
-Unit tests run on four workers, and V8 coverage is off by default because it slowed the heavy
-native-PAV files by about two thirds and no gate reads the report. Pass `--coverage.enabled=true` to
-collect it locally.
+Unit tests run on four workers, and V8 coverage is off by default because it slows heavy files and no
+gate reads the report. Pass `--coverage.enabled=true` to collect it locally.
 
 The unit config has two projects. `unit` runs `.test.ts` files in Node and `unit-dom` runs `.test.tsx`
 files in jsdom. Starting jsdom for the thousand or so `.test.ts` files, nearly all of which never touch a
@@ -599,13 +469,8 @@ DOM, often took longer than their tests. A `.test.ts` file that does need a DOM 
 `// @vitest-environment jsdom`.
 
 CI splits the unit tests across three matrix jobs with `vitest --shard=<n>/3`, by the duration rule
-above. The list holds only files that take five seconds or more. The heaviest are three native-PAV
-files (`native-pav-candidate-checkpoint`, `native-pav-final-test-checkpoint` and
-`native-pav-final-execution`), which refit the model against an in-memory SQL fixture and use no
-database. The synthetic source data under that fixture is expensive to build, so `sharedFixture`
-(`tests/testUtils/sharedFixture.ts`) builds it once per file and deep-freezes it: a test that mutates
-it throws instead of changing the next test's input. Locally, `npm run test:unit` runs every file and
-does not shard.
+above. The list holds only files that take five seconds or more. Locally, `npm run test:unit` runs
+every file and does not shard.
 
 Every CI job that needs the root packages gets them from `.github/actions/install`, which restores
 `node_modules` from a cache instead of running `npm ci`. The key covers `package.json`, the lockfile and
@@ -636,30 +501,17 @@ shared or production PostgreSQL database.
 
 ## Timeout budgets
 
-The unit configuration keeps a 30 second default so ordinary tests stay bounded. Tests that build the
-large retained native-PAV artifact graphs are genuinely heavy: the slowest runs about 42 seconds in
-isolation and eight more sit between 24 and 39 seconds. That family declares an explicit `120_000`
-budget at the call site instead of the default.
+The unit configuration keeps a 30 second default so ordinary tests stay bounded. A genuinely heavy test
+declares an explicit budget at the call site instead of raising the default.
 
-120 seconds is the ceiling. It is roughly twice the worst contended runtime observed on a shared
-runner, and it matches the budget part of that family already used. A test that needs more than that
-is signalling that its work is reducible, and should be profiled rather than given a larger number.
-Do not drop a heavy test back to 60 seconds to make the suite look tidier: at that setting the family
-times out whenever the suite is under load.
+120 seconds is the ceiling. A test that needs more than that is signalling that its work is reducible,
+and should be profiled rather than given a larger number. The outcomes PostgreSQL budgets are about
+three times the typical CI duration.
 
-The shared native-PAV fixtures built in `beforeAll` (`nativePavModelRunSqlFixture`, the admitted-run and
-dataset-admission fixtures) take about 7 to 21 seconds on a typical runner and twice that on a slow one,
-so their hooks declare 30 or 60 seconds instead of the 10 second hook default. The outcomes PostgreSQL
-budgets follow the same rule: about three times the typical CI duration, which is about 1.5 times the
-slowest observed run.
-
-The continuation PostgreSQL adapter test is the worked example. It took 55 to 58 seconds on a typical
-runner and up to 118 on a slow one, and a CPU profile put about 40% of that in revalidating the same
-55-entry Gate 0A decision ledger: every `evaluateAflTradeGate0A` call re-hashes every proposal and
-decision, and the run-authority currentness check made one call per source-rights artifact (54) on
-each authentication. Loops that evaluate many artifacts against one ledger now share
-`createAflTradeGate0AEvaluator` (or `createAflTradeGateEligibilityResolver`), which validates the
-ledger once. Look for the same shape first when a heavy test approaches the ceiling.
+Re-validating the same Gate 0A decision ledger is the usual avoidable cost: every
+`evaluateAflTradeGate0A` call re-hashes every proposal and decision. Loops that evaluate many artifacts
+against one ledger share `createAflTradeGate0AEvaluator` (or `createAflTradeGateEligibilityResolver`),
+which validates the ledger once. Look for the same shape first when a heavy test approaches the ceiling.
 
 Lock-space failures are not budget failures. A suite that reports `out of shared memory` while dropping
 its temporary schema, or that times out only when other suites run beside it, is hitting the disposable

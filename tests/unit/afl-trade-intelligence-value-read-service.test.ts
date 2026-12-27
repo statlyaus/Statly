@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { AflTradePublicationReadSelection } from '@/server/aflTradeIntelligence/publication/publicationState';
+import type { AflTradePublicationReadSelection } from '@/server/aflTradeIntelligence/publication/publicationReadContracts';
 import {
   AflTradeValueReadError,
   createAflTradeValueReadService,

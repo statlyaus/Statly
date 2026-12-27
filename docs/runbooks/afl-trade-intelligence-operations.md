@@ -2,15 +2,15 @@
 
 ## Purpose and authority
 
-This runbook owns operational procedure for the public AFL Draft & Trade Outcomes capability and its
-separately governed valuation layer. It does not operate fantasy leagues, user-owned teams, fantasy
+This runbook owns operational procedure for the public AFL Draft & Trade Outcomes capability. It does
+not operate fantasy leagues, user-owned teams, fantasy
 rosters, or the authenticated fantasy trade system. Public AFL players, clubs, draft picks, trades,
 source facts, calculations, and publications have no Statly-user ownership. AFL club custody is not
 fantasy ownership.
 
 The source-independent contracts, legacy archive, fail-closed factual-outcome page/API, factual
-candidate/projection manifests, deterministic expected-revision factual lifecycle, persisted Gate and
-valuation registries, and server-only public read composition are implemented, along with
+candidate/projection manifests, deterministic expected-revision factual lifecycle, persisted Gate
+registry, and server-only public read composition are implemented, along with
 provider-neutral byte custody and source-snapshot contracts. The separate normalized PostgreSQL
 schema and forward-only migration history cover custody, capture/import,
 public AFL identity review, matches and metrics, versioned events and typed assets, draft selections,
@@ -18,32 +18,28 @@ pick lineage, reconciliation, exceptions, acquisition spells, and typed factual-
 Its release and event chains are referentially constrained, normalized evidence and membership are
 append-only, and each projection item has an explicit projection-scoped identity. Public callers use
 one runtime getter. Explicit `disabled` mode serves no active release; `postgres` mode composes the
-isolated database, current Gate ledger, exact projection custody, KMS-backed object reads, and rotating
-immutable projection mounts. It never falls back to Firestore or fantasy data.
+isolated database and current Gate ledger. It never falls back to Firestore or fantasy data.
 
 The AFL Tables, Footywire and Fryzigg player-stat policies are approved. Atomic Gate recording,
 durable authority resolution, provider-keyed admission, signed egress verification, immutable custody
 and capture-to-PostgreSQL staging are implemented. A target environment must still load its exact
 production field manifests and condition evidence and provision the required hosted infrastructure;
-no real capture, release, model, activation or deployment is implied by this code. Do not interpret a
+no real capture, release, activation or deployment is implied by this code. Do not interpret a
 successful fitzRoy call, fixture test, import, or calculation as an active reviewed release.
 
 The durable runtime adapters eventually selected for this subsystem must preserve these authorities:
 
-- the calculation-run store owns append-only run and attempt records;
 - the scheduler store owns an atomic unique constraint on each content-addressed dispatch key;
 - immutable object storage owns original upstream response bytes and the frozen workbook migration
   baseline while its reconciliation window remains open;
 - the isolated outcomes PostgreSQL database owns normalized public facts, exceptions, and release
   metadata;
 - the factual release registry alone owns the active factual-outcome pointer;
-- the valuation publication registry separately owns the active valuation pointer;
 - the Gate decision ledger owns approval; and
 - approved source-rights evidence remains a prerequisite for collection, calculation, and serving.
 
-Factual release, valuation publication, and Gate state remain separate boundaries under `outcomes`,
-`publication`, and `governance`. Never route a factual outcome through the valuation pointer or
-infer fantasy ownership.
+Factual release, public reads, and Gate state remain separate boundaries under `outcomes`,
+`publication`, and `governance`. Never infer fantasy ownership from a factual outcome.
 
 ## Public read runtime configuration
 
@@ -52,19 +48,17 @@ no-release mode. To mount the production-shaped read boundary, set
 `AFL_TRADE_PUBLIC_READ_MODE=postgres` and provide all of:
 
 - `AFL_TRADE_PUBLIC_READ_ENVIRONMENT` (`non_production` or `production` for deployed targets);
-- `AFL_OUTCOMES_DATABASE_URL` for the isolated outcomes database;
-- `AFL_OUTCOMES_CURSOR_HMAC_SECRET_B64`, canonical base64 encoding at least 32 random bytes;
-- `AFL_TRADE_OBJECT_BUCKET`, `AFL_TRADE_OBJECT_PREFIX`, and `AWS_REGION`;
-- `AFL_TRADE_OBJECT_KMS_KEY_ID` for the customer-managed object key;
-- `AFL_TRADE_OBJECT_REPOSITORY_ID`; and
-- `AFL_TRADE_OBJECT_POLICY_EVIDENCE_ID`, the retained immutable infrastructure-policy evidence.
+- `AFL_OUTCOMES_DATABASE_URL` for the isolated outcomes database; and
+- `AFL_OUTCOMES_CURSOR_HMAC_SECRET_B64`, canonical base64 encoding at least 32 random bytes.
 
 PostgreSQL mode fails startup if any value is missing or malformed. On first use it also reads
 `outcome_database_identity` and refuses to serve unless the row declares `statly-afl-trade-outcomes`
 at the schema format the running code reads, so a URL that points at the fantasy database, an
 unmigrated database, or a newer format fails with one clear error. It does not downgrade to disabled
 mode and never discovers a fantasy database or Firestore source. The application role needs only the
-isolated outcomes queries and the exact object-prefix read operations described below.
+isolated outcomes queries.
+
+Value and methodology reads answer that no valuation is published, in both modes.
 
 ## Public trade pages: go live
 
@@ -229,30 +223,25 @@ target environment:
    fitzRoy-backed upstream and permits the exact capture, fields, derivation, retention, caching,
    public fact display, model, and public-output uses requested by the operation. The workbook is
    covered only as a frozen migration baseline; it is not a recurring source.
-2. The current authority-transition package permits analytical writes to the selected isolated store.
-3. Gate 1 and the applicable corpus/data decision permit the exact immutable source objects,
+2. Gate 1 and the applicable corpus/data decision permit the exact immutable source objects,
    PostgreSQL schema, source-grain facts, metric definitions, and acquisition-spell rules used by a
-   factual candidate. Gates 2–3 additionally permit exact datasets, protocols, model runs, and
-   valuation bundles when model work is requested.
-4. Object storage, public-outcomes PostgreSQL, factual release, calculation-run, schedule-claim,
-   valuation artifact, projection, and publication stores used by the operation have approved durable
-   adapters, backup/restore evidence, retention rules, and least-privilege identities.
+   factual candidate.
+3. Object storage, public-outcomes PostgreSQL, factual release, schedule-claim, and projection stores
+   used by the operation have approved durable adapters, backup/restore evidence, retention rules,
+   and least-privilege identities.
    Factual projection finalization uses PostgreSQL's built-in SHA-256 function to recompute the
    searchable list-row root inside the database rather than trusting the application writer; do not
    add an extension or broader migration privilege for this check.
-   The projection byte source must reject an object above the repository's declared 128 MiB limit
-   before allocating or returning the complete payload; an adapter-side check after an unbounded load
-   is not sufficient.
    The application identity may conditionally create, HEAD, and read only the approved prefix. It has
    no list, overwrite, copy, ACL, bucket-management, lifecycle-management, or delete permission.
    Withdrawal deletion uses a separate reviewed retention-admin identity and emits version-specific
    tombstone/audit evidence. Prove TLS enforcement, block-public-access, KMS policy, lifecycle and
    optional lock compatibility, residency, access logging, conditional-write enforcement, and restore
    against a disposable isolated bucket/prefix before recording infrastructure evidence.
-5. The dispatch adapter enforces `dispatchKey` uniqueness atomically. Read-then-enqueue without a
+4. The dispatch adapter enforces `dispatchKey` uniqueness atomically. Read-then-enqueue without a
    unique claim is not sufficient.
-6. Source reconciliation, factual release parity, API/view parity, projection parity,
-   both release rollback paths, source withdrawal, and last-good recovery have been rehearsed on
+5. Source reconciliation, factual release parity, API/view parity, projection parity,
+   factual release rollback, source withdrawal, and last-good recovery have been rehearsed on
    disposable infrastructure as applicable.
    Run `npm run test:outcomes:int` locally; it provisions and removes its own loopback-only disposable
    PostgreSQL container. Controlled CI already owns a disposable PostgreSQL service, supplies both
@@ -263,13 +252,13 @@ target environment:
    expected-revision concurrency. Reapplying the history must be a no-op. A schema-only validation or
    unit test is not a substitute for this rehearsal. Never use the provisioned command against shared
    or production PostgreSQL.
-7. Monitoring routes every critical health alert to an accountable operator.
-8. Preview behavior is verified from the exact candidate commit. Production behavior is verified only
+6. Monitoring routes every critical health alert to an accountable operator.
+7. Preview behavior is verified from the exact candidate commit. Production behavior is verified only
    after a deployment record identifies that same commit.
 
 Until the source and factual checklist passes, the public archive may expose only its current
-historical records and truthful factual-unavailable states. Until the additional model checklist passes, it may
-expose reviewed factual outcomes but must keep valuation numerical states unavailable.
+historical records and truthful factual-unavailable states. Valuation numerical states stay
+unavailable either way.
 
 ## Raw evidence payload retention
 
@@ -292,8 +281,8 @@ After pruning, evidence is **verifiable but not replayable**. The custody row st
 were retained and what they hashed to, and the receipt chain still proves the order of events. A
 repository read of a removed object does not raise: `loadExact` returns `null`, and the higher-level
 `verifyAflTradeArtifactReadback` escalates that into a generic `READBACK_MISMATCH` error carrying no
-way to say why. Every procedure that depends on re-reading a payload — rehearsing a capture,
-reconciling a provider claim from its raw body, rebuilding a prepared input set from source bytes —
+way to say why. Every procedure that depends on re-reading a payload — rehearsing a capture or
+reconciling a provider claim from its raw body —
 must therefore complete inside the retention term, or the bytes must be restored from backup first.
 
 This policy changes no custody check. `outcome_external_retained_artifact_current` matches the custody
@@ -314,9 +303,7 @@ Pruning therefore requires, in the same change:
 
 Until both exist, retain everything.
 
-The 90-day floor is deliberately not recorded in the execution policy or any other constant
-beforehand. Recording a value before the reader that consumes it exists is precisely the defect the
-private evaluation execution policy carried until it was hardened; the floor becomes a recorded
+The 90-day floor is deliberately not recorded in any constant beforehand. The floor becomes a recorded
 policy value only in the change that introduces its consumer, and even then the per-capture
 `rawRetentionDays` term takes precedence over it.
 
@@ -491,16 +478,12 @@ Earlier rows are unchanged and still load. On `statly-grading-1` the three
 neither has custody. Their bytes are lost (#742 audit note). Exact replays of those decisions still
 succeed. A successor version of either decision must cite a retained record.
 
-Do not run `migrate deploy` with migration 0253 on `statly-grading-1` until all three hold:
+Do not run `migrate deploy` with migration 0253 on `statly-grading-1` until both of these hold:
 
-1. #828 is deployed and the valuation commands run with `AFL_TRADE_LOCAL_ARTIFACT_ROOT` set to the
-   root of `statly-grading-1-artifacts`, so private artifacts, including the qualification an
-   automated Gate 3 decision cites, are recorded with a location. Without it the migration refuses
-   every new automated model qualification.
-2. Every script or input file that records a Gate decision on the VM cites stored evidence. That
+1. Every script or input file that records a Gate decision on the VM cites stored evidence. That
    includes the reviewed inputs for `outcomes:sources:record-approved` and
    `outcomes:sources:record-approved-external`.
-3. Renewals and successors of current decisions name freshly stored evidence. The renewal and
+2. Renewals and successors of current decisions name freshly stored evidence. The renewal and
    successor builders copy their predecessor's evidence ids, and on 2026-10-06 all 36 current Gate
    0A decisions cited unlocated evidence.
 
@@ -1128,7 +1111,7 @@ supersede production Gate authority, and production execution cannot reuse non-p
     ticks, monitors retry/circuit/dead-letter states, reconciles missed periods, and passes the
     real-PostgreSQL contention and restart tests. A tick does not discover links, activate a release,
     calculate a grade, use the workbook, or publish unreviewed facts. Canonical promotion remains a
-    reviewed private-corpus operation; factual and valuation activation remain separate milestones.
+    reviewed private-corpus operation; factual activation remains a separate milestone.
 
 ### Recording intake authority
 
@@ -1898,9 +1881,8 @@ not infer a new club identity from display-name equality, and any unreviewed or 
 closed.
 
 The scoped source policy permits the reconciled `Coaches.Votes` field for private local
-non-production feature construction and model training. Season, round, club and player-name fields
-remain reconciliation evidence rather than model features. The command does not promote transaction
-facts, admit a model dataset, execute a model, or grant publication authority; those remain separate
+non-production use. Season, round, club and player-name fields remain reconciliation evidence. The
+command does not promote transaction facts or grant publication authority; those remain separate
 governed boundaries. Public display, public derived output, redistribution, production activation
 and fantasy use remain prohibited.
 
@@ -1909,14 +1891,14 @@ The retained 2026-09-02 rehearsal contained 6,854 rows. Normalization quarantine
 completeness threshold. The deeper stop condition is structural: the upstream function combines the
 home-and-away and finals award requests from round 19 without retaining award scope, and excludes
 non-finals rounds above 23. Some ambiguous rows still contain integer-looking values, so filtering
-only decimal text is prohibited. Do not use these normalizations for #574, even after identity review.
+only decimal text is prohibited. Do not use these normalizations, even after identity review.
 
 The older `dev:outcomes:stage-aflca-coaches-votes` command remains a negative-evidence rehearsal. Its
 ambiguous normalizations and superseding map rejections must remain retained and must never be
 relabeled. Only the new scoped capability, field map, Gate receipts and reconciliation evidence may
-feed the #574 training path.
+be used.
 
-### Inspecting the governed five-season workbook evaluation
+### Reviewing and calculating five-season HPN PAV locally
 
 Migration `0081_corrected_local_review_lineage` is an intentional one-time boundary for this
 development-only lane. If the database already contains review decisions under the superseded
@@ -1928,42 +1910,35 @@ hosted database.
 Keep the old disposable database and its local artifact roots offline and read-only. The corrected
 Gate lineage cannot be reconstructed from retained artifact bytes: its capture execution receipt must
 bind the corrected decision that existed before retrieval. There is therefore no authenticated
-retained-artifact import and no supported in-place upgrade. The current-evidence coordinator can
-create the replacement seven-capture chain, but only after the Gate decisions, source-rights records,
-and exact field-map reviews have been separately authorized and retained. It never relabels an old
-artifact or creates a review decision. Do not deploy migration `0081` over the superseded database or
-attempt the review commands below. Copying, relabeling, or replaying old database rows or artifact
-bytes as a new capture is prohibited.
+retained-artifact import and no supported in-place upgrade. Do not deploy migration `0081` over the
+superseded database or attempt the review commands below. Copying, relabeling, or replaying old
+database rows or artifact bytes as a new capture is prohibited.
 
 For a separately authorized new retrieval, start a separate empty loopback database named exactly
 `statly_outcomes_test`, authenticate its runtime nonce, and deploy the complete migration history.
-Use the launcher or ad-hoc valuation command with one stable operation key to enter the coordinator.
 Retire the old database only after the new reviewed bundle is current and its capture IDs, artifact
 digests, normalization-run IDs, counts, and three rights artifacts have been privately compared with
 the preserved evidence record.
 
-The remaining development-only inspection path assumes the replacement provider retrieval was
-separately authorized and has completed through its owning boundary. The review commands do not
-perform capture or grant factual authority. The replacement disposable database must contain exactly
+The rest of this procedure assumes the replacement provider retrieval was separately authorized and
+has completed through its owning boundary. The season-universe review and the authority decision
+also need the normalization claims and stage receipts that the retired grading programme's
+coordinator wrote. No code in the repository writes them now, so both commands work only on a database
+that already holds them. The review commands do not perform capture or grant factual authority. The replacement disposable database must contain exactly
 one governed AFL Tables capture for each completed
 season from 2021 through 2025, one separately governed official-AFL current-season player-stat capture
 for 2026, and one governed AFL Tables completed-results capture for 2026. Preserve the capture
 receipts and local artifact roots; do not substitute workbook values for missing or review-blocked
 observations.
 
-Before launch, verify all seven captures have exactly one admitted finalized normalization in the
+Before review, verify all seven captures have exactly one admitted finalized normalization in the
 caller-owned loopback PostgreSQL database named exactly `statly_outcomes_test`, and verify that their
 manifests resolve to exactly three source-rights artifacts. Expected staged player-stat coverage for
 the six player-stat captures remains 57,621 player-match rows: 9,522 each for 2021 and 2022, 9,936
 each for 2023–2025, and 8,769 for official 2026. The seventh capture is the separate AFL Tables 2026
 results normalization and is not included in that player-match-row total. A count mismatch, duplicate
 season or capability capture, extra or missing finalized normalization, changed field map, unresolved
-custody object, rights-count mismatch, or non-loopback database is a stop condition. Do not repeat
-provider requests merely to start the UI; the interactive path reads retained PostgreSQL staging and
-fails closed when it is absent.
-
-Set the private workbook path and its independently computed SHA-256 only in the invoking shell. Do
-not write either value to Git, logs, documentation, or a shared environment file. Then run:
+custody object, rights-count mismatch, or non-loopback database is a stop condition. Then run:
 
 ```sh
 export AFL_OUTCOMES_DATABASE_URL='postgresql://<local-user>:<local-password>@127.0.0.1:<port>/statly_outcomes_test?sslmode=disable'
@@ -1977,60 +1952,29 @@ export STATLY_LOCAL_OUTCOMES_RUNTIME_NONCE
 npm run outcomes:modeling:review-local-hpn-field-maps
 npm run outcomes:modeling:review-local-hpn-season-universes
 npm run outcomes:modeling:calculate-local-private-reviewed-hpn
-npm run outcomes:modeling:prepare-local-source-qualification -- \
-  --scope afl-men:2025-trades \
-  --release-scope public-afl-trades-current
 ```
 
-Review the exact source-qualification report and the retained reviewed-evidence bundle before making
-either private authority decision. If the reviewed result does not justify authorization, stop and
-leave the readiness report blocked. An authorized first decision uses `none` as the expected current
-decision; a successor must name the exact current decision ID returned by the preceding command.
-Never copy these examples into a production environment or treat running them as model-run, Gate 3,
-publication, or production approval.
+Review the retained reviewed-evidence bundle before making the private authority decision. If the
+reviewed result does not justify authorization, stop. An authorized first decision uses `none` as the
+expected current decision; a successor must name the exact current decision ID returned by the
+preceding command. Never copy this example into a production environment or treat running it as
+Gate 3, publication, or production approval.
 
 ```sh
-npm run outcomes:modeling:record-private-evaluation-authority -- \
-  --scope afl-men:2025-trades \
-  --release-scope public-afl-trades-current \
-  --expected-current none \
-  --decision authorized \
-  --reviewer '<reviewed-local-principal>' \
-  --rationale '<reviewed private non-production source-use rationale>'
-
 npm run outcomes:modeling:record-private-reviewed-evaluation-authority -- \
   --scope afl-men:2025-trades \
   --expected-current none \
   --decision authorized \
   --reviewer '<reviewed-local-principal>' \
   --rationale '<reviewed retained-evidence calculation rationale>'
-
-AFL_OUTCOMES_DEV_WORKBOOK_PATH='<absolute-private-workbook-path>' \
-AFL_OUTCOMES_DEV_WORKBOOK_SHA256='<verified-sha256>' \
-npx tsx Scripts/dev/review-local-workbook-player-identities.ts
-
-npm run outcomes:modeling:inspect-local-valuation-readiness -- \
-  --scope afl-men:2025-trades
-
-AFL_OUTCOMES_DEV_WORKBOOK_PATH='<absolute-private-workbook-path>' \
-AFL_OUTCOMES_DEV_WORKBOOK_SHA256='<verified-sha256>' \
-npm run dev:full:workbook-evaluation
 ```
-
-The readiness report must retain each missing prerequisite as a blocker. This phase can produce
-reviewed completed-season HPN allocations and the right-censored current appearance result; it cannot
-produce governed player PAV, pick value, remaining value, club totals, or an overall trade grade
-without exact authorized model runs and their required Gate decisions. Missing values remain
-unavailable and workbook or synthetic values remain non-factual.
 
 The HPN map review must run before the season-universe review, and both must precede calculation. The
 field-map command seals the exact capability, invocation digest, schema and season range. The season
 command admits the exhaustive reviewed row universe and preserves unresolved identities as
 quarantined rather than silently dropping them. The calculation command then persists one
 content-addressed player/team allocation set per completed season and verifies exact retries as
-idempotent replays. The workbook identity command is scoped to the pinned private workbook bytes and
-authenticates its retained evidence parent; the full-stack wrapper repeats that review safely before
-starting the UI.
+idempotent replays.
 
 The authentication command accepts only loopback PostgreSQL named `statly_outcomes_test`, installs a
 private runtime nonce, and stores that nonce below the ignored `.statly-local` root. Both staging
@@ -2042,408 +1986,33 @@ official command admits exactly 12 current Sam Flanders rows in one transaction 
 12 identity approvals, 12 concluded-match approvals and 12 local reconciled player-match facts; a
 changed native entity, match, date, count or goal value fails closed against the pinned digest.
 
-The wrapper pins workbook inspection, then runs the private synthetic-valuation verifier before it
-starts any web process. The verifier must report the workbook trade count as `scenarioReadyTrades`,
-report finite numerical party views, keep `publicationEligible` false and find no unavailable trade.
-It exercises local calculation only: it does not read PostgreSQL facts, perform capture, create a fact
-batch or issue release/publication authority. To rerun just this gate with the same exported workbook
-path and digest:
+The local AFL Tables staging signer keeps its key at
+`<artifact-root>/current-valuation-evidence/egress-signing-key.pem`, with mode `0600`. Preserve that
+key while any retained non-fixture source snapshot may need to resume after a restart. If it is lost,
+those receipts can no longer be authenticated. Never copy the key into Git, an environment file, logs,
+or shared storage. The configured artifact root must be absolute. The signer rejects a key that is a
+symlink, non-regular or multiply linked, owned by another user, or not exactly mode `0600`.
 
-```sh
-npx tsx Scripts/dev/verify-local-workbook-synthetic-valuations.ts
-```
+### Preparing HPN season inputs and calculations
 
-After the gate passes, the wrapper enables the private reader, selects the local `test_fixture`
-public-read adapter rather than hosted `non_production` custody, re-authenticates the caller-owned
-database, and starts the canonical full local stack in reuse mode. In that mode the launcher must not
-migrate, seed, reset, destroy, or stop the supplied outcomes database. It still owns the disposable
-app database, emulators, workers, and web process that it starts. Stop the stack normally; dispose of
-the outcomes container separately only after the local evidence is no longer needed.
+The standing AFL Tables, Footywire and Fryzigg decision already permits bounded historical training
+uses. Exact capability/year/field/operation records under that decision are mechanical scope and
+custody requirements, not a request to renegotiate the blanket source policy. Footywire's approved
+player-stat lane begins in 2010, so an earlier season needs another supported and authorized
+corroborating lane. Supported schema, coverage and
+independence must be demonstrated from source evidence. The AFLCA coaches-vote decision does not
+cover HPN's other statistics, and a new capability or uncovered provider/scope needs its own decision.
 
-Sign in through the Firebase Auth emulator as `admin@statly.dev` using the local password printed by
-the stack. The private evaluator accepts only that revocation-checked local session; it does not accept
-the credential-free development-auth fallback, request host headers or feature flags as identity.
-Missing or rejected credentials must return not found before any workbook or outcomes read. Then open
-`/dev/afl-trade-evaluation`, select the pinned 2025 workbook, and inspect the Sam Flanders
-acquisition detail. The current official evidence must show 12 concluded St Kilda appearances, one
-goal, right-censored 2026 coverage, acquisition `2025_0016`, and effective-through 28 May 2026. The
-workbook-recorded zero may remain visible only as labelled source input. Missing historical outcomes,
-ambiguous zeros, incomplete votes, or unsupported links must remain unavailable in the factual lane;
-neither the UI nor a model may invent factual completeness.
+For each HPN measurement season, retain complete match results (clubs, points and completion state)
+and the required player statistics: total points or governed goals/behinds, hitouts, goal assists,
+inside 50s, marks, marks inside 50, frees for/against, rebound 50s, one-percenters, clearances and
+tackles, with exact player/club/match identities. Authenticate the independent corroborating lane,
+reviewed projections, source-use decisions, full universe, finalized reconciliation and method
+before calculation.
 
-Independently, the archive card must say `Synthetic scenario ready` and display each party's net for
-all four views. The detail page must show received, given-up and net values for all four views, the
-content-addressed scenario and calculation identities, and both `Fabricated test evidence — not real
-AFL data` and `Publication prohibited`. A two-party trade must disclose that the sender was inferred
-as the other participating club; a multi-party trade must disclose the deterministic fixture transfer
-map. These values exist only to make the calculation and UI testable. They are not an answer to a
-factual evidence gap, a calibrated trade grade, a provider-derived result or a release candidate.
-
-This page is a private evidence-and-scenario review surface, not the public archive. The sealed factual-release
-lifecycle, API/projection/export parity, rollback, no-fallback withdrawal, and recovery proof remain
-owned by the immediately preceding disposable PostgreSQL rehearsal. Do not describe staged workbook
-projection or a synthetic scenario as an activated public release. Real-data release review, model
-calibration and validation, hosted deployment, and production activation remain later procedures.
-
-### Rehearsing the governed private package-evaluation workspace
-
-The governed private workspace is a second, narrower local boundary behind the workbook screen. Its
-only application-facing operations are `inspect`, `execute`, and exact `read`. It does not accept
-caller-supplied player values, pick values, transfer directions, evidence, timestamps, grades,
-generation documents, or operator identities. The concrete local adapter derives the authenticated
-operator from the server session and binds one loopback outcomes database to one absolute private
-artifact root. The retained generation and every reader document remain `test_fixture`,
-non-production, and publication-prohibited.
-
-Before exercising this boundary, verify all of the following:
-
-- `NODE_ENV` is not `production`, development tools and private workbook reads are explicitly
-  enabled, and the workbook path and SHA-256 digest identify the reviewed private input;
-- `AFL_OUTCOMES_DATABASE_URL` is loopback PostgreSQL named exactly `statly_outcomes_test`;
-- `STATLY_LOCAL_OUTCOMES_RUNTIME_NONCE` is the 64-character nonce installed in that same database by
-  the current local stack launch;
-- `AFL_TRADE_LOCAL_ARTIFACT_ROOT` is one absolute, private, ignored filesystem directory; and
-- the signed-in identity is the authenticated local operator. A feature flag, Host header, route
-  parameter, JSON body, or development-auth literal is not operator authority.
-
-An inspection uses trusted PostgreSQL time and captures the composite `(valuationScopeKey, tradeId)`
-lifecycle head inside one repeatable-read transaction. It retains and authenticates the exact snapshot
-and inspection bytes before returning. Current real inspections fail closed with the earliest exact
-blocker, which may be `insufficient_data`, `model_not_approved`, or another declared unavailable
-reason. Externally approved player and pick model runs and the non-synthetic component draw-set
-materialization required to build a complete narrative do not yet exist. Therefore the real workspace
-must not construct, activate, rollback, or recover a grade. An unavailable inspection still retains
-its exact lifecycle head and short validity window so an authenticated operator can withdraw an
-already-active fixture generation or verify its retained reconstruction without positive model
-authority. Expired or stale inspections must be repeated; never extend their timestamps or edit
-retained JSON.
-
-When a fixture generation is active, open its private detail page through the signed-in archive. The
-automatic governed section must show one card and one package grade for every participating club,
-one global four-view selector, complete Received and Gave up ledgers, exact package subtraction,
-player games/seasons/rate evidence, pick cohort/sample evidence, and expandable labelled lineage.
-The page must also display the generation and projection-manifest identities. When current selection
-is absent, withdrawn, unauthenticated, or fails artifact authentication, the same section must show an
-explicit unavailable reason and no grade or export control. The separately labelled synthetic panel
-is never a substitute for this state.
-
-The signed-in exact export is internal transport only:
-
-```text
-GET /api/dev/afl-trade-evaluation/{tradeId}/export
-```
-
-It is not a documented third-party API. A successful response has `Content-Type: application/json`,
-`Cache-Control: private, no-store`, an attachment filename, and the exact generation and projection
-manifest IDs in response headers. Hash the downloaded bytes directly and compare that digest and byte
-length with the retained export artifact. Do not parse and reserialize the response before comparing
-it. A concealed reader, withdrawn generation, missing artifact, changed byte, manifest mismatch, or
-reconstruction failure returns no export bytes.
-
-Run the focused deterministic proof with the repository unit configuration, then the real PostgreSQL
-proof only against a disposable target:
-
-```sh
-npx vitest run --config vitest.config.unit.ts \
-  tests/unit/afl-trade-intelligence-governed-private-evaluation-workspace.test.ts \
-  tests/unit/afl-trade-intelligence-governed-evaluation-panel.test.tsx \
-  tests/unit/afl-trade-intelligence-private-local-workbook-reads.test.ts \
-  tests/unit/afl-trade-intelligence-current-valuation-cohort-runner.test.ts \
-  tests/unit/afl-trade-intelligence-private-valuation-scheduling.test.ts \
-  tests/unit/afl-trade-intelligence-private-valuation-hpn-preparation.test.ts \
-  tests/unit/local-workbook-trade-evaluation-page.test.tsx \
-  tests/unit/local-private-reviewed-trade-calculation-panel.test.tsx \
-  tests/unit/afl-trade-intelligence-private-governed-exact-export-route.test.ts \
-  --coverage.enabled=false
-
-AFL_OUTCOMES_TEST_DATABASE_URL='<owned-disposable-loopback-postgresql>' \
-  npx vitest run --config vitest.config.outcomes-int.ts \
-  tests/outcomes-integration/afl-governed-private-evaluation-lifecycle-postgres.test.ts \
-  tests/outcomes-integration/afl-private-evaluation-batch-postgres.test.ts \
-  tests/outcomes-integration/afl-private-valuation-scheduling-postgres.test.ts \
-  tests/outcomes-integration/afl-private-valuation-capture-binding-postgres.test.ts \
-  tests/outcomes-integration/afl-hpn-pav-projected-input-postgres.test.ts \
-  tests/outcomes-integration/afl-private-valuation-hpn-preparation-postgres.test.ts
-```
-
-The provisioned integration command is permitted only when the caller owns the disposable database.
-The proof applies the complete forward migration history, retains dormant artifacts before compare and
-swap, activates and exactly replays a seeded ready fixture, inspects and withdraws it through the real
-workspace, verifies the exact withdrawn generation without reactivation, rejects unavailable recovery
-and rollback, rejects mutation of append-only receipts, and proves the composite scope key prevents
-cross-scope reads. Remove only the container/schema and artifact directory created for that run.
-
-### Refreshing private factual authority
-
-The automatic launcher and ad-hoc valuation command now enter the current-evidence coordinator before
-private factual refresh. The coordinator owns exactly these lanes: AFL Tables player statistics for
-2021–2025, official AFL player statistics for 2026, and AFL Tables results for 2026. It requires the
-separately retained current Gate/source-rights and field-map review authority before provider access.
-It never creates those decisions.
-
-Inspect a completed or exhausted dispatch through its append-only evidence result:
-
-```sql
-SELECT stable_operation_key,state,stage,cause,result_json
-  FROM outcome_current_valuation_evidence_orchestration_operation
- WHERE scope_key = $1
- ORDER BY completed_at DESC
- LIMIT 1;
-```
-
-`capture_authority`, `capture`, `normalization_authority`, or `normalization` identifies the exact
-provider boundary to repair. `reconciliation_authority` with `missing` means the seven finalized
-normalizations are retained but the required human provider review sets are not yet current. Run the
-five-season and official review commands in the preceding inspection procedure. Do not manually run
-an out-of-band provider capture. Then intentionally enqueue a new outer operation key; the
-coordinator will freshly observe all seven sources and reuse an effective normalization only when the
-raw bytes and complete governing-authority digest are unchanged. Inspect the two identities directly:
-
-```sql
-SELECT source_key,observed_capture_id,effective_capture_id,normalization_run_id
-  FROM outcome_current_valuation_evidence_orchestration_stage_receipt
- WHERE stable_operation_key = $1
- ORDER BY source_key;
-```
-
-Different observed and effective capture IDs are expected for unchanged evidence. If the operation then returns
-`reviewed_authority` / `review_required`, review the assembled source qualification and use the
-private reviewed-evaluation authority command to authorize or reject its exact bundle. Enqueue a
-third new outer operation key only after that human decision. The next coordinator operation observes
-the sources again, reuses unchanged effective normalization custody, and may enter private factual
-refresh.
-
-The local receipt signer is durable private runtime state at
-`<AFL_TRADE_LOCAL_ARTIFACT_ROOT>/current-valuation-evidence/egress-signing-key.pem`, with mode
-`0600`. Preserve that key while any retained non-fixture source snapshot may need to resume after a
-restart. If it is lost, those receipts can no longer be authenticated: the next new outer operation
-can freshly capture and sign new receipts with a replacement key, but an exact resume that still
-depends on retained source work signed by the lost key must fail at `normalization_authority` /
-`unauthenticated` and remain terminal. Enqueue a new outer operation key to perform a fresh capture
-under the currently governed source and field-map authority; a new human review is required only
-when that capture changes the reviewed evidence or its governing authority. Never copy the key into
-Git, an environment file, logs, or shared storage. The configured artifact root must be absolute.
-Startup rejects a signing key that is a symlink, non-regular or multiply linked, owned by another
-user, or not exactly mode `0600`.
-
-An unavailable outcome is terminal for its derived evidence stable key. Reusing the same outer
-operation key is exact replay and must not be used to continue after a human authority transition.
-Using a new key after review is deliberate continuation, not a transport retry. A superseded review
-set returns stale; malformed authority returns unauthenticated; normalized/reconciled custody drift
-returns mismatched. None of these states authorizes public release, publication, production, model
-training, or redistribution.
-
-Current Valuation Refresh accepts a valuation scope, trigger, and stable operation key. Reuse the same
-stable key after a timeout or lost response; exact replay returns the committed receipt. Never invent a
-new key merely because the caller did not receive the first response.
-
-The factual stage may return `factual_refresh_complete` with `advanced` or `already_current`. It may
-instead retain `unavailable` with `source_authority_missing`, `source_authority_stale`,
-`source_authority_mismatched`, or `source_authority_unauthenticated`. Treat these as source-governance
-failures: inspect and repair the admitted capture, finalized normalization, reconciliation review,
-custody, or rights authority. Do not retry them as transient worker failures; retry and lease policy is
-owned by the dispatch recovery boundary.
-
-The coordinator durably retains `source_authenticated` and `candidate_composed` receipts before its
-terminal compare-and-swap. Reusing the stable operation key after loss at either boundary resumes the
-retained receipt. The composed candidate retains and binds a canonical normalized/reconciled custody
-snapshot separately from the reviewed bundle identity. That snapshot includes one exact finalized
-normalization run per admitted capture and the reviewed reconciliation sets. The composition receipt
-also binds the predecessor private-factual head; if a later candidate advances first, the older
-receipt fails its compare-and-swap instead of reactivating stale custody.
-
-An advancement changes only `outcome_current_private_factual_authority`. Verify that
-`outcome_active_release` and the publication registry are unchanged. The reviewed sources prohibit
-public display and redistribution, so this operation is not authority to register, activate, export,
-or serve a factual release. Prepared-v3 and private batch heads remain unchanged until their separate
-coordinators complete.
-
-After factual completion, the model-evidence stage captures the current model-pair revision, derives
-the player observation and pick benchmark inputs from that exact factual candidate, and invokes the
-existing governed execution and qualification boundaries. Reuse the same content-addressed operation
-after acknowledged loss. `qualification_failed` is retained evidence, not a transient retry signal;
-the previous model pair remains current and prepared-v3 must not run. `stale_authority` requires a new
-outer refresh from current factual and model heads. A successful result records the exact two runs,
-qualification, qualification work, and Gate 3 decisions and advances current model authority once.
-
-For a claimed dispatch, the model-evidence composition first loads terminal orchestration evidence
-through `load_outcome_current_valuation_evidence` using that exact request ID and requires its
-downstream operation to be the factual operation supplied to Current Valuation Refresh. The runtime
-role must not query the orchestration table directly. It rechecks the current private factual head and
-invokes `load_outcome_private_valuation_dispatch_request_for_claim`; do not invoke the model pair from
-a factual operation alone. Governed HPN preparation supplies the exact factual output and HPN
-calculation. Before either component runs, verify that factual output's normalization run is a member
-of the exact private candidate's retained normalized/reconciled custody. The existing pair coordinator
-then owns player/pick component retention, pair acceptance,
-qualification, restart replay, and failure classification. The dispatch attempt remains the only
-retry count and is capped at three persisted transient attempts.
-
-Only `qualified`, `already_qualified`, or `qualification_failed` may be projected into the current
-model-evidence commit boundary. Projection repeats the factual-output ancestry and claim checks and
-reads the exact pair-bound qualification plus both retained native validation records. A passing
-projection must also be the current governed pair and must name its exact qualification work and both
-Gate 3 decisions. A failed projection reads its failure codes from the retained qualification and
-leaves the current pair and revision unchanged. The factual output and candidate custody are immutable;
-the serializable compare-and-set transaction repeats their mutable orchestration,
-current-factual-head, and live-claim fences before it may insert. A claim that expires after
-preparation cannot commit, while an already-retained replay remains immutable and idempotent. Treat
-missing or mismatched ancestry as unavailable authority; never rebuild terminal evidence from
-caller-provided identifiers.
-
-### Operating automatic local private valuation
-
-When the outcomes database has a registered local store, `AFL_TRADE_LOCAL_ARTIFACT_ROOT` must be
-that store's root. On `statly-grading-1` that is the root registered for `statly-grading-1-artifacts`
-(`SELECT root_locator FROM outcome_artifact_store`). The worker, the ad hoc
-valuation command and provisioning then write private evaluation artifacts through the store, so
-each custody row records its location. That includes the qualification an automated Gate 3
-decision cites, which migration 0253 requires to be located. Any other root is refused at
-startup. A database with no registered store keeps the plain local repository.
-
-The local full-stack launcher starts one backend valuation worker. It authenticates the exact loopback
-`statly_outcomes_test` runtime nonce and private artifact root, performs startup catch-up, and then polls
-durable dispatch work. The schedule is Monday 19:00 in `Australia/Melbourne`, calculated as a calendar
-occurrence rather than a 604800-second interval, so daylight-saving changes do not move the local time.
-Startup discovers only scopes with an exact current private factual head or current prepared-v3 head,
-unions duplicate scopes, and coalesces missed weeks to the latest occurrence. It does not accept an
-arbitrary scope. A newly committed qualified model pair also enqueues immediate work. Each claimed
-dispatch first runs the seven-lane current-evidence coordinator and may advance only the private factual
-head. An unavailable evidence result completes that dispatch as exhausted rather than retrying it as a
-transient failure. After qualified current-model evidence
-exists, the private prepared-v3 coordinator can authenticate that retained evidence and the exact
-dispatch ancestry, construct the existing valuation-input bundle and trade manifests, register one
-immutable prepared generation, and compare-and-swap the private prepared head. When that exact private
-prepared head already exists, the deployed worker now carries the same live dispatch claim into the
-exhaustive cohort and final atomic batch activation. The worker still does not compose factual-output,
-HPN, model-evidence, and prepared-v3 construction in its production runtime. Do not describe the
-repository as automatic raw-data-to-recalculation until those upstream adapters are composed and the
-genuine clean-checkout rehearsal below passes.
-
-Run private preparation only while holding the request's current live claim. The operation validates
-the current private factual head, reviewed evidence decision and bundle, normalized/reconciled
-custody, factual output, finalized HPN calculation, native player/pick validation evidence, governed
-runs, qualification work, distinct Gate 3 decisions, current model revision, valuation bundle, and
-expected prepared revision. Do not reconstruct that authority from caller-provided IDs, query raw
-reviewed evidence from the runtime role, or substitute the public active release. Claim IDs and lease
-tokens are transient fences and must not appear in the retained operation or prepared set.
-
-The replay check must call the lightweight valuation-input-bundle selector and match its exact
-content-addressed ID against retained operation custody. It must not load or reconstruct the bundle
-artifact on an unchanged replay. A different selected ID is a changed input: construct a new
-generation and require its full bundle evidence to match the selected ID before registration.
-
-After an acknowledged loss, reclaim the same dispatch through the existing dispatch ledger and call
-private preparation again. A valid replacement claim returns the exact retained `already_current`
-generation without running HPN/model preparation or reconstructing trades. Inspect retained custody
-with:
-
-```sql
-SELECT operation.operation_id,operation.dispatch_request_id,
-       operation.current_model_evidence_operation_id,
-       operation.valuation_input_bundle_id,
-       operation.expected_prepared_input_revision,
-       result.prepared_input_set_id,result.head_revision
-  FROM outcome_current_valuation_cohort_operation operation
-  LEFT JOIN outcome_current_valuation_cohort_operation_result result
-    ON result.operation_id=operation.operation_id
- WHERE operation.preparation_authority='qualified_current_model_evidence'
-   AND operation.dispatch_request_id='<private-valuation-dispatch:64-hex>';
-```
-
-One successful request and prepared revision must resolve to one operation and one result. A missing
-row means capture did not commit; an operation without a result is resumable retained capture; an
-authority mismatch or expired/reclaimed claim must fail closed and leave the prior prepared head
-current. Do not manually insert a result or update append-only operation history. Private preparation
-must leave `outcome_active_release` and all public model/valuation publication pointers unchanged.
-
-The exhaustive cohort capture retains preparation, current-model-evidence, dispatch, factual-output,
-HPN-calculation, model-operation, qualification-work, and model-pair ancestry, but never the claim ID
-or lease token. A replacement live claim for the same request can therefore resume the same durable
-cycle. Final activation calls only the dispatch-fenced database wrapper, which authenticates the
-current claim both before and after compare-and-swap. The older public/release-backed activation path
-rejects private prepared-v3 targets. An expired, reclaimed, mismatched, or superseded claim returns
-stale authority and leaves the prior batch head readable; do not update the batch head directly.
-
-### Clean-checkout genuine rehearsal blocker
-
-For a populated disposable local database, run `npm run outcomes:valuation:inspect-local` with the
-existing `AFL_OUTCOMES_DATABASE_URL` and `STATLY_LOCAL_OUTCOMES_RUNTIME_NONCE` supplied through the
-local launch environment. Do not print connection credentials or the nonce. The connection must name
-the loopback `statly_outcomes_test` database and contain no query options or fragment. The command
-authenticates runtime identity and reads inventory within one repeatable-read, read-only transaction;
-it neither provisions another database nor dispatches valuation work. Its JSON has purpose
-`existing_database_inventory`, `rehearsalExecuted: false`, and the existing inventory-only assessment.
-A successful exit means the inventory read succeeded, even when its state is `blocked` or
-`inconclusive`. Errors emit no inventory receipt and exit with code 1.
-
-Retain these JSON receipts outside Git alongside the corresponding persistent database/artifact
-checkpoint, for example under `~/Documents/Statly/2025-trade-grading-data/receipts/`. An inventory
-receipt is not a database backup or restore proof. Its acquisition counter counts registered spells
-starting in the selected season; it does not enumerate the authenticated cohort's required spells
-over the evaluation horizon or establish historical 668/668 coverage. Authenticate the exact cohort
-and compute that requirement separately. The `preflight-genuine-local` command remains an
-empty-database bootstrap smoke check, not an inspection of this populated runtime.
-
-### Provisioned genuine composition acceptance
-
-`npm run outcomes:valuation:provision-and-dispatch-local` is the acceptance command for the local
-private valuation composition root. With no local launch environment it provisions and owns one
-disposable loopback PostgreSQL container, applies the complete migration history, installs its own
-runtime identity nonce and never prints it, then inspects and composes the declared scope. With
-`AFL_OUTCOMES_DATABASE_URL` supplied it instead requires that admitted loopback `statly_outcomes_test`
-database and its exact `STATLY_LOCAL_OUTCOMES_RUNTIME_NONCE`, refuses any other host, database name,
-query option or fragment, and provisions nothing. Either way it writes no shared authority, dispatches
-nothing public, and accepts no arbitrary scope: `--scope` is limited to `afl-men:2025-trades` and
-`afl-men:2026-trades`, and the default is `afl-men:2025-trades`.
-
-```sh
-npm run outcomes:valuation:provision-and-dispatch-local
-npm run outcomes:valuation:provision-and-dispatch-local -- --scope afl-men:2025-trades
-```
-
-The command prints exactly one JSON receipt with purpose `genuine_composition_acceptance`,
-`databaseOrigin`, the scope, `constructionState`, `qualificationGranted: false`, and either the named
-`blockerCodes` and `blockers` or the retained dispatch request id and terminal result. Exit code `2`
-means the scope was inspected and blocked by named authority, `1` means the acceptance run itself
-failed, and `0` means the chain composed and a private batch reached a terminal state. Retain receipts
-outside Git alongside the corresponding persistent database/artefact checkpoint; never retain the nonce.
-
-`blockerCodes` is the composition root's stable vocabulary. Each code names reviewed authority the
-scope must supply, or the one composition owner that does not exist yet; it is never a generic failure:
-
-| Code                                             | Meaning                                                                                                                                                                                                                          |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hpn_source_authority_missing`                   | The named `subject.id` source role has no exact reviewed authority for the scope's season. For 2025 that is the `hpn_corroborating_player_stats` lane only, because the completed-results and primary-player-stat lanes resolve. |
-| `hpn_preparation_authority_not_declared`         | No reviewed HPN source, factual, method and capture authority was declared, so HPN preparation has no exact inputs.                                                                                                              |
-| `construction_selection_not_supplied`            | No reviewed construction selection was declared, so no policy, component run, specification or target was selected.                                                                                                              |
-| `construction_selection_field_missing`           | The declared selection omits the named `subject.id` field.                                                                                                                                                                       |
-| `cohort_trade_construction_owner_missing`        | No genuine evidence-derived per-trade valuation-input assembly owner exists yet, so the private cohort cannot construct a trade.                                                                                                 |
-| `construction_readiness_unavailable`             | The selected inputs could not be assessed at all; the reason names the assessment's own blocker code, such as `calculation_input_package_missing` or `policy_missing`.                                                           |
-| `construction_view_incompatible`                 | The named asset and view of the declared valuation case cannot be packaged, and the reason is the assessment's own reason for that asset and view.                                                                               |
-| `construction_artifact_not_retained`             | A reference the declared selection names is not in private artifact custody, so it cannot be used.                                                                                                                               |
-| `construction_scope_unsupported`                 | The scope is outside the supported `afl-men:<season>-trades` policy.                                                                                                                                                             |
-| `cohort_construction_evidence_scope_unsupported` | The local construction-evidence owner is configured for one exact 2025 dispatch and claim.                                                                                                                                       |
-
-A `blocked` receipt is the expected result on an empty or scope-less disposable database, and it is
-the honest result until the named authority exists. A receipt that reports `composable` while the
-retained parents it depends on are absent is wrong; investigate it rather than trusting it.
-
-The required `afl-men:2025-trades` clean-checkout rehearsal is not currently runnable from the local
-command. Treat this as an authority/composition blocker, not as permission to use fixture data. The
-provisioned composition acceptance command above now composes the chain and reports each missing
-authority by name; it still cannot complete a genuine run. The
-current HPN preparation implementation admits both `afl-men:2025-trades` and
-`afl-men:2026-trades` through an exact scope-to-season policy. The default local 2025 source resolver
-still fails closed until a genuinely reviewed independent corroborating player-stat source, its
-retained capture and rights authority, and its reviewed HPN projection are available. On a clean
-database, weekly startup catch-up can discover a scope from its exact current private factual head
-before a prepared-v3 head exists. The worker still cannot construct that missing first prepared-v3
-head because the #571 player-match authority is not a draft-trade factual release: it contains no
-genuinely admitted transaction, draft-selection, pick-custody, or pick-realization membership. The
-request-bound factual handoff must authenticate that player-match authority together with an
-independent genuinely admitted draft-trade release before the shipped HPN, genuine player, genuine
-pick, qualification/model-evidence, valuation-bundle/trade-construction, and private prepared-v3
-adapters can be composed by the worker.
+HPN requires a separately retained, approved, finalized, conflict-free factual reconciliation run with
+exact competition/season and complete match/appearance input membership. A provider review set is not
+such a run, and selecting a run only by season is insufficient.
 
 Migration `0241_hpn_historical_season_map_scope` lets a private governed season PAV input for
 AFLM 2011–2024 admit its source-first projected field maps under the season-only scope key
@@ -2451,94 +2020,6 @@ AFLM 2011–2024 admit its source-first projected field maps under the season-on
 accepts these keys, and only for the exact season each names. The trade-valuation scope policy and
 every valuation consumer are unchanged, so a historical-season map can never be admitted into a
 trade valuation.
-
-The admitted-player factual output uses v2 with multiple admitted captures and a dataset/admission
-parent. HPN preparation, model-pair input selection, and current-model-evidence ancestry accept that
-output only with an explicit request-bound HPN factual binding. The binding retains the exact #571
-operation, private factual candidate/revision, approved HPN reconciliation run, input digest and
-finalization instant. Its loader reauthenticates the current reviewed authority, player parent, HPN
-match/appearance ancestry, and player spell-metric source ancestry on replay. A run selected only by
-season, a review-set identifier, or a v3 that merely adds a pick release to v1 is not a substitute.
-Pick observations use their own admitted dormant draft-trade release; finalized player membership
-cannot be extended with pick records. For v2, prepared-v3 now obtains its target release from an
-immutable request-bound cohort selection, not the player release or an automatic substitution of the
-pick training release. Historical pick training membership does not establish the complete 2025 trade
-universe. `PostgresAflTradePrivateValuationCohortBinding.bind` takes an existing finalized
-corpus-factual-lineage admission under the live claim. It authenticates its promotion-backed corpus,
-approved dormant release/candidate, source and canonical member digests, exact cutoff, current Gate 2
-and source rights, and every transaction's AFLM/2025 membership. Replay rechecks that authority;
-foreign-season transactions and withdrawn authority fail closed. Private cohort preparation accepts
-the explicit `cohortLineageAdmissionId` selection and retains this binding before construction.
-Legacy v1 keeps its original single-release parent. The sequencing module is tested but is not yet
-installed in the local worker.
-
-`PostgresAflTradeAdmittedPlayerFactualPreparation.prepare` materializes the existing v2 output for an
-already retained dispatch and exact finalized dataset/admission. It uses a claim-gated parent loader
-and the existing output-retention validator; replay rechecks the parent and returns the original
-content-addressed bytes. It does not enqueue a second request, import sources, admit a dataset, grant
-model execution, or publish a release. This adapter is available for composition but is not wired
-into the local worker.
-
-`PostgresAflTradePrivateValuationHpnFactualPreparation` composes that adapter with the HPN binding.
-Supply exact retained player dataset/admission, factual-operation and HPN reconciliation-run IDs;
-its `prepare` method satisfies the existing HPN preparation dependency. HPN checks this authority
-before source capture and again in the claim-fenced calculation transaction. It does not provision
-those parents or grant missing source rights.
-
-`createLocalAflTradePrivateValuationHpnCapture` supplies the existing HPN `captureSource` dependency
-using authorized fitzRoy ingestion, source retention and normalization. Configure exact reviewed
-source lanes with their policy-bound capture/staging dependencies; the adapter rejects substituted
-authority, wrong scope and incompatible source roles before external execution. The HPN coordinator
-still authenticates the live dispatch claim. This adapter neither selects a default 2025 source nor
-grants source approval, and is not yet installed in the local worker's full preparation sequence.
-
-`createLocalAflTradeHpnMethodAuthority` loads an already registered non-production method and verifies
-its exact retained HTML source bytes. It neither fetches a substitute nor registers a new method.
-`createLocalAflTradePrivateValuationQualificationRegistrar` takes one retained policy artifact,
-checks it against the accepted operation, derives evidence from the exact native player and pick
-validation reports, and uses the existing claim-fenced qualification registration and Gate 3 ledger.
-Its automated validation records grant no new source rights, human approval, or model-spend authority.
-
-Fresh prepared-v3 construction still needs evidence-derived per-trade assembly and worker
-composition, not replacement bundle or packaging infrastructure. Use
-`createPostgresAflTradeRetainedValuationInputBundleConstructor` with the exact retained construction
-specification and compatible qualified component runs. Load the sealed target cohort through
-`PostgresAflTradePrivateValuationTradeEvidence.load` under the live claim, and pass genuinely derived
-inputs to `constructAflTradeAuthenticatedCurrentValuationTrade`. These owners retain/authenticate
-their parents; they do not calculate missing forecasts, dependence or realized measurements.
-
-`createPostgresAflTradeRetainedValuationInputBundleSelector` supplies the existing prepared-cohort
-selection dependency. Configure the exact retained specification ID and artifact; selection reads
-only the matching retained construction under the caller's transaction, including scope, model
-evidence, revisions and component runs. It does not construct a bundle during prepared replay.
-`createLocalAflTradePrivateValuationConstructionEvidence` supplies the evidence-loading dependency
-for one explicitly configured 2025 dispatch and claim. It shares the supplied transaction across
-the sealed trade reader, bundle constructor and staging owner; rejects mismatched factual ancestry;
-and retains the full release manifest, canonical membership and selected bundle with artifact
-custody before returning. Release/membership timestamps remain the release's original creation time,
-and cohort trade IDs remain event-version IDs. These dependencies are implemented but not yet
-installed in the complete local worker. They do not derive per-trade calculation inputs or grant
-source, model or publication approval.
-
-Native player contribution predictions are not the fixed-horizon receiving-spell player-PAV
-observations consumed by the explanation materializer. Use
-`PostgresAflTradePrivatePlayerPavPreparation.prepare` with the exact request, live claim, reviewed
-policy and historical lineage admission. Its authority loader authenticates the independently
-admitted historical corpus, spell membership and finalized HPN ancestry, and its private repository
-path materializes observations without borrowing the active public release. This implementation
-still needs genuine historical inputs and local worker composition. Retained fixture manifests and
-relabeled native predictions cannot satisfy that requirement. Calculation packages also require
-authenticated component draws and realized contribution ledgers; their constructors validate
-supplied parents but do not provide a fresh source assembler.
-
-For historical spell evidence recorded after its prediction year, retain actual recording dates and
-use an exactly reviewed `afl-trade-player-pav-policy/v2` with knowledge policy
-`retrospective_as_recorded_by_dataset_creation`. The existing preparation and repository path emits
-observation-set v2; migration 0116 enforces matching policy, per-row cutoff bindings, full spell
-custody and exact calculation dates. Recording and calculation custody must not exceed the admitted
-historical corpus cutoff. V1 remains unchanged and cannot accept late-recorded spells. A v2 set is
-restricted to fixture/non-production use and cannot be compared under `calculated_by_origin`; use
-the explicitly retrospective comparison mode. This is not source admission or model qualification.
 
 Historical HPN source captures require their own explicit input request: set `knowledgePolicy` to
 `retrospective_as_recorded_by_input_creation` and supply `knowledgeCutoffAt` together. The existing
@@ -2553,112 +2034,68 @@ historical input integrity. This read performs no persistence or PAV calculation
 training rights. Both v3 mapping paths have focused disposable-PostgreSQL coverage, including a
 legacy mapping review successor that invalidates current reads without erasing historical reads.
 Migration 0118 also corrects the legacy finalizer's player/club lock-key expression exposed by that
-test. This fixture evidence is not a genuine historical admission or the full local rehearsal.
+test. This fixture evidence is not a genuine historical admission.
 
-Postseason year contracts have separate entry points: `createAflTradePostseasonPlayerPavObservation`
-in `modeling/postseasonPlayerPavObservation.ts` builds observation v3, and
-`createAflTradePostseasonValuationCase` in `valuation/postseasonValuationCase.ts` builds case v2.
-Both consume the sealed `domain/postseasonYearContext.ts` context. The observation binds an existing
-acquisition registration and uses 1/2/3 completed-season histories ending in trade year Y; annual
-outcomes retain Y+1 through Y+3, signed PAV, and explicit partial/unavailable states. Full outcome
-seasons require full-year certain membership; uncertain boundaries remain partial/unavailable.
-A season calculation's coverage timestamp can extend past a player's departure; partial values
-remain bound to the receiving spell and an overlapping outcome year. Admission must authenticate
-the underlying spell-scoped calculation rows. Year-only context recording must follow the latest
-possible trade day; same-year recordings require an evidenced day rather than an invented date.
-No missing participation or post-departure zero is invented. The case stores one shared later
-assessment for realized, remaining and current views. Actual recording knowledge remains separate
-from playing-season eligibility, and an unknown trade date stays null.
+The backend-only HPN preparation seam, `PostgresAflTradePrivateValuationHpnPreparation`, accepts an
+exact retained dispatch plus its live claim. No command or worker in the repository invokes it. It
+requires the exact immutable factual output already retained for that request, and
+accepts three separately authenticated source roles: AFL Tables completed results, AFL Tables primary
+player statistics, and Official AFL corroborating player statistics. It then requires one current
+reviewed HPN projection for each exact source. PostgreSQL must retain one immutable HPN source
+admission for each role before the input repository runs. Each receipt binds the original dispatch
+attempt that accepted its capture, plus the capture binding, staged capture, normalization run, and
+projected field map. Only a caller holding the current live claim may run that transaction, which may
+advance the bound capture to `approved`; never update capture status manually.
 
-These are structural contract builders, not repository materializers or admission grants. Current
-release, review, spell, source and finalized-calculation authority must still be resolved by a
-version-aware adapter. Coverage artifact references do not themselves prove complete statistics.
-Existing observation-set/model and valuation execution consumers reject these versions; do not pass
-them off as legacy timestamp-based records. Pre-1998 PAV, future-pick calendar adapters, authenticated
-post-departure zeros and numerical execution remain unsupported by this slice.
+For a retained request, inspect the private ledger without reading raw source rows:
 
-`modeling/postgresPostseasonCalculationAuthority.ts` supplies the adapter's calculation read:
-within the caller's transaction it requires the current scoped head, exact parent and child row
-content, retained method bytes, and the existing current-input owner's source/identity/spell checks.
-It rejects withdrawn authority without deleting historical calculations and performs no writes or
-recalculation. This helper does not establish release/review authority or complete-season coverage;
-the full observation/case repository adapter and its persistence checks are still required.
+```sql
+SELECT admission.source_role,admission.admission_id,admission.capture_binding_id,
+       admission.normalization_run_id,admission.projected_field_map_id,
+       capture.status
+  FROM outcome_private_valuation_hpn_source_admission admission
+  JOIN outcome_source_capture capture
+    ON capture.capture_id=admission.source_capture_id
+ WHERE admission.request_id='<private-valuation-dispatch:64-hex>'
+ ORDER BY admission.source_role;
+```
 
-`postseasonMaterializationReview.ts` defines the reviewed private release/trade/spell selection;
-the review decision itself remains in the existing review owner. The context reader in
-`postgresPostseasonContextAuthority.ts` authenticates that decision, exact release membership,
-canonical year/date precision, current registered spell and retained evidence bytes. It uses the
-decision's actual recording time and never turns a year-only trade into an exact date. This review
-selects an approved private factual candidate; it is neither public release activation nor Gate 2
-scientific admission.
+Success requires exactly the three named roles, three content-addressed admission IDs, and `approved`
+for each exact capture. Concurrent or restarted preparation returns the same receipts and creates no
+new capture, admission, input set, or calculation. A reclaimed worker cannot use its expired claim;
+the new live claimant may admit the original accepted binding or replay its already-retained receipt
+only after PostgreSQL revalidates the current decode map, projected map, reviewed source-use decision,
+and rights under the owning authority locks. The receipt remains bound to the claim that accepted its
+capture, while the caller must hold the request's current live claim.
 
-`postgresPostseasonCoverageAuthority.ts` authenticates a current reviewed expected match set against
-the exact current calculation inputs. Complete coverage requires equality; partial coverage permits
-only a subset. A finalized calculation or calendar date alone cannot establish a complete season.
-`postgresPostseasonObservationMaterialization.ts` combines these readers with the existing current
-retrospective policy owner to derive observation v3. Missing coverage and missing player rows remain
-unavailable; incomplete feature seasons are unavailable, and receiving-spell outcomes retain partial
-coverage and signed values. Callers cannot supply annual values. Coverage/review/calculation bindings
-are returned for subsequent persistence and replay checks.
+If admission fails, leave the staged capture unchanged. Correct or supersede the provider review,
+projected HPN review, source-use decision, rights evidence, or capture through its owning workflow; do
+not mutate an admission or weaken HPN input validation.
+The seam then uses the existing HPN input/calculation repositories inside one claim-fenced PostgreSQL
+transaction. It heartbeats before input persistence and immediately before commit, so a lost claim or
+calculation failure rolls back the input set, calculation, and current HPN head together. Do not bypass
+missing HPN map reviews or identity resolutions; those states remain backend blockers.
 
-Postseason materialization review v2 selects exact retained component, contribution-ledger, package
-policy and lineage artifacts, plus one later effective assessment. The context reader verifies their
-custody and bytes alongside the original review evidence. `valuation/postgresPostseasonValuationMaterialization.ts`
-connects both builders to that same context, reconstructing canonical parties/transfers through the
-existing factual archive reader without publishing an archive. It checks complete asset membership,
-common model bindings, receiving-party contribution roots and the original three-season bounds.
-Both materialization and SQL require exactly one current lineage custodian matching each transfer
-recipient at the trade day, or at January 1 of Y+1 when only the year is known. This outcome-window
-boundary does not populate the unknown trade date; missing, expired or contradictory custody fails
-closed. Custody knowledge must be active at the reconstruction knowledge cutoff.
-Valuation case v2 admits an authenticated supported future pick only when the canonical draft season
-falls inside the original trade's Y+1 through Y+3 outcome calendar. Materialization binds the case to
-the reviewed release and immutable promotion ancestry, and PostgreSQL enforces the same calendar.
-This does not create horizon-aligned future-pick forecasts or grant numerical admission or execution;
-those artifacts still require their separate reviewed method path. Guarded persistence/current replay
-has a complete PostgreSQL case fixture; remaining acceptance and delivery checks are still required.
+The admitted-player factual output uses v2 with multiple admitted captures and a dataset/admission
+parent. HPN preparation accepts that output only with an explicit request-bound HPN factual binding.
+The binding retains the exact factual operation, private factual candidate/revision, approved HPN
+reconciliation run, input digest and
+finalization instant. Its loader reauthenticates the current reviewed authority, player parent, HPN
+match/appearance ancestry, and player spell-metric source ancestry on replay.
 
-The draft `private-evaluation-materialization-manifest/v2` repository persists derived observations
-in the existing immutable manifest owner and rederives current authority on every replay/current read.
-Its request-key index deduplicates concurrent attempts; retained reads make no current-authority claim.
-Migration 0217 permits derived observations with exact current calculations. The source-first fixture
-proves measured partial persistence, exact replay, and withdrawal of current spell authority while
-historical records remain intact. SQL compares exact calculation children and reuses the fully
-migrated HPN finalization validators as read-only current-input checks.
+`PostgresAflTradeAdmittedPlayerFactualPreparation.prepare` materializes that v2 output for an
+already retained dispatch and exact finalized dataset/admission. It uses a claim-gated parent loader
+and the existing output-retention validator; replay rechecks the parent and returns the original
+content-addressed bytes. It does not enqueue a second request, import sources, admit a dataset, or
+publish a release. The dataset and admission writers went with the
+[retired grading programme](#governed-grading-programme-retired), so this step works only on a
+database that already holds a finalized admission.
 
-Complete-case inserts now require the observation authority guard and an independent case guard.
-The manifest embeds all four exact reviewed parent documents. SQL authenticates their canonical bytes,
-scoped custody and shared model IDs, reconstructs parties from approved canonical transfers, checks
-complete asset membership and release inclusion, and preserves receiving-party contribution roots,
-the original three-season horizon and one later assessment. Supported future-pick artifacts inside
-Y+1 through Y+3 can pass case validation; their horizon-aligned forecasts and numerical admission must
-still be supplied and authenticated separately.
-The two-player synthetic exchange covers exact and year-only dates, persistence, replay and review
-withdrawal; a resealed direct-write forgery is rejected. Historical reads preserve withdrawn records
-without claiming current authority. Existing v1 and numerical-consumer rules remain in force.
-Independent schema dump/removal/restore passes through fresh connections and retained artifact copies.
-A racing replay waits for review withdrawal and then rejects it; replacement coverage cannot silently
-change an existing observation. Broader checks and PR delivery remain required; no scientific
-admission or production deployment is granted.
-
-The existing player-PAV observation-set contract requires all four chronological, label-purged model
-partitions. Its historical measurement windows cannot inherit authority from the dispatch's single
-2025 HPN source set. Explicit historical calculation IDs establish identity, not current source/input
-permission; a private multi-season measurement authority must be authenticated independently. Do not
-relax the partition rules or borrow public active-release/HPN-head authority to fill that gap. Exact
-reconstruction of an already governed retained calculation package is distinct from proving fresh
-construction from newly admitted sources.
-
-The #571 normalized/reconciled custody contains source captures, normalization runs, review sets, and
-rights references. Its review sets are not approved factual reconciliation runs. HPN requires a
-separately retained, approved, finalized, conflict-free run with exact competition/season and complete
-match/appearance input membership. Bind that run and its input/calculation ancestry explicitly to the
-reviewed authority; selecting a run only by season is insufficient. New v2 model-request bindings
-check both the player dataset/admission and the authenticated HPN run. Previously retained standalone
-player bindings are not rewritten or retrospectively re-admitted by this change.
-Both player and pick dataset/admission IDs already bind their own immutable release, candidate, and
-member digest. Preserve those separate parents and authenticate exact ancestry on replay, even when
-substantively unchanged inputs permit reuse of a retained model operation.
+`PostgresAflTradePrivateValuationHpnFactualPreparation` composes that adapter with the HPN binding.
+Supply exact retained player dataset/admission, factual-operation and HPN reconciliation-run IDs;
+its `prepare` method satisfies the existing HPN preparation dependency. HPN checks this authority
+before source capture and again in the claim-fenced calculation transaction. It does not provision
+those parents or grant missing source rights.
 
 ### FootyWire 2025 missing-stat participation corroboration
 
@@ -2792,523 +2229,6 @@ the embedded key. The page's displayed player-appearance ordinal is a different 
 and Graham and must not be substituted for a native ID. Profile corroboration can support an exact
 candidate-only identity review without rewriting the missing source ID. A new reusable namespace
 or automatic suffix-normalization rule is not established by these findings.
-
-### Construction compatibility preflight
-
-Before using the new checked construction entry point, select the compatibility-policy artifact
-through current policy authority and select both component runs through current run/Gate authority.
-Use the existing private immutable artifact repository. The policy must name exactly every receiving
-root asset and all four required views. Each input metadata artifact must bind the selected trade,
-bundle, asset/view, run/method/unit, receiving club/spell, explicit annual window, knowledge/origin
-and recording times, and applicable draft year/pathway/access. Retain original evidence through its
-owning source/model workflow; a metadata assertion cannot establish historical knowledge or approval.
-
-Call `constructAflTradeCompatibleCurrentValuationTrade` with those selections. Missing policy or
-input evidence prevents packaging. An incompatible assessment reports each asset/view and reason;
-corrupted bytes, foreign scope, incomplete membership or selected-authority mismatches fail closed.
-A compatible result only permits the existing authenticated packager to run its normal checks.
-No model/source/publication grant is issued, and no database or artifact write occurs in assessment.
-
-This entry point is implemented but not wired into the local command/worker. Genuine policy and
-input-metadata production, current authority selection, scientific alignment and end-to-end assembly
-remain outstanding. Existing low-level packaging and fixture replay do not prove this preflight ran.
-
-### Fresh governed execution prerequisites
-
-For issue 579, use fresh governed execution with new retained identities. The completed recovery
-inspection is not an execution input and need not be repeated without a new backup lead. Preserve
-retained original/recovered evidence separately; no staging snapshot establishes the missing final
-dataset admission or model run. The
-[construction proposal](../architecture/afl-trade-intelligence.md#fresh-construction-method-proposal-and-required-evidence)
-is unapproved research direction and identifies the reusable measurements and unresolved science.
-
-Resolve each requirement through its owning workflow at the applicable stage below. Pre-execution
-method review and post-run model-change review are different requirements:
-
-| Required record or dataset                                                                        | Why existing records do not satisfy it                                                                                                                                                         | Next action                                                                                                                                                                                                                                                                 |
-| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Draftguru authority for the complete 2025 target cohort and selected historical acquisition years | The existing loader supports a separate issue-579 v2 evidence package; the retained issue-574 v1 records still cover only 2020–2024 and cannot be relabeled                                    | Supply four distinct retained authorization/capture/access/field-review documents with matching explicit seasons ending in 2025 and matching current decision timing; load and record through the existing authority owner before capture. Schema support is not admission. |
-| Exact historical corroborating player-stat lane for HPN                                           | FootyWire candidate mapping and season-review selection are implemented, but do not approve a projection or identity reconciliation; the default 2025 capture resolver still rejects this lane | Supply exact reviewed source authority through the existing resolver; retain capture/schema, semantic field-map, identity and source-use reviews within the standing policy's applicable scope                                                                              |
-| Finalized measurement authority for every policy-selected season                                  | A dispatch-bound 2025 calculation or an ID selected from a historical HPN head grants no private multi-season source/input permission                                                          | Bind exact inputs, calculations, method bytes, factual reconciliation and current source rights to the private measurement scope and claim                                                                                                                                  |
-| Reviewed player-PAV policy, knowledge treatment and common-unit forecast protocol                 | Player protocol v2 fixes the scalar source outcome vector; neither it nor year-end PAV observations establish trade-date joint PAV forecasts                                                   | Retain the preregistered method package and its review, implement the explicit protocol/execution extension, then satisfy exact admission and run authorization; complete model-change review using the resulting genuine evidence                                          |
-| Complete historical spell and draft datasets, plus a separate 2025 cohort admission               | Five player training rows or historical pick membership do not establish the complete target trade universe                                                                                    | Retain promoted source/canonical membership, acquisition entry/departure evidence, whole-draft access/rule/selection/realization evidence, and the distinct finalized 2025 corpus-lineage admission                                                                         |
-
-Use this evidence order; do not fill a later-stage artifact with a placeholder to make an earlier
-stage appear complete:
-
-1. **Before candidate evaluation:** retain the change plan before proposal and evaluation. Prepare
-   the common-unit definition and pick alignment, horizon and feature policy, forecast origins and
-   knowledge-time treatment, replacement and comparison baselines, censoring/departure definitions,
-   dependence construction, partition/group embargo, support minima and acceptance criteria. Obtain
-   methodological review of these proposed choices. Retain the applicable preregistered
-   data-sufficiency protocol before its coverage assessment. A draft package is not a registered protocol,
-   completed model-change review or source authorization; capture still requires current scoped
-   source/Gate authority.
-2. **Before model execution:** authenticate source-rights proposals and current Gate 0A receipts for
-   the exact uses, the applicable Gate 0B coverage and Gate 1 architecture decisions, reviewed corpus
-   and factual lineage with current Gate 2 authority, finalized dataset admission, exact registered
-   protocol and exact run authorization. The admitted player protocol binds the existing admission;
-   its preparation cannot predate admission, and execution cannot predate protocol preparation.
-   Retain the actual referenced value-unit, feature-availability, baseline, censoring, validation and
-   acceptance-criteria artifacts. A PAV extension must preserve these authority boundaries rather
-   than borrowing the scalar protocol's outcome vector or retrospective policy.
-3. **After genuine candidate execution:** retain the distinct candidate bundle and both component
-   protocols/runs. The [model-change procedure](#recalibration-and-model-change) requires baseline
-   comparison, temporal validation, calibration/coverage, subgroup performance, sensitivity,
-   leakage audit, lineage invariants, public-contract parity, shadow evaluation and rollback-rehearsal
-   evidence, plus monitoring and rollback plans. Retain at least two unique reviewer attestations,
-   independent of the proposer and with distinct responsibilities. Unanimous advancement permits
-   only a recommendation for separate Gate 3 review; it does not authorize publication.
-
-The current model-change schema also requires an authenticated current bundle and its two component
-protocols/runs. If that release does not exist for the fresh candidate, obtain an explicit governance
-decision on the initial-candidate review route and any needed contract support, as described in the
-[construction proposal](../architecture/afl-trade-intelligence.md#fresh-construction-method-proposal-and-required-evidence).
-Do not invent a predecessor, substitute an unrelated release or waive review. This is a conditional
-review-route gap, not a requirement to recover the missing earlier execution before all fresh work.
-
-The standing AFL Tables, Footywire and Fryzigg decision already permits bounded historical training
-uses. Exact capability/year/field/operation records under that decision are mechanical scope and
-custody requirements, not a request to renegotiate the blanket source policy. Footywire's approved
-player-stat lane begins in 2010; the proposed 2008–2025 measurement example therefore needs another
-supported and authorized corroborating lane for its earlier seasons. Supported schema, coverage and
-independence must be demonstrated from source evidence. The AFLCA coaches-vote decision does not
-cover HPN's other statistics, and a new capability or uncovered provider/scope needs its own decision.
-
-For each HPN measurement season, retain complete match results (clubs, points and completion state)
-and the required player statistics: total points or governed goals/behinds, hitouts, goal assists,
-inside 50s, marks, marks inside 50, frees for/against, rebound 50s, one-percenters, clearances and
-tackles, with exact player/club/match identities. Authenticate the independent corroborating lane,
-reviewed projections, source-use decisions, full universe, finalized reconciliation and method
-before calculation. Add age, role or availability evidence only if the selected forecast uses it;
-an absent predictor cannot be manufactured from a display name or an unrelated source.
-
-`createAflTradePlayerPavCalculationEvidence` is a shared pure conversion of authenticated HPN-shaped
-measurements. Its scope, content-address, input-digest and player-row checks are useful to both
-measurement paths, but it cannot authenticate a durable source ledger, grant a private release
-selection, or approve a model. The PostgreSQL public path retains its current release/policy
-selection and durable membership checks. The private preparation path supplies an independently
-authenticated historical selection rather than borrowing the public active release.
-
-Record a stop precisely as missing implementation, missing scientific review, missing scoped source
-decision, or missing retained dataset/evidence. Cite the exact selection and failed requirement;
-do not infer source withdrawal merely from an empty database. A future fresh run must retain its
-own capture/admission/model identities and durable database/artifact export before disposable
-runtime cleanup. Existing preflight and unit results are not the full PostgreSQL 16 rehearsal.
-
-Run the non-mutating clean-checkout preflight with:
-
-```sh
-npm run outcomes:valuation:preflight-genuine-local
-```
-
-The command requires an exact clean Git checkout, creates a loopback-only disposable PostgreSQL 16
-container and temporary working directory, applies the outcomes migrations, and performs a read-only
-inventory for exactly `afl-men:2025-trades`. It never imports source data, dispatches work, or changes
-public or private authority heads. This command is an empty-database bootstrap smoke check: it has no
-source provisioning step. The expected result is exit status `2` with a JSON report identifying the
-clean checkout commit and missing retained factual, qualified-model-evidence, prepared-v3, and
-exhaustive-batch heads. Source authorities are reported as `not_inspected`; their absence is not
-inferred from missing heads. The inventory alone cannot certify readiness even when heads exist.
-Exit status `1` means the preflight itself failed. The report is not the genuine rehearsal proof and
-must not be converted to success with fixtures, fabricated rows, or a public-release fallback.
-
-Before closing the rehearsal issue, provide those two exact 2025 source authorities, retain the
-private factual handoff without advancing a public release pointer, and wire the shipped factual,
-HPN, genuine player, genuine pick, model-evidence, private prepared-v3, and claim-fenced batch
-boundaries through the one existing dispatcher. Then run the command against a
-fresh loopback PostgreSQL 16 database named `statly_outcomes_test`, an isolated artifact root, and
-genuinely admitted local source authority. Prove restart/reclaim at every retained boundary, exact
-no-change replay, stale/superseded authority rejection, one genuinely unavailable cohort member,
-complete batch visibility only after commit, and byte-identical public heads. Any fixture, fabricated
-qualification, public-release fallback, or missing/expired rights authority invalidates the proof.
-
-The native run owner's candidate-checkpoint operation is currently an application seam, not a new
-CLI rehearsal command. It requires an already consumed original private native run and explicitly
-configured derived-private candidate storage. It derives fitting inputs from retained authority;
-operators cannot supply replacement candidate values. A successful call retains `candidate_locked`,
-not a completed or qualified model. Exact replay reads the saved candidate without fitting or
-renewing authorization. Storage failure leaves the started run without a terminal failure record.
-An expired operational receipt blocks a new checkpoint even if its dispatch lease was heartbeated.
-Do not renew that immutable receipt, clear consumption, or use this operation to bypass the still
-unfinished continuation and final-test execution paths.
-
-The repository now also contains a backend-only HPN preparation seam for the next upstream cutover.
-It accepts an exact retained dispatch plus its live claim, requires the exact immutable factual output
-already retained for that request, and
-accepts three separately authenticated source roles: AFL Tables completed results, AFL Tables primary
-player statistics, and Official AFL corroborating player statistics. It then requires one current
-reviewed HPN projection for each exact source. PostgreSQL must retain one immutable HPN source
-admission for each role before the input repository runs. Each receipt binds the original dispatch
-attempt that accepted its capture, plus the capture binding, staged capture, normalization run, and
-projected field map. Only a caller holding the current live claim may run that transaction, which may
-advance the bound capture to `approved`; never update capture status manually.
-
-For a retained request, inspect the private ledger without reading raw source rows:
-
-```sql
-SELECT admission.source_role,admission.admission_id,admission.capture_binding_id,
-       admission.normalization_run_id,admission.projected_field_map_id,
-       capture.status
-  FROM outcome_private_valuation_hpn_source_admission admission
-  JOIN outcome_source_capture capture
-    ON capture.capture_id=admission.source_capture_id
- WHERE admission.request_id='<private-valuation-dispatch:64-hex>'
- ORDER BY admission.source_role;
-```
-
-Success requires exactly the three named roles, three content-addressed admission IDs, and `approved`
-for each exact capture. Concurrent or restarted preparation returns the same receipts and creates no
-new capture, admission, input set, or calculation. A reclaimed worker cannot use its expired claim;
-the new live claimant may admit the original accepted binding or replay its already-retained receipt
-only after PostgreSQL revalidates the current decode map, projected map, reviewed source-use decision,
-and rights under the owning authority locks. The receipt remains bound to the claim that accepted its
-capture, while the caller must hold the request's current live claim.
-
-If admission fails, leave the staged capture and prior prepared/current valuation state unchanged.
-Correct or supersede the provider review, projected HPN review, source-use decision, rights evidence,
-or capture through its owning workflow; do not mutate an admission or weaken HPN input validation.
-The seam then uses the existing HPN input/calculation repositories inside one claim-fenced PostgreSQL
-transaction. It heartbeats before input persistence and immediately before commit, so a lost claim or
-calculation failure rolls back the input set, calculation, and current HPN head together. It is not yet invoked by the local
-worker, and it must not be described as automatic weekly raw-data recalculation until the later model
-and prepared-v3 stages are composed into the same runner. Do not bypass missing HPN map reviews or
-identity resolutions; those states remain backend blockers.
-
-The governed pick-PAV stage can now consume that exact handoff without a public factual-release
-fallback. It requires the live dispatch claim and the retained request-to-model-operation binding.
-The binding's factual output selects the retained draft release; its HPN calculation supplies the
-exact method, factual ancestry, values digest and knowledge cutoff. The operation selects the existing
-approved pick policy, protocol, finalized dataset and dataset admission. If any request, operation,
-claim, attempt, lease, factual, HPN, policy, protocol, dataset or admission identifier disagrees, stop
-the dispatch as stale or deterministic authority failure. Do not substitute the current public
-release or a test fixture. Migration 0086 enforces the retained-release exception at observation-set
-finalization and requires the same live binding, pick policy and bound HPN calculation.
-
-Successful execution retains the native governed pick-PAV v4 execution and its governed component
-manifest. On restart, inspect the model operation's retained `pick_run_id`; when present, the pair
-coordinator reuses it without rematerializing or refitting. When `pick_run_id` is still absent after a
-crash, a replacement claim for the same request may adopt the exact retained component: the retained
-v4 execution must authenticate against its original dispatch attempt, and the replacement claim must
-independently remain live through lookup and operation acceptance. Do not rewrite the execution's
-historical claim envelope or accept it under an expired replacement claim. A deterministic
-observation or validation failure is not a reason to claim another attempt. Allow the existing
-dispatch attempt ledger to retry only transient PostgreSQL, artifact-custody or local runtime
-failures. This boundary remains local, private, non-production and publication-prohibited and does
-not by itself qualify a model pair, prepare a valuation cohort or activate a batch.
-
-The admitted player-contribution component is available to the same local, private coordinator for
-the later model-pair composition. Its fixed methodology is
-`afl-trade-admitted-player-candidate/v1` under
-`afl-trade-player-contribution-model-protocol/v2`. It fits a ridge candidate against the governed
-role-and-era replacement baseline from the exact finalized dataset, admission, feature members joined
-under its declared knowledge policy, and target spell metrics selected by the operation. The protocol
-owns the scalar value unit,
-feature definitions, partition windows and embargo. The candidate configuration owns the baseline,
-ridge penalty, validation thresholds and interval coverage level. Neither the dispatch caller nor an
-operator may override those values at execution time.
-
-For candidate version 1, verify the retained configuration uses a games-played-weighted 25th
-percentile replacement level per role and era, minimum one game, minimum one training observation per
-group, ridge lambda `1`, 80% interval coverage, and minimum one comparable validation observation.
-Both relative MAE and relative RMSE must improve by at least 1% over the games-only comparator, and
-incomplete prediction coverage must fail closed.
-
-Before a run, require one live current dispatch claim, the exact request-to-operation binding, the
-bound private factual output, and identical factual release, candidate and source-member ancestry in
-the dataset and admission. An admitted-player factual-output v2 must additionally bind that exact
-dataset, admission, and canonical source-capture set. The HPN path's factual-output v1 has no direct
-dataset fields, so it is accepted only when the exact operation-selected dataset and admission IDs
-match the loaded candidate and its exact release, candidate, and source-member digest, and when the
-v1 capture binding's exact capture and snapshot occur in the admission's content-addressed source
-set. All other dataset, admission, source-rights,
-protocol, and run-start checks remain mandatory. Each source-rights proposal gets one fresh run-start
-evaluation. Multiple
-captures may share that proposal only when their retained Gate 0-A request ancestry is identical apart
-from evaluation time; disagreement is a deterministic failure. Never substitute a current dataset,
-protocol, public factual release, fixture, fabricated evidence, caller principal or caller execution
-mode. The existing human authorization workflow remains separate and unchanged.
-
-A successful native run retains its fitted model, baseline comparison, validation, calibration,
-interval, subgroup, sensitivity, leakage, model-card and diagnostics artifacts, then registers the
-governed player component with full dataset, admission, protocol and Gate-ledger ancestry. On replay,
-authenticate the component against the original immutable attempt and independently authenticate the
-replacement claimant as current. An exact retained component returns without rematerializing the
-observation set, issuing a second model-run authorization or retraining. The model-evidence composition
-now pairs it with the genuine pick component through the existing model-pair coordinator, but the
-local worker now invokes that composition when exact model-pair and cohort construction dependencies
-are supplied. The command-line composition still lacks that genuine configuration; this wiring does
-not establish native PAV execution or a successful genuine-data rehearsal. No new player
-retry ledger or current pointer is part of this slice. Migration 0089 adds
-only the coordinator's least-privilege reads, immutable inserts and narrowly scoped row-lock/update
-permissions required by the existing append-only model-run and artifact-custody triggers.
-Migration 0102 adds the admitted-player factual-output v2 parent, exact source-capture and
-spell-batch authentication, and request-scoped replay semantics. It preserves legacy v1
-candidate/release uniqueness with partial indexes, while allowing a later dispatch request to bind
-the same sealed v2 candidate and release through its own immutable output. Its model-run guard counts
-distinct run receipts and distinct proposal identities, not capture rows, after authenticating every
-capture-level admission evaluation.
-
-The genuine local player adapter measures execution ancestry at run start. It derives the Git root
-from the executing module, resolves the exact commit, requires a clean checkout including untracked
-files, hashes the actual dependency lock and Node executable, and retains the fixed candidate
-configuration plus a generated digest manifest of every tracked application source file captured
-when the candidate process loaded. Container identity is recorded as unverified unless a separately
-authenticated boundary supplies it; the adapter does not infer non-containerization. It does not accept an
-operator-authored checkout, commit, artifact set or clean-worktree claim. It rechecks the same commit,
-clean status, lock hash and loaded source hashes after retention; a dirty checkout, changed lock,
-stale loaded process or unstable file fails before model-run authorization.
-
-The genuine player request adapter accepts only a request ID and its current claim. It loads the
-already-bound model operation from PostgreSQL and derives the player dataset, admission, protocol,
-factual output and HPN calculation from that immutable record. There is no CLI argument for selecting
-or overriding those targets.
-
-For the issue 574 genuine diagnostic, preserve the real 2026 capture/recording timestamps and select
-`retrospective_as_captured_at_dataset_creation`; do not backdate evidence to make the historical rows
-look point-in-time. The exact five rows are Adam Saad/Carlton 2021 and Jeremy Cameron/Geelong 2021
-(`train`), Jordan Dawson/Adelaide 2022 (`calibration`), Josh Dunkley/Brisbane 2023 (`validation`), and
-Brodie Grundy/Sydney 2024 (`final_test`). Use the first five home-and-away appearances after the
-transfer as the feature window and the remaining home-and-away appearances that season as the target
-window. Register the scalar exactly as `0.05 * games + 0.08 * goals + 0.01 * Brownlow votes + 0.01 *
-coaches votes`; verify goals conserve to match rows, Brownlow votes sum to six per match and scoped
-AFLCA votes sum to 30 per matched match. Every one of the four scalar feature metrics must be present
-as authenticated measured or conservation-derived evidence; omission is not zero. Where unrelated
-AFLCA recipients remain unresolved, preserve every positive source-native recipient row in the
-content-addressed conservation input. Derive a selected player's zero only after those resolved and
-unresolved positive rows exactly conserve both club goal totals, six Brownlow votes and 30 AFLCA
-votes for the match; a caller-asserted completeness certificate is not evidence.
-Treat the result only as a private execution/replay
-diagnostic: five selected transfers and a single validation row do not support population, historical
-backtest, Gate 3, production or publication claims.
-
-Run the positive migrated tracer only against a disposable loopback `statly_outcomes_test` database
-that already contains the genuine bound operation. Supply its active claim custody through the
-`AFL_GENUINE_ADMITTED_PLAYER_DATABASE_URL`, `AFL_GENUINE_ADMITTED_PLAYER_REQUEST_ID`,
-`AFL_GENUINE_ADMITTED_PLAYER_CLAIM_ID`, `AFL_GENUINE_ADMITTED_PLAYER_LEASE_TOKEN` and
-`AFL_GENUINE_ADMITTED_PLAYER_ARTIFACT_ROOT` environment variables, then run:
-
-```sh
-npx vitest run --config vitest.config.outcomes-int.ts \
-  tests/outcomes-integration/afl-genuine-admitted-player-provisioned-postgres.test.ts \
-  --coverage.enabled=false
-```
-
-Obtain the claim values from the running local coordinator that owns a fresh request with no retained
-player component; do not recover or copy lease tokens from database or log files. The tracer fails
-closed unless migration `0090` is present, executes the component once, repeats the same request, and
-proves the second result is the same retained run without a second native execution. With none of the
-provisioned values it is skipped; a partial configuration fails, and neither case is replaced by
-fixture data.
-
-The retained issue 574 proof used request
-`private-valuation-dispatch:90879942135e996b4e3f08ad1be825dd3f5dc633ccab88b03585a3cc6f8e3b7c`,
-operation
-`private-valuation-model-operation:c71662b13d1d2682d33b8d4c65877f1087f99078423fa9903138713e0b4b8144`,
-dataset `dataset:01948eb2e5da047017f0d862c474a40eddefa5344568989a79b8748de02ad62a`,
-admission
-`dataset-admission:e2d4113118567e1f3f4674eef0a6909779368b61ff4ef691f43573d2a526ca90`
-and protocol `model-protocol:25e1fb6fa2edd333000aa2461fa6153068d548bdf23473331059ab16601a693e`.
-Clean commit `43bb49e57f9120d77b7b36a6df92fefbf195dd9e`, Node runtime attestation and seed 574 produced native
-run `model-run:fafb4db94aa683924aa6f9ff3efc4bcbaee4d537861e3a7e925c0c0aedbdb2c5` and player component
-`model-run:02c9bdd6b41a00028f41d0831adfe5606f97767a0bac3a7263fadcaeb1f56033`.
-The tracer then observed exactly one native run and one component after replay. Validation improved
-both MAE and RMSE by 77.3651% on its one comparable validation row; final test improved both by
-90.9550% on its one row, which was inside the calibrated 80% interval. Record these values as a
-bounded execution diagnostic, not as model-quality or population evidence. HPN and pick remained
-`not_executed`; qualification, pair selection, Gate 3, activation and publication remained absent.
-
-To request the same coordinator ad hoc, supply a stable operation key that can be reused after process
-or response loss:
-
-```sh
-npm run outcomes:valuation:run-local -- \
-  --scope 'afl-men:<year>-trades' \
-  --operation '<stable-incident-or-recalculation-key>'
-```
-
-The command is backend-only and fails closed unless the database is loopback PostgreSQL named exactly
-`statly_outcomes_test`. Reusing the operation key returns or completes the exact retained request; do
-not substitute a random key merely because the first command lost its response.
-
-Changed factual evidence now runs through the shared recalculation coordinator's model-evidence and
-prepared-cohort stages before batch execution. If exact construction dependencies have not been
-supplied, the runtime throws `MISSING_CONSTRUCTION_CONFIGURATION` and does not execute a new batch
-for that changed evidence. This is a configuration blocker, not a completed valuation. The CLI does
-not yet assemble those genuine dependencies. Do not replace them with fixture admissions or inferred
-scientific approvals. Unavailable evidence fails closed; substantive no-change retains the existing
-batch reuse path.
-
-For each cohort, verify the retained capture names the expected factual-release revision, model-pair
-revision, prepared-v3 revision, and prior batch revision. Expected unavailable members remain explicit
-batch entries. Ready members use durable work cycles with at most eight concurrent executions, a
-three-attempt budget, fenced leases and heartbeats. `retry_pending` and `stale_authority` dispatches are
-rescheduled rather than marked complete. An unexpected construction, custody, or programming failure
-retains diagnostics and leaves the previous current batch unchanged. No individual generation becomes
-visible while the batch is being built.
-
-After a cause has been corrected, open a fresh three-attempt repair cycle with a stable repair ID and
-reason, then route it through a new ad-hoc request key. Reuse that new key only when recovering from a
-lost response; the exhausted request's original key continues to replay its retained terminal result:
-
-```sh
-npm run outcomes:valuation:run-local -- \
-  --scope 'afl-men:<year>-trades' \
-  --operation '<new-stable-recalculation-key>' \
-  --repair-reason '<bounded backend incident reason>' \
-  --repair-operation 'cohort-execution-repair:<64-hex-digest>'
-```
-
-Repair does not weaken or refresh factual/model authority. The immutable prior terminal cycle remains
-available, and replay of the repair operation returns the same retained cycle.
-
-Emergency withdrawal and rollback are backend governance operations, not user controls. Individual
-withdrawal appends exact batch, trade, generation, principal, and reason evidence; current reads for
-that member become unavailable without falling back to another generation. Whole-batch rollback uses
-the batch repository's fenced `rollback` transition and may target only a complete batch that was
-previously active. It advances one batch pointer, retains the replaced transition, and never loops
-through per-trade heads. Do not label activation of a never-current batch as rollback, edit a batch or
-receipt, or use a factual/publication rollback as private calculation authority.
-
-Verify an automatic run by checking:
-
-1. one retained dispatch request and its terminal or rescheduled status;
-2. one cohort capture and execution cycle for the exact authority revisions;
-3. one work row per ready trade, contiguous attempts, and retained causes for unavailable or exhausted
-   work;
-4. exhaustive batch membership and counts equal to the prepared-v3 trade set;
-5. one current-batch transition and revision, with unchanged replay creating no additional generation,
-   batch, or lifecycle receipt;
-6. archive summary, detail, internal reader API, and exact JSON artifacts authenticate under the same
-   generation and projection manifest for each current ready member; and
-7. unavailable grades render as `—` while detailed blocker, retry, and diagnostic causes remain in
-   backend evidence.
-
-The implemented operating path remains local, private, non-production, and publication-prohibited.
-Pure tests prove deterministic two-, three-, and four-club construction and the eight-worker pool
-bound. Migrated disposable PostgreSQL tests separately prove ready-generation staging/replay, atomic
-visibility, pinned reads, withdrawal/rollback, unavailable isolation, and exhaustive registration plus
-unchanged replay of a 783-member blocked cohort. The multi-club PostgreSQL fixture exercises persisted
-batch/read behavior over retained projection bytes; it is not an end-to-end production construction
-run. These fixtures are not real AFL calibration evidence. A real admitted source/model/prepared
-cohort, a complete scheduled source-to-prepared pipeline, hosted operations, registered-reader access,
-and publication Gates remain outside this proof.
-
-### Rehearsing fixture-only valuation publication
-
-Run this only as part of the same disposable outcomes command:
-
-```sh
-npm run test:outcomes:int
-```
-
-Docker must be available. For a strictly offline run, confirm `postgres:16-alpine` is already present;
-the rehearsal itself makes no provider request. Do not set an outcomes URL manually, load a checkout
-`.env`, run `test:outcomes:int:provisioned`, or substitute shared PostgreSQL. The harness creates one
-loopback-only container, passes its exact immutable container ID and generated database URL through an
-allowlisted test environment, creates a unique schema, and removes the container after success or
-failure. The provisioned command is reserved for controlled CI that already owns its disposable
-service.
-
-The local seed generates 783 deterministic factual archive trades across 1988–2025. Exactly one is
-the source-shaped `2025 Draft Pick Exchange: GWS and Western Bulldogs` rehearsal trade; the other 782
-are explicitly named synthetic local trades and exist only to exercise realistic archive volume. The
-workbook is not read, copied or authorized by this seed. Both captured batches, all reviewed
-identities and the fixture rights record use provider `statly_local_fixture` and `fixture://statly/`
-references. The live provider-ingestion command rejects this provider, so these rows cannot be
-mistaken for captured Draftguru or official-AFL facts.
-
-The valuation test must prove this sequence:
-
-1. Seed the deterministic 783-trade `test_fixture` factual archive and authenticate its exact active
-   factual release, candidate, projection, governed trade, identity, match, and acquisition-spell
-   ancestry. Verify 38 years, 21 trades in 2025, 20 trades in 1988, and 783 trades in total.
-2. Fabricate baseline and replacement value evidence for only the governed archive trade. Mark every
-   artifact `productionEligible: false`, `liveSourceAccessed: false`, and
-   `providerRightsExpanded: false`.
-3. Persist the value inventories, custody receipts and indexes; register and validate the sealed
-   publication/projection pairs; and record fixture-only Gate 4 and Gate 5 decisions that pin those
-   exact identifiers in `test_fixture`.
-4. Activate baseline, activate replacement, republish the still-eligible superseded baseline as the
-   explicit rollback, withdraw baseline to the original empty value scope, and recover replacement.
-   Never infer fallback selection. Never attempt to republish a withdrawn publication.
-5. Confirm the factual registry state is unchanged at every valuation transition. Direct list/detail
-   reads, `/api/draft-trades/valuations`, `/api/draft-trades/[tradeId]/valuation`, projection exports,
-   and `/draft/trades/[tradeId]` must all identify the recovered replacement publication and
-   projection under `public-afl-trades-current`. A mixed request containing the governed trade and an
-   archive-only synthetic trade must preserve the governed value while returning `not_calculated`
-   with `trade-not-in-active-projection` for the synthetic member. The synthetic detail API and page
-   must render the same unavailable state rather than fail or borrow a value. An unknown trade ID
-   must retain `TRADE_NOT_IN_PROJECTION`; the fallback is valid only for a member of the active
-   governed factual archive.
-6. Create a custom-format schema dump with the container's PostgreSQL tools, close the pool, destroy
-   the generated schema, prove it is absent, and restore it with `pg_restore --single-transaction`.
-   Fresh repositories must authenticate both registries and reproduce the complete archive detail,
-   value-service responses, API data, archive-page inputs, and export rows observed before destruction.
-   Ignore only the outer API wrapper's new wall-clock response timestamp.
-7. Withdraw the restored replacement. The value selector must return `selection: none`, values must
-   return the honest `not_calculated` state, and the factual release must remain exactly active and
-   unchanged.
-
-The checkpoint is valid only when the complete disposable PostgreSQL suite passes and Docker removes
-the owned container. Retain the exact commit and final test summary; do not retain the temporary dump,
-schema, database credentials, generated Prisma output, or artifact bytes as release evidence.
-
-This procedure grants no Draftguru permission. Public factual-display authority is not
-`model_training` or `derived_feature_creation` authority, and fixture Gate decisions cannot satisfy a
-non-production or production gate. Do not add real Draftguru data, source credentials, live fitzRoy
-capture, AWS, hosted storage, a shared database, billable infrastructure, a deployed runtime, or a
-production pointer to make this test pass. If the sealed factual ancestry, fixture-only gate scope,
-projection/publication identity, dump/restore equality, or no-fallback withdrawal check fails, stop
-and repair that local boundary. Real capture, a rights-approved factual valuation dataset, model
-validation, hosted deployment, and production activation remain separate later procedures.
-
-For interactive inspection after the disposable proof passes, start the complete local stack:
-
-```sh
-npm run dev:full:local
-```
-
-The launcher owns loopback PostgreSQL on port `55432`, stores projection envelopes below ignored
-`.statly-local/afl-trade-artifacts`, runs the factual seed and valuation lifecycle before Next.js, and
-prints the active factual release, 783-trade count, governed trade, recovered valuation publication,
-and replay status. The database process holds a mode-`0600`, ignored nonce handoff under
-`.statly-local/` only while it is running; the seed authenticates that nonce and the fixed loopback
-target before any write. It must not export AWS or source credentials. In another terminal:
-
-```sh
-curl -fsS 'http://localhost:3000/api/draft-trades?year=2025'
-curl -fsS 'http://localhost:3000/api/draft-trades?year=1988'
-curl -fsS 'http://localhost:3000/api/draft-trades/methodology'
-```
-
-From 2025, take the `tradeId` whose title is
-`2025 Draft Pick Exchange: GWS and Western Bulldogs`, set `TRADE_ID` to that exact value, and inspect
-the publication list:
-
-```sh
-TRADE_ID='<tradeId returned above>'
-curl -fsS -G 'http://localhost:3000/api/draft-trades/valuations' \
-  --data-urlencode "tradeId=$TRADE_ID" \
-  --data-urlencode 'view=current' \
-  --data-urlencode 'limit=1'
-```
-
-Then inspect `/draft/trades/<tradeId>`,
-`/api/draft-trades/<tradeId>/valuation`, `/api/draft-trades/<tradeId>/export`, and
-`/api/draft-trades/export?year=2025`. The value list, value detail, methodology, and page must resolve
-the recovered publication/projection pair; factual detail and both CSV exports must resolve that same
-trade and factual archive. Re-run `npm run dev:outcomes:seed` while PostgreSQL remains up. It must
-report `783 archived trades` and `Verified` for both factual and valuation state and must not append a
-new active identity. Also open a 1988 synthetic trade and verify its factual detail renders while its
-valuation API and page report `not_calculated` under the same active publication.
-
-The interactive state intentionally ends with replacement active so it can be inspected. Rollback and
-withdrawal proof comes from the immediately preceding seed lifecycle and the disposable integration
-test: replacement to baseline, baseline withdrawal to `selection: none`, and replacement recovery,
-with the factual pointer unchanged at every transition. Do not manually rewrite registry tables to
-demonstrate those states. Stop the launcher normally; local bytes are disposable and recoverable only
-as local development state, not as release evidence.
 
 ### Reviewing provider identities and matches
 
@@ -3541,8 +2461,7 @@ field-level reconciliation → reviewed factual candidate → atomic release. It
 
 ## Publishing a factual outcome release
 
-A factual candidate is independent from a valuation candidate. It may publish governed descriptive
-outcomes without approving a model, and its approval cannot activate valuation.
+A factual candidate may publish governed descriptive outcomes without approving a model.
 
 1. Capture the current factual pointer and registry revision. Build an
    `afl-trade-factual-release-candidate/v3` that embeds its exact
@@ -3633,97 +2552,7 @@ inert URL; only the explicitly named migration command may target configured inf
 the pure fixture state machine or synthetic adapter tests is not activation. Keep the runtime in
 explicit `disabled` mode until the migration is rehearsed on a disposable target and real decisions,
 target approval, restore evidence, and production verification are approved. Once configured,
-PostgreSQL mode still serves nothing until an exact factual or valuation pointer is active.
-
-## Admitting a factual valuation dataset
-
-This procedure creates private model-input evidence only. It cannot publish a value or grade.
-
-1. Select one finalized factual candidate and its exact release-v2 manifest, private member-set root,
-   current content-addressed release record-state and approval event, archive dataset, source-snapshot
-   set, metric registry and acquisition-spell rule. Reject legacy release/dataset records and any
-   superseded, withdrawn or unfinalized candidate. The approval event must be the latest approval after
-   the current validation event and must name the record head's current factual-review decision. Public
-   activation is not required. Require the candidate's recorded creation time to equal its canonical
-   finalization time; reject a claimed seal that predates or postdates the candidate bytes.
-2. Resolve the governed corpus-to-factual-candidate lineage commitment, then require a current Gate 2
-   decision that pins the exact corpus, lineage commitment, factual release and factual candidate. Gate
-   2 must not name the future dataset. Do not infer ancestry from dates, counts, names or provider labels.
-3. Pre-register the dataset-v4/player-row-v3 specification: stable player/acquisition-spell row
-   grain, prediction cutoff, target horizon and maturity, value unit, role/era/censoring policies,
-   chronological train/calibration/validation/final-test windows, embargo, exact
-   player/event/acquisition-spell leakage groups, and one knowledge-join policy. Use
-   `point_in_time_as_known_by_prediction_cutoff` for an original-vintage backtest. Use
-   `retrospective_as_captured_at_dataset_creation` only for an explicitly labelled current
-   retrospective diagnostic; retain the real late knowledge timestamps and never claim historical
-   availability. Dataset v4/row v3 does not admit draft-pick rows.
-4. Under the evidence authenticator's transactionally consistent read, load every exact typed factual
-   member, current player/club identity assignment, event/acquisition-spell/lineage version, and retained
-   dataset, exclusion, extractor, configuration, feature, target, value-unit, role, era, censoring and
-   inclusion-policy artifact. Member IDs and record digests are independent and both must match the
-   sealed factual candidate; do not reinterpret the v3 record digest as a newly invented JSON hash.
-   Authenticate canonical provider-resolution decisions and exact current resolution/assignment heads;
-   require their environment, scope, competition, season, native-ID namespace and temporal-alias range
-   to cover the row. Then derive the complete event-to-spell-to-edge mapping from authenticated
-   candidate member joins. One event may map to multiple spells, but every event/spell pair and every
-   referenced edge must be represented exactly once.
-   Verify every artifact's exact media type, length, digest and creation time; the dataset bytes must be
-   the canonical ordered row set. Quarantine rather than coerce unresolved, conflicting, or missing
-   evidence. Exclude round-grain achievements and reconciled metrics until their exact grain and
-   match/valid time are represented.
-5. Materialize rows in unique stable-row-key order with contiguous ordinals. Carry effective-from/
-   through time separately from recorded-at knowledge time. Under the point-in-time policy, reject a
-   feature known after its cutoff or prior-partition labels not known before the next prediction origin
-   plus embargo. Under the retrospective policy, require all feature knowledge no later than the
-   canonical dataset creation instant and retain the late timestamps unchanged. Under either policy,
-   reject a feature reused as its own target, a target outside the future valid-time window, or a
-   leakage group in multiple partitions. The three leakage values must equal the row's stable
-   acquisition-spell subject, stable event subject, and player IDs; exact spell/event version IDs
-   remain provenance and must not split revisions of one subject across partitions. Never accept
-   producer-defined aliases.
-6. For every source capture in the sealed factual candidate, authenticate its unique content-addressed
-   consumed-field set and exact corpus source mapping. Recompute the field-set root and require the Gate
-   0A requests to equal the complete field/use preimage. Load the exact retained source-snapshot manifest
-   and require its captured-field set to equal the conservative v1 consumed-field set; never key this
-   check only by source snapshot or trust the candidate's digest without its preimage.
-   Require a Gate 0A evaluation for both `model_training` and `derived_feature_creation` before feature
-   extraction and a second fresh evaluation at the exact admission instant. Terms expiry is exclusive;
-   public factual-display approval is insufficient.
-7. Require content-addressed analytical-authority and operational-authorization receipts for the exact
-   `materialize_feature_dataset` command before dataset creation, and require both to remain current at
-   admission. Emit the `afl-trade-dataset-admission/v3` receipt only after the
-   authenticator, canonical Gate 2 resolver, Gate 0A evaluator, membership closure, byte verification,
-   and authority checks all pass. The receipt binds the dataset to Gate 2; Gate 2 does not bind the dataset.
-8. Before any model run, create one content-addressed executable intent for the exact registered
-   protocol, admitted dataset and sealed observation set. Re-evaluate modelling rights at the intent's
-   database start time; authenticate current Gate 2, both Gate 0A evaluation generations, analytical
-   authority, every factual metric body and every retained dataset/protocol/runtime artifact byte.
-   Admission does not survive expiry or withdrawal. Record a separate human operational receipt for
-   `execute_model_run` that names this exact intent, dataset, admission, protocol and observation set;
-   never reuse the dataset-materialization receipt or carry one receipt into another attempt. The
-   receipt must reference an already retained, currently approved governed operator-authority evidence
-   record covering the exact environment, scope, competition, seasons and principal. Provision and
-   approve that authority through the isolated governance registry; the model-run writer must not mint
-   or approve its own operator authority.
-9. Issue the short-lived run authorization using database time. PostgreSQL must recheck the exact four
-   Gate 2 lineage artifacts, the complete admitted source-rights proposal set, current Gate 0A receipts,
-   exact run-start request and model-training field-use parity, exclusive rights/revalidation expiry,
-   current analytical authority and the unexpired governed human operational receipt, then report exactly one
-   new authorization for the intent. An exact retry may inspect the stored record but must not issue a
-   second authorization. Consume it atomically immediately before starting the executor; a zero-row
-   consumption means the job has lost authority and must stop without fitting.
-10. Persist the completed run before reporting success. The run is immutable and must bind the exact
-    intent and authorization. If fitting completes but run persistence fails, record an operational
-    incident and reconcile the immutable failed run; never execute that intent again. Any retry uses a
-    new job attempt, new content-addressed intent and new human operational receipt.
-
-The PostgreSQL/object-storage model-run authority adapter and append-only persistence schema are
-implemented, but the runtime is still private and unmounted. Stop if retained bytes, current
-release/event evidence, Gate ledgers, source-rights artifacts, fresh Gate 0A receipts, current
-analytical authority, or human operational authorization are missing. The authority path does not fit
-a model or supply Gate 3 model-validity evidence. Do not claim a real model, numerical grade or
-valuation publication until an executor has produced an immutable run and the later independent gates
-have approved its exact artifacts.
+PostgreSQL mode still serves nothing until an exact factual pointer is active.
 
 ## Grading trades on realized value (retired)
 
@@ -3735,6 +2564,12 @@ too; the pick-slot lookups, the first-stint rule and the input loader it shared 
 `valuation/pickSlots.ts`, `valuation/stints.ts` and `development/postgresGradingInputs.ts`. A stored
 realized grade batch stays in custody as evidence, but nothing reads or parses it and none is made
 again.
+
+## Governed grading programme (retired)
+
+The programme that trained valuation models, ran private valuations and prepared trade grades for
+publication is retired and its code is deleted; its migrations and tables stay. The record is in
+[the architecture document](../architecture/afl-trade-intelligence.md#retired-grading-programme).
 
 ## Exporting the asset ledger
 
@@ -3984,9 +2819,7 @@ AFL_OUTCOMES_DATABASE_URL=postgresql://<user>:<password>@127.0.0.1:<port>/<datab
   checkpoint is a finding to report, not a reason to re-tune. Checkpoint 3 rests on four trade seasons and
   the tail past tenure 7 cannot be back-tested.
 
-## Building pick values and complete trade assessments
-
-### Registering the HPN reference benchmark
+## Registering the HPN reference benchmark
 
 HPN Draft Pick Value Chart v3 is an attributed external benchmark, not a recurring scrape and not the
 Statly production model:
@@ -4000,128 +2833,7 @@ Statly production model:
    residual distribution.
 3. Reject rookie, pre-season, mid-season, mini-draft, future-position-unknown and out-of-range inputs.
    Do not extrapolate. Do not mix `career_pav` with Statly contribution units inside a package sum.
-4. Compare the benchmark with the training-only Statly monotone baseline and the fitted pathway model.
-   Record differences and sensitivity; HPN never supplies training labels, final grades or current
-   realized outcomes.
-
-### Fitting the Statly pick model
-
-1. Build independent datasets for national, rookie, pre-season, mid-season and other supported
-   pathways. Use actual selection identity and point-in-time facts; never pool pathways merely to meet
-   sample size.
-2. Fit a non-increasing training-only current-pick distribution at exact selection number, with
-   governed minimum support and no unsupported extrapolation. Freeze train/calibration/validation/final
-   test windows chronologically and keep the final test untouched by tuning.
-3. Convert player and pick outcomes to one governed Statly value unit before addition. A display layer
-   may show the HPN PAV benchmark beside Statly output, but it must label the units separately.
-4. For a future pick, estimate the contemporaneous joint distribution of eventual selection position
-   from information available at the trade cutoff, then integrate the position-conditioned pick-value
-   distribution. Preserve uncertainty and cross-asset dependence; do not substitute a fixed nominal
-   pick or use the realized ladder position retrospectively.
-5. Publish no pick value when pathway, entitlement lineage, draft year, original club, position support
-   or value-unit conversion is unresolved. Record coverage and reason codes rather than applying a
-   cross-pathway fallback.
-
-### Calculating a trade
-
-For every party and every joint simulation draw, calculate the complete directed exchange:
-
-- `packageReceived`: the common-unit value of all assets delivered to the party;
-- `packageGivenUp`: the common-unit value of all assets delivered by the party to every other party;
-- `estimatedAdvantage = packageReceived - packageGivenUp`; and
-- `finishesAheadProbability`: the party's probability of having the highest advantage, with ties split
-  across all tied leaders.
-
-Require every asset in the transaction exactly once on a received side and once on a given-up side;
-the sum of party advantages must be zero within numerical tolerance for every draw. Preserve joint
-dependence for linked picks and multi-party pools. At-trade assessments use only information available
-at the trade timestamp. Current assessments replace resolved components with observed contribution and
-retain an explicitly modelled remaining distribution; they never rewrite the at-trade estimate.
-
-The public summary must name the value unit, valuation date/knowledge cutoff, median and interval for
-received, given up and advantage, coverage/confidence, the largest drivers, and unresolved components.
-Use plain-language labels: “value received”, “value given up” and “estimated advantage”. A letter grade
-is optional, secondary and unavailable when the numerical assessment is incomplete. The expanded view
-must show each asset's at-trade value, realized contribution, remaining estimate, uncertainty and
-lineage so a user can understand why the result moved.
-
-## Scheduling an optional valuation occurrence
-
-This section begins only after an eligible factual release exists and the independent model Gates pass.
-It does not apply to factual imports or factual release activation.
-
-1. Resolve the effective source and calculation Gate decisions at the occurrence time. Never reuse a
-   stale Boolean from a previous job.
-2. Build calculation inputs that pin the environment, public scope, as-of time, knowledge cutoff,
-   valuation bundle, datasets, evidence manifests, source registers, views, code commit, and
-   configuration artifact.
-3. Evaluate the schedule occurrence with `evaluateAflTradeCalculationSchedule`.
-4. Act on its decision:
-   - `not_due`, `skip_late`, `blocked`, and `defer_overlap`: record the decision and do not enqueue;
-   - `deduplicate`: acknowledge the already-claimed occurrence and do not enqueue again;
-   - `enqueue`: atomically insert `proposedClaim` using `dispatchKey` as a unique key, then enqueue only
-     if that insert succeeds.
-5. If another worker wins the unique claim, treat the delivery as `deduplicate`. Do not create a second
-   job with a random identifier.
-6. Persist the schedule decision and claim as operational evidence. Queue delivery itself is not the
-   durable calculation record.
-
-The periodic calculation `calculationAsOf` must equal the aligned schedule occurrence. A full
-historical recalibration is not a normal scheduled calculation; use the model-change procedure below.
-
-## Running and retrying an optional valuation calculation
-
-1. Create the run with `queueAflTradeCalculationRun`, capturing the active publication pointer as
-   `lastGoodAtStart`. This snapshot is evidence, not a mutable serving pointer.
-2. Atomically persist the queued run before dispatching worker work.
-3. Start only the current queued attempt and issue a bounded lease. Persist the resulting running state
-   using compare-and-swap on the expected attempt identifier.
-4. Heartbeat before lease expiry. A late worker cannot renew an expired lease.
-5. Persist one terminal outcome:
-   - success pins the exact publication and projection candidate but does not activate either;
-   - failure records classification, retry eligibility, public-safe summary, and diagnostics artifact;
-   - cancellation retains execution and lease evidence when work had started.
-6. Accept a successful result only from the current attempt and current unexpired lease. Stale workers
-   and mismatched leases must fail closed.
-7. Retry only a failure explicitly marked retryable. A retry appends a new content-addressed attempt;
-   it does not rewrite or delete the failed attempt.
-8. Do not retry a terminal failure until its cause and evidence have been reviewed.
-
-Persist transitions transactionally or with revision compare-and-swap. The pure transition functions
-validate state; a runtime adapter must still prevent concurrent writers from both persisting divergent
-successors.
-
-## Valuation publication after calculation
-
-A successful calculation is a candidate, not an active publication.
-
-1. Verify all candidate manifests and artifacts by identifier and digest. For publication v3, replay
-   the complete evidence-source, trade-materialization, aggregate-materialization, document-set, stored
-   document, schema-bundle, and parity envelope and derive projection v2 from that replay. A compact
-   projection v1 manifest is valid only for the legacy publication v2 migration path.
-2. Complete model-change review when the candidate changes or recalibrates a model release.
-3. Resolve fresh effective Gate 3, Gate 4, and Gate 5 decisions for the exact candidate and environment.
-4. Configure the candidate artifact source to open only the requested projection identifier and to
-   enforce the repository byte limit before returning data. Mount the exact release once; do not query
-   by scope or `latest`. Verify the concrete source rejects an oversized object before complete-payload
-   allocation with a contract test against the deployed adapter.
-5. Rehearse representative list, detail, methodology, and explicit valuation-API reads using one
-   captured registry selection. Confirm publication, projection, scope, value unit, bundle, views,
-   cohorts, exclusions, registry revision, document counts, item ordinals, and calculation/knowledge
-   times match. Confirm no artifact or external source is read after mount.
-6. Exercise current, stale, failed-candidate-retained, expired, source-error, malformed-release, and
-   clock-regression cases. Expired or unavailable output must not serve, and moving a clock backward
-   must not reactivate it. Restart or remount the serving process and confirm the PostgreSQL
-   `outcome_projection_freshness_high_water` compare-and-set restores the durable monotonic minimum
-   before freshness evaluation, so restart cannot reactivate an expired release.
-7. Apply publication-registry commands in their allowed order. Only the registry's governed publish
-   transition may change the active pointer.
-8. Confirm the resulting active pointer, registry revision, projection identity, and representative
-   public reads all refer to the same release.
-9. Preserve the previous release and recovery evidence for the declared rollback window.
-
-Never update the active pointer from the calculation worker, scheduler, health evaluator, API route, or
-UI. Never substitute an ungoverned candidate when a published projection is unavailable.
+4. HPN never supplies training labels, final grades or current realized outcomes.
 
 ## Health evaluation and alerts
 
@@ -4140,33 +2852,10 @@ failure does not authorize the workbook, a candidate release, legacy Firestore d
 release to become current. The factual registry remains unchanged until an authorized withdrawal or
 recovery command succeeds.
 
-### Valuation health
-
-Build `AflTradeOperationalHealthInput` from fresh source-rights evidence, the exact active valuation
-pointer, projection verification, latest calculation run, and reviewed thresholds. Persist the
-resulting content-addressed snapshot and route every alert. The implemented evaluator recommends
-action; adapters and authorized operators execute it.
-
-| Alert                                | Immediate response                                                        | Publication handling                                                  |
-| ------------------------------------ | ------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `source_rights_not_approved`         | Stop new collection and calculation; open the source-withdrawal procedure | Withdraw an active numerical publication through the registry         |
-| `active_projection_integrity_failed` | Quarantine the projection and investigate artifacts and storage           | Withdraw the affected active publication                              |
-| `active_projection_unavailable`      | Investigate serving/storage and suppress numerical reads                  | Keep registry history unchanged during a transient outage             |
-| `active_publication_stale`           | Confirm ingestion and calculation freshness                               | Serve only with the public stale warning while still eligible         |
-| `calculation_attempt_stalled`        | Fence the lease, record an expiry failure, and investigate the worker     | Keep the active publication unchanged                                 |
-| `calculation_failed_retryable`       | Apply bounded retry policy                                                | Retain last-good if it remains source- and projection-eligible        |
-| `calculation_failed_terminal`        | Stop automatic retry and investigate diagnostics                          | Retain eligible last-good; otherwise suppress or withdraw as required |
-| `candidate_awaiting_governance`      | Begin validation and Gate review                                          | Do not activate the candidate                                         |
-| `no_active_publication`              | Confirm whether this is expected pre-release state                        | Suppress numbers; do not fabricate a fallback                         |
-
-Recommended thresholds must be reviewed per environment and evidence velocity. Changing a threshold is
-an operational configuration change with its own artifact and delivery record.
-
 ## Withdrawal and recovery
 
 Withdrawal stops serving the affected release and preserves its audit trail. It is not deletion, and
-it is not permission to reactivate an older release automatically. Factual and valuation withdrawals
-use separate registries and must be evaluated independently.
+it is not permission to reactivate an older release automatically.
 
 ### Factual release withdrawal
 
@@ -4198,55 +2887,9 @@ clears its pointer and does not reactivate a superseded release. A superseded re
 after fresh validation, Gate 4 and Gate 5 decisions, and a separate current operational activation
 authorization advance the registry revision.
 
-Withdrawing a factual release requires reassessing every valuation publication that depends on it. It
-does not silently withdraw or reactivate a valuation; the valuation registry must record its own
-governed action.
-
-### Valuation publication withdrawal
-
-1. Stop new work if the incident affects source permission or calculation validity.
-2. Capture source, projection, health, registry, deployment, and incident evidence before mutation.
-3. Apply the publication registry's `withdraw` command with an authorized actor, evidence identifier,
-   timestamp, and reason.
-4. Confirm the active pointer no longer selects the withdrawn publication and numerical API responses
-   resolve to a truthful non-numerical contract state.
-   Also confirm a previously mounted adapter cannot serve after its captured selection is no longer
-   active; repository freshness does not override registry authority.
-5. Purge downstream caches or projections only where the approved withdrawal duties require it; retain
-   audit evidence according to policy.
-6. Investigate and prepare a new or previously published candidate through fresh validation and Gates.
-7. Activate recovery only through the normal governed publication path. Never backdate activation or
-   decrement registry revision. Do not use a backward clock, failed-candidate retention, a `latest`
-   lookup, or an exception fallback to make expired or superseded output active again.
-
-An analytical authority rollback is separate from publication withdrawal. Follow the authority event
-ledger and its recorded rollback window; do not use a publication incident to switch the protected
-fantasy database or credentials.
-
-## Recalibration and model change
-
-Full historical recalibration occurs only through an explicit model release:
-
-1. Pre-register the change plan before proposal and candidate evaluation.
-2. Build a distinct candidate valuation bundle containing both governed component protocols and model
-   runs.
-3. Create an append-only model-change review record describing every changed area and its materiality.
-4. Attach baseline, temporal, calibration/coverage, subgroup, sensitivity, leakage, lineage, public
-   contract, shadow, and rollback-rehearsal evidence.
-5. Obtain at least two unique reviewers independent of the proposer. Advancement requires every
-   reviewer to recommend it.
-6. Treat `recommend_gate_3_review` as a recommendation only. Submit the exact protocols, runs, bundle,
-   review, and evidence to the Gate 3 decision ledger.
-7. Keep the candidate in shadow until subsequent product and publication Gates pass.
-8. Monitor the published release under its declared plan and retain the rollback evidence.
-
-A value-unit change requires a new value unit and explicit compatibility treatment. It must not
-silently rewrite prior values or comparisons.
-
 ## Verification and incident record
 
-For every source capture, import, factual publication, live valuation schedule enablement, valuation
-publication, withdrawal, recovery, or model release, record:
+For every source capture, import, factual publication, withdrawal or recovery, record:
 
 - exact deployed commit and deployment identifier;
 - effective source and Gate decision identifiers;
@@ -4254,8 +2897,7 @@ publication, withdrawal, recovery, or model release, record:
   arguments, mapping/schema version, and retention disposition as applicable;
 - import run, reconciliation report, exception review, identity/lineage decision, metric registry,
   acquisition-spell rule, factual release, and effective-through identifiers as applicable;
-- schedule decision, dispatch claim, run, attempt, health, review, bundle, publication, and projection
-  identifiers as applicable;
+- schedule decision, dispatch claim, attempt, review, and projection identifiers as applicable;
 - commands/checks run and their outcomes;
 - representative PostgreSQL release-view, JSON API, and responsive UI smoke
   evidence as applicable;
@@ -4265,7 +2907,7 @@ publication, withdrawal, recovery, or model release, record:
 Use disposable fixtures for rehearsal. Never point tests at `prisma/dev.db`, protected fantasy data, or
 production public-outcomes data. A local build or fixture pass is not workbook provenance, upstream
 permission, object-storage readiness, PostgreSQL readiness, factual release approval, deployment, Gate
-approval, production health, or valuation publication evidence.
+approval, or production health.
 
 ### Correcting admitted special-entitlement facts
 
@@ -4685,8 +3327,7 @@ fixes `purpose: hpn_season_pav_attribution_only` and
 the stored facts; non-appearances are ignored, never inferred. Each proposal still needs its rule-bound
 review decision and repository registration. The shared exact-acquisition guard rejects v3 on every
 metric, release, valuation dataset and player PAV observation consumer; only
-`outcome_hpn_pav_calculation_player` accepts it. The postseason authority and postseason observation
-contract reject it explicitly, and the v2 HPN input finalizer accepts it through
+`outcome_hpn_pav_calculation_player` accepts it. The v2 HPN input finalizer accepts it through
 `outcome_acquisition_is_appearance_membership` (the legacy v1 finalizer does not). Trade attribution, pick
 benchmarks and realized contribution therefore still require reviewed entry spells.
 
@@ -4702,7 +3343,7 @@ window first. Two reviewed spells, or two v3 spells, for one player and club sti
 HPN season input building and its finalization guard bind each player-stat row to exactly one current
 v3 spell, or to a legacy spell recorded before registration existed, and never to a reviewed spell
 (`outcome_hpn_acquisition_spell_source_current`, migration 0248). The per-row
-`outcome_hpn_acquisition_spell_is_current` that the postseason projection uses is unchanged. A
+`outcome_hpn_acquisition_spell_is_current` is unchanged. A
 retained input set with rows bound to a reviewed spell stops reading as current authority as soon as a
 season spell covers those rows; replay the season to replace it. Fixture registration does not
 establish genuine admission, PAV or grading.
@@ -5107,20 +3748,3 @@ source of the original trade. Unrelated captures are excluded; canonical corpus 
 unchanged. Every included capture still passes scope, knowledge-cutoff, exact receipt and current
 source-rights checks. Missing or withdrawn entitlement authority rejects construction. Existing
 releases remain immutable; construct a successor with actual operation timestamps and verify replay.
-
-### Historical pilot promotion anchors and trade years
-
-Migration 0226 corrects the exact Jeremy Cameron cohort binding: a promotion-backed lineage's
-`valid_from_season` and `valid_through_season` come from its source promotions' anchor years, while
-the retained canonical trade can have an earlier event year. The reviewed Cameron source promotion is
-anchored to 2021 and contains the exact 2020 trade. Binding requires that exact 2021–2021 anchor
-range, rather than using the trade year as its source anchor. It still requires the exact 2020
-canonical event, immutable release membership,
-current Gate 2 and source rights, reviewed acquisition spell, postseason context and live dispatch
-claim. Migration 0227 permits the immutable release to contain other transactions, while requiring
-exactly one reviewed Cameron event version in its sealed membership. The reader authenticates every
-member's bytes but returns only Cameron as the pilot cohort trade. These corrections grant factual
-binding only. Migration 0228 binds the reviewed spell's native player and receiving-club IDs to
-the unique approved player asset in that exact event's sealed release. It does not assume display
-name-shaped IDs; the release member's retained hash authenticates the comparison. Numerical
-qualification, grading and public activation follow separate checks.
