@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils';
 
 import { DAWSON_SEASONS, DAWSON_TRADE } from './dawsonExample';
-import { f1, lastOf, round, sum, tenthsAddingTo } from './explainerFormat';
+import { f1, f2, lastOf, round, sum, tenthsAddingTo } from './explainerFormat';
 
 const expected = DAWSON_TRADE.expected2026;
 const last = lastOf(DAWSON_TRADE.dawsonLine);
@@ -15,10 +15,10 @@ export const EXPECTED_SHOWN: readonly number[] = (() => {
   return [...seasons, round(round(expected.total, 2) - sum(seasons), 2)];
 })();
 
-type Step = { label: string; value: number; shown: number; from: number; played: boolean };
+type StintSeason = { label: string; value: number; shown: number; played: boolean };
 
-/** Each season as a step that starts where the one before it ended, from 2022 to his expected end. */
-export const STINT_STEPS: readonly Step[] = (() => {
+/** Each season's own PAV, 2022 to 2032, then 2033 to 2041 as one entry. */
+export const STINT_SEASONS: readonly StintSeason[] = (() => {
   const played = DAWSON_SEASONS.map(({ season, dawson }) => ({
     label: String(season),
     value: dawson.total,
@@ -32,16 +32,15 @@ export const STINT_STEPS: readonly Step[] = (() => {
     shown: tenths[i] ?? 0,
     played: false,
   }));
-  let from = 0;
-  return [...played, ...ahead].map((step) => {
-    const placed = { ...step, from };
-    from += step.value;
-    return placed;
-  });
+  return [...played, ...ahead];
 })();
 
+const PLAYED = STINT_SEASONS.filter(({ played }) => played).length;
+const LATER_SEASONS = 9;
 /** A column a season, and a wider last one because it holds nine. */
-const COLUMNS = { gridTemplateColumns: `repeat(${STINT_STEPS.length - 1}, 1fr) 1.8fr` };
+const COLUMNS = {
+  gridTemplateColumns: `repeat(${STINT_SEASONS.length - 1}, minmax(0, 1fr)) minmax(0, 1.8fr)`,
+};
 
 /** A year under a chart: ’26 on a phone, 2026 where there is room. */
 function ShortYear({ label }: { label: string }) {
@@ -53,75 +52,91 @@ function ShortYear({ label }: { label: string }) {
   );
 }
 
-const TOP = 185;
-const pc = (v: number) => `${(v / TOP) * 100}%`;
+const small = 'text-[0.6875rem] tabular-nums sm:text-sm';
 
-export function StintStaircase() {
+/** One column a season on one baseline, with the seasons played and still to come added up under it. */
+export function StintColumns() {
+  const top = 28;
+  // Nine later seasons share one column, drawn and labelled at their average.
+  const isLater = ({ label }: StintSeason) => label === expected.later.label;
+  const height = (s: StintSeason) =>
+    `${((isLater(s) ? s.value / LATER_SEASONS : s.value) / top) * 100}%`;
+  const totals = [
+    { value: last.produced, text: 'so far', span: PLAYED, rule: 'border-primary' },
+    {
+      value: last.expected,
+      text: 'expected before he leaves',
+      span: STINT_SEASONS.length - PLAYED,
+      rule: 'border-dashed border-primary',
+    },
+  ];
   return (
-    <figure aria-labelledby="stint-title" className="grid gap-3">
+    <figure aria-labelledby="stint-title" className="grid gap-2">
       <figcaption id="stint-title" className="sr-only">
-        Dawson’s PAV for Adelaide, season by season: {f1(last.produced)} so far and {f1(last.value)}{' '}
-        expected by the time he leaves
+        Dawson’s PAV for Adelaide, season by season: {f1(last.produced)} so far and{' '}
+        {f1(last.expected)} still expected
       </figcaption>
-      <div className="relative h-80 sm:h-[26rem]" aria-hidden="true">
-        {[
-          { value: last.produced, text: 'so far' },
-          { value: last.value, text: 'expected by the time he leaves' },
-        ].map(({ value, text }) => (
-          <div
-            key={text}
-            className="absolute inset-x-0 border-t border-foreground"
-            style={{ bottom: pc(value) }}
-          >
-            <span className="absolute bottom-1 left-0 flex items-baseline gap-2 max-[22.4rem]:gap-1">
-              <b className="font-display text-3xl leading-none font-black tracking-[-0.04em] max-[22.4rem]:text-2xl sm:text-4xl">
-                {f1(value)}
-              </b>
-              <span className="text-sm">{text}</span>
-            </span>
-          </div>
-        ))}
-        <div
-          className="absolute inset-0 grid gap-0.5 border-b border-foreground sm:gap-1"
-          style={COLUMNS}
-        >
-          {STINT_STEPS.map((step) => (
-            <div key={step.label} className="relative">
-              <span
-                className={cn(
-                  'absolute inset-x-0 text-[0.6875rem] font-semibold tabular-nums max-[22.4rem]:tracking-[-0.06em] sm:text-sm',
-                  step.played
-                    ? 'flex items-center justify-center bg-primary text-primary-foreground'
-                    : 'border-2 border-dashed border-primary bg-accent'
-                )}
-                style={{ bottom: pc(step.from), height: pc(step.value) }}
-              >
-                {/* The later steps are thinner than their number, so it hangs under them. */}
-                <span
-                  className={
-                    step.played ? undefined : 'absolute inset-x-0 top-full pt-1 text-center'
-                  }
-                >
-                  {f1(step.shown)}
-                </span>
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
       <div
-        className="grid gap-0.5 text-center text-[0.6875rem] text-muted-foreground tabular-nums sm:gap-1 sm:text-sm"
+        className="grid h-56 items-end gap-1 border-b border-foreground sm:h-80 sm:gap-2"
         style={COLUMNS}
         aria-hidden="true"
       >
-        {STINT_STEPS.map(({ label }) => (
+        {STINT_SEASONS.map((season) => (
+          <div key={season.label} className="flex h-full flex-col justify-end">
+            <span
+              className={cn(
+                'pb-1 text-center font-display font-bold max-[22.4rem]:tracking-[-0.06em]',
+                small
+              )}
+            >
+              {isLater(season)
+                ? `${LATER_SEASONS} × ${f1(season.shown / LATER_SEASONS)}`
+                : f1(season.shown)}
+            </span>
+            <span
+              className={
+                season.played
+                  ? 'shrink-0 bg-primary'
+                  : 'shrink-0 border border-b-0 border-dashed border-primary bg-accent'
+              }
+              style={{ height: height(season) }}
+            />
+          </div>
+        ))}
+      </div>
+      <div
+        className={cn(
+          'grid gap-1 text-center whitespace-nowrap text-muted-foreground max-[22.4rem]:tracking-[-0.06em] sm:gap-2',
+          small
+        )}
+        style={COLUMNS}
+        aria-hidden="true"
+      >
+        {STINT_SEASONS.map(({ label }) => (
           <span key={label}>
             <ShortYear label={label} />
           </span>
         ))}
       </div>
+      <div className="mt-2 grid gap-1 sm:gap-2" style={COLUMNS} aria-hidden="true">
+        {totals.map(({ value, text, span, rule }) => (
+          <p
+            key={text}
+            className={cn('border-t-4 pt-3', rule)}
+            style={{ gridColumn: `span ${span}` }}
+          >
+            <b className="block font-display text-3xl leading-none font-black tracking-[-0.04em] sm:text-5xl">
+              {f1(value)}
+            </b>
+            <span className="mt-1 block text-sm sm:text-base">{text}</span>
+          </p>
+        ))}
+      </div>
+      <p className="mt-2 text-sm text-muted-foreground">
+        {lastOf(STINT_SEASONS).label} is nine seasons, {f1(lastOf(STINT_SEASONS).shown)} in all.
+      </p>
       <ul className="sr-only">
-        {STINT_STEPS.map(({ label, shown, played }) => (
+        {STINT_SEASONS.map(({ label, shown, played }) => (
           <li key={label}>
             {label}: {f1(shown)} PAV{played ? '' : ' expected'}
           </li>
@@ -131,206 +146,108 @@ export function StintStaircase() {
   );
 }
 
-/**
- * When each point falls, in years since the trade: seasons a year apart, the draft just after 2022's.
- * Dawson's line has no point of its own at the draft, because nothing about him changed that day.
- */
-const dawsonPoints = [
-  { x: 0, value: DAWSON_TRADE.dawsonAtTrade },
-  ...DAWSON_TRADE.dawsonLine.map(({ value }, i) => ({ x: i + 1, value })),
-];
-const pickPoints = [
-  { x: 0, value: DAWSON_TRADE.pickAtTrade },
-  ...DAWSON_TRADE.pickLine.map(({ label, value }) => ({
-    x: label === '2022 draft' ? 1.18 : Number(label.slice(-4)) - DAWSON_TRADE.tradeYear,
-    value,
-  })),
-];
-const SPAN = DAWSON_TRADE.dawsonLine.length;
+type LeadPoint = { label: string; when: string; dawson: number; pick: number; lead: number };
 
-const path = (points: readonly { x: number; value: number }[]) =>
-  points
-    .map(({ x, value }, i) => `${i ? 'L' : 'M'}${(x / SPAN) * 100},${100 - (value / TOP) * 100}`)
-    .join(' ');
+/** Adelaide's lead on the trade each time it was valued: trade day, the draft and each season's end. */
+export const LEAD_POINTS: readonly LeadPoint[] = (() => {
+  const point = (label: string, when: string, dawson: number, pick: number) => ({
+    label,
+    when,
+    dawson,
+    pick,
+    lead: round(dawson - pick, 2),
+  });
+  return [
+    point('Trade', 'Trade day, 2021', DAWSON_TRADE.dawsonAtTrade, DAWSON_TRADE.pickAtTrade),
+    ...DAWSON_TRADE.pickLine.map(({ label, value }) => {
+      const year = /\d{4}/u.exec(label)?.[0] ?? '';
+      const dawson = DAWSON_TRADE.dawsonLine.find(({ season }) => String(season) === year);
+      return point(label.endsWith('draft') ? 'Draft' : year, label, dawson?.value ?? 0, value);
+    }),
+  ];
+})();
 
-function Dots({ points, fill }: { points: readonly { x: number; value: number }[]; fill: string }) {
-  return points.map(({ x, value }) => (
-    <i
-      key={x}
-      className={cn('absolute size-2.5 -translate-x-1/2 translate-y-1/2 rounded-full', fill)}
-      style={{ left: `${(x / SPAN) * 100}%`, bottom: pc(value) }}
-    />
-  ));
-}
-
-export function PickLines() {
-  const tradeGap = round(DAWSON_TRADE.pickAtTrade - DAWSON_TRADE.dawsonAtTrade, 1);
-  const o = DAWSON_TRADE.pickOutcome;
-  const end = lastOf(DAWSON_TRADE.pickLine);
-  const drafted = DAWSON_TRADE.pickLine[1];
+/** The lead as a margin chart: up when Adelaide are ahead, down when Sydney are. */
+export function LeadColumns() {
+  const up = 46;
+  const down = 8;
+  const zero = (down / (up + down)) * 100;
+  const pc = (v: number) => (Math.abs(v) / (up + down)) * 100;
   return (
-    <figure aria-labelledby="lines-title" className="grid gap-3">
-      <figcaption id="lines-title" className="sr-only">
-        The value of each side from trade day to the end of 2026
+    <figure aria-labelledby="lead-title" className="grid gap-2">
+      <figcaption id="lead-title" className="sr-only">
+        Adelaide’s lead over Sydney on this trade, from trade day to the end of 2026
       </figcaption>
-      <div className="grid grid-cols-[1fr_5.5rem] sm:grid-cols-[1fr_10rem]" aria-hidden="true">
-        <div className="relative ml-1 h-80 border-b border-foreground sm:h-96">
-          <svg
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            className="absolute inset-0 size-full overflow-visible"
-          >
-            <path
-              d={`${path(dawsonPoints)} ${path([...pickPoints].reverse()).replace('M', 'L')} Z`}
-              className="fill-accent"
-            />
-            {[
-              { points: dawsonPoints, stroke: 'stroke-primary' },
-              { points: pickPoints, stroke: 'stroke-foreground' },
-            ].map(({ points, stroke }) => (
-              <path
-                key={stroke}
-                d={path(points)}
-                fill="none"
-                className={stroke}
-                strokeWidth="4"
-                strokeLinejoin="round"
-                vectorEffect="non-scaling-stroke"
-              />
-            ))}
-          </svg>
-          <Dots points={dawsonPoints} fill="bg-primary" />
-          <Dots points={pickPoints} fill="bg-foreground" />
-          <i
-            className="absolute left-0 w-px bg-muted-foreground"
-            style={{
-              bottom: pc(DAWSON_TRADE.pickAtTrade),
-              height: pc(145 - DAWSON_TRADE.pickAtTrade),
-            }}
-          />
-          <Note x={0} value={145} place="above">
-            Trade day: Sydney’s side is ahead by {f1(tradeGap)}
-          </Note>
-          <Note x={1.18} value={drafted.value} place="below">
-            2022 draft: projected as pick {o.projectedSlot}, it was used at {o.selection} on{' '}
-            {o.player}
-          </Note>
+      <ul className="mb-4 flex flex-wrap gap-x-6 gap-y-1 text-sm sm:text-base" aria-hidden="true">
+        {[
+          { fill: 'bg-primary', text: 'Adelaide ahead' },
+          { fill: 'bg-foreground', text: 'Sydney ahead' },
+        ].map(({ fill, text }) => (
+          <li key={text} className="flex items-center gap-2">
+            <i className={cn('size-3', fill)} />
+            {text}
+          </li>
+        ))}
+      </ul>
+      <div className="relative h-64 sm:h-88" aria-hidden="true">
+        <div className="grid h-full grid-cols-7 gap-1 sm:gap-6">
+          {LEAD_POINTS.map(({ when, lead }) => {
+            const ahead = lead >= 0;
+            return (
+              <div key={when} className="relative">
+                <span
+                  className={cn('absolute inset-x-0', ahead ? 'bg-primary' : 'bg-foreground')}
+                  style={{ bottom: `${ahead ? zero : zero - pc(lead)}%`, height: `${pc(lead)}%` }}
+                />
+                <span
+                  className="absolute inset-x-0 pb-1 text-center font-display text-sm font-bold tabular-nums sm:text-xl"
+                  style={
+                    ahead ? { bottom: `${zero + pc(lead)}%` } : { top: `${100 - zero + pc(lead)}%` }
+                  }
+                >
+                  {f1(Math.abs(lead))}
+                </span>
+              </div>
+            );
+          })}
         </div>
-        <div className="relative h-80 sm:h-96">
-          <End value={lastOf(DAWSON_TRADE.dawsonLine).value} tone="text-primary">
-            Dawson at Adelaide
-          </End>
-          <End value={end.value}>
-            {o.player} at {o.club}
-          </End>
-        </div>
+        <i
+          className="absolute inset-x-0 border-t border-foreground"
+          style={{ bottom: `${zero}%` }}
+        />
       </div>
       <div
-        className="relative ml-1 h-5 text-xs text-muted-foreground tabular-nums sm:text-sm"
+        className={cn('grid grid-cols-7 gap-1 text-center text-muted-foreground sm:gap-6', small)}
         aria-hidden="true"
       >
-        <div className="absolute inset-y-0 left-0 w-[calc(100%-5.75rem)] sm:w-[calc(100%-10.25rem)]">
-          {[DAWSON_TRADE.tradeYear, ...DAWSON_TRADE.dawsonLine.map(({ season }) => season)].map(
-            (t, i) => (
-              <span
-                key={t}
-                className={cn('absolute', i > 0 && '-translate-x-1/2')}
-                style={{ left: `${(i / SPAN) * 100}%` }}
-              >
-                <ShortYear label={String(t)} />
-              </span>
-            )
-          )}
-        </div>
+        {LEAD_POINTS.map(({ when, label }) => (
+          <span key={when}>{label}</span>
+        ))}
       </div>
-      <p className="sr-only">
-        The pick was projected as pick {o.projectedSlot} and used at {o.selection} on {o.player}.
-      </p>
-      <table className="sr-only">
-        <caption>Value of each side in PAV</caption>
-        <thead>
-          <tr>
-            <th scope="col">When</th>
-            <th scope="col">Dawson</th>
-            <th scope="col">The pick</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row">Trade day, {DAWSON_TRADE.tradeYear}</th>
-            <td>{f1(DAWSON_TRADE.dawsonAtTrade)}</td>
-            <td>{f1(DAWSON_TRADE.pickAtTrade)}</td>
-          </tr>
-          {DAWSON_TRADE.pickLine.map(({ label, value }) => (
-            <tr key={label}>
-              <th scope="row">{label}</th>
-              <td>
-                {f1(
-                  DAWSON_TRADE.dawsonLine.find(
-                    ({ season }) => season === (Number(/\d{4}/u.exec(label)?.[0]) || 0)
-                  )?.value ?? 0
-                )}
-              </td>
-              <td>{f1(value)}</td>
+      {/* The wrapper clips it: a table ignores the 1px width that sr-only sets. */}
+      <div className="sr-only">
+        <table>
+          <caption>Value of each side in PAV</caption>
+          <thead>
+            <tr>
+              <th scope="col">When</th>
+              <th scope="col">Dawson</th>
+              <th scope="col">The pick</th>
+              <th scope="col">Adelaide’s lead</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {LEAD_POINTS.map(({ when, dawson, pick, lead }) => (
+              <tr key={when}>
+                <th scope="row">{when}</th>
+                <td>{f2(dawson)}</td>
+                <td>{f2(pick)}</td>
+                <td>{f2(lead)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
-  );
-}
-
-function Note({
-  x,
-  value,
-  place,
-  children,
-}: {
-  x: number;
-  value: number;
-  place: 'above' | 'below';
-  children: React.ReactNode;
-}) {
-  const y = pc(value);
-  return (
-    <span
-      className={cn(
-        'absolute w-28 text-xs leading-snug sm:w-44 sm:text-sm',
-        place === 'below' && 'pt-3'
-      )}
-      style={{
-        left: `${(x / SPAN) * 100}%`,
-        ...(place === 'above' ? { bottom: `calc(${y} + 0.25rem)` } : { top: `calc(100% - ${y})` }),
-      }}
-    >
-      {children}
-    </span>
-  );
-}
-
-function End({
-  value,
-  tone,
-  children,
-}: {
-  value: number;
-  tone?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <span
-      className="absolute left-3 grid translate-y-1/2 gap-1 sm:left-4"
-      style={{ bottom: pc(value) }}
-    >
-      <b
-        className={cn(
-          'font-display text-2xl leading-none font-black tracking-[-0.04em] sm:text-4xl',
-          tone
-        )}
-      >
-        {f1(value)}
-      </b>
-      <span className="text-xs leading-snug sm:text-sm">{children}</span>
-    </span>
   );
 }

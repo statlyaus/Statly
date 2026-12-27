@@ -2,12 +2,6 @@ import type { Pool } from './dawsonExample';
 
 export const POOLS: readonly Pool[] = ['off', 'mid', 'def'];
 export const POOL_NAME: Record<Pool, string> = { off: 'Attack', mid: 'Midfield', def: 'Defence' };
-/** Each part's fill: attack cobalt, midfield sun, defence ink (semantic roles, never hex). */
-export const POOL_FILL: Record<Pool, string> = {
-  off: 'bg-primary',
-  mid: 'bg-warning',
-  def: 'bg-foreground',
-};
 
 /** A true minus sign, and no "−0.0". */
 const minus = (s: string) => (/^-0(\.0+)?$/u.test(s) ? s.slice(1) : s.replace('-', '−'));

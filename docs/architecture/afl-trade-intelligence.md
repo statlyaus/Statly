@@ -2453,7 +2453,7 @@ are in the operations runbook, "Public trade pages: go live".
 
 **Method page.** `/afl/trades/method` is "How Statly values trades" (`src/components/aflTradeMethod/`):
 one scrolling page that opens on the finished 2021 Jordan Dawson trade, then shows where each number in
-it comes from: his seasons at Adelaide, the pick on the other side, one season in PAV (with a 2022 to 2026
+it comes from: his seasons at Adelaide, how the lead moved, one season in PAV (with a 2022 to 2026
 picker), the stats that count, the rules and limits, the full working and numbered sources. It replaced
 an 18-step slide deck on 2026-12-27 at the owner's request. Its numbers are fixed in `dawsonExample.ts`: his season working
 from `hpnPavCore.ts` over the genuine AFL Tables rows, and his trade from bundle 1e9e6025, so they match

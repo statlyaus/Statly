@@ -20,7 +20,7 @@ describe('How Statly values trades: the page', () => {
   it('reads each season of his stint once, played before expected', () => {
     render(<TradeMethodPage />);
     const stint = screen.getByRole('figure', {
-      name: /season by season: 103\.5 so far and 170\.5 expected/u,
+      name: /season by season: 103\.5 so far and 67\.0 still expected/u,
     });
     const seasons = within(stint)
       .getAllByRole('listitem')

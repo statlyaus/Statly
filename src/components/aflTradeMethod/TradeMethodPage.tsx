@@ -10,8 +10,8 @@ import { f1, f2, f4, POOLS } from './explainerFormat';
 import { REFERENCES } from './methodReferences';
 import { ClubRatings, ExpectedWorking } from './MethodWorking';
 import { ResultFigure } from './ResultFigure';
-import { ScoreSheet, SeasonNumber, SeasonZoom } from './SeasonFigures';
-import { PickLines, StintStaircase } from './StintFigures';
+import { ScoreSheet, SeasonNumber, SeasonShare } from './SeasonFigures';
+import { LeadColumns, StintColumns } from './StintFigures';
 
 /*
  * "How Statly values trades" (/afl/trades/method): one page that opens on a finished answer, the 2021
@@ -117,6 +117,7 @@ export function TradeMethodPage() {
   const [season, setSeason] = useState(2025);
   const d = DAWSON_SEASONS.find((s) => s.season === season) ?? DAWSON_SEASONS[0]!;
   const expected = DAWSON_TRADE.expected2026;
+  const o = DAWSON_TRADE.pickOutcome;
 
   return (
     <div className="font-sans">
@@ -145,22 +146,23 @@ export function TradeMethodPage() {
           </p>
         }
       >
-        <StintStaircase />
+        <StintColumns />
       </Part>
 
       <Part
-        id="other-side"
-        className="ground-white pt-0 sm:pt-0"
-        title="The pick on the other side"
+        id="lead"
+        className="ground-stone"
+        title="How the lead moved"
         intro={
           <p>
-            Sydney traded its pick on to Hawthorn, but the pick still counts here, at whatever the
-            player it became gives Hawthorn. Both values are worked out again after every season.
+            Sydney’s side is the pick. Sydney traded it on, but it still counts here. It was
+            projected as pick {o.projectedSlot}, and Hawthorn used it at {o.selection} on {o.player}
+            , so his seasons there now count for Sydney’s side.
             <Cite n={4} />
           </p>
         }
       >
-        <PickLines />
+        <LeadColumns />
       </Part>
 
       <Part
@@ -201,12 +203,12 @@ export function TradeMethodPage() {
         title={`Where the ${f1(d.dawson.total)} comes from`}
         intro={
           <p>
-            PAV rates the team first, then shares the team’s value between its players.
+            PAV rates the club first, then shares the club’s PAV between its players.
             <Cite n={1} />
           </p>
         }
       >
-        <SeasonZoom d={d} />
+        <SeasonShare d={d} />
       </Part>
 
       <Part

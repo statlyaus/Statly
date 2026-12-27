@@ -2,22 +2,25 @@ import { tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 import type { DawsonSeason, Pool } from './dawsonExample';
-import { f0, f1, f2, f3, ordinal, POOL_FILL, POOL_NAME, POOLS, sum } from './explainerFormat';
+import { f0, f1, f2, f3, ordinal, POOL_NAME, POOLS, sum } from './explainerFormat';
 import { scoreSheet } from './scoreSheet';
 
-/** His season total, and where it falls among everyone who played 10 or more games that season. */
+const TOTAL = 'font-display text-3xl leading-none font-black tracking-[-0.04em]';
+
+/** His season total, beside the season's best, its top 10 per cent and its middle player. */
 export function SeasonNumber({ d }: { d: DawsonSeason }) {
   const { rank } = d;
-  const top = 32;
-  const at = (v: number) => `${(v / top) * 100}%`;
-  const marks = [
+  // The highest season on the page is 30.3, so every season is drawn on one scale.
+  const top = 31;
+  const bars = [
+    { name: 'Best in the league', value: rank.top },
+    { name: 'Dawson', value: d.dawson.total },
+    { name: 'Top 10% starts at', value: rank.tenth },
     { name: 'Middle player', value: rank.median },
-    { name: 'Top 10% starts', value: rank.tenth },
-    { name: 'Highest', value: rank.top },
   ];
   return (
     <figure
-      className="grid items-end gap-x-12 gap-y-8 lg:grid-cols-[4fr_8fr]"
+      className="grid items-center gap-x-12 gap-y-8 lg:grid-cols-[4fr_8fr]"
       aria-labelledby="season-number-title"
     >
       <figcaption id="season-number-title" className="sr-only">
@@ -28,210 +31,126 @@ export function SeasonNumber({ d }: { d: DawsonSeason }) {
           {f1(d.dawson.total)}
         </span>
         <p className="text-base leading-6">
-          PAV from {d.games} games in {d.season}
+          PAV from {d.games} games in {d.season}, {ordinal(rank.position)} of the {f0(rank.of)}{' '}
+          players with 10 or more games
         </p>
       </div>
-      <div>
-        <div className="relative h-24" aria-hidden="true">
-          <div className="absolute inset-x-0 top-10 h-3 bg-foreground/25" />
-          <div
-            className="absolute top-10 left-0 h-3 bg-foreground"
-            style={{ width: at(d.dawson.total) }}
-          />
-          <span
-            className="absolute top-0 -translate-x-1/2 font-display text-sm font-bold"
-            style={{ left: at(d.dawson.total) }}
-          >
-            Dawson
-          </span>
-          <i
-            className="absolute top-6 h-8 w-1 -translate-x-1/2 bg-foreground"
-            style={{ left: at(d.dawson.total) }}
-          />
-          {marks.map(({ name, value }) => (
-            <div key={name}>
-              <i
-                className="absolute top-9 h-5 w-0.5 -translate-x-1/2 bg-muted-foreground"
-                style={{ left: at(value) }}
-              />
-              {/* On a phone the label stops at the end of the bar when its mark is close to it. */}
-              <span
-                className="absolute top-15 w-16 -translate-x-1/2 text-center text-xs leading-tight text-muted-foreground sm:w-auto sm:whitespace-nowrap"
-                style={{ left: `min(${at(value)}, calc(100% - 2rem))` }}
-              >
-                {name} <b className="font-semibold text-foreground">{f1(value)}</b>
+      <ul className="grid gap-4">
+        {bars.map(({ name, value }) => {
+          // Sun, not cobalt: this chart is on ink, where sun marks the one that matters.
+          const his = name === 'Dawson';
+          return (
+            <li
+              key={name}
+              className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 sm:grid-cols-[10rem_1fr]"
+            >
+              <span className={cn('text-base', his && 'font-bold')}>{name}</span>
+              <span className="flex items-center gap-3 max-sm:contents">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'h-8 max-sm:order-last max-sm:col-span-2',
+                    his ? 'bg-warning' : 'bg-foreground/30'
+                  )}
+                  style={{ width: `${(value / top) * 88}%` }}
+                />
+                <b className="font-display text-lg tabular-nums">{f1(value)}</b>
               </span>
-            </div>
-          ))}
-        </div>
-        <ul className="sr-only">
-          {marks.map(({ name, value }) => (
-            <li key={name}>
-              {name}: {f1(value)}
             </li>
-          ))}
-        </ul>
-        <p className="text-sm leading-6">
-          {ordinal(rank.position)} of the {f0(rank.of)} players with 10 or more games in {d.season}
-        </p>
-      </div>
+          );
+        })}
+      </ul>
     </figure>
   );
 }
 
-/** Each part's shape fill in the drawing, matching POOL_FILL. */
-const SVG_FILL: Record<Pool, string> = {
-  off: 'fill-primary',
-  mid: 'fill-warning',
-  def: 'fill-foreground',
-};
-const BAR = 64;
-const FUNNEL = 104;
+/** What an average club earns in each part: the pot is 100 PAV a club. */
+const AVERAGE = 100;
 
-type Span = { x: number; w: number };
-type Level = { whole: Record<Pool, Span>; slice: Record<Pool, Span> };
-
-/** Lays the three parts across 0 to 100 with a small gap, and centres each part's highlighted slice. */
-function layLevel(whole: Record<Pool, number>, slice: Record<Pool, number>): Level {
-  const gap = 0.6;
-  const room = 100 - gap * 2;
-  const total = sum(POOLS.map((k) => whole[k]));
-  const level = { whole: {}, slice: {} } as Level;
-  let x = 0;
-  for (const k of POOLS) {
-    const w = (whole[k] / total) * room;
-    const inner = (slice[k] / whole[k]) * w;
-    level.whole[k] = { x, w };
-    level.slice[k] = { x: x + (w - inner) / 2, w: inner };
-    x += w + gap;
-  }
-  return level;
+function StepHead({ title, copy }: { title: string; copy: string }) {
+  return (
+    <div className="border-t-2 border-foreground pt-4">
+      <h3 className="heading-card">{title}</h3>
+      <p className="mt-2 max-w-[44ch] text-base leading-6">{copy}</p>
+    </div>
+  );
 }
 
-function Funnel({ from, to }: { from: Record<Pool, Span>; to: Record<Pool, Span> }) {
+/** The club's PAV against an average club, then the share of it his stats earned. */
+export function SeasonShare({ d }: { d: DawsonSeason }) {
+  const top = 125;
+  const row = 'grid grid-cols-[5rem_1fr_4rem] items-center gap-x-3 sm:gap-x-4';
+  const value = 'text-right font-display text-lg font-bold tabular-nums';
   return (
-    <svg
-      viewBox={`0 0 100 ${FUNNEL}`}
-      preserveAspectRatio="none"
-      className="block w-full"
-      style={{ height: FUNNEL }}
-      aria-hidden="true"
-    >
-      {POOLS.map((k) => (
-        <polygon
-          key={k}
-          className={SVG_FILL[k]}
-          opacity={k === 'mid' ? 0.4 : 0.16}
-          points={`${from[k].x},0 ${from[k].x + from[k].w},0 ${to[k].x + to[k].w},${FUNNEL} ${to[k].x},${FUNNEL}`}
+    <ol className="grid gap-x-16 gap-y-12 lg:grid-cols-2">
+      <li className="grid content-start gap-6">
+        <StepHead
+          title="Rate the club"
+          copy="An average club earns 100 PAV in each part of the game. A better one earns more, and the rest earn less."
         />
-      ))}
-    </svg>
-  );
-}
-
-function PartBar({ level, full }: { level: Level; full?: boolean }) {
-  return (
-    <div className="relative" style={{ height: BAR }} aria-hidden="true">
-      {POOLS.map((k) => (
-        <div key={k}>
-          <span
-            className={cn('absolute inset-y-0', full ? POOL_FILL[k] : 'bg-muted')}
-            style={{ left: `${level.whole[k].x}%`, width: `${level.whole[k].w}%` }}
-          />
-          {!full && (
-            <span
-              className={cn('absolute inset-y-0', POOL_FILL[k])}
-              style={{ left: `${level.slice[k].x}%`, width: `${level.slice[k].w}%` }}
-            />
-          )}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function PartLabels({ level, text }: { level: Level; text: (k: Pool) => string }) {
-  return (
-    <div className="relative h-6 text-sm max-[22.4rem]:text-xs" aria-hidden="true">
-      {POOLS.map((k) => (
-        <span
-          key={k}
-          className="absolute top-0 truncate font-semibold tabular-nums"
-          style={{ left: `${level.whole[k].x}%`, width: `${level.whole[k].w}%` }}
-        >
-          {text(k)}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-/** Competition to club to player: each bar's coloured slice opens out into the whole bar under it. */
-export function SeasonZoom({ d }: { d: DawsonSeason }) {
-  const pot = { off: d.clubs * 100, mid: d.clubs * 100, def: d.clubs * 100 };
-  const club = d.adelaide.pav;
-  const his = d.dawson.pav;
-  const clubTotal = sum(POOLS.map((k) => club[k]));
-  const competition = layLevel(pot, club);
-  const adelaide = layLevel(club, his);
-  const dawson = layLevel(his, his);
-  const row = 'grid gap-x-12 gap-y-3 lg:grid-cols-[4fr_8fr]';
-  const levels = [
-    {
-      who: 'The competition',
-      total: f0(d.clubs * 300),
-      copy: `Every season starts with a fixed pot: 300 PAV for each of the ${d.clubs} clubs, split evenly into attack, midfield and defence.`,
-      level: competition,
-      text: (k: Pool) => `${POOL_NAME[k]} ${f0(pot[k])}`,
-      next: adelaide,
-    },
-    {
-      who: 'Adelaide',
-      total: f0(clubTotal),
-      copy: 'A better team takes a bigger slice. Each part is shared between the clubs by how well they attacked, won territory and defended.',
-      level: adelaide,
-      text: (k: Pool) => f1(club[k]),
-      next: dawson,
-    },
-    {
-      who: 'Dawson',
-      total: f1(d.dawson.total),
-      copy: 'Teammates split their club’s slice by their stats. His share of each part adds up to his PAV.',
-      level: dawson,
-      // Three decimals, so the parts printed add up to the total printed in every season.
-      text: (k: Pool) => f3(his[k]),
-      next: null,
-    },
-  ];
-  return (
-    <ol className="grid">
-      {levels.map(({ who, total, copy, level, text, next }, i) => (
-        <li key={who} className={row}>
-          <div className="grid content-start gap-2 max-lg:pt-2">
-            <p className="flex items-baseline justify-between gap-4 lg:block">
-              <span className="heading-card">{who}</span>
-              <span className="font-display text-3xl leading-none font-black tracking-[-0.04em] lg:mt-1 lg:block lg:text-4xl">
-                {total}
-                <span className="sr-only"> PAV</span>
+        <div className="relative pt-7">
+          <div className={cn(row, 'pointer-events-none absolute inset-0')} aria-hidden="true">
+            <div className="relative col-start-2 h-full">
+              <span
+                className="absolute top-0 -translate-x-1/2 text-sm whitespace-nowrap text-muted-foreground"
+                style={{ left: `${(AVERAGE / top) * 100}%` }}
+              >
+                Average club 100
               </span>
-            </p>
-            <p className="max-w-[44ch] text-base leading-6">{copy}</p>
+              <i
+                className="absolute top-6 bottom-0 z-10 border-l-2 border-foreground"
+                style={{ left: `${(AVERAGE / top) * 100}%` }}
+              />
+            </div>
           </div>
-          <div>
-            <PartLabels level={level} text={text} />
-            <PartBar level={level} full={i === levels.length - 1} />
-            {next && <Funnel from={level.slice} to={next.whole} />}
-            <ul className="sr-only">
-              {POOLS.map((k) => (
-                <li key={k}>
-                  {POOL_NAME[k]}:{' '}
-                  {(i === 0 ? f0 : i === 1 ? f1 : f3)((i === 0 ? pot : i === 1 ? club : his)[k])}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </li>
-      ))}
+          <ul className="grid gap-4" aria-label={`Adelaide’s PAV in ${d.season}`}>
+            {POOLS.map((k) => (
+              <li key={k} className={row}>
+                <span className="text-base">{POOL_NAME[k]}</span>
+                <span
+                  aria-hidden="true"
+                  className="h-10 bg-foreground/20"
+                  style={{ width: `${(d.adelaide.pav[k] / top) * 100}%` }}
+                />
+                <span className={value}>{f1(d.adelaide.pav[k])}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="flex items-baseline justify-between gap-4 border-t border-foreground pt-3">
+          <span className="font-semibold">Adelaide’s PAV</span>
+          <span className={TOTAL}>{f0(sum(POOLS.map((k) => d.adelaide.pav[k])))}</span>
+        </p>
+      </li>
+      <li className="grid content-start gap-6">
+        <StepHead
+          title="Share it between the players"
+          copy="Each player takes the share his stats earned. Dawson’s is in blue."
+        />
+        <ul className="grid gap-4 lg:pt-7" aria-label={`Dawson’s PAV in ${d.season}`}>
+          {POOLS.map((k) => {
+            const share = (d.dawson.pav[k] / d.adelaide.pav[k]) * 100;
+            return (
+              <li key={k} className={row}>
+                <span className="text-base">{POOL_NAME[k]}</span>
+                <span className="block h-10 bg-foreground/10">
+                  <span
+                    aria-hidden="true"
+                    className="block h-full bg-primary"
+                    style={{ width: `${share}%` }}
+                  />
+                </span>
+                {/* Three decimals, so the parts printed add up to the total printed in every season. */}
+                <span className={value}>{f3(d.dawson.pav[k])}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="flex items-baseline justify-between gap-4 border-t border-foreground pt-3">
+          <span className="font-semibold">Dawson’s PAV</span>
+          <span className={TOTAL}>{f1(d.dawson.total)}</span>
+        </p>
+      </li>
     </ol>
   );
 }
@@ -246,11 +165,7 @@ export function ScoreSheet({ k, d }: { k: Pool; d: DawsonSeason }) {
       aria-labelledby={`sheet-${k}`}
       className="ground-white flex flex-col border border-border"
     >
-      <h3
-        id={`sheet-${k}`}
-        className="heading-card flex items-center gap-2 border-b border-foreground p-4"
-      >
-        <i aria-hidden="true" className={cn('size-4', POOL_FILL[k])} />
+      <h3 id={`sheet-${k}`} className="heading-card border-b border-foreground p-4">
         {POOL_NAME[k]}
       </h3>
       <table className="w-full border-collapse text-left text-sm">
@@ -280,7 +195,7 @@ export function ScoreSheet({ k, d }: { k: Pool; d: DawsonSeason }) {
                     <span
                       className={cn(
                         'block h-full',
-                        points < 0 ? 'border-2 border-foreground bg-card' : POOL_FILL[k]
+                        points < 0 ? 'border-2 border-primary bg-card' : 'bg-primary'
                       )}
                       style={{ width: `${(Math.abs(points) / max) * 100}%` }}
                     />

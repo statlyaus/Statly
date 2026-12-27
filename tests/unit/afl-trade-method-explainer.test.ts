@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { DAWSON_SEASONS, DAWSON_TRADE } from '@/components/aflTradeMethod/dawsonExample';
 import { lastOf, round, sum } from '@/components/aflTradeMethod/explainerFormat';
 import { scoreSheet } from '@/components/aflTradeMethod/scoreSheet';
-import { EXPECTED_SHOWN, STINT_STEPS } from '@/components/aflTradeMethod/StintFigures';
+import {
+  EXPECTED_SHOWN,
+  LEAD_POINTS,
+  STINT_SEASONS,
+} from '@/components/aflTradeMethod/StintFigures';
 import { tradeStoryHref } from '@/components/aflTradeStory/tradePageModel';
 
 import { DAWSON_BUNDLE_LINES } from '../fixtures/aflTradeMethodDawsonLines';
@@ -29,7 +33,7 @@ describe('How Statly values trades: printed sums give their printed answers', ()
         round((round(a.pav[k], 2) * d.dawson.score[k]) / round(d.dawson.clubScore[k], 1), 2)
       ).toBe(round(d.dawson.pav[k], 2));
     }
-    // The zoom prints the club's parts to 1 decimal and its total to none, his parts to 3 and total to 1.
+    // The share chart prints the club's parts to 1 decimal and its total to none, his parts to 3 and total to 1.
     const clubParts = sum(pools.map((k) => round(a.pav[k], 1)));
     expect(round(clubParts, 0)).toBe(round(sum(pools.map((k) => a.pav[k])), 0));
     const hisParts = sum(pools.map((k) => round(d.dawson.pav[k], 3)));
@@ -60,12 +64,31 @@ describe('How Statly values trades: what is still expected of Dawson', () => {
   it('adds up from the seasons played to his value, and across the two sides to the result', () => {
     expect(EXPECTED_SHOWN.at(-1)).toBeCloseTo(e.later.expected, 1);
     expect(round(sum(EXPECTED_SHOWN), 2)).toBe(round(e.total, 2));
-    expect(round(sum(STINT_STEPS.map(({ value }) => value)), 2)).toBe(lastOf(dawsonLine).value);
+    expect(round(sum(STINT_SEASONS.map(({ value }) => value)), 2)).toBe(lastOf(dawsonLine).value);
     const printed = (played: boolean) =>
-      round(sum(STINT_STEPS.filter((s) => s.played === played).map(({ shown }) => shown)), 1);
+      round(sum(STINT_SEASONS.filter((s) => s.played === played).map(({ shown }) => shown)), 1);
     expect(printed(true)).toBe(round(lastOf(dawsonLine).produced, 1));
     expect(printed(false)).toBe(round(e.total, 1));
+    // The last column reads "9 × 1.6" and the note under it "14.4 in all".
+    const later = STINT_SEASONS.at(-1)!.shown;
+    expect(round(9 * round(later / 9, 1), 1)).toBe(later);
     expect(round(lastOf(dawsonLine).value - lastOf(pickLine).value, 2)).toBe(adelaideNet2026);
+  });
+
+  it('charts the lead from trade day to the published result', () => {
+    expect(LEAD_POINTS.map(({ label }) => label)).toEqual([
+      'Trade',
+      '2022',
+      'Draft',
+      '2023',
+      '2024',
+      '2025',
+      '2026',
+    ]);
+    // At the draft nothing about Dawson had changed since the end of the season.
+    expect(LEAD_POINTS[2]!.dawson).toBe(LEAD_POINTS[1]!.dawson);
+    expect(LEAD_POINTS[0]!.lead).toBe(-3.48);
+    expect(LEAD_POINTS.at(-1)!.lead).toBe(adelaideNet2026);
   });
 });
 

@@ -24,7 +24,7 @@ const SIDES = [
     detail: null,
     ...got,
     solid: 'bg-primary text-primary-foreground',
-    dashed: 'border-primary',
+    dashed: 'border-primary bg-accent',
   },
   {
     club: DAWSON_TRADE.from,
@@ -33,7 +33,7 @@ const SIDES = [
     detail: `${DAWSON_TRADE.pickOutcome.club} used it on ${DAWSON_TRADE.pickOutcome.player}`,
     ...gave,
     solid: 'bg-foreground text-background',
-    dashed: 'border-foreground',
+    dashed: 'border-foreground bg-muted',
   },
 ] as const;
 
@@ -83,7 +83,7 @@ export function ResultFigure() {
                   <span className="hidden font-semibold lg:inline">&nbsp;so far</span>
                 </span>
                 <span
-                  className={`flex items-center overflow-hidden border-2 border-l-0 border-dashed px-2 font-display text-sm font-bold whitespace-nowrap sm:px-3 ${side.dashed}`}
+                  className={`flex items-center overflow-hidden border border-l-0 border-dashed px-2 font-display text-sm font-bold whitespace-nowrap sm:px-3 ${side.dashed}`}
                   style={{ width: share(side.expected) }}
                 >
                   {f1(side.expected)}
