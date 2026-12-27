@@ -44,7 +44,6 @@
   "tests/outcomes-integration/afl-intake-authority-scripts-postgres.test.ts": 3,
   "tests/outcomes-integration/afl-local-capture-custody-postgres.test.ts": 4,
   "tests/outcomes-integration/afl-local-external-page-capture-postgres.test.ts": 34,
-  "tests/outcomes-integration/afl-local-hpn-pav-season-rows-postgres.test.ts": 6,
   "tests/outcomes-integration/afl-outcomes-local-seed.test.ts": 87,
   "tests/outcomes-integration/afl-outcomes-postgres.test.ts": 23,
   "tests/outcomes-integration/afl-outcomes-runtime-authority-postgres.test.ts": 5,
