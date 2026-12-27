@@ -1,5 +1,5 @@
 export type LeagueEmailPreferenceKey =
-  'tradeAlerts' | 'waiverAlerts' | 'draftReminders' | 'bloodsuckerAlerts';
+  'tradeAlerts' | 'waiverAlerts' | 'draftReminder' | 'lineupReminder' | 'bloodsuckerAlerts';
 
 /** Whether a member's stored notification settings allow league emails. Unset means yes. */
 export function isEmailEnabledForSettings(

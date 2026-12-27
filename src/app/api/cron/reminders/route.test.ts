@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sendDueDraftRemindersMock = vi.fn();
+const sendDueLineupRemindersMock = vi.fn();
 const warnMock = vi.fn();
 
 vi.mock('@/lib/logger', () => ({
@@ -11,6 +12,10 @@ vi.mock('@/lib/logger', () => ({
 
 vi.mock('@/server/draft/draftReminders', () => ({
   sendDueDraftReminders: (...args: unknown[]) => sendDueDraftRemindersMock(...args),
+}));
+
+vi.mock('@/server/leagues/lineupReminders', () => ({
+  sendDueLineupReminders: (...args: unknown[]) => sendDueLineupRemindersMock(...args),
 }));
 
 const { GET, POST } = await import('./route');
@@ -23,6 +28,8 @@ describe('GET /api/cron/reminders', () => {
   beforeEach(() => {
     sendDueDraftRemindersMock.mockReset();
     sendDueDraftRemindersMock.mockResolvedValue({ sent: [], failedLeagueIds: [] });
+    sendDueLineupRemindersMock.mockReset();
+    sendDueLineupRemindersMock.mockResolvedValue({ coachesDue: 0, failedLeagueIds: [] });
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('CRON_SECRET', 'cron-secret');
   });
@@ -74,5 +81,14 @@ describe('GET /api/cron/reminders', () => {
 
     expect(response.status).toBe(500);
     expect(await response.json()).toMatchObject({ ok: false, failedLeagueIds: ['league-2'] });
+  });
+
+  it('answers 500 when lineup reminders failed for a league', async () => {
+    sendDueLineupRemindersMock.mockResolvedValue({ coachesDue: 0, failedLeagueIds: ['league-3'] });
+
+    const response = await GET(withSecret('cron-secret'));
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({ lineups: { failedLeagueIds: ['league-3'] } });
   });
 });

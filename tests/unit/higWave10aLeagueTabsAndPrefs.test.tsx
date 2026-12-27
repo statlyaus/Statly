@@ -222,15 +222,17 @@ describe('Wave 10A HIG: LeagueTabNav consolidation and notification preferences'
       const tradeCheckbox = screen.getByLabelText('Trade offers');
       const waiverCheckbox = screen.getByLabelText('Waiver updates');
       const draftCheckbox = screen.getByLabelText('Draft reminders');
-      const scoringCheckbox = screen.getByLabelText('Scoring alerts');
+      const lineupCheckbox = screen.getByLabelText('Lineup reminders');
 
       expect(tradeCheckbox).not.toBeChecked();
       expect(waiverCheckbox).toBeChecked();
       expect(draftCheckbox).not.toBeChecked();
-      expect(scoringCheckbox).toBeChecked();
+      expect(lineupCheckbox).toBeChecked();
 
       expect(screen.getByLabelText('League emails')).toBeChecked();
-      expect(screen.getByText(/Emails cover trade offers and trade results/)).toBeInTheDocument();
+      expect(
+        screen.getByText(/Lineup reminders come only when your team needs a change/)
+      ).toBeInTheDocument();
 
       await user.click(tradeCheckbox);
       await user.click(waiverCheckbox);
@@ -249,6 +251,7 @@ describe('Wave 10A HIG: LeagueTabNav consolidation and notification preferences'
                 waiverPush: false,
                 draftReminder: false,
                 scoringAlerts: true,
+                lineupReminder: true,
               },
             }),
           },

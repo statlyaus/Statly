@@ -5,7 +5,8 @@ import { logger } from '@/lib/logger';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 
 /** The switches in Team settings that turn a kind of phone notification off. */
-export type LeaguePushPreferenceKey = 'tradePush' | 'waiverPush' | 'draftReminder';
+export type LeaguePushPreferenceKey =
+  'tradePush' | 'waiverPush' | 'draftReminder' | 'lineupReminder';
 
 export type PushEventType =
   | 'DIRECT_MESSAGE'
@@ -13,6 +14,8 @@ export type PushEventType =
   | 'REPLY'
   | 'ANNOUNCEMENT'
   | 'DRAFT_ON_THE_CLOCK'
+  | 'DRAFT_REMINDER'
+  | 'LINEUP_REMINDER'
   | 'WAIVER_SUCCESSFUL'
   | 'WAIVER_FAILED'
   | TradePushEventType;

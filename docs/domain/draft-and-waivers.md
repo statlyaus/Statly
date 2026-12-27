@@ -291,7 +291,8 @@ timer job validates the current draft version and turn before doing anything.
 
 ### Draft reminders
 
-Reminders are posts in the league's Activity feed; there is no reminder email or push. The commissioner's "Post draft reminders in league activity" checkbox is stored as
+Each reminder is a post in the league's Activity feed, and an email and a phone notification to each
+coach. The commissioner's "Post draft reminders in league activity" checkbox is stored as
 `Draft.remindersEnabled` (default on) when the draft is created. Cloud Scheduler
 (`infrastructure/fantasy-production/scheduler.tf`) calls `/api/cron/reminders` hourly, and
 `sendDueDraftReminders`
@@ -302,8 +303,9 @@ before. A draft scheduled under 2 hours out gets only the second. A league with 
 Each post is written in one transaction with a `DraftReminderDelivery` row (league, season, draft,
 kind, start time); the row's unique key on draft, kind and start time means two overlapping runs post
 once. A league whose post fails is retried by the next run while the reminder is still due, and the
-route answers 500 with the failed league ids. The members' own "Draft reminders" notification toggle
-cannot mute a league-wide post and is not read. Like every cron, the function does nothing in
+route answers 500 with the failed league ids. The email and the phone notification
+are queued after the post is saved and are best effort. A coach's own "Draft reminders" switch turns
+those two off; it cannot mute the league-wide post. Like every cron, the function does nothing in
 trades-only mode.
 
 ### Who manages the draft

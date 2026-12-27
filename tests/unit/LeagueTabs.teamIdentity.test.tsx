@@ -190,7 +190,7 @@ describe('LeagueTabs team identity settings', () => {
       target: { value: 'Updated Member Team' },
     });
     fireEvent.click(screen.getByLabelText('Trade offers'));
-    fireEvent.click(screen.getByLabelText('Scoring alerts'));
+    fireEvent.click(screen.getByLabelText('Lineup reminders'));
     fireEvent.click(screen.getByRole('button', { name: 'Save team settings' }));
 
     await waitFor(() => {
@@ -205,7 +205,8 @@ describe('LeagueTabs team identity settings', () => {
               tradePush: false,
               waiverPush: true,
               draftReminder: true,
-              scoringAlerts: false,
+              scoringAlerts: true,
+              lineupReminder: false,
             },
           }),
         },

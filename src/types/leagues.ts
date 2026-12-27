@@ -94,6 +94,8 @@ export type LeagueMemberNotificationSettings = {
   waiverPush: boolean;
   draftReminder: boolean;
   scoringAlerts: boolean;
+  /** Unset means on, as for a coach who saved these before lineup reminders existed. */
+  lineupReminder?: boolean;
   /** League emails. Unset means on; the unsubscribe link and the team settings switch store it. */
   emailNotifications?: boolean;
   social?: SocialNotificationPreferences;
