@@ -145,6 +145,7 @@ export const DraftLifecycleEventPayloadV2Schema = z
     pickStartedAt: IsoTimestampSchema.nullable(),
     pickDeadlineAt: IsoTimestampSchema.nullable(),
     pausedRemainingSeconds: z.number().int().nonnegative().nullable(),
+    keeperPicksCount: z.number().int().positive().optional(),
   })
   .strict();
 
@@ -164,11 +165,11 @@ export const DraftLobbyEventPayloadV2Schema = z
 
 export type DraftLobbyEventPayloadV2 = z.infer<typeof DraftLobbyEventPayloadV2Schema>;
 
-/** A draft ended early because no player was left to take; no pick goes with it. */
+/** A draft ended without a regular pick (pool exhausted or every slot filled by keepers). */
 export const DraftPoolExhaustedEventPayloadV2Schema = z
   .object({
     status: z.literal('COMPLETED'),
-    reason: z.literal('PLAYER_POOL_EXHAUSTED'),
+    reason: z.enum(['PLAYER_POOL_EXHAUSTED', 'KEEPERS_FILLED']),
     currentPick: z.number().int().positive(),
     plannedTotalPicks: z.number().int().positive(),
     schedulingVersion: z.number().int().nonnegative(),

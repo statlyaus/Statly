@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { League, LeagueFixtureGenerationMode } from '@/types/leagues';
 import { REQUEST_FAILED_MESSAGE } from '@/lib/api';
-import type { PositionLimitKey } from '@/lib/draftSettings';
+import {
+  getBenchSizeFromPositionLimits,
+  getRosterSizeFromPositionLimits,
+  type PositionLimitKey,
+} from '@/lib/draftSettings';
+import { MAX_KEEPER_COUNT } from '@/lib/keeperRules';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type { useFieldErrors } from '@/components/ui/WholeNumberField';
 import {
@@ -142,16 +147,29 @@ export function useLeagueSettings({
   };
 
   const updatePositionLimit = (key: PositionLimitKey, value: number) => {
-    setSettings((current) => ({
-      ...current,
-      roster: {
-        ...current.roster,
-        positionLimits: {
-          ...current.roster.positionLimits,
-          [key]: value,
+    setSettings((current) => {
+      const nextLimits = {
+        ...current.roster.positionLimits,
+        [key]: value,
+      };
+      const maxKeepers = Math.min(
+        MAX_KEEPER_COUNT,
+        getRosterSizeFromPositionLimits(nextLimits) + getBenchSizeFromPositionLimits(nextLimits)
+      );
+      const nextKeeperCount = Math.min(current.draft.keeperCount, maxKeepers);
+      return {
+        ...current,
+        roster: {
+          ...current.roster,
+          positionLimits: nextLimits,
         },
-      },
-    }));
+        draft: {
+          ...current.draft,
+          keeperCount: nextKeeperCount,
+          ...(nextKeeperCount === 0 ? { keeperLockAt: null } : {}),
+        },
+      };
+    });
   };
 
   const handleSaveSettings = async () => {

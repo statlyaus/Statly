@@ -38,6 +38,7 @@ export type DraftRoomPick = {
     teamName?: string;
   };
   auto?: boolean;
+  isKeeper?: boolean;
   madeAt?: Date | string;
 };
 
@@ -47,6 +48,7 @@ export type DraftRoomSequenceSlot = {
   slot: number;
   status: 'completed' | 'current' | 'upcoming';
   isUserPick: boolean;
+  isKeeper?: boolean;
   displayName: string;
   teamName?: string;
   tradedFromName?: string;
@@ -201,6 +203,7 @@ export function buildDraftRoomSequence(input: {
       slot,
       status,
       isUserPick: validYourSlot !== null && ownerSlot === validYourSlot,
+      ...(pick?.isKeeper ? { isKeeper: true } : {}),
       displayName: member?.displayName ?? ownerParticipant?.displayName ?? `Team ${slot}`,
       teamName: member?.teamName ?? ownerParticipant?.teamName,
       ...(tradedFromName ? { tradedFromName } : {}),
@@ -215,6 +218,7 @@ export function buildDraftRoomSequence(input: {
 
   if (validYourSlot !== null && !isComplete) {
     for (let overall = safeCurrent; overall <= totalPicks; overall += 1) {
+      if (picksByOverall.has(overall)) continue;
       if (resolveOwnerForPick(overall).ownerSlot === validYourSlot) {
         nextUserPick = slots.find((slot) => slot.overall === overall) ?? buildSlot(overall);
         break;

@@ -27,6 +27,7 @@ interface Pick {
     displayName: string;
   };
   auto: boolean;
+  isKeeper?: boolean;
   madeAt: string;
 }
 
@@ -292,6 +293,11 @@ export default function PickFeed({
                           <span className="bg-muted px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">
                             {pick.player.position}
                           </span>
+                          {pick.isKeeper && (
+                            <span className="border border-product-ring bg-accent px-2 py-0.5 text-[0.6875rem] font-medium text-foreground">
+                              Keeper
+                            </span>
+                          )}
                           {pick.auto && (
                             <span className="border border-border bg-card px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">
                               Auto

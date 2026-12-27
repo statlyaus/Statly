@@ -267,6 +267,15 @@ columns; this release reads them when computing slow-draft pick deadlines.
 before merging. The release before it ignores the table; this release reads it when resolving draft
 turns and projections.
 
+### Keeper and dynasty retention
+
+`20261227030000_keeper_league_retention` adds `keeperCount` (default `0`) and nullable
+`keeperLockAt` to `LeagueSettings`, adds `isKeeper` (default `false`) to `Pick`, and creates the
+`LeaguePriorRosterPlayer` and `LeagueKeeper` tables with cascading foreign keys. No existing rows
+are altered. Apply it from the pull request's branch before merging. The release before it ignores
+the new columns and tables; this release uses them for rollover snapshots, pre-draft keeper
+selections, and draft-start keeper pick materialisation.
+
 ### Using a Gauntlet club again
 
 `20261224000000_gauntlet_club_reuse` drops the unique index on a player's season and club in

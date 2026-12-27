@@ -20,6 +20,7 @@ function formatTime(seconds: number): string {
 function getStatusLabel(slot: DraftPickTrainSlot): string {
   if (slot.status === 'current') return 'On the clock';
   if (slot.isUserPick && slot.status === 'upcoming') return 'Your next pick';
+  if (slot.status === 'completed' && slot.isKeeper) return 'Keeper';
   if (slot.status === 'completed') return 'Completed';
 
   return 'Upcoming';

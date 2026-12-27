@@ -309,9 +309,13 @@ export class DraftRealtimeV2Client {
 export function toDraftRealtimeV2ClientDelta(
   envelope: DraftRealtimeV2EventEnvelope
 ): DraftRealtimeV2ClientDelta | null {
-  // A draft that ran out of players ends without a pick: only the status and clock change.
+  // A draft that ended without a regular pick: keeper-filled completion forces a full snapshot
+  // resync so connected lobby clients hydrate every materialised keeper pick.
   if (envelope.event === 'draft:completed' && 'reason' in envelope.data.event) {
     const completed = envelope.data.event;
+    if (completed.reason === 'KEEPERS_FILLED') {
+      return null;
+    }
     return {
       type: 'STATE_PATCH',
       payload: {
@@ -385,6 +389,16 @@ export function toDraftRealtimeV2ClientDelta(
   }
 
   const event = envelope.data.event as DraftLifecycleEventPayloadV2;
+  // When keepers were materialised on draft start, trigger a full snapshot resync so lobby rooms
+  // receive every pre-assigned keeper pick and the advanced currentPick/round/on-clock owner.
+  if (
+    envelope.event === 'draft:started' &&
+    ((event.keeperPicksCount ?? 0) > 0 ||
+      (envelope.data.state?.picks.length ?? 0) > 0 ||
+      (envelope.data.state?.currentPick.pickNumber ?? 1) > 1)
+  ) {
+    return null;
+  }
   const clock =
     event.status === 'LIVE' && event.pickStartedAt && event.pickDeadlineAt
       ? {
