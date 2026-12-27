@@ -249,12 +249,13 @@ describe('keeperCommands prior-roster import & pool', () => {
       }),
     });
 
-    // Verify stale rows from departed/non-drafter members are pruned before checking conflicts
+    // Only the imported players leave a departed team's squad; the rest waits for its next coach.
     expect(mockPrisma.leaguePriorRosterPlayer.deleteMany).toHaveBeenCalledWith({
       where: {
         leagueId: 'l1',
         seasonId: 'season-1',
         memberId: { notIn: ['m1', 'm2'] },
+        playerId: { in: ['p1', 'p3'] },
       },
     });
   });

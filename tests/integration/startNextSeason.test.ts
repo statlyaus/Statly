@@ -557,6 +557,29 @@ describe('starting the next season', () => {
     expect(messages.map((message) => message.seasonId)).toEqual([season.seasonId]);
   }, 60_000);
 
+  it('keeps the squad of a coach who left mid-season, for whoever joins next', async () => {
+    const squad = await prisma.leagueRosterPlayer.findMany({
+      where: { leagueId: LEAGUE, memberId: memberOf(MANAGER!) },
+      select: { playerId: true },
+      orderBy: { playerId: 'asc' },
+    });
+    expect(squad.length).toBeGreaterThan(0);
+    await prisma.leagueMember.update({
+      where: { id: memberOf(MANAGER!) },
+      data: { isActive: false, status: 'REMOVED', leftAt: new Date() },
+    });
+
+    const season = await start();
+
+    expect(
+      await prisma.leaguePriorRosterPlayer.findMany({
+        where: { leagueId: LEAGUE, seasonId: season.seasonId, memberId: memberOf(MANAGER!) },
+        select: { playerId: true },
+        orderBy: { playerId: 'asc' },
+      })
+    ).toEqual(squad);
+  }, 60_000);
+
   it('makes one season when two calls race, and refuses a repeat call', async () => {
     const results = await Promise.allSettled([start(), start()]);
 

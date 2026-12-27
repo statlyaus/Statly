@@ -262,9 +262,10 @@ async function resetSettings(
 }
 
 /**
- * Copies every active member's final roster into `LeaguePriorRosterPlayer` for the new season
+ * Copies every team's final roster into `LeaguePriorRosterPlayer` for the new season
  * before `LeagueRosterPlayer` is cleared, so keeper leagues have a clean prior-season pool even if
- * keepers are turned on after rollover.
+ * keepers are turned on after rollover. A coach who deleted their account after the draft left a team
+ * behind; its squad is copied too, for the coach who joins in their place (`inheritDepartedSquad`).
  */
 async function snapshotPriorSeasonRosters(
   tx: Prisma.TransactionClient,
@@ -272,10 +273,7 @@ async function snapshotPriorSeasonRosters(
 ): Promise<void> {
   if (!tx.leaguePriorRosterPlayer?.createMany || !tx.leagueRosterPlayer?.findMany) return;
   const rosterRows = await tx.leagueRosterPlayer.findMany({
-    where: {
-      leagueId: input.leagueId,
-      member: { isActive: true, status: 'ACTIVE' },
-    },
+    where: { leagueId: input.leagueId },
     select: { memberId: true, playerId: true },
   });
   if (rosterRows.length === 0) return;

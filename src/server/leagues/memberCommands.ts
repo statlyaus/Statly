@@ -14,6 +14,7 @@ import { writeDraftOrder } from '@/server/draft/draftOrderWriter';
 import { containsObjectionableWord } from '@/server/moderation/objectionableWords';
 
 import { withdrawPublishedFixture } from './fixtureWithdrawal';
+import { inheritDepartedSquad } from './inheritedSquad';
 import { clearBloodsuckerOnDeparture, splitDraftingMembers } from './leagueFormat';
 import { invalidatePendingTradesForMember } from './pendingTradeInvalidation';
 
@@ -84,6 +85,7 @@ async function loadLeagueForCommand(tx: Prisma.TransactionClient, leagueId: stri
           draftSlot: true,
           isCoCommissioner: true,
           joinedAt: true,
+          claimedMigrationSlot: { select: { id: true } },
         },
       },
       drafts: {
@@ -203,6 +205,9 @@ async function endMembership(
         memberId: target.id,
         userId: target.userId,
         ...input.payload,
+        // Whoever claims the imported team next takes over this team's squad (inheritedSquad.ts).
+        ...(beforeDraft &&
+          target.claimedMigrationSlot && { migrationSlotId: target.claimedMigrationSlot.id }),
         ...(fixtureWithdrawn && { fixtureWithdrawn }),
       },
     },
@@ -611,9 +616,12 @@ export async function joinLeague(
         name: true,
         inviteCode: true,
         ownerId: true,
+        activeSeasonId: true,
         settings: {
           select: {
             maxTeams: true,
+            keeperCount: true,
+            keeperLockAt: true,
             timeZone: true,
             startAt: true,
             pickOrder: true,
@@ -632,6 +640,7 @@ export async function joinLeague(
             isActive: true,
             status: true,
             draftSlot: true,
+            leftAt: true,
           },
         },
         migrationSlots: {
@@ -804,6 +813,18 @@ export async function joinLeague(
         data: { status: 'CLAIMED', claimedByMemberId: member.id, claimedAt: joinedAt },
       });
     }
+
+    await inheritDepartedSquad(tx, {
+      leagueId: league.id,
+      seasonId: league.activeSeasonId,
+      joiner: { id: member.id, teamName },
+      departed: league.members.filter((candidate) => !isActivePrismaMembership(candidate)),
+      claimedSlotId: targetSlot?.id ?? null,
+      unclaimedSlotIds: unclaimedSlots.map((slot) => slot.id),
+      keeperCount: league.settings?.keeperCount ?? 0,
+      keeperLockAt: league.settings?.keeperLockAt ?? null,
+      now: joinedAt,
+    });
 
     // The new member takes a random place in a random draft order and drafts last in a manual one.
     // With no draft yet they go last: creating a random draft shuffles everyone. BR-09: a Bloodsucker

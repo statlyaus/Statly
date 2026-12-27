@@ -151,6 +151,14 @@ left the AFL list or fits no open spot is not placed; league activity then names
 the team. Until the draft starts, player lists show a kept player as that team's (`loadKeptPlayers`), not as a
 free agent.
 
+A coach who joins in place of one who left takes over that team's prior-season squad and any keepers
+it had saved, and league activity says so (owner decision, 2026-12-27). `inheritDepartedSquad` does it
+inside the join, under the League row lock. The squad of an imported team goes only to whoever claims
+that team; any other squad goes to the next coach to join, longest departed first. A coach who comes
+back to their own squad keeps it. `startNextSeason` also carries over the squad of a coach who deleted
+their account mid-season, and a roster import takes from a waiting squad only the players it imports.
+A squad nobody has taken when the draft starts goes into the player pool.
+
 ## Queue and watchlist
 
 Queues and watchlists are user- and draft-scoped. Server commands validate membership, player identity,
