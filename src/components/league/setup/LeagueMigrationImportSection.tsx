@@ -1,7 +1,14 @@
 // cspell:words Ballers Bayside Bazza Bontempelli Daicos Lachie Tommo
 'use client';
 
-import { useId, useState, type ReactElement } from 'react';
+import {
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ClipboardEvent,
+  type ReactElement,
+} from 'react';
 
 import {
   alertStyles,
@@ -10,11 +17,14 @@ import {
   chipStyles,
   fieldStyles,
 } from '@/components/ui/controlStyles';
+import { Spinner } from '@/components/ui/Spinner';
+import { fetchApi } from '@/lib/api';
 import {
   COACH_NAME_MAX_LENGTH,
   parseMigrationPaste,
   type ParsedMigrationSlot,
 } from '@/lib/leagues/migrationImport';
+import { prepareMigrationScreenshotDataUrl } from '@/lib/leagues/migrationScreenshotClient';
 import { cn } from '@/lib/utils';
 import {
   LEAGUE_CONSTRAINTS,
@@ -35,6 +45,8 @@ interface LeagueMigrationImportSectionProps {
   teamCount: number;
   disabled?: boolean;
   onTeamCountSuggest?: (nextTeamCount: number) => void;
+  onLeagueNameSuggest?: (suggestedName: string) => void;
+  onBusyChange?: (busy: boolean) => void;
   onChange: (payload: MigrationImportPayload) => void;
 }
 
@@ -44,17 +56,58 @@ function makeRowKey(): string {
   return `mig-row-${nextRowSeq}`;
 }
 
+function extractClipboardImageFile(clipboardData: DataTransfer | null): File | null {
+  if (!clipboardData) return null;
+  let imageFile =
+    Array.from(clipboardData.files ?? []).find((file) =>
+      file.type.toLowerCase().startsWith('image/')
+    ) ?? null;
+
+  if (!imageFile) {
+    for (const item of Array.from(clipboardData.items ?? [])) {
+      if (item.kind === 'file' && item.type.toLowerCase().startsWith('image/')) {
+        const asFile = item.getAsFile();
+        if (asFile) {
+          imageFile = asFile;
+          break;
+        }
+      }
+    }
+  }
+  if (!imageFile) return null;
+
+  // Spreadsheet apps (Excel, Numbers, Calc) copy both TSV text/plain and a PNG preview bitmap;
+  // let native text paste win unless text/plain is empty or merely echoes the copied filename.
+  const plainText = clipboardData.getData?.('text/plain')?.trim() ?? '';
+  if (plainText && plainText !== imageFile.name) {
+    return null;
+  }
+  return imageFile;
+}
+
 export function LeagueMigrationImportSection({
   teamCount,
   disabled = false,
   onTeamCountSuggest,
+  onLeagueNameSuggest,
+  onBusyChange,
   onChange,
 }: LeagueMigrationImportSectionProps): ReactElement {
   const pasteId = useId();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadSeqRef = useRef(0);
   const [pasteText, setPasteText] = useState('');
   const [rows, setRows] = useState<EditableMigrationRow[]>([]);
   const [ownerRowKey, setOwnerRowKey] = useState<string | null>(null);
   const [importNotice, setImportNotice] = useState<string | null>(null);
+  const [isUploadingScreenshot, setIsUploadingScreenshot] = useState(false);
+
+  const controlsDisabled = disabled || isUploadingScreenshot;
+
+  const setUploadingState = (busy: boolean) => {
+    setIsUploadingScreenshot(busy);
+    onBusyChange?.(busy);
+  };
 
   const emitChange = (nextRows: EditableMigrationRow[], nextOwnerKey: string | null) => {
     const ownerRow = nextRows.find((row) => row.key === nextOwnerKey) ?? null;
@@ -70,17 +123,11 @@ export function LeagueMigrationImportSection({
     onChange({ ownerTeamName, migrationSlots });
   };
 
-  const handleParsePaste = () => {
-    if (disabled) return;
-    const parsed = parseMigrationPaste(pasteText);
-    if (parsed.length === 0) {
-      setImportNotice(
-        'No team names found. Paste one team per line (for example: "1. Bayside Ballers - Lachie").'
-      );
-      return;
-    }
-
-    const editable: EditableMigrationRow[] = parsed.map((slot) => ({
+  const applyImportedSlots = (
+    slots: readonly ParsedMigrationSlot[],
+    suggestedLeagueName?: string | null
+  ) => {
+    const editable: EditableMigrationRow[] = slots.map((slot) => ({
       ...slot,
       key: makeRowKey(),
     }));
@@ -89,14 +136,90 @@ export function LeagueMigrationImportSection({
     setOwnerRowKey(defaultOwnerKey);
     setImportNotice(null);
 
-    if (editable.length > teamCount && onTeamCountSuggest) {
+    if (editable.length > 0 && onTeamCountSuggest) {
       onTeamCountSuggest(editable.length);
+    }
+    if (suggestedLeagueName && onLeagueNameSuggest) {
+      onLeagueNameSuggest(suggestedLeagueName);
     }
     emitChange(editable, defaultOwnerKey);
   };
 
+  const handleParsePaste = () => {
+    if (controlsDisabled) return;
+    uploadSeqRef.current += 1;
+    setUploadingState(false);
+    const parsed = parseMigrationPaste(pasteText);
+    if (parsed.length === 0) {
+      setImportNotice(
+        'No team names found. Paste one team per line (for example: "1. Bayside Ballers - Lachie").'
+      );
+      return;
+    }
+    applyImportedSlots(parsed);
+  };
+
+  const processScreenshotFile = async (file: File) => {
+    if (controlsDisabled) return;
+    const seq = uploadSeqRef.current + 1;
+    uploadSeqRef.current = seq;
+    setUploadingState(true);
+    setImportNotice(null);
+
+    try {
+      const imageDataUrl = await prepareMigrationScreenshotDataUrl(file);
+      const response = (await fetchApi('leagues/migration-screenshot', {
+        method: 'POST',
+        body: JSON.stringify({ imageDataUrl }),
+      })) as {
+        success?: boolean;
+        data?: { leagueName?: string | null; slots?: ParsedMigrationSlot[] };
+      } | null;
+
+      if (uploadSeqRef.current !== seq) return;
+
+      const payloadData = response?.data;
+      const slots = Array.isArray(payloadData?.slots) ? payloadData.slots : [];
+
+      if (slots.length === 0) {
+        setImportNotice(
+          'No fantasy team names were spotted in that screenshot. Try cropping closer to the ladder or paste the team list instead.'
+        );
+        return;
+      }
+
+      applyImportedSlots(slots, payloadData?.leagueName ?? null);
+    } catch (error) {
+      if (uploadSeqRef.current !== seq) return;
+      setImportNotice(
+        error instanceof Error
+          ? error.message
+          : 'Could not read that screenshot right now. Paste your team list instead.'
+      );
+    } finally {
+      if (uploadSeqRef.current === seq) {
+        setUploadingState(false);
+      }
+    }
+  };
+
+  const handleScreenshotInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    void processScreenshotFile(file);
+  };
+
+  const handlePasteClipboard = (event: ClipboardEvent<HTMLElement>) => {
+    const imageFile = extractClipboardImageFile(event.clipboardData);
+    if (!imageFile) return;
+    event.preventDefault();
+    if (controlsDisabled) return;
+    void processScreenshotFile(imageFile);
+  };
+
   const handleAddBlankRow = () => {
-    if (disabled || rows.length >= LEAGUE_CONSTRAINTS.maxTeams.max) return;
+    if (controlsDisabled || rows.length >= LEAGUE_CONSTRAINTS.maxTeams.max) return;
     const newRow: EditableMigrationRow = {
       key: makeRowKey(),
       teamName: '',
@@ -112,14 +235,14 @@ export function LeagueMigrationImportSection({
   };
 
   const handleUpdateRow = (key: string, patch: Partial<ParsedMigrationSlot>) => {
-    if (disabled) return;
+    if (controlsDisabled) return;
     const nextRows = rows.map((row) => (row.key === key ? { ...row, ...patch } : row));
     setRows(nextRows);
     emitChange(nextRows, ownerRowKey);
   };
 
   const handleRemoveRow = (key: string) => {
-    if (disabled) return;
+    if (controlsDisabled) return;
     const nextRows = rows.filter((row) => row.key !== key);
     const nextOwnerKey = ownerRowKey === key ? (nextRows[0]?.key ?? null) : ownerRowKey;
     setRows(nextRows);
@@ -128,13 +251,15 @@ export function LeagueMigrationImportSection({
   };
 
   const handleSelectOwnerRow = (key: string) => {
-    if (disabled) return;
+    if (controlsDisabled) return;
     setOwnerRowKey(key);
     emitChange(rows, key);
   };
 
   const handleClearAll = () => {
     if (disabled) return;
+    uploadSeqRef.current += 1;
+    setUploadingState(false);
     setRows([]);
     setOwnerRowKey(null);
     setPasteText('');
@@ -148,19 +273,31 @@ export function LeagueMigrationImportSection({
   const overCapacity = unclaimedCount > Math.max(teamCount - 1, 0);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" onPaste={handlePasteClipboard}>
       <div>
         <label htmlFor={pasteId} className="text-sm font-semibold text-foreground">
           Paste teams or last season&apos;s ladder
         </label>
         <p className="mt-1 text-xs leading-5 text-muted-foreground">
-          One team per line, yours included, with the coach after a dash if you like. Your mates
-          pick their team from your invite link, so you don&apos;t need their email addresses.
+          One team per line, yours included, with the coach after a dash if you like, or upload or
+          paste a screenshot of last season&apos;s ladder. Your mates pick their team from your
+          invite link, so you don&apos;t need their email addresses.
         </p>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          tabIndex={-1}
+          aria-hidden="true"
+          data-testid="migration-screenshot-input"
+          disabled={controlsDisabled}
+          onChange={handleScreenshotInputChange}
+          className="sr-only"
+        />
         <textarea
           id={pasteId}
           value={pasteText}
-          disabled={disabled}
+          disabled={controlsDisabled}
           onChange={(event) => setPasteText(event.target.value)}
           placeholder={
             '1. Daicos & Chill - Lachie\n2. Bontempelli FC - Bazza\n3. Spoon Collectors - Tommo'
@@ -170,7 +307,7 @@ export function LeagueMigrationImportSection({
         <div className="mt-3 flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={disabled || !pasteText.trim()}
+            disabled={controlsDisabled || !pasteText.trim()}
             onClick={handleParsePaste}
             className={buttonStyles({ variant: 'outline', size: 'sm' })}
           >
@@ -178,7 +315,16 @@ export function LeagueMigrationImportSection({
           </button>
           <button
             type="button"
-            disabled={disabled || rows.length >= LEAGUE_CONSTRAINTS.maxTeams.max}
+            disabled={controlsDisabled}
+            onClick={() => fileInputRef.current?.click()}
+            className={buttonStyles({ variant: 'outline', size: 'sm' })}
+          >
+            {isUploadingScreenshot && <Spinner size="sm" inherit />}
+            {isUploadingScreenshot ? 'Reading screenshot…' : 'Upload ladder screenshot'}
+          </button>
+          <button
+            type="button"
+            disabled={controlsDisabled || rows.length >= LEAGUE_CONSTRAINTS.maxTeams.max}
             onClick={handleAddBlankRow}
             className={buttonStyles({ variant: 'ghost', size: 'sm' })}
           >
@@ -197,8 +343,14 @@ export function LeagueMigrationImportSection({
         </div>
       </div>
 
+      {isUploadingScreenshot && (
+        <p role="status" className="sr-only">
+          Reading ladder screenshot…
+        </p>
+      )}
+
       {importNotice && (
-        <div role="note" className={cn(alertStyles({ tone: 'outage' }), 'p-3 text-xs')}>
+        <div role="alert" className={cn(alertStyles({ tone: 'outage' }), 'p-3 text-xs')}>
           {importNotice}
         </div>
       )}
@@ -232,7 +384,7 @@ export function LeagueMigrationImportSection({
                 >
                   <button
                     type="button"
-                    disabled={disabled}
+                    disabled={controlsDisabled}
                     aria-pressed={isOwner}
                     onClick={() => handleSelectOwnerRow(row.key)}
                     className={cn(chipStyles({ picked: isOwner }), 'px-3 text-xs sm:min-w-24')}
@@ -244,7 +396,7 @@ export function LeagueMigrationImportSection({
                     type="text"
                     aria-label={`Team ${index + 1} name`}
                     value={row.teamName}
-                    disabled={disabled}
+                    disabled={controlsDisabled}
                     maxLength={LEAGUE_CONSTRAINTS.teamName.maxLength}
                     placeholder="Team name"
                     onChange={(event) => handleUpdateRow(row.key, { teamName: event.target.value })}
@@ -255,7 +407,7 @@ export function LeagueMigrationImportSection({
                     type="text"
                     aria-label={`Team ${index + 1} coach nickname`}
                     value={row.placeholderCoach ?? ''}
-                    disabled={disabled}
+                    disabled={controlsDisabled}
                     maxLength={COACH_NAME_MAX_LENGTH}
                     placeholder="Coach nickname (optional)"
                     onChange={(event) =>
@@ -269,7 +421,7 @@ export function LeagueMigrationImportSection({
                   <select
                     aria-label={`Team ${index + 1} last season badge`}
                     value={row.legacyBadge ?? ''}
-                    disabled={disabled}
+                    disabled={controlsDisabled}
                     onChange={(event) =>
                       handleUpdateRow(row.key, {
                         legacyBadge: (event.target.value || null) as MigrationLegacyBadge | null,
@@ -284,7 +436,7 @@ export function LeagueMigrationImportSection({
 
                   <button
                     type="button"
-                    disabled={disabled}
+                    disabled={controlsDisabled}
                     aria-label={`Remove ${row.teamName || `team ${index + 1}`}`}
                     onClick={() => handleRemoveRow(row.key)}
                     className={buttonStyles({ variant: 'ghost', size: 'xs' })}
