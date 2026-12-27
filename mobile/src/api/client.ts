@@ -1,3 +1,5 @@
+import { isEndedSessionError } from '@/lib/signInExpiry';
+
 import { apiOrigin } from '~/config';
 import { auth } from '~/lib/firebase';
 
@@ -105,7 +107,9 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     try {
       return await user.getIdToken(fresh);
     } catch (error) {
-      if ((error as { code?: string }).code === 'auth/network-request-failed') {
+      // Only these mean the sign-in is over. A timeout or a busy sign-in service says nothing about it,
+      // and signing out would lose whatever the coach has not saved.
+      if (!isEndedSessionError(error)) {
         throw new ApiError('Statly could not be reached. Check your connection and try again.', 0);
       }
       onSessionEnded();

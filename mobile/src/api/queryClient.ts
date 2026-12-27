@@ -7,12 +7,17 @@ import { ApiError } from './client';
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
+      // Ask even when the phone says it is offline. The default holds the request with no word, so a
+      // save looked like it was still going; this way it fails and says why.
+      networkMode: 'always',
+      // Off by default with networkMode 'always'.
+      refetchOnReconnect: true,
       staleTime: 30_000,
       // A refusal is an answer. Only a lost connection or a server fault is worth another go.
       retry: (failures, error) =>
         failures < 2 && error instanceof ApiError && (error.offline || error.status >= 500),
     },
-    mutations: { retry: false },
+    mutations: { networkMode: 'always', retry: false },
   },
 });
 
