@@ -22,6 +22,7 @@ import {
   SESSION_CHECK_FAILED_MESSAGE,
   SESSION_ENDED_MESSAGE,
 } from '@/components/auth/authFormHelpers';
+import { stashPendingMigrationImportHash } from '@/lib/leagues/migrationImportHash';
 
 import { validateEmail, validatePassword } from './authFormValidation';
 
@@ -98,11 +99,28 @@ export function useAuthForm({
     });
   }, [email, password, isSignup]);
 
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.hash.includes('import=')) {
+      stashPendingMigrationImportHash(window.location.hash);
+    }
+  }, []);
+
+  const appendPendingImportHash = (destination: string): string => {
+    if (
+      typeof window !== 'undefined' &&
+      !destination.includes('#') &&
+      window.location.hash.includes('import=')
+    ) {
+      return `${destination}${window.location.hash}`;
+    }
+    return destination;
+  };
+
   const redirectAfterAuthentication = () => {
     const destination = toSafeRedirect(nextUrl);
     if (destination) {
       hasStartedRedirect.current = true;
-      router.replace(destination);
+      router.replace(appendPendingImportHash(destination));
       return;
     }
 
@@ -278,7 +296,13 @@ export function useAuthForm({
       return;
     }
     recordLoginAutoRedirect(destination);
-    router.replace(destination);
+    const withHash =
+      typeof window !== 'undefined' &&
+      !destination.includes('#') &&
+      window.location.hash.includes('import=')
+        ? `${destination}${window.location.hash}`
+        : destination;
+    router.replace(withHash);
   }, [logout, nextUrl, refreshIdToken, router]);
 
   useEffect(() => {

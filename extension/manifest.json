@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "Statly Companion: AFL 9-Cat Fantasy",
+  "short_name": "Statly",
+  "version": "1.0.0",
+  "description": "1-click AFL fantasy league migration to Statly, 9-Cat player value & availability badges on FootyWire and AFL.com.au, and live H2H matchup scores.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["https://fantasy.statly.com.au/*", "http://localhost:3000/*"],
+  "background": {
+    "service_worker": "background.mjs",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Statly Companion",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://fantasy.statly.com.au/*", "http://localhost:3000/*"],
+      "js": ["content-statly-bridge.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.footywire.com/*",
+        "https://*.afl.com.au/*",
+        "https://*.dfsaustralia.com/*",
+        "https://*.fanfooty.com.au/*"
+      ],
+      "js": ["content-afl-badges.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["lib/playerBadgeScanner.mjs"],
+      "matches": [
+        "https://*.footywire.com/*",
+        "https://*.afl.com.au/*",
+        "https://*.dfsaustralia.com/*",
+        "https://*.fanfooty.com.au/*"
+      ]
+    }
+  ]
+}

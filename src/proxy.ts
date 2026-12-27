@@ -55,6 +55,7 @@ const FANTASY_ONLY_PREFIXES = [
   '/stats',
   '/team-analytics',
   '/commissioner',
+  '/companion',
   '/leaderboard',
   '/basketball',
 ] as const;

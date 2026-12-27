@@ -158,4 +158,37 @@ describe('LeagueMigrationImportSection', () => {
     });
     expect(fetchApiMock).not.toHaveBeenCalled();
   });
+
+  it('auto-imports teams and league name when opened with a #import hash handoff from the Companion extension', async () => {
+    const { encodeMigrationImportHash } = await import('@/lib/leagues/migrationImportHash');
+    const onChange = vi.fn();
+    const onLeagueNameSuggest = vi.fn();
+    const onTeamCountSuggest = vi.fn();
+
+    window.history.replaceState(
+      null,
+      '',
+      `/leagues/new${encodeMigrationImportHash({
+        leagueName: 'AFL Fantasy Mates',
+        teams: [
+          { rank: 1, teamName: 'Daicos & Chill', coachName: 'Lachie' },
+          { rank: 2, teamName: 'Bontempelli FC', coachName: 'Bazza' },
+        ],
+      })}`
+    );
+
+    render(
+      <LeagueMigrationImportSection
+        teamCount={8}
+        onTeamCountSuggest={onTeamCountSuggest}
+        onLeagueNameSuggest={onLeagueNameSuggest}
+        onChange={onChange}
+      />
+    );
+
+    expect(await screen.findByDisplayValue('Daicos & Chill')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Bontempelli FC')).toBeInTheDocument();
+    expect(onLeagueNameSuggest).toHaveBeenCalledWith('AFL Fantasy Mates');
+    expect(window.location.hash).toBe('');
+  });
 });

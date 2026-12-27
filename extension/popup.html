@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Statly Companion</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <div>
+          <h1 class="brand-title">Statly Companion</h1>
+          <p id="connectionSubtitle" class="brand-subtitle">AFL 9-Cat Fantasy</p>
+        </div>
+      </div>
+      <button id="connectBtn" type="button" class="btn btn-outline btn-sm">Connect</button>
+    </header>
+
+    <main class="content">
+      <section id="leagueSection" class="card" hidden>
+        <label for="leagueSelect" class="field-label">Active league</label>
+        <select id="leagueSelect" class="field"></select>
+      </section>
+
+      <section id="matchupSection" class="card">
+        <div class="card-head">
+          <h2 class="card-title">Live H2H matchup</h2>
+          <span id="matchupBadge" class="badge">Pre-season</span>
+        </div>
+        <div id="matchupBody" class="matchup-empty">
+          Connect your Statly account to track live weekend category scores and swing stats here.
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">Move a league to Statly</h2>
+        </div>
+        <p class="card-copy">
+          Open your AFL Fantasy, SuperCoach, or Ultimate Footy ladder tab and import every team into
+          Statly in one click.
+        </p>
+        <div class="btn-row">
+          <button id="importDomBtn" type="button" class="btn btn-primary">
+            Import this page’s league
+          </button>
+          <button id="importScreenshotBtn" type="button" class="btn btn-outline" hidden>
+            Use screenshot parser
+          </button>
+        </div>
+        <p id="importStatus" role="status" class="status-note" hidden></p>
+      </section>
+
+      <section class="card">
+        <label class="toggle-row">
+          <input id="badgesToggle" type="checkbox" checked />
+          <span>
+            <strong>9-Cat player badges</strong>
+            <small>FootyWire, AFL.com.au, DFS Australia &amp; FanFooty</small>
+          </span>
+        </label>
+      </section>
+    </main>
+
+    <script type="module" src="popup.mjs"></script>
+  </body>
+</html>
