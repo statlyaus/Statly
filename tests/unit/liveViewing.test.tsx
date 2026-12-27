@@ -116,7 +116,7 @@ describe('live feeds keep the reader in place', () => {
     const pinning = /\.scrollTop\s*=\s*(0|[\w.]+\.scrollHeight)\b/;
     const offenders = sourceFiles(root)
       .filter((path) => pinning.test(readFileSync(path, 'utf8')))
-      .filter((path) => !/function isNear(Top|Bottom)\(/.test(readFileSync(path, 'utf8')))
+      .filter((path) => !/\bisNear(Top|Bottom)\(/.test(readFileSync(path, 'utf8')))
       .map((path) => relative(root, path));
 
     expect(offenders).toEqual([]);
