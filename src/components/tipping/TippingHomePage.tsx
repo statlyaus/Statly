@@ -110,7 +110,12 @@ export function TippingHomePage({
       </header>
 
       <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
-        <BrandMasthead variant="cobalt" ariaLabelledBy="tipping-hero-heading">
+        <BrandMasthead
+          variant="cobalt"
+          illustrationSrc="/brand/masthead-tipping.webp"
+          illustrationClassName="opacity-60"
+          ariaLabelledBy="tipping-hero-heading"
+        >
           <div className="mt-4 max-w-2xl space-y-4">
             <h1 id="tipping-hero-heading" className="heading-hub text-balance">
               footy tipping with your mates.
