@@ -595,6 +595,24 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
           <p className="font-sans text-sm text-muted-foreground">
             You can change this at any time. Matches that have started keep the tips they had.
           </p>
+          {!ownTips && view.myTips.kept.length > 0 ? (
+            <div className={cn(alertStyles({ tone: 'info' }), 'p-4 font-sans text-sm')}>
+              <p>
+                {view.myTips.kept.length === 1
+                  ? 'One tip you picked for this comp still counts here:'
+                  : `${view.myTips.kept.length} tips you picked for this comp still count here:`}
+              </p>
+              <ul className="mt-1 list-disc pl-5">
+                {view.myTips.kept.map((tip) => (
+                  <li key={tip.matchUid}>
+                    {tip.homeTeam} v {tip.awayTeam}, where you have {tip.pickedClub}
+                    {tip.margin === null ? '' : ` by ${tip.margin}`}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1">To change this, pick different tips for this comp again.</p>
+            </div>
+          ) : null}
           {ownTips && !busy ? (
             <Link
               href={`/tipping/play?season=${comp.season}&comp=${comp.id}`}

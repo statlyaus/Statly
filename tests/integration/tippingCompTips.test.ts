@@ -260,6 +260,38 @@ describe('different tips in one comp', () => {
     expect(await own()).toEqual([{ matchUid: SECOND, pickedClub: 'Richmond', margin: null }]);
   });
 
+  it('says so when a match that kept its tip is postponed and opens again', async () => {
+    const work = await comp(true);
+    await save([tip(FIRST, 'Hawthorn', 5)]);
+    await save([tip(FIRST, 'Geelong', 5)], work.id);
+    const start = (at: Date) =>
+      prisma.aflMatch.update({ where: { matchUid: FIRST }, data: { startTimeUtc: at } });
+    await start(hours(-1));
+    await setOwnTippingTips({ userId: ANN, compId: work.id, ownTips: false });
+    const myTips = async () =>
+      (await loadTippingCompView({ userId: ANN, compId: work.id }))?.myTips;
+    expect(await myTips()).toEqual({ own: false, offered: false, kept: [] });
+
+    await start(hours(30));
+    expect(await myTips()).toEqual({
+      own: false,
+      offered: true,
+      kept: [
+        {
+          matchUid: FIRST,
+          homeTeam: 'Geelong',
+          awayTeam: 'Hawthorn',
+          pickedClub: 'Geelong',
+          margin: 5,
+        },
+      ],
+    });
+    // Choosing different tips again gives them the way out.
+    await setOwnTippingTips({ userId: ANN, compId: work.id, ownTips: true });
+    await save([tip(FIRST, 'Hawthorn', 5)], work.id);
+    expect(await own()).toEqual([]);
+  });
+
   it('refuses to drop a margin from a comp once the round has started', async () => {
     const work = await comp(true);
     await prisma.aflMatch.update({
@@ -342,12 +374,12 @@ describe('different tips in one comp', () => {
     const work = await comp(false);
     const myTips = async (userId: string) =>
       (await loadTippingCompView({ userId, compId: work.id }))?.myTips;
-    expect(await myTips(ANN)).toEqual({ own: false, offered: false });
+    expect(await myTips(ANN)).toEqual({ own: false, offered: false, kept: [] });
     await comp(false, 'Family comp');
-    expect(await myTips(ANN)).toEqual({ own: false, offered: true });
+    expect(await myTips(ANN)).toEqual({ own: false, offered: true, kept: [] });
     await setOwnTippingTips({ userId: ANN, compId: work.id, ownTips: true });
     await joinTippingComp({ userId: BOB, code: work.inviteCode, displayName: 'Bob' });
-    expect(await myTips(BOB)).toEqual({ own: false, offered: false });
+    expect(await myTips(BOB)).toEqual({ own: false, offered: false, kept: [] });
     const seen = await loadTippingCompView({ userId: BOB, compId: work.id });
     expect(JSON.stringify(seen?.ladder)).not.toContain('ownTips');
   });

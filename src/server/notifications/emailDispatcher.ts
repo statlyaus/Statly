@@ -227,7 +227,16 @@ export async function sendViaResend(
  * coach who left the league or turned its emails off after the row was queued is not emailed.
  */
 export async function dispatchPendingEmailNotifications(
-  prisma: Pick<PrismaClient, 'leagueMember' | 'notificationDelivery' | 'user' | 'tip' | 'aflMatch'>,
+  prisma: Pick<
+    PrismaClient,
+    | 'leagueMember'
+    | 'notificationDelivery'
+    | 'user'
+    | 'tip'
+    | 'aflMatch'
+    | 'tippingCompMember'
+    | 'tippingCompTip'
+  >,
   options: {
     limit?: number;
     apiKey?: string;

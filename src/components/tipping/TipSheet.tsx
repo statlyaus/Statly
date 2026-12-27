@@ -197,7 +197,10 @@ export function TipSheet({
       if (!result.ok) {
         setMessage({
           tone: 'error',
-          text: `Tips not saved. ${result.error}`,
+          text:
+            comp && result.code === 'not-found'
+              ? `Tips not saved. You are no longer in ${comp.name}.`
+              : `Tips not saved. ${result.error}`,
         });
         return;
       }
