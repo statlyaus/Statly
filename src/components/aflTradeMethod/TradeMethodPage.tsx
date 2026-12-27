@@ -80,18 +80,15 @@ function Part({
   );
 }
 
-/**
- * Jumper hoops that thicken from one ground into the next, so a change of colour arrives in steps.
- * Sections that share a ground need none.
- */
-function Join({ from, to }: { from: string; to: string }) {
+// Eased at both ends, so neither edge of the fade shows as a line.
+const FADE_OUT =
+  'linear-gradient(#000, rgb(0 0 0 / 90%) 20%, rgb(0 0 0 / 72%) 35%, rgb(0 0 0 / 50%) 50%, rgb(0 0 0 / 28%) 65%, rgb(0 0 0 / 10%) 80%, transparent)';
+
+/** One ground fading into the next. Sections that share a ground need none. */
+function Fade({ from, to }: { from: string; to: string }) {
   return (
-    <div aria-hidden="true" className={cn('grid', from)}>
-      {[4, 8, 12, 16, 24].map((height) => (
-        <span key={height} className="flex h-7 items-end">
-          <span className={cn('w-full', to)} style={{ height }} />
-        </span>
-      ))}
+    <div aria-hidden="true" className={cn('print:hidden', to)}>
+      <div className={cn('h-28 sm:h-44', from)} style={{ maskImage: FADE_OUT }} />
     </div>
   );
 }
@@ -208,7 +205,7 @@ export function TradeMethodPage() {
         </div>
       </section>
 
-      <Join from="ground-cobalt" to="ground-white" />
+      <Fade from="ground-cobalt" to="ground-white" />
 
       <Part
         id="seasons-add-up"
@@ -241,7 +238,7 @@ export function TradeMethodPage() {
         <LeadLines />
       </Part>
 
-      <Join from="ground-white" to="ground-ink" />
+      <Fade from="ground-white" to="ground-ink" />
 
       <Part
         id="one-season"
@@ -275,7 +272,7 @@ export function TradeMethodPage() {
         <SeasonNumber d={d} />
       </Part>
 
-      <Join from="ground-ink" to="ground-white" />
+      <Fade from="ground-ink" to="ground-white" />
 
       <Part
         id="where-from"
@@ -310,7 +307,7 @@ export function TradeMethodPage() {
         </div>
       </Part>
 
-      <Join from="ground-white" to="ground-cobalt" />
+      <Fade from="ground-white" to="ground-cobalt" />
 
       <Part id="rules" className="ground-cobalt" title="What counts">
         <ul className="grid gap-x-12 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
@@ -343,7 +340,7 @@ export function TradeMethodPage() {
         </div>
       </section>
 
-      <Join from="ground-cobalt" to="ground-ink" />
+      <Fade from="ground-cobalt" to="ground-ink" />
 
       <Part
         id="working"
@@ -360,7 +357,7 @@ export function TradeMethodPage() {
         <ClubRatings d={d} />
       </Part>
 
-      <Join from="ground-ink" to="ground-white" />
+      <Fade from="ground-ink" to="ground-white" />
 
       <Part
         id="expected"
