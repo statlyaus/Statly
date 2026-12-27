@@ -138,6 +138,8 @@ export interface MatchupReadModel {
   matchups: MatchupModel[];
   /** Every two-team matchup of the round, the viewer's first. */
   leagueMatchups?: LeagueMatchupSummary[];
+  /** When the newest player stats in these scores arrived. */
+  statsUpdatedAt?: string | null;
   /** The viewer's own bye this round, whichever matchup is open. */
   viewerBye?: LeagueByeSummary;
   /** No Losers leagues: the round's AFL games and stored results. */

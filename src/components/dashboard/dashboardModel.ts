@@ -54,6 +54,7 @@ export function leagueStatusLabel(
 export function matchupResultLine(matchup: ManagerHomeMatchup): string {
   const diff = matchup.yourCategoryWins - matchup.opponentCategoryWins;
   const margin = plural(Math.abs(diff), 'category', 'categories');
+  if (matchup.scoreUnavailable) return 'Score didn’t load';
   if (matchup.status === 'scheduled') return 'Not started';
   if (matchup.forfeit) return viewerForfeitLine(matchup.forfeit, 'home');
   if (matchup.status === 'final') {

@@ -645,7 +645,10 @@ answers 409 asking the manager to try again, or waits until the lineup is stored
 departed player from it, so a saved open-round lineup names a player who has left the roster only
 if he had already played.
 A save that cannot get the row within 8 seconds (round scoring holds it) answers 409 with a "try
-again" message and stores nothing. Owned by `saveMemberLineup` in
+again" message and stores nothing. The website and the app send the saved lineup they started from
+(`base`). If another device has changed it since, the save answers 409 with code `LINEUP_CHANGED` and
+stores nothing; the page then loads that lineup and lays the manager's own changes over it, to check
+and save again. A client that sends no `base` skips this check. Owned by `saveMemberLineup` in
 `src/server/leagues/lineupService.ts`.
 
 The same rule keeps a free agent whose AFL game has started in the round in progress from joining a

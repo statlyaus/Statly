@@ -42,7 +42,8 @@ it('puts a player who has locked back where they were saved', () => {
     { playerId: 'dee', slot: 'DEF', slotIndex: 0 },
     { playerId: 'bea', slot: 'DEF', slotIndex: 1 },
   ] as const;
-  const settled = settleDraft(draft, withGame('ann', STARTED), NOW);
+  const answer = withGame('ann', STARTED);
+  const settled = settleDraft({ players: draft, base: answer.players }, answer, NOW);
   expect(settled).toContainEqual({ playerId: 'ann', slot: 'DEF', slotIndex: 0 });
   expect(settled.map((entry) => entry.playerId)).not.toContain('dee');
 });
@@ -50,10 +51,11 @@ it('puts a player who has locked back where they were saved', () => {
 it('drops a player who has left the squad from the draft', () => {
   const data = lineupAnswer();
   const left = { ...data, rosterPlayers: data.rosterPlayers.filter((p) => p.playerId !== 'bea') };
-  expect(settleDraft(data.players, left, NOW).map((entry) => entry.playerId)).toEqual([
-    'ann',
-    'rae',
-  ]);
+  expect(
+    settleDraft({ players: data.players, base: data.players }, left, NOW).map(
+      (entry) => entry.playerId
+    )
+  ).toEqual(['ann', 'rae']);
 });
 
 it('keeps the spot of a player who was locked in before leaving the squad', () => {
@@ -65,7 +67,11 @@ it('keeps the spot of a player who was locked in before leaving the squad', () =
     rosterPlayers: data.rosterPlayers.filter((p) => p !== bea),
     departedPlayers: [bea!],
   };
-  const settled = settleDraft([{ playerId: 'dee', slot: 'DEF', slotIndex: 1 }], traded, NOW);
+  const settled = settleDraft(
+    { players: [{ playerId: 'dee', slot: 'DEF', slotIndex: 1 }], base: traded.players },
+    traded,
+    NOW
+  );
   expect(settled).toEqual([{ playerId: 'bea', slot: 'DEF', slotIndex: 1 }]);
   expect(playersById(traded).get('bea')).toBe(bea);
 });

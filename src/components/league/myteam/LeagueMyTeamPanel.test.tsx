@@ -304,6 +304,77 @@ describe('LeagueMyTeamPanel', () => {
     expect(screen.getByText('2 changes to confirm')).toBeInTheDocument();
   });
 
+  it('loads what another device saved and keeps your changes on top to check', async () => {
+    const movedElsewhere = payload({
+      players: [{ playerId: 'def-2', slot: 'DEF', slotIndex: 0, lockedAt: null }],
+    });
+    const clash = 'This lineup was changed on another device after you opened it.';
+    const bodies: Array<{ base: unknown; players: Array<{ playerId: string }> }> = [];
+    let gets = 0;
+    authenticatedFetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if (init?.method !== 'PATCH') return respond(gets++ === 0 ? payload() : movedElsewhere);
+      bodies.push(JSON.parse(String(init.body)) as (typeof bodies)[number]);
+      return bodies.length === 1
+        ? Promise.resolve({
+            ok: false,
+            json: async () => ({ code: 'LINEUP_CHANGED', details: [clash] }),
+          })
+        : respond({ success: true, data: { players: [] } });
+    });
+
+    render(<LeagueMyTeamPanel leagueId="league-1" currentUserId="user-1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Fill empty spots' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm lineup' }));
+
+    // The other device's Def 1 stays, because this coach never touched that spot.
+    expect(await screen.findByRole('row', { name: 'DEF 1: Back Pocket' })).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(clash))).toBeInTheDocument();
+    expect(screen.getByText('2 changes to confirm')).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: 'MID 1: Wing Man' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm lineup' }));
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies.map(({ base }) => base)).toEqual([
+      [{ playerId: 'def-1', slot: 'DEF', slotIndex: 0 }],
+      [{ playerId: 'def-2', slot: 'DEF', slotIndex: 0 }],
+    ]);
+    expect(bodies[1].players.map(({ playerId }) => playerId)).toContain('def-2');
+  });
+
+  it('keeps unconfirmed changes when a player is dropped', async () => {
+    let dropped = false;
+    authenticatedFetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') dropped = true;
+      const answer = payload();
+      return respond(
+        dropped
+          ? payload({
+              rosterPlayers: answer.data.rosterPlayers.filter((row) => row.playerId !== 'def-2'),
+            })
+          : answer
+      );
+    });
+    const onUnsavedChange = vi.fn();
+
+    render(
+      <LeagueMyTeamPanel
+        leagueId="league-1"
+        currentUserId="user-1"
+        onUnsavedChange={onUnsavedChange}
+      />
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Fill empty spots' }));
+    expect(onUnsavedChange).toHaveBeenLastCalledWith(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Drop Back Pocket' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Drop player' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Drop Back Pocket' })).not.toBeInTheDocument()
+    );
+    expect(screen.getByText('2 changes to confirm')).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: 'MID 1: Wing Man' })).toBeInTheDocument();
+  });
+
   it.each([
     [
       { error: 'A bite is waiting on your team.', code: 'BITE_PENDING' },

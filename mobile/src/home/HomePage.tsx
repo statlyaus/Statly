@@ -90,7 +90,7 @@ function LeagueHome({ league }: { league: HomeLeague }) {
               you={{ ...league, categoryWins: matchup.yourCategoryWins }}
               opponent={{ ...matchup.opponent, categoryWins: matchup.opponentCategoryWins }}
               result={resultLine(matchup)}
-              started={matchup.status !== 'scheduled'}
+              started={matchup.status !== 'scheduled' && !matchup.scoreUnavailable}
             />
           ) : (
             <Row title={resultLine(matchup)} />

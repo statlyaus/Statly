@@ -4,6 +4,7 @@ import {
   countLineupChanges,
   findAssignment,
   hasGameStarted,
+  overlayMoves,
   placePlayer,
   removeFromSpot,
   SLOT_GROUP_NAMES,
@@ -20,14 +21,7 @@ import { formatLeagueTime } from '@/lib/leagueTime';
 import { ApiError } from '~/api/client';
 import { errorMessage } from '~/ui/States';
 
-import type {
-  LineupAnswer,
-  LineupPlayer,
-  LineupRound,
-  LineupSlot,
-  PlayerStats,
-  SquadPlayer,
-} from './teamTypes';
+import type { LineupAnswer, LineupRound, LineupSlot, PlayerStats, SquadPlayer } from './teamTypes';
 
 export { countLineupChanges, findAssignment, placePlayer, removeFromSpot };
 
@@ -76,29 +70,20 @@ export const playersById = (data: LineupAnswer): Map<string, SquadPlayer> =>
 const sameSpot = (left: Pick<Spot, 'slot' | 'slotIndex'>, right: typeof left) =>
   left.slot === right.slot && left.slotIndex === right.slotIndex;
 
-/**
- * Unsaved changes laid over what the server now holds. A player who has left the squad drops out, and
- * one who has locked since goes back to where the saved lineup has them, because the server refuses
- * anything else.
- */
+/** Unsaved changes laid over what the server now holds. */
 export function settleDraft(
-  draft: readonly Assignment[],
+  draft: { players: readonly Assignment[]; base: readonly Assignment[] },
   data: LineupAnswer,
   now: Date
 ): Assignment[] {
   const squad = new Set(data.rosterPlayers.map((player) => player.playerId));
-  const saved = data.players as readonly LineupPlayer[];
-  const locked = (playerId: string) => playerLockedAt(data, playerId, now) !== null;
-  const held = saved.filter((player) => locked(player.playerId));
-  return [
-    ...draft.filter(
-      (entry) =>
-        squad.has(entry.playerId) &&
-        !locked(entry.playerId) &&
-        !held.some((player) => sameSpot(player, entry))
-    ),
-    ...held.map(({ playerId, slot, slotIndex }) => ({ playerId, slot, slotIndex })),
-  ];
+  return overlayMoves({
+    base: draft.base,
+    moves: draft.players,
+    saved: data.players,
+    inSquad: (playerId) => squad.has(playerId),
+    isLocked: (playerId) => playerLockedAt(data, playerId, now) !== null,
+  }).map(({ playerId, slot, slotIndex }) => ({ playerId, slot, slotIndex }));
 }
 
 function scoresOf(data: LineupAnswer): Map<string, number> {

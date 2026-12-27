@@ -22,6 +22,7 @@ export function LeagueMyTeamPanel(props: {
   timeZone?: string;
   draftCompleted?: boolean;
   onNavigate?: (tab: 'draft' | 'waivers') => void;
+  onUnsavedChange?: (changes: number) => void;
 }): React.JSX.Element {
   const { draftCompleted = false, onNavigate } = props;
   const lineup = useMyTeamLineup(props);

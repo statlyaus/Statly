@@ -243,6 +243,7 @@ describe('lineup round route timing failures', () => {
     expect(response.status).toBe(503);
     await expect(response.json()).resolves.toEqual({
       error: 'Lineup timing unavailable',
+      code: 'TIMING_UNAVAILABLE',
       details: ['Official AFL match timing is temporarily unavailable.'],
     });
   });

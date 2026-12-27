@@ -5,36 +5,47 @@ import { useCallback, useEffect, type ReactNode } from 'react';
 
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 
+interface LeaveGuardOptions {
+  /** Whether anything is unsaved. */
+  readonly active: boolean;
+  /** What would be lost, as a sentence. */
+  readonly description: string;
+  readonly cancelLabel: string;
+}
+
 /**
- * Asks before unsaved tips are lost: the browser's own prompt on a reload or an outside link, and a
- * dialog on any link inside the app, which `beforeunload` never sees. The browser's Back button
- * inside the app cannot be held, so it is not covered.
+ * Asks before unsaved work is lost: the browser's own prompt on a reload or an outside link, and a
+ * dialog on any link inside the app, which `beforeunload` never sees. Anything that leaves without a
+ * link, such as a tab button, goes through `leave`. The browser's Back button inside the app cannot
+ * be held, so it is not covered.
  */
-export function useUnsavedTipsGuard(unsaved: number): {
+export function useLeaveGuard({ active, description, cancelLabel }: LeaveGuardOptions): {
+  readonly leave: (action: () => void) => Promise<void>;
   readonly go: (href: string) => Promise<void>;
   readonly dialog: ReactNode;
 } {
   const router = useRouter();
   const { confirm, dialog } = useConfirmDialog();
 
-  const go = useCallback(
-    async (href: string) => {
-      const leave =
-        unsaved === 0 ||
+  const leave = useCallback(
+    async (action: () => void) => {
+      const agreed =
+        !active ||
         (await confirm({
           title: 'Leave without saving?',
-          description: `${unsaved === 1 ? 'One tip is' : `${unsaved} tips are`} not saved yet and will be lost.`,
+          description,
           confirmLabel: 'Leave without saving',
-          cancelLabel: 'Keep tipping',
+          cancelLabel,
           tone: 'danger',
         }));
-      if (leave) router.push(href);
+      if (agreed) action();
     },
-    [confirm, router, unsaved]
+    [active, cancelLabel, confirm, description]
   );
+  const go = useCallback((href: string) => leave(() => router.push(href)), [leave, router]);
 
   useEffect(() => {
-    if (unsaved === 0) return;
+    if (!active) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
     };
@@ -59,7 +70,7 @@ export function useUnsavedTipsGuard(unsaved: number): {
       window.removeEventListener('beforeunload', onBeforeUnload);
       document.removeEventListener('click', onClick, true);
     };
-  }, [go, unsaved]);
+  }, [active, go]);
 
-  return { go, dialog };
+  return { leave, go, dialog };
 }

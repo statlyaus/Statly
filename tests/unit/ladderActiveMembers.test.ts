@@ -67,6 +67,42 @@ describe('ladder members', () => {
     expect(prismaMocks.leagueMember.findMany).toHaveBeenCalledWith(activeOnly);
   });
 
+  it('fails instead of showing 0-0 when the stats cannot be read, unless every result is final', async () => {
+    const failed = { ok: false, error: new Error('no connection') };
+    etlMocks.getRoundPlayerStatsResult.mockResolvedValue(failed);
+    prismaMocks.leagueCompetitionRound.findMany.mockResolvedValue([
+      { id: 'round-1', round: 1, aflRound: 1, status: 'LOCKED', season: { year: 2026 } },
+    ]);
+    const team = (id: string) => ({ id, teamName: `Team ${id}`, teamLogoUrl: null });
+    const matchup = (status: string) => ({
+      id: 'm1',
+      round: 1,
+      status,
+      homeMemberId: 'member-1',
+      awayMemberId: 'member-2',
+      byeMemberId: null,
+      homeMember: team('member-1'),
+      awayMember: team('member-2'),
+      byeMember: null,
+      homeCategoryWins: 0,
+      awayCategoryWins: 0,
+      drawnCategories: 0,
+      scores: [],
+    });
+    const load = () =>
+      loadLeagueMatchupReadModel({ leagueId: 'league-1', userId: 'user-1', canManage: false });
+
+    try {
+      prismaMocks.leagueMatchup.findMany.mockResolvedValue([matchup('SCHEDULED')]);
+      await expect(load()).rejects.toThrow('could not be read');
+
+      prismaMocks.leagueMatchup.findMany.mockResolvedValue([matchup('FINAL')]);
+      await expect(load()).resolves.toMatchObject({ matchups: [{ status: 'FINAL' }] });
+    } finally {
+      etlMocks.getRoundPlayerStatsResult.mockResolvedValue({ ok: true, stats: [] });
+    }
+  });
+
   it("returns the viewer's matchup, or another one of the round when asked", async () => {
     const team = (id: string) => ({ id, teamName: `Team ${id}`, teamLogoUrl: null });
     const matchup = (id: string, home: string, away: string) => ({
