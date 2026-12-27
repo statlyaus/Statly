@@ -26,6 +26,7 @@ import type {
 import { MatchDayHeading } from './sheet/matchCardParts';
 import { MatchTipCard } from './sheet/MatchTipCard';
 import { RoundStrip } from './sheet/RoundStrip';
+import { TipSetPicker } from './sheet/TipSetPicker';
 import { TipReminderSwitch } from './sheet/TipReminderSwitch';
 import { TipSheetSidebar } from './sheet/TipSheetSidebar';
 import { useNowMs } from './sheet/useNowMs';
@@ -57,13 +58,18 @@ export function TipSheet({
   comps,
   gauntlet,
   remindersOn = false,
+  sentToUsual = false,
 }: {
   readonly initialView: TippingRoundView;
   readonly comps?: readonly TippingCompSummary[];
   readonly gauntlet?: GauntletCard | null;
   readonly remindersOn?: boolean;
+  /** Came from a link to a comp's own tips that are not on. */
+  readonly sentToUsual?: boolean;
 }): React.JSX.Element {
   const [view, setView] = useState(initialView);
+  const comp = view.comp ?? null;
+  const ownTipComps = (comps ?? []).filter((c) => c.ownTips && c.season === view.season);
   const [draft, setDraft] = useState<Draft>(() => draftFrom(initialView));
   const [marginError, setMarginError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -182,7 +188,12 @@ export function TipSheet({
         pickedClub: draft[match.matchUid]?.pickedClub,
         margin: match.isMarginMatch ? (draft[match.matchUid]?.margin ?? null) : null,
       }));
-      const result = await saveRoundTips({ season: view.season, round: view.round, tips });
+      const result = await saveRoundTips({
+        season: view.season,
+        round: view.round,
+        tips,
+        ...(comp ? { compId: comp.id } : {}),
+      });
       if (!result.ok) {
         setMessage({
           tone: 'error',
@@ -201,7 +212,7 @@ export function TipSheet({
       const saved = result.data.saved.length;
       setMessage({
         tone: refused ? 'error' : 'success',
-        text: `${saved === 1 ? 'One tip' : `${saved} tips`} saved for ${roundName(roundIn(view.round, view.lastHomeAwayRound))}.${refused ? ` Not saved: ${refused}.` : ''}`,
+        text: `${saved === 1 ? 'One tip' : `${saved} tips`} saved for ${roundName(roundIn(view.round, view.lastHomeAwayRound))}${comp ? ` in ${comp.name}` : ''}.${refused ? ` Not saved: ${refused}.` : ''}`,
       });
     } finally {
       setSaving(false);
@@ -234,6 +245,22 @@ export function TipSheet({
       {dialog}
       {/* Header + Round Strip */}
       <header className="space-y-4">
+        <TipSetPicker
+          comps={ownTipComps}
+          selectedId={comp?.id ?? null}
+          onSelect={(id) =>
+            void go(
+              `/tipping/play?season=${view.season}&round=${view.round}${id ? `&comp=${id}` : ''}`
+            )
+          }
+        />
+
+        {sentToUsual ? (
+          <p role="status" className={cn(alertStyles({ tone: 'info' }), 'p-4 font-sans text-sm')}>
+            You don’t have different tips for that comp. These are your usual tips.
+          </p>
+        ) : null}
+
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1">
             <p className="font-display text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-muted-foreground">
@@ -270,7 +297,7 @@ export function TipSheet({
             </p>
           </div>
 
-          {openMatches.length > 0 ? (
+          {openMatches.length > 0 && !comp ? (
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -293,6 +320,7 @@ export function TipSheet({
         <RoundStrip
           season={view.season}
           round={view.round}
+          compId={comp?.id}
           rounds={view.rounds}
           lastHomeAwayRound={view.lastHomeAwayRound}
           summaries={roundSummariesWithJoker}
@@ -327,6 +355,16 @@ export function TipSheet({
                       margin={entry?.margin ?? null}
                       season={view.season}
                       nowMs={nowMs}
+                      usualTip={match.usualTip ?? null}
+                      onUseUsual={() =>
+                        setDraft((current) => ({
+                          ...current,
+                          [match.matchUid]: {
+                            pickedClub: match.usualTip?.pickedClub ?? null,
+                            margin: match.usualTip?.margin ?? null,
+                          },
+                        }))
+                      }
                       onPickClub={(club) =>
                         setDraft((current) => ({
                           ...current,
@@ -407,14 +445,26 @@ export function TipSheet({
             </div>
           ) : null}
 
-          <TipReminderSwitch initialOn={remindersOn} />
-
-          <p className="font-sans text-sm text-muted-foreground">
-            Your tips count in every comp you are in.{' '}
-            <Link href="/tipping/comps" className={textLinkStyles}>
-              See your comps
-            </Link>
-          </p>
+          {comp ? (
+            <p className="font-sans text-sm text-muted-foreground">
+              <Link href={`/tipping/comps/${comp.id}`} className={textLinkStyles}>
+                Open {comp.name}
+              </Link>{' '}
+              to see its ladder or go back to your usual tips.
+            </p>
+          ) : (
+            <>
+              <TipReminderSwitch initialOn={remindersOn} />
+              <p className="font-sans text-sm text-muted-foreground">
+                {ownTipComps.length > 0
+                  ? 'Your usual tips count in every comp, except where you have picked something different.'
+                  : 'Your tips count in every comp you are in.'}{' '}
+                <Link href="/tipping/comps" className={textLinkStyles}>
+                  See your comps
+                </Link>
+              </p>
+            </>
+          )}
         </div>
 
         <TipSheetSidebar

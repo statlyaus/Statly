@@ -16,7 +16,8 @@ interface StubMatch {
 
 function makeClient(matches: StubMatch[]) {
   const sorted = [...matches].sort(
-    (a, b) => a.startTimeUtc.getTime() - b.startTimeUtc.getTime() || a.matchUid.localeCompare(b.matchUid)
+    (a, b) =>
+      a.startTimeUtc.getTime() - b.startTimeUtc.getTime() || a.matchUid.localeCompare(b.matchUid)
   );
   return {
     aflMatch: {

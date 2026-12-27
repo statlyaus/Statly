@@ -43,6 +43,9 @@ interface MatchTipCardProps {
   readonly margin: number | null;
   readonly season: number;
   readonly nowMs: number | null;
+  /** On a comp's own sheet, the usual tip this match would take if it is not changed. */
+  readonly usualTip?: TippingRoundMatch['myTip'];
+  readonly onUseUsual?: () => void;
   readonly onPickClub: (club: string) => void;
   readonly onMarginChange: (margin: number | null) => void;
   readonly onMarginErrorChange: (error: string | null) => void;
@@ -54,6 +57,8 @@ export function MatchTipCard({
   margin,
   season,
   nowMs,
+  usualTip = null,
+  onUseUsual,
   onPickClub,
   onMarginChange,
   onMarginErrorChange,
@@ -64,6 +69,12 @@ export function MatchTipCard({
   const awayPicked = pickedClub === match.awayTeam;
   const marginMissingWarning =
     match.isMarginMatch && !match.locked && pickedClub !== null && margin === null;
+
+  const differsFromUsual =
+    !match.locked &&
+    usualTip !== null &&
+    pickedClub !== null &&
+    (pickedClub !== usualTip.pickedClub || (match.isMarginMatch && margin !== usualTip.margin));
 
   const stepMargin = (delta: number) => {
     const base = margin ?? 12;
@@ -235,6 +246,23 @@ export function MatchTipCard({
             />
           </fieldset>
         )}
+
+        {differsFromUsual ? (
+          <div className="flex items-center justify-between gap-2 border border-foreground bg-card py-1 pl-3 pr-1 font-sans text-sm text-foreground">
+            <span className="min-w-0">
+              Your usual tip is <strong>{usualTip.pickedClub}</strong>
+              {match.isMarginMatch && usualTip.margin !== null ? ` by ${usualTip.margin}` : ''}.
+            </span>
+            <button
+              type="button"
+              onClick={onUseUsual}
+              aria-label={`Use usual tip for ${match.homeTeam} v ${match.awayTeam}`}
+              className={cn(buttonStyles({ variant: 'ghost', size: 'sm' }), 'min-h-11 shrink-0')}
+            >
+              Use usual tip
+            </button>
+          </div>
+        ) : null}
 
         <MatchIntelFooter homeTeam={match.homeTeam} awayTeam={match.awayTeam} intel={intel} />
       </div>

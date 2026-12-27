@@ -9,6 +9,8 @@ import CompPage from '@/app/(tipping)/tipping/comps/[id]/page';
 import CompsPage from '@/app/(tipping)/tipping/comps/page';
 import HubPage from '@/app/(tipping)/tipping/hub/page';
 import PlayPage from '@/app/(tipping)/tipping/play/page';
+import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
+import { loadTippingRound } from '@/server/tipping/readModels';
 
 vi.mock('next/navigation', () => ({
   redirect: vi.fn((url: string) => {
@@ -26,7 +28,9 @@ vi.mock('@/server/tipping/readModels', () => ({
   loadTippingCompsHubView: vi.fn(),
   loadTippingRound: vi.fn(),
   loadTippingCompView: vi.fn(),
+  loadMyTippingComps: vi.fn(async () => []),
 }));
+vi.mock('@/server/tipping/gauntlet', () => ({ loadGauntletCard: vi.fn(async () => null) }));
 vi.mock('@/server/tipping/tipReminders', () => ({ tipRemindersOn: vi.fn() }));
 vi.mock('@/components/tipping/TippingHub', () => ({ TippingHub: () => null }));
 vi.mock('@/components/tipping/CompsHub', () => ({ CompsHub: () => null }));
@@ -92,5 +96,26 @@ describe('tipping pages sending a signed-out visitor to sign in', () => {
       CompsPage({ searchParams: search({ code: ['AB&CD', 'EF'] }) })
     );
     expect(nextOf(target)).toBe('/tipping/comps?code=AB%26CD&code=EF');
+  });
+});
+
+describe('a link to tips for one comp', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getAuthenticatedUserIdFromServerContext).mockResolvedValueOnce('user-1');
+  });
+
+  it('goes to the usual tips, and says so, when the player has no others there', async () => {
+    vi.mocked(loadTippingRound).mockResolvedValueOnce(null);
+    const target = await redirectTarget(() =>
+      PlayPage({ searchParams: search({ season: '2027', comp: 'comp-1' }) })
+    );
+    expect(target).toBe('/tipping/play?usual=1');
+    expect(loadTippingRound).toHaveBeenCalledWith({
+      userId: 'user-1',
+      season: 2027,
+      round: undefined,
+      compId: 'comp-1',
+    });
   });
 });

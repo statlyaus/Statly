@@ -20,6 +20,7 @@ vi.mock('@/server/tipping/tipReminders', () => ({ setTipReminders: command }));
 vi.mock('@/server/tipping/tipCommands', () => ({ saveTips: command }));
 vi.mock('@/server/tipping/compCommands', () => ({
   renameTippingMember: command,
+  setOwnTippingTips: command,
   renewTippingComp: command,
 }));
 

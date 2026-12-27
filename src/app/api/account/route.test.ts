@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
     tippingComp: { findMany: vi.fn(async () => []), update: vi.fn(), delete: vi.fn() },
     tippingCompMember: { findFirst: vi.fn(), deleteMany: vi.fn(), updateMany: vi.fn() },
     tip: { deleteMany: vi.fn() },
+    tippingCompTip: { deleteMany: vi.fn() },
     socialBlock: { deleteMany: vi.fn() },
     pushDevice: { deleteMany: vi.fn() },
     tippingJokerRound: { deleteMany: vi.fn() },

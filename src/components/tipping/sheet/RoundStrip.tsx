@@ -23,6 +23,8 @@ interface RoundStripProps {
   readonly lastHomeAwayRound?: number | null;
   readonly summaries?: readonly TippingRoundSummary[];
   readonly basePath?: string;
+  /** Keeps every link on this comp's own tips. */
+  readonly compId?: string;
   /** Where the round picker goes, when the page has to ask something first. */
   readonly onJump?: (href: string) => void;
 }
@@ -34,6 +36,7 @@ export function RoundStrip({
   lastHomeAwayRound,
   summaries,
   basePath = '/tipping/play',
+  compId,
   onJump,
 }: RoundStripProps): ReactElement {
   const router = useRouter();
@@ -43,7 +46,8 @@ export function RoundStrip({
   const next = roundIndex >= 0 && roundIndex < rounds.length - 1 ? rounds[roundIndex + 1] : null;
   const summaryByRound = new Map((summaries ?? []).map((s) => [s.round, s]));
 
-  const hrefFor = (r: number) => `${basePath}?season=${season}&round=${r}`;
+  const hrefFor = (r: number) =>
+    `${basePath}?season=${season}&round=${r}${compId ? `&comp=${compId}` : ''}`;
 
   return (
     <div className="space-y-3">

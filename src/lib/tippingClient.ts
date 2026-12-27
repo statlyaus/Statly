@@ -21,6 +21,8 @@ export type TippingActionResult<T = undefined> =
 export type TipRefusalReason = 'locked' | 'club-not-playing' | 'not-in-round';
 
 export interface SaveRoundTipsInput {
+  /** Saves for this comp only; left out, saves the usual tips. */
+  readonly compId?: string;
   readonly season: number;
   readonly round: number;
   readonly tips: readonly {
@@ -39,6 +41,7 @@ export interface SaveRoundTipsData {
 export interface JoinTippingCompInput {
   readonly code: string;
   readonly displayName: string;
+  readonly ownTips?: boolean;
 }
 
 export interface CreateTippingCompInput {
@@ -47,6 +50,7 @@ export interface CreateTippingCompInput {
   readonly missedTip: TippingMissedTipRule;
   readonly perfectRoundBonus: number;
   readonly jokerEnabled?: boolean;
+  readonly ownTips?: boolean;
 }
 
 export interface UpdateTippingCompInput {
@@ -99,7 +103,7 @@ export function saveRoundTips(
   return requestJson<SaveRoundTipsData>(
     `/api/tipping/rounds/${input.season}/${input.round}`,
     'PUT',
-    { tips: input.tips },
+    { tips: input.tips, compId: input.compId },
     `Nothing changed. ${SERVER_ERROR}`
   );
 }
@@ -135,6 +139,16 @@ export function renameMeInTippingComp(
 ): Promise<TippingActionResult<unknown>> {
   return requestJson(`/api/tipping/comps/${encodeURIComponent(compId)}/members/me`, 'PATCH', {
     displayName,
+  });
+}
+
+/** Turns the signed-in person's own tips for one comp on or off. */
+export function setOwnTipsInTippingComp(
+  compId: string,
+  ownTips: boolean
+): Promise<TippingActionResult<unknown>> {
+  return requestJson(`/api/tipping/comps/${encodeURIComponent(compId)}/members/me`, 'PATCH', {
+    ownTips,
   });
 }
 

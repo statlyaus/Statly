@@ -5,6 +5,7 @@ import type { Prisma, PrismaClient, TippingMissedTipRule } from '@prisma/client'
 import { prisma } from '@/lib/prisma';
 import { isPrismaUniqueViolation } from '@/lib/prismaErrors';
 
+import { clearOpenCompTips } from './compTips';
 import { compSeason, isCompSeasonOver, loadSeasonFixture } from './fixture';
 import { ACCOUNT_DELETED, ensureAccountRow } from '@/server/account/accountRow';
 
@@ -140,6 +141,8 @@ export async function createTippingComp(
     name: unknown;
     displayName: unknown;
     now?: Date;
+    /** Pick this comp's tips apart from the usual ones. Off unless it is true. */
+    ownTips?: unknown;
     /** Defaults to the season tipping is on; tests pin it. */
     season?: number;
   } & CompRulesInput,
@@ -177,7 +180,12 @@ export async function createTippingComp(
           },
         });
         await tx.tippingCompMember.create({
-          data: { compId: created.id, userId: input.userId, displayName },
+          data: {
+            compId: created.id,
+            userId: input.userId,
+            displayName,
+            ownTips: input.ownTips === true,
+          },
         });
         return {
           ok: true as const,
@@ -192,7 +200,7 @@ export async function createTippingComp(
 }
 
 export async function joinTippingComp(
-  input: { userId: string; code: unknown; displayName: unknown; now?: Date },
+  input: { userId: string; code: unknown; displayName: unknown; ownTips?: unknown; now?: Date },
   client: CompClient = prisma
 ): Promise<CompCommandResult<{ id: string; name: string }>> {
   const code = typeof input.code === 'string' ? normalizeTippingInviteCode(input.code) : '';
@@ -247,7 +255,18 @@ export async function joinTippingComp(
     }
     if (!(await ensureAccountRow(tx, input.userId, displayName))) return ACCOUNT_DELETED;
     await tx.tippingCompMember.create({
-      data: { compId: comp.id, userId: input.userId, displayName },
+      data: {
+        compId: comp.id,
+        userId: input.userId,
+        displayName,
+        ownTips: input.ownTips === true,
+      },
+    });
+    // Someone back in a comp they left starts on their usual tips again.
+    await clearOpenCompTips(tx, {
+      userId: input.userId,
+      compId: comp.id,
+      fixture: await loadSeasonFixture(comp.season, tx),
     });
     return { ok: true as const, data: { id: comp.id, name: comp.name } };
   });
@@ -278,6 +297,39 @@ export async function renameTippingMember(
   // The same answer as no comp at all, so a guessed id reveals nothing.
   if (renamed.count === 0) return fail('not-found', 'Comp not found.');
   return { ok: true, data: { displayName } };
+}
+
+/**
+ * Lets the caller pick this comp's tips apart from their usual ones, or puts them back on their usual
+ * tips. Matches that have started keep the tips they had either way.
+ */
+export async function setOwnTippingTips(
+  input: { userId: string; compId: string; ownTips: unknown },
+  client: CompClient = prisma
+): Promise<CompCommandResult<{ ownTips: boolean }>> {
+  const { userId, compId, ownTips } = input;
+  if (typeof ownTips !== 'boolean') {
+    return fail('invalid-input', 'Choose your usual tips or different tips for this comp.');
+  }
+  return client.$transaction(async (tx) => {
+    // The comp before the User row, as saving its tips does, so no save lands between the switch and
+    // the clear and an account deletion cannot deadlock with this.
+    const comp = await tx.$queryRaw<{ season: number }[]>`
+      SELECT "season" FROM "TippingComp" WHERE "id" = ${compId} FOR KEY SHARE`;
+    if (comp.length === 0) return fail('not-found', 'Comp not found.');
+    if (!(await ensureAccountRow(tx, userId, 'Tipster'))) return ACCOUNT_DELETED;
+    const changed = await tx.tippingCompMember.updateMany({
+      where: { compId, userId },
+      data: { ownTips },
+    });
+    // The same answer as no comp at all, so a guessed id reveals nothing.
+    if (changed.count === 0) return fail('not-found', 'Comp not found.');
+    if (!ownTips) {
+      const fixture = await loadSeasonFixture(comp[0].season, tx);
+      await clearOpenCompTips(tx, { userId, compId, fixture });
+    }
+    return { ok: true as const, data: { ownTips } };
+  });
 }
 
 export async function updateTippingComp(
@@ -505,7 +557,7 @@ export async function renewTippingComp(
           include: {
             renewal: { select: renewalSelect },
             members: {
-              select: { userId: true, displayName: true, joinedAt: true },
+              select: { userId: true, displayName: true, joinedAt: true, ownTips: true },
               orderBy: [{ joinedAt: 'asc' }, { userId: 'asc' }],
             },
           },
@@ -543,6 +595,7 @@ export async function renewTippingComp(
             userId: member.userId,
             displayName: member.displayName,
             joinedAt: member.joinedAt,
+            ownTips: member.ownTips,
           })),
         });
         return {

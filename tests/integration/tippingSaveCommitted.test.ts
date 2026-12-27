@@ -118,7 +118,7 @@ describe('saving tips after the commit', () => {
           return prisma.aflMatch.findMany(args);
         },
       },
-    } as unknown as Pick<PrismaClient, '$transaction' | 'aflMatch' | 'tip'>;
+    } as unknown as PrismaClient;
 
     const result = await saveTips(
       {

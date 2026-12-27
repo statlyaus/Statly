@@ -40,7 +40,12 @@ export async function POST(request: NextRequest) {
   }
   const body = await readJsonBody(request);
   if (!body) return badBody();
-  const result = await joinTippingComp({ userId, code: body.code, displayName: body.displayName });
+  const result = await joinTippingComp({
+    userId,
+    code: body.code,
+    displayName: body.displayName,
+    ownTips: body.ownTips,
+  });
   if (!result.ok) return tippingFailure(result);
   return tippingJson({ success: true, data: result.data }, 201);
 }

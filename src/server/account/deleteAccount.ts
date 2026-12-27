@@ -30,7 +30,7 @@ class DraftRunningError extends Error {}
 
 /**
  * Takes a deleted account out of tipping: each comp it owns passes to the tipster who joined
- * next (or is deleted when nobody else is in it), then its memberships, tips, Joker rounds and Gauntlet picks go. An anonymised account keeps its User row, so
+ * next (or is deleted when nobody else is in it), then its memberships, tips (usual and per comp), Joker rounds and Gauntlet picks go. An anonymised account keeps its User row, so
  * picks left behind would keep a deleted player in the Gauntlet. Every comp it is in is locked first,
  * the lock leaving takes, so an heir is still in the comp and this account cannot become one meanwhile.
  * The locks go comps, then the owner lock, then the Gauntlet result, then this User row.
@@ -55,6 +55,7 @@ async function removeTippingData(tx: Tx, userId: string) {
   await removeGauntletPlayer(tx, userId);
   await tx.tippingCompMember.deleteMany({ where: { userId } });
   await tx.tip.deleteMany({ where: { userId } });
+  await tx.tippingCompTip.deleteMany({ where: { userId } });
   await tx.tippingJokerRound.deleteMany({ where: { userId } });
 }
 

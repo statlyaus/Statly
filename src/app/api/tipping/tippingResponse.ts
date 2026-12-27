@@ -18,6 +18,7 @@ const STATUS: Record<FailureCode, number> = {
   'invalid-input': 400,
   'invalid-margin': 400,
   'margin-not-allowed': 400,
+  'own-tips-off': 409,
   'not-found': 404,
   'not-member': 404,
   'not-owner': 403,

@@ -35,6 +35,7 @@ export async function POST(request: NextRequest) {
     missedTip: body.missedTip,
     perfectRoundBonus: body.perfectRoundBonus,
     jokerEnabled: body.jokerEnabled,
+    ownTips: body.ownTips,
   });
   if (!result.ok) return tippingFailure(result);
   return tippingJson({ success: true, data: result.data }, 201);

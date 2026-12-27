@@ -28,6 +28,7 @@ model User {
   tippingCompsOwned      TippingComp[]           @relation("TippingCompOwner")
   tippingMemberships     TippingCompMember[]
   tips                   Tip[]
+  tippingCompTips        TippingCompTip[]
   tippingGauntletPicks   TippingGauntletPick[]
   tippingGauntletWins    TippingGauntletWinner[]
   tippingJokerRounds     TippingJokerRound[]
@@ -879,6 +880,7 @@ model AflMatch {
   lastUpdatedAt         DateTime          @default(now()) @updatedAt
   playerStats           PlayerMatchStat[]
   tips                  Tip[]
+  tippingCompTips       TippingCompTip[]
   tippingGauntletPicks  TippingGauntletPick[]
   liveScore             AflLiveScore?
   liveScoreChanges      AflLiveScoreChange[]
@@ -2424,6 +2426,7 @@ model TippingComp {
   renewedFrom       TippingComp?         @relation("TippingCompRenewal", fields: [renewedFromCompId], references: [id], onDelete: SetNull)
   renewal           TippingComp?         @relation("TippingCompRenewal")
   members           TippingCompMember[]
+  compTips          TippingCompTip[]
 
   @@index([ownerId])
   @@index([season])
@@ -2434,6 +2437,8 @@ model TippingCompMember {
   compId      String
   userId      String
   displayName String
+  /// The tip sheet offers this comp its own tips. Scores read TippingCompTip whatever this says.
+  ownTips     Boolean     @default(false)
   joinedAt    DateTime    @default(now())
   comp        TippingComp @relation(fields: [compId], references: [id], onDelete: Cascade)
   user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -2462,6 +2467,26 @@ model Tip {
   @@index([season, round])
   @@index([matchUid])
   @@index([userId, season])
+}
+
+/// A tip that counts in one comp in place of the tipster's usual one (Tip). Kept by comp and user, not
+/// by membership: leaving and rejoining must not swap a tip on a match that has started.
+model TippingCompTip {
+  id         String      @id @default(cuid())
+  compId     String
+  userId     String
+  matchUid   String
+  pickedClub String
+  margin     Int?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  comp       TippingComp @relation(fields: [compId], references: [id], onDelete: Cascade)
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  match      AflMatch    @relation(fields: [matchUid], references: [matchUid], onDelete: Restrict)
+
+  @@unique([compId, userId, matchUid])
+  @@index([userId])
+  @@index([matchUid])
 }
 
 /// One player's Gauntlet pick for a round. The rules, including when a club can be picked again, are
