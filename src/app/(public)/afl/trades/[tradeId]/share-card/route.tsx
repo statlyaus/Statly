@@ -34,14 +34,17 @@ function loadFonts() {
   );
 }
 
+const SHARE_CARD_CACHE_CONTROL =
+  'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800';
+
 const notFound = () => new Response('Not found', { status: 404 });
 
 /**
  * The share card image of one public trade (1200 × 630 PNG), linked from the trade page's Open Graph
- * and X tags. Only the owner-approved bundle is drawn. While the trades are unavailable it answers
- * 503 (the public pages' one-hour CDN rule still applies, as for the pages); an unknown trade is a 404.
+ * and X tags. Only the owner-approved bundle is drawn. A rendered 200 PNG is cached at Firebase
+ * Hosting's CDN (which purges on every deploy), while 503 answers `no-store`; an unknown trade is a 404.
  */
-export async function GET(_request: Request, { params }: Params) {
+export async function GET(_request: Request, { params }: Params): Promise<Response> {
   const tradeId = parseTradeRouteId((await params).tradeId);
   if (tradeId === null) return notFound();
   const read = await publicTradeStoryReads.loadStory(tradeId);
@@ -56,6 +59,7 @@ export async function GET(_request: Request, { params }: Params) {
     return new ImageResponse(<TradeShareCard card={tradeShareCardModel(read.value)} />, {
       ...SHARE_CARD_SIZE,
       fonts: await fonts,
+      headers: { 'Cache-Control': SHARE_CARD_CACHE_CONTROL },
     });
   } catch (error) {
     fonts = null;
