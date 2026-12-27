@@ -17,7 +17,7 @@ workers, and ETL. Production, development, tests, and CI run on PostgreSQL 16; s
 | Leagues, seasons, membership, drafts, rosters, lineups, matchups, trades, waivers | Prisma services                             | Canonical protected state; every operation is league- and season-scoped.   |
 | Live AFL stat evidence                                                            | Footywire/fitzRoy ETL into PostgreSQL       | Written to `AflMatch` and `PlayerMatchStat`; fails closed.                 |
 | AFL match results                                                                 | Prisma `AflMatchResult`, written by the ETL | Season-scoped shared data; supersede, never update; fails closed.          |
-| AFL live scores                                                                   | Prisma `AflLiveScore`, written by the ETL   | Display only; a result, tip or fantasy point never reads it.               |
+| AFL live scores                                                                   | Prisma `AflLiveScore*`, written by the ETL  | Display only; a result, tip or fantasy point never reads it.               |
 | Player season stat totals                                                         | Prisma `PlayerSeasonStat`, filled from ETL  | Canonical `Player.id` by reviewed Footywire link; unlinked rows reported.  |
 | AFL injury list                                                                   | Prisma snapshots of the Footywire list      | Append-only, 48-hour freshness, exact name-and-club identity match only.   |
 | NBA reference data for fantasy basketball                                         | Prisma `Nba*` tables, written by NBA ingest | Provider-ID identity only; bounded jobs fail closed; licensing guard.      |
@@ -266,8 +266,12 @@ how to re-run the ingest).
 
 `etl/liveScores.ts` runs inside the live guard, so scores arrive only while the stats import is on. It
 listens to Squiggle's event stream, matches a game to the fixture by its two clubs and start time, and
-keeps one row per match in `AflLiveScore`. Browsers ask `/api/afl-scores` every 30 seconds while a game
-may be in play; the answer is shared from the CDN for 20 seconds, and no browser calls Squiggle. A score
+keeps one row per match in `AflLiveScore`. The same statement adds a row to `AflLiveScoreChange` when the
+points change or a quarter or break begins, which draws the score graph and quarter scores on a match page. They can only be recorded
+while a match is played: a match the feed joined late says so, and one whose finish it missed has no
+graph (`src/lib/aflScoreTimeline.ts`). Browsers ask `/api/afl-scores` every 30 seconds while a game
+may be in play, and `/api/afl-scores/<match>` when the score on an open match page moves; each answer is
+shared from the CDN for 20 seconds, and no browser calls Squiggle. A score
 not confirmed for 3 minutes is labelled "Score delayed". Squiggle is a hobby service with no warranty,
 so nothing scored or locked may depend on it.
 

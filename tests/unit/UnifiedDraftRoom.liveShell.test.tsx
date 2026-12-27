@@ -35,6 +35,7 @@ const draftContext = vi.hoisted<{
   needsResync: boolean;
   lastPersistedSyncAt?: number;
   availablePlayers: DraftRoomPlayerFixture[];
+  watchlistItems: Array<{ playerId: string }>;
   isSaving: boolean;
   canMakePick: boolean;
   isYourTurn: boolean;
@@ -57,6 +58,7 @@ const draftContext = vi.hoisted<{
   startFeedback: null,
   firstSlotCanManage: true,
   pickFeedback: null,
+  watchlistItems: [],
   availablePlayers: [
     {
       id: 'player-1',
@@ -290,7 +292,7 @@ vi.mock('@/contexts/DraftContext', () => ({
     selectedCategories: [],
     toggleWatchlist: vi.fn(),
     updateQueue: updateQueueSpy,
-    watchlistItems: [],
+    watchlistItems: draftContext.watchlistItems,
   }),
 }));
 
@@ -315,6 +317,7 @@ describe('UnifiedDraftRoom live shell composition', () => {
     draftContext.pickFeedback = null;
     draftContext.startFeedback = null;
     draftContext.firstSlotCanManage = true;
+    draftContext.watchlistItems = [];
     startDraftSpy.mockReset();
     dismissStartFeedbackSpy.mockReset();
     makePickSpy.mockReset();
@@ -365,6 +368,23 @@ describe('UnifiedDraftRoom live shell composition', () => {
     expect(screen.queryByText('Current snake or linear cycle.')).not.toBeInTheDocument();
     expect(screen.queryByText('Live board position.')).not.toBeInTheDocument();
     expect(screen.queryByText('Connection: disconnected')).not.toBeInTheDocument();
+  });
+
+  it('hands the player list the same watched ids until the watchlist changes', () => {
+    draftContext.watchlistItems = [{ playerId: 'player-1' }];
+    const watchedIds = () => playerGridSpy.mock.calls.at(-1)?.[0].selection.watchedPlayerIds;
+    const { rerender } = render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
+    const first = watchedIds();
+    expect(first).toEqual(['player-1']);
+
+    const rendersBefore = playerGridSpy.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Open pick feed' }));
+    expect(playerGridSpy.mock.calls.length).toBeGreaterThan(rendersBefore);
+    expect(watchedIds()).toBe(first);
+
+    draftContext.watchlistItems = [{ playerId: 'player-1' }, { playerId: 'player-2' }];
+    rerender(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
+    expect(watchedIds()).toEqual(['player-1', 'player-2']);
   });
 
   it.each(['SCHEDULED', 'PAUSED', 'COMPLETED'] as const)(

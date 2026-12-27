@@ -3,6 +3,7 @@ import type { PrismaClient } from '@prisma/client';
 import { clubFixtureSlug } from '@/components/aflFixture/fixtureLinks';
 import { roundTimesSet, type FixtureMatchView } from '@/lib/aflFixtureView';
 import { matchStats, type MatchStats } from '@/lib/aflMatchStats';
+import { NO_TIMELINE, type ScoreTimeline } from '@/lib/aflScoreTimeline';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { getTeamAbbreviation, getTeamName } from '@/lib/teamLogos';
@@ -11,6 +12,7 @@ import {
   loadSeasonFixture,
   type TippingFixtureRow,
 } from '@/server/tipping/fixture';
+import { finalsWeekOf } from '@/server/tipping/gauntletRules';
 import {
   computeLadderStandings,
   loadMatchHistory,
@@ -20,14 +22,16 @@ import {
 } from '@/server/tipping/matchIntel';
 
 import { scoresFor, type FixtureClient } from './loadFixture';
+import { loadScoreTimeline } from './loadScoreTimeline';
 
-type MatchClient = FixtureClient & Pick<PrismaClient, 'playerMatchStat'>;
+type MatchClient = FixtureClient & Pick<PrismaClient, 'playerMatchStat' | 'aflLiveScoreChange'>;
 
 /** A finished match. Its venue is null, and it has no page, when the fixture does not list it. */
 export interface PastMatch {
   readonly matchUid: string;
   readonly season: number;
   readonly round: number;
+  readonly finalsWeek: number | null;
   readonly homeTeam: string;
   readonly awayTeam: string;
   readonly homePoints: number;
@@ -45,6 +49,7 @@ export interface ClubRecord {
 export interface MatchPageView {
   readonly season: number;
   readonly round: number;
+  readonly finalsWeek: number | null;
   /** The season the fixture page is on, which lists no other season's rounds. */
   readonly currentSeason: number;
   readonly timesSet: boolean;
@@ -55,6 +60,7 @@ export interface MatchPageView {
   /** Up to five earlier meetings in this season and the two before it, the latest first. */
   readonly meetings: readonly PastMatch[];
   readonly stats: MatchStats | null;
+  readonly timeline: ScoreTimeline;
 }
 
 const LAST = 5;
@@ -63,6 +69,7 @@ const toPast = (game: CompletedGame): PastMatch => ({
   matchUid: game.matchUid,
   season: game.season,
   round: game.round,
+  finalsWeek: game.finalsWeek,
   homeTeam: game.homeClub,
   awayTeam: game.awayClub,
   homePoints: game.homePoints,
@@ -106,6 +113,16 @@ async function loadStats(
   }
 }
 
+/** The graph is extra too. */
+async function loadTimeline(matchUid: string, client: MatchClient): Promise<ScoreTimeline> {
+  try {
+    return await loadScoreTimeline(matchUid, client);
+  } catch (error) {
+    logger.error('An AFL score graph could not be read', error as Error);
+    return NO_TIMELINE;
+  }
+}
+
 /** One match with what came before it. Null when the AFL lists no such match. */
 export async function loadMatchPage(
   matchUid: string,
@@ -116,11 +133,12 @@ export async function loadMatchPage(
   const fixture = await loadSeasonFixture(season, client);
   const row = fixture.find((match) => match.matchUid === matchUid);
   if (!row) return null;
-  const [scores, history, stats, currentSeason] = await Promise.all([
+  const [scores, history, stats, currentSeason, timeline] = await Promise.all([
     scoresFor([row], season, now, client),
     loadMatchHistory(season, client),
     loadStats(row, client),
     currentTippingSeason(now, client),
+    loadTimeline(matchUid, client),
   ]);
   const before = toCompletedGames(history).filter(
     (game) => game.season < season || (game.season === season && game.round < row.round)
@@ -139,6 +157,7 @@ export async function loadMatchPage(
   return {
     season,
     round: row.round,
+    finalsWeek: finalsWeekOf(fixture, row.round),
     currentSeason,
     timesSet: timesSet(fixture, row.round),
     match: {
@@ -153,11 +172,13 @@ export async function loadMatchPage(
     away: record(awayTeam),
     meetings: latest(before.filter((game) => played(game, home) && played(game, away))),
     stats,
+    timeline,
   };
 }
 
 export interface ClubSeasonMatch extends FixtureMatchView {
   readonly round: number;
+  readonly finalsWeek: number | null;
   readonly timesSet: boolean;
   readonly lastUpdatedAt: Date;
 }
@@ -193,6 +214,7 @@ export async function loadClubSeason(
       startTimeUtc: match.startTimeUtc.toISOString(),
       score: scores.get(match.matchUid) ?? null,
       round: match.round,
+      finalsWeek: finalsWeekOf(fixture, match.round),
       timesSet: timesSet(fixture, match.round),
       lastUpdatedAt: match.lastUpdatedAt,
     })),

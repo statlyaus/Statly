@@ -612,7 +612,8 @@ interface PlayerTableRowProps {
 
 const EMPTY_PUNTED_SET = new Set<FantasyCategoryKey>();
 
-export function PlayerTableRow({
+/** Memoized: scrolling and room updates re-render the grid, not the rows whose props are the same. */
+export const PlayerTableRow = React.memo(function PlayerTableRow({
   player,
   mode = 'draft',
   canManageShortlist = true,
@@ -717,4 +718,4 @@ export function PlayerTableRow({
       />
     </tr>
   );
-}
+});

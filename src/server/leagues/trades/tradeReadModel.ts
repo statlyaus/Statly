@@ -67,7 +67,7 @@ const offerInclude = {
 const threadInclude = {
   memberOne: { select: { id: true, teamName: true, teamLogoUrl: true } },
   memberTwo: { select: { id: true, teamName: true, teamLogoUrl: true } },
-  currentOffer: { include: offerInclude },
+  // The current offer is one of these, found by `currentOfferId`.
   offers: { include: offerInclude, orderBy: { sequence: 'desc' } },
   events: { orderBy: { createdAt: 'desc' }, take: 30 },
 } satisfies Prisma.LeagueTradeThreadInclude;
@@ -404,7 +404,8 @@ function toTradeDto(
   frozenMemberIds: ReadonlyMap<string, BiteFreezeCode>,
   blockedMemberIds: ReadonlySet<string>
 ): LeagueTradeDto | null {
-  if (!record.currentOffer) return null;
+  const currentOffer = record.offers.find((offer) => offer.id === record.currentOfferId);
+  if (!currentOffer) return null;
   const participantIds = [record.memberOneId, record.memberTwoId];
   // The service refuses accept and approve while a bite waits on either team, so they are not
   // offered; a frozen team cannot counter either.
@@ -416,8 +417,8 @@ function toTradeDto(
     : ['accept', 'approve'];
   const actions = getAllowedTradeActions({
     status: record.status,
-    proposerMemberId: record.currentOffer.proposerMemberId,
-    recipientMemberId: record.currentOffer.recipientMemberId,
+    proposerMemberId: currentOffer.proposerMemberId,
+    recipientMemberId: currentOffer.recipientMemberId,
     participantMemberIds: participantIds,
     actorMemberId: access.memberId,
     isCommissioner: access.isCommissioner,
@@ -425,7 +426,7 @@ function toTradeDto(
     (action) =>
       !(isHeld && heldActions.includes(action)) &&
       (action !== 'veto' ||
-        !record.currentOffer?.vetoes.some((veto) => veto.voterMemberId === access.memberId))
+        !currentOffer.vetoes.some((veto) => veto.voterMemberId === access.memberId))
   );
 
   return {
@@ -442,16 +443,11 @@ function toTradeDto(
       teamName: record.memberTwo.teamName,
       teamLogoUrl: record.memberTwo.teamLogoUrl,
     },
-    currentOffer: toOfferDto(
-      record.currentOffer,
-      record.reviewEndsAt,
-      eligibleVoters,
-      blockedMemberIds
-    ),
+    currentOffer: toOfferDto(currentOffer, record.reviewEndsAt, eligibleVoters, blockedMemberIds),
     offerHistory: record.offers.map((offer) =>
       toOfferDto(
         offer,
-        offer.id === record.currentOffer?.id ? record.reviewEndsAt : null,
+        offer.id === currentOffer.id ? record.reviewEndsAt : null,
         eligibleVoters,
         blockedMemberIds
       )

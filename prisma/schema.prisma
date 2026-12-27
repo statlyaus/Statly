@@ -874,6 +874,7 @@ model AflMatch {
   tips                  Tip[]
   tippingGauntletPicks  TippingGauntletPick[]
   liveScore             AflLiveScore?
+  liveScoreChanges      AflLiveScoreChange[]
 
   @@index([season, roundNumber])
   @@index([status, startTimeUtc])
@@ -892,6 +893,22 @@ model AflLiveScore {
   percentComplete Int // 0 to 100; 100 is full time
   checkedAt       DateTime // when the stream last vouched for this score
   match           AflMatch @relation(fields: [matchUid], references: [matchUid], onDelete: Cascade)
+}
+
+/// Each change to a match's live score, in order, and the score as each quarter and break began, for the
+/// graph on its page. For display only, as `AflLiveScore` is, and written with it (`etl/liveScoreStore.ts`).
+model AflLiveScoreChange {
+  matchUid        String
+  at              DateTime // when the score was first seen
+  homePoints      Int
+  awayPoints      Int
+  homeGoals       Int?
+  awayGoals       Int?
+  clock           String?
+  percentComplete Int
+  match           AflMatch @relation(fields: [matchUid], references: [matchUid], onDelete: Cascade)
+
+  @@id([matchUid, at])
 }
 
 /// Per-player match stat row ingested from Footywire (`etl/processFootywireData.ts`).

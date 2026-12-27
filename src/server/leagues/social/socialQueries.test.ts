@@ -114,6 +114,21 @@ describe('league social activity queries', () => {
     );
   });
 
+  it('reuses an access check only for the same league and user', async () => {
+    const access = await mocks.requireLeagueSocialAccess();
+    mocks.requireLeagueSocialAccess.mockClear();
+    await listSocialMessages('league-1', 'user-1', { limit: 25 }, access);
+    expect(mocks.requireLeagueSocialAccess).not.toHaveBeenCalled();
+
+    mocks.requireLeagueSocialAccess.mockRejectedValue(new Error('not a member'));
+    await expect(listSocialMessages('league-2', 'user-1', { limit: 25 }, access)).rejects.toThrow(
+      'not a member'
+    );
+    await expect(listSocialMessages('league-1', 'user-2', { limit: 25 }, access)).rejects.toThrow(
+      'not a member'
+    );
+  });
+
   it('reports independent chat, board, and activity cursors and unread counts', async () => {
     await expect(getLeagueSocialSummary('league-1', 'user-1')).resolves.toMatchObject({
       leagueConversationId: 'league-chat',

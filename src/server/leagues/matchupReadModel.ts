@@ -70,6 +70,7 @@ import {
   type NoLosersLineupScore,
   type NoLosersPlayerView,
   type NoLosersRoundContext,
+  type StoredAflMatchResult,
 } from './noLosersScoring';
 import {
   buildNoLosersClubStrip,
@@ -107,7 +108,18 @@ import {
 type MatchupTeamSide = 'home' | 'away' | 'draw';
 
 /** A league member as the matchup reads load them. */
-type MatchupMemberRow = Omit<CurrentLeagueMember, 'draftSlot'> & { isActive?: boolean };
+type MatchupMemberRow = Omit<CurrentLeagueMember, 'draftSlot'> & {
+  /** Required: a finalist who has left forfeits, so a read without it would show their score. */
+  isActive: boolean;
+};
+
+const MATCHUP_MEMBER_SELECT = {
+  id: true,
+  teamName: true,
+  teamLogoUrl: true,
+  ...TEAM_SYMBOL_FRAMING_SELECT,
+  isActive: true,
+} satisfies Prisma.LeagueMemberSelect;
 
 export interface LeagueMatchupTeamSummary {
   id: string;
@@ -1168,9 +1180,9 @@ export async function loadLeagueMatchupReadModel({
       where: { AND: [currentFixtureMatchupWhere(currentFixture), { round: activeRound }] },
       orderBy: [{ createdAt: 'asc' }],
       include: {
-        homeMember: true,
-        awayMember: true,
-        byeMember: true,
+        homeMember: { select: MATCHUP_MEMBER_SELECT },
+        awayMember: { select: MATCHUP_MEMBER_SELECT },
+        byeMember: { select: MATCHUP_MEMBER_SELECT },
         scores: true,
       },
     }),
@@ -1245,6 +1257,7 @@ export async function loadLeagueMatchupReadModel({
     leagueFormat: settings.leagueFormat,
     season: roundSeason,
     aflRound,
+    aflResults: roundAflResults,
     liveTotals,
     matchups,
   });
@@ -1364,12 +1377,15 @@ async function loadNoLosersReadModel({
   leagueFormat,
   season,
   aflRound,
+  aflResults,
   liveTotals,
   matchups,
 }: {
   leagueFormat: string;
   season: number;
   aflRound: number | null;
+  /** The AFL round's stored results. */
+  aflResults: readonly StoredAflMatchResult[];
   liveTotals: {
     available: boolean;
     statRows: Parameters<typeof loadNoLosersRoundContext>[0]['statRows'];
@@ -1394,8 +1410,7 @@ async function loadNoLosersReadModel({
         })
       : undefined;
   const screens = await loadNoLosersScreenData({
-    season,
-    aflRound,
+    aflResults,
     finalMatchupIds: matchups
       .filter((matchup) => matchup.status === 'FINAL')
       .map((matchup) => matchup.id),
@@ -1418,14 +1433,12 @@ async function loadNoLosersReadModel({
  * live context's results so a game named by a stat row is never left out.
  */
 async function loadNoLosersScreenData({
-  season,
-  aflRound,
+  aflResults,
   finalMatchupIds,
   rawMatches,
   context,
 }: {
-  season: number;
-  aflRound: number | null;
+  aflResults: readonly StoredAflMatchResult[];
   finalMatchupIds: string[];
   rawMatches: Parameters<typeof buildNoLosersClubStrip>[0]['matches'];
   context: NoLosersRoundContext | undefined;
@@ -1433,26 +1446,23 @@ async function loadNoLosersScreenData({
   games: NoLosersStripGame[];
   storedRowsByMatchupId: Map<string, StoredNoLosersPlayerScore[]>;
 }> {
-  const [roundResults, storedRows] = await Promise.all([
-    aflRound ? loadRoundAflResults(season, aflRound) : Promise.resolve([]),
-    finalMatchupIds.length
-      ? prisma.leagueMatchupPlayerScore.findMany({
-          where: { matchupId: { in: finalMatchupIds } },
-          select: {
-            matchupId: true,
-            memberId: true,
-            playerId: true,
-            outcome: true,
-            clubResult: true,
-            margin: true,
-            multiplier: true,
-            rawTotalsJson: true,
-            countedTotalsJson: true,
-          },
-        })
-      : Promise.resolve([]),
-  ]);
-  const results = new Map(roundResults.map((result) => [result.id, result]));
+  const storedRows = finalMatchupIds.length
+    ? await prisma.leagueMatchupPlayerScore.findMany({
+        where: { matchupId: { in: finalMatchupIds } },
+        select: {
+          matchupId: true,
+          memberId: true,
+          playerId: true,
+          outcome: true,
+          clubResult: true,
+          margin: true,
+          multiplier: true,
+          rawTotalsJson: true,
+          countedTotalsJson: true,
+        },
+      })
+    : [];
+  const results = new Map(aflResults.map((result) => [result.id, result]));
   for (const result of context?.results.values() ?? []) results.set(result.id, result);
   const storedRowsByMatchupId = new Map<string, StoredNoLosersPlayerScore[]>();
   for (const row of storedRows) {

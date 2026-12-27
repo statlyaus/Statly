@@ -1,4 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// The data cache stores JSON: anything that does not survive a round trip would break.
+vi.mock('next/cache', () => ({
+  unstable_cache: (fn: () => Promise<unknown>) => async () =>
+    JSON.parse(JSON.stringify(await fn())),
+}));
 
 import { YAHOO_DEFAULT_ROSTER_SLOTS } from '@/types/basketball';
 

@@ -28,6 +28,8 @@ export interface FixtureMatchView {
 export interface FixtureRoundView {
   readonly season: number;
   readonly round: number;
+  /** The week of the finals, from 1. Not set for a home and away round. */
+  readonly finalsWeek?: number | null;
   /** False while the AFL has set who plays but not when. */
   readonly timesSet: boolean;
   readonly matches: readonly FixtureMatchView[];

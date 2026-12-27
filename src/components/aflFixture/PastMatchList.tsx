@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import type { ReactElement } from 'react';
 
-import { shortRoundLabel } from '@/components/tipping/tippingFormat';
 import { badgeStyles, focusInset } from '@/components/ui/controlStyles';
 import { RowChevron } from '@/components/ui/RowChevron';
 import { venueLabel } from '@/lib/aflFixtureView';
@@ -14,6 +13,7 @@ import type { PastMatch } from '@/server/aflFixture/loadMatch';
 import { ClubGuernsey } from './ClubGuernsey';
 import { matchHref } from './fixtureLinks';
 import { useFixturePreferences } from './fixturePreferences';
+import { pastRoundName } from './roundNames';
 
 const OUTCOME = {
   W: { tone: 'win', word: 'Won' },
@@ -90,7 +90,7 @@ export function PastMatchList({
                 {title}
               </span>
               <span className="block font-sans text-xs text-muted-foreground">
-                {shortRoundLabel(match.round)} {match.season}
+                {pastRoundName(match)} {match.season}
                 {match.venue ? `, ${venueLabel(match.venue)}` : ''}
               </span>
             </span>

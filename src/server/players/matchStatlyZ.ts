@@ -45,6 +45,8 @@ type CachedBaseline = {
 };
 
 const seasonBaselineCache = new Map<number, CachedBaseline>();
+/** Each season being loaded now, with the one shared query that covers it. */
+const seasonBaselineLoads = new Map<number, Promise<Map<number, SeasonCategoryBaseline>>>();
 
 function roundZ(value: number): number {
   const rounded = Math.round(value * 100) / 100;
@@ -226,6 +228,25 @@ export function scoreMatchStatlyZ(
   };
 }
 
+async function queryAndCacheBaselines(
+  seasons: readonly number[],
+  now: number
+): Promise<Map<number, SeasonCategoryBaseline>> {
+  const seasonRows = await prisma.playerMatchStat.findMany({
+    where: { season: { in: [...seasons] } },
+    select: {
+      season: true,
+      statsJson: true,
+    },
+  });
+  const computed = computeSeasonCategoryBaselines(seasonRows, ALL_SELECTABLE_Z_CATEGORIES);
+  for (const [season, baseline] of computed) {
+    seasonBaselineCache.set(season, { baseline, expiresAt: now + BASELINE_CACHE_TTL_MS });
+  }
+  return computed;
+}
+
+/** Callers that need a season already being loaded wait for that query instead of repeating it. */
 export async function loadSeasonCategoryBaselines(
   seasons: readonly number[]
 ): Promise<Map<number, SeasonCategoryBaseline>> {
@@ -237,35 +258,36 @@ export async function loadSeasonCategoryBaselines(
 
   const now = Date.now();
   const missingSeasons: number[] = [];
+  const loads = new Set<Promise<Map<number, SeasonCategoryBaseline>>>();
 
   for (const season of uniqueSeasons) {
     const cached = seasonBaselineCache.get(season);
     if (cached && cached.expiresAt > now) {
       result.set(season, cached.baseline);
-    } else {
-      missingSeasons.push(season);
+      continue;
     }
+    const running = seasonBaselineLoads.get(season);
+    if (running) loads.add(running);
+    else missingSeasons.push(season);
   }
 
-  if (missingSeasons.length === 0) return result;
+  if (missingSeasons.length > 0) {
+    const load: Promise<Map<number, SeasonCategoryBaseline>> = queryAndCacheBaselines(
+      missingSeasons,
+      now
+    ).finally(() => {
+      for (const season of missingSeasons) {
+        if (seasonBaselineLoads.get(season) === load) seasonBaselineLoads.delete(season);
+      }
+    });
+    for (const season of missingSeasons) seasonBaselineLoads.set(season, load);
+    loads.add(load);
+  }
 
-  const seasonRows = await prisma.playerMatchStat.findMany({
-    where: { season: { in: missingSeasons } },
-    select: {
-      season: true,
-      statsJson: true,
-    },
-  });
-
-  const computed = computeSeasonCategoryBaselines(seasonRows, ALL_SELECTABLE_Z_CATEGORIES);
-  for (const season of missingSeasons) {
-    const baseline = computed.get(season);
-    if (baseline) {
-      seasonBaselineCache.set(season, {
-        baseline,
-        expiresAt: now + BASELINE_CACHE_TTL_MS,
-      });
-      result.set(season, baseline);
+  for (const baselines of await Promise.all(loads)) {
+    for (const season of uniqueSeasons) {
+      const baseline = baselines.get(season);
+      if (baseline) result.set(season, baseline);
     }
   }
 
@@ -274,4 +296,5 @@ export async function loadSeasonCategoryBaselines(
 
 export function clearSeasonBaselineCacheForTests(): void {
   seasonBaselineCache.clear();
+  seasonBaselineLoads.clear();
 }

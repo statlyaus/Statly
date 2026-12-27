@@ -94,7 +94,8 @@ export async function loadBoard(
   };
 }
 
-const PLAYERS_PAGE = 100;
+/** The whole pool in one answer, as on the site: a pick between two pages would lose a player. */
+const PLAYERS_PAGE = 1000;
 
 /** The whole pool: ratings only sort correctly across every player. */
 export async function loadPlayers(

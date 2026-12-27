@@ -58,6 +58,9 @@ export interface LeaguePlayersResearchPanelProps {
 
 const AVAILABLE_POSITIONS = ['ALL', 'DEF', 'MID', 'RUC', 'FWD', 'DPP'];
 
+// Research has no pick to make. One function, so the list's rows see the same one on every render.
+const ignorePlayerSelect = () => {};
+
 export function LeaguePlayersResearchPanel({
   league,
   currentUserId,
@@ -479,11 +482,9 @@ export function LeaguePlayersResearchPanel({
       onStatSeasonChange: handleStatSeasonChange,
     },
     actions: {
-      onPlayerSelect: () => {},
+      onPlayerSelect: ignorePlayerSelect,
       onAddToQueue: handleAddToQueue,
-      onToggleWatchlist: (player) => {
-        void handleToggleWatchlist(player);
-      },
+      onToggleWatchlist: handleToggleWatchlist,
       onSaveWatchlistNote: canManageShortlist
         ? (playerId, notes) => handleSaveWatchlistNote(playerId, notes)
         : undefined,

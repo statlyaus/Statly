@@ -364,6 +364,45 @@ describe('draft players read model route', () => {
     });
   });
 
+  it('takes an unfiltered page from the full pool instead of querying it again', async () => {
+    const pool = ['one', 'two', 'three', 'four', 'five'].map((id) => ({
+      id,
+      name: id,
+      position: 'MID',
+      club: 'Adelaide',
+      active: true,
+    }));
+    prismaMocks.player.findMany.mockImplementation(async (args) =>
+      args?.take === undefined ? pool : pool.slice(args.skip, args.skip + args.take)
+    );
+    const read = async (page: number) => {
+      const response = await GET(
+        request(`/api/drafts/cmq29ngg50004ux5s39ya2azu/players?page=${page}&pageSize=2`),
+        { params: Promise.resolve({ id: 'cmq29ngg50004ux5s39ya2azu' }) }
+      );
+      const { data } = await response.json();
+      return {
+        ids: data.players.map((player: { id: string }) => player.id),
+        hasMore: data.pagination.hasMore,
+      };
+    };
+
+    expect(await read(1)).toEqual({ ids: ['one', 'two'], hasMore: true });
+    expect(prismaMocks.player.findMany).toHaveBeenCalledTimes(1);
+    expect(await read(2)).toEqual({ ids: ['three', 'four'], hasMore: true });
+    expect(await read(3)).toEqual({ ids: ['five'], hasMore: false });
+  });
+
+  it('accepts a page large enough for the whole pool and rejects a larger one', async () => {
+    const read = (pageSize: number) =>
+      GET(request(`/api/drafts/cmq29ngg50004ux5s39ya2azu/players?page=1&pageSize=${pageSize}`), {
+        params: Promise.resolve({ id: 'cmq29ngg50004ux5s39ya2azu' }),
+      });
+
+    expect((await read(1000)).status).toBe(200);
+    expect((await read(1001)).status).toBe(400);
+  });
+
   it('calculates Statly Z from the full available cohort before pagination and filters', async () => {
     const draftId = 'cmq29ngg50004ux5s39ya2azu';
     const pagePlayer = {

@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { directConversationKey } from './socialConversations';
-import { loadMentionNames, toConversationCoach, toSocialAuthor, toSocialMessage } from './socialDto';
+import {
+  loadMentionNames,
+  toConversationCoach,
+  toSocialAuthor,
+  toSocialMessage,
+} from './socialDto';
 
 const coach = (isActive: boolean) => ({
   id: 'member-ben',
@@ -99,9 +104,9 @@ describe('league chat mentions', () => {
 
   it('carries the resolved mentions, none without names or once removed', () => {
     const names = new Map([['member-a', 'Cats']]);
-    expect(toSocialMessage(record('<@member-a> <@member-x>'), 'user-ben', names).mentions).toEqual(
-      [{ memberId: 'member-a', teamName: 'Cats' }]
-    );
+    expect(toSocialMessage(record('<@member-a> <@member-x>'), 'user-ben', names).mentions).toEqual([
+      { memberId: 'member-a', teamName: 'Cats' },
+    ]);
     expect(toSocialMessage(record('<@member-a>'), 'user-ben').mentions).toEqual([]);
     expect(toSocialMessage(record('<@member-a>', true), 'user-ben', names).mentions).toEqual([]);
   });

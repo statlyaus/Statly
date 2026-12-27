@@ -1,3 +1,4 @@
+import { parseAflPositions, type AflLineupPosition } from '@/lib/players/positionChange';
 import type { LeagueLineupSlot } from '@/server/leagues/scoringTypes';
 
 /**
@@ -27,29 +28,13 @@ export interface AutoFillPlayer {
   score: number;
 }
 
-const POSITION_ALIASES: Record<string, string> = {
-  RUCK: 'RUC',
-  DEFENDER: 'DEF',
-  DEFENCE: 'DEF',
-  MIDFIELD: 'MID',
-  MIDFIELDER: 'MID',
-  FORWARD: 'FWD',
-};
-
-export function isPositionSlot(slot: LeagueLineupSlot): boolean {
+export function isPositionSlot(slot: LeagueLineupSlot): slot is AflLineupPosition {
   return slot === 'DEF' || slot === 'MID' || slot === 'RUC' || slot === 'FWD';
 }
 
 /** True when the player's listed position suits the slot. UTIL and interchange suit anyone. */
 export function positionSuitsSlot(position: string | null | undefined, slot: LeagueLineupSlot) {
-  if (!isPositionSlot(slot)) return true;
-  if (!position) return false;
-  return position
-    .toUpperCase()
-    .split(/[^A-Z]+/)
-    .filter(Boolean)
-    .map((part) => POSITION_ALIASES[part] ?? part)
-    .includes(slot);
+  return !isPositionSlot(slot) || parseAflPositions(position).includes(slot);
 }
 
 function sameSpot(left: AutoFillSpot, right: AutoFillSpot) {

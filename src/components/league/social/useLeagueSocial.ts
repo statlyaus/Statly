@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useSocket } from '@/contexts/SocketContext';
-import { REQUEST_FAILED_MESSAGE } from '@/lib/api';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type {
   CreateSocialMessageInput,
@@ -29,6 +28,7 @@ import {
   subscribeLeagueSocialRoom,
   type LeagueSocialRoomStatus,
 } from './leagueSocialRoom';
+import { readApiData, sortMessages } from './socialApiData';
 
 type ThreadState = SocialCursorPage<SocialReply> & {
   loading: boolean;
@@ -91,28 +91,6 @@ function createIdempotencyKey(prefix: string): string {
       ? crypto.randomUUID()
       : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   return `${prefix}:${id}`;
-}
-
-async function readApiData<T>(response: Response): Promise<T> {
-  const body = (await response.json().catch(() => null)) as {
-    success?: boolean;
-    data?: T;
-    error?: string | { message?: string };
-  } | null;
-
-  if (!response.ok || body?.success !== true || body.data === undefined) {
-    const errorMessage =
-      typeof body?.error === 'string' ? body.error : body?.error?.message || REQUEST_FAILED_MESSAGE;
-    throw new Error(errorMessage);
-  }
-
-  return body.data;
-}
-
-function sortMessages(messages: SocialMessage[]): SocialMessage[] {
-  return [...messages].sort(
-    (left, right) => new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime()
-  );
 }
 
 function memberMessagesOnly(messages: SocialMessage[]): SocialMessage[] {

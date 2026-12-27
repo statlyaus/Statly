@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
+import { cache } from 'react';
 
 import { prisma } from '@/lib/prisma';
 import { LISTED_AFL_MATCHES } from '@/server/etl/listedAflMatches';
@@ -18,8 +19,11 @@ export interface TippingFixtureRow extends StoredFixtureMatch {
 
 export type TippingClient = Pick<PrismaClient, 'aflMatch' | 'aflMatchResult'>;
 
-/** A season's fixture as tipping sees it: rows the AFL still lists, earliest first. */
-export async function loadSeasonFixture(
+/**
+ * A season's fixture as tipping sees it: rows the AFL still lists, earliest first. One page render
+ * reads it once per client and shares the array, so callers must not change it.
+ */
+export const loadSeasonFixture = cache(async function loadSeasonFixture(
   season: number,
   client: Pick<PrismaClient, 'aflMatch'> = prisma
 ): Promise<TippingFixtureRow[]> {
@@ -51,10 +55,10 @@ export async function loadSeasonFixture(
       venue: row.venue,
     }))
   );
-}
+});
 
-/** The season's current official results (`supersededById IS NULL`). */
-export async function loadSeasonResults(
+/** The season's current official results (`supersededById IS NULL`), shared like the fixture. */
+export const loadSeasonResults = cache(async function loadSeasonResults(
   season: number,
   client: Pick<PrismaClient, 'aflMatchResult'> = prisma
 ): Promise<TippingResult[]> {
@@ -69,7 +73,7 @@ export async function loadSeasonResults(
       status: true,
     },
   });
-}
+});
 
 const IN_PROGRESS_WINDOW_MS = 6 * 3_600_000;
 

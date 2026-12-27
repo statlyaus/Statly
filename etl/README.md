@@ -74,7 +74,7 @@ fetch_fw_results.R → NDJSON stdout → fetchPipeline.ts → resultIngest.ts �
   A failed fixture refresh skips the cycle. A run ends by itself after 6 hours. The evening run, the
   day's last, stays while a live window is open, 11 hours at most.
 - `liveScores.ts` runs inside the live guard and stores the score of each game being played in
-  `AflLiveScore`, from [Squiggle's event stream](https://api.squiggle.com.au/). It is off unless
+  `AflLiveScore`, and each change of score to `AflLiveScoreChange`, from [Squiggle's event stream](https://api.squiggle.com.au/). It is off unless
   `SQUIGGLE_CONTACT_EMAIL` is set, and a failure in it never stops the stats import. The scores are for
   display only: results, tips and fantasy points still come from Footywire.
 - `backfill.ts` loads each season's fixture, then uses the same shared pipeline for bounded historical

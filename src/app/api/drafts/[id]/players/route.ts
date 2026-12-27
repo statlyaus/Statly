@@ -32,6 +32,10 @@ export const revalidate = 0;
 // Allowed AFL positions for validation
 const VALID_POSITIONS = ['DEF', 'MID', 'FWD', 'RUC'] as const;
 
+// Large enough for the whole pool in one response: every page costs a full-pool calculation, and a
+// pick made between two offset pages would drop a player from the list.
+const MAX_PAGE_SIZE = 1000;
+
 // GET /api/drafts/[id]/players
 // Paginated available players for a draft with filtering
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -58,7 +62,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       q: z.string().trim().min(1).max(100).optional(),
       position: z.enum(VALID_POSITIONS).optional(),
       page: z.coerce.number().int().min(1).default(1),
-      pageSize: z.coerce.number().int().min(1).max(100).default(50),
+      pageSize: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(50),
       statSeason: z.coerce.number().int().min(2000).max(2100).optional(),
       updatedSince: z.string().datetime().optional(),
     });
@@ -164,14 +168,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       ...(nameFilter ? { name: nameFilter } : {}),
     } as const;
 
-    const [playersFetched, availablePlayersForStatlyZ, poolIntelligence, draftedPlayersRaw] =
+    const isFiltered = Boolean(q || position);
+    const [filteredPlayers, availablePlayersForStatlyZ, poolIntelligence, draftedPlayersRaw] =
       await Promise.all([
-        prisma.player.findMany({
-          where,
-          orderBy: [{ position: 'asc' }, { name: 'asc' }],
-          skip,
-          take: pageSize + 1, // over-fetch by one to determine hasMore without a separate count
-        }),
+        isFiltered
+          ? prisma.player.findMany({
+              where,
+              orderBy: [{ position: 'asc' }, { name: 'asc' }],
+              skip,
+              take: pageSize + 1, // over-fetch by one to determine hasMore without a separate count
+            })
+          : null,
         prisma.player.findMany({
           where: availablePlayerWhere,
           orderBy: [{ position: 'asc' }, { name: 'asc' }],
@@ -187,6 +194,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
             })
           : Promise.resolve([]),
       ]);
+    // Without a filter the page is a slice of the full pool, which is loaded in the same order.
+    const playersFetched =
+      filteredPlayers ?? availablePlayersForStatlyZ.slice(skip, skip + pageSize + 1);
 
     const injuryDetailsByPlayerId = injuriesMeta.detailsByPlayerId;
     const catalogueDigest = createHash('sha1')

@@ -4,15 +4,17 @@ import Link from 'next/link';
 import { useEffect, useRef, type ReactElement } from 'react';
 
 import { focusInset } from '@/components/ui/controlStyles';
-import { roundLabel } from '@/components/tipping/tippingFormat';
 import { cn } from '@/lib/utils';
+import type { FixturePageView } from '@/server/aflFixture/loadFixture';
+
+import { roundName, shortRoundName } from './roundNames';
 
 /** Every round of the season in one row, which scrolls sideways where it does not fit. */
 export function RoundPicker({
   rounds,
   selected,
 }: {
-  readonly rounds: readonly number[];
+  readonly rounds: FixturePageView['rounds'];
   readonly selected: number;
 }): ReactElement {
   const list = useRef<HTMLUListElement>(null);
@@ -29,12 +31,12 @@ export function RoundPicker({
         ref={list}
         className="relative flex overflow-x-auto border-b border-foreground [scrollbar-width:none]"
       >
-        {rounds.map((round) => (
+        {rounds.map(({ round, finalsWeek }) => (
           <li key={round} className="min-w-11 flex-1 md:min-w-6">
             <Link
               href={`/fixture?round=${round}`}
               scroll={false}
-              aria-label={roundLabel(round)}
+              aria-label={roundName({ round, finalsWeek })}
               aria-current={round === selected ? 'page' : undefined}
               className={cn(
                 'flex h-11 items-center justify-center font-display text-sm tabular-nums',
@@ -44,7 +46,7 @@ export function RoundPicker({
                   : 'font-medium text-muted-foreground hover:bg-muted hover:text-foreground'
               )}
             >
-              {round === 0 ? 'OR' : round}
+              {round === 0 || finalsWeek ? shortRoundName({ round, finalsWeek }) : round}
             </Link>
           </li>
         ))}

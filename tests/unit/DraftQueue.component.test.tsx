@@ -61,6 +61,21 @@ function createDeferred<T>() {
 }
 
 describe('DraftQueue component', () => {
+  it('shows the first entry when a player id is listed twice', () => {
+    render(
+      <DraftQueue
+        queue={[knownPlayer.id]}
+        availablePlayers={[knownPlayer, { ...knownPlayer, name: 'Later Copy' }]}
+        onQueueUpdate={vi.fn()}
+        isLoading={false}
+        showAvailableList={false}
+      />
+    );
+
+    expect(queuedNames()).toEqual(['Known Player']);
+    expect(screen.queryByRole('region', { name: 'Add to queue' })).not.toBeInTheDocument();
+  });
+
   it('preserves canonical queue ids, counts, and indices while player details hydrate', () => {
     render(
       <DraftQueue

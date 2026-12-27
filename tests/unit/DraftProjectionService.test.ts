@@ -303,11 +303,35 @@ describe('DraftProjectionService', () => {
         },
       },
       orders: [member(1), member(2)],
-      picks: [],
+      picks: [
+        {
+          playerId: 'player-1',
+          memberId: 'member-1',
+          overall: 1,
+          round: 1,
+          slot: 1,
+          auto: false,
+          madeAt: new Date('2026-06-14T11:50:00.000Z'),
+          member: { userId: 'user-1' },
+        },
+      ],
     });
 
     const state = await new DraftProjectionService().buildAuthoritativeDraftState('draft-1');
 
     expect(state?.draftSettings).toMatchObject({ totalTeams: 2, totalRounds: 10 });
+    expect(state?.participants.map(({ displayName }) => displayName)).toEqual(['Team 1', 'Team 2']);
+    expect(state?.picks).toEqual([
+      {
+        playerId: 'player-1',
+        userId: 'user-1',
+        memberId: 'member-1',
+        pickNumber: 1,
+        round: 1,
+        slot: 1,
+        auto: false,
+        timestamp: new Date('2026-06-14T11:50:00.000Z'),
+      },
+    ]);
   });
 });

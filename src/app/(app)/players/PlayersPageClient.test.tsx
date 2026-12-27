@@ -1,14 +1,13 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
-import { vi } from 'vitest';
+import { vi, type MockInstance } from 'vitest';
 
 import type { Player } from '@/types/players';
 
 const push = vi.hoisted(() => vi.fn());
-const replace = vi.hoisted(() => vi.fn());
 const searchParamsMock = vi.hoisted(() => ({ current: new URLSearchParams() }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push, replace }),
+  useRouter: () => ({ push }),
   useSearchParams: () => searchParamsMock.current,
 }));
 
@@ -42,6 +41,12 @@ const goalsHeader = () => screen.getByRole('button', { name: 'G, Goals' }).close
 const bodyRows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1);
 
 describe('PlayersPageClient', () => {
+  let replaceState: MockInstance<History['replaceState']>;
+  beforeEach(() => {
+    searchParamsMock.current = new URLSearchParams();
+    replaceState = vi.spyOn(window.history, 'replaceState');
+  });
+
   it('lists players in a table of per-game averages for the default categories', () => {
     render(<PlayersPageClient players={[makePlayer(3)]} seasons={[2025]} season={2025} />);
 
@@ -173,7 +178,6 @@ describe('PlayersPageClient', () => {
 
   it('on a phone lists 25 at a time and says how many filters are set behind the button', () => {
     vi.stubGlobal('matchMedia', phoneMatchMedia);
-    replace.mockReset();
     render(<PlayersPageClient players={makePlayers(60)} seasons={[2025]} season={2025} />);
 
     expect(bodyRows()).toHaveLength(25);
@@ -195,9 +199,11 @@ describe('PlayersPageClient', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Reverse order' }));
     expect(bodyRows()[0]).toHaveTextContent('Player 01');
-    expect(replace).toHaveBeenLastCalledWith('/players?club=Geelong&sort=goals&dir=asc', {
-      scroll: false,
-    });
+    expect(replaceState).toHaveBeenLastCalledWith(
+      null,
+      '',
+      '/players?club=Geelong&sort=goals&dir=asc'
+    );
     vi.unstubAllGlobals();
   });
 
@@ -208,7 +214,6 @@ describe('PlayersPageClient', () => {
   });
 
   it('restores search, club filter and sort state from URL search params and syncs changes', () => {
-    replace.mockReset();
     searchParamsMock.current = new URLSearchParams('q=Player&club=Geelong&sort=goals&dir=desc');
 
     render(<PlayersPageClient players={makePlayers(4)} seasons={[2025]} season={2025} />);
@@ -219,10 +224,24 @@ describe('PlayersPageClient', () => {
     expect(bodyRows()[0]).toHaveTextContent('Player 03');
 
     fireEvent.change(screen.getByLabelText('Filter by club'), { target: { value: 'Carlton' } });
-    expect(replace).toHaveBeenCalledWith('/players?q=Player&club=Carlton&sort=goals&dir=desc', {
-      scroll: false,
-    });
+    expect(replaceState).toHaveBeenCalledWith(
+      null,
+      '',
+      '/players?q=Player&club=Carlton&sort=goals&dir=desc'
+    );
+  });
 
-    searchParamsMock.current = new URLSearchParams();
+  it('keeps the filters when the season changes after them', () => {
+    push.mockReset();
+    render(<PlayersPageClient players={makePlayers(4)} seasons={[2026, 2025]} season={2026} />);
+
+    fireEvent.change(screen.getByLabelText('Search players'), { target: { value: 'Play' } });
+    fireEvent.change(screen.getByLabelText('Filter by club'), { target: { value: 'Geelong' } });
+    expect(push).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Stats season' }), {
+      target: { value: '2025' },
+    });
+    expect(push).toHaveBeenCalledWith('/players?season=2025&q=Play&club=Geelong');
   });
 });

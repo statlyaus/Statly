@@ -20,6 +20,7 @@ import {
   loadSeasonResults,
   type TippingFixtureRow,
 } from '@/server/tipping/fixture';
+import { finalsWeekOf } from '@/server/tipping/gauntletRules';
 
 export type FixtureClient = Pick<PrismaClient, 'aflMatch' | 'aflMatchResult' | 'aflLiveScore'>;
 
@@ -78,11 +79,13 @@ function toRound(
   season: number,
   round: number,
   matches: readonly TippingFixtureRow[],
-  scores: ReadonlyMap<string, MatchScore>
+  scores: ReadonlyMap<string, MatchScore>,
+  finalsWeek: number | null
 ): FixtureRoundView {
   return {
     season,
     round,
+    finalsWeek,
     timesSet: roundTimesSet(matches.map((match) => match.startTimeUtc)),
     matches: matches.map((match) => ({
       matchUid: match.matchUid,
@@ -98,7 +101,7 @@ function toRound(
 export interface FixturePageView {
   readonly season: number;
   /** Every round in the season, in order. Empty until the season's fixture is loaded. */
-  readonly rounds: readonly number[];
+  readonly rounds: readonly { readonly round: number; readonly finalsWeek: number | null }[];
   /** The season's clubs by name. */
   readonly clubs: readonly string[];
   readonly selected: (FixtureRoundView & { readonly byes: readonly string[] }) | null;
@@ -112,22 +115,28 @@ export async function loadFixturePage(
 ): Promise<FixturePageView> {
   const season = await currentTippingSeason(now, client);
   const fixture = await loadSeasonFixture(season, client);
-  const rounds = [...new Set(fixture.map((match) => match.round))].sort((a, b) => a - b);
+  const rounds = [...new Set(fixture.map((match) => match.round))]
+    .sort((a, b) => a - b)
+    .map((number) => ({ round: number, finalsWeek: finalsWeekOf(fixture, number) }));
   const clubs = [...new Set(fixture.flatMap((match) => [match.homeTeam, match.awayTeam]))].sort(
     (a, b) => a.localeCompare(b, 'en-AU')
   );
   const round =
-    requestedRound !== null && rounds.includes(requestedRound)
+    requestedRound !== null && rounds.some((listed) => listed.round === requestedRound)
       ? requestedRound
       : roundInFocus(fixture, now);
   if (round === null) return { season, rounds, clubs, selected: null };
   const matches = fixture.filter((match) => match.round === round);
   const scores = await scoresFor(matches, season, now, client);
+  const finalsWeek = finalsWeekOf(fixture, round);
   return {
     season,
     rounds,
     clubs,
-    selected: { ...toRound(season, round, matches, scores), byes: roundByes(fixture, round) },
+    selected: {
+      ...toRound(season, round, matches, scores, finalsWeek),
+      byes: finalsWeek === null ? roundByes(fixture, round) : [],
+    },
   };
 }
 
@@ -167,7 +176,8 @@ export async function loadUpcomingFixture(
         season,
         round,
         shown.filter((match) => match.round === round),
-        scores
+        scores,
+        finalsWeekOf(fixture, round)
       )
     ),
   };

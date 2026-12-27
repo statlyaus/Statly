@@ -60,6 +60,11 @@ import {
   type UnifiedDraftRoomProps,
 } from './unifiedDraftRoomHelpers';
 
+// One shared empty list each, so an empty queue or watchlist does not look changed on every render.
+const NO_PLAYER_IDS: string[] = [];
+const NO_WATCHLIST_ITEMS: ReturnType<typeof useDraft>['watchlistItems'] = [];
+const NO_CATEGORIES: FantasyCategoryKey[] = [];
+
 export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomProps) {
   const draft = useDraft();
   const { open: openLeagueSocial, setLeagueContext } = useLeagueSocialWidget();
@@ -123,8 +128,16 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
       return next.length === current.length ? current : next;
     });
   }, [playersList]);
-  const watchlistItems = draft.watchlistItems || [];
-  const selectedCategories = draft.selectedCategories || [];
+  const watchlistItems = draft.watchlistItems || NO_WATCHLIST_ITEMS;
+  const watchedPlayerIds = useMemo(
+    () => watchlistItems.map((item) => item.playerId),
+    [watchlistItems]
+  );
+  const draftedPlayerIds = useMemo(
+    () => picks.map((p) => p.player?.id).filter(Boolean) as string[],
+    [picks]
+  );
+  const selectedCategories = draft.selectedCategories || NO_CATEGORIES;
   const categoryDirections = draft.categoryDirections;
   const emptyPlayerMessage =
     draft.draftReadiness?.blockers.find((blocker) => blocker.code === 'player_pool_empty')
@@ -181,7 +194,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
     dismissQueueFeedback,
   } = useDraftQueueActions({ draft, queue: me?.queue, playersList });
 
-  const queuePlayerIds = me?.queue || [];
+  const queuePlayerIds = me?.queue || NO_PLAYER_IDS;
 
   const handleToggleWatchlist = useCallback(
     async (player: DraftPlayer) => {
@@ -366,7 +379,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   const filledRosterSlots = rosterSlots.filter((slot) => slot.player).length;
   const queuePanel = (
     <DraftQueue
-      queue={me?.queue || []}
+      queue={queuePlayerIds}
       availablePlayers={playersList}
       onQueueUpdate={handleQueueUpdate}
       isLoading={isQueueMutationPending}
@@ -379,7 +392,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   const watchlistPanel = (
     <DraftWatchlist
       players={playersList}
-      draftedPlayerIds={picks.map((p) => p.player?.id).filter(Boolean) as string[]}
+      draftedPlayerIds={draftedPlayerIds}
       onDraftPlayer={(player) => {
         void handlePlayerSelectById(player.id);
       }}
@@ -417,8 +430,8 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
     vorpConfig,
     selection: {
       canMakePick,
-      queuedPlayerIds: me?.queue || [],
-      watchedPlayerIds: watchlistItems.map((item) => item.playerId),
+      queuedPlayerIds: queuePlayerIds,
+      watchedPlayerIds,
       notesByPlayerId,
       pendingWatchlistPlayerIds: draft.pendingWatchlistPlayerIds,
       isLoading: draft.isSaving,
@@ -470,7 +483,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
     picks: feedPicks,
     participants: feedParticipants,
     userMemberId,
-    watchlistPlayerIds: watchlistItems.map((item) => item.playerId),
+    watchlistPlayerIds: watchedPlayerIds,
     className: 'h-full min-h-0 border-0 shadow-none',
     timeZone: activeDraft.settings.timeZone,
   };
