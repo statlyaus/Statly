@@ -13,8 +13,6 @@ import {
 
 import { sampleTradeStoryBundle } from '../fixtures/aflTradeStorySampleBundle';
 
-vi.mock('server-only', () => ({}));
-
 /**
  * Where the public trade pages' bundle lives in production: a private blob store, keyed by bundle
  * id. Only the bundle whose id the owner approved can be stored, so an upload can never put

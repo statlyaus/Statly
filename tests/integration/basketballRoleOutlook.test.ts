@@ -6,7 +6,6 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
 vi.mock('next/cache', () => ({
   unstable_cache: (fn: () => Promise<unknown>) => async () =>
     JSON.parse(JSON.stringify(await fn())),

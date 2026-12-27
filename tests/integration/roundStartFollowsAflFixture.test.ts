@@ -6,8 +6,6 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
-
 import { prisma } from '@/lib/prisma';
 import { findPlayersLockedForMove } from '@/server/leagues/playerMoveLock';
 import { scoreStartedLeagueRounds } from '@/server/leagues/roundScoringSchedule';

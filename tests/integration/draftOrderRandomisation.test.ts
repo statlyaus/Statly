@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({
   userId: null as string | null,
   randomInt: vi.fn<(max: number) => number>(),
 }));
-vi.mock('server-only', () => ({}));
 vi.mock('@/lib/firebaseAdmin', () => ({ adminDb: {} }));
 vi.mock('@/lib/logger', () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), apiError: vi.fn() },

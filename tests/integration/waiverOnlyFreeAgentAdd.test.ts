@@ -3,9 +3,7 @@
  * be won at a waiver run. Free-agent Add refuses him. Run against PostgreSQL because the rule lives
  * in JSON-path and time filters.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('server-only', () => ({}));
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { prisma } from '@/lib/prisma';
 import { addFreeAgentToRoster } from '@/server/rosters/freeAgentAdd';

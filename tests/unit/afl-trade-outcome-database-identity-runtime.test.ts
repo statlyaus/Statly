@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
-
 const pg = vi.hoisted(() => ({
   query: vi.fn(),
   end: vi.fn(async () => undefined),

@@ -4,8 +4,6 @@ const { searchDraftTradeArchiveMock } = vi.hoisted(() => ({
   searchDraftTradeArchiveMock: vi.fn(),
 }));
 
-vi.mock('server-only', () => ({}));
-
 vi.mock('../../src/lib/draftTrades/read', () => ({
   searchDraftTradeArchive: searchDraftTradeArchiveMock,
 }));

@@ -29,7 +29,6 @@ const prismaMocks = vi.hoisted(() => {
   return mocks;
 });
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/server/etl/etlRoundData', () => etlMocks);
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMocks }));
 vi.mock('@/server/leagues/defaultLineups', () => ({

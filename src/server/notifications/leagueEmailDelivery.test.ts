@@ -16,7 +16,6 @@ const mocks = vi.hoisted(() => ({
   warn: vi.fn(),
 }));
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/lib/prisma', () => ({ prisma: mocks.prisma }));
 vi.mock('@/lib/logger', () => ({
   logger: { warn: mocks.warn, error: vi.fn(), info: vi.fn(), debug: vi.fn() },

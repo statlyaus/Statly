@@ -5,7 +5,6 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: vi.fn() }));
 
 import { NextRequest } from 'next/server';

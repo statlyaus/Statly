@@ -8,9 +8,7 @@
  * PostgreSQL readers (`AflMatch`, `PlayerMatchStat`, `AflMatchResult`).
  */
 import { Pool } from 'pg';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('server-only', () => ({}));
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { prisma } from '@/lib/prisma';
 import { recalculateLeagueRoundMatchups } from '@/server/leagues/matchupReadModel';

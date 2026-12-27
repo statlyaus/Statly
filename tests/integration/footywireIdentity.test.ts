@@ -11,7 +11,6 @@ const etl = vi.hoisted(() => ({
   matches: [] as Record<string, unknown>[],
 }));
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/server/etl/etlRoundData', () => ({
   getRoundPlayerStatsResult: () => Promise.resolve({ ok: true, stats: etl.stats }),
   getRoundMatchesResult: () => Promise.resolve({ ok: true, matches: etl.matches }),

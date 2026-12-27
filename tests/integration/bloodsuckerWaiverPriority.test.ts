@@ -5,7 +5,6 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/lib/firebaseAdmin', () => ({ adminDb: {} }));
 vi.mock('@/server/waivers/waiverActivity', () => ({ publishWaiverOutcome: vi.fn() }));
 

@@ -6,8 +6,6 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
-
 const provider = vi.hoisted(() => ({ goals: [0, 0], status: 'final' }));
 vi.mock('@/server/etl/etlRoundData', () => ({
   getRoundMatches: vi.fn().mockResolvedValue([]),

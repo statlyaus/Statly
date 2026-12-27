@@ -5,7 +5,6 @@ const mocks = vi.hoisted(() => ({
   firestoreCollection: vi.fn(),
 }));
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     league: { findUnique: mocks.leagueFindUnique },

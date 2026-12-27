@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { generateKeyPairSync } from 'node:crypto';
 
-vi.mock('server-only', () => ({}));
-
 const runtimeMocks = vi.hoisted(() => ({
   resolveAuthorization: vi.fn(),
 }));

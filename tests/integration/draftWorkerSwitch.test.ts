@@ -2,9 +2,7 @@
  * Which drafts keep the paid draft worker running, against PostgreSQL. A draft missed here never
  * starts by itself; a draft counted for too long costs money until someone notices.
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('server-only', () => ({}));
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { prisma } from '@/lib/prisma';
 import { findDraftsNeedingWorker } from '@/server/draft/draftWorkerSwitch';

@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
 const prisma = vi.hoisted(() => ({
   leagueSettings: { findFirst: vi.fn() },
   leagueCompetitionRound: { findMany: vi.fn() },

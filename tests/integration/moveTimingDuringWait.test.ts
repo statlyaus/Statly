@@ -8,7 +8,6 @@ import type { NextRequest } from 'next/server';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const auth = vi.hoisted(() => ({ userId: '' }));
-vi.mock('server-only', () => ({}));
 vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: vi.fn(async () => auth.userId) }));
 vi.mock('@/lib/leagueMembership', () => ({
   verifyLeagueMembership: vi.fn().mockResolvedValue({ isMember: true }),

@@ -6,8 +6,6 @@ const mocks = vi.hoisted(() => ({
   updateMany: vi.fn(),
 }));
 
-vi.mock('server-only', () => ({}));
-
 vi.mock('@/lib/serverAuth', () => ({
   getAuthenticatedUserId: mocks.getAuthenticatedUserId,
 }));

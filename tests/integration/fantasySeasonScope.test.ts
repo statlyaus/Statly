@@ -3,9 +3,7 @@
  * waiver priority and team actions carry a seasonId that references a real LeagueSeason, rows of
  * two seasons of one league read apart, and removing a season removes only its own rows.
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('server-only', () => ({}));
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { prisma } from '@/lib/prisma';
 import {

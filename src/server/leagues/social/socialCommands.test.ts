@@ -55,8 +55,6 @@ const mocks = vi.hoisted(() => {
   };
 });
 
-vi.mock('server-only', () => ({}));
-
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     $transaction: mocks.transaction,

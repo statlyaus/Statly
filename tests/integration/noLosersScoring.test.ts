@@ -8,8 +8,6 @@
 import { Pool } from 'pg';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('server-only', () => ({}));
-
 const GAMES: Array<Record<string, unknown> & { match_uid: string }> = [
   { match_uid: '2091-R5-GWS-GEE', home_team: 'GWS', away_team: 'Geelong', status: 'final' },
   {

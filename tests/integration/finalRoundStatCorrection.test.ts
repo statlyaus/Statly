@@ -7,9 +7,7 @@
  * their stored results. Reads go through the real PostgreSQL readers and the real ETL stats writer.
  */
 import { Pool } from 'pg';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('server-only', () => ({}));
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { prisma } from '@/lib/prisma';
 import { FINAL_ROUND_STAT_CORRECTION_WINDOW_DAYS } from '@/server/leagues/finalRoundStatCorrections';

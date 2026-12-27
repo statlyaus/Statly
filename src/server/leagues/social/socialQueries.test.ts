@@ -14,8 +14,6 @@ const mocks = vi.hoisted(() => ({
   socialConversationFindUnique: vi.fn(),
 }));
 
-vi.mock('server-only', () => ({}));
-
 vi.mock('./socialAccess', () => ({
   requireLeagueSocialAccess: mocks.requireLeagueSocialAccess,
 }));

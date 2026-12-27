@@ -16,7 +16,6 @@ const { loadStory, listStories, loadClubChains } = vi.hoisted(() => ({
   loadClubChains: vi.fn(),
 }));
 
-vi.mock('server-only', () => ({}));
 vi.mock('next/font/google', () => {
   const font = () => ({ className: 'font', variable: 'font' });
   return {
