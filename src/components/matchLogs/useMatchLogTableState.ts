@@ -2,66 +2,24 @@
 
 import { useMemo, useState } from 'react';
 import type { MatchLog } from '@/types/matchLogs';
-import type { FilterState, QuickFilter, SortDirection, SortField } from './matchLogTableTypes';
-import type { MatchLogTableProps } from './matchLogTableTypes';
+import { average, readMatchStatlyValue } from '../players/playerDetailHelpers';
+import type {
+  FilterState,
+  MatchLogTableProps,
+  SortDirection,
+  SortField,
+} from './matchLogTableTypes';
 
-/** Sort, quick filter, filter fields and summary figures for the match log table. */
-export function useMatchLogTableState({
-  matchLogs,
-  playerName,
-  isLoading = false,
-  onRefresh,
-  onMatchSelect,
-  className = '',
-  showAdvancedStats = false,
-  compact = false,
-}: MatchLogTableProps) {
-  const [sortField, setSortField] = useState<SortField>('season');
-  const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
-  const [showFilters, setShowFilters] = useState(false);
-  const [selectedMatch, setSelectedMatch] = useState<MatchLog | null>(null);
-  const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
-  const [filters, setFilters] = useState<FilterState>({
-    searchTerm: '',
-    minStatlyValue: '',
-    maxStatlyValue: '',
-    result: 'all',
-    minRound: '',
-    maxRound: '',
-  });
+const noFilters: FilterState = { searchTerm: '', minStatlyValue: '', maxStatlyValue: '' };
 
-  // Calculate statistics
-  const stats = useMemo(() => {
-    if (!matchLogs || matchLogs.length === 0) return null;
+const isScored = (log: MatchLog) => readMatchStatlyValue(log) !== null;
 
-    const statlyValues = matchLogs
-      .map((log) => log.totalValue)
-      .filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
-    const goals = matchLogs.map((log) => log.goals || 0);
-    const disposals = matchLogs.map((log) => log.disposals || 0);
-    const tackles = matchLogs.map((log) => log.tackles || 0);
-    const clearances = matchLogs.map((log) => log.clearances || 0);
-
-    return {
-      totalMatches: matchLogs.length,
-      avgStatlyValue:
-        statlyValues.length > 0
-          ? statlyValues.reduce((a, b) => a + b, 0) / statlyValues.length
-          : null,
-      bestStatlyValue: statlyValues.length > 0 ? Math.max(...statlyValues) : null,
-      totalGoals: goals.reduce((a, b) => a + b, 0),
-      avgGoals: (goals.reduce((a, b) => a + b, 0) / matchLogs.length).toFixed(1),
-      avgDisposals: Math.round(disposals.reduce((a, b) => a + b, 0) / matchLogs.length),
-      avgTackles: (tackles.reduce((a, b) => a + b, 0) / matchLogs.length).toFixed(1),
-      avgClearances: (clearances.reduce((a, b) => a + b, 0) / matchLogs.length).toFixed(1),
-      wins: matchLogs.filter((log) => log.result === 'W').length,
-      losses: matchLogs.filter((log) => log.result === 'L').length,
-      draws: matchLogs.filter((log) => log.result === 'D').length,
-    };
-  }, [matchLogs]);
-
-  const quickFilterCounts = useMemo<Record<QuickFilter, number>>(() => {
-    const hasCategoryData = (log: MatchLog) =>
+export const quickFilters = {
+  all: { label: 'All', matches: () => true },
+  withValue: { label: 'Scored', matches: isScored },
+  categoryData: {
+    label: 'Categories',
+    matches: (log) =>
       [
         log.goals,
         log.disposals,
@@ -71,25 +29,34 @@ export function useMatchLogTableState({
         log.inside50s,
         log.rebound50s,
         log.hitouts,
-      ].some((value) => typeof value === 'number' && value > 0);
+      ].some((value) => typeof value === 'number' && value > 0),
+  },
+  zeroValue: { label: 'Unscored', matches: (log) => !isScored(log) },
+} satisfies Record<string, { label: string; matches: (log: MatchLog) => boolean }>;
 
-    return {
-      all: matchLogs.length,
-      withValue: matchLogs.filter(
-        (log) => typeof log.totalValue === 'number' && Number.isFinite(log.totalValue)
-      ).length,
-      categoryData: matchLogs.filter(hasCategoryData).length,
-      zeroValue: matchLogs.filter(
-        (log) => typeof log.totalValue !== 'number' || !Number.isFinite(log.totalValue)
-      ).length,
-    };
-  }, [matchLogs]);
+export type QuickFilter = keyof typeof quickFilters;
+
+/** Sort, quick filter, filter fields and the average Statly Z for the match log table. */
+export function useMatchLogTableState({ matchLogs, playerName, onRefresh }: MatchLogTableProps) {
+  const [sortField, setSortField] = useState<SortField>('season');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
+  const [showFilters, setShowFilters] = useState(false);
+  const [selectedMatch, setSelectedMatch] = useState<MatchLog | null>(null);
+  const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
+  const [filters, setFilters] = useState<FilterState>(noFilters);
+
+  const averageZ = useMemo(
+    () =>
+      average(
+        matchLogs.map(readMatchStatlyValue).filter((value): value is number => value !== null)
+      ),
+    [matchLogs]
+  );
 
   // Filter and sort data
   const filteredAndSortedLogs = useMemo(() => {
-    let filtered = [...matchLogs];
+    let filtered = matchLogs.filter(quickFilters[quickFilter].matches);
 
-    // Apply filters
     if (filters.searchTerm) {
       const normalizedSearch = filters.searchTerm.toLowerCase();
       filtered = filtered.filter(
@@ -103,57 +70,12 @@ export function useMatchLogTableState({
 
     if (filters.minStatlyValue) {
       const min = Number(filters.minStatlyValue);
-      filtered = filtered.filter(
-        (log) =>
-          typeof log.totalValue === 'number' &&
-          Number.isFinite(log.totalValue) &&
-          log.totalValue >= min
-      );
+      filtered = filtered.filter((log) => (readMatchStatlyValue(log) ?? -Infinity) >= min);
     }
 
     if (filters.maxStatlyValue) {
       const max = Number(filters.maxStatlyValue);
-      filtered = filtered.filter(
-        (log) =>
-          typeof log.totalValue === 'number' &&
-          Number.isFinite(log.totalValue) &&
-          log.totalValue <= max
-      );
-    }
-
-    if (filters.result !== 'all') {
-      filtered = filtered.filter((log) => log.result === filters.result);
-    }
-
-    if (filters.minRound) {
-      filtered = filtered.filter((log) => log.round >= parseInt(filters.minRound));
-    }
-
-    if (filters.maxRound) {
-      filtered = filtered.filter((log) => log.round <= parseInt(filters.maxRound));
-    }
-
-    if (quickFilter === 'withValue') {
-      filtered = filtered.filter(
-        (log) => typeof log.totalValue === 'number' && Number.isFinite(log.totalValue)
-      );
-    } else if (quickFilter === 'categoryData') {
-      filtered = filtered.filter((log) =>
-        [
-          log.goals,
-          log.disposals,
-          log.marks,
-          log.tackles,
-          log.clearances,
-          log.inside50s,
-          log.rebound50s,
-          log.hitouts,
-        ].some((value) => typeof value === 'number' && value > 0)
-      );
-    } else if (quickFilter === 'zeroValue') {
-      filtered = filtered.filter(
-        (log) => typeof log.totalValue !== 'number' || !Number.isFinite(log.totalValue)
-      );
+      filtered = filtered.filter((log) => (readMatchStatlyValue(log) ?? Infinity) <= max);
     }
 
     // Sort data
@@ -198,52 +120,16 @@ export function useMatchLogTableState({
 
   const clearFilters = () => {
     setQuickFilter('all');
-    setFilters({
-      searchTerm: '',
-      minStatlyValue: '',
-      maxStatlyValue: '',
-      result: 'all',
-      minRound: '',
-      maxRound: '',
-    });
+    setFilters(noFilters);
   };
 
-  const activeFilterCount = [
-    quickFilter !== 'all' ? quickFilter : '',
-    filters.searchTerm,
-    filters.minStatlyValue,
-    filters.maxStatlyValue,
-    filters.minRound,
-    filters.maxRound,
-    filters.result !== 'all' ? filters.result : '',
-  ].filter(Boolean).length;
-
-  const sortOptions: Array<{ field: SortField; label: string }> = [
-    { field: 'season', label: 'Season' },
-    { field: 'round', label: 'Round' },
-    { field: 'opponent', label: 'Opponent' },
-    { field: 'totalValue', label: 'Statly Z' },
-    { field: 'disposals', label: 'Disposals' },
-    { field: 'marks', label: 'Marks' },
-    { field: 'tackles', label: 'Tackles' },
-    { field: 'clearances', label: 'Clearances' },
-  ];
-  const quickFilterLabels: Record<QuickFilter, string> = {
-    all: 'All',
-    withValue: 'Scored',
-    categoryData: 'Categories',
-    zeroValue: 'Unscored',
-  };
+  const activeFilterCount =
+    Object.values(filters).filter(Boolean).length + (quickFilter === 'all' ? 0 : 1);
 
   return {
     matchLogs,
     playerName,
-    isLoading,
     onRefresh,
-    onMatchSelect,
-    className,
-    showAdvancedStats,
-    compact,
     sortField,
     setSortField,
     sortDirection,
@@ -255,16 +141,12 @@ export function useMatchLogTableState({
     quickFilter,
     setQuickFilter,
     filters,
-    setFilters,
-    stats,
-    quickFilterCounts,
+    averageZ,
     filteredAndSortedLogs,
     handleSort,
     handleFilterChange,
     clearFilters,
     activeFilterCount,
-    sortOptions,
-    quickFilterLabels,
   };
 }
 

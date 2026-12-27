@@ -70,6 +70,7 @@ describe('Wave 3 search fields, searching, and comboboxes', () => {
     await user.click(input);
     expect(input).toHaveAttribute('aria-expanded', 'false');
     expect(input).not.toHaveAttribute('aria-controls');
+    expect(input).toHaveClass('h-11');
     expect(input.className).toContain('rounded-cut');
     expect(input.className).toContain('border-input');
 

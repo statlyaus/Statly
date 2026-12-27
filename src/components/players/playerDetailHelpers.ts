@@ -1,5 +1,6 @@
 import type { Player } from '@/types/players';
 import type { MatchLog } from '@/types/matchLogs';
+import type { PlayerMatchRecord } from '@/server/players/playerMatchesReadModel';
 import {
   categoryAggregation,
   FANTASY_CATEGORIES,
@@ -14,19 +15,35 @@ export const categoryProfile = REAL_DATA_NINE_CATEGORY_PRESET.map((key) => ({
   shortLabel: FANTASY_CATEGORIES[key].shortLabel,
 }));
 
-export function normalizeMatchLogsResponse(value: unknown): Record<string, unknown>[] {
-  if (Array.isArray(value)) return value as Record<string, unknown>[];
-
-  if (
-    typeof value === 'object' &&
-    value !== null &&
-    (value as { success?: unknown }).success === true &&
-    Array.isArray((value as { data?: unknown }).data)
-  ) {
-    return (value as { data: Record<string, unknown>[] }).data;
-  }
-
-  return [];
+/** One row of `GET /api/players/[id]/matches`, with its stats under the category keys. */
+export function toMatchLog(match: PlayerMatchRecord): MatchLog {
+  const { stats } = match;
+  return {
+    season: match.season,
+    round: match.round,
+    opponent: match.opponent,
+    goals: stats.goals,
+    disposals: stats.disposals,
+    marks: stats.marks,
+    tackles: stats.tackles,
+    clearances: stats.clearances,
+    metresGained: stats.metres_gained,
+    inside50s: stats.inside_50s,
+    rebound50s: stats.rebound_50s,
+    hitouts: stats.hitouts,
+    intercepts: stats.intercepts,
+    goalAssists: stats.goal_assists,
+    scoreInvolvements: stats.score_involvements,
+    effectiveDisposals: stats.effective_disposals,
+    disposalEffPct: stats.disposal_efficiency,
+    contestedMarks: stats.contested_marks,
+    contestedPossessions: stats.contested_possessions,
+    matchDate: match.matchDate,
+    venue: match.venue,
+    statlyZScore: match.statlyZScore,
+    categoryZScores: match.categoryZScores,
+    totalValue: match.totalValue,
+  };
 }
 
 export function readPlayerNumber(player: Player, key: string): number | null {

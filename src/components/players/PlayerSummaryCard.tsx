@@ -11,27 +11,8 @@ type Props = {
   player: Player;
 };
 
-const statLabels: Record<string, string> = {
-  MG: 'Metres Gained',
-  CP: 'Cont. Poss',
-  UP: 'Uncont. Poss',
-  DE: 'Disp. Eff %',
-  ED: 'Effective Disposals',
-  CL: 'Clangers',
-  CCL: 'Centre Clearances',
-  SCL: 'Stoppage Clearances',
-  SI: 'Score Involvements',
-  T5: 'Tackles I50',
-  MI5: 'Marks I50',
-  ITC: 'Intercepts',
-  BO: 'Bounces',
-  GA: 'Goal Assists',
-  TOG: 'Time on Ground %',
-};
-
 const PlayerSummaryCard: React.FC<Props> = ({ player }) => {
-  const { name, team, position, injury, games, summary = {} } = player;
-  const summaryStats = summary as Record<string, number>;
+  const { name, team, position, injury, games } = player;
   const displayName = capitalizeWords(name) || 'Unknown player';
   const displayPosition = position ? String(position) : '-';
 
@@ -81,21 +62,6 @@ const PlayerSummaryCard: React.FC<Props> = ({ player }) => {
           </div>
         </div>
       </div>
-
-      {Object.entries(statLabels).some(([key]) => typeof summaryStats[key] === 'number') && (
-        <div className="grid grid-cols-2 gap-px bg-border sm:grid-cols-3 lg:grid-cols-6">
-          {Object.entries(statLabels).map(([key, label]) =>
-            typeof summaryStats[key] === 'number' ? (
-              <div key={key} className="bg-card px-4 py-3">
-                <div className="text-xs font-medium text-muted-foreground">{label}</div>
-                <div className="mt-1 text-lg font-semibold text-card-foreground">
-                  {summaryStats[key]}
-                </div>
-              </div>
-            ) : null
-          )}
-        </div>
-      )}
     </section>
   );
 };

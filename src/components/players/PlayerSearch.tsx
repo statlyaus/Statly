@@ -4,121 +4,73 @@ import { type ReactElement, useEffect, useId, useRef, useState } from 'react';
 
 import { useRouter } from 'next/navigation';
 
-import { Search, X } from 'lucide-react';
-
-import {
-  fieldStyles,
-  floatingStyles,
-  focusOutline,
-  menuItemStyles,
-} from '@/components/ui/controlStyles';
+import { floatingStyles, menuItemStyles } from '@/components/ui/controlStyles';
 import { useDebounce } from '@/hooks/useDebounce';
 import { fetchApi } from '@/lib/api';
 import { ClubSquare } from '@/components/ui/ClubSquare';
+import { SearchClearButton } from '@/components/ui/SearchClearButton';
+import { SearchField } from '@/components/ui/SearchField';
 import { cn } from '@/lib/utils';
 import type { PlayerSearchResult } from '@/types/players';
 import { Spinner } from '@/components/ui/Spinner';
 
 interface PlayerSearchProps {
   placeholder?: string;
-  onPlayerSelect?: (player: PlayerSearchResult) => void;
   className?: string;
-  inputClassName?: string;
-  ariaLabel?: string;
-  showAvatar?: boolean;
-  size?: 'sm' | 'md' | 'lg';
-  variant?: 'default' | 'minimal' | 'detailed';
-  navigateToProfile?: boolean;
+}
+
+/** The last finished search. */
+interface SearchOutcome {
+  query: string;
+  players: PlayerSearchResult[];
+  failed: boolean;
 }
 
 const MIN_QUERY_LENGTH = 2;
+const NO_SEARCH: SearchOutcome = { query: '', players: [], failed: false };
 
 export default function PlayerSearch({
   placeholder = 'Search players...',
-  onPlayerSelect,
   className = '',
-  inputClassName = '',
-  ariaLabel = 'Search players',
-  showAvatar = true,
-  size = 'md',
-  variant = 'default',
-  navigateToProfile = true,
 }: PlayerSearchProps): ReactElement {
   const [query, setQuery] = useState('');
-  const [players, setPlayers] = useState<PlayerSearchResult[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [outcome, setOutcome] = useState(NO_SEARCH);
   const [isOpen, setIsOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const listboxId = useId();
-  const requestIdRef = useRef(0);
-  const abortControllerRef = useRef<AbortController | null>(null);
   const trimmedQuery = query.trim();
   const debouncedQuery = useDebounce(trimmedQuery, 300);
-  const showListbox =
-    isOpen && (trimmedQuery.length >= MIN_QUERY_LENGTH || players.length > 0 || isLoading);
+  const isLoading = debouncedQuery.length >= MIN_QUERY_LENGTH && outcome.query !== debouncedQuery;
+  // While someone is still typing, the last players stay on show so the list does not flicker.
+  const players = isLoading ? [] : outcome.players;
+  const showListbox = isOpen && trimmedQuery.length >= MIN_QUERY_LENGTH;
   const activeOptionId =
-    showListbox && selectedIndex >= 0 && selectedIndex < players.length && players[selectedIndex]
+    showListbox && players[selectedIndex]
       ? `${listboxId}-option-${players[selectedIndex].id}`
       : undefined;
 
-  const sizeClasses = {
-    sm: fieldStyles({ size: 'sm' }),
-    md: fieldStyles({ size: 'md' }),
-    lg: cn(fieldStyles({ size: 'md' }), 'h-12 text-base'),
-  };
-
   useEffect(() => {
-    if (debouncedQuery.length >= MIN_QUERY_LENGTH) {
-      setIsLoading(true);
-    } else {
-      abortControllerRef.current?.abort();
-      setPlayers([]);
-      setIsLoading(false);
-      setSelectedIndex(-1);
-    }
-  }, [debouncedQuery]);
+    setOutcome(NO_SEARCH);
+    if (debouncedQuery.length < MIN_QUERY_LENGTH) return;
 
-  useEffect(() => {
-    if (debouncedQuery.length < MIN_QUERY_LENGTH) {
-      return;
-    }
-
-    const requestId = requestIdRef.current + 1;
-    requestIdRef.current = requestId;
-    abortControllerRef.current?.abort();
     const controller = new AbortController();
-    abortControllerRef.current = controller;
 
     const searchPlayers = async () => {
-      setFailed(false);
+      let next: SearchOutcome;
       try {
         const data = (await fetchApi(`players/search?q=${encodeURIComponent(debouncedQuery)}`, {
           signal: controller.signal,
         })) as { players?: PlayerSearchResult[] };
-
-        if (requestIdRef.current !== requestId) {
-          return;
-        }
-
-        const nextPlayers = Array.isArray(data?.players) ? data.players : [];
-        setPlayers(nextPlayers);
-        setSelectedIndex(nextPlayers.length > 0 ? 0 : -1);
+        next = { query: debouncedQuery, players: data.players ?? [], failed: false };
       } catch {
-        if (controller.signal.aborted || requestIdRef.current !== requestId) {
-          return;
-        }
-        setPlayers([]);
-        setSelectedIndex(-1);
-        setFailed(true);
-      } finally {
-        if (!controller.signal.aborted && requestIdRef.current === requestId) {
-          setIsLoading(false);
-        }
+        next = { query: debouncedQuery, players: [], failed: true };
       }
+      if (controller.signal.aborted) return;
+      setOutcome(next);
+      setSelectedIndex(next.players.length > 0 ? 0 : -1);
     };
 
     void searchPlayers();
@@ -156,12 +108,12 @@ export default function PlayerSearch({
         setSelectedIndex((prev) => (prev + 1) % players.length);
         break;
       case 'ArrowUp':
-        if (!isOpen || players.length === 0) return;
+        if (!showListbox || players.length === 0) return;
         e.preventDefault();
         setSelectedIndex((prev) => (prev <= 0 ? players.length - 1 : prev - 1));
         break;
       case 'Enter':
-        if (!isOpen || players.length === 0) return;
+        if (!showListbox || players.length === 0) return;
         e.preventDefault();
         {
           const player = players[selectedIndex >= 0 ? selectedIndex : 0];
@@ -184,10 +136,7 @@ export default function PlayerSearch({
   };
 
   const handleClear = () => {
-    abortControllerRef.current?.abort();
     setQuery('');
-    setPlayers([]);
-    setIsLoading(false);
     setSelectedIndex(-1);
     setIsOpen(false);
     inputRef.current?.focus();
@@ -197,79 +146,14 @@ export default function PlayerSearch({
     setQuery(player.name);
     setIsOpen(false);
     setSelectedIndex(-1);
-
-    if (onPlayerSelect) {
-      onPlayerSelect(player);
-    }
-
-    if (navigateToProfile) {
-      router.push(`/players/${encodeURIComponent(player.id)}`);
-    }
-  };
-
-  const handleOptionHover = (index: number) => {
-    setSelectedIndex(index);
-  };
-
-  const renderPlayerItem = (player: PlayerSearchResult) => {
-    if (variant === 'minimal') {
-      return (
-        <div className="w-full py-2">
-          <div className="font-medium">{player.name}</div>
-          <div className="text-sm font-normal text-muted-foreground">{player.team}</div>
-        </div>
-      );
-    }
-
-    return (
-      <div className="w-full py-2">
-        <div className="flex items-center space-x-3">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between">
-              <span className="min-w-0 break-words font-semibold text-foreground">
-                {player.name}
-              </span>
-              {variant === 'detailed' && (
-                <span className="text-sm font-medium text-primary">{player.averageScore} avg</span>
-              )}
-            </div>
-            <div className="flex items-center space-x-2 text-sm font-normal text-muted-foreground">
-              {/* The club is its 13px square and abbreviation; text never sits on club colour. */}
-              {showAvatar && player.team ? (
-                <ClubSquare club={player.team} />
-              ) : (
-                <span>{player.team}</span>
-              )}
-              {player.position && (
-                <>
-                  <span>•</span>
-                  <span>{player.position}</span>
-                </>
-              )}
-              {variant === 'detailed' && (
-                <>
-                  <span>•</span>
-                  <span>{player.totalGames} games</span>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
+    router.push(`/players/${encodeURIComponent(player.id)}`);
   };
 
   return (
     <div ref={rootRef} className={`relative ${className}`}>
       <div className="relative">
-        <Search
-          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-field-placeholder"
-          aria-hidden="true"
-        />
-        <input
+        <SearchField
           ref={inputRef}
-          type="search"
-          enterKeyHint="search"
           value={query}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
@@ -280,27 +164,10 @@ export default function PlayerSearch({
           aria-expanded={showListbox}
           aria-controls={showListbox ? listboxId : undefined}
           aria-activedescendant={activeOptionId}
-          aria-label={ariaLabel}
-          className={cn(
-            sizeClasses[size],
-            'pl-10 [&::-webkit-search-cancel-button]:hidden',
-            query.length > 0 ? 'pr-9' : 'pr-3',
-            inputClassName
-          )}
+          aria-label="Search players"
+          className={cn('[&::-webkit-search-cancel-button]:hidden', query.length > 0 && 'pr-11')}
         />
-        {query.length > 0 ? (
-          <button
-            type="button"
-            onClick={handleClear}
-            aria-label="Clear search"
-            className={cn(
-              'absolute right-2 top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-cut text-field-placeholder transition-colors hover:text-field-foreground',
-              focusOutline
-            )}
-          >
-            <X className="size-4" aria-hidden="true" />
-          </button>
-        ) : null}
+        {query.length > 0 ? <SearchClearButton onClear={handleClear} /> : null}
       </div>
 
       {showListbox && (
@@ -309,12 +176,7 @@ export default function PlayerSearch({
               scroll area. */}
           <div className="max-h-96 overflow-y-auto p-2">
             <div id={listboxId} role="listbox" aria-label="Player results">
-              {isLoading ? (
-                <div className="px-4 py-3 text-center text-muted-foreground" role="status">
-                  <Spinner size="sm" />
-                  <span className="ml-2">Searching...</span>
-                </div>
-              ) : players.length > 0 ? (
+              {players.length > 0 ? (
                 <div>
                   {players.map((player, index) => (
                     <button
@@ -324,10 +186,20 @@ export default function PlayerSearch({
                       role="option"
                       aria-selected={index === selectedIndex}
                       className={menuItemStyles({ position: 'aria-selected' })}
-                      onMouseEnter={() => handleOptionHover(index)}
+                      onMouseEnter={() => setSelectedIndex(index)}
                       onClick={() => handlePlayerSelect(player)}
                     >
-                      {renderPlayerItem(player)}
+                      <div className="w-full min-w-0 py-2">
+                        <div className="break-words font-semibold text-foreground">
+                          {player.name}
+                        </div>
+                        <div className="flex items-center space-x-2 text-sm font-normal text-muted-foreground">
+                          {/* The club is its 13px square and abbreviation; text never sits on club colour. */}
+                          {player.team ? <ClubSquare club={player.team} /> : null}
+                          {player.team && player.position ? <span>•</span> : null}
+                          {player.position ? <span>{player.position}</span> : null}
+                        </div>
+                      </div>
                     </button>
                   ))}
                   {players.length === 20 && (
@@ -336,15 +208,20 @@ export default function PlayerSearch({
                     </div>
                   )}
                 </div>
-              ) : failed && trimmedQuery === debouncedQuery ? (
+              ) : isLoading || trimmedQuery !== debouncedQuery ? (
+                <div className="px-4 py-3 text-center text-muted-foreground" role="status">
+                  <Spinner size="sm" />
+                  <span className="ml-2">Searching...</span>
+                </div>
+              ) : outcome.failed ? (
                 <div className="px-4 py-3 text-sm text-muted-foreground" role="alert">
                   Search is not working right now. Try again in a moment.
                 </div>
-              ) : trimmedQuery.length >= MIN_QUERY_LENGTH ? (
+              ) : (
                 <div className="px-4 py-3 text-sm text-muted-foreground" role="status">
                   No players found for &ldquo;{query}&rdquo;
                 </div>
-              ) : null}
+              )}
             </div>
           </div>
         </div>

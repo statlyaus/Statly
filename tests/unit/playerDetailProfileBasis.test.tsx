@@ -38,7 +38,7 @@ describe('PlayerDetail category profile', () => {
   });
 
   it('does not present the player record as a season profile when there are no match logs', async () => {
-    fetchApi.mockResolvedValue([]);
+    fetchApi.mockResolvedValue({ success: true, data: [] });
 
     render(<PlayerDetail player={player} />);
 
@@ -50,34 +50,37 @@ describe('PlayerDetail category profile', () => {
   });
 
   it('shows per-game averages over the match logs', async () => {
-    fetchApi.mockResolvedValue([
-      {
-        season: 2026,
-        round: 2,
-        opponent: 'Carlton',
-        stats: {
-          goals: 4,
-          contested_marks: 3,
-          metres_gained: 420,
-          disposals: 30,
-          effective_disposals: 24,
-          disposal_efficiency: 80,
+    fetchApi.mockResolvedValue({
+      success: true,
+      data: [
+        {
+          season: 2026,
+          round: 2,
+          opponent: 'Carlton',
+          stats: {
+            goals: 4,
+            contested_marks: 3,
+            metres_gained: 420,
+            disposals: 30,
+            effective_disposals: 24,
+            disposal_efficiency: 80,
+          },
         },
-      },
-      {
-        season: 2026,
-        round: 1,
-        opponent: 'Geelong',
-        stats: {
-          goals: 2,
-          contested_marks: 1,
-          metres_gained: 380,
-          disposals: 10,
-          effective_disposals: 5,
-          disposal_efficiency: 50,
+        {
+          season: 2026,
+          round: 1,
+          opponent: 'Geelong',
+          stats: {
+            goals: 2,
+            contested_marks: 1,
+            metres_gained: 380,
+            disposals: 10,
+            effective_disposals: 5,
+            disposal_efficiency: 50,
+          },
         },
-      },
-    ]);
+      ],
+    });
 
     render(<PlayerDetail player={player} />);
 
@@ -90,7 +93,7 @@ describe('PlayerDetail category profile', () => {
   });
 
   it('profiles the nine league categories', async () => {
-    fetchApi.mockResolvedValue([]);
+    fetchApi.mockResolvedValue({ success: true, data: [] });
 
     render(<PlayerDetail player={player} />);
 
@@ -114,26 +117,29 @@ describe('PlayerDetail category profile', () => {
   });
 
   it('renders signed Statly Z metrics, floor-to-ceiling range, and category Z takeaways', async () => {
-    fetchApi.mockResolvedValue([
-      {
-        season: 2026,
-        round: 4,
-        opponent: 'West Coast',
-        statlyZScore: 2.4,
-        totalValue: 2.4,
-        categoryZScores: { intercepts: 1.4, goals: -0.6 },
-        stats: { goals: 0, intercepts: 6 },
-      },
-      {
-        season: 2026,
-        round: 3,
-        opponent: 'Carlton',
-        statlyZScore: -1.2,
-        totalValue: -1.2,
-        categoryZScores: { intercepts: 0.8, goals: -0.6 },
-        stats: { goals: 0, intercepts: 4 },
-      },
-    ]);
+    fetchApi.mockResolvedValue({
+      success: true,
+      data: [
+        {
+          season: 2026,
+          round: 4,
+          opponent: 'West Coast',
+          statlyZScore: 2.4,
+          totalValue: 2.4,
+          categoryZScores: { intercepts: 1.4, goals: -0.6 },
+          stats: { goals: 0, intercepts: 6 },
+        },
+        {
+          season: 2026,
+          round: 3,
+          opponent: 'Carlton',
+          statlyZScore: -1.2,
+          totalValue: -1.2,
+          categoryZScores: { intercepts: 0.8, goals: -0.6 },
+          stats: { goals: 0, intercepts: 4 },
+        },
+      ],
+    });
 
     render(<PlayerDetail player={player} />);
 
