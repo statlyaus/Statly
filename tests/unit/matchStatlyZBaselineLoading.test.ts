@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ findMany: vi.fn() }));
+const mocks = vi.hoisted(() => ({ queryRaw: vi.fn() }));
 
 vi.mock('@/lib/prisma', () => {
-  const prisma = { playerMatchStat: { findMany: mocks.findMany } };
+  const prisma = { $queryRaw: mocks.queryRaw };
   return { default: prisma, prisma };
 });
 
@@ -12,26 +12,27 @@ import {
   loadSeasonCategoryBaselines,
 } from '@/server/players/matchStatlyZ';
 
-type Query = { where: { season: { in: number[] } } };
-
 const EMPTY_SEASON = 1990;
 
-const rowsFor = ({ where }: Query) =>
-  where.season.in
+// The template's values: the picked stats, then the seasons. The query itself runs against a real
+// database in tests/integration/postgresAppReaders.test.ts.
+type QueryCall = [sql: TemplateStringsArray, stats: unknown, seasons: number[]];
+
+const rowsFor = (...[, , seasons]: QueryCall) =>
+  seasons
     .filter((season) => season !== EMPTY_SEASON)
     .flatMap((season) => [
-      { season, statsJson: { goals: 1, tackles: 2 } },
-      { season, statsJson: { goals: 3, tackles: 6 } },
+      { season, stats: [1, 2] },
+      { season, stats: [3, 6] },
     ]);
 
-const queriedSeasons = () =>
-  mocks.findMany.mock.calls.map(([query]) => (query as Query).where.season.in);
+const queriedSeasons = () => mocks.queryRaw.mock.calls.map((call) => (call as QueryCall)[2]);
 
 describe('loadSeasonCategoryBaselines', () => {
   beforeEach(() => {
     clearSeasonBaselineCacheForTests();
-    mocks.findMany.mockReset();
-    mocks.findMany.mockImplementation(async (query: Query) => rowsFor(query));
+    mocks.queryRaw.mockReset();
+    mocks.queryRaw.mockImplementation(async (...call: QueryCall) => rowsFor(...call));
   });
 
   it('makes one query for callers that ask at the same time', async () => {
@@ -40,7 +41,7 @@ describe('loadSeasonCategoryBaselines', () => {
       loadSeasonCategoryBaselines([2025, 2024]),
     ]);
 
-    expect(mocks.findMany).toHaveBeenCalledTimes(1);
+    expect(mocks.queryRaw).toHaveBeenCalledTimes(1);
     expect([...first.keys()].sort()).toEqual([2024, 2025]);
     expect(second).toEqual(first);
   });
@@ -57,18 +58,18 @@ describe('loadSeasonCategoryBaselines', () => {
   });
 
   it('fails every waiting caller, then queries again on the next call', async () => {
-    mocks.findMany.mockRejectedValueOnce(new Error('database unavailable'));
+    mocks.queryRaw.mockRejectedValueOnce(new Error('database unavailable'));
 
     const results = await Promise.allSettled([
       loadSeasonCategoryBaselines([2025]),
       loadSeasonCategoryBaselines([2025]),
     ]);
     expect(results.map((result) => result.status)).toEqual(['rejected', 'rejected']);
-    expect(mocks.findMany).toHaveBeenCalledTimes(1);
+    expect(mocks.queryRaw).toHaveBeenCalledTimes(1);
 
     const retried = await loadSeasonCategoryBaselines([2025]);
     expect(retried.has(2025)).toBe(true);
-    expect(mocks.findMany).toHaveBeenCalledTimes(2);
+    expect(mocks.queryRaw).toHaveBeenCalledTimes(2);
   });
 
   it('leaves out a season with no rows and asks for it again, but keeps the others', async () => {

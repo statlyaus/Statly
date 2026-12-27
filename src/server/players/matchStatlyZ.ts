@@ -3,19 +3,21 @@ import 'server-only';
 import { prisma } from '@/lib/prisma';
 import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
 import type { CategoryDirection } from '@/server/leagues/scoringTypes';
-import { RANKING_ETL_KEY, type RankingCategory } from '@/server/rankings/getCategoryRankings';
+import {
+  pickedStats,
+  RANKING_ETL_KEY,
+  type RankingCategory,
+} from '@/server/rankings/getCategoryRankings';
 import {
   categoryAggregation,
-  FANTASY_CATEGORY_KEYS,
-  isSelectableFantasyCategory,
+  categoryStatInputs,
   REAL_DATA_NINE_CATEGORY_PRESET,
   type ScoringStatKey,
 } from '@/types/fantasyCategories';
 
 const STATLY_Z_CATEGORIES: readonly RankingCategory[] = REAL_DATA_NINE_CATEGORY_PRESET;
-const ALL_SELECTABLE_Z_CATEGORIES: readonly RankingCategory[] = FANTASY_CATEGORY_KEYS.filter(
-  isSelectableFantasyCategory
-);
+/** The only stats a season's baselines read. */
+const BASELINE_STATS = [...new Set(STATLY_Z_CATEGORIES.flatMap(categoryStatInputs))];
 const BASELINE_CACHE_TTL_MS = 5 * 60 * 1000;
 
 export type CategoryDistribution = {
@@ -35,6 +37,7 @@ export type MatchStatlyZResult = {
 };
 
 export interface ScoreMatchStatlyZOptions {
+  /** `loadSeasonCategoryBaselines` covers only the default nine; any other category scores nothing. */
   categories?: readonly RankingCategory[];
   categoryDirections?: Partial<Record<RankingCategory, CategoryDirection>>;
 }
@@ -232,14 +235,16 @@ async function queryAndCacheBaselines(
   seasons: readonly number[],
   now: number
 ): Promise<Map<number, SeasonCategoryBaseline>> {
-  const seasonRows = await prisma.playerMatchStat.findMany({
-    where: { season: { in: [...seasons] } },
-    select: {
-      season: true,
-      statsJson: true,
-    },
-  });
-  const computed = computeSeasonCategoryBaselines(seasonRows, ALL_SELECTABLE_Z_CATEGORIES);
+  const rows = await prisma.$queryRaw<Array<{ season: number; stats: unknown[] | null }>>`
+    SELECT s."season", ${pickedStats(BASELINE_STATS)} AS "stats"
+      FROM "PlayerMatchStat" s
+     WHERE s."season" = ANY(${[...seasons]}::int[])`;
+  const computed = computeSeasonCategoryBaselines(
+    rows.map(({ season, stats }) => ({
+      season,
+      statsJson: stats && Object.fromEntries(BASELINE_STATS.map((stat, i) => [stat, stats[i]])),
+    }))
+  );
   for (const [season, baseline] of computed) {
     seasonBaselineCache.set(season, { baseline, expiresAt: now + BASELINE_CACHE_TTL_MS });
   }
