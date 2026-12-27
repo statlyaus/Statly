@@ -5,7 +5,7 @@ import { useState, type CSSProperties } from 'react';
 
 import { formatSigned } from '@/components/aflTradeStory/tradePageModel';
 import { chipStyles, focusOutline } from '@/components/ui/controlStyles';
-import { JumperImage } from '@/components/ui/JumperImage';
+import { JumperImage } from '@/components/ui/PremadeImage';
 
 import { jumperSrc } from './ClubJumper';
 import type { ClubPoster } from './clubPoster';
