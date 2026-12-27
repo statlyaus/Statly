@@ -80,6 +80,7 @@ export function ClubTradesHero({
             src={src}
             sizes="(min-width: 1024px) 370px, (min-width: 640px) 300px, 212px"
             preload={spot(name) !== 'off'}
+            loading={spot(name) === 'off' ? 'lazy' : 'eager'}
             data-spot={spot(name)}
           />
         ))}
