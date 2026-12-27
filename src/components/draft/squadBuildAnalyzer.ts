@@ -1,4 +1,5 @@
 import { DEFAULT_DRAFT_POSITION_LIMITS, type DraftPositionLimits } from '@/lib/draftSettings';
+import { roundTwoDecimals } from '@/lib/formatters';
 import { parseAflPositions, type AflLineupPosition } from '@/lib/players/positionChange';
 import type { DraftPlayer } from '@/types/draft';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
@@ -44,11 +45,6 @@ export interface SquadBuildAnalysis {
 // Scarce AFL lines receive dual-position players first so a DEF/MID fills DEF before MID.
 const ALLOCATION_PRIORITY: readonly AflLineupPosition[] = ['RUC', 'DEF', 'FWD', 'MID'];
 const DISPLAY_LINES: readonly AflLineupPosition[] = ['DEF', 'MID', 'RUC', 'FWD'];
-
-function roundTwoDecimals(value: number): number {
-  const rounded = Math.round(value * 100) / 100;
-  return Object.is(rounded, -0) ? 0 : rounded;
-}
 
 /**
  * Evaluates a drafted roster, pre-draft queue, or watchlist against the league's scoring

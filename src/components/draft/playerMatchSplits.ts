@@ -1,3 +1,4 @@
+import { roundTwoDecimals } from '@/lib/formatters';
 import { pooledRatio, sumRatioGames } from '@/lib/players/ratioStats';
 import {
   categoryAggregation,
@@ -81,11 +82,6 @@ const MATCH_STAT_KEYS_BY_SCORING_KEY: Record<ScoringStatKey, readonly string[]> 
 
 function roundOneDecimal(value: number): number {
   const rounded = Math.round(value * 10) / 10;
-  return Object.is(rounded, -0) ? 0 : rounded;
-}
-
-function roundTwoDecimals(value: number): number {
-  const rounded = Math.round(value * 100) / 100;
   return Object.is(rounded, -0) ? 0 : rounded;
 }
 

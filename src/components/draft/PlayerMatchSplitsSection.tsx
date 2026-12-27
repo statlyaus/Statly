@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 
 import { disclosureSummary } from '@/components/ui/Disclosure';
 import { Spinner } from '@/components/ui/Spinner';
+import { formatSignedZ } from '@/lib/formatters';
 import {
   alertStyles,
   badgeStyles,
@@ -40,13 +41,6 @@ function writeMatchLogCache(playerId: string, matches: PlayerMatchLogItem[]): vo
 
 export function clearPlayerMatchSplitsCache(): void {
   matchLogCache.clear();
-}
-
-function formatSignedZ(value: number | null | undefined): string {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
-  const normalized = Object.is(Math.round(value * 100) / 100, -0) ? 0 : value;
-  const formatted = normalized.toFixed(2);
-  return normalized > 0 ? `+${formatted}` : formatted;
 }
 
 export interface PlayerMatchSplitsSectionProps {

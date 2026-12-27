@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ordinal } from './formatters';
+import { formatSignedZ, ordinal, roundTwoDecimals } from './formatters';
 
 describe('ordinal', () => {
   it('formats standard suffixes and teen exceptions', () => {
@@ -22,5 +22,25 @@ describe('ordinal', () => {
     expect(ordinal(0)).toBe('0th');
     expect(ordinal(-1)).toBe('-1st');
     expect(ordinal(-12)).toBe('-12th');
+  });
+});
+
+describe('roundTwoDecimals', () => {
+  it('rounds to two decimals and normalizes negative zero', () => {
+    expect(roundTwoDecimals(1.236)).toBe(1.24);
+    expect(roundTwoDecimals(-1.234)).toBe(-1.23);
+    expect(Object.is(roundTwoDecimals(-0.001), 0)).toBe(true);
+  });
+});
+
+describe('formatSignedZ', () => {
+  it('formats signed Z-scores and handles missing or non-finite values', () => {
+    expect(formatSignedZ(1.4)).toBe('+1.40');
+    expect(formatSignedZ(-0.556)).toBe('-0.56');
+    expect(formatSignedZ(-0.001)).toBe('0.00');
+    expect(formatSignedZ(0)).toBe('0.00');
+    expect(formatSignedZ(null)).toBe('—');
+    expect(formatSignedZ(undefined)).toBe('—');
+    expect(formatSignedZ(Number.NaN)).toBe('—');
   });
 });

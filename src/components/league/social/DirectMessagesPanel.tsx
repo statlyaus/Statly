@@ -10,6 +10,7 @@ import type { SocialMention, SocialMessage, SocialReportReason } from '@/types/s
 
 import ChatMessageRow from './ChatMessageRow';
 import { assignMemberColours, formatSocialTime, memberColourIndex } from './SocialAuthor';
+import { isNearBottom, messageDay } from './socialTimelineHelpers';
 import { GIPHY_WEB_SDK_KEY } from './giphyClient';
 import GiphyPicker from './GiphyPicker';
 import SocialComposer from './SocialComposer';
@@ -17,17 +18,6 @@ import { useDirectMessages, type DirectConversationSummary } from './useDirectMe
 
 const MESSAGE_GROUP_WINDOW_MS = 5 * 60 * 1000;
 const MAX_DM_LENGTH = 2000;
-const BOTTOM_THRESHOLD_PX = 72;
-
-function isNearBottom(element: HTMLElement): boolean {
-  return element.scrollHeight - element.scrollTop - element.clientHeight <= BOTTOM_THRESHOLD_PX;
-}
-
-function messageDay(value: string): string {
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return 'Unknown date';
-  return new Intl.DateTimeFormat('en-AU', { dateStyle: 'full' }).format(parsed);
-}
 
 function isContinuation(message: SocialMessage, previous?: SocialMessage): boolean {
   if (!previous || messageDay(message.createdAt) !== messageDay(previous.createdAt)) return false;

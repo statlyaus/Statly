@@ -10,6 +10,7 @@ import type { SocialPost, SocialReply, SocialReportReason } from '@/types/social
 
 import type { SocialMemberPermissions } from './LeagueChatPanel';
 import SafeSocialText from './SafeSocialText';
+import { isNearBottom } from './socialTimelineHelpers';
 import SocialAuthor from './SocialAuthor';
 import SocialComposer from './SocialComposer';
 import SocialReportButton from './SocialReportButton';
@@ -48,12 +49,6 @@ export interface PostThreadProps {
   actions: PostThreadActions;
   visible?: boolean;
   compact?: boolean;
-}
-
-const BOTTOM_THRESHOLD_PX = 72;
-
-function isNearBottom(element: HTMLElement): boolean {
-  return element.scrollHeight - element.scrollTop - element.clientHeight <= BOTTOM_THRESHOLD_PX;
 }
 
 export default function PostThread({

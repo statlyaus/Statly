@@ -5,6 +5,7 @@ import React, { useMemo, useState } from 'react';
 import { disclosureSummary } from '@/components/ui/Disclosure';
 import { alertStyles, badgeStyles, chipStyles } from '@/components/ui/controlStyles';
 import type { DraftPositionLimits } from '@/lib/draftSettings';
+import { formatSignedZ } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 import type { DraftPlayer } from '@/types/draft';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
@@ -21,12 +22,6 @@ export interface SquadBuildAnalyzerPanelProps {
   puntedCategories?: readonly FantasyCategoryKey[];
   positionLimits?: Partial<DraftPositionLimits> | null;
   className?: string;
-}
-
-function formatSignedZ(value: number): string {
-  const normalized = Object.is(Math.round(value * 100) / 100, -0) ? 0 : value;
-  const formatted = normalized.toFixed(2);
-  return normalized > 0 ? `+${formatted}` : formatted;
 }
 
 function statusBadgeProps(status: CategoryBuildStatus): {
