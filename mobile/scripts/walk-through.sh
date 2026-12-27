@@ -17,7 +17,8 @@ walk
 result=$?
 # Maestro drives the phone through its own helper app, which can die on a slow simulator. That says
 # nothing about Statly, so walk once more. A page that is wrong or missing fails the first time.
-if [[ $result != 0 ]] && grep -q 'DeviceUnreachableException' "$(newest_log)" 2>/dev/null; then
+helper_died='DeviceUnreachableException|XCTestDriver request failed\. Status code: 5'
+if [[ $result != 0 ]] && grep -qE "$helper_died" "$(newest_log)" 2>/dev/null; then
   echo "== Maestro lost the phone. Walking through once more."
   walk
   result=$?
