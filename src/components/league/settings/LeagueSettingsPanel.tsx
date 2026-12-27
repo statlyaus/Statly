@@ -12,6 +12,7 @@ import { LeagueBasicsSection } from './LeagueBasicsSection';
 import { LeagueDraftSettingsSection } from './LeagueDraftSettingsSection';
 import { LeagueRosterSettingsSection } from './LeagueRosterSettingsSection';
 import { LeagueAutoPickWaiverSection } from './LeagueAutoPickWaiverSection';
+import { RosterCorrectionPanel } from './RosterCorrectionPanel';
 import { SettingsSectionNav } from './SettingsSectionNav';
 import { useLeagueSettings } from './useLeagueSettings';
 import { useSettingsSection, type SettingsSectionLink } from './useSettingsSection';
@@ -78,6 +79,7 @@ export function LeagueSettingsPanel({
           fixtureGenerationMode={settings.scoring.fixtureGenerationMode}
           onFixtureGenerationModeChange={updateFixtureGenerationMode}
         />
+        <RosterCorrectionPanel leagueId={league.id} />
       </div>
     );
   }
@@ -245,7 +247,10 @@ export function LeagueSettingsPanel({
 
       <div
         id="settings-competition"
-        className={cn('scroll-mt-24', sectionClass('settings-competition'))}
+        className={cn(
+          'flex scroll-mt-24 flex-col gap-6 max-md:gap-4',
+          sectionClass('settings-competition')
+        )}
       >
         <CompetitionSettingsPanel
           leagueId={league.id}
@@ -253,6 +258,7 @@ export function LeagueSettingsPanel({
           fixtureGenerationMode={settings.scoring.fixtureGenerationMode}
           onFixtureGenerationModeChange={updateFixtureGenerationMode}
         />
+        {canAccessCompetitionRules ? <RosterCorrectionPanel leagueId={league.id} /> : null}
       </div>
     </div>
   );

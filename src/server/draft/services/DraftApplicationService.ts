@@ -1306,7 +1306,7 @@ export class DraftApplicationService {
         seasonId: pick.draft.seasonId,
         eventType: 'DRAFT_PICK_UNDONE',
         relatedEntityId: pick.id,
-        content: `${actor?.teamName ?? 'A commissioner'} undid pick ${overall}: ${pick.member.teamName} had drafted ${pick.player.name}.`,
+        content: `${actor ? `Commissioner ${actor.teamName}` : 'A commissioner'} undid pick ${overall}: ${pick.member.teamName} had drafted ${pick.player.name}.`,
       });
       if (pick.member.userId !== actorUserId) {
         await enqueuePushOrSkip(tx, {

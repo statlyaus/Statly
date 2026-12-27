@@ -22,6 +22,9 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/components/league/settings/CompetitionSettingsPanel', () => ({
   CompetitionSettingsPanel: () => null,
 }));
+vi.mock('@/components/league/settings/RosterCorrectionPanel', () => ({
+  RosterCorrectionPanel: () => null,
+}));
 
 describe('whole number entry', () => {
   it('says what is wrong with a typed number, or null when it can be used as typed', () => {

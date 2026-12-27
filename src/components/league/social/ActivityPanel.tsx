@@ -47,9 +47,19 @@ interface ActivityPresentation {
   labelClass: string;
 }
 
+const COMMISSIONER_CHANGE: ActivityPresentation = {
+  kind: 'commissioner',
+  label: 'Commissioner change',
+  icon: ShieldCheck,
+  accentClass: 'border-l-brand-bar',
+  labelClass: 'text-secondary-foreground',
+};
+
 export function getActivityPresentation(content: string): ActivityPresentation {
   const normalized = content.toLocaleLowerCase();
 
+  // First, because the rest of the post, the reason included, can use any of the words below.
+  if (/^commissioner /.test(normalized)) return COMMISSIONER_CHANGE;
   if (/\b(failed|reversed|voided|cancelled|canceled|rejected)\b/.test(normalized)) {
     return {
       kind: 'error',
@@ -80,15 +90,7 @@ export function getActivityPresentation(content: string): ActivityPresentation {
       labelClass: 'text-primary',
     };
   }
-  if (/\bcommissioner\b/.test(normalized)) {
-    return {
-      kind: 'commissioner',
-      label: 'Commissioner change',
-      icon: ShieldCheck,
-      accentClass: 'border-l-brand-bar',
-      labelClass: 'text-secondary-foreground',
-    };
-  }
+  if (/\bcommissioner\b/.test(normalized)) return COMMISSIONER_CHANGE;
   if (/\b(added|signed|claimed|acquired)\b/.test(normalized)) {
     return {
       kind: 'addition',
