@@ -7,6 +7,7 @@ import {
   DEVELOPMENT_AUTH_USER_ID,
   isServerDevelopmentAuthEnabled,
 } from '@/lib/devAuth';
+import { isPublicAppPage } from '@/lib/publicAppPages';
 import { isSameOriginRequest } from '@/lib/requestOrigin';
 import {
   STATLY_FANTASY_ORIGIN,
@@ -59,6 +60,12 @@ const FANTASY_ONLY_PREFIXES = [
   '/leaderboard',
   '/basketball',
 ] as const;
+
+/** Everything under the signed-in app's layout, which decides who may enter. */
+const SIGNED_IN_APP_PREFIXES = [
+  ...FANTASY_ONLY_PREFIXES.filter((prefix) => prefix !== '/fantasy'),
+  '/account',
+];
 
 const PUBLIC_HOST_FANTASY_REDIRECT_PREFIXES = [
   ...FANTASY_ONLY_PREFIXES,
@@ -214,12 +221,13 @@ export function routeRequest(request: NextRequest): NextResponse {
     '/tipping/gauntlet',
     '/tipping/comps',
   ];
-  // `/leagues/join` renders a public invite welcome card for signed-out invitees and forwards
-  // `?code=` / `?team=` through login or registration; mutations remain protected on `/api/leagues/join`.
-  const isPublicAppEntry = pathname === '/leagues/join';
+  // The app layout sends a visitor without a session to log in, but Next.js renders the page beside
+  // the layout, so by then the whole page has been built and sent. Turning the visitor away here saves
+  // that. Local development signs in a request with no credential, so there the layout still decides.
   const isProtected =
-    !isPublicAppEntry &&
-    protectedPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+    !isPublicAppPage(pathname) &&
+    (matchesPrefix(pathname, protectedPrefixes) ||
+      (!isServerDevelopmentAuthEnabled() && matchesPrefix(pathname, SIGNED_IN_APP_PREFIXES)));
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-statly-request-path', `${pathname}${request.nextUrl.search}`);
