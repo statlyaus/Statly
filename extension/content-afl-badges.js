@@ -1,8 +1,12 @@
-// Content script for FootyWire, AFL.com.au, DFS Australia, and FanFooty.
+// Content script for FootyWire, AFL.com.au, DFS Australia, FanFooty, Wheelo Ratings, Zero Hanger, and Keeper Fantasy.
 (async () => {
   let scannerModule = null;
   let cachedPlayers = [];
-  let badgeOptions = { statlyOrigin: 'https://fantasy.statly.com.au', leagueId: null };
+  let badgeOptions = {
+    statlyOrigin: 'https://fantasy.statly.com.au',
+    leagueId: null,
+    matchup: null,
+  };
   let badgesEnabled = true;
   let debounceTimer = null;
 
@@ -26,6 +30,7 @@
       badgeOptions = {
         statlyOrigin: response.statlyOrigin || 'https://fantasy.statly.com.au',
         leagueId: response.leagueId || null,
+        matchup: response.matchup || null,
       };
       if (document.body && cachedPlayers.length > 0) {
         scanner.annotatePlayerBadgesInRoot(document.body, cachedPlayers, badgeOptions);

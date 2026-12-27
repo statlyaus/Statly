@@ -115,7 +115,63 @@ body {
 }
 
 .badge-live {
-  background: var(--sun);
+  background: var(--danger);
+  color: var(--paper);
+}
+
+.sync-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sync-text {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.quick-links {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.quick-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.quick-link:hover {
+  border-color: var(--cobalt);
+  color: var(--cobalt);
+}
+
+.btn:focus-visible,
+.field:focus-visible,
+.quick-link:focus-visible,
+.matchup-link:focus-visible,
+.toggle-row input:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 2px;
+}
+
+.header .btn:focus-visible {
+  outline-color: var(--sun);
 }
 
 .field-label {

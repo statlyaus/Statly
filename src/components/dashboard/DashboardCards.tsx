@@ -281,7 +281,10 @@ export function DraftBody({ league, now }: { league: ManagerHomeLeague; now: Dat
           <Link href={lobbyHref} className={buttonStyles({ variant: 'primary' })}>
             {status.kind === 'draft_paused' ? 'Open draft room' : 'Open draft lobby'}
           </Link>
-          <Link href="/drafts/practice" className={buttonStyles()}>
+          <Link
+            href={`/drafts/practice?leagueId=${encodeURIComponent(league.leagueId)}`}
+            className={buttonStyles()}
+          >
             Practice draft
           </Link>
         </div>
@@ -415,6 +418,8 @@ export function TeamCard({ league, now }: { league: ManagerHomeLeague; now: Date
       ]
     : [
         { label: 'League', href: base },
+        { label: 'Players', href: `${base}?tab=players` },
+        { label: 'Draft', href: `${base}?tab=draft` },
         { label: 'Teams', href: `${base}?tab=teams` },
       ];
 

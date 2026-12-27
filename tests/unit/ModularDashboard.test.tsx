@@ -417,7 +417,16 @@ describe('ModularDashboard', () => {
     );
     expect(within(card).getByRole('link', { name: 'Practice draft' })).toHaveAttribute(
       'href',
-      '/drafts/practice'
+      '/drafts/practice?leagueId=league-1'
+    );
+    const shortcuts = within(card).getByRole('navigation', { name: 'Ball Magnets shortcuts' });
+    expect(within(shortcuts).getByRole('link', { name: 'Players' })).toHaveAttribute(
+      'href',
+      '/leagues/league-1?tab=players'
+    );
+    expect(within(shortcuts).getByRole('link', { name: 'Draft' })).toHaveAttribute(
+      'href',
+      '/leagues/league-1?tab=draft'
     );
     expect(within(card).getByText('2 categories')).toBeVisible();
   });

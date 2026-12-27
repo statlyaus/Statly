@@ -9,6 +9,13 @@ export interface UnifiedDraftRoomProps {
   userId: string;
 }
 
+export interface RosterSlotFillItem {
+  key: string;
+  label: string;
+  filled: number;
+  total: number;
+}
+
 export type QueueMutationFeedback =
   { kind: 'error'; message: string; retryQueue: string[] } | { kind: 'success'; message: string };
 
@@ -71,4 +78,33 @@ export function buildRosterSlots({
   }
 
   return slots;
+}
+
+export function summarizeRosterSlotFill(
+  rosterSlots: readonly DraftLeftRailRosterSlot[]
+): RosterSlotFillItem[] {
+  const buckets = new Map<string, RosterSlotFillItem>();
+
+  for (const slot of rosterSlots) {
+    const pos = slot.position?.trim().toUpperCase();
+    const isBench = !pos && (slot.id.startsWith('bench-') || /^bench\b/i.test(slot.label));
+    if (!pos && !isBench) continue;
+
+    const key = pos ?? 'BENCH';
+    const label = pos ?? 'Bench';
+    const existing = buckets.get(key) ?? { key, label, filled: 0, total: 0 };
+    existing.total += 1;
+    if (slot.player) existing.filled += 1;
+    buckets.set(key, existing);
+  }
+
+  return Array.from(buckets.values());
+}
+
+export function formatRosterSlotFillSummary(
+  rosterSlots: readonly DraftLeftRailRosterSlot[]
+): string | null {
+  const summary = summarizeRosterSlotFill(rosterSlots);
+  if (summary.length === 0) return null;
+  return summary.map((item) => `${item.label} ${item.filled}/${item.total}`).join(' · ');
 }

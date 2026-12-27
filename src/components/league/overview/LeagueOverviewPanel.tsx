@@ -7,15 +7,28 @@ import { StandingsLadderCompact } from '@/components/league/standings/StandingsL
 import { premierOf } from '@/components/league/standings/standingsFormat';
 import { CategoryPreviewScore } from '@/components/scores/CategoryPreviewScore';
 import { TeamMark } from '@/components/scores/MatchupScore';
-import { buttonStyles, focusOutline, tableStyles } from '@/components/ui/controlStyles';
+import {
+  badgeStyles,
+  buttonStyles,
+  focusOutline,
+  tableStyles,
+} from '@/components/ui/controlStyles';
 import { useIsPhone } from '@/hooks/useIsPhone';
 import { teamSymbolFramingOf } from '@/lib/teamSymbol';
 import { cn } from '@/lib/utils';
+import {
+  categoryAggregation,
+  FANTASY_CATEGORIES,
+  isFantasyCategoryKey,
+} from '@/types/fantasyCategories';
 import type { LeagueMember } from '@/types/leagues';
 
 import {
+  describeLeagueScoringMode,
   DetailRow,
   draftNeedsCommissioner,
+  formatLeagueScoringModeLabel,
+  NineCategoryPrimerDisclosure,
   OverviewCard,
   OverviewLoadFailure,
   SetupChecklist,
@@ -137,8 +150,15 @@ export function LeagueOverviewPanel({
             >
               Research players
             </button>
+            <Link
+              href={`/drafts/practice?leagueId=${encodeURIComponent(league.id)}`}
+              className={buttonStyles({ variant: 'outline', className: 'shrink-0' })}
+            >
+              Practice mock draft
+            </Link>
           </div>
         </div>
+        <NineCategoryPrimerDisclosure categoryCount={league.categories.length} />
       </OverviewCard>
     ) : null;
 
@@ -159,7 +179,8 @@ export function LeagueOverviewPanel({
         <div className="px-4 py-4">
           <CategoryPreviewScore categories={league.categories} />
           <p className="mt-3 text-sm text-muted-foreground">
-            Each round your team is scored against an opponent across these categories.
+            Each round your team is scored against an opponent across these categories.{' '}
+            {describeLeagueScoringMode(league.scoringMode)}
           </p>
         </div>
       </OverviewCard>
@@ -343,6 +364,24 @@ function LeagueDetailsCard({
   const unclaimedTeams = league.unclaimedMigrationSlotCount ?? 0;
   const freeTeamSlots = Math.max(league.maxTeams - activeMembers.length - unclaimedTeams, 0);
   const draftCompleted = league.draftReadiness?.status === 'completed';
+  const categoryEntries =
+    league.categories.length > 0
+      ? league.categories.map((key, index) => ({
+          key,
+          label:
+            categoryLabels[index] ??
+            (isFantasyCategoryKey(key) ? FANTASY_CATEGORIES[key].label : String(key)),
+          isLowWins: league.categoryDirections?.[key] === 'LOW_WINS',
+          isRatio: isFantasyCategoryKey(key) && categoryAggregation(key).kind === 'ratio',
+        }))
+      : categoryLabels.map((label, index) => ({
+          key: `${label}-${index}`,
+          label,
+          isLowWins: false,
+          isRatio: false,
+        }));
+  const hasLowWins = categoryEntries.some((entry) => entry.isLowWins);
+  const hasRatio = categoryEntries.some((entry) => entry.isRatio);
 
   return (
     <OverviewCard id="overview-details-heading" title="League details">
@@ -355,13 +394,56 @@ function LeagueDetailsCard({
             : ''}
         </DetailRow>
         <DetailRow label="Draft">{draftStatusLabel}</DetailRow>
+        <DetailRow label="Scoring">{formatLeagueScoringModeLabel(league.scoringMode)}</DetailRow>
         <DetailRow label="Waiver order">
           <span className="capitalize">{waiverPolicyLabel}</span>
         </DetailRow>
       </dl>
       <div className="border-t border-border px-4 py-3">
         <h3 className="text-xs font-semibold text-muted-foreground">Scoring categories</h3>
-        <p className="mt-1 text-sm leading-6 text-foreground">{categoryLabels.join(' · ')}</p>
+        {hasLowWins || hasRatio ? (
+          <>
+            <ul
+              aria-label="League scoring categories"
+              className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm leading-6 text-foreground"
+            >
+              {categoryEntries.map((entry, index) => (
+                <li key={entry.key} className="inline-flex flex-wrap items-center gap-1.5">
+                  {index > 0 ? (
+                    <span aria-hidden="true" className="text-muted-foreground">
+                      ·
+                    </span>
+                  ) : null}
+                  <span>{entry.label}</span>
+                  {entry.isLowWins ? (
+                    <span className={badgeStyles({ tone: 'neutral', size: 'xs', caps: false })}>
+                      Lower wins
+                    </span>
+                  ) : null}
+                  {entry.isRatio ? (
+                    <span className={badgeStyles({ tone: 'neutral', size: 'xs', caps: false })}>
+                      Team ratio
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">
+              {[
+                hasLowWins ? 'Lower wins categories go to the smaller team total.' : null,
+                hasRatio
+                  ? "Team ratio categories pool your active players' totals (effective disposals divided by disposals) rather than averaging percentages."
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            </p>
+          </>
+        ) : (
+          <p className="mt-1.5 text-sm leading-6 text-foreground">
+            {categoryEntries.map((entry) => entry.label).join(' · ')}
+          </p>
+        )}
       </div>
     </OverviewCard>
   );

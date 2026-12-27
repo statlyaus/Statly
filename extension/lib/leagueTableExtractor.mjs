@@ -34,6 +34,8 @@ const GENERIC_PAGE_TITLES = new Set([
   'supercoach',
   'supercoach draft',
   'ultimate footy',
+  'keeper',
+  'keeper fantasy',
   'keeper league',
 ]);
 
@@ -51,7 +53,7 @@ function cleanLeagueTitle(rawTitle) {
 
   text = text
     .replace(
-      /\s*[-–—|:]\s*(?:Ladder|Standings|Teams|League Home|AFL Fantasy(?:\s+Draft)?|SuperCoach(?:\s+Draft)?|Ultimate Footy|Keeper League).*$/i,
+      /\s*[-–—|:]\s*(?:Ladder|Standings|Teams|League Home|AFL Fantasy(?:\s+Draft)?|SuperCoach(?:\s+Draft)?|Ultimate Footy|Keeper(?:\s+(?:Fantasy|League))?).*$/i,
       ''
     )
     .trim();
@@ -243,10 +245,16 @@ function extractFromCardRows(doc) {
     '[class*="standingRow"]',
     '[class*="team-row"]',
     '[class*="teamRow"]',
+    '[role="row"]',
+    '[data-testid*="ladder"]',
+    '[data-testid*="standings"]',
   ];
 
   for (const selector of rowSelectors) {
-    const nodes = Array.from(doc.querySelectorAll(selector));
+    const rawNodes = Array.from(doc.querySelectorAll(selector));
+    const nodes = rawNodes.filter(
+      (node) => !rawNodes.some((other) => other !== node && node.contains(other))
+    );
     if (nodes.length < 2) continue;
 
     const extracted = [];
@@ -254,21 +262,52 @@ function extractFromCardRows(doc) {
 
     for (const node of nodes) {
       if (extracted.length >= 20) break;
+      if (node.querySelector('[role="columnheader"], th')) continue;
+
+      const roleCells = Array.from(node.querySelectorAll('[role="gridcell"], [role="cell"]'));
       const rankEl = node.querySelector('[class*="rank"], [class*="pos"], [class*="position"]');
+      const rank = rankEl
+        ? parseRankCell(rankEl.textContent || '')
+        : roleCells[0]
+          ? parseRankCell(roleCells[0].textContent || '')
+          : null;
+
       const teamEl = node.querySelector(
         '[class*="team-name"], [class*="teamName"], [class*="club-name"], a, strong'
       );
       const coachEl = node.querySelector(
-        '[class*="coach"], [class*="manager"], [class*="owner"], [class*="user"]'
+        '[class*="coach"], [class*="manager"], [class*="owner"], [class*="user"], small'
       );
 
-      const rank = rankEl ? parseRankCell(rankEl.textContent || '') : null;
-      const teamName = cleanText(teamEl ? teamEl.textContent || '' : '');
-      let coachName = cleanText(coachEl ? coachEl.textContent || '' : '') || null;
+      let teamName = cleanText(teamEl ? teamEl.textContent || '' : '');
+      let coachName =
+        coachEl && coachEl !== teamEl && (!teamEl || !teamEl.contains(coachEl))
+          ? cleanText(coachEl.textContent || '') || null
+          : null;
+
+      if ((!teamName || !coachName) && roleCells.length > 0) {
+        const nonNumericCells = roleCells.filter((el, idx) => {
+          const text = cleanText(el.textContent || '');
+          return (
+            text &&
+            !looksNumericStat(text) &&
+            !(idx === 0 && rank !== null) &&
+            !HEADER_WORDS.has(text.toLowerCase())
+          );
+        });
+        if (!teamName && nonNumericCells[0]) {
+          const structured = extractStructuredTeamCell(nonNumericCells[0]);
+          teamName = structured.teamName;
+          coachName = coachName || structured.coachName;
+        }
+        if (!coachName && nonNumericCells[1]) {
+          coachName = cleanText(nonNumericCells[1].textContent || '') || null;
+        }
+      }
 
       if (teamName.length < 3 || looksNumericStat(teamName)) continue;
       const lower = teamName.toLowerCase();
-      if (seen.has(lower)) continue;
+      if (HEADER_WORDS.has(lower) || seen.has(lower)) continue;
       seen.add(lower);
 
       if (coachName && (coachName.toLowerCase() === lower || looksNumericStat(coachName))) {

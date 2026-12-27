@@ -14,6 +14,7 @@ type DraftRoomPlayerFixture = {
   club: string;
   adp: number;
   statlyZScore?: number;
+  statlyZBreakdown?: Array<{ category: string; value: number; zScore: number }>;
 };
 
 const playerGridSpy = vi.hoisted(() => vi.fn());
@@ -37,6 +38,10 @@ const draftContext = vi.hoisted<{
   needsResync: boolean;
   lastPersistedSyncAt?: number;
   availablePlayers: DraftRoomPlayerFixture[];
+  playerDirectory: Record<string, DraftRoomPlayerFixture>;
+  selectedCategories: string[];
+  categoryDirections: Record<string, 'HIGH_WINS' | 'LOW_WINS'>;
+  picksOverride: Array<Record<string, unknown>> | null;
   watchlistItems: Array<{ playerId: string }>;
   isSaving: boolean;
   canMakePick: boolean;
@@ -63,6 +68,10 @@ const draftContext = vi.hoisted<{
   positionLimits: null,
   pickFeedback: null,
   watchlistItems: [],
+  playerDirectory: {},
+  selectedCategories: [],
+  categoryDirections: {},
+  picksOverride: null,
   availablePlayers: [
     {
       id: 'player-1',
@@ -193,10 +202,11 @@ vi.mock('@/components/draft/DraftStatusBanner', () => ({
 
 vi.mock('@/components/draft/PlayerGrid', () => ({
   default: (props: {
-    players: Array<{ name: string }>;
+    players: Array<{ id: string; name: string }>;
     sortBy: string;
     isLoading: boolean;
     isQueueMutationPending: boolean;
+    onInspectedPlayerIdChange?: (playerId: string | null) => void;
   }) => {
     playerGridSpy(props);
 
@@ -205,7 +215,11 @@ vi.mock('@/components/draft/PlayerGrid', () => ({
         Available player grid
         <ol aria-label="Rendered player order">
           {props.players.map((player) => (
-            <li key={player.name}>{player.name}</li>
+            <li key={player.name}>
+              <button type="button" onClick={() => props.onInspectedPlayerIdChange?.(player.id)}>
+                {player.name}
+              </button>
+            </li>
           ))}
         </ol>
       </div>
@@ -269,7 +283,7 @@ vi.mock('@/contexts/DraftContext', () => ({
         queue: [],
       },
     ],
-    picks: [
+    picks: draftContext.picksOverride ?? [
       {
         id: 'pick-1',
         overall: 1,
@@ -292,8 +306,10 @@ vi.mock('@/contexts/DraftContext', () => ({
         madeAt: new Date('2026-06-01T10:00:00.000Z'),
       },
     ],
+    playerDirectory: draftContext.playerDirectory,
+    categoryDirections: draftContext.categoryDirections,
     removeFromWatchlist: vi.fn(),
-    selectedCategories: [],
+    selectedCategories: draftContext.selectedCategories,
     toggleWatchlist: vi.fn(),
     updateQueue: updateQueueSpy,
     watchlistItems: draftContext.watchlistItems,
@@ -323,6 +339,10 @@ describe('UnifiedDraftRoom live shell composition', () => {
     draftContext.firstSlotCanManage = true;
     draftContext.positionLimits = { DEF: 1, MID: 1, RUC: 0, FWD: 0, BENCH: 2 };
     draftContext.watchlistItems = [];
+    draftContext.playerDirectory = {};
+    draftContext.selectedCategories = [];
+    draftContext.categoryDirections = {};
+    draftContext.picksOverride = null;
     startDraftSpy.mockReset();
     dismissStartFeedbackSpy.mockReset();
     makePickSpy.mockReset();
@@ -841,5 +861,139 @@ describe('UnifiedDraftRoom live shell composition', () => {
     await user.click(closeButton);
     expect(screen.queryByRole('dialog', { name: 'Pick feed' })).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
+  });
+
+  it('renders the 9-cat squad build analyser from Pick 0, closed when SCHEDULED and open when LIVE', () => {
+    draftContext.selectedCategories = ['goals', 'turnovers', 'disposalEffPct'];
+    draftContext.categoryDirections = { turnovers: 'LOW_WINS' };
+    draftContext.picksOverride = [];
+    draftContext.status = 'SCHEDULED';
+
+    const { rerender } = render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
+
+    const analyser = screen.getByRole('region', { name: '9-cat squad build analyser' });
+    expect(analyser).toHaveTextContent('Drafted (0)');
+    const details = analyser.querySelector('details');
+    expect(details).not.toHaveAttribute('open');
+
+    draftContext.status = 'LIVE';
+    rerender(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
+    expect(analyser.querySelector('details')).toHaveAttribute('open');
+    expect(analyser).toHaveTextContent('Lower wins');
+    expect(analyser).toHaveTextContent('Team ratio');
+    expect(analyser.querySelector('.bg-warning')).toBeNull();
+  });
+
+  it('shows live candidate Z-score deltas, league-relative category ranks, and stays mounted on COMPLETED drafts', () => {
+    draftContext.selectedCategories = ['goals', 'tackles'];
+    draftContext.status = 'LIVE';
+    draftContext.watchlistItems = [{ playerId: 'player-1' }];
+    draftContext.availablePlayers = [
+      {
+        id: 'player-1',
+        name: 'Caleb Daniel',
+        position: 'DEF',
+        club: 'North Melbourne',
+        adp: 1,
+        statlyZScore: 1.8,
+        statlyZBreakdown: [
+          { category: 'goals', value: 1.2, zScore: 1.4 },
+          { category: 'tackles', value: 4.1, zScore: 0.4 },
+        ],
+      },
+    ];
+    draftContext.playerDirectory = {
+      'roster-player-1': {
+        id: 'roster-player-1',
+        name: 'Nick Daicos',
+        position: 'DEF',
+        club: 'Collingwood',
+        adp: 2,
+        statlyZScore: 1.1,
+        statlyZBreakdown: [
+          { category: 'goals', value: 0.4, zScore: -0.5 },
+          { category: 'tackles', value: 5.8, zScore: 1.6 },
+        ],
+      },
+      'roster-player-2': {
+        id: 'roster-player-2',
+        name: 'Charlie Curnow',
+        position: 'FWD',
+        club: 'Carlton',
+        adp: 3,
+        statlyZScore: 1.5,
+        statlyZBreakdown: [
+          { category: 'goals', value: 3.1, zScore: 2.2 },
+          { category: 'tackles', value: 1.9, zScore: -0.7 },
+        ],
+      },
+    };
+    draftContext.picksOverride = [
+      {
+        id: 'pick-1',
+        overall: 1,
+        round: 1,
+        slot: 1,
+        player: {
+          id: 'roster-player-1',
+          name: 'Nick Daicos',
+          position: 'DEF',
+          club: 'Collingwood',
+          isAvailable: false,
+        },
+        member: {
+          id: 'member-1',
+          userId: 'statly-dev-tester',
+          displayName: 'Tester',
+          teamName: 'Tester FC',
+        },
+        auto: false,
+        madeAt: new Date('2026-06-01T10:00:00.000Z'),
+      },
+      {
+        id: 'pick-2',
+        overall: 2,
+        round: 1,
+        slot: 2,
+        player: {
+          id: 'roster-player-2',
+          name: 'Charlie Curnow',
+          position: 'FWD',
+          club: 'Carlton',
+          isAvailable: false,
+        },
+        member: {
+          id: 'member-2',
+          userId: 'user-2',
+          displayName: 'Rival',
+          teamName: 'Rival FC',
+        },
+        auto: false,
+        madeAt: new Date('2026-06-01T10:01:00.000Z'),
+      },
+    ];
+
+    const { rerender } = render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
+
+    const analyser = screen.getByRole('region', { name: '9-cat squad build analyser' });
+    // Viewer leads Tackles (1st of 2) and trails Goals (2nd of 2)
+    expect(analyser).toHaveTextContent('1st of 2');
+    expect(analyser).toHaveTextContent('2nd of 2');
+    // Source chips use tone: 'ink', never bg-warning sun
+    const draftedChip = screen.getByRole('button', { name: 'Drafted (1)' });
+    expect(draftedChip).toHaveClass('bg-foreground');
+    expect(draftedChip).not.toHaveClass('bg-warning');
+
+    // Inspecting Caleb Daniel previews +1.40 Z in Goals
+    fireEvent.click(screen.getByRole('button', { name: 'Caleb Daniel' }));
+    expect(analyser).toHaveTextContent('Caleb Daniel');
+    expect(analyser).toHaveTextContent('+1.40 Z');
+
+    // Remains mounted, open, and outside the inert background on COMPLETED drafts
+    draftContext.status = 'COMPLETED';
+    rerender(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
+    const completedAnalyser = screen.getByRole('region', { name: '9-cat squad build analyser' });
+    expect(completedAnalyser.querySelector('details')).toHaveAttribute('open');
+    expect(completedAnalyser.closest('[inert]')).toBeNull();
   });
 });
