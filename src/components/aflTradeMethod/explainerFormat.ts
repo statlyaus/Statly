@@ -22,10 +22,7 @@ export const f4 = (n: number) => fmt(n, 4);
 export const round = (n: number, dp: number) => Math.round(n * 10 ** dp) / 10 ** dp;
 export const pct = (n: number) =>
   `${(n * 100).toLocaleString('en-AU', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
-export const ordinal = (n: number) => {
-  if (n % 100 >= 11 && n % 100 <= 13) return `${n}th`;
-  return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
-};
+export { ordinal } from '@/lib/formatters';
 
 /**
  * Rounds values to 2 decimals so the shown values add up exactly to the total rounded to 2 decimals

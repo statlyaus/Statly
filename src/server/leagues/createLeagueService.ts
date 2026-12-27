@@ -9,6 +9,7 @@ import {
   type PrismaClient,
 } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { hasPrismaErrorCode } from '@/lib/prismaErrors';
 import { buildExternalUserEmail } from '@/lib/externalUserEmail';
 import { getLeagueMemberDocId } from '@/lib/leagueMembership';
 import {
@@ -298,7 +299,7 @@ function parseValidatedDate(value: string, label: string): Date {
 }
 
 function isInviteCodeUniqueConstraintError(error: unknown): boolean {
-  if (!error || typeof error !== 'object' || !('code' in error) || error.code !== 'P2002') {
+  if (!hasPrismaErrorCode(error, 'P2002')) {
     return false;
   }
 

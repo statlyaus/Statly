@@ -1,7 +1,8 @@
-import { Prisma, type DraftReminderKind } from '@prisma/client';
+import type { DraftReminderKind } from '@prisma/client';
 
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
+import { isPrismaUniqueViolation } from '@/lib/prismaErrors';
 import { isValidTimeZone } from '@/lib/timezone';
 import { ensureActiveLeagueSeason } from '@/server/leagues/social/socialAccess';
 import { writeLeagueSystemMessage } from '@/server/leagues/social/socialSystemEvents';
@@ -114,7 +115,7 @@ export async function sendDueDraftReminders(now = new Date()): Promise<DraftRemi
       run.sent.push({ leagueId: draft.leagueId, draftId: draft.id, kind });
     } catch (error) {
       // Another run committed this reminder first; its post stands and this one rolled back.
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') continue;
+      if (isPrismaUniqueViolation(error)) continue;
       run.failedLeagueIds.push(draft.leagueId);
       logger.error('Draft reminder failed for a league', {
         leagueId: draft.leagueId,

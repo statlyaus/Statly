@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { Prisma, type SocialChannel } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
+import { isPrismaUniqueViolation } from '@/lib/prismaErrors';
 import type {
   SocialMessage,
   SocialPost,
@@ -1031,7 +1032,7 @@ export async function executeIdempotentCommand<T extends Prisma.InputJsonValue>(
       return result.value;
     });
   } catch (error) {
-    if (!isUniqueConstraintError(error)) throw error;
+    if (!isPrismaUniqueViolation(error)) throw error;
     const existing = await prisma.socialCommand.findUnique({
       where: {
         leagueId_actorUserId_idempotencyKey: {
@@ -1227,8 +1228,4 @@ function stableStringify(value: unknown): string {
       .join(',')}}`;
   }
   return JSON.stringify(value);
-}
-
-function isUniqueConstraintError(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }

@@ -1,4 +1,5 @@
 import type { ClubRecord } from '@/components/league/noLosers/noLosersDisplay';
+import { ordinal } from '@/lib/formatters';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { preferredScrollBehavior } from '@/lib/motionPreference';
 import type { LineupSlotSettings } from '@/server/leagues/scoringTypes';
@@ -165,11 +166,7 @@ export function formatStat(value: number | null | undefined): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
-export function ordinal(value: number): string {
-  const mod100 = value % 100;
-  if (mod100 >= 11 && mod100 <= 13) return `${value}th`;
-  return `${value}${['th', 'st', 'nd', 'rd'][value % 10] ?? 'th'}`;
-}
+export { ordinal };
 
 export function describeRecord(team: TeamSummary | null | undefined): string | null {
   if (!team?.record) return null;

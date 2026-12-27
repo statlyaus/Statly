@@ -1,4 +1,7 @@
+import { ordinal } from '@/lib/formatters';
 import type { StandingsTeam } from './standingsFormat';
+
+export { ordinal };
 
 /** Wins with draws as half a win, the currency of the ladder. */
 export function winsOf(team: Pick<StandingsTeam, 'wins' | 'draws'>): number {
@@ -11,12 +14,6 @@ export function winsAfter(team: StandingsTeam, round: number): number {
     if (result.phase !== 'REGULAR' || result.round > round || !result.result) return total;
     return total + (result.result === 'W' ? 1 : result.result === 'D' ? 0.5 : 0);
   }, 0);
-}
-
-export function ordinal(value: number): string {
-  const mod100 = value % 100;
-  if (mod100 >= 11 && mod100 <= 13) return `${value}th`;
-  return `${value}${['th', 'st', 'nd', 'rd'][value % 10] ?? 'th'}`;
 }
 
 export function formatWins(value: number): string {
