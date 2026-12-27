@@ -32,7 +32,13 @@ test('old roster links open My Team with the squad and the round lineup', async 
 test('Back and the league switcher ask before losing an unconfirmed lineup', async ({ page }) => {
   await authenticateAsDevelopmentUser(page);
   await page.goto(`/leagues/${leagueId}`);
-  await page.getByRole('button', { name: 'My Team', exact: true }).click();
+  // A click that lands before the page's script has loaded does nothing, so it is tried again.
+  await expect(async () => {
+    await page.getByRole('button', { name: 'My Team', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 2, name: 'My team' })).toBeVisible({
+      timeout: 2_000,
+    });
+  }).toPass();
   await page.getByRole('button', { name: /^MID 1: / }).click();
   await page.getByRole('button', { name: /^MID 2: / }).click();
   const unconfirmed = page.getByRole('region', { name: 'Unconfirmed changes' });
