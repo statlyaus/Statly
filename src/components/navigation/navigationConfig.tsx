@@ -116,21 +116,13 @@ export const toolsNavigationItem: NavigationItem = {
 
 export function isNavActive(pathname: string | null | undefined, href: string): boolean {
   const p = pathname ?? '';
-  if (p === href) return true;
-  if (href === '/dashboard') return p === '/' || p === '/dashboard';
-  if (href === '/leagues') return p.startsWith('/leagues');
-  if (href === '/players') return p.startsWith('/players');
-  if (href === '/drafts') return p.startsWith('/drafts');
-  if (href === '/basketball') return p === '/basketball' || p.startsWith('/basketball/');
-  if (href === '/matches') return p.startsWith('/matches');
-  if (href === '/live-scoring') return p.startsWith('/live-scoring');
-  if (href === '/waivers') return p.startsWith('/waivers');
-  if (href === '/rankings') return p.startsWith('/rankings');
-  if (href === '/team-analytics')
-    return p.startsWith('/team-analytics') || p.startsWith('/rosters');
-  if (href === '/commissioner') return p.startsWith('/commissioner');
-  if (href === '/help') return p.startsWith('/help');
-  return false;
+  if (href === '/dashboard') return p === href || p === '/';
+  if (href === '/team-analytics' && isAtOrBelow(p, '/rosters')) return true;
+  return isAtOrBelow(p, href);
+}
+
+function isAtOrBelow(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 export function isDraftHubPath(pathname: string | null | undefined): boolean {

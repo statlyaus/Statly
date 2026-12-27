@@ -6,10 +6,10 @@ import { useSocket } from '@/contexts/SocketContext';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type { LeagueSocialSummary, SocialRealtimeEnvelope } from '@/types/social';
 
+import { toUnreadCounts, type SocialReadDetail, type UnreadCounts } from '../useLeagueSocialUnread';
 import { followLeagueSocialSeason, subscribeLeagueSocialRoom } from './leagueSocialRoom';
 
 export type ConnectionNotice = 'hidden' | 'offline' | 'reconnecting';
-export type UnreadCounts = { chat: number; board: number; activity: number };
 
 const leagueNameCache = new Map<string, string>();
 const EMPTY_UNREAD: UnreadCounts = { chat: 0, board: 0, activity: 0 };
@@ -62,6 +62,7 @@ export function useSocialWidgetUnread({
     const requestedLeagueId = leagueId;
     const controller = new AbortController();
     unreadRequestRef.current = controller;
+    const askedAt = performance.now();
     try {
       const response = await authenticatedFetch(
         `/api/leagues/${encodeURIComponent(requestedLeagueId)}/social/summary`,
@@ -83,17 +84,12 @@ export function useSocialWidgetUnread({
       if (socketRef.current) {
         followLeagueSocialSeason(socketRef.current, requestedLeagueId, payload.data.seasonId);
       }
-      setUnreadState({
-        leagueId: requestedLeagueId,
-        counts: {
-          // The chat button counts league chat plus the coach's DMs and groups.
-          chat: (payload.data.unread.chat ?? 0) + (payload.data.unread.conversations ?? 0),
-          board: payload.data.unread.board ?? 0,
-          activity: payload.data.unread.activity ?? 0,
-        },
-      });
+      const counts = toUnreadCounts(payload.data.unread);
+      setUnreadState({ leagueId: requestedLeagueId, counts });
       window.dispatchEvent(
-        new CustomEvent('statly:social-read', { detail: { leagueId: requestedLeagueId } })
+        new CustomEvent<SocialReadDetail>('statly:social-read', {
+          detail: { leagueId: requestedLeagueId, unread: counts, askedAt },
+        })
       );
     } catch {
       // The social shell owns retry UI. A badge refresh failure only changes the connection notice.

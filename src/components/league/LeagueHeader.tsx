@@ -56,7 +56,11 @@ export function LeagueHeader({
               {isCommissioner ? 'Your team · Commissioner' : 'Your team'}
             </p>
           </div>
-          <LeagueNotificationBell leagueId={league.id} currentUserId={viewer.userId} />
+          <LeagueNotificationBell
+            key={`${league.id}:${viewer.userId}`}
+            leagueId={league.id}
+            currentUserId={viewer.userId}
+          />
         </div>
       ) : null}
     </header>

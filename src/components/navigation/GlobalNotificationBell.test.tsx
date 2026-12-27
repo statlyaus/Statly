@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -68,5 +68,124 @@ describe('GlobalNotificationBell', () => {
       );
     });
     expect(screen.getByRole('button', { name: 'All notifications' })).toBeInTheDocument();
+  });
+
+  const notice = (id: string, read = false) => ({
+    id,
+    leagueId: 'league-1',
+    leagueName: 'AFL Legends',
+    kind: 'REPLY',
+    title: `Notice ${id}`,
+    href: '/leagues/league-1/social',
+    createdAt: '2026-04-10T10:00:00.000Z',
+    read,
+  });
+  const listed = (unread: number, items: unknown[]) =>
+    new Response(JSON.stringify({ success: true, data: { unread, items } }), { status: 200 });
+  const refused = () => new Response('{}', { status: 503 });
+
+  it('counts an opened notice as read, never below zero, and asks past the cache', async () => {
+    const user = userEvent.setup();
+    authenticatedFetchMock.mockImplementation(async (_url: string, init?: RequestInit) =>
+      init?.method === 'PATCH' ? listed(0, []) : listed(1, [notice('a'), notice('b')])
+    );
+    render(<GlobalNotificationBell currentUserId="user-1" />);
+    await user.click(await screen.findByRole('button', { name: 'All notifications, 1 unread' }));
+    expect(authenticatedFetchMock).toHaveBeenCalledWith(
+      '/api/notifications',
+      { cache: 'no-store' },
+      'user-1'
+    );
+
+    // Reopening asks again; that answer never comes, so the count shown is the bell's own.
+    authenticatedFetchMock.mockImplementation((_url: string, init?: RequestInit) =>
+      init?.method === 'PATCH' ? Promise.resolve(listed(0, [])) : new Promise(() => {})
+    );
+    for (const id of ['a', 'b']) {
+      const link = screen.getByRole('link', { name: new RegExp(`Notice ${id}`) });
+      link.addEventListener('click', (event) => event.preventDefault());
+      await user.click(link);
+      expect(authenticatedFetchMock).toHaveBeenCalledWith(
+        '/api/notifications',
+        expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ ids: [id] }) }),
+        'user-1'
+      );
+      expect(screen.queryByRole('link', { name: /Notice/ })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'All notifications' }));
+    }
+  });
+
+  it("shows the server's read state again when marking read is refused", async () => {
+    const user = userEvent.setup();
+    authenticatedFetchMock.mockImplementation(async (_url: string, init?: RequestInit) =>
+      init?.method === 'PATCH' ? refused() : listed(1, [notice('a')])
+    );
+    render(<GlobalNotificationBell currentUserId="user-1" />);
+    await user.click(await screen.findByRole('button', { name: 'All notifications, 1 unread' }));
+
+    await user.click(screen.getByRole('button', { name: 'Mark all read' }));
+
+    expect(
+      await screen.findByRole('button', { name: 'All notifications, 1 unread' })
+    ).toBeInTheDocument();
+  });
+
+  it('shows notices as unread again when marking read and the reload both fail', async () => {
+    const user = userEvent.setup();
+    authenticatedFetchMock.mockImplementation(async () => listed(1, [notice('a')]));
+    render(<GlobalNotificationBell currentUserId="user-1" />);
+    await user.click(await screen.findByRole('button', { name: 'All notifications, 1 unread' }));
+    await act(async () => {});
+
+    authenticatedFetchMock.mockImplementation(async () => refused());
+    await user.click(screen.getByRole('button', { name: 'Mark all read' }));
+
+    expect(
+      await screen.findByRole('button', { name: 'All notifications, 1 unread' })
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the loaded list when a refresh fails', async () => {
+    const user = userEvent.setup();
+    authenticatedFetchMock.mockResolvedValueOnce(listed(1, [notice('a')]));
+    authenticatedFetchMock.mockImplementation(async () => refused());
+    render(<GlobalNotificationBell currentUserId="user-1" />);
+
+    await user.click(await screen.findByRole('button', { name: 'All notifications, 1 unread' }));
+    await waitFor(() => expect(authenticatedFetchMock).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+
+    expect(screen.getByRole('link', { name: /Notice a/ })).toBeInTheDocument();
+    expect(screen.queryByText('Could not load notifications right now.')).not.toBeInTheDocument();
+  });
+
+  it('announces loading and a first load that fails', async () => {
+    const user = userEvent.setup();
+    let answer!: (response: Response) => void;
+    authenticatedFetchMock.mockReturnValue(
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      })
+    );
+    render(<GlobalNotificationBell currentUserId="user-1" />);
+    await user.click(screen.getByRole('button', { name: 'All notifications' }));
+
+    expect(screen.getByRole('status')).toHaveTextContent('Loading notifications…');
+    await act(async () => answer(refused()));
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load notifications right now.');
+  });
+
+  it('says which notices are unread in words', async () => {
+    const user = userEvent.setup();
+    authenticatedFetchMock.mockImplementation(async () =>
+      listed(1, [notice('a'), notice('b', true)])
+    );
+    render(<GlobalNotificationBell currentUserId="user-1" />);
+    await user.click(await screen.findByRole('button', { name: 'All notifications, 1 unread' }));
+
+    expect(screen.getByRole('link', { name: /Notice a/ })).toHaveTextContent(
+      'Unread. AFL Legends · Reply'
+    );
+    expect(screen.getByRole('link', { name: /Notice b/ })).not.toHaveTextContent('Unread');
   });
 });

@@ -27,6 +27,7 @@ import {
   publicNavigationItems,
   shouldShowLeagueSwitcher,
   toolsNavigationItem,
+  type NavigationItem,
 } from './navigationConfig';
 
 export { publicNavigationItems };
@@ -38,6 +39,38 @@ const AccountMenu = dynamic(() => import('./AccountMenu').then((module) => modul
 const NavDropdown = dynamic(() => import('./NavDropdown').then((module) => module.NavDropdown), {
   ssr: false,
 });
+
+function MobileMenuLink({
+  item,
+  pathname,
+  onNavigate,
+}: {
+  item: NavigationItem;
+  pathname: string | null;
+  onNavigate: () => void;
+}): ReactNode {
+  const isActive = isNavActive(pathname, item.href);
+  return (
+    <Link
+      href={item.href}
+      onClick={onNavigate}
+      aria-current={isActive ? 'page' : undefined}
+      className={`flex items-start gap-3 rounded-md px-3 py-3 transition ${focusInset} ${
+        isActive
+          ? 'bg-accent text-brand-bar'
+          : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+      }`}
+    >
+      <span className="mt-0.5">{item.icon}</span>
+      <span className="min-w-0">
+        <span className="block text-sm font-medium">{item.name}</span>
+        <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+          {item.description}
+        </span>
+      </span>
+    </Link>
+  );
+}
 
 export default function MainNavigation({
   showBasketball = false,
@@ -154,7 +187,7 @@ export default function MainNavigation({
             {user ? <LeagueChatLauncherSlot /> : null}
 
             {/* The menu has no notifications, so the bell stays in the bar at every width. */}
-            {user ? <GlobalNotificationBell currentUserId={user.uid} /> : null}
+            {user ? <GlobalNotificationBell key={user.uid} currentUserId={user.uid} /> : null}
 
             <div className={cn('hidden', barFrom.show)}>
               {user ? (
@@ -236,60 +269,28 @@ export default function MainNavigation({
                       Navigate
                     </p>
                     <div className="mt-2 space-y-1">
-                      {signedInNavigationItems.map((item) => {
-                        const isActive = isNavActive(pathname, item.href);
-                        return (
-                          <Link
-                            key={item.name}
-                            href={item.href}
-                            onClick={() => setIsMobileOpen(false)}
-                            aria-current={isActive ? 'page' : undefined}
-                            className={`flex items-start gap-3 rounded-md px-3 py-3 transition ${
-                              isActive
-                                ? 'bg-accent text-brand-bar'
-                                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                            }`}
-                          >
-                            <span className="mt-0.5">{item.icon}</span>
-                            <span className="min-w-0">
-                              <span className="block text-sm font-medium">{item.name}</span>
-                              <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                                {item.description}
-                              </span>
-                            </span>
-                          </Link>
-                        );
-                      })}
+                      {signedInNavigationItems.map((item) => (
+                        <MobileMenuLink
+                          key={item.name}
+                          item={item}
+                          pathname={pathname}
+                          onNavigate={() => setIsMobileOpen(false)}
+                        />
+                      ))}
                     </div>
                   </div>
 
                   <div className="rounded-lg border border-border bg-card p-2">
                     <p className="px-3 pt-2 text-xs font-semibold text-muted-foreground">Tools</p>
                     <div className="mt-2 space-y-1">
-                      {toolsNavigationItem.submenu?.map((item) => {
-                        const isActive = isNavActive(pathname, item.href);
-                        return (
-                          <Link
-                            key={item.name}
-                            href={item.href}
-                            onClick={() => setIsMobileOpen(false)}
-                            aria-current={isActive ? 'page' : undefined}
-                            className={`flex items-start gap-3 rounded-md px-3 py-3 transition ${
-                              isActive
-                                ? 'bg-accent text-brand-bar'
-                                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                            }`}
-                          >
-                            <span className="mt-0.5">{item.icon}</span>
-                            <span className="min-w-0">
-                              <span className="block text-sm font-medium">{item.name}</span>
-                              <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                                {item.description}
-                              </span>
-                            </span>
-                          </Link>
-                        );
-                      })}
+                      {toolsNavigationItem.submenu?.map((item) => (
+                        <MobileMenuLink
+                          key={item.name}
+                          item={item}
+                          pathname={pathname}
+                          onNavigate={() => setIsMobileOpen(false)}
+                        />
+                      ))}
                     </div>
                   </div>
 
@@ -313,30 +314,14 @@ export default function MainNavigation({
                 </>
               ) : (
                 <div className="rounded-lg border border-border bg-card p-2">
-                  {publicNavigationItems.map((item) => {
-                    const isActive = isNavActive(pathname, item.href);
-                    return (
-                      <Link
-                        key={item.name}
-                        href={item.href}
-                        onClick={() => setIsMobileOpen(false)}
-                        aria-current={isActive ? 'page' : undefined}
-                        className={`flex items-start gap-3 rounded-md px-3 py-3 transition ${
-                          isActive
-                            ? 'bg-accent text-brand-bar'
-                            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                        }`}
-                      >
-                        <span className="mt-0.5">{item.icon}</span>
-                        <span className="min-w-0">
-                          <span className="block text-sm font-medium">{item.name}</span>
-                          <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                            {item.description}
-                          </span>
-                        </span>
-                      </Link>
-                    );
-                  })}
+                  {publicNavigationItems.map((item) => (
+                    <MobileMenuLink
+                      key={item.name}
+                      item={item}
+                      pathname={pathname}
+                      onNavigate={() => setIsMobileOpen(false)}
+                    />
+                  ))}
                   <div className="px-3 pb-3 pt-2">
                     <Link
                       href="/dashboard"

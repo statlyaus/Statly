@@ -12,7 +12,7 @@ vi.mock('@/lib/authenticatedFetch', () => ({ authenticatedFetch: mocks.authentic
 import { useSocialWidgetUnread } from './useSocialWidgetUnread';
 
 describe('useSocialWidgetUnread', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => vi.resetAllMocks());
 
   it('rejoins when the unread summary names a season other than the joined one', async () => {
     let activeSeason = 'season-1';
@@ -43,5 +43,30 @@ describe('useSocialWidgetUnread', () => {
     await result.current.refreshUnread();
 
     await waitFor(() => expect(joins()).toHaveLength(2));
+  });
+
+  it('hands the counts it read to the league menu', async () => {
+    mocks.authenticatedFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        data: { seasonId: 'season-1', unread: { chat: 1, conversations: 2, board: 3 } },
+      }),
+    });
+    const onRead = vi.fn();
+    window.addEventListener('statly:social-read', onRead);
+
+    renderHook(() =>
+      useSocialWidgetUnread({ leagueId: 'league-1', leagueName: 'League', currentUserId: 'user-1' })
+    );
+
+    await waitFor(() => expect(onRead).toHaveBeenCalled());
+    window.removeEventListener('statly:social-read', onRead);
+    expect(onRead.mock.calls[0][0].detail).toEqual({
+      leagueId: 'league-1',
+      unread: { chat: 3, board: 3, activity: 0 },
+      askedAt: expect.any(Number),
+    });
   });
 });

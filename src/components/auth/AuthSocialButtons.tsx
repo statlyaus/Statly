@@ -10,7 +10,7 @@ export function AuthSocialButtons({ form }: { form: AuthFormState }) {
   const {
     isGoogleLoading,
     isAppleLoading,
-    isGithubLoading,
+    isFacebookLoading,
     handleGoogleSignIn,
     handleFacebookSignIn,
     handleAppleSignIn,
@@ -102,14 +102,14 @@ export function AuthSocialButtons({ form }: { form: AuthFormState }) {
       <button
         type="button"
         onClick={handleFacebookSignIn}
-        disabled={isGithubLoading}
+        disabled={isFacebookLoading}
         className={cn(
           buttonStyles({ variant: 'outline', size: 'lg' }),
           noTilt,
           'w-full font-medium'
         )}
       >
-        {isGithubLoading ? (
+        {isFacebookLoading ? (
           <>
             <Spinner size="sm" inherit />
             <span>Signing in with Facebook...</span>
