@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ClubResultStrip } from '@/components/league/noLosers/ClubResultStrip';
 import { CategoryPreviewScore } from '@/components/scores/CategoryPreviewScore';
@@ -66,56 +66,59 @@ export function LeagueMatchupsPanel({
   const choiceLoadingRef = useRef(false);
 
   /** A background refresh keeps what is on screen while it loads and if it fails. */
-  async function loadMatchups({ background = false }: { background?: boolean } = {}) {
-    if (background && choiceLoadingRef.current) return;
-    const requestId = ++latestRequestRef.current;
-    if (!background) {
-      choiceLoadingRef.current = true;
-      setStatus('loading');
-      setMessage(null);
-      setRefreshFailed(false);
-    }
-    try {
-      const query = new URLSearchParams();
-      if (wanted.round) query.set('round', String(wanted.round));
-      if (wanted.matchupId) query.set('matchup', wanted.matchupId);
-      const search = query.size ? `?${query}` : '';
-      const response = await authenticatedFetch(
-        `/api/leagues/${leagueId}/matchups${search}`,
-        {},
-        currentUserId
-      );
-      // An outage can answer with no body, which is not JSON.
-      const payload = await response.json().catch(() => null);
-      if (!response.ok || !payload?.success) {
-        throw new Error(payload?.error ?? LOAD_FAILED);
+  const loadMatchups = useCallback(
+    async ({ background = false }: { background?: boolean } = {}) => {
+      if (background && choiceLoadingRef.current) return;
+      const requestId = ++latestRequestRef.current;
+      if (!background) {
+        choiceLoadingRef.current = true;
+        setStatus('loading');
+        setMessage(null);
+        setRefreshFailed(false);
       }
-      if (requestId !== latestRequestRef.current) return;
-      setChanged(background ? changedStats(shownRef.current, payload.data) : NO_CHANGES);
-      shownRef.current = payload.data;
-      setData(payload.data);
-      setLoadedAt(new Date());
-      setRefreshFailed(false);
-      setStatus('ready');
-      setMessage(null);
-    } catch (error) {
-      if (requestId !== latestRequestRef.current) return;
-      // A failed background refresh leaves the last scores up, says how old they are, and the
-      // next tick retries.
-      if (background) {
-        setRefreshFailed(true);
-        return;
+      try {
+        const query = new URLSearchParams();
+        if (wanted.round) query.set('round', String(wanted.round));
+        if (wanted.matchupId) query.set('matchup', wanted.matchupId);
+        const search = query.size ? `?${query}` : '';
+        const response = await authenticatedFetch(
+          `/api/leagues/${leagueId}/matchups${search}`,
+          {},
+          currentUserId
+        );
+        // An outage can answer with no body, which is not JSON.
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload?.success) {
+          throw new Error(payload?.error ?? LOAD_FAILED);
+        }
+        if (requestId !== latestRequestRef.current) return;
+        setChanged(background ? changedStats(shownRef.current, payload.data) : NO_CHANGES);
+        shownRef.current = payload.data;
+        setData(payload.data);
+        setLoadedAt(new Date());
+        setRefreshFailed(false);
+        setStatus('ready');
+        setMessage(null);
+      } catch (error) {
+        if (requestId !== latestRequestRef.current) return;
+        // A failed background refresh leaves the last scores up, says how old they are, and the
+        // next tick retries.
+        if (background) {
+          setRefreshFailed(true);
+          return;
+        }
+        setMessage(error instanceof Error ? error.message : LOAD_FAILED);
+        setStatus('error');
+      } finally {
+        if (requestId === latestRequestRef.current) choiceLoadingRef.current = false;
       }
-      setMessage(error instanceof Error ? error.message : LOAD_FAILED);
-      setStatus('error');
-    } finally {
-      if (requestId === latestRequestRef.current) choiceLoadingRef.current = false;
-    }
-  }
+    },
+    [currentUserId, leagueId, wanted]
+  );
 
   useEffect(() => {
     void loadMatchups();
-  }, [leagueId, currentUserId, wanted]);
+  }, [loadMatchups]);
 
   // No realtime event carries live scores, so poll while a matchup is live, or is due to be: the
   // clock is checked every minute, but nothing is requested before the round starts. Paused while the
@@ -143,7 +146,7 @@ export function LeagueMatchupsPanel({
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [anyMatchupLive, roundStartsAt, leagueId, currentUserId, wanted]);
+  }, [anyMatchupLive, roundStartsAt, loadMatchups]);
 
   // A phone puts the viewer's own team first, wherever the fixture has it.
   const firstSideOf = (matchup: MatchupReadModel['matchups'][number]): MatchupSide =>

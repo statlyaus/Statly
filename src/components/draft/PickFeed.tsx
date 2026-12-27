@@ -155,6 +155,12 @@ export default function PickFeed({
       element.scrollTop += element.scrollHeight - previousHeight;
       setNewPickCount((count) => count + arrived);
     }
+  }, [newestOverall, filteredPicks]);
+
+  useLayoutEffect(() => {
+    if (scrollRef.current) {
+      lastScrollHeightRef.current = scrollRef.current.scrollHeight;
+    }
   });
 
   function showNewestPicks(): void {

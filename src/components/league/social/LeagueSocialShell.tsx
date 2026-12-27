@@ -115,12 +115,13 @@ export default function LeagueSocialShell({
   const selectedPost = controller.posts.find((post) => post.id === selectedPostId) ?? null;
   const selectedThread = selectedPostId ? controller.threads[selectedPostId] : undefined;
 
+  const { loadReplies } = controller;
   useEffect(() => {
     if (!initialPostId || loadedInitialPostRef.current === initialPostId) return;
     loadedInitialPostRef.current = initialPostId;
     setSelectedPostId(initialPostId);
-    void controller.loadReplies(initialPostId);
-  }, [controller.loadReplies, initialPostId]);
+    void loadReplies(initialPostId);
+  }, [loadReplies, initialPostId]);
 
   useEffect(() => {
     const handleVisibilityChange = () => {

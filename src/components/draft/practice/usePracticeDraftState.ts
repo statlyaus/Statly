@@ -332,10 +332,15 @@ export function usePracticeDraftState(
   }, [draftState, paused, players]);
 
   // Reset user pick timer whenever the pick number changes
+  const currentPickNumber = draftState?.currentPickNumber;
+  const isDraftCompleted = draftState?.completed;
+  const draftPickSeconds = draftState?.config.pickSeconds;
   useEffect(() => {
-    if (!draftState || draftState.completed) return;
-    setSecondsLeft(draftState.config.pickSeconds);
-  }, [draftState?.currentPickNumber, draftState?.completed, draftState?.config.pickSeconds]);
+    if (currentPickNumber === undefined || isDraftCompleted || draftPickSeconds === undefined) {
+      return;
+    }
+    setSecondsLeft(draftPickSeconds);
+  }, [currentPickNumber, isDraftCompleted, draftPickSeconds]);
 
   // User countdown timer + 10-second warning chime
   useEffect(() => {

@@ -169,14 +169,15 @@ export function TradeTreeRail({
       },
       { rootMargin: '0px 0px -33% 0px' }
     );
+    const activeCountFrames = countFrames.current;
     observer.observe(chart);
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame.current);
       timers.current.forEach((timer) => window.clearTimeout(timer));
       timers.current = [];
-      countFrames.current.forEach((id) => cancelAnimationFrame(id));
-      countFrames.current.clear();
+      activeCountFrames.forEach((id) => cancelAnimationFrame(id));
+      activeCountFrames.clear();
     };
     // Once per page view.
     // eslint-disable-next-line react-hooks/exhaustive-deps

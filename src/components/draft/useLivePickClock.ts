@@ -178,7 +178,7 @@ export function useLivePickClock({
     const crossed = getCrossedClockMilestone(lastRemaining, remaining);
     if (crossed) setClockAnnouncement(crossed);
     // timeLeft re-runs this each tick; timerState is recomputed every render.
-  }, [draftData.currentPick, isYourTurn, timeLeft, timerState.phase]);
+  }, [draftData.currentPick, isYourTurn, timeLeft, timerState.phase, timerState.remainingSeconds]);
 
   const pickTrainState = useMemo(
     () => toDraftPickTrainStateFromHeaderData({ draftData, yourSlot }),
