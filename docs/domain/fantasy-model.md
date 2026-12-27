@@ -92,10 +92,13 @@ the command refuses. The transaction:
 - creates the `LeagueSeason` and makes it active. Its year is the one after the season just played, or
   the season now being drafted for if that is later;
 - sets the competition back to `SETUP`, unlocks scoring settings and clears the draft start time (the
-  worker would otherwise start the new draft from last season's), trade deadline, Bloodsucker, first
-  AFL round and excluded AFL rounds. Every other setting is kept. `competitionRulesVersion` is not
-  reset, so a new fixture never reuses a version an older season's rounds hold;
-- deletes rosters and pre-draft queues, and creates no draft: the commissioner sets one up next;
+  worker would otherwise start the new draft from last season's), keeper lock deadline, trade deadline,
+  Bloodsucker, first AFL round and excluded AFL rounds. Every other setting (including `keeperCount`)
+  is kept. `competitionRulesVersion` is not reset, so a new fixture never reuses a version an older
+  season's rounds hold;
+- snapshots every active member's final roster into `LeaguePriorRosterPlayer` for the new season
+  (defining each team's eligible keeper pool), then deletes rosters and pre-draft queues, and creates
+  no draft: the commissioner sets one up next;
 - closes what was still open in the old season: pending claims and drop holds become `CANCELLED`,
   trades `EXPIRED`, bites `CANCELLED` and open chat reports `CLOSED`, all three with reason
   `SEASON_ENDED`;

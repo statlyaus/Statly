@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 
 import { validateOvernightPauseInput } from '@/lib/draftQuietHours';
+import { isValidKeeperCount, MAX_KEEPER_COUNT } from '@/lib/keeperRules';
 import {
   getBenchSizeFromPositionLimits,
   getRosterSizeFromPositionLimits,
@@ -94,6 +95,8 @@ export function toSettingsResponse(
       pickSeconds: number;
       overnightPauseStartHour?: number | null;
       overnightPauseEndHour?: number | null;
+      keeperCount?: number;
+      keeperLockAt?: Date | null;
       positionLimitsJson: Prisma.JsonValue;
       draftType: string;
       pickOrder: string;
@@ -169,6 +172,8 @@ export function toSettingsResponse(
       timePerPick: league.settings.pickSeconds,
       overnightPauseStartHour: league.settings.overnightPauseStartHour ?? null,
       overnightPauseEndHour: league.settings.overnightPauseEndHour ?? null,
+      keeperCount: league.settings.keeperCount ?? 0,
+      keeperLockAt: league.settings.keeperLockAt?.toISOString() ?? null,
       pickOrder: league.settings.pickOrder.toLowerCase(),
       timeZone: league.settings.timeZone,
     },
@@ -482,6 +487,64 @@ export async function updateLeagueSettings(input: {
   const positionLimits = normalizeDraftPositionLimits(
     rosterInput.positionLimits ?? body.positionLimits ?? prismaLeague.settings.positionLimitsJson
   );
+  const totalRosterSpots =
+    getRosterSizeFromPositionLimits(positionLimits) +
+    getBenchSizeFromPositionLimits(positionLimits);
+  const currentKeeperCount = prismaLeague.settings.keeperCount ?? 0;
+  const keeperCountInput = draftInput.keeperCount ?? body.keeperCount;
+  const isWholeKeeperInput =
+    (typeof keeperCountInput === 'number' && Number.isInteger(keeperCountInput)) ||
+    (typeof keeperCountInput === 'string' && /^\d+$/.test(keeperCountInput.trim()));
+  const parsedKeeperCount = isWholeKeeperInput ? parseOptionalInteger(keeperCountInput) : undefined;
+  if (
+    keeperCountInput !== undefined &&
+    (parsedKeeperCount === undefined || !isValidKeeperCount(parsedKeeperCount, totalRosterSpots))
+  ) {
+    const cap = Math.min(MAX_KEEPER_COUNT, totalRosterSpots);
+    return {
+      ok: false,
+      status: 400,
+      body: { error: `Keepers per team must be a whole number between 0 and ${cap}` },
+    };
+  }
+  const nextKeeperCount =
+    parsedKeeperCount !== undefined
+      ? parsedKeeperCount
+      : Math.min(currentKeeperCount, MAX_KEEPER_COUNT, totalRosterSpots);
+  const keeperCountChanged = nextKeeperCount !== currentKeeperCount;
+
+  const keeperLockAtInput =
+    'keeperLockAt' in draftInput
+      ? draftInput.keeperLockAt
+      : 'keeperLockAt' in body
+        ? body.keeperLockAt
+        : undefined;
+  let nextKeeperLockAt: Date | null | undefined;
+  if (nextKeeperCount === 0) {
+    nextKeeperLockAt = null;
+  } else if (keeperLockAtInput !== undefined) {
+    if (
+      keeperLockAtInput === null ||
+      (typeof keeperLockAtInput === 'string' && keeperLockAtInput.trim().length === 0)
+    ) {
+      nextKeeperLockAt = null;
+    } else {
+      const parsedLockAt = parseOptionalDate(keeperLockAtInput);
+      if (!parsedLockAt) {
+        return {
+          ok: false,
+          status: 400,
+          body: { error: 'Keeper lock deadline must be a valid date and time' },
+        };
+      }
+      nextKeeperLockAt = parsedLockAt;
+    }
+  }
+  const currentKeeperLockAtMs = prismaLeague.settings.keeperLockAt?.getTime() ?? null;
+  const nextKeeperLockAtMs =
+    nextKeeperLockAt === undefined ? currentKeeperLockAtMs : (nextKeeperLockAt?.getTime() ?? null);
+  const keeperLockAtChanged = nextKeeperLockAtMs !== currentKeeperLockAtMs;
+
   const draftType = normalizeDraftType(
     draftInput.draftType ?? body.draftType,
     prismaLeague.settings.draftType
@@ -544,6 +607,8 @@ export async function updateLeagueSettings(input: {
     ) ||
     draftType !== prismaLeague.settings.draftType ||
     pickOrderChanged ||
+    keeperCountChanged ||
+    keeperLockAtChanged ||
     formatChanged;
 
   // No Losers changes how every round scores, so moving into or out of it is also a scoring change.
@@ -668,6 +733,8 @@ export async function updateLeagueSettings(input: {
         ...(nextOvernightPauseEndHour !== undefined
           ? { overnightPauseEndHour: nextOvernightPauseEndHour }
           : {}),
+        ...(keeperCountChanged ? { keeperCount: nextKeeperCount } : {}),
+        ...(nextKeeperLockAt !== undefined ? { keeperLockAt: nextKeeperLockAt } : {}),
         draftType,
         // Setting the order on the Draft tab writes this too, so an unchanged value is left alone.
         ...(pickOrderChanged ? { pickOrder: pickOrder === 'manual' ? 'MANUAL' : 'RANDOM' } : {}),
@@ -705,6 +772,37 @@ export async function updateLeagueSettings(input: {
     }
     if (pickOrderChanged && pickOrder === 'random') {
       await redrawScheduledDraftOrder(tx, { leagueId: id, actorMemberId });
+    }
+    if (
+      keeperCountChanged &&
+      nextKeeperCount < currentKeeperCount &&
+      prismaLeague.activeSeasonId &&
+      tx.leagueKeeper
+    ) {
+      if (nextKeeperCount === 0) {
+        await tx.leagueKeeper.deleteMany({
+          where: { leagueId: id, seasonId: prismaLeague.activeSeasonId },
+        });
+      } else {
+        const existingKeepers = await tx.leagueKeeper.findMany({
+          where: { leagueId: id, seasonId: prismaLeague.activeSeasonId },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          select: { id: true, memberId: true },
+        });
+        const countByMember = new Map<string, number>();
+        const excessIds: string[] = [];
+        for (const row of existingKeepers) {
+          const seen = countByMember.get(row.memberId) ?? 0;
+          if (seen >= nextKeeperCount) {
+            excessIds.push(row.id);
+          } else {
+            countByMember.set(row.memberId, seen + 1);
+          }
+        }
+        if (excessIds.length > 0) {
+          await tx.leagueKeeper.deleteMany({ where: { id: { in: excessIds } } });
+        }
+      }
     }
     return { refused: null, draftStarted: lockedDraftStarted };
   });

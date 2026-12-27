@@ -264,6 +264,7 @@ export class DraftProjectionService {
             teamName: pick.member.teamName,
           },
           auto: pick.auto,
+          isKeeper: Boolean(pick.isKeeper),
           madeAt: pick.madeAt.toISOString(),
         })),
       },

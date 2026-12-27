@@ -132,6 +132,20 @@ slot overrides never point at stale slots. `calculateDraftTurn`, `DraftProjectio
 `buildDraftRoomSequence` all resolve pick ownership through `DraftPickOwnership`, so live turn
 enforcement, auto-pick, roster projection, and the pick train reflect traded picks consistently.
 
+### Keeper and dynasty retention
+
+`LeagueSettings.keeperCount` (`0..22`, default `0` for redraft) controls how many active players
+from the previous season's final roster (`LeaguePriorRosterPlayer`, snapshotted during
+`startNextSeason`) each drafting team may retain before the draft starts, optionally gated for
+non-commissioners by `LeagueSettings.keeperLockAt`. Selections live in `LeagueKeeper` scoped to
+`(leagueId, seasonId, memberId, playerId)` and are managed through `GET` and
+`PUT /api/leagues/[id]/keepers` under the League row lock (`LEAGUE_FORMAT_CHANGED` audit row with
+reason `KEEPERS_UPDATED`). When `startDraft` runs, each drafting team's locked keepers are
+materialised as `Pick` rows (`isKeeper: true`) in that team's earliest owned pick slots (honouring
+`DraftPickOwnership` swaps and positional roster limits), removed from all pre-draft queues, and
+skipped automatically by `findNextUnfilledPick` / `buildNextDraftState` so the live draft opens on
+the first unfilled pick and projects kept players straight onto each team's roster.
+
 ## Queue and watchlist
 
 Queues and watchlists are user- and draft-scoped. Server commands validate membership, player identity,
