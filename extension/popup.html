@@ -19,9 +19,15 @@
     </header>
 
     <main class="content">
+      <div class="sync-row">
+        <span id="syncStatus" role="status" class="sync-text">Checking Statly…</span>
+        <button id="refreshBtn" type="button" class="btn btn-outline btn-sm">Refresh</button>
+      </div>
+
       <section id="leagueSection" class="card" hidden>
         <label for="leagueSelect" class="field-label">Active league</label>
         <select id="leagueSelect" class="field"></select>
+        <nav id="quickLinks" class="quick-links" aria-label="League quick links"></nav>
       </section>
 
       <section id="matchupSection" class="card">
@@ -39,8 +45,8 @@
           <h2 class="card-title">Move a league to Statly</h2>
         </div>
         <p class="card-copy">
-          Open your AFL Fantasy, SuperCoach, or Ultimate Footy ladder tab and import every team into
-          Statly in one click.
+          Open your Keeper Fantasy, AFL Fantasy, SuperCoach, or Ultimate Footy ladder tab and import
+          every team into Statly in one click.
         </p>
         <div class="btn-row">
           <button id="importDomBtn" type="button" class="btn btn-primary">
@@ -58,7 +64,10 @@
           <input id="badgesToggle" type="checkbox" checked />
           <span>
             <strong>9-Cat player badges</strong>
-            <small>FootyWire, AFL.com.au, DFS Australia &amp; FanFooty</small>
+            <small>
+              FootyWire, AFL.com.au, DFS Australia, FanFooty, Wheelo Ratings, Zero Hanger &amp;
+              Keeper Fantasy
+            </small>
           </span>
         </label>
       </section>
