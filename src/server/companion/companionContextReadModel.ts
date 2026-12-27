@@ -8,7 +8,9 @@ import {
   type LeagueMatchupCard,
   type LeagueMatchupCategoryRow,
 } from '@/server/leagues/matchupReadModel';
+import { getTransactionWindow } from '@/server/leagues/transactionWindow';
 import { resolveCurrentStatsSeason } from '@/server/players/currentStatsSeason';
+import { loadLeaguePlayerStatuses } from '@/server/players/leaguePlayers';
 import { getCategoryRankings } from '@/server/rankings/getCategoryRankings';
 import {
   FANTASY_CATEGORIES,
@@ -37,7 +39,7 @@ export interface CompanionLeagueSummary {
   categories: FantasyCategoryKey[];
 }
 
-export type CompanionPlayerAvailability = 'your-team' | 'owned' | 'free-agent';
+export type CompanionPlayerAvailability = 'your-team' | 'owned' | 'waivers' | 'free-agent';
 
 export interface CompanionPlayerBadgeEntry {
   id: string;
@@ -242,18 +244,8 @@ export async function loadCompanionContext(input: {
   const season = await resolveCurrentStatsSeason();
 
   // Fail closed on Prisma or live-stats errors (AGENTS.md Review Rule 4) rather than caching degraded state.
-  const [rosterRows, rankingsResult, activePlayers, matchupModel] = await Promise.all([
-    prisma.leagueRosterPlayer.findMany({
-      where: {
-        leagueId: activeLeagueSummary.id,
-        member: { isActive: true },
-      },
-      select: {
-        playerId: true,
-        memberId: true,
-        member: { select: { teamName: true, isActive: true } },
-      },
-    }),
+  const [window, rankingsResult, activePlayers, matchupModel] = await Promise.all([
+    getTransactionWindow(activeLeagueSummary.id, prisma, { memberId: activeMembership.id }),
     getCategoryRankings({
       season,
       limit: 0,
@@ -272,25 +264,35 @@ export async function loadCompanionContext(input: {
     }),
   ]);
 
-  const rosterOwnerByPlayerId = new Map<string, { memberId: string; teamName: string }>();
-  for (const row of rosterRows) {
-    if (row.member.isActive) {
-      rosterOwnerByPlayerId.set(row.playerId, {
-        memberId: row.memberId,
-        teamName: row.member.teamName,
-      });
-    }
-  }
+  const statuses = await loadLeaguePlayerStatuses(
+    {
+      leagueId: activeLeagueSummary.id,
+      memberId: activeMembership.id,
+      // BR-12: inside its exclusive window the Bloodsucker takes anyone unowned, held or not.
+      ignoresWaivers: window.open && window.bloodsuckerExclusive === true,
+    },
+    [
+      ...new Set([
+        ...rankingsResult.players.map((player) => player.playerId),
+        ...activePlayers.map((player) => player.id),
+      ]),
+    ]
+  );
 
   const resolveAvailability = (
     playerId: string
   ): { availability: CompanionPlayerAvailability; ownerTeamName: string | null } => {
-    const owner = rosterOwnerByPlayerId.get(playerId) ?? null;
-    if (!owner) return { availability: 'free-agent', ownerTeamName: null };
-    return {
-      availability: owner.memberId === activeMembership.id ? 'your-team' : 'owned',
-      ownerTeamName: owner.teamName,
-    };
+    const status = statuses.get(playerId);
+    switch (status?.kind) {
+      case 'yours':
+        return { availability: 'your-team', ownerTeamName: activeMembership.teamName };
+      case 'owned':
+        return { availability: 'owned', ownerTeamName: status.teamName };
+      case 'waivers':
+        return { availability: 'waivers', ownerTeamName: null };
+      default:
+        return { availability: 'free-agent', ownerTeamName: null };
+    }
   };
 
   const seenPlayerIds = new Set<string>();

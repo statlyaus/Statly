@@ -263,6 +263,8 @@ export function useDraftCommands({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             queue: queuePayload,
+            // Lets the server keep players queued on another device since this list loaded.
+            basePlayerIds: toArray<string>(me?.queue).map(String),
           }),
         });
 

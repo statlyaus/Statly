@@ -96,7 +96,7 @@ describe('choosing Bloodsucker in league settings (BR-03)', () => {
       leagueFormat: 'BLOODSUCKER',
       bloodsuckerMemberId: 'member-2',
     });
-    expect(body.waiver).toMatchObject({ waiverRule: 'rolling', faabBudget: null });
+    expect(body.waiver).toEqual({ faabBudget: null });
   });
 });
 
@@ -165,7 +165,8 @@ describe('choosing No Losers in league settings (No Losers BR-01, BR-03, BR-04)'
     const putCall = authenticatedFetchMock.mock.calls.find(([, init]) => init?.method === 'PUT');
     const body = JSON.parse(putCall?.[1].body as string);
     expect(body.format).toMatchObject({ leagueFormat: 'NO_LOSERS' });
-    expect(body.waiver).toMatchObject({ waiverRule: 'rolling', faabBudget: 100 });
+    // The budget was not touched, so it is not sent and the stored one stands.
+    expect(body.waiver).toEqual({});
   });
 });
 

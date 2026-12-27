@@ -390,6 +390,21 @@ describe('legacy lineup normalization and locks', () => {
       data: { lockedAt: newLockedAt },
     });
   });
+
+  it('frees a player whose match was postponed after his lock was stamped', async () => {
+    const lockedAt = new Date('2026-07-17T09:00:00.000Z');
+    const locks = await synchronizeLineupPlayerLocks({
+      now: new Date('2026-07-18T10:00:00.000Z'),
+      players: [{ id: 'row', playerId: 'player', lockedAt }],
+      gameStartsByPlayerId: new Map([['player', new Date('2026-07-20T09:00:00.000Z')]]),
+    });
+
+    expect(locks.size).toBe(0);
+    expect(mocks.prisma.leagueLineupPlayer.updateMany).toHaveBeenCalledWith({
+      where: { id: 'row', lockedAt },
+      data: { lockedAt: null },
+    });
+  });
 });
 
 describe('save boundary invariants', () => {
@@ -473,7 +488,7 @@ describe('save boundary invariants', () => {
     expect(result).toMatchObject({
       ok: false,
       code: 'INVALID_LINEUP',
-      errors: ['Slot index for player-1 must be a non-negative integer.'],
+      errors: ['Slot index for Player One must be a non-negative integer.'],
     });
     expect(mocks.prisma.leagueLineup.upsert).not.toHaveBeenCalled();
     expect(mocks.prisma.leagueLineupPlayer.createMany).not.toHaveBeenCalled();
@@ -504,7 +519,7 @@ describe('save boundary invariants', () => {
     expect(result).toMatchObject({
       ok: false,
       code: 'INVALID_LINEUP',
-      errors: ['Slot index for player-1 must be a non-negative integer.'],
+      errors: ['Slot index for Player One must be a non-negative integer.'],
     });
     expect(mocks.prisma.leagueLineup.upsert).not.toHaveBeenCalled();
   });
@@ -674,7 +689,7 @@ describe('players whose AFL game start is unknown', () => {
     expect(result).toMatchObject({
       ok: false,
       code: 'INVALID_LINEUP',
-      errors: ['Player unmatched-player is locked and must remain in place.'],
+      errors: ['Player One is locked and must remain in place.'],
     });
     expect(mocks.prisma.leagueLineupPlayer.deleteMany).not.toHaveBeenCalled();
     // No lock time is invented for him: nothing is written to his row.
@@ -695,7 +710,7 @@ describe('players whose AFL game start is unknown', () => {
       ok: false,
       code: 'INVALID_LINEUP',
       errors: [
-        'Player unmatched-player is locked: his AFL game start time is not known and the round has started.',
+        'Player One is locked: his AFL game start time is not known and the round has started.',
       ],
     });
     expect(mocks.prisma.leagueLineupPlayer.createMany).not.toHaveBeenCalled();
@@ -760,7 +775,7 @@ describe('players whose AFL game start is unknown', () => {
 
     expect(result).toMatchObject({
       ok: false,
-      errors: ['Player unmatched-player is locked and must remain in place.'],
+      errors: ['Player One is locked and must remain in place.'],
     });
   });
 });

@@ -208,6 +208,21 @@ export function useCompetitionSettings({
     });
   }
 
+  /** Imported teams nobody has claimed, or 0 when that cannot be read: it only adds a warning. */
+  async function countUnclaimedTeams(): Promise<number> {
+    try {
+      const response = await authenticatedFetch(
+        `/api/leagues/${encodeURIComponent(leagueId)}/migration-slots`,
+        undefined,
+        currentUserId
+      );
+      const payload = (await response.json()) as { data?: { slots?: { status: string }[] } };
+      return payload.data?.slots?.filter((slot) => slot.status === 'UNCLAIMED').length ?? 0;
+    } catch {
+      return 0;
+    }
+  }
+
   async function publish() {
     if (!effectiveRules) return;
     await mutate({
@@ -299,6 +314,7 @@ export function useCompetitionSettings({
     preflightSummary,
     saveRules,
     publish,
+    countUnclaimedTeams,
     saveFallbackDeadline,
     saveFixture,
     deleteFixture,

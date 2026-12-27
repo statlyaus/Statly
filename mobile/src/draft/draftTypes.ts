@@ -114,7 +114,11 @@ export interface LeagueDraftAnswer {
 /** GET /api/leagues/[id]/settings */
 export interface LeagueDraftSettingsAnswer {
   roster: { positionLimits: DraftPositionLimits };
-  draft: { timeZone: string };
+  draft: {
+    timeZone: string;
+    overnightPauseStartHour?: number | null;
+    overnightPauseEndHour?: number | null;
+  };
 }
 
 interface PickEvent extends DraftBoardPick {

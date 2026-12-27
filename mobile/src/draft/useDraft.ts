@@ -202,20 +202,28 @@ export function useDraftPlayers(draftId: string, enabled: boolean) {
 export function useDraftQueue(draftId: string, enabled: boolean) {
   const client = useQueryClient();
   const queryKey = draftKeys.queue(draftId);
+  /** What the server last gave this phone, or took from it. */
+  const savedIds = useRef<string[] | null>(null);
   const query = useQuery({
     queryKey,
-    queryFn: ({ signal }) => loadQueue(draftId, signal),
+    queryFn: async ({ signal }) => {
+      const queue = await loadQueue(draftId, signal);
+      savedIds.current = queue.map((item) => item.playerId);
+      return queue;
+    },
     enabled,
   });
   const save = useMutation({
     mutationKey: queryKey,
     scope: { id: queryKey.join() },
-    mutationFn: (next: DraftQueueItem[]) =>
-      saveQueue(
-        draftId,
-        next.map((item) => item.playerId)
-      ),
-    onMutate: async (next) => {
+    mutationFn: async ({ next, shown }: { next: DraftQueueItem[]; shown: DraftQueueItem[] }) => {
+      const ids = next.map((item) => item.playerId);
+      // Not what was on screen: after a refused save that holds players the server never got.
+      savedIds.current ??= shown.map((item) => item.playerId);
+      await saveQueue(draftId, ids, savedIds.current);
+      savedIds.current = ids;
+    },
+    onMutate: async ({ next }) => {
       await client.cancelQueries({ queryKey });
       client.setQueryData(queryKey, next);
     },
@@ -227,7 +235,7 @@ export function useDraftQueue(draftId: string, enabled: boolean) {
   });
   const change = (edit: (queue: DraftQueueItem[]) => DraftQueueItem[]) => {
     const shown = client.getQueryData<DraftQueueItem[]>(queryKey);
-    if (shown) save.mutate(edit(shown));
+    if (shown) save.mutate({ next: edit(shown), shown });
   };
   return {
     query,

@@ -94,6 +94,27 @@ describe('findPlayersLockedForMove', () => {
     });
   });
 
+  it.each(['in_progress', 'final'])(
+    'locks a player whose match is %s though its start time is still ahead',
+    async (status) => {
+      getRoundMatchesResult.mockResolvedValue({
+        ok: true,
+        matches: [{ ...match('Geelong', 'Hawthorn', '2026-07-19T04:00:00.000Z'), status }],
+      });
+      // `now` is always taken a moment before the matches are read.
+      const now = new Date(NOW.getTime() - 2_000);
+      const result = await findPlayersLockedForMove({
+        leagueId: 'league-1',
+        playerIds: ['later'],
+        now,
+        nowTakenAt: now.getTime(),
+      });
+
+      expect(result.ok && result.lockedPlayers.map((player) => player.playerId)).toContain('later');
+      expect(result.ok && hasMoveTimingExpired(result)).toBe(false);
+    }
+  );
+
   it("locks a player whose game in the round in progress has started, from the fixture's start time", async () => {
     const result = await findPlayersLockedForMove({
       leagueId: 'league-1',

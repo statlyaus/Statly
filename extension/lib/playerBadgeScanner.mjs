@@ -36,6 +36,7 @@ function formatAvailabilityTag(player) {
   if (player.availability === 'owned') {
     return player.ownerTeamName ? `Owned (${player.ownerTeamName})` : 'Owned';
   }
+  if (player.availability === 'waivers') return 'Waivers';
   if (player.availability === 'free-agent') return 'FA';
   return null;
 }
@@ -59,7 +60,7 @@ function formatBadgeText(player) {
 
 function buildBadgeHref(origin, player, options) {
   const encodedPlayer = encodeURIComponent(player.id);
-  if (options?.leagueId && player.availability === 'free-agent') {
+  if (options?.leagueId && ['free-agent', 'waivers'].includes(player.availability)) {
     return `${origin}/leagues/${encodeURIComponent(options.leagueId)}?tab=waivers&playerId=${encodedPlayer}`;
   }
   return `${origin}/players/${encodedPlayer}`;
@@ -117,6 +118,18 @@ function isInsideForbiddenAncestor(node, stopRoot) {
   return false;
 }
 
+/** Names two or more players have. The page gives only a name, so a badge could be the wrong player's. */
+function findSharedNames(players) {
+  const idByName = new Map();
+  const shared = new Set();
+  for (const player of players) {
+    const key = normalizeFullName(player?.name).toLowerCase();
+    if (idByName.has(key) && idByName.get(key) !== player.id) shared.add(key);
+    idByName.set(key, player?.id);
+  }
+  return shared;
+}
+
 /**
  * Scans `root` for full "First Last" AFL player names (requiring >= 2 tokens to avoid bare-surname
  * false positives) and appends idempotent, XSS-safe 9-Cat + league availability pills.
@@ -127,11 +140,13 @@ export function annotatePlayerBadgesInRoot(root, players, options = {}) {
 
   const playerByLowerName = new Map();
   const patternEntries = [];
+  const sharedNames = findSharedNames(players);
 
   for (const player of players) {
     const clean = normalizeFullName(player?.name);
     if (!clean || clean.split(' ').length < 2) continue;
     const key = clean.toLowerCase();
+    if (sharedNames.has(key)) continue;
     if (playerByLowerName.has(key)) continue;
     playerByLowerName.set(key, player);
     patternEntries.push({ length: clean.length, source: buildNameRegexSource(clean) });

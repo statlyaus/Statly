@@ -1,4 +1,9 @@
 import { getDraftPickCoordinate, type DraftOrderType } from '@/lib/draftOrder';
+import {
+  formatHourLabel,
+  isTimeInQuietHours,
+  type OvernightPauseWindow,
+} from '@/lib/draftQuietHours';
 import { resolvePickOwnerMemberId, type DraftPickOwnershipEntry } from '@/lib/draftPickOwnership';
 import { POSITION_LIMIT_KEYS, type DraftPositionLimits } from '@/lib/draftSettings';
 import { autoFillLineup, positionSuitsSlot } from '@/lib/leagues/lineupAutoFill';
@@ -40,6 +45,8 @@ export interface DraftRoom {
   blockers: DraftReadinessBlocker[];
   startAt: string | null;
   timeZone: string;
+  /** The hours a slow draft's clock stands still, in the league's time zone. */
+  overnightPause: OvernightPauseWindow | null;
   limits: DraftPositionLimits;
   memberCount: number;
   maxTeams: number;
@@ -163,19 +170,33 @@ export function clockPhase(clock: DraftClock, left: number): ClockPhase {
   return left <= -OVERDUE_GRACE_SECONDS ? 'overdue' : 'finalising';
 }
 
+/** Counts down in minutes and seconds, or in hours and minutes for a slow draft, as on the site. */
 export function clockText(seconds: number): string {
+  if (seconds >= 3_600) {
+    return `${Math.floor(seconds / 3_600)}h ${Math.floor((seconds % 3_600) / 60)}m`;
+  }
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
 export function spokenClock(seconds: number): string {
-  const minutes = Math.floor(seconds / 60);
-  const rest = seconds % 60;
+  const hours = Math.floor(seconds / 3_600);
+  const minutes = Math.floor((seconds % 3_600) / 60);
+  // Seconds are noise beside hours.
+  const rest = hours ? 0 : seconds % 60;
   return [
+    hours ? plural(hours, 'hour', 'hours') : null,
     minutes ? plural(minutes, 'minute', 'minutes') : null,
-    rest || !minutes ? plural(rest, 'second', 'seconds') : null,
+    rest || (!hours && !minutes) ? plural(rest, 'second', 'seconds') : null,
   ]
     .filter(Boolean)
     .join(' ');
+}
+
+/** Why a slow draft's clock allows more time than usual tonight, or null outside those hours. */
+export function overnightLine(room: DraftRoom, now: number): string | null {
+  const pause = room.overnightPause;
+  if (!pause || !isTimeInQuietHours(new Date(now), room.timeZone, pause)) return null;
+  return `Overnight pause. The pick clock starts again at ${formatHourLabel(pause.endHour)}`;
 }
 
 /** What to say as the clock passes 30, 10 and 0 seconds, or null between them. */

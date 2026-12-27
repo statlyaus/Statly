@@ -84,6 +84,8 @@ async function loadConsensusAdp(
       const seasonRows = (await groupBy({
         by: ['playerId'],
         where: {
+          // A kept player takes an early pick slot whatever he is worth, so he says nothing here.
+          isKeeper: false,
           draft: {
             status: 'COMPLETED',
             totalPicks: { gte: MIN_COMPLETED_DRAFT_PICKS },
@@ -103,6 +105,8 @@ async function loadConsensusAdp(
       const fallbackRows = (await groupBy({
         by: ['playerId'],
         where: {
+          // A kept player takes an early pick slot whatever he is worth, so he says nothing here.
+          isKeeper: false,
           draft: {
             status: 'COMPLETED',
             totalPicks: { gte: MIN_COMPLETED_DRAFT_PICKS },

@@ -506,6 +506,41 @@ describe('DraftPrivateStateService', () => {
     expect(prisma.transactionClient.preDraftQueue.createMany).not.toHaveBeenCalled();
   });
 
+  it('keeps players queued or removed on another device since the list was loaded', async () => {
+    resolveCanonicalPlayerIds.mockImplementation(
+      async (ids: string[]) => new Map(ids.map((id) => [id, id]))
+    );
+    prisma.transactionClient.player.findMany.mockImplementation(
+      async ({ where }: { where: { id: { in: string[] } } }) =>
+        where.id.in.map((id) => ({ id, active: true }))
+    );
+    prisma.transactionClient.preDraftQueue.findMany.mockResolvedValue([
+      { ...queueRow('stays', 1), notes: null },
+      { ...queueRow('from-phone', 2), notes: 'phone note' },
+    ]);
+
+    // This tab loaded [stays, removed-on-phone] and now queues one more player.
+    await new DraftPrivateStateService().replacePreDraftQueue({
+      ...actor,
+      unresolvedPlayerPolicy: 'reject',
+      basePlayerIds: ['stays', 'removed-on-phone'],
+      queue: [
+        { playerId: 'stays', rank: 1 },
+        { playerId: 'removed-on-phone', rank: 2 },
+        { playerId: 'new-here', rank: 3 },
+      ],
+    });
+
+    const [{ data }] = prisma.transactionClient.preDraftQueue.createMany.mock.calls[0];
+    expect(
+      data.map((row: { playerId: string; notes?: string }) => [row.playerId, row.notes])
+    ).toEqual([
+      ['stays', undefined],
+      ['new-here', undefined],
+      ['from-phone', 'phone note'],
+    ]);
+  });
+
   it('reports unknown players while persisting valid entries for compatibility callers', async () => {
     resolveCanonicalPlayerIds.mockResolvedValue(
       new Map([['available-player', 'available-player']])

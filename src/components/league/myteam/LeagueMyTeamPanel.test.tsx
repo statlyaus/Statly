@@ -304,6 +304,37 @@ describe('LeagueMyTeamPanel', () => {
     expect(screen.getByText('2 changes to confirm')).toBeInTheDocument();
   });
 
+  it('holds moves while a save runs, then drops only the player who left the squad', async () => {
+    const refused = 'Wing Man is no longer in your squad.';
+    let answer: (value: unknown) => void = () => undefined;
+    let gets = 0;
+    authenticatedFetchMock.mockImplementation((_url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') return new Promise((resolve) => (answer = resolve));
+      const next = payload();
+      return respond(
+        gets++ === 0
+          ? next
+          : payload({
+              rosterPlayers: next.data.rosterPlayers.filter((player) => player.name !== 'Wing Man'),
+            })
+      );
+    });
+
+    render(<LeagueMyTeamPanel leagueId="league-1" currentUserId="user-1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Fill empty spots' }));
+    expect(screen.getAllByRole('button', { name: /^Move / }).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm lineup' }));
+    expect(screen.queryByRole('button', { name: /^Move / })).not.toBeInTheDocument();
+
+    answer({
+      ok: false,
+      json: async () => ({ code: 'INVALID_LINEUP', details: [refused] }),
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(`Not saved: ${refused}`);
+    await waitFor(() => expect(screen.queryByText('Wing Man')).not.toBeInTheDocument());
+    expect(screen.getByText('1 change to confirm')).toBeInTheDocument();
+  });
+
   it('loads what another device saved and keeps your changes on top to check', async () => {
     const movedElsewhere = payload({
       players: [{ playerId: 'def-2', slot: 'DEF', slotIndex: 0, lockedAt: null }],

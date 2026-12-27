@@ -36,6 +36,9 @@ const prismaMocks = vi.hoisted(() => ({
   aflMatch: {
     findMany: vi.fn(),
   },
+  leagueKeeper: {
+    findMany: vi.fn(),
+  },
   preDraftQueue: {
     findMany: vi.fn(),
   },
@@ -140,6 +143,7 @@ describe('GET /api/leagues/[id]/players', () => {
     prismaMocks.leagueMember.findFirst.mockResolvedValue({ id: 'member-1' });
     prismaMocks.preDraftQueue.findMany.mockResolvedValue([{ playerId: 'p-daicos', rank: 1 }]);
     prismaMocks.draftWatchlist.findMany.mockResolvedValue([{ playerId: 'p-houston', priority: 1 }]);
+    prismaMocks.leagueKeeper.findMany.mockResolvedValue([]);
     prismaMocks.injuryListSnapshot.findFirst.mockResolvedValue(null);
     prismaMocks.pick.groupBy.mockResolvedValue([]);
     prismaMocks.draft.findMany.mockResolvedValue([]);

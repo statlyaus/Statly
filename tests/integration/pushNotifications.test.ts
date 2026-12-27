@@ -322,7 +322,7 @@ describe('phone notifications', () => {
     });
   });
 
-  it('drops a stale turn at the draft after two minutes and other news after an hour', async () => {
+  it('drops a turn nothing knows about, and other news after an hour', async () => {
     await phone(BEN);
     await queue({ eventKey: `${ID}-clock`, eventType: 'DRAFT_ON_THE_CLOCK' });
     await queue({ eventKey: `${ID}-other` });
@@ -332,7 +332,10 @@ describe('phone notifications', () => {
       now: minutesFromNow(3),
     });
     expect(result).toMatchObject({ checked: 2, sent: 1, skipped: 1 });
-    expect((await rows())[0]).toMatchObject({ status: 'SKIPPED', lastError: 'Too old to send' });
+    expect((await rows())[0]).toMatchObject({
+      status: 'SKIPPED',
+      lastError: 'The turn has passed',
+    });
 
     await queue({ eventKey: `${ID}-late` });
     await dispatchPendingPushNotifications(prisma, {
@@ -467,6 +470,60 @@ describe('phone notifications', () => {
       // The last pick has nobody after it.
       expect((await pick(ANN, PLAYERS[3])).isComplete).toBe(true);
       expect(await rows()).toHaveLength(2);
+    });
+
+    const send = (minutes: number, expo = fakeExpo()) =>
+      dispatchPendingPushNotifications(prisma, {
+        fetchImpl: expo.fetchImpl,
+        now: minutesFromNow(minutes),
+      }).then((result) => ({ result, sent: expo.sent() }));
+
+    it('still tells a coach whose clock runs for hours when the send is late', async () => {
+      await phone(BEN);
+      await pick(ANN, PLAYERS[0]);
+      await prisma.draft.update({
+        where: { id: DRAFT },
+        data: { pickDeadlineAt: minutesFromNow(12 * 60) },
+      });
+      const { result, sent } = await send(3 * 60);
+      expect(result).toMatchObject({ sent: 1 });
+      // A phone that is off is told for as long as the turn lasts.
+      expect(sent[0].ttl).toBeGreaterThan(8 * 60 * 60);
+    });
+
+    it('does not tell a coach whose turn has passed or whose draft is paused', async () => {
+      await phone(ANN);
+      await phone(BEN);
+      await pick(ANN, PLAYERS[0]);
+      await pick(BEN, PLAYERS[1]);
+      await pick(BEN, PLAYERS[2]);
+      await service.pauseDraft({ draftId: DRAFT, actorUserId: ANN });
+      const { result, sent } = await send(0);
+      expect(result).toMatchObject({ sent: 0, skipped: 2 });
+      expect(sent).toEqual([]);
+
+      // The clock starts again, so the coach on it is told after all.
+      await service.resumeDraft({ draftId: DRAFT, actorUserId: ANN });
+      expect((await send(0)).sent).toEqual([
+        expect.objectContaining({ to: token(ANN), title: 'You are on the clock' }),
+      ]);
+    });
+
+    it('tells the coach again after a long pause, not after a short one', async () => {
+      await phone(BEN);
+      await pick(ANN, PLAYERS[0]);
+      expect((await send(0)).sent).toHaveLength(1);
+      const restart = async () => {
+        await service.pauseDraft({ draftId: DRAFT, actorUserId: ANN });
+        await service.resumeDraft({ draftId: DRAFT, actorUserId: ANN });
+        return (await send(0)).sent;
+      };
+      expect(await restart()).toEqual([]);
+      await prisma.notificationDelivery.updateMany({
+        where: { userId: BEN },
+        data: { sentAt: minutesFromNow(-60) },
+      });
+      expect(await restart()).toHaveLength(1);
     });
 
     it('tells the coach a pick was traded to, not the one it came from', async () => {

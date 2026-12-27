@@ -56,7 +56,9 @@ One NDJSON line per unscored side. The summary printed at the end counts the cla
 A team with no players no longer leaves a matchup unscored: it
 [forfeits](../product/league-competition-rules.md#forfeits) when the round is scored. That does not repair
 a round that is already `FINAL` with an unscored matchup; recalculating one is still refused (below). A
-team with roster rows and no lineup is a data error and does not forfeit.
+team with roster rows and no lineup is a data error and does not forfeit. A saved lineup with nobody in it
+(a drop or a trade can empty one) is filled with the default team when the round is scored, as if it had
+never been saved.
 
 | Classification           | Meaning                                                                          | Next step                                                 |
 | ------------------------ | -------------------------------------------------------------------------------- | --------------------------------------------------------- |

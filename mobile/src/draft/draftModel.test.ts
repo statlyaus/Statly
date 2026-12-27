@@ -4,6 +4,9 @@ import {
   applyDraftEvent,
   clockMilestone,
   clockPhase,
+  clockText,
+  overnightLine,
+  spokenClock,
   moveInQueue,
   neededLine,
   nextPickFor,
@@ -151,6 +154,26 @@ it('counts down on the server’s time when the phone’s clock is wrong', () =>
   expect(left(-90_000, NOW - 90_000 + 45_000)).toBe(15);
   expect(clockPhase(board.clock, left(0, NOW + 61_000))).toBe('finalising');
   expect(clockPhase(board.clock, left(0, NOW + 76_000))).toBe('overdue');
+});
+
+it('reads a slow draft’s clock in hours', () => {
+  expect(clockText(12 * 3_600 + 5 * 60 + 9)).toBe('12h 5m');
+  expect(clockText(3_599)).toBe('59:59');
+  expect(spokenClock(12 * 3_600 + 60)).toBe('12 hours 1 minute');
+  expect(spokenClock(3_600)).toBe('1 hour');
+});
+
+it('says when the clock starts again overnight', () => {
+  const slow = {
+    ...room,
+    timeZone: 'Australia/Melbourne',
+    overnightPause: { startHour: 22, endHour: 7 },
+  };
+  expect(overnightLine(slow, Date.parse('2030-01-10T12:30:00Z'))).toBe(
+    'Overnight pause. The pick clock starts again at 7:00 am'
+  );
+  expect(overnightLine(slow, Date.parse('2030-01-10T02:00:00Z'))).toBeNull();
+  expect(overnightLine(room, Date.parse('2030-01-10T12:30:00Z'))).toBeNull();
 });
 
 it('says each milestone once, even when ticks are missed', () => {

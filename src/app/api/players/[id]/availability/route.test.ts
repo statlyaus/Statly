@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   leagueRosterPlayerFindMany: vi.fn(),
   loggerError: vi.fn(),
   pickFindMany: vi.fn(),
+  leagueKeeperFindMany: vi.fn(),
   playerFindMany: vi.fn(),
   teamActionFindMany: vi.fn(),
 }));
@@ -25,6 +26,7 @@ vi.mock('@/lib/prisma', () => ({
     leagueMember: { findMany: mocks.leagueMemberFindMany },
     leagueRosterPlayer: { findMany: mocks.leagueRosterPlayerFindMany },
     pick: { findMany: mocks.pickFindMany },
+    leagueKeeper: { findMany: mocks.leagueKeeperFindMany },
     player: { findMany: mocks.playerFindMany },
     teamAction: { findMany: mocks.teamActionFindMany },
   },
@@ -56,6 +58,7 @@ describe('GET /api/players/[id]/availability', () => {
     mocks.playerFindMany.mockResolvedValue([{ id: 'player-1' }]);
     mocks.leagueRosterPlayerFindMany.mockResolvedValue([]);
     mocks.pickFindMany.mockResolvedValue([]);
+    mocks.leagueKeeperFindMany.mockResolvedValue([]);
     mocks.teamActionFindMany.mockResolvedValue([]);
   });
 
@@ -89,6 +92,26 @@ describe('GET /api/players/[id]/availability', () => {
 
     expect(response.status).toBe(500);
     expect(mocks.loggerError).toHaveBeenCalled();
+  });
+
+  it('names the team keeping a player before the draft, and offers no trade', async () => {
+    mocks.leagueKeeperFindMany.mockResolvedValue([
+      {
+        leagueId: 'league-1',
+        playerId: 'player-1',
+        memberId: 'member-2',
+        member: { userId: 'user-2', teamName: 'Rivals' },
+        league: { settings: { leagueFormat: 'STANDARD', bloodsuckerMemberId: null } },
+      },
+    ]);
+    const body = await (await request()).json();
+
+    expect(body.data.leagues[0]).toMatchObject({
+      status: 'owned',
+      statusLabel: 'Kept',
+      statusDetail: 'Kept by Rivals for the coming draft',
+      action: { type: 'roster', href: '/leagues/league-1?tab=draft' },
+    });
   });
 
   it('uses draft picks for ownership only while the draft is still running', async () => {

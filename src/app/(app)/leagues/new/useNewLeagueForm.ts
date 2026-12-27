@@ -30,7 +30,10 @@ export function getLeagueNameError(value: string): string | null {
   return null;
 }
 
-/** A 4xx carries the server's validation message; anything else gets the generic retry prompt. */
+/**
+ * A 4xx carries the server's own message. Anything else may have come after the league was saved,
+ * and a second try would make a second league.
+ */
 function getCreateLeagueErrorMessage(err: unknown): string {
   const status = (err as { status?: unknown } | null)?.status;
   if (
@@ -42,7 +45,7 @@ function getCreateLeagueErrorMessage(err: unknown): string {
   ) {
     return err.message;
   }
-  return 'League not created. Try again.';
+  return 'We could not confirm that your league was created. Look for it on your dashboard before you try again.';
 }
 
 export function useNewLeagueForm() {

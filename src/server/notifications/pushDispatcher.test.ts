@@ -47,6 +47,8 @@ describe('the Android channel of a phone notification', () => {
             id: eventType,
             userId: 'user-1',
             leagueId: 'league-1',
+            eventKey:
+              eventType === 'DRAFT_ON_THE_CLOCK' ? 'draft:draft-1:on-the-clock:1' : eventType,
             eventType,
             subject: eventType,
             textBody: 'Body',
@@ -56,6 +58,17 @@ describe('the Android channel of a phone notification', () => {
             createdAt: now,
           }))
         ),
+      },
+      draft: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 'draft-1',
+            status: 'LIVE',
+            currentPick: 1,
+            pickDeadlineAt: new Date(now.getTime() + 60_000),
+            schedulingVersion: 1,
+          },
+        ]),
       },
       pushDevice: {
         findMany: vi.fn().mockResolvedValue([{ id: 'phone', userId: 'user-1', token: 'token' }]),

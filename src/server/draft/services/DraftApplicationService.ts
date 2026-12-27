@@ -13,6 +13,7 @@ import {
   onTheClockPushKey,
   pickUndonePushKey,
 } from '@/server/notifications/pushOutbox';
+import { clearDraftPickSwaps } from '../draftOrderWriter';
 import { resolveDraftStartPickTotal } from './draftStartPickTotal';
 import { createAutoPickRosterFit, noOpenRosterSpotMessage } from '@/lib/draft/autoPickRosterFit';
 import { PickWindowClosedError } from '../domain/pickWindowClosed';
@@ -337,6 +338,42 @@ function buildClockTransitionEvents(input: {
   }));
 }
 
+const MAX_KEEPERS_NAMED = 10;
+/** A pause shorter than this does not tell the coach on the clock again when the draft resumes. */
+const RECENTLY_TOLD_MS = 10 * 60 * 1000;
+
+// A kept player with no draft pick, no roster spot or no AFL club is left out of the draft. His team
+// lost him without anyone choosing that, so the league is told as the draft starts.
+async function reportUnplacedKeepers(
+  tx: TxClient,
+  input: {
+    leagueId: string;
+    seasonId: string;
+    draftId: string;
+    keepers: ReadonlyArray<{ memberId: string; playerName: string }>;
+  }
+): Promise<void> {
+  if (input.keepers.length === 0) return;
+  const members = await tx.leagueMember.findMany({
+    where: { id: { in: input.keepers.map((keeper) => keeper.memberId) }, isActive: true },
+    select: { id: true, teamName: true },
+  });
+  const teamNames = new Map(members.map((member) => [member.id, member.teamName]));
+  const names = input.keepers.flatMap(({ memberId, playerName }) => {
+    const teamName = teamNames.get(memberId);
+    return teamName ? [`${playerName} (${teamName})`] : [];
+  });
+  if (names.length === 0) return;
+  const more = names.length - MAX_KEEPERS_NAMED;
+  await writeLeagueSystemMessage(tx, {
+    leagueId: input.leagueId,
+    seasonId: input.seasonId,
+    eventType: 'DRAFT_KEEPERS_NOT_PLACED',
+    relatedEntityId: input.draftId,
+    content: `These kept players could not be added to their teams: ${names.slice(0, MAX_KEEPERS_NAMED).join(', ')}${more > 0 ? ` and ${more} more` : ''}. Any still in the player pool can be drafted.`,
+  });
+}
+
 // Tells the coach whose turn has just come, on their phone. It never fails the draft command.
 // `pickingMemberId` made the pick before by hand: with two turns in a row they are already here.
 async function enqueueOnTheClockPush(
@@ -601,7 +638,7 @@ export class DraftApplicationService {
         draft.pickOwnerships?.some((entry) => entry.round > startTotalRounds)
       );
       if (hadOutOfRangeSwap) {
-        await tx.draftPickOwnership.deleteMany({ where: { draftId } });
+        await clearDraftPickSwaps(tx, draftId, 'fewer-rounds');
       }
       const effectivePickOwnerships = hadOutOfRangeSwap ? [] : (draft.pickOwnerships ?? []);
 
@@ -619,13 +656,12 @@ export class DraftApplicationService {
           where: {
             leagueId: draft.leagueId,
             seasonId: draft.seasonId,
-            player: { active: true },
           },
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
           select: {
             memberId: true,
             playerId: true,
-            player: { select: { position: true } },
+            player: { select: { name: true, position: true, active: true } },
           },
         });
 
@@ -633,6 +669,7 @@ export class DraftApplicationService {
           const keepersByMemberId = new Map<string, string[]>();
           const playerPositionsById = new Map<string, string | null>();
           for (const row of keeperRows) {
+            if (!row.player.active) continue;
             const list = keepersByMemberId.get(row.memberId) ?? [];
             list.push(row.playerId);
             keepersByMemberId.set(row.memberId, list);
@@ -648,6 +685,16 @@ export class DraftApplicationService {
             keeperCount,
             positionLimits: normalizeDraftPositionLimits(draft.settings.positionLimits),
             playerPositionsById,
+          });
+
+          const placed = new Set(plan.assignments.map((assignment) => assignment.playerId));
+          await reportUnplacedKeepers(tx, {
+            leagueId: draft.leagueId,
+            seasonId: draft.seasonId,
+            draftId,
+            keepers: keeperRows
+              .filter((row) => !placed.has(row.playerId))
+              .map((row) => ({ memberId: row.memberId, playerName: row.player.name })),
           });
 
           if (plan.assignments.length > 0) {
@@ -1342,6 +1389,13 @@ export class DraftApplicationService {
     const { draftId, actorUserId } = input;
 
     const result = await draftRepository.transaction(async (tx) => {
+      // A settings save changes the overnight pause and time zone under this lock while the draft is
+      // paused, and the deadline below is worked out from them. READ COMMITTED, as for startDraft.
+      const leagueId = await draftRepository.findDraftLeagueId(tx, draftId);
+      if (!leagueId) {
+        throw new Error('not_found:Draft not found');
+      }
+      await lockLeagueRow(tx, leagueId);
       const draft = await draftRepository.getDraftAggregate(tx, draftId);
       if (!draft) {
         throw new Error('not_found:Draft not found');
@@ -1391,6 +1445,18 @@ export class DraftApplicationService {
       if (transition.count !== 1) {
         throw new Error('conflict:Draft scheduling changed');
       }
+      // The clock is running again. The coach is told unless they heard about this turn just now.
+      await tx.notificationDelivery.deleteMany({
+        where: {
+          channel: 'PUSH',
+          eventKey: onTheClockPushKey(draftId, draft.currentPick),
+          OR: [
+            { status: { not: 'SENT' } },
+            { sentAt: { lt: new Date(resumedAt.getTime() - RECENTLY_TOLD_MS) } },
+          ],
+        },
+      });
+      await enqueueOnTheClockPush(tx, draft, draft.currentPick);
       const outboxEventIds = transition.events.map((event) => event.id);
 
       return {
@@ -1408,7 +1474,7 @@ export class DraftApplicationService {
           schedulingVersion,
         },
       };
-    });
+    }, START_TRANSACTION_OPTIONS);
 
     return result;
   }

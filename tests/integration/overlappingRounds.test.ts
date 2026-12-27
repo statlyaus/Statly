@@ -351,6 +351,20 @@ describe('a postponed match that leaves round 1 open behind later rounds', () =>
     expect(await rows(BEN, 1)).toEqual(['MID0:benPlayed', 'MID1:anaWaiting']);
   });
 
+  it('takes a traded player out of the current round when his match was put back that week', async () => {
+    const now = at(new Date(ROUND_3.getTime() + HOUR));
+    await setLineup(ANA, 3, ['anaPlayed', 'anaWaiting']);
+    // Stamped at the first start time, before the match was moved to the next day.
+    await prisma.leagueLineupPlayer.updateMany({
+      where: { playerId: id('anaWaiting'), lineup: { round: 3 } },
+      data: { lockedAt: ROUND_3 },
+    });
+
+    await trade([ANA, 'anaWaiting'], [BEN, 'benPlayed'], now);
+
+    expect(await rows(ANA, 3)).toEqual(['MID0:anaPlayed']);
+  });
+
   it('refuses to trade a player during his postponed match', async () => {
     at(DURING_POSTPONED);
     await expect(

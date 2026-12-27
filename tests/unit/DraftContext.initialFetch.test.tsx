@@ -3418,6 +3418,7 @@ describe('DraftProvider initial hydration', () => {
 
     expect(mutationBody).toEqual({
       queue: [{ playerId: 'progressive-player', rank: 1 }],
+      basePlayerIds: [],
     });
     expect(screen.getByTestId('queue-order')).toHaveTextContent('progressive-player');
     expect(screen.getByTestId('draft-error')).toHaveTextContent('none');

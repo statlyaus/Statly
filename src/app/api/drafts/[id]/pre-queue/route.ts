@@ -23,6 +23,7 @@ const PreQueueRequestSchema = z.object({
       notes: z.string().optional(),
     })
   ),
+  basePlayerIds: z.array(z.string().trim().min(1)).optional(),
 });
 
 async function authenticate(request: NextRequest): Promise<string | Response> {
@@ -106,6 +107,7 @@ export async function PUT(
       actorUserId,
       unresolvedPlayerPolicy: 'reject',
       queue: parsed.data.queue,
+      ...(parsed.data.basePlayerIds ? { basePlayerIds: parsed.data.basePlayerIds } : {}),
     });
 
     return privateResponse(result);

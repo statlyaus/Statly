@@ -4,6 +4,7 @@ import {
   getBenchSizeFromPositionLimits,
   getRosterSizeFromPositionLimits,
 } from '@/lib/draftSettings';
+import { MAX_LEAGUE_TEAMS, MIN_LEAGUE_TEAMS } from '@/lib/leagues/leagueCapacity';
 import { positionSuitsSlot } from '@/lib/leagues/lineupAutoFill';
 import {
   assignRosterSpots,
@@ -216,7 +217,10 @@ export function createPracticeDraftState(
   config: PracticeDraftConfig,
   playerCount: number
 ): PracticeDraftState {
-  const teamCount = Math.min(12, Math.max(4, Math.floor(config.teamCount)));
+  const teamCount = Math.min(
+    MAX_LEAGUE_TEAMS,
+    Math.max(MIN_LEAGUE_TEAMS, Math.floor(config.teamCount))
+  );
   const userSlot = Math.min(teamCount, Math.max(1, Math.floor(config.userSlot)));
   const rounds = getTotalRounds(config.positionLimits);
   const totalPicks = Math.min(teamCount * rounds, Math.max(0, playerCount));

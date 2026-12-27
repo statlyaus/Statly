@@ -50,7 +50,7 @@ describe('lineup service', () => {
     expect(result.errors).toEqual(
       expect.arrayContaining([
         expect.stringContaining('duplicate'),
-        expect.stringContaining('roster'),
+        expect.stringContaining('no longer in your squad'),
       ])
     );
     expect(result.errors).not.toEqual(

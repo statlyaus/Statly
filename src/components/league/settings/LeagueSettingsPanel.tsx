@@ -50,6 +50,7 @@ export function LeagueSettingsPanel({
     retryLoad,
     updateFixtureGenerationMode,
     handleSaveSettings,
+    dialog,
     formDisabled,
     draftStructureLock,
   } = form;
@@ -260,6 +261,7 @@ export function LeagueSettingsPanel({
         />
         {canAccessCompetitionRules ? <RosterCorrectionPanel leagueId={league.id} /> : null}
       </div>
+      {dialog}
     </div>
   );
 }

@@ -112,8 +112,8 @@ export default function CompanionConnectPage(): ReactElement {
 
           {status === 'connected' && (
             <div role="status" className={cn(alertStyles({ tone: 'success' }), 'p-3 text-sm')}>
-              Statly Companion is connected for this browser session. Open the Statly icon in your
-              Chrome toolbar anytime.
+              Statly Companion is connected. Open the Statly icon in your Chrome toolbar to see your
+              league. The connection lasts about an hour, then you connect again here.
             </div>
           )}
 

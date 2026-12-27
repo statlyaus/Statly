@@ -33,6 +33,8 @@ import { PUT as putOrder } from '@/app/api/leagues/[id]/draft/order/route';
 import { PUT as putSettings } from '@/app/api/leagues/[id]/settings/route';
 import { prisma } from '@/lib/prisma';
 import { ensureLeagueDraftSetupConverged } from '@/server/draft/services/DraftSetupConvergenceService';
+import { DraftApplicationService } from '@/server/draft/services/DraftApplicationService';
+import { loadKeptPlayers } from '@/server/leagues/keptPlayers';
 import { lockLeagueRow } from '@/server/leagues/leagueRowLock';
 import { joinLeague, removeLeagueMember } from '@/server/leagues/memberCommands';
 
@@ -212,6 +214,54 @@ describe('creating the draft through setup convergence', () => {
     await whileDraftStarts(draft.id, converge);
 
     expect(await order()).toEqual(started);
+  });
+});
+
+describe('what the league is told before and at the start', () => {
+  const posts = async () =>
+    (
+      await prisma.socialMessage.findMany({
+        where: { leagueId: LEAGUE },
+        orderBy: { createdAt: 'asc' },
+        select: { content: true },
+      })
+    ).map((message) => message.content);
+
+  it('says pick swaps went when the order changed', async () => {
+    const draft = await seedScheduledDraft('MANUAL');
+    await prisma.draftPickOwnership.create({
+      data: { draftId: draft.id, round: 1, originalSlot: 1, ownerMemberId: teams[1]! },
+    });
+    await prisma.draftOrder.deleteMany({ where: { draftId: draft.id, memberId: teams[2] } });
+
+    await converge();
+
+    expect(await prisma.draftPickOwnership.count({ where: { draftId: draft.id } })).toBe(0);
+    expect(await posts()).toEqual([expect.stringContaining('swap')]);
+  });
+
+  it('names a kept player who could not be placed, and shows keepers as taken until then', async () => {
+    const draft = await seedScheduledDraft('MANUAL');
+    await prisma.leagueSettings.update({ where: { id: SETTINGS }, data: { keeperCount: 1 } });
+    await prisma.leagueKeeper.createMany({
+      data: [0, 1].map((index) => ({
+        leagueId: LEAGUE,
+        seasonId: draft.seasonId!,
+        memberId: teams[index]!,
+        playerId: players[index]!,
+      })),
+    });
+    await prisma.player.update({ where: { id: players[1] }, data: { active: false } });
+    const kept = async () =>
+      (await loadKeptPlayers(prisma, { leagueIds: [LEAGUE], playerIds: players })).length;
+    expect(await kept()).toBe(2);
+
+    await new DraftApplicationService().startDraft({ draftId: draft.id, actorUserId: OWNER });
+
+    expect(await kept()).toBe(0);
+    expect((await posts()).filter((post) => post?.includes(players[1]!))).toEqual([
+      expect.stringContaining('(Team 2)'),
+    ]);
   });
 });
 
