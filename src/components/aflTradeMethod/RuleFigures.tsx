@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { JumperImage } from '@/components/ui/JumperImage';
+import { JumperImage } from '@/components/ui/PremadeImage';
 import { cn } from '@/lib/utils';
 
 import { DAWSON_TRADE } from './dawsonExample';
