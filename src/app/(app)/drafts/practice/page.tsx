@@ -16,10 +16,12 @@ import {
   type PracticeLeaguePreset,
 } from '@/lib/draft/practiceDraftEngine';
 import { normalizeDraftPositionLimits } from '@/lib/draftSettings';
+import { MAX_LEAGUE_TEAMS, MIN_LEAGUE_TEAMS } from '@/lib/leagues/leagueCapacity';
 import { prisma } from '@/lib/prisma';
 import { STATLY_FANTASY_ORIGIN } from '@/lib/statlyOrigins';
 import { LISTED_AFL_MATCHES } from '@/server/etl/listedAflMatches';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
+import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { resolveCurrentStatsSeason } from '@/server/players/currentStatsSeason';
 import { listPoolPlayers, listStatSeasons } from '@/server/players/playerPoolReadModel';
@@ -230,6 +232,10 @@ async function loadUserLeaguePresets(
           positionLimitsJson: true,
         },
       },
+      drafts: {
+        ...ACTIVE_SEASON_DRAFT,
+        select: { orders: { select: { slot: true, member: { select: { userId: true } } } } },
+      },
     } as const;
 
     const leagues = await prisma.league.findMany({
@@ -254,11 +260,19 @@ async function loadUserLeaguePresets(
     }
 
     return leagues.map((league) => {
-      const teamCount = Math.min(12, Math.max(4, league.settings?.maxTeams ?? 8));
+      // Once the draft has an order, it says who drafts and where. Until then the league may still fill.
+      const orders = activeSeasonDraftOf(league)?.orders ?? [];
+      const teamCount = Math.min(
+        MAX_LEAGUE_TEAMS,
+        Math.max(MIN_LEAGUE_TEAMS, orders.length || (league.settings?.maxTeams ?? 8))
+      );
       const format: PracticeDraftFormat =
         league.settings?.draftType === 'LINEAR' ? 'LINEAR' : 'SNAKE';
       const positionLimits = normalizeDraftPositionLimits(league.settings?.positionLimitsJson);
-      const rawSlot = draftSlotByLeagueId.get(league.id) ?? null;
+      const rawSlot =
+        orders.find((order) => order.member.userId === userId)?.slot ??
+        draftSlotByLeagueId.get(league.id) ??
+        null;
       const userDraftSlot =
         typeof rawSlot === 'number' && rawSlot >= 1 && rawSlot <= teamCount ? rawSlot : null;
       return {

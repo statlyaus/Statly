@@ -144,6 +144,25 @@ describe('CompetitionSettingsPanel fixture generation', () => {
     ).toBeInTheDocument();
     expect(await screen.findByText(/Fixture version 1 was published/)).toBeInTheDocument();
   });
+  it('warns before publishing shuts out imported teams nobody has claimed', async () => {
+    authenticatedFetchMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        response(
+          url.endsWith('/migration-slots')
+            ? { success: true, data: { slots: [{ status: 'UNCLAIMED' }, { status: 'CLAIMED' }] } }
+            : competitionPayload('AUTOMATIC')
+        )
+      )
+    );
+
+    render(<Harness leagueId="league-1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish competition' }));
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      '1 imported team has not been claimed.'
+    );
+  });
+
   it('shows every publish refusal detail and re-enables the buttons', async () => {
     authenticatedFetchMock.mockImplementation((_url: string, init?: RequestInit) => {
       if (init?.method === 'POST') {
