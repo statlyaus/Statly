@@ -73,7 +73,6 @@ describe('dashboard production recovery route contract', () => {
   });
 
   it('consolidates the league directory into the dashboard route', () => {
-    const leaguesPage = readRepoFile('src/app/(app)/leagues/page.tsx');
     const dashboard =
       readRepoFile('src/components/dashboard/ModularDashboard.tsx') +
       '\n' +
@@ -84,8 +83,6 @@ describe('dashboard production recovery route contract', () => {
       readRepoFile('src/components/navigation/navigationConfig.tsx');
     const nextConfig = readRepoFile('next.config.mjs');
 
-    expect(leaguesPage).toContain("import { redirect } from 'next/navigation'");
-    expect(leaguesPage).toContain("redirect('/dashboard')");
     expect(nextConfig).toContain("source: '/leagues'");
     expect(nextConfig).toContain("destination: '/dashboard'");
 

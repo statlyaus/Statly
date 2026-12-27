@@ -101,16 +101,21 @@ describe('monitorCronRun', () => {
 });
 
 describe('CRON_MONITORS', () => {
-  // The Netlify function's `config.schedule` must be a literal, so the monitor keeps its own copy.
-  // This keeps the two from drifting: a changed schedule must change the monitor too.
+  // Keeps each Sentry monitor schedule aligned with its live Google Cloud Scheduler job in
+  // infrastructure/fantasy-production/scheduler.tf.
+  const schedulerSource = readFileSync(
+    join(process.cwd(), 'infrastructure', 'fantasy-production', 'scheduler.tf'),
+    'utf8'
+  );
+
   it.each(Object.entries(CRON_MONITORS))(
-    '%s matches its Netlify function schedule',
+    '%s matches its Cloud Scheduler schedule',
     (slug, monitor) => {
-      const source = readFileSync(
-        join(process.cwd(), 'netlify', 'functions', `${slug}.mts`),
-        'utf8'
-      );
-      expect(source).toContain(`schedule: '${monitor.schedule.value}'`);
+      const jobKey = slug.replace(/^cron-/, '').replaceAll('-', '_');
+      const jobBlock = new RegExp(`${jobKey}\\s*=\\s*\\{([^{}]*)\\}`).exec(schedulerSource)?.[1];
+      expect(jobBlock, `scheduler.tf local.cron_jobs.${jobKey}`).toBeDefined();
+      expect(jobBlock).toContain(`schedule    = "${monitor.schedule.value}"`);
+      expect(jobBlock).toContain(`time_zone   = "${monitor.timezone}"`);
     }
   );
 });

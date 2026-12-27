@@ -7,7 +7,7 @@ import type {
 import {
   aflTradeSourceRightsProposalSchema,
   type AflTradeSourceRightsProposal,
-} from '../source/sourceContracts';
+} from '../source/sourceRights';
 import {
   appendAflTradeGateDecision,
   validateAflTradeGateDecisionLedger,

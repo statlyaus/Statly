@@ -8,7 +8,7 @@ import {
 import {
   aflTradeSourceRightsProposalSchema,
   type AflTradeSourceRightsProposal,
-} from './sourceContracts';
+} from './sourceRights';
 
 export interface ApprovedAflTradeExternalGateRecordsInput {
   sourceRights: AflTradeSourceRightsProposal;

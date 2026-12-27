@@ -5,7 +5,6 @@ import { useMemo, type ReactElement } from 'react';
 import { ArrowRight } from 'lucide-react';
 
 import { focusInset } from '@/components/ui/controlStyles';
-import { roundLabel } from '@/components/tipping/tippingFormat';
 import {
   byPhase,
   MATCH_OVER_AFTER_MS,
@@ -23,6 +22,7 @@ import { matchHref } from './fixtureLinks';
 import { useFixturePreferences } from './fixturePreferences';
 import { daysUntil, shortDay, useVisitorZone, weekdayTime, zoneLabel } from './fixtureTime';
 import { isBehind, MatchStatus } from './matchStatus';
+import { roundName } from './roundNames';
 import { useLiveScores } from './useLiveScores';
 
 const DAY_MS = 24 * 3_600_000;
@@ -191,7 +191,7 @@ export function ScoreStrip({ fixture }: { readonly fixture: UpcomingFixture }): 
         </Link>
         <div
           role="region"
-          aria-label={`${roundLabel(round.round)} matches`}
+          aria-label={`${roundName(round)} matches`}
           // Scrolls sideways where the round does not fit, so the keyboard must be able to reach it.
           // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- as above
           tabIndex={0}

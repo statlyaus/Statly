@@ -5,6 +5,7 @@
  */
 import type { PrismaClient, TippingMissedTipRule } from '@prisma/client';
 
+import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { aflMatchJoinKey } from '@/server/etl/aflMatchJoinKey';
 
@@ -168,16 +169,15 @@ export async function loadTippingRound(
       select: { matchUid: true, round: true, pickedClub: true, margin: true },
     }),
     client.tippingJokerRound
-      ? client.tippingJokerRound
-          .findUnique({
-            where: { userId_season: { userId: input.userId, season } },
-            select: { round: true },
-          })
-          .catch(() => null)
+      ? client.tippingJokerRound.findUnique({
+          where: { userId_season: { userId: input.userId, season } },
+          select: { round: true },
+        })
       : Promise.resolve(null),
-    loadRoundMatchIntel({ season, matches: roundFixture }, client).catch(
-      () => new Map<string, MatchIntel>()
-    ),
+    loadRoundMatchIntel({ season, matches: roundFixture }, client).catch((error: unknown) => {
+      logger.warn('Tipping round match intel unavailable', { season, round, error });
+      return new Map<string, MatchIntel>();
+    }),
   ]);
   const jokerRound = jokerRow?.round ?? null;
   const resIndex = resultIndex(results);
@@ -283,12 +283,10 @@ async function loadCompContext(
       select: { userId: true, matchUid: true, pickedClub: true, margin: true },
     }),
     client.tippingJokerRound
-      ? client.tippingJokerRound
-          .findMany({
-            where: { season, userId: { in: [...userIds] } },
-            select: { userId: true, round: true },
-          })
-          .catch(() => [])
+      ? client.tippingJokerRound.findMany({
+          where: { season, userId: { in: [...userIds] } },
+          select: { userId: true, round: true },
+        })
       : Promise.resolve([]),
   ]);
   const tipsByUser = new Map<string, StoredTip[]>();
@@ -654,7 +652,8 @@ export async function loadPublicTippingPreview(
         isMarginMatch: match.matchUid === marginMatch?.matchUid,
       })),
     };
-  } catch {
+  } catch (error) {
+    logger.warn('Public tipping preview unavailable', { error });
     return null;
   }
 }

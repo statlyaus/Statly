@@ -26,7 +26,9 @@ It refuses a release whose migrations are not all applied to the live database; 
 [When the migration gate fails](#when-the-migration-gate-fails).
 Firebase Hosting caches pre-rendered pages for a year and clears its CDN only on a new Hosting
 release, so after a web rollout the workflow clones the live Hosting version and releases the clone.
-The deployer service account has `roles/firebasehosting.admin` for this (granted 2026-12-21). On
+The deployer service account has `roles/firebasehosting.admin` for this (granted 2026-12-21). The
+website can also run in Melbourne, beside the database; see
+[Move the website between cities](#move-the-website-between-cities). On
 2026-12-15 `/api/health` on `statly-fantasy-web` reported the database healthy and Redis `degraded`.
 The schedules were enabled before any smoke check below was recorded.
 
@@ -258,6 +260,22 @@ settings, joins or leaves a league, or previews an invite.
 rows. Apply it from the pull request's branch before merging. The release before it ignores both
 columns; this release reads them when computing slow-draft pick deadlines.
 
+### Pre-draft pick swaps
+
+`20261227020000_draft_pick_ownership` adds the `DraftPickOwnership` table with foreign keys to
+`Draft` and `LeagueMember` and changes no existing rows. Apply it from the pull request's branch
+before merging. The release before it ignores the table; this release reads it when resolving draft
+turns and projections.
+
+### Keeper and dynasty retention
+
+`20261227030000_keeper_league_retention` adds `keeperCount` (default `0`) and nullable
+`keeperLockAt` to `LeagueSettings`, adds `isKeeper` (default `false`) to `Pick`, and creates the
+`LeaguePriorRosterPlayer` and `LeagueKeeper` tables with cascading foreign keys. No existing rows
+are altered. Apply it from the pull request's branch before merging. The release before it ignores
+the new columns and tables; this release uses them for rollover snapshots, pre-draft keeper
+selections, and draft-start keeper pick materialisation.
+
 ### Using a Gauntlet club again
 
 `20261224000000_gauntlet_club_reuse` drops the unique index on a player's season and club in
@@ -327,6 +345,45 @@ Other errors:
 To avoid a stopped deploy, apply a migration that only adds to the schema before its pull request
 merges. The gate ignores migrations the database has and the release lacks. The gate compares names
 only: it does not notice a schema change with no migration, or one marked applied by hand.
+
+## Move the website between cities
+
+The database is in Melbourne and the website has run in Sydney, so every database question crosses
+between the cities. OpenTofu can hold a copy of `statly-fantasy-web` in each city (`web_regions`), and
+Firebase Hosting decides which copy visitors reach. The draft room server stays in Sydney.
+
+The **Fantasy website city** workflow (`.github/workflows/fantasy-website-city.yml`, run by hand from
+`main`) reads or changes that choice through `Scripts/ci/fantasy-hosting-region.mjs`:
+
+| Action    | What it does                                                                                   | Visitors   |
+| --------- | ---------------------------------------------------------------------------------------------- | ---------- |
+| `show`    | Prints the live Hosting version, city and settings                                             | Unaffected |
+| `preview` | Publishes the chosen city at a temporary address for 7 days                                    | Unaffected |
+| `switch`  | Sends every visitor on every Statly address to the chosen city, then checks and warms the site | All move   |
+
+It refuses when the copy in the chosen city is missing, not ready, cannot reach the database, or runs a
+different website image. Run it when no website release is waiting: GitHub cancels a waiting release when
+another run joins the queue.
+
+1. Run `show` and keep the log. The Hosting settings exist nowhere else.
+2. Run `tofu plan` as in [the infrastructure README](../../infrastructure/fantasy-production/README.md#status).
+   It must add the Melbourne service and its public access rule, show the two Sydney ones as moved, and
+   delete or replace nothing. Get the owner's go-ahead, then apply.
+3. Run `preview` for each city and compare the same signed-out pages. Sign-out and account changes are
+   refused on a preview address, because it is not the site's own. Stop if Melbourne is not clearly
+   faster.
+4. Get the owner's go-ahead, then run `switch` with `australia-southeast2`. Check Google sign-in,
+   sign-out, an account change, a league page, a draft room and the next scheduled job.
+5. Watch for a week. With both copies running, every workload together can hold 43 of the database's 50
+   connections.
+
+To undo, run `switch` with `australia-southeast1`. If a release has reached only one city, tick
+`any_version` too. Do not roll back to an earlier Hosting release: a
+website release since then leaves the previous one pointing at the same city.
+
+To remove the Sydney copy, first put Melbourne first in `WEB_REGIONS`, because the release workflow
+reads the draft room address from the first city listed. Then take Sydney out of both `WEB_REGIONS`
+and `web_regions`; a test keeps the two lists the same.
 
 ## Rehearse a draft with test bots
 

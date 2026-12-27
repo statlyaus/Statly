@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { League, LeagueMember } from '@/types/leagues';
 import { buttonStyles } from '@/components/ui/controlStyles';
+import { LeagueKeepersPanel } from './LeagueKeepersPanel';
 import { DraftManager } from './leagueTabPanels';
 
 interface LeagueDraftTabProps {
@@ -83,6 +84,7 @@ export function LeagueDraftTab({
           )}
         </div>
       )}
+      <LeagueKeepersPanel leagueId={league.id} currentUserId={currentUserId} />
       <DraftManager
         league={league}
         members={members}

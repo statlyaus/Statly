@@ -1102,6 +1102,24 @@ async function loadLeagueCompetitionSettings(leagueId: string) {
 
 export { resolveCurrentCompetitionRound };
 
+/** A round with no AFL round behind it has no stats or games to show. */
+const NO_LIVE_TOTALS: LivePlayerTotalsForRound = {
+  available: false,
+  missingPlayerIds: [],
+  totalsByPlayerId: new Map(),
+  nonPlayingReasonByPlayerId: new Map(),
+  statRows: [],
+  rawMatches: [],
+  roundStatus: {
+    earliestStartAt: null,
+    latestEndAt: null,
+    anyLive: false,
+    allFinal: false,
+    hasUnavailableStatus: true,
+    matches: [],
+  },
+};
+
 export async function loadLeagueMatchupReadModel({
   leagueId,
   userId,
@@ -1150,20 +1168,23 @@ export async function loadLeagueMatchupReadModel({
   const roundSeason = activeCompetitionRound?.season?.year ?? new Date().getFullYear();
   const aflRound = activeCompetitionRound?.aflRound ?? null;
   const [
-    { roundMatchups, matchups, lineups, aflResults },
+    roundMatchups,
     persistedStandings,
     finalizedScores,
     members,
     liveTotals,
+    roundLineups,
+    roundAflResults,
   ] = await Promise.all([
-    loadRoundMatchupRows({
-      currentFixture,
-      round: activeRound,
-      viewerMemberId: viewerMember.id,
-      matchupId,
-      leagueFormat: settings.leagueFormat,
-      season: roundSeason,
-      aflRound,
+    prisma.leagueMatchup.findMany({
+      where: { AND: [currentFixtureMatchupWhere(currentFixture), { round: activeRound }] },
+      orderBy: [{ createdAt: 'asc' }],
+      include: {
+        homeMember: { select: MATCHUP_MEMBER_SELECT },
+        awayMember: { select: MATCHUP_MEMBER_SELECT },
+        byeMember: { select: MATCHUP_MEMBER_SELECT },
+        scores: true,
+      },
     }),
     prisma.leagueStanding.findMany({
       where: { leagueId, seasonId: activeSeasonIdOf(settings.league) },
@@ -1192,23 +1213,28 @@ export async function loadLeagueMatchupReadModel({
         draftSlot: true,
       },
     }),
-    aflRound
-      ? loadLivePlayerTotalsForRound(roundSeason, aflRound)
-      : {
-          available: false,
-          totalsByPlayerId: new Map<string, CategoryTotals>(),
-          statRows: [],
-          rawMatches: [],
-          roundStatus: {
-            earliestStartAt: null,
-            latestEndAt: null,
-            anyLive: false,
-            allFinal: false,
-            hasUnavailableStatus: true,
-            matches: [],
-          },
+    aflRound ? loadLivePlayerTotalsForRound(roundSeason, aflRound) : NO_LIVE_TOTALS,
+    prisma.leagueLineup.findMany({
+      where: { leagueId, seasonId: activeSeasonIdOf(settings.league), round: activeRound },
+      include: {
+        players: {
+          include: { player: true },
+          orderBy: [{ slot: 'asc' }, { slotIndex: 'asc' }],
         },
+      },
+    }),
+    aflRound ? loadRoundAflResults(roundSeason, aflRound) : [],
   ]);
+  const isViewerMatchup = (matchup: (typeof roundMatchups)[number]) =>
+    [matchup.homeMemberId, matchup.awayMemberId, matchup.byeMemberId].includes(viewerMember.id);
+  const requestedMatchup = roundMatchups.find(
+    (matchup) => matchup.id === matchupId && matchup.homeMember && matchup.awayMember
+  );
+  const matchups = requestedMatchup ? [requestedMatchup] : roundMatchups.filter(isViewerMatchup);
+  const visibleMemberIds = new Set(
+    roundMatchups.flatMap((matchup) => [matchup.homeMemberId, matchup.awayMemberId])
+  );
+  const lineups = roundLineups.filter((lineup) => visibleMemberIds.has(lineup.memberId));
   // `Player.club` is his club today. A round he has a stat row for is shown at the club on that row.
   const clubInRound = new Map(
     liveTotals.statRows.flatMap((row: NormalizedLiveStatRow) =>
@@ -1231,14 +1257,14 @@ export async function loadLeagueMatchupReadModel({
     leagueFormat: settings.leagueFormat,
     season: roundSeason,
     aflRound,
-    aflResults,
+    aflResults: roundAflResults,
     liveTotals,
     matchups,
   });
   const clubGames = gamesByClub(
     buildNoLosersClubStrip({
       matches: liveTotals.rawMatches,
-      results: aflResults,
+      results: roundAflResults,
       // Footywire posts stats only after the siren, so a stat row proves its game is over.
       finishedMatchUids: new Set(
         liveTotals.statRows.flatMap((row: NormalizedLiveStatRow) =>
@@ -1299,9 +1325,7 @@ export async function loadLeagueMatchupReadModel({
     },
     matchups: matchups.map(cardOf),
     leagueMatchups: roundMatchups
-      .flatMap((matchup) =>
-        summarizeMatchup(cardOf(matchup), isViewerMatchup(matchup, viewerMember.id))
-      )
+      .flatMap((matchup) => summarizeMatchup(cardOf(matchup), isViewerMatchup(matchup)))
       .sort((a, b) => Number(b.isViewer) - Number(a.isViewer)),
     ...(viewerBye?.byeMember
       ? {
@@ -1323,88 +1347,6 @@ export async function loadLeagueMatchupReadModel({
     }),
     permissions: { canManage },
   };
-}
-
-function isViewerMatchup(
-  matchup: {
-    homeMemberId: string | null;
-    awayMemberId: string | null;
-    byeMemberId: string | null;
-  },
-  viewerMemberId: string
-): boolean {
-  return [matchup.homeMemberId, matchup.awayMemberId, matchup.byeMemberId].includes(viewerMemberId);
-}
-
-/**
- * The round's matchups, the ones to open (the requested one, else the viewer's), every team's lineup
- * and the round's stored AFL results.
- */
-async function loadRoundMatchupRows({
-  currentFixture,
-  round,
-  viewerMemberId,
-  matchupId,
-  leagueFormat,
-  season,
-  aflRound,
-}: {
-  currentFixture: CurrentFixture;
-  round: number;
-  viewerMemberId: string;
-  matchupId: string | undefined;
-  leagueFormat: string;
-  season: number;
-  aflRound: number | null;
-}) {
-  const roundMatchups = await prisma.leagueMatchup.findMany({
-    where: { AND: [currentFixtureMatchupWhere(currentFixture), { round }] },
-    orderBy: [{ createdAt: 'asc' }],
-    include: {
-      homeMember: { select: MATCHUP_MEMBER_SELECT },
-      awayMember: { select: MATCHUP_MEMBER_SELECT },
-      byeMember: { select: MATCHUP_MEMBER_SELECT },
-      scores: true,
-    },
-  });
-  const requestedMatchup = roundMatchups.find(
-    (matchup) => matchup.id === matchupId && matchup.homeMember && matchup.awayMember
-  );
-  const matchups = requestedMatchup
-    ? [requestedMatchup]
-    : roundMatchups.filter((matchup) => isViewerMatchup(matchup, viewerMemberId));
-  const visibleMemberIds = [
-    ...new Set(
-      roundMatchups.flatMap((matchup) =>
-        [matchup.homeMemberId, matchup.awayMemberId].filter((memberId): memberId is string =>
-          Boolean(memberId)
-        )
-      )
-    ),
-  ];
-  const [lineups, aflResults] = await Promise.all([
-    visibleMemberIds.length > 0
-      ? prisma.leagueLineup.findMany({
-          where: {
-            leagueId: currentFixture.leagueId,
-            seasonId: currentFixture.seasonId,
-            round,
-            memberId: { in: visibleMemberIds },
-          },
-          include: {
-            players: {
-              include: { player: true },
-              orderBy: [{ slot: 'asc' }, { slotIndex: 'asc' }],
-            },
-          },
-        })
-      : [],
-    // A No Losers round shows its club strip even to a viewer with no matchup in it.
-    aflRound && (matchups.length > 0 || leagueFormat === 'NO_LOSERS')
-      ? loadRoundAflResults(season, aflRound)
-      : [],
-  ]);
-  return { roundMatchups, matchups, lineups, aflResults };
 }
 
 /** A card's scoreboard line, from the same score as the card; none for a bye or an unfilled final. */

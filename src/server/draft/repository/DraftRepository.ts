@@ -145,6 +145,7 @@ function toSettingsSnapshot(settings: {
   timeZone?: string | null;
   overnightPauseStartHour?: number | null;
   overnightPauseEndHour?: number | null;
+  keeperCount?: number;
   positionLimitsJson: PrismaNS.JsonValue;
   draftType: 'SNAKE' | 'LINEAR';
 }): DraftSettingsSnapshot {
@@ -156,6 +157,7 @@ function toSettingsSnapshot(settings: {
     timeZone: settings.timeZone ?? 'UTC',
     overnightPauseStartHour: settings.overnightPauseStartHour ?? null,
     overnightPauseEndHour: settings.overnightPauseEndHour ?? null,
+    keeperCount: settings.keeperCount ?? 0,
     selectedCategories,
     categoryDirections: normalizeCategoryDirections(
       selectedCategories,
@@ -192,6 +194,7 @@ function toPickSnapshot(pick: {
   memberId: string;
   playerId: string;
   auto: boolean;
+  isKeeper?: boolean;
 }): DraftPickSnapshot {
   return {
     id: pick.id,
@@ -201,6 +204,7 @@ function toPickSnapshot(pick: {
     memberId: pick.memberId,
     playerId: pick.playerId,
     auto: pick.auto,
+    isKeeper: Boolean(pick.isKeeper),
   };
 }
 
@@ -453,6 +457,10 @@ export class DraftRepository {
           },
         },
         picks: { orderBy: { overall: 'asc' } },
+        pickOwnerships: {
+          orderBy: [{ round: 'asc' }, { originalSlot: 'asc' }],
+          select: { round: true, originalSlot: true, ownerMemberId: true },
+        },
       },
     });
 
@@ -463,6 +471,7 @@ export class DraftRepository {
     return {
       id: draft.id,
       leagueId: draft.leagueId,
+      seasonId: draft.seasonId,
       status: draft.status,
       currentPick: draft.currentPick,
       totalPicks: draft.totalPicks,
@@ -483,6 +492,11 @@ export class DraftRepository {
       participants: draft.orders.map(toParticipantSnapshot),
       managerUserIds: leagueManagerUserIds(draft.league),
       picks: draft.picks.map(toPickSnapshot),
+      pickOwnerships: (draft.pickOwnerships ?? []).map((entry) => ({
+        round: entry.round,
+        originalSlot: entry.originalSlot,
+        ownerMemberId: entry.ownerMemberId,
+      })),
     };
   }
 

@@ -21,6 +21,7 @@
     "Scripts/**/*",
     "**/*.test.ts",
     "**/*.test.tsx",
+    "**/__fixtures__/**",
     "src/components/rankings/__tests__/**"
   ]
 }

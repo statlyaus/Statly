@@ -1,6 +1,9 @@
 generator client {
-  provider      = "prisma-client-js"
-  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+  provider        = "prisma-client-js"
+  // Reads a row and its relations in one query, not one per relation: the live website and database
+  // are in different cities, so every extra query is a wait.
+  previewFeatures = ["relationJoins"]
+  binaryTargets   = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
@@ -62,6 +65,8 @@ model League {
   drafts                    Draft[]
   draftEvents               DraftEvent[]
   rosterPlayers             LeagueRosterPlayer[]
+  priorRosterPlayers        LeaguePriorRosterPlayer[]
+  keepers                   LeagueKeeper[]
   matchups                  LeagueMatchup[]
   lineups                   LeagueLineup[]
   matchupScores             LeagueMatchupScore[]
@@ -122,7 +127,10 @@ model LeagueMember {
   user                       User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
   picks                      Pick[]
   orders                     DraftOrder[]
+  ownedDraftPicks            DraftPickOwnership[]       @relation("OwnedDraftPicks")
   rosterPlayers              LeagueRosterPlayer[]
+  priorRosterPlayers         LeaguePriorRosterPlayer[]
+  keepers                    LeagueKeeper[]
   homeMatchups               LeagueMatchup[]            @relation("HomeMemberMatchups")
   awayMatchups               LeagueMatchup[]            @relation("AwayMemberMatchups")
   byeMatchups                LeagueMatchup[]            @relation("ByeMemberMatchups")
@@ -241,6 +249,9 @@ model LeagueSeason {
   waiverPriorities          WaiverPriority[]
   teamActions               TeamAction[]
   bites                     LeagueBite[]
+  priorRosterPlayers        LeaguePriorRosterPlayer[]  @relation("KeeperPoolTargetSeason")
+  priorRosterSourcePlayers  LeaguePriorRosterPlayer[]  @relation("KeeperPoolSourceSeason")
+  keepers                   LeagueKeeper[]
 
   @@unique([leagueId, year])
   @@index([leagueId, createdAt])
@@ -269,6 +280,10 @@ model LeagueSettings {
   overnightPauseStartHour Int?
   /// Optional local hour (0-23 in LeagueSettings.timeZone) when slow-draft overnight quiet hours end.
   overnightPauseEndHour   Int?
+  /// Maximum players each drafting team may retain from the prior season (0 = redraft).
+  keeperCount             Int                         @default(0)
+  /// Optional UTC deadline after which only commissioners may change keeper selections.
+  keeperLockAt            DateTime?
   positionLimitsJson      Json?
   draftType               DraftType
   pickOrder               PickOrder                   @default(RANDOM)
@@ -442,6 +457,7 @@ model Draft {
   direction              DraftDirection       @default(FORWARD)
   picks                  Pick[]
   orders                 DraftOrder[]
+  pickOwnerships         DraftPickOwnership[]
   rosterPlayers          LeagueRosterPlayer[]
   createdAt              DateTime             @default(now())
   startedAt              DateTime?
@@ -608,6 +624,25 @@ model DraftOrder {
   @@index([memberId])
 }
 
+/// Per-round draft pick ownership override created by pre-draft pick swaps.
+/// Absent rows default to the member occupying `originalSlot` in `DraftOrder`.
+model DraftPickOwnership {
+  id            String       @id @default(cuid())
+  draftId       String
+  round         Int
+  originalSlot  Int
+  ownerMemberId String
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  draft       Draft        @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  ownerMember LeagueMember @relation("OwnedDraftPicks", fields: [ownerMemberId], references: [id], onDelete: Cascade)
+
+  @@unique([draftId, round, originalSlot])
+  @@index([draftId, ownerMemberId])
+  @@index([ownerMemberId])
+}
+
 model Player {
   id                 String                   @id @default(cuid())
   name               String
@@ -619,6 +654,8 @@ model Player {
   externalIdentities PlayerExternalIdentity[]
   picks              Pick[]
   rosterPlayers      LeagueRosterPlayer[]
+  priorRosterPlayers LeaguePriorRosterPlayer[]
+  keepers            LeagueKeeper[]
   lineupPlayers      LeagueLineupPlayer[]
   tradePlayers       LeagueTradePlayer[]
   injuryListEntries  InjuryListEntry[]
@@ -837,6 +874,7 @@ model AflMatch {
   tips                  Tip[]
   tippingGauntletPicks  TippingGauntletPick[]
   liveScore             AflLiveScore?
+  liveScoreChanges      AflLiveScoreChange[]
 
   @@index([season, roundNumber])
   @@index([status, startTimeUtc])
@@ -855,6 +893,22 @@ model AflLiveScore {
   percentComplete Int // 0 to 100; 100 is full time
   checkedAt       DateTime // when the stream last vouched for this score
   match           AflMatch @relation(fields: [matchUid], references: [matchUid], onDelete: Cascade)
+}
+
+/// Each change to a match's live score, in order, and the score as each quarter and break began, for the
+/// graph on its page. For display only, as `AflLiveScore` is, and written with it (`etl/liveScoreStore.ts`).
+model AflLiveScoreChange {
+  matchUid        String
+  at              DateTime // when the score was first seen
+  homePoints      Int
+  awayPoints      Int
+  homeGoals       Int?
+  awayGoals       Int?
+  clock           String?
+  percentComplete Int
+  match           AflMatch @relation(fields: [matchUid], references: [matchUid], onDelete: Cascade)
+
+  @@id([matchUid, at])
 }
 
 /// Per-player match stat row ingested from Footywire (`etl/processFootywireData.ts`).
@@ -900,6 +954,7 @@ model Pick {
   playerId      String
   madeAt        DateTime             @default(now())
   auto          Boolean              @default(false)
+  isKeeper      Boolean              @default(false)
   draft         Draft                @relation(fields: [draftId], references: [id], onDelete: Cascade)
   member        LeagueMember         @relation(fields: [memberId], references: [id], onDelete: Cascade)
   player        Player               @relation(fields: [playerId], references: [id], onDelete: Restrict)
@@ -954,6 +1009,53 @@ model LeagueRosterPlayer {
   @@index([leagueId, acquiredBy])
   @@index([playerId])
   @@index([memberId])
+}
+
+/// Snapshot of a member's final roster from the immediately preceding season, written during
+/// `startNextSeason` before `LeagueRosterPlayer` is cleared. Defines each team's eligible keeper
+/// pool for `seasonId`.
+model LeaguePriorRosterPlayer {
+  id             String   @id @default(cuid())
+  leagueId       String
+  seasonId       String
+  sourceSeasonId String
+  memberId       String
+  playerId       String
+  createdAt      DateTime @default(now())
+
+  league       League       @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  season       LeagueSeason @relation("KeeperPoolTargetSeason", fields: [seasonId], references: [id], onDelete: Cascade)
+  sourceSeason LeagueSeason @relation("KeeperPoolSourceSeason", fields: [sourceSeasonId], references: [id], onDelete: Cascade)
+  member       LeagueMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  player       Player       @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([leagueId, seasonId, playerId])
+  @@index([leagueId, seasonId, memberId])
+  @@index([memberId])
+  @@index([playerId])
+}
+
+/// A player retained by a member for `seasonId` before the draft starts. Materialised into the
+/// team's earliest owned draft pick slots when the draft starts.
+model LeagueKeeper {
+  id        String    @id @default(cuid())
+  leagueId  String
+  seasonId  String
+  memberId  String
+  playerId  String
+  lockedAt  DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  league League       @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  season LeagueSeason @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  member LeagueMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  player Player       @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([leagueId, seasonId, playerId])
+  @@index([leagueId, seasonId, memberId])
+  @@index([memberId])
+  @@index([playerId])
 }
 
 model LeagueMatchup {

@@ -8,10 +8,13 @@ import {
   OVERNIGHT_HOUR_OPTIONS,
 } from '@/lib/draftQuietHours';
 import {
+  getBenchSizeFromPositionLimits,
+  getRosterSizeFromPositionLimits,
   isSlowDraftPickSeconds,
   TIME_PER_PICK_OPTIONS,
   type DraftPickOrderMode,
 } from '@/lib/draftSettings';
+import { MAX_KEEPER_COUNT } from '@/lib/keeperRules';
 import { COMMON_TIMEZONES } from '@/lib/timezone';
 import {
   fromDateTimeLocalValue,
@@ -33,6 +36,15 @@ export function LeagueDraftSettingsSection({
   const timeZoneOptions = COMMON_TIMEZONES.some((option) => option.value === savedZone)
     ? COMMON_TIMEZONES
     : [{ value: savedZone, label: savedZone }, ...COMMON_TIMEZONES];
+  const maxKeepersAllowed = settings.roster?.positionLimits
+    ? Math.min(
+        MAX_KEEPER_COUNT,
+        getRosterSizeFromPositionLimits(settings.roster.positionLimits) +
+          getBenchSizeFromPositionLimits(settings.roster.positionLimits)
+      )
+    : MAX_KEEPER_COUNT;
+  const keeperCount = settings.draft.keeperCount ?? 0;
+  const keeperOptions = Array.from({ length: maxKeepersAllowed + 1 }, (_, index) => index);
 
   return (
     <section className="border border-border bg-card p-5 max-md:p-4" aria-labelledby={titleId}>
@@ -136,6 +148,61 @@ export function LeagueDraftSettingsSection({
             ))}
           </select>
         </label>
+        <div className="flex flex-col gap-2">
+          <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+            Keepers per team
+            <select
+              value={Math.min(keeperCount, maxKeepersAllowed)}
+              disabled={Boolean(draftStructureLock)}
+              onChange={(event) => {
+                const nextCount = Number.parseInt(event.target.value, 10);
+                updateDraftSettings({
+                  keeperCount: nextCount,
+                  ...(nextCount === 0 ? { keeperLockAt: null } : {}),
+                });
+              }}
+              className={fieldStyles()}
+            >
+              {keeperOptions.map((count) => (
+                <option key={count} value={count}>
+                  {count === 0 ? '0 (Redraft)' : `${count} ${count === 1 ? 'keeper' : 'keepers'}`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="text-xs font-normal leading-5 text-muted-foreground">
+            {keeperCount === 0
+              ? 'Full redraft every season.'
+              : 'Teams can retain players from last season before draft start.'}
+          </p>
+        </div>
+        {keeperCount > 0 && (
+          <div className="flex flex-col gap-2">
+            <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+              Keeper lock deadline
+              <input
+                type="datetime-local"
+                value={
+                  settings.draft.keeperLockAt
+                    ? toDateTimeLocalValue(settings.draft.keeperLockAt, settings.draft.timeZone)
+                    : ''
+                }
+                disabled={Boolean(draftStructureLock)}
+                onChange={(event) =>
+                  updateDraftSettings({
+                    keeperLockAt: event.target.value
+                      ? fromDateTimeLocalValue(event.target.value, settings.draft.timeZone)
+                      : null,
+                  })
+                }
+                className={fieldStyles()}
+              />
+            </label>
+            <p className="text-xs font-normal leading-5 text-muted-foreground">
+              Optional. After this time, only commissioners can change keepers.
+            </p>
+          </div>
+        )}
       </div>
       {isSlowDraftPickSeconds(settings.draft.timePerPick) && (
         <div className="mt-4 border-t border-border pt-4">

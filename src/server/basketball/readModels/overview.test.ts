@@ -15,7 +15,11 @@ type Game = {
   awayTeamId: string;
   status: 'SCHEDULED' | 'IN_PROGRESS' | 'FINAL' | 'POSTPONED' | 'CANCELLED';
 };
-type Run = { job: 'BOX_SCORES' | 'INJURIES'; outcome: 'SUCCEEDED' | 'FAILED'; finishedAt: Date };
+type Run = {
+  job: 'BOX_SCORES' | 'BACKFILL' | 'INJURIES';
+  outcome: 'SUCCEEDED' | 'FAILED';
+  finishedAt: Date;
+};
 
 function spot(playerId: string, teamId: string | null, onInjuredList = false) {
   return {
@@ -161,9 +165,15 @@ function fakeClient(games: Game[] = WEEK_GAMES, runs: Run[] = []): OverviewClien
       },
     },
     nbaIngestRun: {
-      findFirst: async ({ where }: { where: { job: Run['job']; outcome: 'SUCCEEDED' } }) => {
+      findFirst: async ({
+        where,
+      }: {
+        where: { job: Run['job'] | { in: Run['job'][] }; outcome: 'SUCCEEDED' };
+      }) => {
+        const matchesJob = (job: Run['job']) =>
+          typeof where.job === 'string' ? job === where.job : where.job.in.includes(job);
         const latest = runs
-          .filter((run) => run.job === where.job && run.outcome === where.outcome)
+          .filter((run) => matchesJob(run.job) && run.outcome === where.outcome)
           .sort((left, right) => right.finishedAt.getTime() - left.finishedAt.getTime())[0];
         return latest ? { finishedAt: latest.finishedAt } : null;
       },

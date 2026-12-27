@@ -1,4 +1,5 @@
 import type { DraftState, DraftParticipant, DraftPick, DraftType } from '@/types/draft';
+import type { DraftPickOwnershipEntry } from '@/lib/draftPickOwnership';
 import { buildDraftRoomSequence } from '@/lib/draftRoomSequencing';
 import type { DraftLiveState } from '@/contexts/DraftContext';
 import type { DraftClockPayload } from '@/services/realtime/draftStateWire';
@@ -54,6 +55,7 @@ export type LivePickHeaderData = {
     slot: number;
     member: { id: string; userId: string; displayName: string; email: string; teamName?: string };
   }>;
+  pickOwnerships?: DraftPickOwnershipEntry[];
   picks: Array<{
     id: string;
     overall: number;
@@ -62,6 +64,7 @@ export type LivePickHeaderData = {
     player: { id: string; name: string; position: string; club: string };
     member: { id: string; displayName: string; teamName?: string };
     auto: boolean;
+    isKeeper?: boolean;
     madeAt: string;
   }>;
 };
@@ -72,8 +75,10 @@ export type DraftPickTrainSlot = {
   slot: number;
   status: 'completed' | 'current' | 'upcoming';
   isUserPick: boolean;
+  isKeeper?: boolean;
   displayName: string;
   teamName?: string;
+  tradedFromName?: string;
   player?: {
     id: string;
     name: string;
@@ -112,6 +117,7 @@ type DraftPickTrainPick = {
     position: string;
     club: string;
   };
+  isKeeper?: boolean;
 };
 
 export function toLivePickHeaderData(
@@ -135,6 +141,7 @@ export function toLivePickHeaderData(
     clock: liveState?.clock,
     clockReceivedAt: liveState?.clockReceivedAt,
     participants: toFeedParticipants(participants),
+    ...(draft.pickOwnerships !== undefined ? { pickOwnerships: draft.pickOwnerships } : {}),
     picks: toFeedPicks(picks),
   };
 }
@@ -156,6 +163,7 @@ export function toFeedPicks(picks: DraftPick[]): FeedPick[] {
     },
     member: { id: pk.member.id, displayName: pk.member.displayName, teamName: pk.member.teamName },
     auto: pk.auto,
+    ...(pk.isKeeper ? { isKeeper: true } : {}),
     madeAt: formatDateToIso(pk.madeAt),
   }));
 }
@@ -182,6 +190,7 @@ function buildDraftPickTrainState(params: {
   status?: string;
   participants: DraftPickTrainParticipant[];
   picks: DraftPickTrainPick[];
+  pickOwnerships?: ReadonlyArray<DraftPickOwnershipEntry>;
   yourSlot?: number;
 }): DraftPickTrainState {
   const {
@@ -193,6 +202,7 @@ function buildDraftPickTrainState(params: {
     status,
     participants,
     picks,
+    pickOwnerships,
     yourSlot,
   } = params;
   const isComplete =
@@ -205,6 +215,7 @@ function buildDraftPickTrainState(params: {
     totalPicks,
     participants,
     picks,
+    pickOwnerships,
     yourSlot,
     status,
     draftType,
@@ -221,8 +232,10 @@ function buildDraftPickTrainState(params: {
       slot: slot.slot,
       status: slot.status,
       isUserPick: slot.isUserPick,
+      ...(slot.isKeeper ? { isKeeper: true } : {}),
       displayName: slot.displayName,
       teamName: slot.teamName,
+      ...(slot.tradedFromName ? { tradedFromName: slot.tradedFromName } : {}),
       player: slot.player,
     })),
   };
@@ -251,6 +264,7 @@ export function toDraftPickTrainState(params: {
       },
     })),
     picks: params.picks,
+    pickOwnerships: params.draft.pickOwnerships,
     yourSlot: params.yourSlot,
   });
 }
@@ -268,6 +282,7 @@ export function toDraftPickTrainStateFromHeaderData(params: {
     status: params.draftData.status,
     participants: params.draftData.participants,
     picks: params.draftData.picks,
+    pickOwnerships: params.draftData.pickOwnerships,
     yourSlot: params.yourSlot,
   });
 }

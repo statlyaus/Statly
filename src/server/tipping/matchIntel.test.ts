@@ -104,7 +104,7 @@ describe('matchIntel', () => {
       awayPoints: 5000,
       venue: null,
       venueKey: '',
-      final,
+      finalsWeek: final ? 1 : null,
     });
     // 104.32% and 104.34% both read 104.3.
     const ladder = computeLadderStandings(
@@ -128,7 +128,7 @@ describe('matchIntel', () => {
           awayPoints: 50,
           venue: 'MCG',
           venueKey: 'mcg',
-          final: false,
+          finalsWeek: null,
         },
         {
           season: 2027,
@@ -140,7 +140,7 @@ describe('matchIntel', () => {
           awayPoints: 70,
           venue: 'SCG',
           venueKey: 'scg',
-          final: false,
+          finalsWeek: null,
         },
       ],
       2027

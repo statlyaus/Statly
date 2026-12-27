@@ -20,6 +20,7 @@ function formatTime(seconds: number): string {
 function getStatusLabel(slot: DraftPickTrainSlot): string {
   if (slot.status === 'current') return 'On the clock';
   if (slot.isUserPick && slot.status === 'upcoming') return 'Your next pick';
+  if (slot.status === 'completed' && slot.isKeeper) return 'Keeper';
   if (slot.status === 'completed') return 'Completed';
 
   return 'Upcoming';
@@ -184,6 +185,14 @@ export default function DraftPickTrain({
                     title={slot.displayName}
                   >
                     {slot.displayName}
+                  </p>
+                )}
+                {slot.tradedFromName && (
+                  <p
+                    className="mt-1 truncate text-xs text-muted-foreground"
+                    title={`Traded from ${slot.tradedFromName}`}
+                  >
+                    Via {slot.tradedFromName}
                   </p>
                 )}
               </div>

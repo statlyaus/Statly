@@ -211,9 +211,12 @@ describe('lineup round route timing failures', () => {
     });
     mocks.standingFindMany.mockRejectedValue(new Error('connection refused'));
 
-    await expect(
-      GET(new NextRequest('http://localhost/api/leagues/league-1/lineups/2'), params)
-    ).rejects.toThrow('connection refused');
+    const response = await GET(
+      new NextRequest('http://localhost/api/leagues/league-1/lineups/2'),
+      params
+    );
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({ error: 'Could not load lineup' });
 
     await vi.waitFor(() =>
       expect(mocks.synchronizeLineupPlayerLocks).toHaveBeenCalledWith({

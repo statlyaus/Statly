@@ -1,4 +1,5 @@
 import type { DraftDirection, DraftStatus } from '@prisma/client';
+import type { DraftPickOwnershipEntry } from '@/lib/draftPickOwnership';
 import type { DraftPositionLimits } from '@/lib/draftSettings';
 import type { CategoryDirection } from '@/server/leagues/scoringTypes';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
@@ -20,6 +21,7 @@ export interface DraftSettingsSnapshot {
   timeZone?: string;
   overnightPauseStartHour?: number | null;
   overnightPauseEndHour?: number | null;
+  keeperCount?: number;
   selectedCategories: string[];
   /** The league's HIGH_WINS or LOW_WINS direction for each selected category. */
   categoryDirections?: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
@@ -35,11 +37,13 @@ export interface DraftPickSnapshot {
   memberId: string;
   playerId: string;
   auto: boolean;
+  isKeeper?: boolean;
 }
 
 export interface DraftAggregate {
   id: string;
   leagueId: string;
+  seasonId?: string;
   status: DraftStatus;
   currentPick: number;
   totalPicks: number;
@@ -61,6 +65,8 @@ export interface DraftAggregate {
   managerUserIds: string[];
   settings: DraftSettingsSnapshot;
   picks: DraftPickSnapshot[];
+  /** Per-round pre-draft pick swaps; absent entries belong to the slot holder in `participants`. */
+  pickOwnerships?: DraftPickOwnershipEntry[];
 }
 
 interface DraftClockTokenBase {
@@ -158,6 +164,8 @@ export type DraftLifecycleEventPayload = {
   pickStartedAt: string | null;
   pickDeadlineAt: string | null;
   pausedRemainingSeconds: number | null;
+  /** Present on `draft:started` when pre-draft keepers were materialised at start. */
+  keeperPicksCount?: number;
 };
 
 /**
@@ -179,7 +187,7 @@ export type DraftLobbyEventPayload = {
  */
 export type DraftPoolExhaustedEventPayload = {
   status: 'COMPLETED';
-  reason: 'PLAYER_POOL_EXHAUSTED';
+  reason: 'PLAYER_POOL_EXHAUSTED' | 'KEEPERS_FILLED';
   currentPick: number;
   plannedTotalPicks: number;
   schedulingVersion: number;

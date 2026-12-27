@@ -109,6 +109,26 @@ describe('league social access', () => {
     expect(() => requireSocialPublishingAccess(access)).toThrow(/cannot publish/i);
   });
 
+  it('checks mutes against the season it had to seed', async () => {
+    mocks.leagueFindUnique.mockResolvedValue({ activeSeasonId: null });
+    mocks.getLeagueMembershipAccess.mockResolvedValue({
+      leagueId: 'league-1',
+      userId: 'member',
+      memberId: 'member-2',
+      isMember: true,
+      canManage: false,
+    });
+    mocks.socialMuteFindFirst.mockResolvedValue({ expiresAt: null });
+
+    const access = await requireLeagueSocialAccess('league-1', 'member');
+
+    expect(access).toMatchObject({ seasonId: 'season-1', canPublish: false });
+    expect(mocks.socialMuteFindFirst).toHaveBeenCalledTimes(1);
+    expect(mocks.socialMuteFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ seasonId: 'season-1' }) })
+    );
+  });
+
   it('seeds default categories for a migrated league with an existing active season', async () => {
     mocks.getLeagueMembershipAccess.mockResolvedValue({
       leagueId: 'league-1',

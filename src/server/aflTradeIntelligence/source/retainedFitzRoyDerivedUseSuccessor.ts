@@ -16,7 +16,7 @@ import {
   AFL_TRADE_SOURCE_OPERATIONS,
   aflTradeSourceRightsProposalSchema,
   type AflTradeSourceRightsProposal,
-} from './sourceContracts';
+} from './sourceRights';
 
 const addressed = (prefix: string) => z.string().regex(new RegExp(`^${prefix}:[a-f0-9]{64}$`, 'u'));
 const candidateSchema = z

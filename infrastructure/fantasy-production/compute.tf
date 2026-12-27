@@ -1,16 +1,20 @@
 # Cloud Run workloads for Statly AFL Fantasy.
 # Connection budget (with database_max_connections = 50 on db-f1-micro):
-#   web (max 2 x 5)         = 10
+#   web (max 2 x 5)         = 10 for each city in web_regions
 #   socket (max 2 x 5)      = 10
 #   draft_worker (1 x 5)    =  5
 #   etl job (1 x 3)         =  3
 #   migrations / admin      =  5
-#   reserved headroom       = 17 (total 50)
+#   reserved headroom       = 17 (total 50), or 7 while the web service runs in two cities
 
+# One copy per city in web_regions. Firebase Hosting sends visitors to one of them, and the
+# "Fantasy website city" workflow chooses which. The others scale to zero.
 resource "google_cloud_run_v2_service" "web" {
+  for_each = var.web_regions
+
   project  = var.gcp_project_id
   name     = "${local.name_prefix}-web"
-  location = var.cloud_run_region
+  location = each.value
   ingress  = "INGRESS_TRAFFIC_ALL"
 
   template {
@@ -205,11 +209,24 @@ resource "google_cloud_run_v2_service" "web" {
 }
 
 resource "google_cloud_run_v2_service_iam_member" "web_public" {
+  for_each = var.web_regions
+
   project  = var.gcp_project_id
-  location = var.cloud_run_region
-  name     = google_cloud_run_v2_service.web.name
+  location = each.value
+  name     = google_cloud_run_v2_service.web[each.value].name
   role     = "roles/run.invoker"
   member   = "allUsers"
+}
+
+# Without these an apply would delete the live Sydney service and create it again.
+moved {
+  from = google_cloud_run_v2_service.web
+  to   = google_cloud_run_v2_service.web["australia-southeast1"]
+}
+
+moved {
+  from = google_cloud_run_v2_service_iam_member.web_public
+  to   = google_cloud_run_v2_service_iam_member.web_public["australia-southeast1"]
 }
 
 resource "google_cloud_run_v2_service" "socket" {

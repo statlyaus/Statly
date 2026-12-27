@@ -13,7 +13,7 @@ import {
 } from '@/components/aflFixture/MatchComparison';
 import { MatchScoreboard } from '@/components/aflFixture/MatchScoreboard';
 import { PastMatchList } from '@/components/aflFixture/PastMatchList';
-import { roundLabel } from '@/components/tipping/tippingFormat';
+import { matchRoundName, roundName } from '@/components/aflFixture/roundNames';
 import { textLinkStyles } from '@/components/ui/controlStyles';
 import { venueLabel } from '@/lib/aflFixtureView';
 import { logger } from '@/lib/logger';
@@ -43,7 +43,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { homeTeam, awayTeam, venue } = view.match;
   const teams = `${homeTeam} v ${awayTeam}`;
   return publicPageMetadata({
-    title: `${teams}, ${roundLabel(view.round)} ${view.season} | Statly`,
+    title: `${teams}, ${matchRoundName(view)} ${view.season} | Statly`,
     description: `${teams} at ${venueLabel(venue)}: start time, live score, ladder positions, form and recent meetings.`,
     path: `/fixture/${slug}`,
   });
@@ -128,11 +128,11 @@ export default async function MatchPage({ params }: Props): Promise<ReactElement
             className={cn(textLinkStyles, 'inline-flex min-h-11 items-center gap-2')}
           >
             <ArrowLeft aria-hidden="true" className="size-4" />
-            {roundLabel(view.round)}
+            {roundName(view)}
           </Link>
         ) : (
           <p className="font-semibold">
-            {roundLabel(view.round)}, {view.season}
+            {matchRoundName(view)}, {view.season}
           </p>
         )}
       </div>
@@ -140,6 +140,7 @@ export default async function MatchPage({ params }: Props): Promise<ReactElement
         match={match}
         round={view.round}
         timesSet={view.timesSet}
+        timeline={view.timeline}
         afterMatch={
           stats && match.score ? (
             <div className="grid gap-x-16 gap-y-10 pt-4 lg:grid-cols-2">

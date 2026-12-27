@@ -10,7 +10,7 @@ import {
   aflTradeSourceRightsProposalSchema,
   type AflTradeSourceOperation,
   type AflTradeSourceRightsProposal,
-} from './sourceContracts';
+} from './sourceRights';
 
 export interface ApprovedAflTradeFitzRoyGateRecordsInput {
   sourceRights: AflTradeSourceRightsProposal;

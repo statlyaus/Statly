@@ -1,4 +1,5 @@
 // Unified Draft Types - Single source of truth for all draft data
+import type { DraftPickOwnershipEntry } from '@/lib/draftPickOwnership';
 import type { DraftOperationalReadiness } from './draftReadiness';
 import type { FantasyCategoryKey } from './fantasyCategories';
 
@@ -91,6 +92,7 @@ export interface DraftPick {
     teamName: string;
   };
   auto: boolean;
+  isKeeper?: boolean;
   madeAt: Date;
   timeToMake?: number; // Seconds taken to make pick
 }
@@ -130,6 +132,8 @@ export interface DraftState {
    * not. The server enforces it.
    */
   managerUserIds?: string[];
+  /** Per-round pre-draft pick swaps; absent entries belong to the slot holder in `participants`. */
+  pickOwnerships?: DraftPickOwnershipEntry[];
   picks: DraftPick[];
   availablePlayers: DraftPlayer[];
   draftReadiness?: DraftOperationalReadiness | null;

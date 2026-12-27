@@ -3,7 +3,7 @@ import {
   aflTradeSourceRightsProposalSchema,
   type AflTradeSourceFieldUse,
   type AflTradeSourceRightsProposal,
-} from './sourceContracts';
+} from './sourceRights';
 
 export const APPROVED_AFL_TRADE_EXTERNAL_CAPABILITIES = [
   'draftguru-trade-index',
