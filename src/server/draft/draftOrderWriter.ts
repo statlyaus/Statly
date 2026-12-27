@@ -30,6 +30,18 @@ export async function writeDraftOrder(
   );
 
   if (input.draftId) {
+    const existingOrders = tx.draftOrder.findMany
+      ? await tx.draftOrder.findMany({
+          where: { draftId: input.draftId },
+          orderBy: { slot: 'asc' },
+          select: { memberId: true },
+        })
+      : null;
+    const orderChanged =
+      existingOrders === null ||
+      existingOrders.length !== drafters.length ||
+      existingOrders.some((row, index) => row.memberId !== drafters[index]?.id);
+
     await tx.draftOrder.deleteMany({ where: { draftId: input.draftId } });
     await tx.draftOrder.createMany({
       data: drafters.map((member, index) => ({
@@ -38,6 +50,11 @@ export async function writeDraftOrder(
         slot: index + 1,
       })),
     });
+
+    // Pick ownership overrides reference original slots, so any change in slot order invalidates them.
+    if (orderChanged && tx.draftPickOwnership?.deleteMany) {
+      await tx.draftPickOwnership.deleteMany({ where: { draftId: input.draftId } });
+    }
   }
   return { drafterCount: drafters.length, hasBloodsucker: bloodsucker !== null };
 }

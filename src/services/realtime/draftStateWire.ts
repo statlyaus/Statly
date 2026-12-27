@@ -54,6 +54,12 @@ const DraftRoomSnapshotParticipantSchema = z.object({
   draftOrder: z.number().int().positive(),
 });
 
+const DraftRoomSnapshotPickOwnershipSchema = z.object({
+  round: z.number().int().positive(),
+  originalSlot: z.number().int().positive(),
+  ownerMemberId: z.string(),
+});
+
 const DraftRoomSnapshotPickSchema = z.object({
   id: z.string(),
   overall: z.number().int().positive(),
@@ -111,6 +117,7 @@ export const DraftRoomSnapshotPayloadSchema = z
        * list it had.
        */
       managerUserIds: z.array(z.string()).optional(),
+      pickOwnerships: z.array(DraftRoomSnapshotPickOwnershipSchema).optional(),
       picks: z.array(DraftRoomSnapshotPickSchema),
     }),
   })

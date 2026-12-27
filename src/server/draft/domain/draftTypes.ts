@@ -1,4 +1,5 @@
 import type { DraftDirection, DraftStatus } from '@prisma/client';
+import type { DraftPickOwnershipEntry } from '@/lib/draftPickOwnership';
 import type { DraftPositionLimits } from '@/lib/draftSettings';
 import type { CategoryDirection } from '@/server/leagues/scoringTypes';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
@@ -61,6 +62,8 @@ export interface DraftAggregate {
   managerUserIds: string[];
   settings: DraftSettingsSnapshot;
   picks: DraftPickSnapshot[];
+  /** Per-round pre-draft pick swaps; absent entries belong to the slot holder in `participants`. */
+  pickOwnerships?: DraftPickOwnershipEntry[];
 }
 
 interface DraftClockTokenBase {

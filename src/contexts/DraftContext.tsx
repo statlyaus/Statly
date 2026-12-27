@@ -11,6 +11,8 @@ import React, {
 } from 'react';
 
 import { useSocket, useSocketReconnectExhausted } from '@/contexts/SocketContext';
+import { getDraftPickCoordinate } from '@/lib/draftOrder';
+import { resolvePickOwnerMemberId } from '@/lib/draftPickOwnership';
 import {
   toDraftRealtimeV2ClientDelta,
   type DraftRealtimeV2ClientCommit,
@@ -256,16 +258,38 @@ export function DraftProvider({
       (state.draft as any).currentPick ?? state.liveState?.currentPick ?? 0
     );
     const persistedOnClockMemberId = state.liveState.onClockTeamId;
-    const currentSlot = computeCurrentSlot(currentPick, teamCount, state.draft.settings.draftType);
-    const onClock = persistedOnClockMemberId
-      ? String(persistedOnClockMemberId) === String(me?.id)
-      : Boolean(currentSlot && yourSlot && Number(currentSlot) === Number(yourSlot));
+    let onClock = false;
+    if (persistedOnClockMemberId) {
+      onClock = String(persistedOnClockMemberId) === String(me?.id);
+    } else if (Number.isInteger(currentPick) && currentPick > 0 && teamCount > 0) {
+      const coordinate = getDraftPickCoordinate(
+        state.draft.settings.draftType,
+        currentPick,
+        teamCount
+      );
+      const slotToMemberId = new Map(
+        state.participants.map((p) => [Number(p.draftOrder ?? (p as any).slot ?? 0), String(p.id)])
+      );
+      const ownerMemberId = resolvePickOwnerMemberId(
+        coordinate.round,
+        coordinate.slot,
+        slotToMemberId,
+        state.draft.pickOwnerships
+      );
+      onClock = ownerMemberId
+        ? String(ownerMemberId) === String(me?.id)
+        : Boolean(
+            computeCurrentSlot(currentPick, teamCount, state.draft.settings.draftType) &&
+            yourSlot &&
+            Number(coordinate.slot) === Number(yourSlot)
+          );
+    }
 
     const status = String((state.draft as any).status ?? '').toUpperCase();
     const live = status === 'LIVE' || status === 'IN_PROGRESS';
 
     return !!(live && onClock);
-  }, [state.draft, state.liveState, state.participants.length, me?.id, yourSlot]);
+  }, [state.draft, state.liveState, state.participants, me?.id, yourSlot]);
 
   const isPickSubmitting = state.pickFeedback?.status === 'submitting';
   const canMakePick =

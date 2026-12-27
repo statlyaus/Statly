@@ -1,6 +1,7 @@
 import { DraftStatus } from '@prisma/client';
 
 import { getDraftPickCoordinate } from '@/lib/draftOrder';
+import { resolvePickOwnerMemberId, type DraftPickOwnershipEntry } from '@/lib/draftPickOwnership';
 
 import type {
   DraftAggregate,
@@ -12,12 +13,17 @@ import type {
 function calculateTurn(
   draftType: DraftTypeValue,
   currentPick: number,
-  participants: DraftParticipantSnapshot[]
+  participants: DraftParticipantSnapshot[],
+  pickOwnerships?: ReadonlyArray<DraftPickOwnershipEntry> | null
 ): DraftTurn {
   const teamCount = participants.length;
   const coordinate = getDraftPickCoordinate(draftType, currentPick, teamCount);
   const { round, slot } = coordinate;
-  const participant = participants.find((item) => item.slot === slot);
+  const slotToMemberId = new Map(participants.map((item) => [item.slot, item.memberId]));
+  const ownerMemberId = resolvePickOwnerMemberId(round, slot, slotToMemberId, pickOwnerships);
+  const participant = ownerMemberId
+    ? participants.find((item) => item.memberId === ownerMemberId)
+    : undefined;
   if (!participant) {
     throw new Error(`Draft order is missing slot ${slot}`);
   }
@@ -33,9 +39,10 @@ function calculateTurn(
 export function calculateDraftTurn(
   draftType: DraftTypeValue,
   currentPick: number,
-  participants: DraftParticipantSnapshot[]
+  participants: DraftParticipantSnapshot[],
+  pickOwnerships?: ReadonlyArray<DraftPickOwnershipEntry> | null
 ): DraftTurn {
-  return calculateTurn(draftType, currentPick, participants);
+  return calculateTurn(draftType, currentPick, participants, pickOwnerships);
 }
 
 export function getRosterPickLimit(draft: DraftAggregate): number {
@@ -64,7 +71,12 @@ export function assertCurrentPickIsOpen(draft: DraftAggregate): void {
 }
 
 export function assertActorTurn(draft: DraftAggregate, memberId: string): DraftTurn {
-  const turn = calculateDraftTurn(draft.settings.draftType, draft.currentPick, draft.participants);
+  const turn = calculateDraftTurn(
+    draft.settings.draftType,
+    draft.currentPick,
+    draft.participants,
+    draft.pickOwnerships
+  );
   if (turn.participant.memberId !== memberId) {
     throw new Error('bad_request:Not your turn to pick');
   }
@@ -86,7 +98,12 @@ export function buildNextDraftState(draft: DraftAggregate) {
     } as const;
   }
 
-  const nextTurn = calculateDraftTurn(draft.settings.draftType, nextPick, draft.participants);
+  const nextTurn = calculateDraftTurn(
+    draft.settings.draftType,
+    nextPick,
+    draft.participants,
+    draft.pickOwnerships
+  );
   return {
     nextPick,
     isComplete: false,
