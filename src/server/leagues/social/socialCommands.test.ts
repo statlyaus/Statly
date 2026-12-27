@@ -42,9 +42,15 @@ const mocks = vi.hoisted(() => {
       create: vi.fn(),
       updateMany: vi.fn(),
     },
+    socialBlock: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     leagueNotification: {
       deleteMany: vi.fn(),
       createMany: vi.fn(),
+    },
+    pushDevice: {
+      findMany: vi.fn().mockResolvedValue([]),
     },
   };
   return {

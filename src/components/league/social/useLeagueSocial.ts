@@ -9,6 +9,7 @@ import type {
   CreateSocialPostInput,
   CreateSocialReplyInput,
   LeagueSocialSummary,
+  SocialAuthor,
   SocialChannel,
   SocialCursorPage,
   SocialMessage,
@@ -16,6 +17,7 @@ import type {
   SocialPost,
   SocialPostThread,
   SocialRealtimeEnvelope,
+  SocialReportContentType,
   SocialReportReason,
   SocialReply,
 } from '@/types/social';
@@ -281,11 +283,13 @@ export interface LeagueSocialController extends LeagueSocialState {
   /** Deletes the member's own chat message; the league sees "Message removed". */
   deleteMessage: (messageId: string) => Promise<void>;
   reportContent: (
-    contentType: 'message' | 'post' | 'reply',
+    contentType: SocialReportContentType,
     contentId: string,
     reason: SocialReportReason,
     details?: string
   ) => Promise<void>;
+  /** Blocks a coach in every league and takes what they wrote off the screen. */
+  blockCoach: (memberId: string) => Promise<void>;
   moderateContent: (
     contentType: 'message' | 'post' | 'reply',
     contentId: string,
@@ -922,9 +926,41 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
     [apiRequest]
   );
 
+  const blockCoach = useCallback(
+    async (memberId: string): Promise<void> => {
+      await apiRequest('/blocks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ memberId }),
+      });
+      // A load that began before the block could bring their messages back, so it finishes first.
+      await resyncPromiseRef.current;
+      const withoutCoach = (current: LeagueSocialState): LeagueSocialState => {
+        const notTheirs = (item: { author: SocialAuthor | null }) =>
+          item.author?.memberId !== memberId;
+        return {
+          ...current,
+          messages: current.messages.filter(notTheirs),
+          posts: current.posts.filter(notTheirs),
+          threads: Object.fromEntries(
+            Object.entries(current.threads).map(([postId, thread]) => [
+              postId,
+              { ...thread, items: thread.items.filter(notTheirs) },
+            ])
+          ),
+        };
+      };
+      stateRef.current = withoutCoach(stateRef.current);
+      setState(withoutCoach);
+      window.dispatchEvent(new CustomEvent('statly:social-read', { detail: { leagueId } }));
+      await resync();
+    },
+    [apiRequest, leagueId, resync]
+  );
+
   const reportContent = useCallback(
     async (
-      contentType: 'message' | 'post' | 'reply',
+      contentType: SocialReportContentType,
       contentId: string,
       reason: SocialReportReason,
       details?: string
@@ -1154,6 +1190,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
     editMessage,
     deleteMessage,
     reportContent,
+    blockCoach,
     moderateContent,
     loadReplies,
     createReply,

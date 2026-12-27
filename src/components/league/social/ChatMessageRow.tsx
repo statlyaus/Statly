@@ -5,19 +5,23 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 import { focusOutline } from '@/components/ui/controlStyles';
 import { mentionsToText, textToMentions } from '@/lib/socialMentions';
-import type { SocialMessage, SocialReportReason } from '@/types/social';
+import type { SocialAuthor, SocialMessage, SocialReportReason } from '@/types/social';
 
 import DiscussionContextCard from './DiscussionContextCard';
 import GiphyMessageMedia from './GiphyMessageMedia';
 import { MessageDeleteConfirm, MessageEditForm } from './OwnMessageControls';
 import SafeSocialText from './SafeSocialText';
 import { formatSocialTime, MemberTag } from './SocialAuthor';
+import SocialBlockButton from './SocialBlockButton';
 import SocialRemoveButton from './SocialRemoveButton';
 import SocialReportButton from './SocialReportButton';
 
 const quietButton = `inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent ${focusOutline}`;
 
 const destructiveQuietButton = `inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-destructive-text transition-colors hover:bg-destructive-soft active:bg-accent ${focusOutline}`;
+
+/** The report form, and the confirmations of a block or a removal, open above this row. */
+const DIALOG = '[role="dialog"], [role="alertdialog"]';
 
 interface ChatMessageRowProps {
   message: SocialMessage;
@@ -33,6 +37,8 @@ interface ChatMessageRowProps {
   /** The viewer may publish right now (standards accepted, not muted). */
   canEdit: boolean;
   onReport: (messageId: string, reason: SocialReportReason, details?: string) => Promise<void>;
+  /** Blocks the coach who wrote the message. */
+  onBlock: (author: SocialAuthor) => Promise<void>;
   onRemove: (messageId: string, reason: string) => Promise<void>;
   onEdit?: (messageId: string, content: string) => Promise<void>;
   onDelete?: (messageId: string) => Promise<void>;
@@ -55,6 +61,7 @@ export default function ChatMessageRow({
   canManage,
   canEdit,
   onReport,
+  onBlock,
   onRemove,
   onEdit,
   onDelete,
@@ -105,7 +112,7 @@ export default function ChatMessageRow({
       if (
         optionsPanelRef.current?.contains(target) ||
         optionsTriggerRef.current?.contains(target) ||
-        (target instanceof Element && target.closest('[role="dialog"]'))
+        (target instanceof Element && target.closest(DIALOG))
       ) {
         return;
       }
@@ -115,7 +122,7 @@ export default function ChatMessageRow({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if (document.activeElement?.closest('[role="dialog"]')) return;
+      if (document.activeElement?.closest(DIALOG)) return;
       setOptionsOpen(false);
       setOwnAction(null);
       optionsTriggerRef.current?.focus();
@@ -251,6 +258,7 @@ export default function ChatMessageRow({
                   onReport={(reason, details) => onReport(message.id, reason, details)}
                 />
               ) : null}
+              {!own ? <SocialBlockButton coach={message.author} onBlock={onBlock} /> : null}
               {canManage && !(own && canDeleteOwn) ? (
                 <SocialRemoveButton
                   label="message"

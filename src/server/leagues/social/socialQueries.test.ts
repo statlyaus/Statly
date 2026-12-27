@@ -33,6 +33,7 @@ vi.mock('@/lib/prisma', () => ({
     },
     socialConversationMember: { findMany: mocks.socialConversationMemberFindMany },
     socialConversation: { findUnique: mocks.socialConversationFindUnique },
+    socialBlock: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }));
 

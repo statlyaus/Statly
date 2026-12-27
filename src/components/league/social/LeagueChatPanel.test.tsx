@@ -56,6 +56,7 @@ function renderPanel(messages: SocialMessage[] = [], extra: Partial<LeagueChatPa
         onLoadEarlier: vi.fn(),
         onSend: vi.fn(),
         onReport: vi.fn(),
+        onBlock: vi.fn(),
         onRemove: vi.fn(),
       }}
     />
@@ -202,6 +203,7 @@ describe('LeagueChatPanel', () => {
           onLoadEarlier: vi.fn(),
           onSend,
           onReport: vi.fn(),
+          onBlock: vi.fn(),
           onRemove: vi.fn(),
         }}
       />
@@ -237,6 +239,7 @@ describe('LeagueChatPanel', () => {
           onLoadEarlier: vi.fn(),
           onSend: vi.fn(),
           onReport: vi.fn(),
+          onBlock: vi.fn(),
           onRemove: vi.fn(),
         }}
       />
@@ -266,6 +269,7 @@ describe('LeagueChatPanel', () => {
           onLoadEarlier: vi.fn(),
           onSend: vi.fn(),
           onReport: vi.fn(),
+          onBlock: vi.fn(),
           onRemove: vi.fn(),
         }}
       />
@@ -298,6 +302,7 @@ describe('LeagueChatPanel', () => {
           onLoadEarlier: vi.fn(),
           onSend: vi.fn(),
           onReport: vi.fn(),
+          onBlock: vi.fn(),
           onRemove: vi.fn(),
         }}
       />
@@ -334,6 +339,7 @@ describe('LeagueChatPanel', () => {
             onLoadEarlier: vi.fn(),
             onSend: vi.fn(),
             onReport: vi.fn(),
+            onBlock: vi.fn(),
             onRemove: vi.fn(),
             onEdit,
             onDelete,

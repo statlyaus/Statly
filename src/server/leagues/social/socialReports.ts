@@ -6,6 +6,7 @@ import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { mentionsToText } from '@/lib/socialMentions';
 import type {
+  SocialContentType,
   SocialReportCase,
   SocialReportCaseList,
   SocialReportContentType,
@@ -75,7 +76,7 @@ function reporterNameForManagers(report: ReportRecord): string | null {
 }
 
 /**
- * The open reports a commissioner can act on, one case per message, post or reply. Reports about
+ * The open reports a commissioner can act on, one case per message, post, reply or coach. Reports about
  * something they wrote themselves are left out; another commissioner has to deal with those.
  */
 export async function listOpenReportCases(
@@ -160,6 +161,12 @@ export async function resolveReportCase(
         ...new Set(reported.flatMap((row) => (row.status === 'OPEN' ? [row.reason] : []))),
       ];
       const options = { reason: note ?? `Reported: ${reasons.join(', ')}`, fromReport: true };
+      if (contentType === 'member') {
+        throw new SocialError(
+          'VALIDATION',
+          'A coach cannot be removed from here. Remove them in league settings, then close the report.'
+        );
+      }
       if (contentType === 'message') await removeSocialMessage(tx, access, contentId, options);
       else if (contentType === 'post') await removeSocialPost(tx, access, contentId, options);
       else await removeSocialReply(tx, access, contentId, options);
@@ -210,6 +217,7 @@ function placeOf(
   contentType: SocialReportContentType,
   conversationKind: SocialConversationKind
 ): SocialReportPlace {
+  if (contentType === 'member') return 'coach';
   if (contentType !== 'message') return contentType;
   if (conversationKind === 'DM') return 'direct-message';
   return conversationKind === 'GROUP' ? 'group' : 'league-chat';
@@ -264,17 +272,16 @@ async function loadLiveContent(
   access: LeagueSocialAccess,
   reports: ReportRecord[]
 ): Promise<Map<string, LiveContent>> {
-  const where = (contentType: SocialReportContentType) => ({
+  const idsOf = (contentType: SocialReportContentType) => ({
+    in: reports.flatMap((report) => (report.contentType === contentType ? [report.contentId] : [])),
+  });
+  const where = (contentType: SocialContentType) => ({
     leagueId: access.leagueId,
     seasonId: access.seasonId,
-    id: {
-      in: reports.flatMap((report) =>
-        report.contentType === contentType ? [report.contentId] : []
-      ),
-    },
+    id: idsOf(contentType),
   });
   const status = { id: true, deletedAt: true, moderationStatus: true } as const;
-  const [messages, posts, replies] = await Promise.all([
+  const [messages, posts, replies, coaches] = await Promise.all([
     prisma.socialMessage.findMany({
       where: where('message'),
       select: {
@@ -289,6 +296,10 @@ async function loadLiveContent(
       select: { ...status, title: true, body: true },
     }),
     prisma.socialReply.findMany({ where: where('reply'), select: { ...status, body: true } }),
+    prisma.leagueMember.findMany({
+      where: { leagueId: access.leagueId, id: idsOf('member') },
+      select: { id: true, teamName: true },
+    }),
   ]);
   const isRemoved = (row: { deletedAt: Date | null; moderationStatus: string }) =>
     row.deletedAt !== null || row.moderationStatus === 'REMOVED';
@@ -312,6 +323,11 @@ async function loadLiveContent(
     ...replies.map((row): [string, LiveContent] => [
       contentKey({ contentType: 'reply', contentId: row.id }),
       { copy: toCopy({ text: row.body }), removed: isRemoved(row), conversationKind: null },
+    ]),
+    // A reported coach's copy is their team name: "edited" means they have renamed the team since.
+    ...coaches.map((row): [string, LiveContent] => [
+      contentKey({ contentType: 'member', contentId: row.id }),
+      { copy: toCopy({ text: row.teamName }), removed: false, conversationKind: null },
     ]),
   ]);
 }

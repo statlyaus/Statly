@@ -1,4 +1,5 @@
 import { parseLeagueFormat } from '@/lib/leagueFormatOptions';
+import { containsObjectionableWord } from '@/server/moderation/objectionableWords';
 import {
   FANTASY_CATEGORIES,
   isFantasyCategoryKey,
@@ -52,12 +53,21 @@ export interface NormalizedCreateLeagueInput {
 
 export type LeagueValidation<T> = { ok: true; value: T } | { ok: false; error: string };
 
-/** League names are 3-50 characters after trimming, on create and on every later edit. */
+/**
+ * League names are 3-50 characters after trimming, on create and on every later edit. They name
+ * teams too ("<league> Team 2"), so they meet the same wording rule.
+ */
 export function validateLeagueName(name: string): LeagueValidation<string> {
   const trimmed = name.trim();
   const { minLength, maxLength } = LEAGUE_CONSTRAINTS.name;
   if (trimmed.length < minLength || trimmed.length > maxLength) {
     return { ok: false, error: `League name must be ${minLength}-${maxLength} characters` };
+  }
+  if (containsObjectionableWord(trimmed)) {
+    return {
+      ok: false,
+      error: 'That league name has a word Statly does not allow. Choose another name.',
+    };
   }
   return { ok: true, value: trimmed };
 }

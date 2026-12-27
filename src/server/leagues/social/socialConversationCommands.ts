@@ -4,6 +4,8 @@ import { Prisma, type SocialConversationKind } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
+import { sendPushesNow } from '@/server/notifications/pushDispatcher';
+import { directMessagePushKey } from '@/server/notifications/pushOutbox';
 import type {
   CreateSocialMessageInput,
   SocialConversationHideResult,
@@ -12,6 +14,7 @@ import type {
   SocialConversationReadResult,
 } from '@/types/social';
 
+import { requireAllowedWording } from './allowedWording';
 import {
   requireLeagueSocialAccess,
   requireSocialPublishingAccess,
@@ -23,10 +26,16 @@ import {
   executeIdempotentCommand,
   markSocialChannelRead,
 } from './socialCommands';
+import { isBlockedBetween } from './socialBlocks';
 import { findSeasonConversation, requireConversationAccess } from './socialConversationQueries';
-import { directConversationKey } from './socialConversations';
+import {
+  directConversationKey,
+  directMessageRefused,
+  requireUnblockedDirectMessage,
+} from './socialConversations';
 import { socialMessageInclude, toSocialMessage } from './socialDto';
 import { SocialError } from './socialErrors';
+import { pushConversationMessage } from './socialNotifications';
 import {
   createDirectMessageSchema,
   createMessageSchema,
@@ -63,6 +72,7 @@ export async function openDirectConversation(
   if (!isActivePrismaMembership(other)) {
     throw new SocialError('FORBIDDEN', 'This coach has left the league');
   }
+  if (await isBlockedBetween(access.userId, other.userId, tx)) throw directMessageRefused();
 
   const scope = { leagueId: access.leagueId, seasonId: access.seasonId };
   const uniqueKey = directConversationKey(access.memberId, other.id);
@@ -153,12 +163,13 @@ export async function sendDirectMessage(
   const access = await requireLeagueSocialAccess(leagueId, userId);
   requireSocialPublishingAccess(access);
   const { memberId, ...message } = parsed.data;
+  requireAllowedWording('message', [message.content, message.context]);
   if (memberId === access.memberId) {
     throw new SocialError('VALIDATION', 'You cannot message yourself');
   }
 
   const uniqueKey = directConversationKey(access.memberId, memberId);
-  return executeIdempotentCommand(
+  const result = await executeIdempotentCommand(
     access,
     conversationIdempotencyKey(access, uniqueKey, message.idempotencyKey),
     CREATE_CONVERSATION_MESSAGE,
@@ -168,6 +179,8 @@ export async function sendDirectMessage(
       return createConversationMessage(tx, access, conversationId, 'DM', message);
     }
   );
+  await sendPushesNow([directMessagePushKey(result.message.id)]);
+  return result;
 }
 
 /**
@@ -186,6 +199,7 @@ export async function sendConversationMessage(
   }
   const access = await requireLeagueSocialAccess(leagueId, userId);
   requireSocialPublishingAccess(access);
+  requireAllowedWording('message', [parsed.data.content, parsed.data.context]);
   const conversation = await findSeasonConversation(prisma, access, conversationId);
   if (conversation.kind === 'LEAGUE') {
     return {
@@ -195,16 +209,21 @@ export async function sendConversationMessage(
   }
 
   const scope = conversation.uniqueKey ?? conversation.id;
-  return executeIdempotentCommand(
+  const result = await executeIdempotentCommand(
     access,
     conversationIdempotencyKey(access, scope, parsed.data.idempotencyKey),
     CREATE_CONVERSATION_MESSAGE,
     conversationMessageRequest(scope, parsed.data),
     async (tx) => {
       await requireConversationAccess(tx, conversation.id, userId, 'write');
+      if (conversation.kind === 'DM') {
+        await requireUnblockedDirectMessage(tx, conversation.id, userId);
+      }
       return createConversationMessage(tx, access, conversation.id, conversation.kind, parsed.data);
     }
   );
+  await sendPushesNow([directMessagePushKey(result.message.id)]);
+  return result;
 }
 
 /**
@@ -355,6 +374,7 @@ async function createConversationMessage(
     message,
     conversationId
   );
+  await pushConversationMessage(tx, access, { id: record.id, conversationId });
   return { resultType: 'message', resultId: record.id, value: { conversationId, message } };
 }
 

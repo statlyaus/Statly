@@ -222,6 +222,7 @@ const MEMBER_COMMAND_STATUS: Record<MemberCommandFailureCode | UpdateMemberFailu
   'draft-started': 409,
   'competition-published': 409,
   'team-name-taken': 400,
+  'team-name-not-allowed': 400,
 };
 
 function memberCommandFailure(result: {

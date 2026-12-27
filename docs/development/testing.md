@@ -13,8 +13,8 @@ npm run check:changed -- <base>  # against another commit or branch
 It takes every file changed since the merge base (committed, staged, unstaged and untracked; deleted
 files excluded) and runs `prettier --check`, ESLint with the CI rules on changed JS/TS files,
 `npm run typecheck` once if application TypeScript changed, `npm run typecheck:tests` once if test
-TypeScript changed, and `vitest related --run` with the unit config. Files under `etl/` get
-Prettier only; that package owns its own checks. It prints a pass/FAIL/skip line per
+TypeScript changed, and `vitest related --run` with the unit config. Files under `etl/` and
+`mobile/` get Prettier only; those packages own their own checks. It prints a pass/FAIL/skip line per
 step and exits non-zero if any step failed. A Prettier failure is fixed with
 `npx prettier --write <file>`. `npm run lint:changed -- <base-sha>` remains the narrower zero-warning
 ESLint ratchet on changed `src` files.

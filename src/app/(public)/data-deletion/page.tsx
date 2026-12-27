@@ -16,7 +16,7 @@ export default function DataDeletionPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-10">
       <h1 className="heading-page mb-6">Data deletion</h1>
-      <p className="text-sm text-muted-foreground mb-8">Last updated: 11 August 2026</p>
+      <p className="text-sm text-muted-foreground mb-8">Last updated: 26 December 2026</p>
 
       <section className="prose prose-neutral">
         <p>
@@ -28,7 +28,8 @@ export default function DataDeletionPage() {
         <h2>How to delete your account</h2>
         <p>
           Signed-in members can delete their account directly from{' '}
-          <Link href="/account">Account settings</Link> without sending an email.
+          <Link href="/account">Account settings</Link>, or from Account in the mobile app, without
+          sending an email.
         </p>
         <p>If you cannot sign in, you can request deletion by email:</p>
         <ol>
@@ -48,10 +49,18 @@ export default function DataDeletionPage() {
           <li>Account profile and authentication data.</li>
           <li>Personal information stored in our systems that is associated with your account.</li>
           <li>
-            Content or usage data linked to your identity, unless we are required to retain it by
-            law.
+            Your push tokens, the coaches you blocked, and any block another coach placed on you.
           </li>
+          <li>Your tipping entries.</li>
         </ul>
+
+        <h2>What stays</h2>
+        <p>
+          If you have been in a league, its results, and the messages and posts you wrote there,
+          stay in that league&apos;s records under the name &quot;Deleted team&quot;. Copies kept
+          with a report, and anything we must keep by law, also stay. To have something you wrote
+          removed, delete it before you delete your account, or email us.
+        </p>
 
         <h2>Questions</h2>
         <p>

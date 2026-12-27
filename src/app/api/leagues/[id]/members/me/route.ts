@@ -231,7 +231,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       if (!renamed.ok) {
         return NextResponse.json(
           { error: renamed.message, code: renamed.code },
-          { status: renamed.code === 'team-name-taken' ? 400 : 403 }
+          { status: renamed.code.startsWith('team-name-') ? 400 : 403 }
         );
       }
     }

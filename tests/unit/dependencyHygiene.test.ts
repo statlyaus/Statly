@@ -121,11 +121,11 @@ describe('dependency and runtime hygiene', () => {
   });
 
   it('keeps every test file where it is typechecked and run', () => {
-    // tsconfig.test.json and the Vitest configs only read these folders; etl/ has its own runner.
+    // tsconfig.test.json and the Vitest configs only read these folders; etl/ and mobile/ have their own.
     const strays = execFileSync('git', ['ls-files'], { encoding: 'utf8' })
       .split('\n')
       .filter((file) => /\.(test|spec)\.[jt]sx?$|(^|\/)__tests__\//.test(file))
-      .filter((file) => !/^(src|tests|etl)\//.test(file));
+      .filter((file) => !/^(src|tests|etl|mobile)\//.test(file));
 
     expect(strays).toEqual([]);
   });

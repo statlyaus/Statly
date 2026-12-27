@@ -6,6 +6,8 @@ import { STATLY_FANTASY_ORIGIN } from '@/lib/statlyOrigins';
 
 import { buildUnsubscribePageUrl, enqueueEmailNotification } from './emailDispatcher';
 import { isEmailEnabledForSettings, type LeagueEmailPreferenceKey } from './emailPreferences';
+import { sendPushesNow } from './pushDispatcher';
+import { enqueuePush, type PushNotice, type TradePushEventType } from './pushOutbox';
 
 function resolveAppBaseUrl(): string {
   return (
@@ -84,7 +86,34 @@ export async function enqueueLeagueEventEmail(
   }
 }
 
-export async function notifyTradeProposalEmail(input: {
+/**
+ * Queues a trade's phone notification and tries it at once. Best effort, like the emails: the trade
+ * has already been saved. Never throws.
+ */
+async function pushTradeNotice(
+  notice: Pick<PushNotice, 'leagueId' | 'userIds' | 'eventKey' | 'eventType' | 'title' | 'body'> & {
+    tradeId: string;
+  }
+): Promise<void> {
+  const { tradeId, ...rest } = notice;
+  try {
+    await enqueuePush(prisma, {
+      ...rest,
+      preferenceKey: 'tradePush',
+      path: `/trades/${encodeURIComponent(tradeId)}`,
+    });
+    await sendPushesNow([notice.eventKey]);
+  } catch (error) {
+    logger.warn?.('Failed to queue a trade phone notification', {
+      leagueId: notice.leagueId,
+      tradeId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+/** Tells a coach about a new trade offer, by email and on their phone. Never throws. */
+export async function notifyTradeProposal(input: {
   leagueId: string;
   tradeId: string;
   proposerUserId: string;
@@ -121,8 +150,17 @@ export async function notifyTradeProposalEmail(input: {
       ctaLabel: 'Review trade offer',
       ctaPath: `/leagues/${encodeURIComponent(input.leagueId)}?tab=trades&tradeView=inbox`,
     });
+    await pushTradeNotice({
+      leagueId: input.leagueId,
+      tradeId: input.tradeId,
+      userIds: [recipient.userId],
+      eventKey: `trade:proposed:${input.tradeId}`,
+      eventType: 'TRADE_PROPOSED',
+      title: 'New trade offer',
+      body: ({ league }) => `${proposerTeam} sent you a trade offer in ${league}.`,
+    });
   } catch (error) {
-    logger.warn?.('Failed to prepare trade proposal email', {
+    logger.warn?.('Failed to prepare trade proposal notifications', {
       leagueId: input.leagueId,
       tradeId: input.tradeId,
       error: error instanceof Error ? error.message : String(error),
@@ -130,15 +168,15 @@ export async function notifyTradeProposalEmail(input: {
   }
 }
 
-interface TradeEmailCopy {
-  eventType: string;
+interface TradeOutcomeCopy {
+  eventType: TradePushEventType;
   subject: string;
   heading: string;
   detail: string;
 }
 
 /**
- * What the email says comes from where the trade ended up, not from the button that was pressed: an
+ * What the notice says comes from where the trade ended up, not from the button that was pressed: an
  * accept can find the trade no longer possible, and one veto vote may change nothing. Returns null
  * when there is nothing to tell the two teams.
  */
@@ -148,7 +186,7 @@ function describeTradeOutcome(input: {
   actorTeam: string;
   teams: string;
   leagueName: string;
-}): TradeEmailCopy | null {
+}): TradeOutcomeCopy | null {
   const { status, action, actorTeam, teams, leagueName } = input;
   switch (status) {
     case 'INVALIDATED':
@@ -242,10 +280,10 @@ function describeTradeOutcome(input: {
 }
 
 /**
- * Tells the two teams how their trade ended up. The coach who acted is left out; when nobody acted
- * (the scheduled run settled it) both hear. Never throws.
+ * Tells the two teams how their trade ended up, by email and on their phones. The coach who acted is
+ * left out; when nobody acted (the scheduled run settled it) both hear. Never throws.
  */
-export async function notifyTradeOutcomeEmail(input: {
+export async function notifyTradeOutcome(input: {
   leagueId: string;
   tradeId: string;
   status: string;
@@ -275,26 +313,34 @@ export async function notifyTradeOutcomeEmail(input: {
     });
     if (!copy) return;
 
-    await Promise.all(
-      parties
-        .filter((party) => party.userId !== input.actorUserId)
-        .map((recipient) =>
-          enqueueLeagueEventEmail({
-            leagueId: input.leagueId,
-            userId: recipient.userId,
-            preferenceKey: 'tradeAlerts',
-            eventKey: `trade:${input.tradeId}:v${input.version}:${recipient.userId}`,
-            eventType: copy.eventType,
-            subject: copy.subject,
-            heading: copy.heading,
-            bodyLines: [copy.detail],
-            ctaLabel: 'Open Trade Centre',
-            ctaPath: `/leagues/${encodeURIComponent(input.leagueId)}?tab=trades`,
-          })
-        )
-    );
+    const recipients = parties.filter((party) => party.userId !== input.actorUserId);
+    await Promise.all([
+      ...recipients.map((recipient) =>
+        enqueueLeagueEventEmail({
+          leagueId: input.leagueId,
+          userId: recipient.userId,
+          preferenceKey: 'tradeAlerts',
+          eventKey: `trade:${input.tradeId}:v${input.version}:${recipient.userId}`,
+          eventType: copy.eventType,
+          subject: copy.subject,
+          heading: copy.heading,
+          bodyLines: [copy.detail],
+          ctaLabel: 'Open Trade Centre',
+          ctaPath: `/leagues/${encodeURIComponent(input.leagueId)}?tab=trades`,
+        })
+      ),
+      pushTradeNotice({
+        leagueId: input.leagueId,
+        tradeId: input.tradeId,
+        userIds: recipients.map((recipient) => recipient.userId),
+        eventKey: `trade:${input.tradeId}:v${input.version}`,
+        eventType: copy.eventType,
+        title: copy.heading,
+        body: () => copy.detail,
+      }),
+    ]);
   } catch (error) {
-    logger.warn?.('Failed to prepare trade outcome email', {
+    logger.warn?.('Failed to prepare trade outcome notifications', {
       leagueId: input.leagueId,
       tradeId: input.tradeId,
       status: input.status,

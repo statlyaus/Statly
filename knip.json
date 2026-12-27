@@ -6,7 +6,7 @@
     "src/workers/**/*.ts",
     "tests/testUtils/adoptOutcomesTemplateSchema.mjs"
   ],
-  "ignore": [".claude/**", "etl/**"],
+  "ignore": [".claude/**", "etl/**", "mobile/**"],
   "ignoreBinaries": ["Rscript"],
-  "ignoreWorkspaces": ["etl"]
+  "ignoreWorkspaces": ["etl", "mobile"]
 }

@@ -13,6 +13,7 @@ import {
 import type { SocialRealtimeEnvelope } from '@/types/social';
 
 import { ensureActiveLeagueSeason } from './socialAccess';
+import { listUsersBlocking } from './socialBlocks';
 import { privateConversationAudience } from './socialConversations';
 import { SocialError } from './socialErrors';
 import { socialPubSub } from './socialPubSub';
@@ -90,8 +91,7 @@ async function leaveLeagueSocialRooms(
 }
 
 function getAuthenticatedSocketUserId(socket: SocketIOSocket): string | null {
-  const userId = socket.data.userId;
-  return typeof userId === 'string' && userId.trim() ? userId.trim() : null;
+  return socketUserId(socket);
 }
 
 function consumeJoinAttempt(attempts: number[], now = Date.now()): number | null {
@@ -315,6 +315,18 @@ function readStateUserId(envelope: SocialRealtimeEnvelope): string | null {
   return typeof payload?.userId === 'string' && payload.userId ? payload.userId : null;
 }
 
+/** Who wrote the content an event carries; null when it carries none a member wrote. */
+function contentAuthorUserId(envelope: SocialRealtimeEnvelope): string | null {
+  const payload = envelope.payload as { author?: { userId?: unknown } | null } | null | undefined;
+  const userId = payload?.author?.userId;
+  return typeof userId === 'string' && userId ? userId : null;
+}
+
+function socketUserId(socket: { data: { userId?: unknown } }): string | null {
+  const { userId } = socket.data;
+  return typeof userId === 'string' && userId.trim() ? userId.trim() : null;
+}
+
 export async function broadcastLeagueSocialEvent(
   io: SocketIOServer,
   envelope: SocialRealtimeEnvelope
@@ -332,6 +344,13 @@ export async function broadcastLeagueSocialEvent(
   const audience =
     (await privateConversationAudience(prisma, envelope.conversationId)) ??
     (await privateTradeAudience(prisma, envelope));
+  // Events carry the message or post itself, so a coach who blocked its author gets no event at all.
+  const authorUserId = contentAuthorUserId(envelope);
+  const blockers = authorUserId
+    ? await listUsersBlocking(authorUserId, [
+        ...new Set(sockets.flatMap((socket) => socketUserId(socket) ?? [])),
+      ])
+    : new Set<string>();
   // One membership lookup per member per event, however many tabs they have open.
   const membership = new Map<string, Promise<boolean>>();
   const isCurrentMember = (userId: string): Promise<boolean> => {
@@ -347,16 +366,14 @@ export async function broadcastLeagueSocialEvent(
   // One socket's failed membership lookup must not stop delivery to the others.
   const results = await Promise.allSettled(
     sockets.map(async (socket) => {
-      const userId =
-        typeof socket.data.userId === 'string' && socket.data.userId.trim()
-          ? socket.data.userId.trim()
-          : null;
+      const userId = socketUserId(socket);
       if (!userId) {
         await socket.leave(room);
         return;
       }
       if (onlyUserId !== undefined && userId !== onlyUserId) return;
       if (audience && !audience.has(userId)) return;
+      if (blockers.has(userId)) return;
 
       if (!(await isCurrentMember(userId))) {
         await socket.leave(room);

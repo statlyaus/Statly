@@ -11,6 +11,7 @@ import type {
 } from '@/types/social';
 
 import { requireLeagueSocialAccess, type LeagueSocialAccess } from './socialAccess';
+import { listBlockedUserIds, chatNotWrittenBy } from './socialBlocks';
 import { isActivePrismaMembership } from '../activeMembership';
 
 import {
@@ -125,19 +126,27 @@ export async function getLeagueSocialSummary(
   ]);
 
   const readSequence = new Map(readStates.map((state) => [state.channel, state.lastReadSequence]));
+  const blockedUserIds = await listBlockedUserIds(userId);
   const [unreadChat, unreadPrivate, unreadBoard, unreadActivity] = await Promise.all([
     countUnreadEvents({
       leagueId,
       seasonId: access.seasonId,
       userId,
+      blockedUserIds,
       channel: 'CHAT',
       lastReadSequence: readSequence.get('CHAT') ?? 0,
     }),
-    countUnreadPrivateConversationEvents({ leagueId, seasonId: access.seasonId, userId }),
+    countUnreadPrivateConversationEvents({
+      leagueId,
+      seasonId: access.seasonId,
+      userId,
+      blockedUserIds,
+    }),
     countUnreadEvents({
       leagueId,
       seasonId: access.seasonId,
       userId,
+      blockedUserIds,
       channel: 'BOARD',
       lastReadSequence: readSequence.get('BOARD') ?? 0,
     }),
@@ -145,6 +154,7 @@ export async function getLeagueSocialSummary(
       leagueId,
       seasonId: access.seasonId,
       userId,
+      blockedUserIds,
       channel: 'ACTIVITY',
       lastReadSequence: readSequence.get('ACTIVITY') ?? 0,
     }),
@@ -195,12 +205,14 @@ export async function countUnreadEvents({
   leagueId,
   seasonId,
   userId,
+  blockedUserIds,
   channel,
   lastReadSequence,
 }: {
   leagueId: string;
   seasonId: string;
   userId: string;
+  blockedUserIds: readonly string[];
   channel: 'CHAT' | 'BOARD' | 'ACTIVITY';
   lastReadSequence: number;
 }): Promise<number> {
@@ -212,7 +224,7 @@ export async function countUnreadEvents({
       sequence: { gt: lastReadSequence },
       eventType: { in: [...SOCIAL_UNREAD_EVENT_TYPES] },
       AND: [
-        { OR: [{ actorUserId: null }, { actorUserId: { not: userId } }] },
+        { OR: [{ actorUserId: null }, { actorUserId: { notIn: [userId, ...blockedUserIds] } }] },
         // The CHAT read position is league chat's; DMs and groups are counted from their own.
         ...(channel === 'CHAT' ? [LEAGUE_CHAT_EVENTS] : []),
       ],
@@ -228,10 +240,12 @@ async function countUnreadPrivateConversationEvents({
   leagueId,
   seasonId,
   userId,
+  blockedUserIds,
 }: {
   leagueId: string;
   seasonId: string;
   userId: string;
+  blockedUserIds: readonly string[];
 }): Promise<number> {
   const memberships = await prisma.socialConversationMember.findMany({
     where: {
@@ -252,7 +266,7 @@ async function countUnreadPrivateConversationEvents({
       channel: 'CHAT',
       eventType: { in: [...SOCIAL_UNREAD_EVENT_TYPES] },
       AND: [
-        { OR: [{ actorUserId: null }, { actorUserId: { not: userId } }] },
+        { OR: [{ actorUserId: null }, { actorUserId: { notIn: [userId, ...blockedUserIds] } }] },
         {
           OR: memberships.map((membership) => ({
             conversationId: membership.conversationId,
@@ -292,7 +306,11 @@ export async function listSocialMessages(
       leagueId,
       seasonId,
       type: 'MEMBER',
-      AND: [LEAGUE_CHAT_MESSAGES, ...(cursor ? [afterSocialCursor(cursor)] : [])],
+      AND: [
+        LEAGUE_CHAT_MESSAGES,
+        chatNotWrittenBy(await listBlockedUserIds(userId)),
+        ...(cursor ? [afterSocialCursor(cursor)] : []),
+      ],
     },
     include: socialMessageInclude,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -358,10 +376,12 @@ export async function listSocialPosts(
     throw new SocialError('VALIDATION', 'Invalid post cursor');
   }
 
+  const blockedUserIds = await listBlockedUserIds(userId);
   const records = await prisma.socialPost.findMany({
     where: {
       leagueId,
       seasonId: access.seasonId,
+      authorUserId: { notIn: blockedUserIds },
       ...(options.categoryId ? { categoryId: options.categoryId } : {}),
       ...(cursor ? postCursorWhere(cursor, sort) : {}),
     },
@@ -376,9 +396,15 @@ export async function listSocialPosts(
   const hasMore = records.length > options.limit;
   if (hasMore) records.pop();
   const last = records.at(-1);
+  const hiddenReplies = await countHiddenReplies(
+    records.map((record) => record.id),
+    blockedUserIds
+  );
 
   return {
-    items: records.map((record) => toSocialPost(record, userId)),
+    items: records.map((record) =>
+      withoutHiddenReplies(toSocialPost(record, userId), hiddenReplies)
+    ),
     nextCursor:
       hasMore && last
         ? encodePostCursor({
@@ -400,11 +426,13 @@ export async function getSocialPostThread(
   options: ListSocialOptions
 ): Promise<SocialPostThread> {
   const access = await requireLeagueSocialAccess(leagueId, userId);
+  const blockedUserIds = await listBlockedUserIds(userId);
   const post = await prisma.socialPost.findFirst({
     where: {
       id: postId,
       leagueId,
       seasonId: access.seasonId,
+      authorUserId: { notIn: blockedUserIds },
     },
     include: socialPostInclude,
   });
@@ -412,10 +440,29 @@ export async function getSocialPostThread(
 
   await markPostNotificationsRead(access, postId);
   const replies = await listSocialReplies(leagueId, userId, postId, options, access);
+  const hiddenReplies = await countHiddenReplies([postId], blockedUserIds);
   return {
-    post: toSocialPost(post, userId),
+    post: withoutHiddenReplies(toSocialPost(post, userId), hiddenReplies),
     replies,
   };
+}
+
+/** How many replies on each post a blocked coach wrote. The stored `replyCount` counts them all. */
+async function countHiddenReplies(
+  postIds: string[],
+  blockedUserIds: string[]
+): Promise<Map<string, number>> {
+  if (postIds.length === 0 || blockedUserIds.length === 0) return new Map();
+  const groups = await prisma.socialReply.groupBy({
+    by: ['postId'],
+    where: { postId: { in: postIds }, authorUserId: { in: blockedUserIds } },
+    _count: { _all: true },
+  });
+  return new Map(groups.map((group) => [group.postId, group._count._all]));
+}
+
+function withoutHiddenReplies(post: SocialPost, hidden: Map<string, number>): SocialPost {
+  return { ...post, replyCount: Math.max(0, post.replyCount - (hidden.get(post.id) ?? 0)) };
 }
 
 export async function listSocialReplies(
@@ -436,6 +483,7 @@ export async function listSocialReplies(
       postId,
       leagueId,
       seasonId,
+      authorUserId: { notIn: await listBlockedUserIds(userId) },
       ...(cursor ? afterSocialCursor(cursor) : {}),
     },
     include: socialReplyInclude,

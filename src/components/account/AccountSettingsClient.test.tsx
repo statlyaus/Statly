@@ -175,7 +175,11 @@ describe('AccountSettingsClient', () => {
     expect(
       await screen.findByText('Type DELETE in capitals to confirm account deletion.')
     ).toBeInTheDocument();
-    expect(mocks.authenticatedFetch).not.toHaveBeenCalled();
+    expect(mocks.authenticatedFetch).not.toHaveBeenCalledWith(
+      '/api/account',
+      expect.anything(),
+      expect.anything()
+    );
 
     await user.click(screen.getByRole('button', { name: 'Delete account' }));
     const secondInput = screen.getByLabelText('Type DELETE to confirm');

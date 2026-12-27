@@ -7,7 +7,14 @@ import { Prisma, type SocialChannel } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { isPrismaUniqueViolation } from '@/lib/prismaErrors';
 import { stableStringify } from '@/lib/stableStringify';
+import { sendPushesNow } from '@/server/notifications/pushDispatcher';
+import {
+  announcementPushKey,
+  mentionPushKey,
+  replyPushKey,
+} from '@/server/notifications/pushOutbox';
 import type {
+  SocialContentType,
   SocialMessage,
   SocialPost,
   SocialRealtimeEnvelope,
@@ -15,6 +22,8 @@ import type {
   SocialReportContentType,
 } from '@/types/social';
 
+import { requireAllowedWording } from './allowedWording';
+import { queueModerationReportEmail } from './moderationReportEmail';
 import {
   requireLeagueSocialAccess,
   requireSocialManager,
@@ -27,6 +36,7 @@ import {
   LEAGUE_CHAT_EVENTS,
   messageConversationKind,
   requireMessageConversationAccess,
+  requireUnblockedDirectMessage,
 } from './socialConversations';
 import {
   loadMentionNames,
@@ -79,10 +89,11 @@ export async function createSocialMessage(
   if (!parsed.success) {
     throw new SocialError('VALIDATION', 'Message is invalid', parsed.error.flatten());
   }
+  requireAllowedWording('message', [parsed.data.content, parsed.data.context]);
   const access = await requireLeagueSocialAccess(leagueId, userId);
   requireSocialPublishingAccess(access);
 
-  return executeIdempotentCommand(
+  const message = await executeIdempotentCommand(
     access,
     parsed.data.idempotencyKey,
     'CREATE_MESSAGE',
@@ -122,6 +133,8 @@ export async function createSocialMessage(
       return { resultType: 'message', resultId: record.id, value: message };
     }
   );
+  if (message.mentions?.length) await sendPushesNow([mentionPushKey(message.id)]);
+  return message;
 }
 
 export async function editSocialMessage(
@@ -134,6 +147,7 @@ export async function editSocialMessage(
   if (!parsed.success) {
     throw new SocialError('VALIDATION', 'Message is invalid', parsed.error.flatten());
   }
+  requireAllowedWording('edit', parsed.data);
   const access = await requireLeagueSocialAccess(leagueId, userId);
   requireSocialPublishingAccess(access);
 
@@ -152,6 +166,9 @@ export async function editSocialMessage(
     );
     if (!isAuthor) {
       throw new SocialError('FORBIDDEN', 'You can only edit your own messages');
+    }
+    if (conversationKind === 'DM' && existing.conversationId) {
+      await requireUnblockedDirectMessage(tx, existing.conversationId, userId);
     }
     if (existing.deletedAt) throw new SocialError('CONFLICT', 'Removed messages cannot be edited');
 
@@ -285,11 +302,12 @@ export async function createSocialPost(
   if (!parsed.success) {
     throw new SocialError('VALIDATION', 'Post is invalid', parsed.error.flatten());
   }
+  requireAllowedWording('post', [parsed.data.title, parsed.data.body]);
   const access = await requireLeagueSocialAccess(leagueId, userId);
   requireSocialPublishingAccess(access);
   if (parsed.data.isAnnouncement) requireSocialManager(access);
 
-  return executeIdempotentCommand(
+  const post = await executeIdempotentCommand(
     access,
     parsed.data.idempotencyKey,
     'CREATE_POST',
@@ -338,6 +356,8 @@ export async function createSocialPost(
       return { resultType: 'post', resultId: record.id, value: post };
     }
   );
+  if (post.isAnnouncement) await sendPushesNow([announcementPushKey(post.id)]);
+  return post;
 }
 
 export async function editSocialPost(
@@ -354,6 +374,7 @@ export async function editSocialPost(
       parsed.success ? undefined : parsed.error.flatten()
     );
   }
+  requireAllowedWording('edit', parsed.data);
   const access = await requireLeagueSocialAccess(leagueId, userId);
   requireSocialPublishingAccess(access);
 
@@ -487,10 +508,11 @@ export async function createSocialReply(
   if (!parsed.success) {
     throw new SocialError('VALIDATION', 'Reply is invalid', parsed.error.flatten());
   }
+  requireAllowedWording('reply', parsed.data.body);
   const access = await requireLeagueSocialAccess(leagueId, userId);
   requireSocialPublishingAccess(access);
 
-  return executeIdempotentCommand(
+  const reply = await executeIdempotentCommand(
     access,
     parsed.data.idempotencyKey,
     'CREATE_REPLY',
@@ -528,11 +550,14 @@ export async function createSocialReply(
       await enqueueSocialEvent(tx, access, 'BOARD', 'social:reply', 'reply', record.id, reply);
       await notifyPostAuthorOfReply(tx, access, {
         id: record.id,
+        postId,
         postAuthorMemberId: post.authorMemberId,
       });
       return { resultType: 'reply', resultId: record.id, value: reply };
     }
   );
+  await sendPushesNow([replyPushKey(reply.id)]);
+  return reply;
 }
 
 export async function editSocialReply(
@@ -545,6 +570,7 @@ export async function editSocialReply(
   if (!parsed.success) {
     throw new SocialError('VALIDATION', 'Reply is invalid', parsed.error.flatten());
   }
+  requireAllowedWording('edit', parsed.data);
   const access = await requireLeagueSocialAccess(leagueId, userId);
   requireSocialPublishingAccess(access);
 
@@ -738,13 +764,16 @@ export async function reportSocialContent(
   }
   const access = await requireLeagueSocialAccess(leagueId, userId);
 
-  return prisma.$transaction(async (tx) => {
+  const report = await prisma.$transaction(async (tx) => {
     const content = await findSocialContentAuthor(
       tx,
       access,
       parsed.data.contentType,
       parsed.data.contentId
     );
+    if (parsed.data.contentType === 'member' && content.authorUserId === userId) {
+      throw new SocialError('VALIDATION', 'You cannot report yourself');
+    }
     const openReport = await tx.socialReport.findFirst({
       where: {
         leagueId,
@@ -759,7 +788,7 @@ export async function reportSocialContent(
     });
     // Reporting the same content twice keeps the first open report.
     if (openReport) return openReport;
-    const report = await tx.socialReport.create({
+    return tx.socialReport.create({
       data: {
         leagueId,
         seasonId: access.seasonId,
@@ -777,8 +806,10 @@ export async function reportSocialContent(
       },
       select: { id: true, status: true },
     });
-    return report;
   });
+  // After the commit: a report stands whether or not Statly's own copy of it can be queued.
+  await queueModerationReportEmail(report.id);
+  return report;
 }
 
 export async function updateSocialPreferences(leagueId: string, userId: string, input: unknown) {
@@ -1099,7 +1130,7 @@ export async function enqueueSocialEvent(
 async function closeReportsOnRemoval(
   tx: Transaction,
   access: LeagueSocialAccess,
-  contentType: SocialReportContentType,
+  contentType: SocialContentType,
   contentId: string,
   isAuthor: boolean,
   options: RemovalOptions
@@ -1121,7 +1152,7 @@ async function retainModerationRecord(
   tx: Transaction,
   access: LeagueSocialAccess,
   input: {
-    contentType: SocialReportContentType;
+    contentType: SocialContentType;
     contentId: string;
     action: string;
     reason?: string;
@@ -1148,7 +1179,10 @@ async function retainModerationRecord(
 }
 
 async function findSocialContentAuthor(
-  client: Pick<Transaction, 'socialMessage' | 'socialPost' | 'socialReply' | 'socialConversation'>,
+  client: Pick<
+    Transaction,
+    'leagueMember' | 'socialMessage' | 'socialPost' | 'socialReply' | 'socialConversation'
+  >,
   access: LeagueSocialAccess,
   contentType: SocialReportContentType,
   contentId: string
@@ -1204,6 +1238,30 @@ async function findSocialContentAuthor(
       conversationId: null,
       privateConversation: false,
       retainedContent: { title: record.title, body: record.body },
+    };
+  }
+  if (contentType === 'member') {
+    const member = await client.leagueMember.findFirst({
+      where: { id: contentId, leagueId: access.leagueId },
+      select: {
+        id: true,
+        userId: true,
+        teamName: true,
+        teamLogoUrl: true,
+        user: { select: { displayName: true } },
+      },
+    });
+    if (!member) throw new SocialError('NOT_FOUND', 'Coach not found');
+    return {
+      authorUserId: member.userId,
+      authorMemberId: member.id,
+      conversationId: null,
+      privateConversation: false,
+      retainedContent: {
+        content: member.teamName,
+        displayName: member.user.displayName,
+        teamLogoUrl: member.teamLogoUrl,
+      },
     };
   }
   const record = await client.socialReply.findFirst({

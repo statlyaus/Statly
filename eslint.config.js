@@ -30,6 +30,7 @@ export default [
   {
     ignores: [
       'etl/**',
+      'mobile/**',
       '**/node_modules/**',
       '**/dist/**',
       '.next/**',

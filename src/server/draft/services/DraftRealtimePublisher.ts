@@ -5,6 +5,8 @@ import { Prisma } from '@prisma/client';
 import { logger } from '@/lib/logger';
 import { publishLeagueSystemMessage } from '@/server/leagues/social/socialSystemEvents';
 import { incCounter, METRICS } from '@/server/metrics';
+import { sendPushesNow } from '@/server/notifications/pushDispatcher';
+import { onTheClockPushKey } from '@/server/notifications/pushOutbox';
 import type { CanonicalLiveDraftState } from '@/services/realtime/draftStateWire';
 
 import { draftRepository } from '../repository/DraftRepository';
@@ -45,6 +47,9 @@ function isDraftLifecycleEventPayload(payload: unknown): payload is DraftLifecyc
 // another flush held the claim, or a clock repair written during this one) leaves now rather than
 // on the next sweep. The bound stops one flush spinning on a busy draft; the sweep takes the rest.
 const DRAFT_FLUSH_MAX_ROUNDS = 5;
+
+/** A pick's answer waits for this, so a slow push service gets less time than other events give it. */
+const ON_THE_CLOCK_PUSH_WAIT_MS = 1_000;
 
 type FlushSource = 'command' | 'draft' | 'batch';
 
@@ -372,10 +377,19 @@ export class DraftRealtimePublisher {
     return followUp.state ?? state;
   }
 
+  /** Tells the room, and alongside it the phone of the coach now on the clock. */
   async publishCommandResult<TData>(
     result: DraftCommandResult<TData>
   ): Promise<CanonicalLiveDraftState | null> {
-    return this.flushDraft(result.draftId, 'command');
+    const [state] = await Promise.all([
+      this.flushDraft(result.draftId, 'command'),
+      result.isComplete
+        ? undefined
+        : sendPushesNow([onTheClockPushKey(result.draftId, result.currentPick)], {
+            waitMs: ON_THE_CLOCK_PUSH_WAIT_MS,
+          }),
+    ]);
+    return state;
   }
 
   async flushPendingDraftEvents(draftId: string): Promise<CanonicalLiveDraftState | null> {

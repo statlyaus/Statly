@@ -8,9 +8,9 @@ vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), error: vi.fn() },
 }));
 
-const notifyTradeOutcomeEmailMock = vi.fn();
+const notifyTradeOutcomeMock = vi.fn();
 vi.mock('@/server/notifications/fantasyEmailEvents', () => ({
-  notifyTradeOutcomeEmail: (...args: unknown[]) => notifyTradeOutcomeEmailMock(...args),
+  notifyTradeOutcome: (...args: unknown[]) => notifyTradeOutcomeMock(...args),
 }));
 
 vi.mock('@/server/leagues/trades/tradeService', () => ({
@@ -80,7 +80,7 @@ describe('/api/cron/trades authorization', () => {
 
     await GET(new NextRequest(URL_BASE, { headers: { authorization: 'Bearer cron-secret' } }));
 
-    expect(notifyTradeOutcomeEmailMock).toHaveBeenCalledWith({
+    expect(notifyTradeOutcomeMock).toHaveBeenCalledWith({
       leagueId: 'league-1',
       tradeId: 'trade-1',
       status: 'EXPIRED',
