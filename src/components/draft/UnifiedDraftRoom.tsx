@@ -68,7 +68,8 @@ const NO_CATEGORIES: FantasyCategoryKey[] = [];
 export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomProps) {
   const draft = useDraft();
   const { open: openLeagueSocial, setLeagueContext } = useLeagueSocialWidget();
-  const { forceRefresh } = draft;
+  // The draft value changes on every room update; these do not, so the player rows can sit it out.
+  const { forceRefresh, makePick, toggleWatchlist, updateQueue } = draft;
   // A finished Bloodsucker draw clears the "Choose a Bloodsucker" readiness blocker.
   const refreshAfterDraw = useCallback(() => void forceRefresh(), [forceRefresh]);
 
@@ -170,17 +171,17 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   const handlePlayerSelect = useCallback(
     async (player: DraftPlayer) => {
       if (!canMakePick) return;
-      await draft.makePick(player.id);
+      await makePick(player.id);
     },
-    [canMakePick, draft]
+    [canMakePick, makePick]
   );
 
   const handlePlayerSelectById = useCallback(
     async (playerId: string) => {
       if (!canMakePick) return;
-      await draft.makePick(playerId);
+      await makePick(playerId);
     },
-    [canMakePick, draft]
+    [canMakePick, makePick]
   );
 
   const {
@@ -192,19 +193,19 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
     handleQueueUpdate,
     handleRetryQueueUpdate,
     dismissQueueFeedback,
-  } = useDraftQueueActions({ draft, queue: me?.queue, playersList });
+  } = useDraftQueueActions({ updateQueue, queue: me?.queue, playersList });
 
   const queuePlayerIds = me?.queue || NO_PLAYER_IDS;
 
   const handleToggleWatchlist = useCallback(
     async (player: DraftPlayer) => {
       try {
-        await draft.toggleWatchlist(player.id);
+        await toggleWatchlist(player.id);
       } catch (error) {
         console.error('Failed to toggle watchlist:', error);
       }
     },
-    [draft]
+    [toggleWatchlist]
   );
 
   // Memoized feed props (perf + stability)

@@ -320,6 +320,13 @@ export default function PlayerGrid({
     });
   }, [allPlayers, effectiveSeason, fullPoolProjected, players, puntedCategories, vorpConfig]);
 
+  // Null while no shortlist filter is on, so a watch or a note does not rebuild the list and redraw
+  // every row.
+  const shortlistIds = useMemo(
+    () => (shortlistFilter === 'ALL' ? null : { watchedIds, queuedIds, notesByPlayerId }),
+    [notesByPlayerId, queuedIds, shortlistFilter, watchedIds]
+  );
+
   const filteredPlayers = useMemo(() => {
     const narrowed = filterResearchPlayers(projectedPlayers, {
       clubFilter,
@@ -327,9 +334,7 @@ export default function PlayerGrid({
       byeFilter,
       minGames,
       shortlistFilter,
-      watchedIds,
-      queuedIds,
-      notesByPlayerId,
+      ...shortlistIds,
     });
     const needsGridSort =
       sortReversed ||
@@ -355,15 +360,13 @@ export default function PlayerGrid({
     localSeasonOverride,
     minGames,
     movementFilter,
-    notesByPlayerId,
     projectedPlayers,
     puntedCategories.length,
-    queuedIds,
     shortlistFilter,
+    shortlistIds,
     sortBy,
     sortReversed,
     statBasis,
-    watchedIds,
   ]);
 
   const inspectedPlayer = useMemo(() => {
