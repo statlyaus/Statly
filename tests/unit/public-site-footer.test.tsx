@@ -62,4 +62,17 @@ describe('PublicSiteShell footer', () => {
         .map((link) => link.getAttribute('href'))
     ).toEqual(['/privacy', '/terms', '/data-deletion']);
   });
+
+  it('renders an optional topStrip before the cobalt primary header', () => {
+    render(
+      <PublicSiteShell topStrip={<section aria-label="AFL fixture and scores">Games</section>}>
+        <p>Page body</p>
+      </PublicSiteShell>
+    );
+
+    const strip = screen.getByRole('region', { name: 'AFL fixture and scores' });
+    const header = screen.getByRole('banner');
+    expect(header).toHaveClass('ground-cobalt');
+    expect(strip.compareDocumentPosition(header) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
