@@ -20,21 +20,6 @@ import {
 } from './DraftRealtimeDelta';
 import type { Server as SocketIOServer } from 'socket.io';
 
-type DraftStatusPayload = {
-  draftId: string;
-  status: 'PAUSED' | 'LIVE' | 'COMPLETED';
-  timestamp: string;
-};
-
-type DraftTimerTickPayload = {
-  timeRemaining: number;
-};
-
-type DraftAdminMessagePayload = {
-  type: 'joined' | 'left';
-  userId: string;
-};
-
 /** A committed league membership removal: whose sockets leave which league's rooms. */
 export type DraftMemberRemoval = {
   draftId: string;
@@ -212,8 +197,6 @@ export class DraftRealtimeDispatcher {
     switch (event) {
       case 'draft:state': {
         const state = payload as DraftRealtimeStatePayload;
-        this.emitToDraftRooms(draftId, 'draft:state', payload);
-        this.emitToDraftRooms(draftId, 'draft:update', payload);
         this.emitCompatDelta(draftId, {
           type: 'STATE_PATCH',
           payload: {
@@ -241,58 +224,26 @@ export class DraftRealtimeDispatcher {
         });
         return;
       }
-      case 'draft:timer-tick': {
-        const timerPayload = payload as DraftTimerTickPayload;
-        this.emitToDraftRooms(draftId, 'draft:timer-tick', timerPayload);
-        this.emitToDraftRooms(draftId, 'draft:timer', { draftId, ...timerPayload });
-        return;
-      }
-      case 'draft:timer-expired': {
-        this.emitToDraftRooms(draftId, 'draft:timer-expired', payload);
-        this.emitToDraftRooms(draftId, 'draft:timer:expired', payload);
-        return;
-      }
-      case 'draft:pick-made': {
-        const pickPayload = payload as DraftPickEventPayload;
-        this.emitToDraftRooms(draftId, 'draft:pick-made', payload);
-        this.emitToDraftRooms(draftId, 'draft:pick', payload);
-        this.emitToDraftRooms(draftId, 'pick:made', payload);
-        const delta = buildDraftPickDelta(pickPayload, Date.now());
-        if (delta) this.emitCompatDelta(draftId, delta);
-        return;
-      }
+      case 'draft:pick-made':
       case 'draft:auto-pick': {
         const pickPayload = payload as DraftPickEventPayload;
-        this.emitToDraftRooms(draftId, 'draft:auto-pick', payload);
-        this.emitToDraftRooms(draftId, 'draft:pick', payload);
         const delta = buildDraftPickDelta(pickPayload, Date.now());
         if (delta) this.emitCompatDelta(draftId, delta);
         return;
       }
       case 'draft:paused': {
-        this.emitToDraftRooms(draftId, 'draft:paused', payload);
-        this.emitToDraftRooms(draftId, 'draft:status', this.buildStatusPayload(draftId, 'PAUSED'));
         this.emitLifecycleDelta(draftId, payload, 'PAUSED');
         return;
       }
       case 'draft:resumed': {
-        this.emitToDraftRooms(draftId, 'draft:resumed', payload);
-        this.emitToDraftRooms(draftId, 'draft:status', this.buildStatusPayload(draftId, 'LIVE'));
         this.emitLifecycleDelta(draftId, payload, 'LIVE');
         return;
       }
-      case 'draft:completed': {
-        this.emitToDraftRooms(draftId, 'draft:completed', payload);
-        this.emitToDraftRooms(
-          draftId,
-          'draft:status',
-          this.buildStatusPayload(draftId, 'COMPLETED')
-        );
-        return;
-      }
+      case 'draft:completed':
+      case 'draft:timer-tick':
+      case 'draft:timer-expired':
       case 'draft:admin-message': {
-        const adminPayload = payload as DraftAdminMessagePayload;
-        this.emitToDraftRooms(draftId, 'draft:admin-message', adminPayload);
+        // No client subscribes to these legacy v1 events; sequenced v2 events and draft:delta own live state.
         return;
       }
       case 'draft:member-removed': {
@@ -315,17 +266,6 @@ export class DraftRealtimeDispatcher {
         return exhaustiveCheck;
       }
     }
-  }
-
-  private buildStatusPayload(
-    draftId: string,
-    status: DraftStatusPayload['status']
-  ): DraftStatusPayload {
-    return {
-      draftId,
-      status,
-      timestamp: new Date().toISOString(),
-    };
   }
 
   private emitLifecycleDelta(

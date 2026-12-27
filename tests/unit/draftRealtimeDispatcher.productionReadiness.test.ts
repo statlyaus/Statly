@@ -139,7 +139,7 @@ describe('draft realtime dispatcher production readiness', () => {
     expect(wirePayload.participants[0]).not.toHaveProperty('queue');
     expect(wirePayload.timerSettings.pausedAt).toBe('2026-07-28T12:00:00.000Z');
     expect(parsedEnvelope.payload).toEqual(jsonPayload);
-    expect(emit).toHaveBeenCalledWith('draft:state', wirePayload);
+    expect(emit).toHaveBeenCalledTimes(1);
     expect(emit).toHaveBeenCalledWith(
       'draft:delta',
       expect.objectContaining({

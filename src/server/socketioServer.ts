@@ -5,9 +5,8 @@
 
 import 'dotenv/config';
 
-import { createServer, type IncomingMessage } from 'http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'http';
 
-import express from 'express';
 import { Server, type Socket as SocketIOSocket } from 'socket.io';
 
 import { logger } from '@/lib/logger';
@@ -198,70 +197,90 @@ async function getDeltasSince(draftId: string, since: number): Promise<DraftReal
   return deltas;
 }
 
-// Express app to serve health and potential aux endpoints
-const app = express();
 const getActiveConnectionsCount = (): number =>
   typeof io !== 'undefined' ? (io.engine?.clientsCount ?? 0) : 0;
 
-app.get('/health', async (_req, res) => {
-  try {
-    const draftRoomCount = await withRedisTimeout(draftRoomStore.getRoomsCount(), 2_000);
-    res.json({
-      status: 'healthy',
-      timestamp: new Date().toISOString(),
-      uptime: process.uptime(),
-      // io initialized below; safe to reference after server start too
-      activeConnections: getActiveConnectionsCount(),
-      draftRooms: draftRoomCount,
-      memory: process.memoryUsage(),
-    });
-  } catch (error) {
-    logger.error('Socket.IO health room-store check failed', error);
-    res.status(503).json({
-      status: 'unhealthy',
-      timestamp: new Date().toISOString(),
-      uptime: process.uptime(),
-      activeConnections: getActiveConnectionsCount(),
-      draftRooms: null,
-      memory: process.memoryUsage(),
-    });
-  }
-});
+function sendJson(res: ServerResponse, statusCode: number, body: unknown): void {
+  res.writeHead(statusCode, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(body));
+}
 
-// Prometheus metrics endpoint
-app.get('/metrics', async (req, res) => {
-  const access = socketMetricsAccess(req.headers.authorization);
-  if (access !== 'allowed') {
-    res.status(access === 'unconfigured' ? 503 : 401).end();
+async function handleHttpRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
+
+  if (req.method === 'GET' && pathname === '/health') {
+    try {
+      const draftRoomCount = await withRedisTimeout(draftRoomStore.getRoomsCount(), 2_000);
+      sendJson(res, 200, {
+        status: 'healthy',
+        timestamp: new Date().toISOString(),
+        uptime: process.uptime(),
+        // io initialized below; safe to reference after server start too
+        activeConnections: getActiveConnectionsCount(),
+        draftRooms: draftRoomCount,
+        memory: process.memoryUsage(),
+      });
+    } catch (error) {
+      logger.error('Socket.IO health room-store check failed', error);
+      sendJson(res, 503, {
+        status: 'unhealthy',
+        timestamp: new Date().toISOString(),
+        uptime: process.uptime(),
+        activeConnections: getActiveConnectionsCount(),
+        draftRooms: null,
+        memory: process.memoryUsage(),
+      });
+    }
     return;
   }
-  try {
-    const activeConnections = getActiveConnectionsCount();
-    const roomsCount = await draftRoomStore.getRoomsCount();
-    const body =
-      renderPrometheus([
-        {
-          name: 'socketio_active_connections',
-          help: 'Active Socket.IO connections',
-          type: 'gauge',
-          value: activeConnections,
-        },
-        {
-          name: 'socketio_rooms_active',
-          help: 'Active draft rooms',
-          type: 'gauge',
-          value: roomsCount,
-        },
-      ]) + renderHistograms();
-    res.setHeader('Content-Type', 'text/plain; version=0.0.4');
-    res.send(body);
-  } catch (e) {
-    res.status(500).send(`# ERROR metrics: ${(e as Error).message}`);
-  }
-});
 
-// Create HTTP server from Express app
-const httpServer = createServer(app);
+  if (req.method === 'GET' && pathname === '/metrics') {
+    const access = socketMetricsAccess(req.headers.authorization);
+    if (access !== 'allowed') {
+      res.writeHead(access === 'unconfigured' ? 503 : 401);
+      res.end();
+      return;
+    }
+    try {
+      const activeConnections = getActiveConnectionsCount();
+      const roomsCount = await draftRoomStore.getRoomsCount();
+      const body =
+        renderPrometheus([
+          {
+            name: 'socketio_active_connections',
+            help: 'Active Socket.IO connections',
+            type: 'gauge',
+            value: activeConnections,
+          },
+          {
+            name: 'socketio_rooms_active',
+            help: 'Active draft rooms',
+            type: 'gauge',
+            value: roomsCount,
+          },
+        ]) + renderHistograms();
+      res.writeHead(200, { 'Content-Type': 'text/plain; version=0.0.4' });
+      res.end(body);
+    } catch (e) {
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end(`# ERROR metrics: ${(e as Error).message}`);
+    }
+    return;
+  }
+
+  res.writeHead(404);
+  res.end();
+}
+
+const httpServer = createServer((req, res) => {
+  void handleHttpRequest(req, res).catch((error) => {
+    logger.error('Unhandled Socket.IO HTTP request error', error);
+    if (!res.headersSent) {
+      res.writeHead(500);
+    }
+    res.end();
+  });
+});
 
 // Register histograms
 registerHistogram(
@@ -675,18 +694,6 @@ io.on('connection', (socket) => {
       socket.data.joinedAt = new Date();
       socket.data.draftRealtimeProtocol = selectedProtocol;
 
-      const authorizedParticipant = snapshot.state.participants.find(
-        (participant) => participant.userId === authenticatedUserId
-      );
-
-      // Store only server-resolved participant metadata; join payload identity is untrusted.
-      await draftRoomStore.setParticipantData(draftId, socket.id, {
-        userId: authenticatedUserId,
-        memberId: authorizedParticipant?.id,
-        displayName: authorizedParticipant?.displayName,
-        socketId: socket.id,
-        joinedAt: new Date().toISOString(),
-      });
       const room = await draftRoomStore.getRoom(draftId);
       if (!room) throw new Error('Room state unavailable');
       await draftRoomStore.saveRoom({ ...room, lastActivity: new Date().toISOString() });
