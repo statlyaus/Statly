@@ -25,7 +25,6 @@ FROM deps AS afl-trade-external-dispatcher
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --chown=node:node . .
-RUN npm run outcomes:prisma:generate
 USER node
 CMD ["sh", "-c", "exec npm run outcomes:sources:dispatch-due-external -- --worker \"$AFL_TRADE_CAPTURE_WORKER_ID\" --limit \"${AFL_TRADE_CAPTURE_DISPATCH_LIMIT:-25}\""]
 
@@ -72,9 +71,9 @@ CMD ["node", "--import", "tsx", "src/server/workers/enhancedDraftWorker.ts"]
 FROM deps AS builder
 COPY . .
 
-# Generate both application authorities inside the image; generated local output is excluded from the
+# Generate the fantasy Prisma client inside the image; generated local output is excluded from the
 # build context so image builds cannot depend on a developer workstation artifact.
-RUN npm run prisma:generate && npm run outcomes:prisma:generate
+RUN npm run prisma:generate
 
 # Next build. The Firebase web config is public (it is compiled into the browser bundle and the auth
 # service worker) and the build refuses to run without it, so pass it with --build-arg. Never pass a

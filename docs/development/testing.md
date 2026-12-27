@@ -578,11 +578,9 @@ the real command.
 
 A file that needs several schemas should therefore give each one its own database, from
 `tests/outcomes-integration/outcomesWorkspaceDatabase.ts`. `createOutcomesWorkspaceDatabase()` returns
-the URL of a new template clone, so the next `migrate deploy` adopts. `createOutcomesDatabaseBefore()`
-is for migration tests: it deploys the history before one migration once per file and clones that for
-each case. Every case still starts from its own untouched database, and the helper drops them all
-after the file. A migrated database takes about 29 MB of the local harness's 1 GB, so a file with more
-than about ten cases should drop each one as it finishes with `dropOutcomesWorkspaceDatabase()`.
+the URL of a new template clone, so the next `migrate deploy` adopts, and the helper drops all
+created databases after the file. A migrated database takes about 29 MB of the local harness's 1 GB,
+so a file with more than about ten cases should drop each one as it finishes with `dropOutcomesWorkspaceDatabase()`.
 
 The global setup proves adoption on every run before enabling it: it deploys into one fresh database,
 adopts into a template clone under the same schema name, and compares every routine definition and
