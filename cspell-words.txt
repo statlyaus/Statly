@@ -114,10 +114,12 @@ misalign
 miscalibration
 missingness
 moir
+moneyball
 multiclass
 nonblocking
 overclaims
 overfit
+pavlich
 percenters
 petracca
 pickable

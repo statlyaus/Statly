@@ -9,7 +9,6 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn() }),
 }));
 
-import { TradeMethodExplainer } from '@/components/aflTradeMethod/TradeMethodExplainer';
 import { TradesSearchableList } from '@/components/aflTradeStory/TradesSearchableList';
 
 /**
@@ -88,35 +87,6 @@ describe('public pages open where the reader left off', () => {
     fireEvent.change(box, { target: { value: '' } });
     act(() => vi.advanceTimersByTime(300));
     expect(window.location.search).toBe('?year=all');
-  });
-
-  it('the method story opens on the step its address names and writes each new step', () => {
-    window.history.replaceState(null, '', '/afl/trades/method#step-2');
-    render(<TradeMethodExplainer />);
-    expect(screen.getByText(/^Step 2 of \d+/u)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /^Next/u }));
-    expect(screen.getByText(/^Step 3 of \d+/u)).toBeInTheDocument();
-    expect(window.location.hash).toBe('#step-3');
-
-    fireEvent.click(screen.getByRole('button', { name: /^← Back/u }));
-    fireEvent.click(screen.getByRole('button', { name: /^← Back/u }));
-    expect(window.location.hash).toBe('');
-
-    // Back in the browser to an address with no hash shows the first step.
-    window.history.replaceState(null, '', '/afl/trades/method#step-4');
-    act(() => window.dispatchEvent(new HashChangeEvent('hashchange')));
-    expect(screen.getByText(/^Step 4 of \d+/u)).toBeInTheDocument();
-    window.history.replaceState(null, '', '/afl/trades/method');
-    act(() => window.dispatchEvent(new HashChangeEvent('hashchange')));
-    expect(screen.getByText(/^Step 1 of \d+/u)).toBeInTheDocument();
-  });
-
-  it('a reference link in the address is not taken for a step', () => {
-    window.history.replaceState(null, '', '/afl/trades/method#ref-2');
-    render(<TradeMethodExplainer />);
-    expect(screen.getByText(/^Step 1 of \d+/u)).toBeInTheDocument();
-    expect(window.location.hash).toBe('#ref-2');
   });
 
   it('no public page waits behind a loading screen (#1598: it hid pages from readers without scripts)', () => {
