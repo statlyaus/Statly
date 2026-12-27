@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
 
-import { sendBasketballCommand } from '../analysis/basketballApi';
+import { callBasketballApi } from '../shell/basketballApi';
 
 /**
  * Records a free agent as rostered by a team the user has not entered, so he leaves the list. The
@@ -29,7 +29,7 @@ export function MarkTakenButton({
   const markTaken = async () => {
     setSaving(true);
     setError(null);
-    const result = await sendBasketballCommand(
+    const result = await callBasketballApi(
       `/api/basketball/leagues/${encodeURIComponent(leagueId)}/roster`,
       'POST',
       { entries: [{ playerId, teamId: null }] },

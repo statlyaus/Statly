@@ -26,16 +26,21 @@ interface ErrorBody {
 export async function callBasketballApi<T>(
   url: string,
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
-  body?: unknown
+  body?: unknown,
+  userId?: string
 ): Promise<BasketballApiResult<T>> {
   let response: Response;
   try {
-    response = await authenticatedFetch(url, {
-      method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      cache: 'no-store',
-    });
+    response = await authenticatedFetch(
+      url,
+      {
+        method,
+        headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        cache: 'no-store',
+      },
+      userId
+    );
   } catch {
     return {
       ok: false,
