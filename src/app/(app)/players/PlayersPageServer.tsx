@@ -1,6 +1,10 @@
-import type { Player } from '@/types/players';
 import { listPoolPlayers, listStatSeasons } from '@/server/players/playerPoolReadModel';
 import PlayersPageClient from './PlayersPageClient';
+import {
+  PLAYERS_CATEGORY_COLUMNS,
+  toPlayersPageRow,
+  type PlayersPageRow,
+} from './playersPageHelpers';
 import { logger } from '@/lib/logger';
 import { unstable_cache } from 'next/cache';
 import type { JSX } from 'react';
@@ -12,8 +16,10 @@ const cacheOptions = { revalidate: 300, tags: ['players', 'players:list'] };
 const getCachedSeasons = unstable_cache(() => listStatSeasons(), ['players:seasons'], cacheOptions);
 // unstable_cache keys each call on its arguments, so every season is cached apart.
 const getCachedPlayers = unstable_cache(
-  (season: number | null, playedOnly: boolean) => listPoolPlayers({ season, playedOnly }),
-  ['players:list'],
+  async (season: number | null, playedOnly: boolean) =>
+    (await listPoolPlayers({ season, playedOnly })).map(toPlayersPageRow),
+  // A row lists its averages in column order, so a change of columns must not read old rows.
+  ['players:rows', ...PLAYERS_CATEGORY_COLUMNS.map(({ key }) => key)],
   cacheOptions
 );
 
@@ -28,7 +34,7 @@ export default async function PlayersPageServer({
 }: {
   season?: string;
 } = {}): Promise<JSX.Element> {
-  let players: Player[] = [];
+  let players: PlayersPageRow[] = [];
   let seasons: number[] = [];
   let season: number | null = null;
   try {

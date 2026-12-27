@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import { JumperImage } from '@/components/ui/JumperImage';
+import { JumperImage } from '@/components/ui/PremadeImage';
 import { badgeStyles, focusOutline } from '@/components/ui/controlStyles';
 
 import { DAWSON_TRADE } from './dawsonExample';

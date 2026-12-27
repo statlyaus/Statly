@@ -45,34 +45,56 @@ export function parsePlayersSortDir(value: string | null, sortKey: PlayersSortKe
   return sortKey === 'name' ? 'asc' : 'desc';
 }
 
-export function getPlayerGamesPlayed(player: Player): number {
-  const games = (player as Player & { games?: unknown }).games;
-  return typeof games === 'number' && games > 0 ? games : 0;
+/**
+ * One player as the browser gets them: what the table shows and nothing else. A full `Player` holds
+ * every stat three times over, which came to 1.6 MB for the whole pool.
+ */
+export interface PlayersPageRow {
+  id: string;
+  name: string;
+  team?: string;
+  position?: string;
+  games: number;
+  /** Per-game values in the order of `PLAYERS_CATEGORY_COLUMNS`. */
+  averages: (number | null)[];
 }
 
 /** The season source the stats came from; older records without one are season totals. */
-function seasonSource(player: Player): PlayerSeasonStatSource {
+function seasonSource(player: Player, games: number): PlayerSeasonStatSource {
   const recorded = player.statsSeason
     ? player.statsBySeason?.[String(player.statsSeason)]
     : undefined;
   if (recorded) return recorded;
   const stats = player.stats ?? {};
   return {
-    games: getPlayerGamesPlayed(player),
+    games,
     dataThrough: null,
     stats,
     basisByStat: Object.fromEntries(Object.keys(stats).map((key) => [key, 'TOTAL' as const])),
   };
 }
 
-export function getPlayerPerGame(player: Player, key: FantasyCategoryKey): number | null {
-  return readPerGameValue(seasonSource(player), key);
+export function toPlayersPageRow(player: Player): PlayersPageRow {
+  const games = Math.max(player.games ?? 0, 0);
+  const source = seasonSource(player, games);
+  return {
+    id: player.id,
+    name: player.name,
+    team: player.team,
+    position: player.position,
+    games,
+    averages: PLAYERS_CATEGORY_COLUMNS.map(({ key }) => {
+      const value = readPerGameValue(source, key);
+      // Six places shorten the page, and drop the float noise that showed 0.45 as 0.4.
+      return value === null ? null : Number(value.toFixed(6));
+    }),
+  };
 }
 
-function sortValue(player: Player, key: PlayersSortKey): string | number | null {
+function sortValue(player: PlayersPageRow, key: PlayersSortKey): string | number | null {
   if (key === 'name') return player.name;
-  if (key === 'games') return getPlayerGamesPlayed(player) || null;
-  return getPlayerPerGame(player, key);
+  if (key === 'games') return player.games || null;
+  return player.averages[PLAYERS_CATEGORY_COLUMNS.findIndex((column) => column.key === key)];
 }
 
 export function formatPlayerAverage(value: number | null): string {
@@ -81,7 +103,7 @@ export function formatPlayerAverage(value: number | null): string {
 }
 
 export function filterAndSortPlayers(
-  players: Player[],
+  players: PlayersPageRow[],
   {
     query,
     teamFilter,
@@ -95,7 +117,7 @@ export function filterAndSortPlayers(
     sortKey: PlayersSortKey;
     sortDir: PlayersSortDir;
   }
-): Player[] {
+): PlayersPageRow[] {
   const normalizedQuery = query.trim().toLowerCase();
   const direction = sortDir === 'asc' ? 1 : -1;
 
