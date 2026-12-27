@@ -80,9 +80,19 @@ function Part({
   );
 }
 
-// Eased at both ends, so neither edge of the fade shows as a line.
-const FADE_OUT =
-  'linear-gradient(#000, rgb(0 0 0 / 90%) 20%, rgb(0 0 0 / 72%) 35%, rgb(0 0 0 / 50%) 50%, rgb(0 0 0 / 28%) 65%, rgb(0 0 0 / 10%) 80%, transparent)';
+// How solid the fade is, in per cent, at each point down it. Eased at both ends, so neither edge shows
+// as a line. A mask reads only how solid a colour is, so any colour will do.
+const FADE_OUT = `linear-gradient(${[
+  [100, 0],
+  [90, 20],
+  [72, 35],
+  [50, 50],
+  [28, 65],
+  [10, 80],
+  [0, 100],
+]
+  .map(([solid, at]) => `color-mix(in srgb, currentColor ${solid}%, transparent) ${at}%`)
+  .join(', ')})`;
 
 /**
  * One ground fading into the next. It lies over the empty padding of the sections either side, so the
