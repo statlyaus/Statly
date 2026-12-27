@@ -1,9 +1,8 @@
-import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { createAflTradeContentAddress } from '@/server/aflTradeIntelligence/artifacts/contentAddress';
 import { createSyntheticAcquisitionPlayerPromotion } from '../testUtils/acquisitionPlayerPromotionFixture';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
 /**
  * A session-proved draft promotion whose selections reuse picks an earlier trade promotion already
@@ -11,9 +10,6 @@ import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
  * a pick only its selections define asserts no facts and references the stored pick unchanged: no
  * enrichment, no conflict, exact replay. A stored pick of a different draft is still a conflict.
  */
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL ?? '';
-if (!databaseUrl) throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-
 /** The fixture's 2024 national draft: selection 1 in session 1, selection 2 in session 2. */
 const numberOnly = (selectionNumber: number) =>
   createAflTradeContentAddress('draft-pick', {
@@ -25,29 +21,14 @@ const numberOnly = (selectionNumber: number) =>
 const SELECTION_PICK_IDS = [numberOnly(1), numberOnly(2)];
 
 describe.each(['reference', 'scope-conflict'] as const)('selection-only pick: %s', (mode) => {
-  const schemaName = `afl_selection_pick_reference_${mode.replace('-', '_')}_${process.pid}_${Date.now()}`;
-  const admin = new Pool({ connectionString: databaseUrl, max: 2 });
-  const pool = new Pool({
-    connectionString: databaseUrl,
-    options: `-c search_path=${schemaName}`,
-    max: 4,
-  });
-
-  beforeAll(async () => {
-    await admin.query(`CREATE SCHEMA "${schemaName}"`);
-    const scoped = new URL(databaseUrl);
-    scoped.searchParams.set('schema', schemaName);
-    runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
-  }, 300_000);
-
-  afterAll(async () => {
-    await pool.end();
-    try {
-      await admin.query(`DROP SCHEMA "${schemaName}" CASCADE`);
-    } finally {
-      await admin.end();
+  const { pool } = registerOutcomesSchema(
+    `afl_selection_pick_reference_${mode.replace('-', '_')}`,
+    {
+      adminMax: 2,
+      max: 4,
+      beforeAllTimeoutMs: 300_000,
     }
-  });
+  );
 
   // The picks as an earlier trade promotion stored them: round and number known, under the slot's
   // number-only id. The scope-conflict case stores the second as another draft's pick.

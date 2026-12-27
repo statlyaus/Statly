@@ -1,9 +1,7 @@
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
-import { Pool } from 'pg';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
 
 import { createAflTradeCanonicalJsonArtifactRef } from '@/server/aflTradeIntelligence/artifacts/artifactReference';
 import {
@@ -26,13 +24,9 @@ import { PostgresAflTradeExternalHistoricalCaptureCompletionRepository } from '@
 import { PostgresAflTradeExternalHistoricalReconciliationSource } from '@/server/aflTradeIntelligence/source/postgresExternalHistoricalReconciliationSource';
 import { PostgresAflTradeExternalIdentityReviewRepository } from '@/server/aflTradeIntelligence/source/postgresExternalIdentityReviewRepository';
 import { createRetainedExternalCaptureFixture } from '../testUtils/retainedExternalCaptureFixture';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const url = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!url) throw new Error('Disposable PostgreSQL required.');
-const schema = `draftee_registration_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: url });
-const pool = new Pool({ connectionString: url, options: `-c search_path=${schema}` });
+const { schemaName: schema, admin, pool } = registerOutcomesSchema('draftee_registration');
 const sql = createPgAflOutcomeSqlClient(pool);
 const WRITER = 'afl_trade_nonproduction_governance_registry_writer';
 const dbNow = async () =>
@@ -45,10 +39,6 @@ const dbNow = async () =>
 const count = async (query: string) => (await pool.query(query)).rows[0].n as number;
 
 beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schema}"`);
-  const scoped = new URL(url);
-  scoped.searchParams.set('schema', schema);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
   await admin.query(
     `DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='${WRITER}') THEN CREATE ROLE ${WRITER} NOLOGIN; END IF; END $$`
   );
@@ -57,12 +47,6 @@ beforeAll(async () => {
     `GRANT SELECT ON "${schema}".outcome_review_decision,"${schema}".outcome_governed_evidence_reference TO ${WRITER}`
   );
 }, 120000);
-
-afterAll(async () => {
-  await pool.end();
-  await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
-  await admin.end();
-});
 
 it('holds a same-name draftee, refuses an expired reviewer and an unobserved draftee, then creates, links and skips on rerun', async () => {
   const fixture = await createRetainedExternalCaptureFixture(sql, false, 'non_production');

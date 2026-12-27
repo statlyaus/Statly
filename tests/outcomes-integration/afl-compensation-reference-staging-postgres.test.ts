@@ -1,5 +1,4 @@
-import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   createAflTradeExternalEvidenceBatch,
   createAflTradeExternalEvidenceEnvelope,
@@ -7,13 +6,9 @@ import {
 import { PostgresAflTradeExternalEvidenceRepository } from '@/server/aflTradeIntelligence/source/postgresExternalEvidenceRepository';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import { OFFICIAL_AFL_COMPENSATION_PARSER_VERSION } from '@/server/aflTradeIntelligence/source/officialAflCompensationPdfFacts';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-const schema = `compensation_staging_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: databaseUrl });
-const pool = new Pool({ connectionString: databaseUrl, options: `-c search_path=${schema}` });
+const { pool } = registerOutcomesSchema('compensation_staging');
 const hash = (value: string) => value.repeat(64);
 const at = '2026-09-14T00:00:00.000Z';
 const url = 'https://www.afl.com.au/news/103376/statement-suns-giants-activate-compo-draft-picks';
@@ -45,10 +40,6 @@ const cases = [
 
 describe('compensation reference PostgreSQL staging', () => {
   beforeAll(async () => {
-    await admin.query(`CREATE SCHEMA "${schema}"`);
-    const scoped = new URL(databaseUrl);
-    scoped.searchParams.set('schema', schema);
-    runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
     await pool.query(
       "INSERT INTO outcome_competition_season(competition,season_year) VALUES ('AFLM',2014)"
     );
@@ -80,14 +71,6 @@ describe('compensation reference PostgreSQL staging', () => {
           JSON.stringify({ sourceUrl: url, syntheticFixture: true }),
         ]
       );
-    }
-  });
-  afterAll(async () => {
-    await pool.end();
-    try {
-      await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
-    } finally {
-      await admin.end();
     }
   });
 

@@ -15,9 +15,8 @@ import {
   aflTradeFitzRoyEgressExecutionReceiptSchema,
 } from '@/server/aflTradeIntelligence/source/fitzRoyEgressExecutionReceipt';
 import { aflTradeFitzRoyCaptureDiagnosticsSchema } from '@/server/aflTradeIntelligence/source/fitzRoyCaptureContracts';
-import { Pool } from 'pg';
-import { afterAll, beforeAll, expect, it } from 'vitest';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { beforeAll, expect, it } from 'vitest';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import {
   createAflTradeContentAddress,
@@ -47,11 +46,7 @@ type ProposalSubject<Content = AflTradeProviderResolutionProposal['content']> =
       >
     : never;
 
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('An explicitly disposable PostgreSQL database is required.');
-const schemaName = `canonical_match_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: databaseUrl });
-const pool = new Pool({ connectionString: databaseUrl, options: `-c search_path=${schemaName}` });
+const { schemaName, pool } = registerOutcomesSchema('canonical_match');
 const sql = createPgAflOutcomeSqlClient(pool);
 const repository = new PostgresAflTradeProviderResolutionRepository(sql);
 const execution = {
@@ -60,10 +55,6 @@ const execution = {
 };
 const reviewedAt = '2026-08-13T00:00:00.000Z';
 beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
   await pool.query(`DO $$ BEGIN
     IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='afl_trade_nonproduction_governance_registry_writer') THEN
       CREATE ROLE afl_trade_nonproduction_governance_registry_writer NOLOGIN;
@@ -76,11 +67,6 @@ beforeAll(async () => {
     `GRANT SELECT,INSERT ON outcome_artifact_custody,outcome_review_decision,outcome_governed_evidence_reference TO afl_trade_nonproduction_governance_registry_writer`
   );
 }, 120_000);
-afterAll(async () => {
-  await pool.end();
-  await admin.query(`DROP SCHEMA "${schemaName}" CASCADE`);
-  await admin.end();
-});
 
 // Synthetic upstream custody/review evidence only; no registration or resolution guard is replaced.
 const retainedEvidence = new Set<string>();

@@ -1,5 +1,4 @@
-import { Pool } from 'pg';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
 import {
   CHAINS,
   LOCKED_SUBJECT,
@@ -10,7 +9,7 @@ import {
   decision,
   seedAssignmentContinuityChains,
 } from '../testUtils/assignmentContinuityChains';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
 // Migration 0242 evaluates provider identity-assignment continuity once per assignment case
 // (outcome_provider_assignment_continuity_current_set) instead of once per row. This suite seeds
@@ -19,25 +18,11 @@ import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
 // every origin. It also measures per-row cost and advisory locks at season-like chain lengths.
 // The per-origin reference is the 0128 walk, renamed _uncached when migration 0290 added a
 // transaction memo to outcome_provider_assignment_continuity_current.
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('An explicitly disposable PostgreSQL database is required.');
-const schemaName = `assignment_continuity_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: databaseUrl });
-const pool = new Pool({ connectionString: databaseUrl, options: `-c search_path=${schemaName}` });
+const { pool } = registerOutcomesSchema('assignment_continuity', { beforeAllTimeoutMs: 300_000 });
 
 beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
   await seedAssignmentContinuityChains(pool);
 }, 300_000);
-
-afterAll(async () => {
-  await pool.end();
-  await admin.query(`DROP SCHEMA "${schemaName}" CASCADE`);
-  await admin.end();
-});
 
 type Evaluation = {
   results: Map<string, boolean | null>;

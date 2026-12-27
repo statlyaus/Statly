@@ -1,5 +1,4 @@
-import { Pool } from 'pg';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
 import { createAflTradeCanonicalJsonArtifactRef } from '@/server/aflTradeIntelligence/artifacts/artifactReference';
 import { sha256AflTradeCanonicalJson } from '@/server/aflTradeIntelligence/artifacts/contentAddress';
 import { createLocalAflTradeFitzRoyFactualRehearsalFixture } from '@/server/aflTradeIntelligence/development/localFitzRoyFactualRehearsalFixture';
@@ -15,7 +14,7 @@ import {
 import { PostgresAflTradeHpnProjectedFieldMapAuthority } from '@/server/aflTradeIntelligence/modeling/postgresHpnProjectedFieldMapAuthority';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import { stageLocalAflTradeFitzRoyFixture } from '../testUtils/localFitzRoyStagingFixture';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 import { createSyntheticAcquisitionPlayerPromotion } from '../testUtils/acquisitionPlayerPromotionFixture';
 import { bindTestEvidenceStore } from '../testUtils/testEvidenceStore';
 import { canonicalizeAflTradeJson } from '@/server/aflTradeIntelligence/artifacts/contentAddress';
@@ -26,24 +25,16 @@ import {
 import { PostgresAflTradeAcquisitionSpellRegistrationRepository } from '@/server/aflTradeIntelligence/outcomes/postgresAcquisitionSpellRegistrationRepository';
 import { appendRehearsalSourceAuthority } from '../testUtils/rehearsalSourceAuthority';
 
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-const schemaName = `afl_source_projected_${process.pid}_${Date.now()}`;
 const ordinaryRole = `afl_source_reader_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: databaseUrl, max: 4 });
-const pool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
+const { schemaName, admin, pool } = registerOutcomesSchema('afl_source_projected', {
+  adminMax: 4,
   max: 4,
+  afterDrop: async (adminPool) => {
+    await adminPool.query(`DROP ROLE IF EXISTS "${ordinaryRole}"`);
+  },
 });
 const client = createPgAflOutcomeSqlClient(pool);
 beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], {
-    databaseUrl: scoped.toString(),
-  });
   await admin.query(`DO $$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='afl_trade_nonproduction_governance_registry_writer') THEN
       CREATE ROLE afl_trade_nonproduction_governance_registry_writer NOLOGIN;
@@ -59,12 +50,6 @@ beforeAll(async () => {
   await admin.query(
     `GRANT SELECT ON "${schemaName}".outcome_hpn_projected_field_map,"${schemaName}".outcome_hpn_field_map_review_decision TO "${ordinaryRole}"`
   );
-});
-afterAll(async () => {
-  await pool.end();
-  await admin.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  await admin.query(`DROP ROLE IF EXISTS "${ordinaryRole}"`);
-  await admin.end();
 });
 
 // Full database guards with explicit synthetic upstream bytes/reviews. No historical

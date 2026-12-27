@@ -1,18 +1,9 @@
-import { Pool } from 'pg';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { prepareLocalAflTradeFitzRoyAppearanceEvidence } from '@/server/aflTradeIntelligence/development/localFitzRoyFactualRehearsal';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('An explicitly disposable PostgreSQL URL is required.');
-const schemaName = `afl_fitzroy_factual_rehearsal_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: databaseUrl, max: 4 });
-const pool = new Pool({
-  connectionString: databaseUrl,
-  max: 4,
-  options: `-c search_path=${schemaName}`,
-});
+const { pool } = registerOutcomesSchema('afl_fitzroy_factual_rehearsal', { adminMax: 4, max: 4 });
 
 it('retains missing source completion and exactly replays quarantined appearance-only games', async () => {
   const client = createPgAflOutcomeSqlClient(pool);
@@ -34,20 +25,6 @@ it('retains missing source completion and exactly replays quarantined appearance
   expect(replay.idempotentReplay).toBe(true);
   expect(replay.factBatch).toEqual(result.factBatch);
   expect(replay.factualRun).toEqual(result.factualRun);
-});
-beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
-});
-afterAll(async () => {
-  await pool.end();
-  try {
-    await admin.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  } finally {
-    await admin.end();
-  }
 });
 
 // Explicit synthetic upstream bytes and review records; every database owner remains enabled.

@@ -1,5 +1,4 @@
-import { Pool } from 'pg';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
 import { createAflTradeByteArtifactRef } from '@/server/aflTradeIntelligence/artifacts/artifactReference';
 import type { AflTradeEvidenceStoreBinding } from '@/server/aflTradeIntelligence/artifacts/artifactStoreLocation';
 import {
@@ -18,28 +17,17 @@ import {
 import { SOURCE_CAPTURE_SUCCESSOR_REVIEWER } from '@/server/aflTradeIntelligence/source/sourceCaptureSuccessor';
 import { createSyntheticAcquisitionPlayerPromotion } from '../testUtils/acquisitionPlayerPromotionFixture';
 import { bindTestEvidenceStore } from '../testUtils/testEvidenceStore';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-
-// The local fitzRoy rehearsal owners only run inside a schema with this disposable naming pattern.
-const schemaName = `afl_fitzroy_factual_rehearsal_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: databaseUrl, max: 2 });
-const pool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
+const { schemaName, admin, pool } = registerOutcomesSchema('afl_fitzroy_factual_rehearsal', {
+  adminMax: 2,
   max: 4,
+  beforeAllTimeoutMs: 300_000,
 });
 const repository = new PostgresSourceCaptureSuccessorRepository(createPgAflOutcomeSqlClient(pool));
 let promoted: Awaited<ReturnType<typeof createSyntheticAcquisitionPlayerPromotion>>;
 
 beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
-  // The promotion fixture commits non-production governance evidence as this role.
   await admin.query(
     `GRANT USAGE ON SCHEMA "${schemaName}" TO afl_trade_nonproduction_governance_registry_writer`
   );
@@ -47,22 +35,12 @@ beforeAll(async () => {
     `GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA "${schemaName}"
        TO afl_trade_nonproduction_governance_registry_writer`
   );
-  // The fixture never locates its capture bytes, so every capture behind its entries is lost.
   promoted = await createSyntheticAcquisitionPlayerPromotion(pool, {
     environment: 'non_production',
     completeCaptureReceipts: true,
     draftSessions: true,
   });
 }, 300_000);
-
-afterAll(async () => {
-  await pool.end();
-  try {
-    await admin.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  } finally {
-    await admin.end();
-  }
-});
 
 const instant = async () => {
   await new Promise((resolve) => setTimeout(resolve, 3));

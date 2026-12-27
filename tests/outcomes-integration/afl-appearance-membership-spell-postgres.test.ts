@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Pool } from 'pg';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
 import { createAflTradeCanonicalJsonArtifactRef } from '@/server/aflTradeIntelligence/artifacts/artifactReference';
 import { canonicalizeAflTradeJson } from '@/server/aflTradeIntelligence/artifacts/contentAddress';
 import {
@@ -11,13 +10,9 @@ import {
 import { deriveAflTradeAppearanceMembershipSpells } from '@/server/aflTradeIntelligence/outcomes/appearanceMembershipSpellDerivation';
 import { PostgresAflTradeAcquisitionSpellRegistrationRepository } from '@/server/aflTradeIntelligence/outcomes/postgresAcquisitionSpellRegistrationRepository';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('An explicitly disposable PostgreSQL database is required.');
-const schemaName = `appearance_membership_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: databaseUrl });
-const pool = new Pool({ connectionString: databaseUrl, options: `-c search_path=${schemaName}` });
+const { pool } = registerOutcomesSchema('appearance_membership');
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 const ruleBytes = new TextEncoder().encode(
   canonicalizeAflTradeJson({ syntheticAppearanceMembershipRule: true })
@@ -104,10 +99,6 @@ async function proposalTime(): Promise<string> {
 }
 
 beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -227,12 +218,6 @@ beforeAll(async () => {
   );
   await repository.registerReviewedRule(rule, 'appearance-rule-approval', execution);
 }, 120_000);
-
-afterAll(async () => {
-  await pool.end();
-  await admin.query(`DROP SCHEMA "${schemaName}" CASCADE`);
-  await admin.end();
-});
 
 function derived(createdAt: string) {
   return deriveAflTradeAppearanceMembershipSpells({

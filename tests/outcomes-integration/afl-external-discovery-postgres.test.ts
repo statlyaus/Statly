@@ -1,7 +1,5 @@
 import { createHash } from 'node:crypto';
-
-import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import {
   canonicalizeAflTradeJson,
@@ -27,19 +25,9 @@ import {
   createAflTradeExternalIdentityReviewDecision,
 } from '@/server/aflTradeIntelligence/source/externalIdentityReviewContracts';
 import { PostgresAflTradeExternalIdentityReviewRepository } from '@/server/aflTradeIntelligence/source/postgresExternalIdentityReviewRepository';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl =
-  process.env.AFL_OUTCOMES_TEST_DATABASE_URL ??
-  (() => {
-    throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-  })();
-const schemaName = `afl_external_discovery_${process.pid}_${Date.now()}`;
-const adminPool = new Pool({ connectionString: databaseUrl });
-const outcomesPool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
-});
+const { pool: outcomesPool } = registerOutcomesSchema('afl_external_discovery');
 
 const sha = (character: string) => character.repeat(64);
 const sourceSha256 = sha('c');
@@ -50,12 +38,6 @@ const plannedAt = new Date(Date.parse(capturedAt) + 30_000).toISOString();
 
 function digest(value: string): string {
   return createHash('sha256').update(value).digest('hex');
-}
-
-function scopedDatabaseUrl(): string {
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  return scoped.toString();
 }
 
 async function databaseInstant(secondsFromNow: number): Promise<string> {
@@ -432,22 +414,6 @@ async function seedExternalIdentityReviewerAuthority(input: {
   }
   return referenceId;
 }
-
-beforeAll(async () => {
-  await adminPool.query(`CREATE SCHEMA "${schemaName}"`);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], {
-    databaseUrl: scopedDatabaseUrl(),
-  });
-});
-
-afterAll(async () => {
-  await outcomesPool.end();
-  try {
-    await adminPool.query(`DROP SCHEMA "${schemaName}" CASCADE`);
-  } finally {
-    await adminPool.end();
-  }
-});
 
 describe('PostgreSQL external trade discovery', () => {
   it('seals an exact inventory and schedule-complete plan and rejects late members', async () => {

@@ -1,7 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Pool } from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import {
@@ -13,40 +12,21 @@ import { PostgresAflTradeAcquisitionSpellRegistrationRepository } from '@/server
 import { createSyntheticAcquisitionPlayerPromotion } from '../testUtils/acquisitionPlayerPromotionFixture';
 import { buildAppearanceMembershipHpnInputFixture } from '../testUtils/appearanceMembershipHpnInputFixture';
 import { bindTestEvidenceStore } from '../testUtils/testEvidenceStore';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 import {
   installPre0236AppearanceCurrencyReference,
   PRE_0236_APPEARANCE_CURRENCY,
 } from '../testUtils/pre0236AcquisitionCurrencyReference';
 
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-// The local fitzRoy rehearsal owners only run inside a schema with this disposable naming pattern.
-const schemaName = `afl_fitzroy_factual_rehearsal_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: databaseUrl, max: 2 });
-const pool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
-  max: 4,
-});
+const { pool } = registerOutcomesSchema('afl_fitzroy_factual_rehearsal', { adminMax: 2, max: 4 });
 const client = createPgAflOutcomeSqlClient(pool);
 let artifactRoot: string;
 beforeAll(async () => {
   artifactRoot = await mkdtemp(join(tmpdir(), 'postseason-measured-'));
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
   await installPre0236AppearanceCurrencyReference(pool);
 });
 afterAll(async () => {
   await rm(artifactRoot, { recursive: true, force: true });
-  await pool.end();
-  try {
-    await admin.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  } finally {
-    await admin.end();
-  }
 });
 // Every candidate (row, spell) pair of an input set, evaluated three ways on one snapshot: the per-row
 // function, the 0236 set-based form the build and finalization use (registration currency once per

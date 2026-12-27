@@ -1,5 +1,4 @@
-import { Pool } from 'pg';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { createAflTradeCanonicalJsonArtifactRef } from '@/server/aflTradeIntelligence/artifacts/artifactReference';
 import {
   createAflTradeContentAddress,
@@ -18,32 +17,11 @@ import {
 import { PostgresAflTradeHpnProjectedFieldMapAuthority } from '@/server/aflTradeIntelligence/modeling/postgresHpnProjectedFieldMapAuthority';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import { stageLocalAflTradeFitzRoyFixture } from '../testUtils/localFitzRoyStagingFixture';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 import { appendRehearsalSourceAuthority } from '../testUtils/rehearsalSourceAuthority';
 
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-const schemaName = `afl_source_field_order_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: databaseUrl, max: 4 });
-const pool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
-  max: 4,
-});
+const { pool } = registerOutcomesSchema('afl_source_field_order', { adminMax: 4, max: 4 });
 const client = createPgAflOutcomeSqlClient(pool);
-beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], {
-    databaseUrl: scoped.toString(),
-  });
-});
-afterAll(async () => {
-  await pool.end();
-  await admin.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  await admin.end();
-});
 
 // Full database guards with explicit synthetic upstream bytes/reviews. No historical
 // corpus, validator replacement, real provider request, or scientific claim.

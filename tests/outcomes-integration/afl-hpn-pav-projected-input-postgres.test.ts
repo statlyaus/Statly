@@ -1,7 +1,5 @@
 import { createHash } from 'node:crypto';
-
-import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import { createAflTradeCanonicalJsonArtifactRef } from '@/server/aflTradeIntelligence/artifacts/artifactReference';
 import {
@@ -51,20 +49,9 @@ import {
 } from '@/server/aflTradeIntelligence/valuation/privateReviewedEvidenceEvaluation';
 import { aflTradeSourceRightsProposalSchema } from '@/server/aflTradeIntelligence/source/sourceRights';
 
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl =
-  process.env.AFL_OUTCOMES_TEST_DATABASE_URL ??
-  (() => {
-    throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-  })();
-const schemaName = `afl_hpn_projected_input_${process.pid}_${Date.now()}`;
-const adminPool = new Pool({ connectionString: databaseUrl });
-const outcomesPool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
-  max: 4,
-});
+const { pool: outcomesPool } = registerOutcomesSchema('afl_hpn_projected_input', { max: 4 });
 const client = createPgAflOutcomeSqlClient(outcomesPool);
 
 const seasonYear = 2026;
@@ -82,12 +69,6 @@ const sha256 = (value: string) => createHash('sha256').update(value).digest('hex
 const id = (prefix: string, value: string) => `${prefix}:${sha256(value)}`;
 const scalar = (value: string | number) =>
   typeof value === 'number' ? { kind: 'integer', value: String(value) } : { kind: 'text', value };
-
-function scopedDatabaseUrl(): string {
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  return scoped.toString();
-}
 
 type Lane = Readonly<{
   inputKind: 'completed_match_result' | 'player_match_stats';
@@ -1796,8 +1777,6 @@ async function prepareShortLivedResultsInput(): Promise<{
 }
 
 beforeAll(async () => {
-  await adminPool.query(`CREATE SCHEMA "${schemaName}"`);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scopedDatabaseUrl() });
   await outcomesPool.query(`
     CREATE FUNCTION outcome_projected_hpn_fixture_bundle_is_current(target_id text)
     RETURNS boolean LANGUAGE sql STABLE AS $$
@@ -1866,28 +1845,6 @@ beforeAll(async () => {
         'projected-hpn-input-fixture-reviewer')
       EXECUTE FUNCTION validate_outcome_projected_hpn_fixture_bundle_insert();
   `);
-});
-
-afterAll(async () => {
-  const failures: unknown[] = [];
-  try {
-    await outcomesPool.end();
-  } catch (error) {
-    failures.push(error);
-  }
-  try {
-    await adminPool.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  } catch (error) {
-    failures.push(error);
-  }
-  try {
-    await adminPool.end();
-  } catch (error) {
-    failures.push(error);
-  }
-  if (failures.length > 0) {
-    throw new AggregateError(failures, 'Projected HPN input PostgreSQL cleanup failed.');
-  }
 });
 
 describe.sequential(

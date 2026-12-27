@@ -1,5 +1,4 @@
-import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import { prepareLocalAflTradeFitzRoyFactualReleaseCandidate } from '@/server/aflTradeIntelligence/development/localFitzRoyFactualRehearsal';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
@@ -14,26 +13,13 @@ import {
   seedPrivateValuationAcquisitionSpellFixture,
   stageAcceptedPrivateValuationCaptureFixture,
 } from '../testUtils/privateValuationFactualPreparationFixture';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl =
-  process.env.AFL_OUTCOMES_TEST_DATABASE_URL ??
-  (() => {
-    throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-  })();
-const schemaName = `afl_fitzroy_factual_rehearsal_${process.pid}_${Date.now()}`;
-const adminPool = new Pool({ connectionString: databaseUrl });
-const outcomesPool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
-  max: 4,
-});
-
-function scopedDatabaseUrl(): string {
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  return scoped.toString();
-}
+const {
+  schemaName,
+  admin: adminPool,
+  pool: outcomesPool,
+} = registerOutcomesSchema('afl_fitzroy_factual_rehearsal', { max: 4 });
 
 function transactionalClient(transaction: AflOutcomeSqlTransaction): AflOutcomeSqlClient {
   return {
@@ -51,36 +37,12 @@ beforeAll(async () => {
   await adminPool.query(
     'GRANT afl_trade_nonproduction_spell_metric_policy_reviewer TO statly_test'
   );
-  await adminPool.query(`CREATE SCHEMA "${schemaName}"`);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scopedDatabaseUrl() });
   await adminPool.query(
     `GRANT USAGE ON SCHEMA "${schemaName}" TO afl_trade_nonproduction_spell_metric_policy_reviewer`
   );
   await adminPool.query(
     `GRANT SELECT,INSERT ON "${schemaName}".outcome_review_decision TO afl_trade_nonproduction_spell_metric_policy_reviewer`
   );
-});
-
-afterAll(async () => {
-  const failures: unknown[] = [];
-  try {
-    await outcomesPool.end();
-  } catch (error) {
-    failures.push(error);
-  }
-  try {
-    await adminPool.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  } catch (error) {
-    failures.push(error);
-  }
-  try {
-    await adminPool.end();
-  } catch (error) {
-    failures.push(error);
-  }
-  if (failures.length > 0) {
-    throw new AggregateError(failures, 'Private factual-preparation PostgreSQL cleanup failed.');
-  }
 });
 
 describe.sequential('private valuation factual preparation in PostgreSQL', () => {

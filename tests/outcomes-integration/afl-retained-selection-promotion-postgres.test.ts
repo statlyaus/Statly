@@ -1,5 +1,4 @@
-import { Pool } from 'pg';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import {
   createAflTradeContentAddress as address,
@@ -24,12 +23,8 @@ import { createAflTradeExternalCanonicalPromotionProposal } from '@/server/aflTr
 import { createAflTradeExternalCanonicalPromotionReviewDecision } from '@/server/aflTradeIntelligence/source/externalCanonicalPromotionReviewContracts';
 import { parseAflTradeExternalEvidenceBatch } from '@/server/aflTradeIntelligence/source/externalDraftTradeEvidenceContracts';
 import { createRetainedExternalCaptureFixture } from '../testUtils/retainedExternalCaptureFixture';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
-const url = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!url) throw new Error('Disposable PostgreSQL required.');
-const schema = `retained_selection_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: url });
-const pool = new Pool({ connectionString: url, options: `-c search_path=${schema}` });
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
+const { pool } = registerOutcomesSchema('retained_selection');
 const sql = createPgAflOutcomeSqlClient(pool);
 const databaseInstant = async () =>
   (
@@ -38,17 +33,6 @@ const databaseInstant = async () =>
         'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS at`
     )
   ).rows[0]!.at;
-beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schema}"`);
-  const scoped = new URL(url);
-  scoped.searchParams.set('schema', schema);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
-}, 120000);
-afterAll(async () => {
-  await pool.end();
-  await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
-  await admin.end();
-});
 
 it('promotes all retained dated selections through public reconciliation without inventing pick ancestry', async () => {
   const draft = await createRetainedExternalCaptureFixture(sql, false, 'test_fixture', 27);

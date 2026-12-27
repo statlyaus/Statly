@@ -1,8 +1,7 @@
-import { Pool } from 'pg';
-import { afterAll, beforeAll } from 'vitest';
+import { beforeAll } from 'vitest';
 import { ANALYZE_HPN_PAV_INPUT_MEMBERS } from '@/server/aflTradeIntelligence/modeling/postgresHpnPavInputRepository';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
-import { runOutcomesPrismaTestCommand } from '../outcomes-integration/outcomesPrismaTestCli';
+import { registerOutcomesSchema } from '../outcomes-integration/outcomesSchemaHarness';
 import { buildAppearanceMembershipHpnInputFixture } from './appearanceMembershipHpnInputFixture';
 import { loadPre0240HpnFinalizationDefinition } from './pre0240HpnFinalizationReference';
 
@@ -15,17 +14,17 @@ import { loadPre0240HpnFinalizationDefinition } from './pre0240HpnFinalizationRe
  * locks a concurrent season keeps until it commits. The build must not wait for them.
  */
 export function registerHpnFinalizationFixture({ whileAnotherSeasonIsWritten = false } = {}) {
-  const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-  if (!databaseUrl) throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
   // The local fitzRoy rehearsal owners only run inside a schema with this disposable naming pattern.
-  const schemaName = `afl_fitzroy_factual_rehearsal_${process.pid}_${Date.now()}`;
-  const admin = new Pool({ connectionString: databaseUrl, max: 2 });
-  const pool = new Pool({
-    connectionString: databaseUrl,
-    // A build that waits for another season's locks fails here instead of hanging.
-    options: `-c search_path=${schemaName} -c lock_timeout=20s`,
-    max: 4,
-  });
+  const { databaseUrl, schemaName, pool } = registerOutcomesSchema(
+    'afl_fitzroy_factual_rehearsal',
+    {
+      adminMax: 2,
+      max: 4,
+      // A build that waits for another season's locks fails here instead of hanging.
+      extraOptions: '-c lock_timeout=20s',
+      beforeAllTimeoutMs: 300_000,
+    }
+  );
   const client = createPgAflOutcomeSqlClient(pool);
   const instant = async () => {
     await new Promise((resolve) => setTimeout(resolve, 3));
@@ -38,10 +37,6 @@ export function registerHpnFinalizationFixture({ whileAnotherSeasonIsWritten = f
   const fixture = { databaseUrl, schemaName, pool, sourceInputSetId: '', pre0240Finalization: '' };
 
   beforeAll(async () => {
-    await admin.query(`CREATE SCHEMA "${schemaName}"`);
-    const scoped = new URL(databaseUrl);
-    scoped.searchParams.set('schema', schemaName);
-    runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
     const otherSeason = whileAnotherSeasonIsWritten ? await pool.connect() : null;
     try {
       await otherSeason?.query('BEGIN');
@@ -54,13 +49,5 @@ export function registerHpnFinalizationFixture({ whileAnotherSeasonIsWritten = f
     }
     fixture.pre0240Finalization = await loadPre0240HpnFinalizationDefinition(pool);
   }, 300_000);
-  afterAll(async () => {
-    await pool.end();
-    try {
-      await admin.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-    } finally {
-      await admin.end();
-    }
-  });
   return fixture;
 }

@@ -1,33 +1,13 @@
-import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { createAflTradeContentAddress } from '@/server/aflTradeIntelligence/artifacts/contentAddress';
 import { createPostgresAflTradeGateDecisionLedgerRepository } from '@/server/aflTradeIntelligence/governance/postgresGateDecisionLedgerRepository';
 import { recordApprovedAflTradeFitzRoySources } from '@/server/aflTradeIntelligence/governance/recordApprovedFitzRoySources';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import { retainTestGateEvidenceValues } from '../testUtils/testEvidenceStore';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl =
-  process.env.AFL_OUTCOMES_TEST_DATABASE_URL ??
-  (() => {
-    throw new Error(
-      'AFL_OUTCOMES_TEST_DATABASE_URL must identify an explicitly provisioned disposable PostgreSQL database.'
-    );
-  })();
-
-const schemaName = `afl_outcomes_runtime_${process.pid}_${Date.now()}`;
-const adminPool = new Pool({ connectionString: databaseUrl });
-const outcomesPool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
-});
-
-function scopedDatabaseUrl(): string {
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  return scoped.toString();
-}
+const { pool: outcomesPool } = registerOutcomesSchema('afl_outcomes_runtime');
 
 /** Approval evidence the Gate records cite; each id is the SHA-256 of its stored canonical JSON. */
 const gateEvidenceValue = (marker: string) => ({ runtimeAuthorityEvidence: marker });
@@ -92,19 +72,6 @@ const initialApproval = {
     rateLimitEvidenceId: gateEvidence('c'),
   },
 };
-
-beforeAll(async () => {
-  await adminPool.query(`CREATE SCHEMA ${schemaName}`);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], {
-    databaseUrl: scopedDatabaseUrl(),
-  });
-});
-
-afterAll(async () => {
-  await outcomesPool.end();
-  await adminPool.query(`DROP SCHEMA IF EXISTS ${schemaName} CASCADE`);
-  await adminPool.end();
-});
 
 describe('PostgreSQL AFL trade runtime authority', () => {
   it('atomically appends, resolves, and rolls back multi-provider Gate batches', async () => {

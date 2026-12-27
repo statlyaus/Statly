@@ -1,5 +1,5 @@
-import { Pool, type PoolClient } from 'pg';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { type PoolClient } from 'pg';
+import { beforeAll, expect, it } from 'vitest';
 import {
   CHAINS,
   LOCKED_SUBJECT,
@@ -9,7 +9,7 @@ import {
   decision,
   seedAssignmentContinuityChains,
 } from '../testUtils/assignmentContinuityChains';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
 // Migration 0290 lets outcome_provider_assignment_continuity_current remember, for the rest of a
 // transaction, what one chain walk proved about an assignment case. This suite proves the
@@ -18,25 +18,13 @@ import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
 // transaction (including one under session_replication_role=replica) or a rolled-back savepoint
 // retires them, that nothing survives the transaction, and that a fact-batch-shaped workload walks
 // each case once instead of once per row.
-const databaseUrl = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error('An explicitly disposable PostgreSQL database is required.');
-const schemaName = `assignment_continuity_memo_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: databaseUrl });
-const pool = new Pool({ connectionString: databaseUrl, options: `-c search_path=${schemaName}` });
+const { pool } = registerOutcomesSchema('assignment_continuity_memo', {
+  beforeAllTimeoutMs: 300_000,
+});
 
 beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schemaName}"`);
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
   await seedAssignmentContinuityChains(pool);
 }, 300_000);
-
-afterAll(async () => {
-  await pool.end();
-  await admin.query(`DROP SCHEMA "${schemaName}" CASCADE`);
-  await admin.end();
-});
 
 const ALL_DECISIONS = [
   ...CHAINS.flatMap((chain) => chain.links.map((_, index) => decision(chain.key, index))),

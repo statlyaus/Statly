@@ -1,29 +1,11 @@
-import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import { createAflTradeExternalCaptureSchedule } from '@/server/aflTradeIntelligence/source/externalDraftTradeScheduling';
 import { PostgresAflTradeExternalCaptureScheduleRepository } from '@/server/aflTradeIntelligence/source/postgresExternalDraftTradeScheduleRepository';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl =
-  process.env.AFL_OUTCOMES_TEST_DATABASE_URL ??
-  (() => {
-    throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-  })();
-const schemaName = `afl_external_schedule_${process.pid}_${Date.now()}`;
-const adminPool = new Pool({ connectionString: databaseUrl });
-const outcomesPool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
-  max: 4,
-});
-
-function scopedDatabaseUrl(): string {
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  return scoped.toString();
-}
+const { pool: outcomesPool } = registerOutcomesSchema('afl_external_schedule', { max: 4 });
 
 const digest = (character: string) => character.repeat(64);
 let anchor = '';
@@ -83,23 +65,10 @@ function schedule() {
 }
 
 beforeAll(async () => {
-  await adminPool.query(`CREATE SCHEMA "${schemaName}"`);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], {
-    databaseUrl: scopedDatabaseUrl(),
-  });
   const trustedTime = await outcomesPool.query<{ anchor: Date }>(
     `SELECT date_trunc('second',clock_timestamp() - interval '1 second') AS anchor`
   );
   anchor = trustedTime.rows[0]!.anchor.toISOString();
-});
-
-afterAll(async () => {
-  await outcomesPool.end();
-  try {
-    await adminPool.query(`DROP SCHEMA "${schemaName}" CASCADE`);
-  } finally {
-    await adminPool.end();
-  }
 });
 
 describe('PostgreSQL external capture scheduling', () => {

@@ -1,5 +1,4 @@
-import { Pool } from 'pg';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import type { AflTradeArtifactRef } from '@/server/aflTradeIntelligence/artifacts/artifactReference';
 import {
   planRetainedPlanSuccessor,
@@ -15,25 +14,10 @@ import { PostgresAflTradeExternalIdentityReviewRepository } from '@/server/aflTr
 import { PostgresAflTradeExternalReconciliationRepository } from '@/server/aflTradeIntelligence/source/postgresExternalReconciliationRepository';
 import { buildRetainedPlan, loadRetainedPlanInputs } from '../../Scripts/build-retained-plan';
 import { createRetainedExternalCaptureFixture } from '../testUtils/retainedExternalCaptureFixture';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 // Own file, so its Gate ledger starts empty: every fixture backdates its decision by ten seconds.
-const url = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!url) throw new Error('Disposable PostgreSQL required.');
-const schema = `build_retained_plan_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: url });
-const pool = new Pool({ connectionString: url, options: `-c search_path=${schema}` });
+const { pool } = registerOutcomesSchema('build_retained_plan');
 const sql = createPgAflOutcomeSqlClient(pool);
-beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schema}"`);
-  const scoped = new URL(url);
-  scoped.searchParams.set('schema', schema);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
-}, 120000);
-afterAll(async () => {
-  await pool.end();
-  await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
-  await admin.end();
-});
 
 it('builds a successor retained plan from a candidate, swapping one capture and adding one', async () => {
   const year = await createRetainedExternalCaptureFixture(sql);

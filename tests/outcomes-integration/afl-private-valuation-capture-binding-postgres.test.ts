@@ -1,5 +1,4 @@
-import { Pool } from 'pg';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import { PostgresAflTradePrivateValuationCaptureBindingRepository } from '@/server/aflTradeIntelligence/valuation/postgresPrivateValuationCaptureBindingRepository';
@@ -7,27 +6,10 @@ import { PostgresAflTradePrivateValuationScheduleRepository } from '@/server/afl
 import { createAflTradePrivateValuationRawDataCoordinator } from '@/server/aflTradeIntelligence/valuation/privateValuationRawDataCoordinator';
 import { createAflTradePrivateValuationDispatchRequestId } from '@/server/aflTradeIntelligence/valuation/privateValuationScheduling';
 import { stageLocalAflTradeFitzRoyFixture } from '../testUtils/localFitzRoyStagingFixture';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
-const databaseUrl =
-  process.env.AFL_OUTCOMES_TEST_DATABASE_URL ??
-  (() => {
-    throw new Error('A disposable AFL_OUTCOMES_TEST_DATABASE_URL is required.');
-  })();
-const schemaName = `afl_private_capture_binding_${process.pid}_${Date.now()}`;
+const { pool: outcomesPool } = registerOutcomesSchema('afl_private_capture_binding', { max: 4 });
 const dispatchScheduledFor = '2026-08-12T00:00:05.000Z';
-const adminPool = new Pool({ connectionString: databaseUrl });
-const outcomesPool = new Pool({
-  connectionString: databaseUrl,
-  options: `-c search_path=${schemaName}`,
-  max: 4,
-});
-
-function scopedDatabaseUrl(): string {
-  const scoped = new URL(databaseUrl);
-  scoped.searchParams.set('schema', schemaName);
-  return scoped.toString();
-}
 
 async function enqueueDispatch(
   operationKey: string,
@@ -86,31 +68,7 @@ async function makeDispatchDue(requestId: string): Promise<void> {
 }
 
 beforeAll(async () => {
-  await adminPool.query(`CREATE SCHEMA "${schemaName}"`);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scopedDatabaseUrl() });
   await stageLocalAflTradeFitzRoyFixture(createPgAflOutcomeSqlClient(outcomesPool));
-});
-
-afterAll(async () => {
-  const failures: unknown[] = [];
-  try {
-    await outcomesPool.end();
-  } catch (error) {
-    failures.push(error);
-  }
-  try {
-    await adminPool.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-  } catch (error) {
-    failures.push(error);
-  }
-  try {
-    await adminPool.end();
-  } catch (error) {
-    failures.push(error);
-  }
-  if (failures.length > 0) {
-    throw new AggregateError(failures, 'Capture-binding PostgreSQL cleanup failed.');
-  }
 });
 
 afterEach(async () => {

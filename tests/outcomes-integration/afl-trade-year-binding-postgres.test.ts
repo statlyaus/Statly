@@ -1,12 +1,7 @@
-import { Pool } from 'pg';
-import { beforeAll, afterAll, it, expect } from 'vitest';
+import { beforeAll, it, expect } from 'vitest';
 import { createSyntheticAcquisitionPlayerPromotion } from '../testUtils/acquisitionPlayerPromotionFixture';
-import { runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
-const url = process.env.AFL_OUTCOMES_TEST_DATABASE_URL;
-if (!url) throw new Error('Disposable PostgreSQL required.');
-const schema = `trade_year_${process.pid}_${Date.now()}`;
-const admin = new Pool({ connectionString: url });
-const pool = new Pool({ connectionString: url, options: `-c search_path=${schema}` });
+import { registerOutcomesSchema } from './outcomesSchemaHarness';
+const { pool } = registerOutcomesSchema('trade_year');
 let fixture: Awaited<ReturnType<typeof createSyntheticAcquisitionPlayerPromotion>>;
 let binding: Record<string, unknown>;
 const current = async (value: unknown, player = fixture.playerId, competition = 'AFLM') =>
@@ -18,10 +13,6 @@ const current = async (value: unknown, player = fixture.playerId, competition = 
     )
   ).rows[0].ok;
 beforeAll(async () => {
-  await admin.query(`CREATE SCHEMA "${schema}"`);
-  const scoped = new URL(url);
-  scoped.searchParams.set('schema', schema);
-  runOutcomesPrismaTestCommand(['migrate', 'deploy'], { databaseUrl: scoped.toString() });
   fixture = await createSyntheticAcquisitionPlayerPromotion(pool, {
     draftSessions: true,
     sessionProposalV5: true,
@@ -41,11 +32,6 @@ beforeAll(async () => {
     },
   };
 }, 120000);
-afterAll(async () => {
-  await pool.end();
-  await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
-  await admin.end();
-});
 it('authenticates the promoted full trade year without modifying the legacy event', async () => {
   const before = (
     await pool.query<{ value: { event_date: string | null; date_precision: unknown } }>(
