@@ -1,9 +1,9 @@
 import * as Sentry from '@sentry/nextjs';
 
 // Sentry Crons monitors for the scheduled jobs (see docs/runbooks/monitoring-and-alerts.md).
-// Each slug is the name of the netlify/functions/<slug>.mts scheduled function that calls the route;
-// the check-in upserts the monitor, so no monitor has to be created by hand. Schedules are UTC, like
-// Netlify's. A missed check-in (scheduler or site down) or an error check-in opens a Sentry issue.
+// Each slug matches its scheduled route (`cron-<job>`); the check-in upserts the monitor, so no
+// monitor has to be created by hand. Schedules are UTC, matching infrastructure/fantasy-production/scheduler.tf.
+// A missed check-in (scheduler or site down) or an error check-in opens a Sentry issue.
 interface CronMonitor {
   schedule: { type: 'crontab'; value: string };
   /** Minutes after the scheduled time before a run that never started counts as missed. */
