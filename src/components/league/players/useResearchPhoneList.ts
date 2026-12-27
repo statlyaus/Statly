@@ -43,9 +43,7 @@ export function useResearchPhoneList({
   // A season already in the loaded rows is shown from them, with no request.
   const [cachedSeason, setCachedSeason] = useState<number | null>(null);
   const season = cachedSeason ?? statSeason ?? null;
-  // Any filter change starts again at the first page. This resets while rendering because an effect
-  // could run after an early "Show more" and undo it.
-  const filterKey = JSON.stringify([
+  const pagingResetKey = JSON.stringify([
     searchQuery,
     positionFilter,
     club,
@@ -57,12 +55,11 @@ export function useResearchPhoneList({
     reversed,
     season,
   ]);
-  const [rowCount, setRowCount] = useState(PAGE_SIZE);
-  const [rowsFilterKey, setRowsFilterKey] = useState(filterKey);
-  if (rowsFilterKey !== filterKey) {
-    setRowsFilterKey(filterKey);
-    setRowCount(PAGE_SIZE);
+  const [paging, setPaging] = useState({ key: pagingResetKey, count: PAGE_SIZE });
+  if (paging.key !== pagingResetKey) {
+    setPaging({ key: pagingResetKey, count: PAGE_SIZE });
   }
+  const rowCount = paging.key === pagingResetKey ? paging.count : PAGE_SIZE;
 
   const pool = useMemo(
     () =>
@@ -193,7 +190,11 @@ export function useResearchPhoneList({
     matches,
     rows: matches.slice(0, rowCount),
     nextRows: Math.min(PAGE_SIZE, Math.max(0, matches.length - rowCount)),
-    showMore: () => setRowCount((count) => count + PAGE_SIZE),
+    showMore: () =>
+      setPaging((current) => ({
+        key: pagingResetKey,
+        count: (current.key === pagingResetKey ? current.count : PAGE_SIZE) + PAGE_SIZE,
+      })),
   };
 }
 

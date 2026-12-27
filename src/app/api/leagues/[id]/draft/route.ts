@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { PRIVATE_NO_STORE_HEADERS } from '@/lib/apiResponse';
+import { getDraftTotalRounds } from '@/lib/draftPickOwnership';
 import { normalizeDraftPickOrderMode } from '@/lib/draftSettings';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
@@ -34,6 +35,10 @@ export async function GET(req: NextRequest, { params }: DraftPageProps): Promise
               orderBy: { slot: 'asc' },
               select: { member: { select: { id: true, teamName: true } } },
             },
+            pickOwnerships: {
+              orderBy: [{ round: 'asc' }, { originalSlot: 'asc' }],
+              select: { round: true, originalSlot: true, ownerMemberId: true },
+            },
           },
         },
         _count: { select: { members: { where: { isActive: true } } } },
@@ -52,6 +57,11 @@ export async function GET(req: NextRequest, { params }: DraftPageProps): Promise
     const settings = prismaLeague.settings;
     const draftReadiness = await getLeagueDraftOperationalReadiness(prisma, { leagueId });
 
+    const effectiveTotalPicks =
+      draft && draft.status === 'SCHEDULED' && draftReadiness.totalPicks > 0
+        ? draftReadiness.totalPicks
+        : (draft?.totalPicks ?? 0);
+
     return NextResponse.json(
       {
         success: true,
@@ -65,10 +75,16 @@ export async function GET(req: NextRequest, { params }: DraftPageProps): Promise
                 pickSeconds: settings.pickSeconds,
                 startAt: settings.startAt?.toISOString() ?? null,
                 currentPick: draft.currentPick,
-                totalPicks: draft.totalPicks,
+                totalPicks: effectiveTotalPicks,
+                totalRounds: getDraftTotalRounds(effectiveTotalPicks, draft.orders.length),
                 createdAt: draft.createdAt.toISOString(),
                 pickOrder: normalizeDraftPickOrderMode(settings.pickOrder),
                 order: draft.orders.map((row) => row.member),
+                pickOwnerships: (draft.pickOwnerships ?? []).map((entry) => ({
+                  round: entry.round,
+                  originalSlot: entry.originalSlot,
+                  ownerMemberId: entry.ownerMemberId,
+                })),
               }
             : null,
           canManage: access.canManage,

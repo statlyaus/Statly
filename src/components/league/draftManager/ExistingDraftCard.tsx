@@ -6,6 +6,7 @@ import { formatOvernightPauseWindow, normalizeOvernightPauseWindow } from '@/lib
 import { formatPickClock, isSlowDraftPickSeconds } from '@/lib/draftSettings';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { DraftOrderSection } from './DraftOrderSection';
+import { DraftPickTradesSection } from './DraftPickTradesSection';
 import { getStatusBadge } from './draftManagerParts';
 import type { ExistingDraft } from '../draftManagerHelpers';
 import type { DraftManagerState } from './useDraftManager';
@@ -74,6 +75,7 @@ export function ExistingDraftCard({
           />
         </div>
       )}
+      <DraftPickTradesSection manager={manager} existingDraft={existingDraft} />
     </div>
   );
 }

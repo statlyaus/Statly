@@ -1,4 +1,5 @@
 import { fetchApi } from '@/lib/api';
+import type { DraftPickOwnershipEntry } from '@/lib/draftPickOwnership';
 import { normalizeDraftPositionLimits, type DraftPositionLimits } from '@/lib/draftSettings';
 import { getDraftPickCoordinate } from '@/lib/draftOrder';
 import {
@@ -207,6 +208,29 @@ export function toOptionalDate(value: unknown): Date | undefined {
   return Number.isNaN(parsed.getTime()) ? undefined : parsed;
 }
 
+function normalizePickOwnerships(raw: unknown): DraftPickOwnershipEntry[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  return raw
+    .map((item) => {
+      if (!item || typeof item !== 'object') return null;
+      const entry = item as Record<string, unknown>;
+      const round = Number(entry.round);
+      const originalSlot = Number(entry.originalSlot);
+      const ownerMemberId = typeof entry.ownerMemberId === 'string' ? entry.ownerMemberId : '';
+      if (
+        !Number.isInteger(round) ||
+        round <= 0 ||
+        !Number.isInteger(originalSlot) ||
+        originalSlot <= 0 ||
+        !ownerMemberId
+      ) {
+        return null;
+      }
+      return { round, originalSlot, ownerMemberId };
+    })
+    .filter((entry): entry is DraftPickOwnershipEntry => entry !== null);
+}
+
 export function normalizeDraftCore(raw: unknown): DraftCore | null {
   if (!raw || typeof raw !== 'object') return null;
   if (
@@ -218,9 +242,11 @@ export function normalizeDraftCore(raw: unknown): DraftCore | null {
 
   const source = raw as Record<string, any>;
   const participants = toArray(source.participants);
+  const pickOwnerships = normalizePickOwnerships(source.pickOwnerships);
 
   return {
     ...source,
+    ...(pickOwnerships !== undefined ? { pickOwnerships } : {}),
     id: String(source.id),
     leagueId: String(source.leagueId ?? ''),
     name: String(source.name ?? 'Draft'),
@@ -291,6 +317,7 @@ export function normalizeSnapshot(raw?: DraftSnapshot | null): {
   includesDraftType: boolean;
   includesTimePerPick: boolean;
   includesOvernightPause: boolean;
+  includesPickOwnerships: boolean;
   ts?: number;
   revision?: number;
   throughSequence?: number;
@@ -312,6 +339,7 @@ export function normalizeSnapshot(raw?: DraftSnapshot | null): {
       includesDraftType: false,
       includesTimePerPick: false,
       includesOvernightPause: false,
+      includesPickOwnerships: false,
     };
   }
 
@@ -347,6 +375,9 @@ export function normalizeSnapshot(raw?: DraftSnapshot | null): {
       pausedRemainingSeconds: clock.status === 'PAUSED' ? clock.remainingSeconds : null,
       participants: snapshot.state.participants,
       ...(snapshot.state.managerUserIds ? { managerUserIds: snapshot.state.managerUserIds } : {}),
+      ...(snapshot.state.pickOwnerships !== undefined
+        ? { pickOwnerships: snapshot.state.pickOwnerships }
+        : {}),
       timePerPick: snapshot.state.timePerPick ?? clock.durationSeconds,
     });
 
@@ -374,6 +405,7 @@ export function normalizeSnapshot(raw?: DraftSnapshot | null): {
       includesOvernightPause:
         snapshot.state.overnightPauseStartHour !== undefined ||
         snapshot.state.overnightPauseEndHour !== undefined,
+      includesPickOwnerships: snapshot.state.pickOwnerships !== undefined,
       ts: Date.parse(snapshot.serverNow),
       revision: snapshot.revision,
       throughSequence: snapshot.throughSequence,
@@ -405,6 +437,7 @@ export function normalizeSnapshot(raw?: DraftSnapshot | null): {
       typeof draftSource.settings === 'object' &&
       ('overnightPauseStartHour' in draftSource.settings ||
         'overnightPauseEndHour' in draftSource.settings));
+  const includesPickOwnerships = 'pickOwnerships' in draftSource;
 
   const picks = toArray<DraftPick>(legacyRaw.picks)
     .slice()
@@ -459,6 +492,7 @@ export function normalizeSnapshot(raw?: DraftSnapshot | null): {
     includesDraftType: Boolean(includesDraftType),
     includesTimePerPick: Boolean(includesTimePerPick),
     includesOvernightPause: Boolean(includesOvernightPause),
+    includesPickOwnerships: Boolean(includesPickOwnerships),
     ts: legacyRaw.ts ?? (clockResult.success ? Date.parse(clockResult.data.serverNow) : undefined),
     revision: clockResult.success ? clockResult.data.revision : normalizedRevision,
     throughSequence:
