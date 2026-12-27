@@ -494,6 +494,14 @@ export interface TippingCompView {
     readonly own: boolean;
     /** Only worth showing to someone in two comps this season, or already on different tips. */
     readonly offered: boolean;
+    /** Open matches whose own tip still counts here after going back to the usual tips. */
+    readonly kept: readonly {
+      readonly matchUid: string;
+      readonly homeTeam: string;
+      readonly awayTeam: string;
+      readonly pickedClub: string;
+      readonly margin: number | null;
+    }[];
   };
   readonly ladder: readonly TippingLadderRow[];
   readonly round: number | null;
@@ -645,6 +653,20 @@ export async function loadTippingCompView(
     return [{ round: r, names }];
   });
 
+  const usualOn = tipLookup(context.tipsByUser.get(input.userId) ?? []);
+  const ownOn = tipLookup(context.ownTips.get(comp.id)?.get(input.userId) ?? []);
+  const kept = me.ownTips
+    ? []
+    : context.fixture.flatMap(({ matchUid, homeTeam, awayTeam, startTimeUtc }) => {
+        const tip = ownOn(matchUid);
+        if (!tip || startTimeUtc <= now) return [];
+        const { pickedClub, margin } = tip;
+        const usual = usualOn(matchUid);
+        return pickedClub === usual?.pickedClub && margin === usual.margin
+          ? []
+          : [{ matchUid, homeTeam, awayTeam, pickedClub, margin }];
+      });
+
   const firstStarted = context.fixture.some(
     (match) => match.startTimeUtc.getTime() <= now.getTime()
   );
@@ -666,7 +688,11 @@ export async function loadTippingCompView(
       isOwner,
       rulesLocked: firstStarted,
     },
-    myTips: { own: me.ownTips, offered: !finished && (me.ownTips || compsThisSeason > 1) },
+    myTips: {
+      own: me.ownTips,
+      offered: !finished && (me.ownTips || compsThisSeason > 1 || kept.length > 0),
+      kept,
+    },
     ladder,
     round,
     rounds,

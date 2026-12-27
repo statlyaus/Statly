@@ -60,6 +60,7 @@ const tip = (userId: string, matchUid: string, pickedClub: string) =>
 const deliveries = () => prisma.notificationDelivery.findMany({ where: { userId: { in: USERS } } });
 
 async function cleanup() {
+  await prisma.tippingComp.deleteMany({ where: { ownerId: { in: USERS } } });
   await prisma.tip.deleteMany({ where: { season: SEASON } });
   await prisma.aflMatch.deleteMany({ where: { season: SEASON } });
   await prisma.user.deleteMany({ where: { id: { in: USERS } } });
@@ -107,6 +108,34 @@ describe('tip reminders', () => {
   afterAll(async () => {
     vi.unstubAllEnvs();
     await cleanup();
+  });
+
+  it('counts a match as tipped only when no comp is still waiting for a tip on it', async () => {
+    const comp = (id: string) =>
+      prisma.tippingComp.create({
+        data: {
+          id,
+          name: id,
+          season: SEASON,
+          inviteCode: id,
+          ownerId: KEEN,
+          members: { create: { userId: KEEN, displayName: 'Keen', ownTips: true } },
+        },
+      });
+    const own = (compId: string) =>
+      prisma.tippingCompTip.create({
+        data: { compId, userId: KEEN, matchUid: UIDS[1], pickedClub: 'Carlton' },
+      });
+    await comp('tip-reminder-a');
+    await comp('tip-reminder-b');
+    await own('tip-reminder-a');
+    expect(await queueDueTipReminders(before(23))).toEqual({ queued: 1 });
+
+    // Tipped in the other comp too, between queueing the email and sending it.
+    await own('tip-reminder-b');
+    expect(await dispatch(before(22))).toEqual([]);
+    await prisma.notificationDelivery.deleteMany({ where: { userId: { in: USERS } } });
+    expect(await queueDueTipReminders(before(22))).toEqual({ queued: 0 });
   });
 
   it('queues one email per round for people who asked and still have matches to tip', async () => {

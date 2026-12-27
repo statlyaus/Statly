@@ -7,13 +7,15 @@ import type { PrismaClient } from '@prisma/client';
 import { roundIn, roundName } from '@/components/aflFixture/roundNames';
 
 import { currentTippingSeason, loadSeasonFixture, type TippingFixtureRow } from './fixture';
+import { gameKey } from './compTips';
 import { countedRounds } from './gauntletRules';
 import { tipLookup } from './scoring';
 
 /** Event type of the reminder's `NotificationDelivery` row. */
 export const TIP_REMINDER_EVENT = 'TIP_REMINDER';
 
-type ReminderClient = Pick<PrismaClient, 'tip' | 'user'>;
+type TipsClient = Pick<PrismaClient, 'tip' | 'tippingCompMember' | 'tippingCompTip'>;
+type ReminderClient = TipsClient & Pick<PrismaClient, 'user'>;
 
 export interface UpcomingRound {
   readonly season: number;
@@ -52,22 +54,56 @@ export async function upcomingRound(
   };
 }
 
-/** How many of the round's matches each person has left to tip. */
+/**
+ * How many of the round's matches each person has left to tip. A match without a usual tip still counts
+ * as tipped when every comp they are in has its own tip on it, because nothing is waiting for one.
+ */
 export async function untippedCounts(
-  client: Pick<PrismaClient, 'tip'>,
+  client: TipsClient,
   { season, round, matches }: UpcomingRound,
   userIds: readonly string[]
 ): Promise<Map<string, number>> {
-  const tips = await client.tip.findMany({
-    where: { season, round, userId: { in: [...userIds] } },
-    select: { userId: true, matchUid: true, round: true, pickedClub: true, margin: true },
-  });
+  const [tips, memberships] = await Promise.all([
+    client.tip.findMany({
+      where: { season, round, userId: { in: [...userIds] } },
+      select: { userId: true, matchUid: true, round: true, pickedClub: true, margin: true },
+    }),
+    client.tippingCompMember.findMany({
+      where: { userId: { in: [...userIds] }, comp: { season } },
+      select: { userId: true, compId: true },
+    }),
+  ]);
+  const compTips = memberships.length
+    ? await client.tippingCompTip.findMany({
+        where: {
+          userId: { in: [...userIds] },
+          compId: { in: [...new Set(memberships.map((member) => member.compId))] },
+        },
+        select: { userId: true, compId: true, matchUid: true },
+      })
+    : [];
+  const tippedInComp = new Set(
+    compTips.map((tip) => `${tip.userId} ${tip.compId} ${gameKey(tip.matchUid)}`)
+  );
+  const compsOf = new Map<string, string[]>();
+  for (const { userId, compId } of memberships) {
+    const list = compsOf.get(userId) ?? [];
+    list.push(compId);
+    compsOf.set(userId, list);
+  }
   const tipsOf = new Map<string, typeof tips>();
   for (const tip of tips) tipsOf.set(tip.userId, [...(tipsOf.get(tip.userId) ?? []), tip]);
   return new Map(
     userIds.map((userId) => {
       const tipOn = tipLookup(tipsOf.get(userId) ?? []);
-      return [userId, matches.filter((match) => !tipOn(match.matchUid)).length];
+      const comps = compsOf.get(userId) ?? [];
+      const tippedInEvery = (matchUid: string) =>
+        comps.length > 0 &&
+        comps.every((compId) => tippedInComp.has(`${userId} ${compId} ${gameKey(matchUid)}`));
+      return [
+        userId,
+        matches.filter(({ matchUid }) => !tipOn(matchUid) && !tippedInEvery(matchUid)).length,
+      ];
     })
   );
 }

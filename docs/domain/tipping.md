@@ -60,7 +60,8 @@ alone takes their usual tip.
   started and keep the rest, so a match that has started keeps the tip it had. Once a round has started
   a row also stays if it, or the usual tip under it, has a margin, because the switch would move the
   margin after the first result is known.
-  Such a row can only be changed after choosing different tips again.
+  Such a row can only be changed after choosing different tips again. While its match is open, here or
+  because a postponed match reopened, the comp page names it (`myTips.kept`).
 - A save for a comp, and changing the choice, lock the comp row and then the `User` row, the order leaving and account deletion use.
 - The Joker is one round for every comp, and the Gauntlet has its own picks. The tip split, reminders, the
   hub and match cards use the usual tips.
@@ -354,6 +355,6 @@ the season's Gauntlet: one is out, and the tester is in with no Round 3 pick. Op
 An account can ask for an email when it has matches left to tip (`User.tippingReminders`, off by
 default, changed with `PUT /api/tipping/reminders`). It goes out once a round, between
 24 hours and 2 hours before the round's first match, and never after that match starts. That is the time of day the match starts,
-so nobody is emailed overnight. Only missing tips count, not a missing margin or Gauntlet pick. The
+so nobody is emailed overnight. Only missing tips count, not a missing margin or Gauntlet pick, and a match with no usual tip is not missing when every comp the player is in has its own tip on it. The
 address must be verified, because unverified ones are never emailed. Sending is covered in
 [monitoring and alerts](../runbooks/monitoring-and-alerts.md#league-emails).

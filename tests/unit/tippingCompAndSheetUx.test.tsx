@@ -26,7 +26,7 @@ const SAMPLE_COMP_VIEW: TippingCompView = {
     isOwner: true,
     rulesLocked: false,
   },
-  myTips: { own: false, offered: false },
+  myTips: { own: false, offered: false, kept: [] },
   ladder: [
     {
       userId: 'user-1',
@@ -401,13 +401,36 @@ describe('different tips in one comp', () => {
   it('offers the choice on the comp page only when it is worth making', () => {
     const { rerender } = render(<CompView view={SAMPLE_COMP_VIEW} />);
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
-    rerender(<CompView view={{ ...SAMPLE_COMP_VIEW, myTips: { own: false, offered: true } }} />);
+    rerender(
+      <CompView view={{ ...SAMPLE_COMP_VIEW, myTips: { own: false, offered: true, kept: [] } }} />
+    );
     expect(screen.getByRole('radio', { name: /Use my usual tips/ })).toBeChecked();
     expect(screen.queryByRole('link', { name: 'Tip for this comp' })).not.toBeInTheDocument();
-    rerender(<CompView view={{ ...SAMPLE_COMP_VIEW, myTips: { own: true, offered: true } }} />);
+    rerender(
+      <CompView view={{ ...SAMPLE_COMP_VIEW, myTips: { own: true, offered: true, kept: [] } }} />
+    );
     expect(screen.getByRole('link', { name: 'Tip for this comp' })).toHaveAttribute(
       'href',
       '/tipping/play?season=2026&comp=comp-1'
     );
+  });
+
+  it('names a tip that could not go back to the usual one', () => {
+    const kept = [
+      {
+        matchUid: 'm1',
+        homeTeam: 'Carlton',
+        awayTeam: 'Richmond',
+        pickedClub: 'Richmond',
+        margin: 12,
+      },
+    ];
+    render(
+      <CompView view={{ ...SAMPLE_COMP_VIEW, myTips: { own: false, offered: true, kept } }} />
+    );
+    expect(screen.getByText(/One tip you picked for this comp/)).toBeInTheDocument();
+    expect(
+      screen.getByText('Carlton v Richmond, where you have Richmond by 12')
+    ).toBeInTheDocument();
   });
 });
