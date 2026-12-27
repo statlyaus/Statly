@@ -123,7 +123,7 @@ function LeadBand({ story }: { story: AflTradeStory }) {
       <ol
         className="tc-band"
         aria-label="Who was ahead, point by point"
-        style={{ gridTemplateColumns: `repeat(${stops.length}, minmax(6.5rem, 1fr))` }}
+        style={{ '--stops': stops.length } as CSSProperties}
       >
         {stops.map((stop, index) => (
           <li key={stop.key} className={index % 2 === 0 ? 'tc-stop tc-stop-up' : 'tc-stop'}>

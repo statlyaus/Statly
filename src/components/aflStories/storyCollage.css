@@ -890,6 +890,7 @@ a.sc-line-stop:focus-visible {
 }
 .tc-band {
   display: grid;
+  grid-template-columns: repeat(var(--stops), minmax(6.5rem, 1fr));
   margin: 0;
   padding: 0;
   list-style: none;
@@ -974,5 +975,21 @@ a.sc-line-stop:focus-visible {
 @media print {
   .sc [hidden] {
     display: block !important;
+  }
+
+  /* Paper cannot scroll, so a band wider than a portrait page shrinks to fit it. The numbers are the
+     room on A4 or Letter with ordinary margins, in rem, over the band's narrowest width. */
+  .sc-line-scroll,
+  .tc-band-scroll {
+    break-inside: avoid;
+    overflow: visible;
+    animation: none;
+    mask-image: none;
+  }
+  .sc-line {
+    zoom: calc(40 / 61);
+  }
+  .tc-band {
+    zoom: min(1, calc(38 / (var(--stops) * 6.5)));
   }
 }

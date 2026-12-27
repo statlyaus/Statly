@@ -29,7 +29,7 @@ export function RoundPicker({
     <nav aria-label="Rounds">
       <ul
         ref={list}
-        className="relative flex overflow-x-auto border-b border-foreground [scrollbar-width:none]"
+        className="relative flex overflow-x-auto print:flex-wrap border-b border-foreground [scrollbar-width:none]"
       >
         {rounds.map(({ round, finalsWeek }) => (
           <li key={round} className="min-w-11 flex-1 md:min-w-6">
