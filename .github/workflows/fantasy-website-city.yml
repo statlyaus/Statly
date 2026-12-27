@@ -1,0 +1,78 @@
+name: Fantasy website city
+
+# Shows, previews or changes which city's copy of the website visitors reach. Steps and undo:
+# docs/runbooks/postgresql-cutover.md, "Move the website between cities".
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'show and preview do not affect visitors; switch moves all of them'
+        required: true
+        default: show
+        type: choice
+        options:
+          - show
+          - preview
+          - switch
+      region:
+        description: 'Sydney is australia-southeast1, Melbourne is australia-southeast2 (show ignores this)'
+        required: true
+        default: australia-southeast2
+        type: choice
+        options:
+          - australia-southeast1
+          - australia-southeast2
+      any_version:
+        description: 'Switch even if the cities run different website versions (only to undo a move)'
+        required: true
+        default: false
+        type: boolean
+
+# A website release also copies and publishes the live Hosting version, so the two take turns.
+concurrency:
+  group: deploy-fantasy-gcp
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  website-city:
+    name: ${{ inputs.action }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud via WIF
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/357171402575/locations/global/workloadIdentityPools/github-actions/providers/github-oidc
+          service_account: statly-fantasy-deployer@statly-4cbed.iam.gserviceaccount.com
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Run the chosen action
+        env:
+          ACTION: ${{ inputs.action }}
+          REGION: ${{ inputs.region }}
+          VERSIONS: ${{ inputs.any_version && '--any-version' || '' }}
+        run: node Scripts/ci/fantasy-hosting-region.mjs "$ACTION" "$REGION" "$VERSIONS"
+
+      - name: Check every Statly address answers
+        if: inputs.action == 'switch'
+        run: |
+          for host in fantasy.statly.com.au tipping.statly.com.au statly.com.au; do
+            curl -fsS --retry 3 -m 30 -o /dev/null "https://${host}/api/ping"
+            echo "ok ${host}"
+          done
+
+      # A Hosting release empties the CDN, whether or not the check above passed.
+      - name: Warm the public pages
+        if: ${{ !cancelled() && inputs.action == 'switch' }}
+        continue-on-error: true
+        run: bash Scripts/ci/warm-public-pages.sh

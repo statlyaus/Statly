@@ -54,6 +54,7 @@ const SETTINGS = `${ID}-settings`;
 const DRAFT = `${ID}-draft`;
 const [ANN, BEN] = [`${ID}-ann`, `${ID}-ben`];
 const USERS = [ANN, BEN];
+const EXTRA_USERS = [`${ID}-cal`, `${ID}-dee`];
 const PLAYERS = [1, 2, 3, 4].map((number) => `${ID}-player-${number}`);
 const member = (userId: string) => `${userId}-member`;
 const token = (name: string) => `ExponentPushToken[${ID}-${name}]`;
@@ -115,7 +116,7 @@ async function removeFixture() {
     leagueIds: [LEAGUE],
     playerIds: PLAYERS,
     settingsIds: [SETTINGS],
-    userIds: USERS,
+    userIds: [...USERS, ...EXTRA_USERS],
   });
 }
 
@@ -466,6 +467,75 @@ describe('phone notifications', () => {
       // The last pick has nobody after it.
       expect((await pick(ANN, PLAYERS[3])).isComplete).toBe(true);
       expect(await rows()).toHaveLength(2);
+    });
+
+    it('tells the coach a pick was traded to, not the one it came from', async () => {
+      await phone(ANN);
+      await phone(BEN);
+      // Ann's round 2 pick (4) for Ben's round 1 pick (2): Ann, Ann, Ben, Ben.
+      await prisma.draftPickOwnership.createMany({
+        data: [
+          { draftId: DRAFT, round: 1, originalSlot: 2, ownerMemberId: member(ANN) },
+          { draftId: DRAFT, round: 2, originalSlot: 1, ownerMemberId: member(BEN) },
+        ],
+      });
+      await pick(ANN, PLAYERS[0]);
+      expect(await rows()).toEqual([]);
+      await pick(ANN, PLAYERS[1]);
+      expect(await rows()).toEqual([
+        expect.objectContaining({ userId: BEN, eventKey: onTheClockPushKey(DRAFT, 3) }),
+      ]);
+    });
+
+    it('tells the coach of the first pick a keeper has not filled when the draft starts', async () => {
+      await phone(ANN);
+      await phone(BEN);
+      // A draft needs four teams to start.
+      for (const [index, userId] of EXTRA_USERS.entries()) {
+        await prisma.user.create({
+          data: {
+            id: userId,
+            email: `${userId}@statly.local`,
+            passwordHash: 'x',
+            displayName: userId,
+            leagues: {
+              create: {
+                id: member(userId),
+                leagueId: LEAGUE,
+                teamName: `${userId} team`,
+                role: 'MANAGER',
+                draftSlot: index + 3,
+              },
+            },
+          },
+        });
+        await prisma.draftOrder.create({
+          data: { draftId: DRAFT, memberId: member(userId), slot: index + 3 },
+        });
+      }
+      const { seasonId } = await prisma.draft.update({
+        where: { id: DRAFT },
+        data: {
+          status: DraftStatus.SCHEDULED,
+          lobbyStatus: 'WAITING',
+          startedAt: null,
+          pickStartedAt: null,
+          pickDeadlineAt: null,
+        },
+      });
+      await prisma.leagueSettings.update({ where: { id: SETTINGS }, data: { keeperCount: 1 } });
+      await prisma.leagueKeeper.create({
+        data: {
+          leagueId: LEAGUE,
+          seasonId: seasonId!,
+          memberId: member(ANN),
+          playerId: PLAYERS[0],
+        },
+      });
+      await service.startDraft({ draftId: DRAFT, actorUserId: ANN });
+      expect(await rows()).toEqual([
+        expect.objectContaining({ userId: BEN, eventKey: onTheClockPushKey(DRAFT, 2) }),
+      ]);
     });
 
     it('keeps the pick when the notification cannot be written', async () => {

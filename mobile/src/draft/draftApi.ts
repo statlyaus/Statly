@@ -46,6 +46,7 @@ export async function loadRoom(draftId: string, signal?: AbortSignal): Promise<D
       userId: member.userId,
       name: teamNames.get(member.id) ?? member.displayName,
     })),
+    pickOwnerships: draft.pickOwnerships,
     managerUserIds: draft.managerUserIds,
     blockers: draft.draftReadiness.blockers,
     startAt: current?.startAt ?? null,

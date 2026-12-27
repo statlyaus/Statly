@@ -76,7 +76,8 @@ const room = {
     userId: `u${index + 1}`,
     name: memberId,
   })),
-} as DraftRoom;
+  pickOwnerships: [],
+} as unknown as DraftRoom;
 
 describe('applyDraftEvent', () => {
   it('adds the next pick and starts the next clock', () => {
@@ -117,6 +118,28 @@ describe('applyDraftEvent', () => {
     expect(applyDraftEvent(board, over, NOW)).toBeNull();
   });
 
+  it('reloads when a draft starts with picks already filled by kept players', () => {
+    const start = (keeperPicksCount?: number): DraftEvent => ({
+      draftId: 'd1',
+      sequence: 5,
+      event: 'draft:started',
+      data: {
+        event: {
+          status: 'LIVE',
+          schedulingVersion: 3,
+          durationSeconds: 60,
+          serverNow: at(0),
+          pickStartedAt: at(0),
+          pickDeadlineAt: at(60),
+          pausedRemainingSeconds: null,
+          keeperPicksCount,
+        },
+      },
+    });
+    expect(applyDraftEvent(board, start(), NOW)).toMatchObject({ sequence: 5, status: 'LIVE' });
+    expect(applyDraftEvent(board, start(4), NOW)).toBeNull();
+  });
+
   it('does not let a late event take time off the clock offset already known', () => {
     expect(applyDraftEvent(board, pickEvent(5, 1), NOW + 18_000)?.clockOffset).toBe(0);
   });
@@ -144,10 +167,30 @@ it('works out turns through a snake order', () => {
     'm1',
     'm1',
   ]);
-  expect(nextPickFor(room, room.teams[0]!, 2)).toBe(8);
-  expect(nextPickFor(room, room.teams[0]!, 10)).toBeNull();
+  expect(nextPickFor(room, room.teams[0]!, { currentPick: 2, picks: [] })).toBe(8);
+  expect(nextPickFor(room, room.teams[0]!, { currentPick: 10, picks: [] })).toBeNull();
   expect(waitLine(2, 8)).toBe('6 picks until yours, at pick 8');
   expect(waitLine(7, 8)).toBe('You are next, at pick 8');
+});
+
+it('gives a traded pick to its new team and skips picks filled with kept players', () => {
+  const traded = {
+    ...room,
+    pickOwnerships: [
+      { round: 1, originalSlot: 2, ownerMemberId: 'm1' },
+      { round: 2, originalSlot: 1, ownerMemberId: 'm2' },
+    ],
+  };
+  expect([1, 2, 7, 8].map((overall) => teamForPick(traded, overall)?.memberId)).toEqual([
+    'm1',
+    'm1',
+    'm2',
+    'm2',
+  ]);
+  const kept = [{ overall: 2 }] as DraftBoardPick[];
+  expect(nextPickFor(traded, room.teams[0]!, { currentPick: 2, picks: [] })).toBe(2);
+  expect(nextPickFor(traded, room.teams[0]!, { currentPick: 1, picks: kept })).toBe(1);
+  expect(nextPickFor(traded, room.teams[0]!, { currentPick: 2, picks: kept })).toBe(9);
 });
 
 it('sorts by rating, puts unrated players last and leaves out drafted ones', () => {

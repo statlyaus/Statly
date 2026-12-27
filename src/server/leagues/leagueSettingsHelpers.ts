@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 
-import type { LeagueScoringMode, TradeReview } from '@/types/leagues';
+import { isLeagueScoringMode, type LeagueScoringMode, type TradeReview } from '@/types/leagues';
 
 export type DraftTypeValue = 'SNAKE' | 'LINEAR';
 
@@ -16,7 +16,7 @@ export function normalizeLeagueScoringMode(
   value: unknown,
   fallback: LeagueScoringMode
 ): LeagueScoringMode {
-  return value === 'H2H_MOST_CATEGORIES' ? 'H2H_MOST_CATEGORIES' : fallback;
+  return isLeagueScoringMode(value) ? value : fallback;
 }
 
 export function normalizeFixtureGenerationMode(value: unknown): 'AUTOMATIC' | 'MANUAL' {

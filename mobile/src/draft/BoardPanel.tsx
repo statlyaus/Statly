@@ -8,7 +8,13 @@ import { Empty } from '~/ui/States';
 import { Text } from '~/ui/Text';
 import { usePullToRefresh } from '~/ui/usePullToRefresh';
 
-import { picksByRound, teamForPick, type DraftBoard, type DraftRoom } from './draftModel';
+import {
+  openPicks,
+  picksByRound,
+  teamForPick,
+  type DraftBoard,
+  type DraftRoom,
+} from './draftModel';
 import { PlayerLine } from './PlayerLine';
 
 interface BoardPanelProps {
@@ -29,12 +35,12 @@ export function BoardPanel({ room, board, memberId, onRefresh, header }: BoardPa
   const teamNames = new Map(room.teams.map((team) => [team.memberId, team.name]));
   const comingUp = over
     ? []
-    : Array.from({ length: COMING_UP }, (_, index) => board.currentPick + index).flatMap(
-        (overall) => {
+    : openPicks(room, board)
+        .slice(0, COMING_UP)
+        .flatMap((overall) => {
           const team = teamForPick(room, overall);
           return team ? [{ overall, team }] : [];
-        }
-      );
+        });
 
   return (
     <SectionList

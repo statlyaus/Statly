@@ -1,5 +1,6 @@
 /** What the draft page reads from each route and socket event. Only the fields it uses are listed. */
 import type { DraftOrderType } from '@/lib/draftOrder';
+import type { DraftPickOwnershipEntry } from '@/lib/draftPickOwnership';
 import type { DraftPositionLimits } from '@/lib/draftSettings';
 import type { DraftOperationalReadiness } from '@/types/draftReadiness';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
@@ -43,6 +44,8 @@ export interface DraftRoomAnswer {
     slot: number;
     member: { id: string; userId: string; displayName: string };
   }[];
+  /** Picks traded before the draft. Every other pick belongs to its slot. */
+  pickOwnerships: DraftPickOwnershipEntry[];
   /** The owner and co-commissioners, whether or not they pick. */
   managerUserIds: string[];
   draftReadiness: Pick<DraftOperationalReadiness, 'blockers' | 'playerPool'>;
@@ -132,6 +135,8 @@ interface LifecycleEvent {
   pickStartedAt: string | null;
   pickDeadlineAt: string | null;
   pausedRemainingSeconds: number | null;
+  /** On a start: how many picks were filled with kept players. */
+  keeperPicksCount?: number;
 }
 
 /** Socket event `draft:event:v2`: one saved change, numbered without gaps within a draft. */

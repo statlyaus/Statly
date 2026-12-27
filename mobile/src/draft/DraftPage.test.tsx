@@ -107,6 +107,7 @@ function answer(path: string, options?: { method?: string }) {
       slot: Number(n),
       member: { id: `m${n}`, userId: `u${n}`, displayName: `Team ${n}` },
     })),
+    pickOwnerships: [],
     managerUserIds: [],
     draftReadiness: { blockers: [], playerPool: { availableCount: 2 } },
   };

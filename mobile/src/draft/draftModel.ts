@@ -1,4 +1,5 @@
 import { getDraftPickCoordinate, type DraftOrderType } from '@/lib/draftOrder';
+import { resolvePickOwnerMemberId, type DraftPickOwnershipEntry } from '@/lib/draftPickOwnership';
 import { POSITION_LIMIT_KEYS, type DraftPositionLimits } from '@/lib/draftSettings';
 import { autoFillLineup, positionSuitsSlot } from '@/lib/leagues/lineupAutoFill';
 import type { DraftReadinessBlocker } from '@/types/draftReadiness';
@@ -34,6 +35,7 @@ export interface DraftRoom {
   status: DraftStatus;
   totalPicks: number;
   teams: DraftTeam[];
+  pickOwnerships: DraftPickOwnershipEntry[];
   managerUserIds: string[];
   blockers: DraftReadinessBlocker[];
   startAt: string | null;
@@ -89,6 +91,8 @@ export function applyDraftEvent(
     case 'draft:resumed':
     case 'draft:clock-repaired': {
       const change = event.data.event;
+      // The event says how many kept players filled picks, not which, so the board is loaded again.
+      if (change.keeperPicksCount) return null;
       const clock = toClock(change);
       if (!clock) return null;
       return {
@@ -183,20 +187,43 @@ export function clockMilestone(previous: number, current: number): string | null
 
 export function teamForPick(room: DraftRoom, overall: number): DraftTeam | null {
   if (!room.teams.length || overall < 1 || overall > room.totalPicks) return null;
-  const { slot } = getDraftPickCoordinate(room.draftType, overall, room.teams.length);
-  return room.teams.find((team) => team.slot === slot) ?? null;
+  const { round, slot } = getDraftPickCoordinate(room.draftType, overall, room.teams.length);
+  const owner = resolvePickOwnerMemberId(
+    round,
+    slot,
+    new Map(room.teams.map((team) => [team.slot, team.memberId])),
+    room.pickOwnerships
+  );
+  return room.teams.find((team) => team.memberId === owner) ?? null;
 }
 
 export function myTeam(room: DraftRoom, userId: string): DraftTeam | null {
   return room.teams.find((team) => team.userId === userId) ?? null;
 }
 
+/** The picks still to be made, from the current one on. Kept players fill later picks at the start. */
+export function openPicks(
+  room: DraftRoom,
+  { currentPick, picks }: Pick<DraftBoard, 'currentPick' | 'picks'>
+): number[] {
+  const filled = new Set(picks.map((pick) => pick.overall));
+  return Array.from(
+    { length: Math.max(0, room.totalPicks - currentPick + 1) },
+    (_, index) => currentPick + index
+  ).filter((overall) => !filled.has(overall));
+}
+
 /** Your next pick from the current one on, or null when you have none left. */
-export function nextPickFor(room: DraftRoom, team: DraftTeam, currentPick: number): number | null {
-  for (let overall = currentPick; overall <= room.totalPicks; overall += 1) {
-    if (teamForPick(room, overall)?.memberId === team.memberId) return overall;
-  }
-  return null;
+export function nextPickFor(
+  room: DraftRoom,
+  team: DraftTeam,
+  board: Pick<DraftBoard, 'currentPick' | 'picks'>
+): number | null {
+  return (
+    openPicks(room, board).find(
+      (overall) => teamForPick(room, overall)?.memberId === team.memberId
+    ) ?? null
+  );
 }
 
 export function waitLine(currentPick: number, nextPick: number | null): string {

@@ -16,6 +16,7 @@ import {
   normalizeOvernightPauseWindow,
 } from '@/lib/draftQuietHours';
 import { getDraftTotalRounds } from '@/lib/draftPickOwnership';
+import { planKeeperDraftPicks } from '@/lib/keeperRules';
 import { isSlowDraftPickSeconds, normalizeDraftPositionLimits } from '@/lib/draftSettings';
 import {
   buildAvailableDraftPlayer,
@@ -344,7 +345,12 @@ async function enqueueOnTheClockPush(
 ): Promise<void> {
   let participant: DraftAggregate['participants'][number];
   try {
-    ({ participant } = calculateDraftTurn(draft.settings.draftType, pick, draft.participants));
+    ({ participant } = calculateDraftTurn(
+      draft.settings.draftType,
+      pick,
+      draft.participants,
+      draft.pickOwnerships
+    ));
   } catch {
     return; // An order nobody can be read from has nobody to tell. The command's own checks judge it.
   }
@@ -589,21 +595,108 @@ export class DraftApplicationService {
       // The stored total dates from when the draft room was made; teams have joined and left since.
       const totalPicks = await resolveDraftStartPickTotal(tx, draft);
       const startTotalRounds = getDraftTotalRounds(totalPicks, draft.participants.length);
-      if (draft.pickOwnerships?.some((entry) => entry.round > startTotalRounds)) {
+      const hadOutOfRangeSwap = Boolean(
+        draft.pickOwnerships?.some((entry) => entry.round > startTotalRounds)
+      );
+      if (hadOutOfRangeSwap) {
         await tx.draftPickOwnership.deleteMany({ where: { draftId } });
       }
+      const effectivePickOwnerships = hadOutOfRangeSwap ? [] : (draft.pickOwnerships ?? []);
 
       const startedAt = new Date();
-      const pickDeadlineAt = buildPickDeadline(
-        startedAt,
-        draft.settings.pickSeconds,
-        draft.settings
-      );
-      const clockDurationSeconds = resolveClockDurationSeconds(
-        startedAt,
-        pickDeadlineAt,
-        draft.settings.pickSeconds
-      );
+      let startCurrentPick = draft.currentPick;
+      let startRound = draft.round;
+      let startDirection = draft.direction;
+      let startCompleted = false;
+      let keeperPicksCount = 0;
+
+      // Materialise locked pre-draft keepers into each team's earliest owned pick slots.
+      const keeperCount = draft.settings.keeperCount ?? 0;
+      if (keeperCount > 0 && draft.seasonId && draft.picks.length === 0 && tx.leagueKeeper) {
+        const keeperRows = await tx.leagueKeeper.findMany({
+          where: {
+            leagueId: draft.leagueId,
+            seasonId: draft.seasonId,
+            player: { active: true },
+          },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          select: {
+            memberId: true,
+            playerId: true,
+            player: { select: { position: true } },
+          },
+        });
+
+        if (keeperRows.length > 0) {
+          const keepersByMemberId = new Map<string, string[]>();
+          const playerPositionsById = new Map<string, string | null>();
+          for (const row of keeperRows) {
+            const list = keepersByMemberId.get(row.memberId) ?? [];
+            list.push(row.playerId);
+            keepersByMemberId.set(row.memberId, list);
+            playerPositionsById.set(row.playerId, row.player.position);
+          }
+
+          const plan = planKeeperDraftPicks({
+            draftType: draft.settings.draftType,
+            totalPicks,
+            participants: draft.participants,
+            pickOwnerships: effectivePickOwnerships,
+            keepersByMemberId,
+            keeperCount,
+            positionLimits: normalizeDraftPositionLimits(draft.settings.positionLimits),
+            playerPositionsById,
+          });
+
+          if (plan.assignments.length > 0) {
+            keeperPicksCount = plan.assignments.length;
+            await tx.pick.createMany({
+              data: plan.assignments.map((assignment) => ({
+                draftId,
+                overall: assignment.overall,
+                round: assignment.round,
+                slot: assignment.slot,
+                memberId: assignment.memberId,
+                playerId: assignment.playerId,
+                auto: false,
+                isKeeper: true,
+                madeAt: startedAt,
+              })),
+            });
+            await tx.preDraftQueue.deleteMany({
+              where: {
+                draftId,
+                playerId: { in: plan.assignments.map((assignment) => assignment.playerId) },
+              },
+            });
+            await tx.leagueKeeper.updateMany({
+              where: { leagueId: draft.leagueId, seasonId: draft.seasonId },
+              data: { lockedAt: startedAt },
+            });
+
+            startCurrentPick = plan.firstOpenOverall;
+            startCompleted = plan.isDraftComplete;
+            if (!startCompleted) {
+              const openingTurn = calculateDraftTurn(
+                draft.settings.draftType,
+                startCurrentPick,
+                draft.participants,
+                effectivePickOwnerships
+              );
+              startRound = openingTurn.round;
+              startDirection = openingTurn.direction;
+            }
+          }
+        }
+      }
+
+      const pickDeadlineAt = startCompleted
+        ? null
+        : buildPickDeadline(startedAt, draft.settings.pickSeconds, draft.settings);
+      const clockDurationSeconds =
+        startCompleted || !pickDeadlineAt
+          ? draft.settings.pickSeconds
+          : resolveClockDurationSeconds(startedAt, pickDeadlineAt, draft.settings.pickSeconds);
       const lobbyUpdated = await draftRepository.updateDraftLobbyState(tx, {
         draftId,
         toLobbyStatus: 'LIVE',
@@ -614,54 +707,87 @@ export class DraftApplicationService {
       }
 
       const schedulingVersion = draft.schedulingVersion + 1;
-      const lifecyclePayload: DraftLifecycleEventPayload = {
-        status: DraftStatus.LIVE,
-        schedulingVersion,
-        durationSeconds: clockDurationSeconds,
-        serverNow: startedAt.toISOString(),
-        pickStartedAt: startedAt.toISOString(),
-        pickDeadlineAt: pickDeadlineAt.toISOString(),
-        pausedRemainingSeconds: null,
-      };
-      const events = buildCommandEvents('draft:started');
+      const nextStatus = startCompleted ? DraftStatus.COMPLETED : DraftStatus.LIVE;
+      const eventPayload: DraftLifecycleEventPayload | DraftPoolExhaustedEventPayload =
+        startCompleted
+          ? {
+              status: DraftStatus.COMPLETED,
+              reason: 'KEEPERS_FILLED',
+              currentPick: startCurrentPick,
+              plannedTotalPicks: totalPicks,
+              schedulingVersion,
+              durationSeconds: clockDurationSeconds,
+              serverNow: startedAt.toISOString(),
+            }
+          : {
+              status: DraftStatus.LIVE,
+              schedulingVersion,
+              durationSeconds: clockDurationSeconds,
+              serverNow: startedAt.toISOString(),
+              pickStartedAt: startedAt.toISOString(),
+              pickDeadlineAt: pickDeadlineAt!.toISOString(),
+              pausedRemainingSeconds: null,
+              ...(keeperPicksCount > 0 ? { keeperPicksCount } : {}),
+            };
+      const events = startCompleted
+        ? buildCommandEvents('draft:completed')
+        : buildCommandEvents('draft:started');
       const transition = await draftRepository.transitionDraftClock(tx, {
         draftId,
         leagueId: draft.leagueId,
         currentSchedulingVersion: draft.schedulingVersion,
         expectedStatus: DraftStatus.SCHEDULED,
         expectedCurrentPick: draft.currentPick,
-        status: DraftStatus.LIVE,
+        status: nextStatus,
+        currentPick: startCurrentPick,
+        round: startRound,
+        direction: startDirection,
         totalPicks,
         startedAt,
-        completedAt: null,
-        pickStartedAt: startedAt,
+        completedAt: startCompleted ? startedAt : null,
+        pickStartedAt: startCompleted ? null : startedAt,
         pickDeadlineAt,
         pausedRemainingSeconds: null,
         clockDurationSeconds,
-        events: buildClockTransitionEvents({ events, payload: lifecyclePayload }),
+        events: buildClockTransitionEvents({ events, payload: eventPayload }),
       });
       if (transition.count !== 1) {
         throw new Error('conflict:Draft scheduling changed');
       }
-      await enqueueOnTheClockPush(tx, draft, draft.currentPick);
+      if (startCompleted) {
+        await this.rosterProjectionService.projectDraftInTx(tx, {
+          leagueId: draft.leagueId,
+          draftId,
+        });
+      } else {
+        await enqueueOnTheClockPush(
+          tx,
+          { ...draft, pickOwnerships: effectivePickOwnerships },
+          startCurrentPick
+        );
+      }
       const outboxEventIds = transition.events.map((event) => event.id);
 
       return {
         draftId,
         leagueId: draft.leagueId,
-        isComplete: false,
-        currentPick: draft.currentPick,
+        isComplete: startCompleted,
+        currentPick: startCurrentPick,
         events,
         publishState: true,
         outboxEventIds,
         data: {
-          status: DraftStatus.LIVE,
+          status: nextStatus,
           startedAt: startedAt.toISOString(),
-          pickDeadlineAt: pickDeadlineAt.toISOString(),
+          pickDeadlineAt: pickDeadlineAt?.toISOString() ?? null,
           schedulingVersion,
         },
       };
     }, START_TRANSACTION_OPTIONS);
+
+    if (result.isComplete) {
+      await closeBloodsuckerWindowAfterDraft(result.leagueId);
+    }
 
     return result;
   }

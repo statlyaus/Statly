@@ -69,7 +69,7 @@ export function DraftHeader({
       ? 'You do not pick in this draft'
       : yourTurn
         ? null
-        : waitLine(board.currentPick, nextPickFor(room, team, board.currentPick)),
+        : waitLine(board.currentPick, nextPickFor(room, team, board)),
     lastPick
       ? `Your last pick: ${lastPick.player.name}, ${lastPick.player.position}${lastPick.auto ? '. Statly made it when your clock ran out' : ''}`
       : null,
