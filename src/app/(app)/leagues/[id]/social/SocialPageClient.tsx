@@ -8,9 +8,10 @@ import { LeaguePhoneTabBar } from '@/components/league/LeaguePhoneTabBar';
 import { LeagueTabNav } from '@/components/league/LeagueTabNav';
 import {
   SOCIAL_PAGE_VIEWS,
+  buildLeagueTabs,
   getSocialTabHref,
   groupLeagueTabs,
-  type Tab,
+  type LeagueSettingsAccess,
   type TabType,
 } from '@/components/league/leagueTabModel';
 import { useLeagueSocialUnread } from '@/components/league/useLeagueSocialUnread';
@@ -39,6 +40,7 @@ export default function SocialPageClient({
   initialView,
   initialPostId,
   preDraft,
+  settingsAccess,
 }: {
   leagueId: string;
   leagueName: string;
@@ -46,6 +48,7 @@ export default function SocialPageClient({
   initialView: LeagueSocialView;
   initialPostId?: string;
   preDraft?: boolean;
+  settingsAccess: LeagueSettingsAccess;
 }): React.JSX.Element {
   const router = useRouter();
   const social = useLeagueSocialWidget();
@@ -56,40 +59,12 @@ export default function SocialPageClient({
       ? `/leagues/${encodedLeagueId}`
       : `/leagues/${encodedLeagueId}?tab=${tabId}`;
 
-  const tabs: Tab[] = [
-    { id: 'overview', name: 'Overview', href: leagueTabHref('overview') },
-    { id: 'players', name: 'Players', href: leagueTabHref('players') },
-    { id: 'teams', name: 'Teams', href: leagueTabHref('teams') },
-    { id: 'lineup', name: 'My Team', href: leagueTabHref('lineup') },
-    { id: 'matchups', name: 'Matchups', href: leagueTabHref('matchups') },
-    { id: 'standings', name: 'Standings', href: leagueTabHref('standings') },
-    { id: 'trades', name: 'Trades', href: leagueTabHref('trades') },
-    { id: 'waivers', name: 'Waivers', href: leagueTabHref('waivers') },
-    { id: 'draft', name: 'Draft', href: leagueTabHref('draft') },
-    {
-      id: 'social',
-      name: 'Chat',
-      badge: socialUnread.chat || undefined,
-      badgeLabel: 'unread',
-      href: getSocialTabHref(leagueId, 'social'),
-    },
-    {
-      id: 'posts',
-      name: 'Posts',
-      badge: socialUnread.board || undefined,
-      badgeLabel: 'unread',
-      href: getSocialTabHref(leagueId, 'posts'),
-    },
-    {
-      id: 'activity',
-      name: 'Activity',
-      badge: socialUnread.activity || undefined,
-      badgeLabel: 'unread',
-      href: getSocialTabHref(leagueId, 'activity'),
-    },
-    { id: 'team-settings', name: 'Team settings', href: leagueTabHref('team-settings') },
-  ];
-  const tabGroups = groupLeagueTabs(tabs);
+  const tabGroups = groupLeagueTabs(
+    buildLeagueTabs({ leagueId, socialUnread, access: settingsAccess }).map((tab) => ({
+      ...tab,
+      href: tab.href ?? leagueTabHref(tab.id),
+    }))
+  );
   const activeTab = VIEW_TO_TAB[initialView];
 
   const handleTabChange = (tabId: TabType) => {

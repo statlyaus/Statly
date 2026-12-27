@@ -8,6 +8,7 @@ import type { League, LeagueMember } from '@/types/leagues';
 const authenticatedFetchMock = vi.hoisted(() => vi.fn());
 const routerPushMock = vi.hoisted(() => vi.fn());
 const routerRefreshMock = vi.hoisted(() => vi.fn());
+const search = vi.hoisted(() => ({ tab: 'overview' }));
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/leagues/league-1',
@@ -16,7 +17,7 @@ vi.mock('next/navigation', () => ({
     refresh: routerRefreshMock,
   }),
   useSearchParams: () => ({
-    get: (key: string) => (key === 'tab' ? 'overview' : null),
+    get: (key: string) => (key === 'tab' ? search.tab : null),
   }),
 }));
 
@@ -79,6 +80,23 @@ const members: LeagueMember[] = [
   },
 ];
 
+const WAIVERS_URL = '/api/leagues/league-1/waivers?playersLimit=0&activityLimit=0';
+
+/** Answers the waiver bids from `readWaivers` and every other league read with `other`. */
+function answerReads(readWaivers: (url: string) => unknown, other: unknown) {
+  authenticatedFetchMock.mockReset();
+  authenticatedFetchMock.mockImplementation(async (url: string) =>
+    url.includes('/waivers') ? readWaivers(url) : { ok: true, json: async () => other }
+  );
+}
+const waiverBids = (...playerNames: string[]) => ({
+  ok: true,
+  json: async () => ({
+    claims: playerNames.map((name) => ({ id: `claim-${name}`, playerId: name, status: 'PENDING' })),
+    playersIndex: Object.fromEntries(playerNames.map((name) => [name, { name }])),
+  }),
+});
+
 describe('LeagueTabs overview snapshot', () => {
   it('shows teams, waiver priority, pending trades, and league context at a glance', async () => {
     const initialTradeDigest: LeagueTradeDigest = {
@@ -94,7 +112,7 @@ describe('LeagueTabs overview snapshot', () => {
         },
       ],
     };
-    const fetchMock = vi.fn().mockResolvedValue({
+    const waivers = {
       ok: true,
       json: async () => ({
         claims: [
@@ -116,14 +134,8 @@ describe('LeagueTabs overview snapshot', () => {
           },
         },
       }),
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    authenticatedFetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        data: { unread: { chat: 0, board: 0, activity: 0 } },
-      }),
-    });
+    };
+    answerReads(() => waivers, { data: { unread: { chat: 0, board: 0, activity: 0 } } });
 
     render(
       <LeagueTabs
@@ -196,9 +208,10 @@ describe('LeagueTabs overview snapshot', () => {
       {},
       'user-2'
     );
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/leagues/league-1/waivers?playersLimit=0&activityLimit=0',
-      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    expect(authenticatedFetchMock).toHaveBeenCalledWith(
+      WAIVERS_URL,
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      'user-2'
     );
 
     const leagueNavigation = screen.getByRole('navigation', { name: 'League sections' });
@@ -224,17 +237,7 @@ describe('LeagueTabs overview snapshot', () => {
   });
 
   it('presents room-open, commissioner, and unassigned waiver states without raw or repeated copy', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ claims: [], playersIndex: {} }),
-      })
-    );
-    authenticatedFetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({ trades: [] }),
-    });
+    answerReads(() => waiverBids(), { trades: [] });
 
     const roomOpenLeague: League = {
       ...league,
@@ -294,12 +297,8 @@ describe('LeagueTabs overview snapshot', () => {
     ['a refused read', { ok: false, status: 500, json: async () => ({ error: 'boom' }) }],
     ['an answer with no claim list', { ok: true, status: 200, json: async () => ({}) }],
   ])('retries the trade offers and waiver bids after %s', async (_label, failure) => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(failure)
-      .mockResolvedValue({ ok: true, json: async () => ({ claims: [], playersIndex: {} }) });
-    vi.stubGlobal('fetch', fetchMock);
-    authenticatedFetchMock.mockResolvedValue({ ok: true, json: async () => ({}) });
+    const readWaivers = vi.fn().mockReturnValueOnce(failure).mockReturnValue(waiverBids());
+    answerReads(readWaivers, {});
     routerRefreshMock.mockClear();
 
     render(<LeagueTabs league={league} members={members} currentUserId="user-2" />);
@@ -313,14 +312,60 @@ describe('LeagueTabs overview snapshot', () => {
     expect(routerRefreshMock).toHaveBeenCalledTimes(1);
   });
 
-  it('leads with this round and the ladder once results exist', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ claims: [], playersIndex: {} }),
-      })
+  it('reads the waiver bids only on Overview, and again on every return', async () => {
+    let finishSecondRead: () => void = () => {};
+    const readWaivers = vi
+      .fn()
+      .mockReturnValueOnce(waiverBids('Caleb Serong'))
+      .mockReturnValue(
+        new Promise((resolve) => {
+          finishSecondRead = () => resolve(waiverBids('Nick Daicos'));
+        })
+      );
+    answerReads(readWaivers, {});
+    search.tab = 'standings';
+    try {
+      render(<LeagueTabs league={league} members={members} currentUserId="user-2" />);
+      const nav = within(screen.getByRole('navigation', { name: 'League sections' }));
+      await waitFor(() => expect(authenticatedFetchMock).toHaveBeenCalled());
+      expect(readWaivers).not.toHaveBeenCalled();
+
+      fireEvent.click(nav.getByRole('button', { name: 'Overview' }));
+      expect(await screen.findByText('Caleb Serong')).toBeInTheDocument();
+      expect(readWaivers).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(nav.getByRole('button', { name: 'Standings' }));
+      fireEvent.click(nav.getByRole('button', { name: 'Overview' }));
+      expect(readWaivers).toHaveBeenCalledTimes(2);
+      expect(screen.getByText('Caleb Serong')).toBeInTheDocument();
+      expect(screen.queryByText('Checking waiver bids...')).not.toBeInTheDocument();
+
+      finishSecondRead();
+      expect(await screen.findByText('Nick Daicos')).toBeInTheDocument();
+      expect(screen.queryByText('Caleb Serong')).not.toBeInTheDocument();
+    } finally {
+      search.tab = 'overview';
+    }
+  });
+
+  it("never shows one league's waiver bids in another", async () => {
+    answerReads(
+      (url) => (url.includes('/league-1/') ? waiverBids('Caleb Serong') : new Promise(() => {})),
+      {}
     );
+    const { rerender } = render(
+      <LeagueTabs league={league} members={members} currentUserId="user-2" />
+    );
+    expect(await screen.findByText('Caleb Serong')).toBeInTheDocument();
+
+    rerender(
+      <LeagueTabs league={{ ...league, id: 'league-2' }} members={members} currentUserId="user-2" />
+    );
+    expect(screen.queryByText('Caleb Serong')).not.toBeInTheDocument();
+    expect(screen.getByText('Checking waiver bids...')).toBeInTheDocument();
+  });
+
+  it('leads with this round and the ladder once results exist', async () => {
     const matchupsPayload = {
       success: true,
       data: {
@@ -405,7 +450,7 @@ describe('LeagueTabs overview snapshot', () => {
       json: async () =>
         url.includes('/matchups')
           ? matchupsPayload
-          : { data: { unread: { chat: 0, board: 0, activity: 0 } } },
+          : { claims: [], data: { unread: { chat: 0, board: 0, activity: 0 } } },
     }));
 
     render(<LeagueTabs league={league} members={members} currentUserId="user-2" />);

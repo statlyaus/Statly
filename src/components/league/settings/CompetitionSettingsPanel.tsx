@@ -1,5 +1,7 @@
 'use client';
 
+import { buttonStyles } from '@/components/ui/controlStyles';
+
 import { formatDate, type CompetitionSettingsPanelProps } from './competitionSettingsModel';
 import { CompetitionDeadlineForm } from './CompetitionDeadlineForm';
 import { CompetitionFixtureEditor } from './CompetitionFixtureEditor';
@@ -17,8 +19,17 @@ export function CompetitionSettingsPanel(props: CompetitionSettingsPanelProps): 
 
   if (!snapshot || !rules) {
     return (
-      <div role="status" aria-live="polite" className="text-sm text-destructive-text">
-        {message ?? 'Competition settings are unavailable.'}
+      <div className="space-y-3 text-sm">
+        <p role="status" aria-live="polite" className="text-destructive-text">
+          {message ?? 'Competition settings are unavailable.'}
+        </p>
+        <button
+          type="button"
+          onClick={() => void settings.loadSnapshot()}
+          className={buttonStyles()}
+        >
+          Try again
+        </button>
       </div>
     );
   }

@@ -4,13 +4,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { readRefusal } from '@/lib/readRefusal';
 import { cn } from '@/lib/utils';
 import type { League, LeagueMember } from '@/types/leagues';
 import {
   DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES,
   type SocialNotificationPreferences,
 } from '@/types/social';
-import { readRefusal } from '../bloodsucker/bloodsuckerDisplay';
 import SocialPreferencesPanel from '../social/SocialPreferencesPanel';
 import { TeamDetailsSection } from './TeamDetailsSection';
 import { SettingsSectionNav } from './SettingsSectionNav';
@@ -110,9 +110,13 @@ export function TeamSettingsPanel({
         },
         currentUserId
       );
-      const body = (await response.json().catch(() => null)) as { error?: string } | null;
       if (!response.ok) {
-        setLeaveError(body?.error || 'Could not leave this league right now.');
+        const { message } = readRefusal(
+          await response.json().catch(() => null),
+          response.status,
+          'Could not leave this league right now.'
+        );
+        setLeaveError(message);
         return;
       }
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Leaving a league intentionally reloads to clear mounted league providers.

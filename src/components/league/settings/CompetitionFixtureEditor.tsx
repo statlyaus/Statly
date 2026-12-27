@@ -14,6 +14,41 @@ function sentenceCase(key: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+function TeamSelect({
+  label,
+  emptyLabel,
+  teams,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  emptyLabel: string;
+  teams: CompetitionSnapshot['teams'];
+  value: string;
+  disabled: boolean;
+  onChange: (memberId: string) => void;
+}) {
+  return (
+    <label className="flex flex-col gap-1 font-medium text-foreground">
+      {label}
+      <select
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+        className={fieldStyles()}
+      >
+        <option value="">{emptyLabel}</option>
+        {teams.map((team) => (
+          <option key={team.id} value={team.id}>
+            {team.teamName}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 /** Per-round fixture list where the commissioner adds, edits and deletes matchups. */
 export function CompetitionFixtureEditor({
   settings,
@@ -22,8 +57,7 @@ export function CompetitionFixtureEditor({
   settings: CompetitionSettingsState;
   snapshot: CompetitionSnapshot;
 }) {
-  const { isSaving, fixtureDrafts, setFixtureDrafts, canManage, saveFixture, deleteFixture } =
-    settings;
+  const { isSaving, fixtureDrafts, editFixture, canManage, saveFixture, deleteFixture } = settings;
   const { confirm, dialog } = useConfirmDialog();
   // A phone shows one round, starting at the first still to be finalised. The rest are only hidden,
   // so an unsaved change to another round is kept.
@@ -150,82 +184,45 @@ export function CompetitionFixtureEditor({
                       <legend className="sr-only">
                         Round {competitionRound.round}, {label.toLowerCase()}
                       </legend>
-                      <label className="flex flex-col gap-1 font-medium text-foreground">
-                        Home team
-                        <select
-                          value={draft.homeMemberId}
-                          disabled={isSaving}
-                          onChange={(event) =>
-                            setFixtureDrafts((current) => ({
-                              ...current,
-                              [key]: {
-                                ...draft,
-                                homeMemberId: event.target.value,
-                                byeMemberId: event.target.value ? '' : draft.byeMemberId,
-                              },
-                            }))
-                          }
-                          className={fieldStyles()}
-                        >
-                          <option value="">Unassigned</option>
-                          {snapshot.teams.map((team) => (
-                            <option key={team.id} value={team.id}>
-                              {team.teamName}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="flex flex-col gap-1 font-medium text-foreground">
-                        Away team
-                        <select
-                          value={draft.awayMemberId}
-                          disabled={isSaving}
-                          onChange={(event) =>
-                            setFixtureDrafts((current) => ({
-                              ...current,
-                              [key]: {
-                                ...draft,
-                                awayMemberId: event.target.value,
-                                byeMemberId: event.target.value ? '' : draft.byeMemberId,
-                              },
-                            }))
-                          }
-                          className={fieldStyles()}
-                        >
-                          <option value="">Unassigned</option>
-                          {snapshot.teams.map((team) => (
-                            <option key={team.id} value={team.id}>
-                              {team.teamName}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="flex flex-col gap-1 font-medium text-foreground">
-                        Bye team
-                        <select
-                          value={draft.byeMemberId}
-                          disabled={isSaving}
-                          onChange={(event) =>
-                            setFixtureDrafts((current) => ({
-                              ...current,
-                              [key]: {
-                                ...draft,
-                                byeMemberId: event.target.value,
-                                homeMemberId: event.target.value ? '' : draft.homeMemberId,
-                                awayMemberId: event.target.value ? '' : draft.awayMemberId,
-                              },
-                            }))
-                          }
-                          className={fieldStyles()}
-                        >
-                          <option value="">Not a bye</option>
-                          {snapshot.teams.map((team) => (
-                            <option key={team.id} value={team.id}>
-                              {team.teamName}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
+                      <TeamSelect
+                        label="Home team"
+                        emptyLabel="Unassigned"
+                        teams={snapshot.teams}
+                        value={draft.homeMemberId}
+                        disabled={isSaving}
+                        onChange={(homeMemberId) =>
+                          editFixture(key, {
+                            homeMemberId,
+                            ...(homeMemberId && { byeMemberId: '' }),
+                          })
+                        }
+                      />
+                      <TeamSelect
+                        label="Away team"
+                        emptyLabel="Unassigned"
+                        teams={snapshot.teams}
+                        value={draft.awayMemberId}
+                        disabled={isSaving}
+                        onChange={(awayMemberId) =>
+                          editFixture(key, {
+                            awayMemberId,
+                            ...(awayMemberId && { byeMemberId: '' }),
+                          })
+                        }
+                      />
+                      <TeamSelect
+                        label="Bye team"
+                        emptyLabel="Not a bye"
+                        teams={snapshot.teams}
+                        value={draft.byeMemberId}
+                        disabled={isSaving}
+                        onChange={(byeMemberId) =>
+                          editFixture(key, {
+                            byeMemberId,
+                            ...(byeMemberId && { homeMemberId: '', awayMemberId: '' }),
+                          })
+                        }
+                      />
                       <div className="flex min-h-11 items-center gap-2">
                         <button
                           type="button"
