@@ -1,5 +1,5 @@
 import { clubSlug } from '@/components/aflTradeStory/tradesListQuery';
-import { JumperImage } from '@/components/ui/JumperImage';
+import { JumperImage } from '@/components/ui/PremadeImage';
 import { getTeamName, isKnownTeam } from '@/lib/teamLogos';
 
 /** A club's painted jumper in /public/brand/jumpers, or null for a name that is no AFL club. */

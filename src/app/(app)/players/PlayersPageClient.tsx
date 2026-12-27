@@ -22,25 +22,23 @@ import {
 import { RowChevron } from '@/components/ui/RowChevron';
 import { useIsPhone } from '@/hooks/useIsPhone';
 import { cn } from '@/lib/utils';
-import type { Player } from '@/types/players';
 
 import {
   filterAndSortPlayers,
   formatPlayerAverage,
-  getPlayerGamesPlayed,
-  getPlayerPerGame,
   parsePlayersSortDir,
   parsePlayersSortKey,
   PLAYER_POSITION_OPTIONS,
   PLAYERS_CATEGORY_COLUMNS,
   PLAYERS_PAGE_SIZE,
   PLAYERS_PHONE_PAGE_SIZE,
+  type PlayersPageRow,
   type PlayersSortDir,
   type PlayersSortKey,
 } from './playersPageHelpers';
 
 interface PlayersPageClientProps {
-  players: Player[];
+  players: PlayersPageRow[];
   /** Seasons with stored stats, latest first. */
   seasons: number[];
   /** The season the stats are from; null before any season is filled. */
@@ -389,9 +387,9 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
                         sortKey === 'games' && phoneRow.ranked
                       )}
                     >
-                      {getPlayerGamesPlayed(player) || '–'}
+                      {player.games || '–'}
                     </td>
-                    {PLAYERS_CATEGORY_COLUMNS.map((column) => (
+                    {PLAYERS_CATEGORY_COLUMNS.map((column, index) => (
                       <td
                         key={column.key}
                         data-label={column.shortLabel}
@@ -403,7 +401,7 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
                           sortKey === column.key && phoneRow.ranked
                         )}
                       >
-                        {formatPlayerAverage(getPlayerPerGame(player, column.key))}
+                        {formatPlayerAverage(player.averages[index])}
                       </td>
                     ))}
                   </tr>
