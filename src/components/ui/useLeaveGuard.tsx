@@ -21,6 +21,10 @@ interface NavigationApi extends EventTarget {
   };
 }
 
+/** Safari, and every browser on an iPhone. Desktop Chrome also says AppleWebKit, but names itself. */
+const isWebKit = () =>
+  navigator.userAgent.includes('AppleWebKit') && !navigator.userAgent.includes('Chrome/');
+
 type Leave = (action: () => void) => Promise<void>;
 
 /** The guard of the page with unsaved work, for controls outside that page. */
@@ -106,8 +110,20 @@ export function useLeaveGuard({ active, description, cancelLabel }: LeaveGuardOp
       const { pathname, search } = window.location;
       if (url.pathname === pathname && url.search === search) return;
       event.preventDefault();
+      const webKit = isWebKit();
+      if (webKit) {
+        // WebKit moves its place in the history even when the move is held, so the next Back would
+        // skip a page. Adding this page again after that place puts the history right.
+        setTimeout(() => window.history.pushState(window.history.state, '', window.location.href));
+      }
       void leave(() => {
         goingBack.current = true;
+        if (webKit) {
+          // The page the coach asked for is now the one before this, whichever way they were going.
+          window.addEventListener('popstate', () => (goingBack.current = false), { once: true });
+          window.history.back();
+          return;
+        }
         const back = navigation?.traverseTo(destination.key);
         // Both reject if the coach goes somewhere else first. Either way the next Back is asked about.
         void back?.committed.catch(() => {});
