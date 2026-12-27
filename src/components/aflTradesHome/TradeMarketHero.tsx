@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import { PremadeImage } from '@/components/ui/PremadeImage';
 
 import './marketHero.css';
 
@@ -35,10 +35,10 @@ export function TradeMarketHero({ headingId }: { headingId: string }) {
           height={520}
           loading="lazy"
         />
-        <Image
+        <PremadeImage
+          set="market"
           className="mh-stadium"
           src={`${ART}/stadium.webp`}
-          alt=""
           width={1200}
           height={896}
           sizes="(max-width: 640px) 100vw, 760px"
@@ -46,29 +46,29 @@ export function TradeMarketHero({ headingId }: { headingId: string }) {
         />
         {/* Paper puppets cut by Scripts/design/slice-market-hero.mjs; at rest they make the original cut-outs. */}
         <div className="mh-mark">
-          <Image
+          <PremadeImage
+            set="market"
             className="mh-layer"
             src={`${LAYERS}/mark-base.webp`}
-            alt=""
             width={848}
             height={1264}
             sizes="(max-width: 640px) 60vw, 460px"
           />
           <div className="mh-layer mh-leap">
             <div className="mh-layer mh-hang">
-              <Image
+              <PremadeImage
+                set="market"
                 className="mh-layer"
                 src={`${LAYERS}/mark-leaper.webp`}
-                alt=""
                 width={848}
                 height={1264}
                 sizes="(max-width: 640px) 60vw, 460px"
               />
               <div className="mh-layer mh-reach">
-                <Image
+                <PremadeImage
+                  set="market"
                   className="mh-layer mh-reach-hang"
                   src={`${LAYERS}/mark-arm.webp`}
-                  alt=""
                   width={848}
                   height={1264}
                   sizes="(max-width: 640px) 60vw, 460px"
@@ -78,20 +78,20 @@ export function TradeMarketHero({ headingId }: { headingId: string }) {
           </div>
         </div>
         <div className="mh-traders">
-          <Image
+          <PremadeImage
+            set="market"
             className="mh-layer"
             src={`${LAYERS}/traders-base.webp`}
-            alt=""
             width={1264}
             height={848}
             sizes="(max-width: 640px) 90vw, 680px"
           />
           {TRADER_ARMS.map((arm) => (
-            <Image
+            <PremadeImage
               key={arm}
+              set="market"
               className={`mh-layer mh-pump mh-pump-${arm}`}
               src={`${LAYERS}/traders-arm-${arm}.webp`}
-              alt=""
               width={1264}
               height={848}
               sizes="(max-width: 640px) 90vw, 680px"

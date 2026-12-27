@@ -12,9 +12,10 @@ vi.mock('next/navigation', () => ({
 }));
 
 import PlayersPageClient from './PlayersPageClient';
+import { toPlayersPageRow, type PlayersPageRow } from './playersPageHelpers';
 
-function makePlayer(index: number, overrides: Partial<Player> = {}): Player {
-  return {
+function makePlayer(index: number, overrides: Partial<Player> = {}): PlayersPageRow {
+  return toPlayersPageRow({
     id: `player-${index}`,
     name: `Player ${String(index).padStart(2, '0')}`,
     team: index % 2 ? 'Geelong' : 'Carlton',
@@ -23,10 +24,10 @@ function makePlayer(index: number, overrides: Partial<Player> = {}): Player {
     statsSeason: 2025,
     stats: { goals: index, tackles: 10 },
     ...overrides,
-  } as Player;
+  } as Player);
 }
 
-function makePlayers(count: number): Player[] {
+function makePlayers(count: number): PlayersPageRow[] {
   return Array.from({ length: count }, (_, index) => makePlayer(index + 1));
 }
 
