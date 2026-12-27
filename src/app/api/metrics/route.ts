@@ -43,13 +43,21 @@ function getClientIdentifier(req: NextRequest): string {
 
   // If we have a credential, create a SHA-256 fingerprint
   if (authHeader) {
-    const hash = createHash('sha256').update(authHeader).digest('hex');
-    return `auth:${hash.substring(0, 16)}`;
+    try {
+      const hash = createHash('sha256').update(authHeader).digest('hex');
+      return `auth:${hash.substring(0, 16)}`; // Use first 16 chars for reasonable length
+    } catch {
+      // Fall through to IP-based identification
+    }
   }
 
   if (apiKeyHeader) {
-    const hash = createHash('sha256').update(apiKeyHeader).digest('hex');
-    return `apikey:${hash.substring(0, 16)}`;
+    try {
+      const hash = createHash('sha256').update(apiKeyHeader).digest('hex');
+      return `apikey:${hash.substring(0, 16)}`; // Use first 16 chars for reasonable length
+    } catch {
+      // Fall through to IP-based identification
+    }
   }
 
   // Fallback to the trusted client IP if no credentials present
