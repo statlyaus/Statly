@@ -15,7 +15,7 @@ const CATEGORY_SHORT_LABELS = {
   clearances: 'CL',
   inside50s: 'I50',
   rebound50s: 'R50',
-  clangers: 'CLG',
+  clangers: 'CG',
   contestedPossessions: 'CP',
   uncontestedPossessions: 'UP',
   freesFor: 'FF',
@@ -72,11 +72,16 @@ async function fetchPublicRankingsFallback(statlyOrigin) {
   return rows.map((row) => {
     const categoriesObj =
       row?.categories && typeof row.categories === 'object' ? row.categories : {};
-    const topCategories = Object.entries(categoriesObj)
+    const categoryStats = Object.entries(categoriesObj)
       .map(([key, val]) => ({
+        key,
         shortLabel: CATEGORY_SHORT_LABELS[key] || key,
-        zScore: typeof val?.zScore === 'number' ? val.zScore : null,
+        perGame: typeof val?.perGame === 'number' ? Number(val.perGame.toFixed(2)) : null,
+        zScore: typeof val?.zScore === 'number' ? Number(val.zScore.toFixed(2)) : null,
       }))
+      .filter((item) => item.perGame !== null || item.zScore !== null);
+
+    const topCategories = categoryStats
       .filter((item) => item.zScore !== null && item.zScore >= 0.35)
       .sort((a, b) => b.zScore - a.zScore)
       .slice(0, 2)
@@ -87,9 +92,11 @@ async function fetchPublicRankingsFallback(statlyOrigin) {
       name: row.playerName,
       club: row.team || '',
       position: row.position || '',
+      games: typeof row.games === 'number' ? row.games : 0,
       rank: typeof row.rank === 'number' ? row.rank : null,
       overallZ: typeof row.overall === 'number' ? Number(row.overall.toFixed(2)) : null,
       topCategories,
+      categoryStats,
       availability: null,
       ownerTeamName: null,
     };
@@ -111,6 +118,7 @@ async function loadContextData({ forceRefresh = false } = {}) {
     return {
       connected: Boolean(session.authHeader),
       problem: session.signInExpired ? 'expired' : null,
+      cachedAt: Number(session.cachedAt || 0),
       prefs,
       context: session.cachedContext,
     };
@@ -149,15 +157,18 @@ async function loadContextData({ forceRefresh = false } = {}) {
           await chrome.storage.local.set({ activeLeagueId: json.data.activeLeagueId });
           prefs.activeLeagueId = json.data.activeLeagueId;
         }
+        const now = Date.now();
         const refreshedKey = `${prefs.statlyOrigin}::auth::${prefs.activeLeagueId || ''}`;
         await chrome.storage.session.set({
           cachedContext: json.data,
-          cachedAt: Date.now(),
+          cachedAt: now,
           cachedLeagueKey: refreshedKey,
         });
+        await chrome.storage.local.set({ contextRevision: now });
         return {
           connected: true,
           problem: null,
+          cachedAt: now,
           prefs,
           context: json.data,
         };
@@ -172,11 +183,12 @@ async function loadContextData({ forceRefresh = false } = {}) {
     players: publicPlayers,
     matchup: null,
   };
+  const now = problem !== 'unavailable' ? Date.now() : 0;
   // An outage is not kept, so the next look asks Statly again.
   if (problem !== 'unavailable') {
     await chrome.storage.session.set({
       cachedContext: fallbackContext,
-      cachedAt: Date.now(),
+      cachedAt: now,
       cachedLeagueKey: `${prefs.statlyOrigin}::anon::`,
     });
   }
@@ -184,6 +196,7 @@ async function loadContextData({ forceRefresh = false } = {}) {
   return {
     connected: problem === 'unavailable',
     problem,
+    cachedAt: now,
     prefs,
     context: fallbackContext,
   };
@@ -339,6 +352,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           enabled: true,
           statlyOrigin: state.prefs.statlyOrigin,
           leagueId: state.context.activeLeagueId,
+          matchup: state.context.matchup || null,
           players: state.context.players || [],
         });
         return;

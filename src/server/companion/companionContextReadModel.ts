@@ -41,14 +41,23 @@ export interface CompanionLeagueSummary {
 
 export type CompanionPlayerAvailability = 'your-team' | 'owned' | 'waivers' | 'free-agent';
 
+export interface CompanionPlayerCategoryStat {
+  key: FantasyCategoryKey;
+  shortLabel: string;
+  perGame: number | null;
+  zScore: number | null;
+}
+
 export interface CompanionPlayerBadgeEntry {
   id: string;
   name: string;
   club: string;
   position: string;
+  games: number;
   rank: number | null;
   overallZ: number | null;
   topCategories: string[];
+  categoryStats: CompanionPlayerCategoryStat[];
   availability: CompanionPlayerAvailability;
   ownerTeamName: string | null;
 }
@@ -300,16 +309,22 @@ export async function loadCompanionContext(input: {
 
   for (const ranked of rankingsResult.players) {
     seenPlayerIds.add(ranked.playerId);
-    const topCategories = activeCategories
-      .map((cat) => ({
-        shortLabel: FANTASY_CATEGORIES[cat]?.shortLabel ?? cat,
-        zScore: ranked.categories[cat]?.zScore ?? null,
-      }))
+    const categoryStats: CompanionPlayerCategoryStat[] = activeCategories
+      .map((cat) => {
+        const entry = ranked.categories[cat];
+        return {
+          key: cat,
+          shortLabel: FANTASY_CATEGORIES[cat]?.shortLabel ?? cat,
+          perGame: roundDisplayStat(entry?.perGame ?? null),
+          zScore: roundDisplayStat(entry?.zScore ?? null),
+        };
+      })
+      .filter((item) => item.perGame !== null || item.zScore !== null);
+
+    const topCategories = categoryStats
       .filter(
-        (entry): entry is { shortLabel: string; zScore: number } =>
-          typeof entry.zScore === 'number' &&
-          Number.isFinite(entry.zScore) &&
-          entry.zScore >= TOP_CATEGORY_Z_THRESHOLD
+        (entry): entry is CompanionPlayerCategoryStat & { zScore: number } =>
+          typeof entry.zScore === 'number' && entry.zScore >= TOP_CATEGORY_Z_THRESHOLD
       )
       .sort((a, b) => b.zScore - a.zScore)
       .slice(0, 2)
@@ -321,9 +336,11 @@ export async function loadCompanionContext(input: {
       name: ranked.playerName,
       club: ranked.team,
       position: ranked.position,
+      games: typeof ranked.games === 'number' && Number.isFinite(ranked.games) ? ranked.games : 0,
       rank: ranked.rank,
       overallZ: Number(ranked.overall.toFixed(2)),
       topCategories,
+      categoryStats,
       availability,
       ownerTeamName,
     });
@@ -339,9 +356,11 @@ export async function loadCompanionContext(input: {
       name: player.name,
       club: player.club,
       position: player.position,
+      games: 0,
       rank: null,
       overallZ: null,
       topCategories: [],
+      categoryStats: [],
       availability,
       ownerTeamName,
     });
