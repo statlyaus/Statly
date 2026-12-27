@@ -124,12 +124,10 @@ const STOPS: readonly Stop[] = [
 export function CameronTimeline({
   base = '',
   hint,
-  onOpen,
 }: {
   /** The story page's address when the band sits on another page. */
   base?: string;
   hint: string;
-  onOpen?: (chapter: number) => void;
 }) {
   const id = useId();
   return (
@@ -164,7 +162,6 @@ export function CameronTimeline({
                 style={{ gridColumn: column }}
                 aria-label={`${stop.name}, ${stop.spoken}`}
                 aria-describedby={wordsId}
-                onClick={onOpen ? () => onOpen(stop.chapter - 1) : undefined}
               >
                 <span className={`sc-line-slot sc-line-slot-${stop.wordsSide}`}>
                   <span aria-hidden="true" className="sc-line-chapter">

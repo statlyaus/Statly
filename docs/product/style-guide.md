@@ -105,7 +105,7 @@ All three products share one unified shell so AFL Trades, Fantasy and Tipping re
 | -------------------- | ---------------- | -------------------------------------------------------------------- |
 | Top product switcher | `.ground-ink`    | Home, AFL Trades, Fantasy and Tipping links across every product     |
 | Product app header   | `.ground-white`  | Wordmark, section tabs with a cobalt active underline, search, menus |
-| Product mastheads    | `.ground-cobalt` | Giant wordmark and MCG line art on landing and sign-in pages         |
+| Product mastheads    | `.ground-cobalt` | Giant wordmark and a line drawing on landing and sign-in pages       |
 | Product footers      | `.ground-ink`    | Quiet dark footer anchored to the top utility bar                    |
 | Draft room bar       | `.ground-ink`    | Sticky full-screen way-out bar when the standard app shell is hidden |
 
@@ -130,11 +130,14 @@ sun.
 - A mark never crosses what it decorates. A loop clears its subject by 6px across and 4px up and down.
   Rays start outside the ball.
 
-The masthead carries one line drawing behind the wordmark, `public/brand/masthead-mcg.svg`: the
-MCG, the city and a suburb roofline in sun at 40% on cobalt, with no sun disc and no hand note. The
-whole stadium is always in frame, and the drawing hangs off the right edge so the stadium stays clear
-of the words. Below 1280px it sits behind the wordmark only, and phones show its right end. All
-product mastheads share this cobalt MCG drawing.
+The masthead carries one line drawing behind the wordmark, always on cobalt. Statly home and AFL
+Trades use `public/brand/masthead-mcg.svg`: the MCG, the city and a suburb roofline in sun at 40%,
+with no sun disc and no hand note, and the whole stadium in frame. Sign-in pages use the same
+drawing below the words. The Fantasy and Tipping front pages have their own marker drawings in sun
+and white, shown at 60%: a board of stat categories over a marked-up ground
+(`masthead-fantasy.webp`), and a tip sheet over the goalposts (`masthead-tipping.webp`). Each
+drawing hangs off the right edge to stay clear of the words. Below 1280px it sits behind the
+wordmark only, and phones show its right end.
 
 Each product card on Statly home has one line drawing in its head, `public/brand/card-*.svg`: two
 guernseys changing places, a draft board, and a footy through the posts beside a tip sheet. They use

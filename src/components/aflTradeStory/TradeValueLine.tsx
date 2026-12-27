@@ -56,12 +56,7 @@ function LineKey({ series }: { series: ValueLineSeries }) {
  * and follows the pointer or the arrow keys; it rests on the latest checkpoint. Every value is also
  * in the table below the chart.
  */
-export function TradeValueLine(
-  props:
-    | { story: AflTradeStory; nets?: never }
-    | { nets: AflTradeStory['nets']['tradeAlone']; story?: never }
-) {
-  const nets = props.nets ?? props.story.nets.tradeAlone;
+export function TradeValueLine({ nets }: { nets: AflTradeStory['nets']['tradeAlone'] }) {
   const latest = (nets[0]?.line.length ?? 1) - 1;
   const frame = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(DEFAULT_WIDTH);
