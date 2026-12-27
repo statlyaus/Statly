@@ -1,3 +1,4 @@
+// cspell:words Bazza Bontempelli Daicos MIGR Tommo
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -91,6 +92,9 @@ describe('JoinLeaguePage invite preview and imported team claim', () => {
     expect(
       screen.getByText('2 of 10 teams joined · 9 categories (Statly Standard)')
     ).toBeInTheDocument();
+    expect(screen.getByText(/Mon, 1 Mar, 8:00 pm AEDT/i)).toBeInTheDocument();
+    expect(screen.getByText('#1 Bontempelli FC')).toBeInTheDocument();
+    expect(screen.getByText('#10 Spoon Collectors')).toBeInTheDocument();
     expect(screen.getByText(/Win more stat categories than they do/)).toBeInTheDocument();
     expect(screen.getByText(/no live scores during a game/)).toBeInTheDocument();
     expect(screen.getByText(/Reigning premier/i)).toBeInTheDocument();
@@ -135,7 +139,7 @@ describe('JoinLeaguePage invite preview and imported team claim', () => {
     });
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Claim Bontempelli FC and join' }));
     });
 
     expect(fetchApiMock).toHaveBeenCalledWith(
@@ -166,11 +170,28 @@ describe('JoinLeaguePage invite preview and imported team claim', () => {
       ok: true,
       json: async () => taken,
     } as Response);
-    fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Claim Bontempelli FC and join' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('already been claimed');
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Claim Bontempelli FC' })).toBeNull()
     );
+    expect(screen.getByRole('button', { name: 'Join league' })).toBeInTheDocument();
+  });
+
+  it('renders Unscheduled when the invited league has no draft date yet', async () => {
+    authMocks.useAuth.mockReturnValue({ user: null, loading: false });
+    navigationMocks.useSearchParams.mockReturnValue(new URLSearchParams({ code: 'MIGR1234' }));
+    const unscheduled = structuredClone(SAMPLE_PREVIEW);
+    unscheduled.data.draftDate = null as unknown as string;
+    vi.mocked(globalThis.fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => unscheduled,
+    } as Response);
+
+    render(<JoinLeaguePage />);
+
+    expect(await screen.findByText('Bayside Ballers')).toBeInTheDocument();
+    expect(screen.getByText('Unscheduled')).toBeInTheDocument();
   });
 });

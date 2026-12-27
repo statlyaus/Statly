@@ -1,3 +1,4 @@
+// cspell:words FREO lachie lachlan ollie ruckmen
 import { getTeamName, isKnownTeam } from '@/lib/teamLogos';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 
@@ -58,9 +59,11 @@ const HEADER_TOKENS = new Set([
   'team name',
   'fantasy team',
   'squad',
+  'roster',
   'coach',
   'manager',
   'player',
+  'players',
   'player name',
   'keeper',
   'keepers',
@@ -69,6 +72,31 @@ const HEADER_TOKENS = new Set([
   'afl club',
   'pos',
   'position',
+  'backs',
+  'defender',
+  'defenders',
+  'defence',
+  'defense',
+  'mid',
+  'mids',
+  'midfield',
+  'midfielder',
+  'midfielders',
+  'ruck',
+  'rucks',
+  'ruckmen',
+  'forward',
+  'forwards',
+  'bench',
+  'interchange',
+  'int',
+  'emergency',
+  'emergencies',
+  'emg',
+  'flex',
+  'utility',
+  'reserves',
+  'starters',
 ]);
 
 const POSITION_TOKENS = new Set([
@@ -78,6 +106,10 @@ const POSITION_TOKENS = new Set([
   'RUCK',
   'FWD',
   'UTIL',
+  'FLEX',
+  'BENCH',
+  'INT',
+  'EMG',
   'DEF/MID',
   'MID/DEF',
   'MID/FWD',
@@ -89,6 +121,44 @@ const POSITION_TOKENS = new Set([
   'DEF/RUC',
   'RUC/DEF',
 ]);
+
+const SLOT_CODE_RE =
+  /^(?:D|DEF|B|M|MID|R|RUC|RUCK|F|FWD|U|UTIL|FLEX|BENCH|BN|INT|IC|E|EMG)\d{1,2}$/i;
+
+const GIVEN_NAME_ALIAS_GROUPS: ReadonlyArray<readonly string[]> = [
+  ['lachie', 'lachlan'],
+  ['matt', 'matthew'],
+  ['mitch', 'mitchell'],
+  ['tom', 'tommy', 'thomas'],
+  ['ollie', 'oliver'],
+  ['cam', 'cameron'],
+  ['josh', 'joshua'],
+  ['zac', 'zach', 'zachary'],
+  ['nic', 'nick', 'nicholas'],
+  ['dan', 'danny', 'daniel'],
+  ['sam', 'samuel'],
+  ['ben', 'benjamin'],
+  ['will', 'william'],
+  ['alex', 'alexander'],
+  ['charlie', 'charles'],
+  ['ed', 'eddie', 'edward'],
+  ['harry', 'harrison'],
+  ['pat', 'paddy', 'patrick'],
+  ['tim', 'timothy'],
+  ['chris', 'christopher'],
+  ['brad', 'bradley'],
+];
+
+const GIVEN_NAME_ALIASES: ReadonlyMap<string, ReadonlySet<string>> = (() => {
+  const map = new Map<string, ReadonlySet<string>>();
+  for (const group of GIVEN_NAME_ALIAS_GROUPS) {
+    const set = new Set(group);
+    for (const alias of group) {
+      map.set(alias, set);
+    }
+  }
+  return map;
+})();
 
 const EXTRA_CLUB_ALIASES: Record<string, string> = {
   COLL: 'Collingwood',
@@ -122,6 +192,17 @@ function normalizePersonKey(value: string): string {
     .trim();
 }
 
+function isPositionOrSlotToken(raw: string): boolean {
+  const upper = cleanToken(raw).toUpperCase().replace(/\s+/g, '');
+  return Boolean(upper) && (POSITION_TOKENS.has(upper) || SLOT_CODE_RE.test(upper));
+}
+
+function isHeaderOrLineLabel(raw: string): boolean {
+  const cleaned = cleanToken(raw);
+  if (!cleaned) return false;
+  return HEADER_TOKENS.has(cleaned.toLowerCase()) || isPositionOrSlotToken(cleaned);
+}
+
 export function resolveCanonicalAflClub(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const cleaned = cleanToken(raw)
@@ -129,17 +210,57 @@ export function resolveCanonicalAflClub(raw: string | null | undefined): string 
     .trim();
   if (!cleaned) return null;
   const upper = cleaned.toUpperCase();
-  if (POSITION_TOKENS.has(upper)) return null;
+  if (isPositionOrSlotToken(upper)) return null;
   if (EXTRA_CLUB_ALIASES[upper]) return EXTRA_CLUB_ALIASES[upper]!;
   if (isKnownTeam(cleaned)) return getTeamName(cleaned);
   return null;
 }
 
 function looksLikeHeaderRow(cells: readonly string[]): boolean {
-  const normalized = cells.map((cell) => cleanToken(cell).toLowerCase()).filter(Boolean);
+  const normalized = cells.map((cell) => cleanToken(cell)).filter(Boolean);
   if (normalized.length === 0) return true;
-  const hits = normalized.filter((cell) => HEADER_TOKENS.has(cell)).length;
-  return hits >= 2 || (normalized.length === 1 && HEADER_TOKENS.has(normalized[0]!));
+  if (normalized.length === 1) return isHeaderOrLineLabel(normalized[0]!);
+  const hits = normalized.filter((cell) => HEADER_TOKENS.has(cell.toLowerCase())).length;
+  return hits >= 2;
+}
+
+function parseClubOrPositionAnnotation(raw: string): { club: string | null } | null {
+  const cleaned = cleanToken(raw);
+  if (!cleaned) return null;
+  if (isPositionOrSlotToken(cleaned)) return { club: null };
+  const singleClub = resolveCanonicalAflClub(cleaned);
+  if (singleClub) return { club: singleClub };
+
+  const delimited = cleaned
+    .split(/(?:[,;|]|\s+[-–—/]\s+)/)
+    .map((part) => cleanToken(part))
+    .filter(Boolean);
+  if (delimited.length >= 2) {
+    let club: string | null = null;
+    for (const part of delimited) {
+      if (isPositionOrSlotToken(part)) continue;
+      const partClub = resolveCanonicalAflClub(part);
+      if (!partClub) return null;
+      club = club ?? partClub;
+    }
+    return { club };
+  }
+
+  const words = cleaned.split(/\s+/);
+  if (words.length >= 2) {
+    const tailPos = words[words.length - 1]!;
+    if (isPositionOrSlotToken(tailPos)) {
+      const leadClub = resolveCanonicalAflClub(words.slice(0, -1).join(' '));
+      if (leadClub) return { club: leadClub };
+    }
+    const headPos = words[0]!;
+    if (isPositionOrSlotToken(headPos)) {
+      const trailClub = resolveCanonicalAflClub(words.slice(1).join(' '));
+      if (trailClub) return { club: trailClub };
+    }
+  }
+
+  return null;
 }
 
 function stripBulletsAndAnnotations(
@@ -148,47 +269,44 @@ function stripBulletsAndAnnotations(
 ): { cleanedName: string; clubHint: string | null } {
   let working = cleanToken(rawPlayer)
     .replace(/^(?:[-*•]+|#?\d{1,2}\s*[.):-])\s*/, '')
+    .replace(
+      /^(?:(?:D|DEF|B|M|MID|R|RUC|RUCK|F|FWD|U|UTIL|FLEX|BENCH|BN|INT|IC|E|EMG)\d{1,2}(?:[.):-]|\s+)|\[[A-Za-z/]+\]\s+)\s*/i,
+      ''
+    )
     .trim();
 
   let clubHint = resolveCanonicalAflClub(explicitClubHint);
 
   // Strip trailing parenthetical / bracketed or dash-separated club / position tags,
-  // e.g. "Sam Taylor (GWS) (DEF)" or "Nick Daicos - COLL - MID"
+  // e.g. "Sam Taylor (GWS) (DEF)", "Nick Daicos (COL - DEF/MID)", or "Nick Daicos - COLL - MID"
   let changed = true;
   while (changed) {
     changed = false;
-    const parenMatch = /^(.+?)\s*[([]([^()[\]]{2,30})[)\]]\s*$/.exec(working);
+    const parenMatch = /^(.+?)\s*[([]([^()[\]]{2,45})[)\]]\s*$/.exec(working);
     if (parenMatch) {
-      const inner = parenMatch[2]!.trim();
-      const upperInner = inner.toUpperCase().replace(/\s+/g, '');
-      const maybeClub = resolveCanonicalAflClub(inner);
-      if (POSITION_TOKENS.has(upperInner)) {
-        working = parenMatch[1]!.trim();
-        changed = true;
-        continue;
-      }
-      if (maybeClub) {
-        clubHint = clubHint ?? maybeClub;
+      const parsed = parseClubOrPositionAnnotation(parenMatch[2]!);
+      if (parsed) {
+        clubHint = clubHint ?? parsed.club;
         working = parenMatch[1]!.trim();
         changed = true;
         continue;
       }
     }
 
-    const dashSuffix = /^(.+?)\s+[-–—|]\s+([A-Za-z/\s]{2,25})$/.exec(working);
+    const dashSuffix = /^(.+?)\s+[-–—|]\s+([A-Za-z/,\s-]{2,40})$/.exec(working);
     if (dashSuffix) {
-      const rhs = dashSuffix[2]!.trim();
-      const upperRhs = rhs.toUpperCase().replace(/\s+/g, '');
-      const maybeClub = resolveCanonicalAflClub(rhs);
-      if (POSITION_TOKENS.has(upperRhs)) {
-        working = dashSuffix[1]!.trim();
-        changed = true;
-      } else if (maybeClub) {
-        clubHint = clubHint ?? maybeClub;
+      const parsed = parseClubOrPositionAnnotation(dashSuffix[2]!);
+      if (parsed) {
+        clubHint = clubHint ?? parsed.club;
         working = dashSuffix[1]!.trim();
         changed = true;
       }
     }
+  }
+
+  const lastFirstMatch = /^([^,]+),\s*([^,]+)$/.exec(working);
+  if (lastFirstMatch) {
+    working = `${lastFirstMatch[2]!.trim()} ${lastFirstMatch[1]!.trim()}`.trim();
   }
 
   return { cleanedName: working, clubHint };
@@ -198,6 +316,7 @@ interface IndexedPlayer {
   item: KeeperImportPlayerPoolItem;
   canonicalClub: string | null;
   fullKey: string;
+  firstTokenKey: string;
   firstInitial: string;
   surnameKey: string;
   lastTokenKey: string;
@@ -207,13 +326,15 @@ function indexPlayerPool(players: readonly KeeperImportPlayerPoolItem[]): Indexe
   return players.map((item) => {
     const fullKey = normalizePersonKey(item.name);
     const parts = fullKey.split(' ').filter(Boolean);
-    const firstInitial = parts[0]?.[0] ?? '';
-    const surnameKey = parts.length > 1 ? parts.slice(1).join(' ') : (parts[0] ?? '');
+    const firstTokenKey = parts[0] ?? '';
+    const firstInitial = firstTokenKey[0] ?? '';
+    const surnameKey = parts.length > 1 ? parts.slice(1).join(' ') : firstTokenKey;
     const lastTokenKey = parts[parts.length - 1] ?? '';
     return {
       item,
       canonicalClub: resolveCanonicalAflClub(item.club) ?? (item.club.trim() || null),
       fullKey,
+      firstTokenKey,
       firstInitial,
       surnameKey,
       lastTokenKey,
@@ -283,6 +404,20 @@ function resolveIndexedKeeperPlayerEntry(
     }
   }
 
+  // 2b. Shortened AFL given-name alias + surname (e.g. "Lachie Neale" <-> "Lachlan Neale")
+  if (tokens.length >= 2) {
+    const aliases = GIVEN_NAME_ALIASES.get(tokens[0]!);
+    if (aliases) {
+      const rest = tokens.slice(1).join(' ');
+      const aliasMatches = clubFiltered.filter(
+        (p) => aliases.has(p.firstTokenKey) && (p.surnameKey === rest || p.lastTokenKey === rest)
+      );
+      if (aliasMatches.length > 0) {
+        return classifyCandidates(rawClean, aliasMatches);
+      }
+    }
+  }
+
   // 3. Surname-only match (e.g. "Bontempelli", "King" + club "STK", or bare "King" -> ambiguous)
   if (tokens.length === 1) {
     const single = tokens[0]!;
@@ -335,6 +470,30 @@ export function recomputeKeeperImportDuplicates(
           : false,
     })),
   }));
+}
+
+function splitCsvCells(line: string): string[] {
+  const cells: string[] = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i]!;
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === ',' && !inQuotes) {
+      cells.push(cleanToken(current));
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  cells.push(cleanToken(current));
+  return cells;
 }
 
 export function parseKeeperRosterPaste(
@@ -453,12 +612,10 @@ export function parseKeeperRosterPaste(
         activeTeamIsUnclaimed = true;
         continue;
       }
-      const isLabelHeading =
-        HEADER_TOKENS.has(heading.toLowerCase()) ||
-        POSITION_TOKENS.has(heading.toUpperCase().replace(/\s+/g, ''));
-      if (isLabelHeading && activeTeam) {
-        if (remainder) {
-          for (const token of remainder.split(',')) {
+      const isLabelHeading = isHeaderOrLineLabel(heading);
+      if (isLabelHeading) {
+        if (activeTeam && remainder) {
+          for (const token of splitCsvCells(remainder)) {
             pushPlayerToken(activeTeam, token);
           }
         }
@@ -488,24 +645,42 @@ export function parseKeeperRosterPaste(
       }
     }
 
-    // 4. Comma-separated line: either CSV "Team, Player[, Club][, Pos]", single-team "Player, Club[, Pos]", or comma-listed players
+    // 4. Comma-separated line: either CSV "Team, Player[, Club][, Pos]", single-team "Player, Club[, Pos]",
+    //    unquoted "Last, First[, Club][, Pos]", or comma-listed players
     if (trimmed.includes(',')) {
-      const cells = trimmed.split(',').map((cell) => cleanToken(cell));
+      const cells = splitCsvCells(trimmed);
       if (looksLikeHeaderRow(cells)) continue;
+      const isClubOrPosCell = (cell: string) =>
+        resolveCanonicalAflClub(cell) !== null || isPositionOrSlotToken(cell);
+      const tryResolveLastFirst = (surnameCell: string, givenCell: string, restCells: string[]) => {
+        if (!surnameCell || !givenCell || !restCells.every(isClubOrPosCell)) return null;
+        const clubHint = restCells.map((c) => resolveCanonicalAflClub(c)).find(Boolean) ?? null;
+        const resolved = resolveIndexedKeeperPlayerEntry(
+          `${surnameCell}, ${givenCell}`,
+          indexedPlayers,
+          clubHint
+        );
+        return resolved.status !== 'unmatched' ? resolved : null;
+      };
+
       const matchedFirstCell = matchKnownTeam(cells[0] ?? '');
       if (matchedFirstCell?.kind === 'joined') {
         const playerCell = cells[1] ?? '';
         const thirdCell = cells[2] ?? null;
         const resolvedThirdClub = resolveCanonicalAflClub(thirdCell);
-        if (
-          cells.length >= 3 &&
-          (resolvedThirdClub ||
-            POSITION_TOKENS.has((thirdCell ?? '').toUpperCase().replace(/\s+/g, '')))
-        ) {
+        if (cells.length >= 3 && (resolvedThirdClub || isPositionOrSlotToken(thirdCell ?? ''))) {
           pushPlayerToken(matchedFirstCell.team, playerCell, resolvedThirdClub);
         } else {
-          for (const token of cells.slice(1)) {
-            pushPlayerToken(matchedFirstCell.team, token);
+          const lastFirst =
+            cells.length >= 3
+              ? tryResolveLastFirst(cells[1] ?? '', cells[2] ?? '', cells.slice(3).filter(Boolean))
+              : null;
+          if (lastFirst) {
+            matchedFirstCell.team.entries.push({ ...lastFirst, duplicateAcrossTeams: false });
+          } else {
+            for (const token of cells.slice(1)) {
+              pushPlayerToken(matchedFirstCell.team, token);
+            }
           }
         }
         continue;
@@ -520,18 +695,23 @@ export function parseKeeperRosterPaste(
           cells.length >= 2 &&
           cells.length <= 3 &&
           trailingCells.length > 0 &&
-          trailingCells.every(
-            (cell) =>
-              resolveCanonicalAflClub(cell) !== null ||
-              POSITION_TOKENS.has(cell.toUpperCase().replace(/\s+/g, ''))
-          );
+          trailingCells.every(isClubOrPosCell);
         if (isSinglePlayerMetadataRow) {
           const clubHint =
             trailingCells.map((cell) => resolveCanonicalAflClub(cell)).find(Boolean) ?? null;
           pushPlayerToken(activeTeam, cells[0] ?? '', clubHint);
         } else {
-          for (const token of cells) {
-            pushPlayerToken(activeTeam, token);
+          const lastFirst = tryResolveLastFirst(
+            cells[0] ?? '',
+            cells[1] ?? '',
+            cells.slice(2).filter(Boolean)
+          );
+          if (lastFirst) {
+            activeTeam.entries.push({ ...lastFirst, duplicateAcrossTeams: false });
+          } else {
+            for (const token of cells) {
+              pushPlayerToken(activeTeam, token);
+            }
           }
         }
         continue;

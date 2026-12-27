@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchApi } from '@/lib/api';
 import { LEAGUE_FORMAT_OPTIONS } from '@/lib/leagueFormatOptions';
+import { formatLeagueTime } from '@/lib/leagueTime';
 import { draftCalendarFile } from '@/lib/draftCalendarFile';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import {
@@ -77,6 +78,14 @@ function legacyBadgeLabel(badge: MigrationSlotSummary['legacyBadge']): string | 
   if (badge === 'REIGNING_PREMIER') return 'Reigning premier';
   if (badge === 'WOODEN_SPOON') return 'Wooden spoon';
   return null;
+}
+
+function formatSlotTeamLabel(
+  slot: Pick<MigrationSlotSummary, 'teamName' | 'prevFinishRank'>
+): string {
+  return typeof slot.prevFinishRank === 'number'
+    ? `#${slot.prevFinishRank} ${slot.teamName}`
+    : slot.teamName;
 }
 
 function closedStatusMessage(status: InvitePreviewData['joinStatus']): string | null {
@@ -142,8 +151,14 @@ function LeagueInvitePreviewSection({
         </div>
       )}
 
-      <dl className="grid gap-3 sm:grid-cols-3">
+      <dl className="grid gap-3 sm:grid-cols-2">
         {[
+          {
+            term: 'Draft',
+            detail: preview.draftDate
+              ? formatLeagueTime(preview.draftDate, preview.timeZone)
+              : 'Unscheduled',
+          },
           {
             term: 'How you win',
             detail:
@@ -186,7 +201,7 @@ function LeagueInvitePreviewSection({
                     className="flex min-h-11 items-center justify-between gap-2 border border-border bg-muted px-3 py-2 text-sm text-muted-foreground"
                   >
                     <div className="min-w-0">
-                      <p className="truncate font-semibold">{slot.teamName}</p>
+                      <p className="truncate font-semibold">{formatSlotTeamLabel(slot)}</p>
                       {slot.placeholderCoach && (
                         <p className="truncate text-xs">Coach: {slot.placeholderCoach}</p>
                       )}
@@ -217,7 +232,9 @@ function LeagueInvitePreviewSection({
                   )}
                 >
                   <span className="min-w-0">
-                    <span className="block truncate font-semibold">{slot.teamName}</span>
+                    <span className="block truncate font-semibold">
+                      {formatSlotTeamLabel(slot)}
+                    </span>
                     {slot.placeholderCoach && (
                       <span className="block truncate text-xs font-normal opacity-80">
                         Coach: {slot.placeholderCoach}
@@ -337,6 +354,9 @@ export default function JoinLeaguePage(): ReactElement {
     };
   }, [code, previewRequest]);
 
+  const selectedSlot =
+    preview?.slots.find((slot) => slot.id === selectedSlotId && slot.status === 'UNCLAIMED') ??
+    null;
   const returnPath = buildJoinReturnPath(code, teamName, selectedSlotId || undefined);
   const loginHref = `/login?next=${encodeURIComponent(returnPath)}`;
   const registerHref = `/register?next=${encodeURIComponent(returnPath)}`;
@@ -652,7 +672,11 @@ export default function JoinLeaguePage(): ReactElement {
               className={cn(buttonStyles({ variant: 'primary', className: 'w-full' }), noTilt)}
             >
               {loading && <Spinner size="sm" inherit />}
-              {loading ? 'Joining league' : 'Join league'}
+              {loading
+                ? 'Joining league'
+                : selectedSlot
+                  ? `Claim ${selectedSlot.teamName} and join`
+                  : 'Join league'}
             </button>
           </form>
         </section>

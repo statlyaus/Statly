@@ -259,9 +259,18 @@ describe('LeagueKeepersPanel', () => {
 
     const pasteBox = await screen.findByLabelText(/Paste rosters or keepers/i);
     fireEvent.change(pasteBox, {
-      target: { value: 'Alpha: Sam Taylor, King\nBeta: Nick Daicos' },
+      target: { value: 'Alpha: Sam Taylor, King, Mystery Rookie\nBeta: Nick Daicos' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Match players' }));
+
+    // Matched player rows show standout +Z category badges
+    expect(screen.getByText('ITC +2.1')).toBeInTheDocument();
+    expect(screen.getByText('MG +1.9')).toBeInTheDocument();
+
+    // Unmatched rows display an explicit warning count above Save imported rosters
+    expect(
+      screen.getByText('One unmatched row will be skipped when you save.')
+    ).toBeInTheDocument();
 
     // Save stays disabled until ambiguous "King" is resolved
     const saveImportBtn = screen.getByRole('button', { name: 'Save imported rosters' });
