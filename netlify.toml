@@ -1,5 +1,0 @@
-[build]
-  # All live sites and crons run on Google Cloud. Exit 0 cancels every build Netlify starts while the
-  # legacy statly-staging site remains linked in the Netlify dashboard. Delete this file once that
-  # GitHub integration is disconnected in Netlify.
-  ignore = 'exit 0'

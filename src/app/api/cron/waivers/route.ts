@@ -9,7 +9,7 @@ import { processDueLeagueWaivers } from '@/server/waivers/waiverSchedule';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// Called hourly by netlify/functions/cron-waivers.mts. Settles claims due by the latest 6 am Melbourne
+// Called hourly by Cloud Scheduler. Settles claims due by the latest 6 am Melbourne
 // run; ticks after 6 am retry leagues an earlier tick failed or did not reach.
 export async function GET(request: NextRequest) {
   if (!(await isCronOrSchedulerAuthorized(request))) {

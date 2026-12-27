@@ -101,15 +101,6 @@ describe('getTrustedClientIp', () => {
     const headers = new Headers({ 'x-forwarded-for': '203.0.113.9, not-an-ip' });
     expect(getTrustedClientIp(headers, {})).toBeNull();
   });
-
-  it('uses the Netlify connection IP only when running on Netlify', () => {
-    const headers = new Headers({
-      'x-nf-client-connection-ip': '198.51.100.7',
-      'x-forwarded-for': '6.6.6.6, 203.0.113.9',
-    });
-    expect(getTrustedClientIp(headers, { NETLIFY: 'true' })).toBe('198.51.100.7');
-    expect(getTrustedClientIp(headers, {})).toBe('203.0.113.9');
-  });
 });
 
 describe('rate limit counters', () => {

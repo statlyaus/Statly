@@ -114,15 +114,12 @@ again.
 visits every page in `/sitemap.xml` once, so no visitor waits for a trade or club page's first build. A
 page that fails those checks is a warning and does not fail the run.
 
-**DNS and rollback.** DNS for `statly.com.au` is kept at Wix: the bare domain is an `A` record to
-`199.36.158.100` and `www` is a `CNAME` to `statly-fantasy.web.app`. Keep the `hosting-site` and
-`_acme-challenge` text records, which Google uses for ownership and certificates. The old Netlify site
-(`statly-staging`) still holds the last version deployed there, on 2026-12-21 (`39df78b3b`). To go back
-to it, point the `A` record at `75.2.60.5` and `www` at `statly-staging.netlify.app`; the records are
-cached for an hour, so allow that long. The old Netlify deploy workflow and scheduled functions have
-been retired, and `netlify.toml` cancels every build that a push or pull request starts while the
-legacy site stays linked in Netlify. If a trades-only deployment ever serves the real site again, a passing
-load failure there counts as switched off, and trade and club pages keep saying so until the next deploy.
+**DNS.** DNS for `statly.com.au` is kept at Wix: the bare domain is an `A` record to `199.36.158.100`
+and `www` is a `CNAME` to `statly-fantasy.web.app`. Keep the `hosting-site` and `_acme-challenge` text
+records, which Google uses for ownership and certificates. The legacy Netlify project (`statly-staging`),
+its deploy workflow, scheduled functions, and `netlify.toml` have been retired. If a trades-only
+deployment ever serves the real site again, a passing load failure there counts as switched off, and
+trade and club pages keep saying so until the next deploy.
 
 **Caching.** The home, `/afl`, `/draft`, legal pages and `/sitemap.xml` are cached at Firebase Hosting's
 CDN for an hour and served stale for up to a day while a fresh copy renders
