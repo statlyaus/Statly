@@ -43,6 +43,8 @@ import { usePlayerPickSelection } from './usePlayerPickSelection';
 
 export interface PlayerGridSelection {
   canMakePick: boolean;
+  /** Whether your team has an open spot for the player; left out where nobody is picking. */
+  hasSpot?: (player: DraftPlayer) => boolean;
   queuedPlayerIds: string[];
   watchedPlayerIds: string[];
   notesByPlayerId?: ReadonlyMap<string, string>;
@@ -127,6 +129,7 @@ export default function PlayerGrid({
 }: PlayerGridProps): React.JSX.Element {
   const {
     canMakePick,
+    hasSpot,
     queuedPlayerIds,
     watchedPlayerIds,
     notesByPlayerId,
@@ -470,7 +473,7 @@ export default function PlayerGrid({
     resetScroll,
   } = usePlayerGridWindow(filteredPlayers, visibleCategories.length);
   const { selectedPlayerId, pendingSelectionId, selectionInFlight, pickControls, disarm } =
-    usePlayerPickSelection(filteredPlayers, canMakePick, handlePlayerSelectAction);
+    usePlayerPickSelection(filteredPlayers, canMakePick, handlePlayerSelectAction, hasSpot);
   const { focusedRow, setFocusedRow, handleKeyDown } = usePlayerGridKeyboard({
     players: filteredPlayers,
     rowRefs,

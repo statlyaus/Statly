@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { MAX_COMPARISON_PLAYERS } from './playerComparisonModel';
 import { useDraftWatchlist } from './useDraftWatchlist';
 import type { WatchlistItem } from './watchlistModel';
+import { anyPlayerFits } from './usePlayerPickSelection';
 import { WatchlistPlayerRow } from './WatchlistPlayerRow';
 
 interface WatchlistProps {
@@ -20,6 +21,7 @@ interface WatchlistProps {
   draftedPlayerIds: string[];
   onDraftPlayer: (player: DraftPlayer) => void | Promise<void>;
   canDraft: boolean;
+  hasSpot?: (player: DraftPlayer) => boolean;
   className?: string;
   watchlistItems: WatchlistItem[];
   onAddToQueue?: (player: DraftPlayer) => void | Promise<void>;
@@ -38,6 +40,7 @@ export default function DraftWatchlist({
   draftedPlayerIds,
   onDraftPlayer,
   canDraft,
+  hasSpot = anyPlayerFits,
   className,
   watchlistItems,
   onAddToQueue,
@@ -192,6 +195,7 @@ export default function DraftWatchlist({
                 key={`${row.item.playerId}:${row.order}`}
                 row={row}
                 canDraft={canDraft}
+                hasSpot={hasSpot}
                 isLoading={isLoading}
                 isQueueMutationPending={isQueueMutationPending}
                 pendingWatchlistIds={pendingWatchlistIds}

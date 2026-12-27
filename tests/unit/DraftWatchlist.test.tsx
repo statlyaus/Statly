@@ -119,6 +119,24 @@ describe('DraftWatchlist', () => {
     expect(screen.queryByText(/\d+(?:\.\d+)? avg/i)).not.toBeInTheDocument();
   });
 
+  it('does not offer a watched player who fits no open spot on your team', () => {
+    render(
+      <DraftWatchlist
+        players={availablePlayers}
+        draftedPlayerIds={['drafted']}
+        onDraftPlayer={vi.fn()}
+        canDraft
+        hasSpot={(watched) => watched.id !== 'zero'}
+        watchlistItems={watchlistItems}
+        onRemoveFromWatchlist={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: 'No spot for Zero Score' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Draft Positive Score' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'No spot for Drafted Player' })).toBeNull();
+  });
+
   it('preserves explicit watchlist priority order', () => {
     render(
       <DraftWatchlist

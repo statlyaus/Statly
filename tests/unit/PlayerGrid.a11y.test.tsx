@@ -88,6 +88,24 @@ describe('PlayerGrid accessibility', () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
 
+  it('does not offer a player who fits no open spot, from the button or a click on the row', () => {
+    render(
+      <PlayerGrid
+        {...defaultProps}
+        players={[...players, { ...buildPlayer(2), position: 'RUC' }]}
+        selection={{ ...defaultProps.selection, hasSpot: (player) => player.position !== 'RUC' }}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: 'No spot for Player 002' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('row', { name: /player 002/i }));
+    expect(screen.queryByRole('button', { name: /confirm pick/i })).toBeNull();
+    fireEvent.click(screen.getByRole('row', { name: /marcus bontempelli/i }));
+    expect(
+      screen.getByRole('button', { name: 'Confirm pick: Marcus Bontempelli' })
+    ).toBeInTheDocument();
+  });
+
   it('renders the player list as a native table with accessible actions', async () => {
     const onPlayerSelect = vi.fn();
     const onAddToQueue = vi.fn();

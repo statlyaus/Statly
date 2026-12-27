@@ -54,13 +54,14 @@ function DraftAction({
 }: RowPick & { player: DraftPlayer }): React.JSX.Element {
   const draftRef = useRef<HTMLButtonElement>(null);
   const armed = controls.armedPlayerId === player.id;
+  const hasSpot = controls.hasSpot(player);
   return (
     <>
       <button
         ref={draftRef}
         type="button"
-        disabled={!enabled}
-        aria-label={`${armed ? 'Confirm pick:' : 'Draft'} ${player.name}`}
+        disabled={!enabled || !hasSpot}
+        aria-label={`${!hasSpot ? 'No spot for' : armed ? 'Confirm pick:' : 'Draft'} ${player.name}`}
         onClick={() => (armed ? controls.onConfirm(player) : controls.onArm(player))}
         className={cn(
           buttonStyles({ variant: 'primary', size: 'sm' }),
@@ -68,7 +69,13 @@ function DraftAction({
           armed && 'bg-warning text-warning-foreground hover:bg-warning/90'
         )}
       >
-        {pendingPlayerId === player.id ? 'Drafting' : armed ? 'Confirm' : 'Draft'}
+        {pendingPlayerId === player.id
+          ? 'Drafting'
+          : !hasSpot
+            ? 'No spot'
+            : armed
+              ? 'Confirm'
+              : 'Draft'}
       </button>
       {armed ? (
         <button

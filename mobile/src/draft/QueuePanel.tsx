@@ -20,6 +20,8 @@ interface QueuePanelProps {
   queue: DraftQueueItem[] | undefined;
   onReplace: (queue: DraftQueueItem[]) => void;
   onDraft: ((player: DraftedPlayer) => void) | null;
+  /** Whether your team has an open spot for the player. The server refuses a pick that has none. */
+  hasSpot: (player: DraftedPlayer) => boolean;
   draftingId: string | null;
   onFindPlayers: () => void;
   header: ReactElement;
@@ -30,6 +32,7 @@ export function QueuePanel({
   queue,
   onReplace,
   onDraft,
+  hasSpot,
   draftingId,
   onFindPlayers,
   header,
@@ -78,10 +81,10 @@ export function QueuePanel({
           >
             {onDraft ? (
               <Button
-                title="Draft"
+                title={hasSpot(player) ? 'Draft' : 'No spot'}
                 variant="outline"
                 busy={draftingId === player.id}
-                disabled={draftingId !== null && draftingId !== player.id}
+                disabled={!hasSpot(player) || (draftingId !== null && draftingId !== player.id)}
                 onPress={() => onDraft(player)}
               />
             ) : null}

@@ -440,7 +440,7 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
                         onClick={() => onDraftPlayer(player)}
                         className={buttonStyles({ variant: 'primary', size: 'sm' })}
                       >
-                        {fitCheck.allowed ? 'Draft' : 'Full'}
+                        {fitCheck.allowed ? 'Draft' : 'No spot'}
                       </button>
                     </div>
                   </td>

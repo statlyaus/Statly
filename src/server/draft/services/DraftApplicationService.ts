@@ -9,7 +9,7 @@ import { MIN_LEAGUE_TEAMS } from '@/server/leagues/leagueCapacity';
 import { lockLeagueRow } from '@/server/leagues/leagueRowLock';
 import { enqueuePushOrSkip, onTheClockPushKey } from '@/server/notifications/pushOutbox';
 import { resolveDraftStartPickTotal } from './draftStartPickTotal';
-import { createAutoPickRosterFit, noOpenRosterSpotMessage } from '../domain/autoPickRosterFit';
+import { createAutoPickRosterFit, noOpenRosterSpotMessage } from '@/lib/draft/autoPickRosterFit';
 import { PickWindowClosedError } from '../domain/pickWindowClosed';
 import {
   computeActiveRemainingSeconds,

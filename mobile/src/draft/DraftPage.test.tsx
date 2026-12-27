@@ -53,6 +53,7 @@ const saved = (overall: number, id: string, memberId: string) => ({
 
 let picks: ReturnType<typeof saved>[];
 let submitPick: () => unknown;
+let bench: number;
 
 function answer(path: string, options?: { method?: string }) {
   const now = new Date();
@@ -89,7 +90,7 @@ function answer(path: string, options?: { method?: string }) {
   if (path.endsWith('/pre-queue')) return { queue: [] };
   if (path.endsWith('/settings')) {
     return {
-      roster: { positionLimits: { DEF: 1, MID: 1, RUC: 1, FWD: 1, BENCH: 1 } },
+      roster: { positionLimits: { DEF: 1, MID: 1, RUC: 1, FWD: 1, BENCH: bench } },
       draft: { timeZone: 'Australia/Melbourne' },
     };
   }
@@ -128,6 +129,7 @@ const sent = () => jest.mocked(api).mock.calls.filter(([, options]) => options?.
 
 beforeEach(() => {
   picks = [];
+  bench = 1;
   queryClient.clear();
   jest.mocked(api).mockReset();
   jest.mocked(api).mockImplementation(async (path, options) => answer(path, options) as never);
@@ -155,6 +157,16 @@ it('sends nothing when the coach does not confirm', async () => {
   await open();
   await draftFirst();
   expect(sent()).toHaveLength(0);
+});
+
+it('does not offer a player once your team has no spot for that position', async () => {
+  bench = 0;
+  picks = [saved(1, 'x1', 'm1'), saved(2, 'x2', 'm2'), saved(3, 'x3', 'm2'), saved(4, 'x4', 'm1')];
+  await open();
+  for (const button of screen.getAllByRole('button', { name: 'No spot' })) {
+    expect(button).toBeDisabled();
+  }
+  expect(screen.queryAllByRole('button', { name: 'Draft' })).toHaveLength(0);
 });
 
 it('gives the server’s reason for a refusal and leaves the turn open', async () => {

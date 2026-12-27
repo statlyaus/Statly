@@ -88,7 +88,9 @@ export function assignRosterSpots(
     if (spot) counts[spot] += 1;
   }
 
-  const unfilledPositions = POSITION_SPOTS.filter((spot) => counts[spot] < Math.max(0, limits[spot]));
+  const unfilledPositions = POSITION_SPOTS.filter(
+    (spot) => counts[spot] < Math.max(0, limits[spot])
+  );
   const benchFull = counts.BENCH >= benchLimit;
 
   return { counts, assignments, unfilledPositions, benchFull };

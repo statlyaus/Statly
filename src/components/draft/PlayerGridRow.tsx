@@ -70,6 +70,8 @@ function getSelectActionClass(isArmed: boolean): string {
 /** Row clicks and Enter only choose a player; drafting needs the explicit Confirm pick button. */
 export interface PickControls {
   armedPlayerId: string | null;
+  /** Whether your team has an open spot for the player. The server refuses a pick that has none. */
+  hasSpot: (player: DraftPlayer) => boolean;
   onArm: (player: DraftPlayer) => void;
   onConfirm: (player: DraftPlayer) => void;
   onCancel: () => void;
@@ -402,7 +404,8 @@ function PlayerRowActions({
   const actionDisabled = isLoading || selectionInFlight;
   const watchlistDisabled = isWatchlistPending;
   const queueDisabled = isQueueMutationPending || isQueued;
-  const selectDisabled = !canMakePick || actionDisabled;
+  const hasSpot = pickControls.hasSpot(player);
+  const selectDisabled = !canMakePick || actionDisabled || !hasSpot;
 
   if (mode === 'research' && !canManageShortlist) {
     return (
@@ -561,15 +564,25 @@ function PlayerRowActions({
             disabled={selectDisabled}
             className={getSelectActionClass(isArmed)}
             data-row-slot="select"
-            aria-label={isArmed ? `Confirm pick: ${player.name}` : `Select ${player.name}`}
+            aria-label={
+              !hasSpot
+                ? `No spot for ${player.name}`
+                : isArmed
+                  ? `Confirm pick: ${player.name}`
+                  : `Select ${player.name}`
+            }
           >
-            <CheckCircle2 className="hidden h-4 w-4 sm:block" aria-hidden="true" />
+            {hasSpot ? (
+              <CheckCircle2 className="hidden h-4 w-4 sm:block" aria-hidden="true" />
+            ) : null}
             <span>
               {isLoading || pendingSelectionId === player.id
                 ? 'Selecting'
-                : isArmed
-                  ? 'Confirm pick'
-                  : 'Select'}
+                : !hasSpot
+                  ? 'No spot'
+                  : isArmed
+                    ? 'Confirm pick'
+                    : 'Select'}
             </span>
           </button>
         )}

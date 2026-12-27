@@ -27,6 +27,8 @@ interface PlayersPanelProps {
   onUnqueue: (playerId: string) => void;
   /** Set while it is your pick. */
   onDraft: ((player: DraftedPlayer) => void) | null;
+  /** Whether your team has an open spot for the player. The server refuses a pick that has none. */
+  hasSpot: (player: DraftedPlayer) => boolean;
   draftingId: string | null;
   header: ReactElement;
 }
@@ -53,6 +55,7 @@ function PlayerList({
   onQueue,
   onUnqueue,
   onDraft,
+  hasSpot,
   draftingId,
   header,
 }: PlayersPanelProps & { data: DraftPlayersAnswer }) {
@@ -138,10 +141,10 @@ function PlayerList({
               </Text>
               {onDraft ? (
                 <Button
-                  title="Draft"
+                  title={hasSpot(player) ? 'Draft' : 'No spot'}
                   variant="outline"
                   busy={draftingId === player.id}
-                  disabled={draftingId !== null && draftingId !== player.id}
+                  disabled={!hasSpot(player) || (draftingId !== null && draftingId !== player.id)}
                   onPress={() => onDraft(player)}
                   testID={`draft-${player.id}`}
                 />
