@@ -904,8 +904,8 @@ export function toMatchupStatusFromRoundStatus(
 
 /**
  * A round is final only when every matchup with two teams has been scored. A matchup left unscored
- * (a team that has players but no lineup) keeps the round open, so it cannot drop out of the standings
- * for good. A team with no players at all forfeits instead (`loadRoundForfeits`).
+ * (a team that has players but no lineup) keeps the round open, so it cannot drop out of the
+ * standings for good. A team with nobody to field forfeits instead (`loadRoundForfeits`).
  */
 export function resolveRecalculatedMatchupStatus({
   finalize,

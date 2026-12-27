@@ -16,7 +16,7 @@ interface TwoTeamMatchup {
  *
  * - A FINAL matchup keeps the forfeit it was scored with, whatever players the team has now.
  * - Any other matchup is forfeited by a side with no lineup players and no roster rows, or whose whole
- *   squad joined too late to play the round (`nobodyEligible`, from `ensureDefaultLineups`), once the
+ *   squad could not be picked for the round (`nobodyEligible`, from `ensureDefaultLineups`), once the
  *   active season's draft is COMPLETED. The caller applies it only when the round's AFL matches are
  *   all final.
  * - A final is also forfeited by a side that has left the league, whatever players it still holds. In

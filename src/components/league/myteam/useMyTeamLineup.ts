@@ -224,8 +224,9 @@ export function useMyTeamLineup({
           code?: string;
           details?: string[];
         } | null;
-        if (payload?.code === 'LINEUP_CHANGED') {
-          // Load what the other device saved and keep these moves on top, for the owner to check.
+        if (payload?.code === 'LINEUP_CHANGED' || payload?.code === 'INVALID_LINEUP') {
+          // The lineup, squad or locks moved on since this page loaded. Load them as they are now and
+          // keep the moves that still work on top, for the owner to check.
           if (controller.signal.aborted) return;
           const message = payload.details?.join(' ') || 'Save failed.';
           setSaveState({ kind: 'error', message });
@@ -272,7 +273,11 @@ export function useMyTeamLineup({
     [baseline, currentUserId, editable, leagueId, round]
   );
 
+  /** Saving shows what the server stored, which would wipe a move made while it runs. */
+  const isSaving = saveState.kind === 'saving';
+
   function update(next: LineupAssignment[]) {
+    if (isSaving) return;
     setAssignments(next);
     setSelection(null);
     if (saveState.kind === 'error') setSaveState({ kind: 'idle' });
@@ -354,6 +359,7 @@ export function useMyTeamLineup({
     selection,
     setSelection,
     saveState,
+    isSaving,
     setSaveState,
     actionMessage,
     reloadKey,

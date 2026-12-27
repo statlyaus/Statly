@@ -34,6 +34,19 @@ vi.mock('@/server/etl/etlRoundData', () => ({
   ),
 }));
 
+/** While true, another change holds every league. */
+const league = vi.hoisted(() => ({ busy: false }));
+vi.mock('@/server/leagues/leagueRowLock', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/server/leagues/leagueRowLock')>();
+  return {
+    ...real,
+    lockLeagueRowOrBusy: (...args: Parameters<typeof real.lockLeagueRowOrBusy>) =>
+      league.busy
+        ? Promise.reject(new real.LeagueBusyError(args[1]))
+        : real.lockLeagueRowOrBusy(...args),
+  };
+});
+
 import { prisma } from '@/lib/prisma';
 import { recalculateLeagueRoundMatchups } from '@/server/leagues/matchupReadModel';
 
@@ -316,29 +329,29 @@ describe('scoring a round with a team that has no players', () => {
     expect(Object.values(await ladder())).toEqual(MEMBERS.map(() => [0, 1, 0, 0, 2, 0]));
   });
 
-  it('leaves a team with players but no lineup unresolved, and the round open', async () => {
-    // An empty saved lineup is never replaced by a default one.
-    await prisma.leagueLineup.create({
+  it('picks a team for a lineup with nobody in it, so the round can finish', async () => {
+    // A drop or a trade can empty a saved lineup, and nothing else would end the round.
+    const lineup = await prisma.leagueLineup.create({
       data: { leagueId: LEAGUE, seasonId: SEASON, memberId: M4, round: ROUND },
     });
 
-    await expect(score()).resolves.toMatchObject({
-      status: 'SCHEDULED',
-      recalculated: 1,
-      unresolvedMatchupIds: [MATCHUPS[1]],
-    });
-    expect(await roundStatus()).toBe('SCHEDULED');
-    expect(await ladder()).toEqual({});
+    await expect(score()).resolves.toMatchObject({ status: 'FINAL', recalculated: 2 });
+    expect(await roundStatus()).toBe('FINAL');
+    expect(
+      await prisma.leagueLineupPlayer.count({ where: { lineupId: lineup.id } })
+    ).toBeGreaterThan(0);
   });
 
-  it('leaves the matchup unresolved when the opponent has players but no lineup', async () => {
-    await dropSquad(M4);
-    await prisma.leagueLineup.create({
-      data: { leagueId: LEAGUE, seasonId: SEASON, memberId: M3, round: ROUND },
-    });
-
-    await expect(score()).resolves.toMatchObject({ unresolvedMatchupIds: [MATCHUPS[1]] });
+  it('leaves a team with players but no lineup unresolved, and the round open', async () => {
+    // Its lineup could not be picked while another change held the league.
+    league.busy = true;
+    try {
+      await expect(score()).resolves.toMatchObject({ status: 'SCHEDULED' });
+    } finally {
+      league.busy = false;
+    }
     expect(await roundStatus()).toBe('SCHEDULED');
+    expect(await ladder()).toEqual({});
   });
 
   it('does not forfeit before the draft is complete', async () => {

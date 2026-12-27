@@ -135,9 +135,10 @@ function LeagueTeam({ league, drafts, setDrafts }: LeagueTeamProps) {
     save.mutate(
       { round, players: assignments, base: draft?.base ?? saved },
       {
-        // The page now shows what the other device saved with this coach's own changes on top.
+        // The page now shows the squad and locks as they are, with the changes that still work on top.
         onError: async (error) => {
-          if (!(error instanceof ApiError) || error.code !== 'LINEUP_CHANGED') return;
+          if (!(error instanceof ApiError)) return;
+          if (error.code !== 'LINEUP_CHANGED' && error.code !== 'INVALID_LINEUP') return;
           const latest = (await query.refetch()).data;
           if (latest) {
             setDrafts((current) =>
