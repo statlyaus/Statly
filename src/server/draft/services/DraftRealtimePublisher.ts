@@ -99,7 +99,9 @@ export class DraftRealtimePublisher {
       case 'draft:completed':
         await draftRealtimeDispatcher.publishDraftEvent(draftId, event);
         return;
-      // A lobby opening reaches v1 rooms as the authoritative state its publishState intent sends.
+      // An undone pick and a lobby opening reach v1 rooms as the authoritative state their
+      // publishState intent sends.
+      case 'draft:pick-undone':
       case 'draft:lobby-opened':
       case 'draft:started':
       case 'draft:clock-repaired':

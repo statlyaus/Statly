@@ -6,6 +6,7 @@ const service = vi.hoisted(() => ({
   pauseDraft: vi.fn(),
   resumeDraft: vi.fn(),
   autoPick: vi.fn(),
+  undoLastPick: vi.fn(),
 }));
 
 vi.mock('@/server/draft/services/DraftApplicationService', () => ({
@@ -28,15 +29,17 @@ import { POST as autoPick } from '@/app/api/drafts/[id]/auto-pick/route';
 import { POST as pause } from '@/app/api/drafts/[id]/pause/route';
 import { POST as resume } from '@/app/api/drafts/[id]/resume/route';
 import { POST as start } from '@/app/api/drafts/[id]/start/route';
+import { POST as undoPick } from '@/app/api/drafts/[id]/undo-pick/route';
 
 const routes = [
   ['start', start, service.startDraft],
   ['pause', pause, service.pauseDraft],
   ['resume', resume, service.resumeDraft],
   ['auto-pick', autoPick, service.autoPick],
+  ['undo-pick', undoPick, service.undoLastPick],
 ] as const;
 
-function command(name: string, body: unknown = { expectedSchedulingVersion: 7 }) {
+function command(name: string, body: unknown = { expectedSchedulingVersion: 7, overall: 3 }) {
   return new NextRequest(`http://localhost/api/drafts/draft-1/${name}`, {
     method: 'POST',
     body: JSON.stringify(body),

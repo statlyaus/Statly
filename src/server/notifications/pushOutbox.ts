@@ -63,6 +63,8 @@ export const waiverPushKey = (claimId: string) => `waiver:${claimId}`;
 /** One per pick, so a pause, a resume or a clock repair does not tell the same coach again. */
 export const onTheClockPushKey = (draftId: string, pick: number) =>
   `draft:${draftId}:on-the-clock:${pick}`;
+export const pickUndonePushKey = (draftId: string, schedulingVersion: number) =>
+  `draft:${draftId}:pick-undone:${schedulingVersion}`;
 
 function isPushEnabledForSettings(settings: unknown, key: LeaguePushPreferenceKey): boolean {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return true;

@@ -98,6 +98,26 @@ export function applySnapshotState(
   return mergeSnapshotState(state, snapshot);
 }
 
+/** Players on the old board but not the new one: a commissioner undid their pick, so they are free. */
+function playersBackInPool(
+  state: DraftState,
+  picks: DraftPick[],
+  listed: DraftPlayer[]
+): DraftPlayer[] {
+  const taken = getDraftedPlayerIds(picks);
+  const listedIds = new Set(listed.map((player) => String(player.id)));
+  return state.picks.flatMap(({ player }) => {
+    const id = String(player?.id ?? '');
+    if (!id || taken.has(id) || listedIds.has(id)) return [];
+    return [state.playerDirectory?.[id] ?? player];
+  });
+}
+
+/** The turn only goes back when a pick was undone, and that pick is still on this board. */
+function pickWasUndone(before: DraftCore | null, after: DraftCore | null): boolean {
+  return Boolean(before && after && Number(after.currentPick) < Number(before.currentPick));
+}
+
 export function mergeSnapshotState(
   state: DraftState,
   snapshot: NormalizedDraftSnapshot
@@ -109,6 +129,9 @@ export function mergeSnapshotState(
   const incomingDraft =
     snapshot.draft && state.draft
       ? {
+          // An older read's pick count outlives an undone pick, and the room would then load picks
+          // forever. A baseline with the picks replaces it, with its own count or none.
+          ...(snapshot.includesPicks ? { picksSummary: undefined } : {}),
           ...snapshot.draft,
           ...(!snapshot.includesPickOwnerships && state.draft.pickOwnerships !== undefined
             ? { pickOwnerships: state.draft.pickOwnerships }
@@ -138,10 +161,15 @@ export function mergeSnapshotState(
     state.pickFeedback && getDraftedPlayerIds(picks).has(String(state.pickFeedback.playerId))
       ? null
       : state.pickFeedback;
-  const availablePlayers = excludeDraftedAvailablePlayers(
+  const listedPlayers = excludeDraftedAvailablePlayers(
     snapshot.includesAvailablePlayers ? snapshot.availablePlayers : state.availablePlayers,
     picks
   );
+  // An empty list is still loading, and that load brings them back.
+  const availablePlayers =
+    listedPlayers.length > 0
+      ? [...listedPlayers, ...playersBackInPool(state, picks, listedPlayers)]
+      : listedPlayers;
 
   return {
     ...state,
@@ -167,7 +195,9 @@ export function mergeSnapshotState(
       lastSequence: snapshot.throughSequence ?? state.connection.lastSequence,
       // Only a baseline that carries the pick set proves the board is whole again. The draft read
       // (GET /drafts/:id) has no picks, so it leaves a pending resync for the resync loop.
-      needsResync: snapshot.includesPicks ? false : state.connection.needsResync,
+      needsResync: snapshot.includesPicks
+        ? false
+        : state.connection.needsResync || pickWasUndone(state.draft, draft),
     },
   };
 }
@@ -503,14 +533,18 @@ export function applyDelta(state: DraftState, delta: DraftDelta): DraftState {
         ((draftPatch.status && draftPatch.status !== next.liveState.clock?.status) ||
           (incomingDeadline !== undefined && incomingDeadline !== currentClockDeadline))
       );
+      const draft =
+        draftPatch && next.draft
+          ? normalizeDraftCore({ ...next.draft, ...draftPatch })
+          : draftPatch
+            ? normalizeDraftCore(draftPatch)
+            : next.draft;
       return {
         ...next,
-        draft:
-          draftPatch && next.draft
-            ? normalizeDraftCore({ ...next.draft, ...draftPatch })
-            : draftPatch
-              ? normalizeDraftCore(draftPatch)
-              : next.draft,
+        ...(pickWasUndone(next.draft, draft)
+          ? { connection: { ...next.connection, needsResync: true } }
+          : {}),
+        draft,
         liveState: {
           ...next.liveState,
           ...(invalidatesClock ? { clock: undefined, clockReceivedAt: undefined } : {}),

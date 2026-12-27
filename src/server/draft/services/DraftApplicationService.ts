@@ -7,7 +7,12 @@ import { closeBloodsuckerWindowAfterDraft } from '@/server/leagues/bloodsuckerAu
 import { findLeagueFormatStartBlocker } from '@/server/leagues/leagueFormat';
 import { MIN_LEAGUE_TEAMS } from '@/server/leagues/leagueCapacity';
 import { lockLeagueRow } from '@/server/leagues/leagueRowLock';
-import { enqueuePushOrSkip, onTheClockPushKey } from '@/server/notifications/pushOutbox';
+import { writeLeagueSystemMessage } from '@/server/leagues/social/socialSystemEvents';
+import {
+  enqueuePushOrSkip,
+  onTheClockPushKey,
+  pickUndonePushKey,
+} from '@/server/notifications/pushOutbox';
 import { resolveDraftStartPickTotal } from './draftStartPickTotal';
 import { createAutoPickRosterFit, noOpenRosterSpotMessage } from '@/lib/draft/autoPickRosterFit';
 import { PickWindowClosedError } from '../domain/pickWindowClosed';
@@ -1186,6 +1191,148 @@ export class DraftApplicationService {
     });
 
     return result;
+  }
+
+  /**
+   * Takes back the last pick of a paused draft, so the same team picks again with a full clock when it
+   * resumes. `overall` is the pick the commissioner saw: a second click, or a pick made since, is
+   * refused instead of taking back another one. Kept players are not picks and stay.
+   */
+  async undoLastPick(input: {
+    draftId: string;
+    actorUserId: string;
+    overall: number;
+  }): Promise<DraftCommandResult<LifecycleCommandData & { undoneOverall: number }>> {
+    const { draftId, actorUserId, overall } = input;
+
+    return draftRepository.transaction(async (tx) => {
+      const draft = await draftRepository.getDraftAggregate(tx, draftId);
+      if (!draft) {
+        throw new Error('not_found:Draft not found');
+      }
+
+      assertCanManageDraftCommand(draft, actorUserId, 'undo picks');
+
+      if (draft.status !== DraftStatus.PAUSED) {
+        throw new Error('bad_request:Pause the draft before you undo a pick');
+      }
+
+      const pick = await tx.pick.findFirst({
+        where: { draftId, isKeeper: false, overall: { lt: draft.currentPick } },
+        orderBy: { overall: 'desc' },
+        include: {
+          player: { select: { name: true } },
+          member: { select: { userId: true, teamName: true } },
+          draft: { select: { seasonId: true } },
+        },
+      });
+      if (!pick) throw new Error('bad_request:There is no pick to undo');
+      if (pick.overall !== overall) {
+        throw new Error('conflict:The last pick has changed. Check the board and try again.');
+      }
+
+      const turn = calculateDraftTurn(
+        draft.settings.draftType,
+        overall,
+        draft.participants,
+        draft.pickOwnerships
+      );
+      const undoneAt = new Date();
+      const schedulingVersion = draft.schedulingVersion + 1;
+      const pausedRemainingSeconds = draft.settings.pickSeconds;
+      const events = buildCommandEvents('draft:pick-undone');
+      const transition = await draftRepository.transitionDraftClock(tx, {
+        draftId,
+        leagueId: draft.leagueId,
+        currentSchedulingVersion: draft.schedulingVersion,
+        expectedStatus: DraftStatus.PAUSED,
+        expectedCurrentPick: draft.currentPick,
+        status: DraftStatus.PAUSED,
+        currentPick: overall,
+        round: turn.round,
+        direction: turn.direction,
+        pickStartedAt: null,
+        pickDeadlineAt: null,
+        pausedRemainingSeconds,
+        clockDurationSeconds: draft.settings.pickSeconds,
+        events: buildClockTransitionEvents({
+          events,
+          payload: {
+            status: DraftStatus.PAUSED,
+            schedulingVersion,
+            durationSeconds: draft.settings.pickSeconds,
+            serverNow: undoneAt.toISOString(),
+            pickStartedAt: null,
+            pickDeadlineAt: null,
+            pausedRemainingSeconds,
+          },
+        }),
+      });
+      if (transition.count !== 1) {
+        throw new Error('conflict:Draft scheduling changed');
+      }
+      await tx.pick.delete({ where: { id: pick.id } });
+      // These two turns start again, and an alert is queued once per turn number: forget the old ones.
+      await tx.notificationDelivery.deleteMany({
+        where: {
+          channel: 'PUSH',
+          eventKey: {
+            in: [overall, draft.currentPick].map((turn) => onTheClockPushKey(draftId, turn)),
+          },
+        },
+      });
+
+      const actor = await tx.leagueMember.findFirst({
+        where: { leagueId: draft.leagueId, userId: actorUserId },
+        select: { id: true, teamName: true },
+      });
+      await tx.leagueCompetitionAudit.create({
+        data: {
+          leagueId: draft.leagueId,
+          actorMemberId: actor?.id ?? null,
+          eventType: 'DRAFT_PICK_UNDONE',
+          payloadJson: {
+            draftId,
+            overall,
+            memberId: pick.memberId,
+            playerId: pick.playerId,
+            auto: pick.auto,
+            madeAt: pick.madeAt.toISOString(),
+          },
+        },
+      });
+      await writeLeagueSystemMessage(tx, {
+        leagueId: draft.leagueId,
+        seasonId: pick.draft.seasonId,
+        eventType: 'DRAFT_PICK_UNDONE',
+        relatedEntityId: pick.id,
+        content: `${actor?.teamName ?? 'A commissioner'} undid pick ${overall}: ${pick.member.teamName} had drafted ${pick.player.name}.`,
+      });
+      if (pick.member.userId !== actorUserId) {
+        await enqueuePushOrSkip(tx, {
+          leagueId: draft.leagueId,
+          userIds: [pick.member.userId],
+          preferenceKey: 'draftReminder',
+          eventKey: pickUndonePushKey(draftId, schedulingVersion),
+          eventType: 'DRAFT_ON_THE_CLOCK',
+          title: 'Your pick was undone',
+          body: ({ league }) =>
+            `Pick ${overall} in ${league} is yours again. Choose a player when the draft resumes.`,
+          path: `/draft/${encodeURIComponent(draftId)}`,
+        });
+      }
+
+      return {
+        draftId,
+        leagueId: draft.leagueId,
+        isComplete: false,
+        currentPick: overall,
+        events,
+        publishState: true,
+        outboxEventIds: transition.events.map((event) => event.id),
+        data: { status: DraftStatus.PAUSED, undoneOverall: overall, schedulingVersion },
+      };
+    });
   }
 
   async resumeDraft(input: {

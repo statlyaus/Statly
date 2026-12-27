@@ -367,6 +367,9 @@ export function toDraftRealtimeV2ClientDelta(
     };
   }
 
+  // A pick came off the board, so the room loads the board again.
+  if (envelope.event === 'draft:pick-undone') return null;
+
   if (envelope.event === 'draft:lobby-opened') {
     const lobby = envelope.data.event as DraftLobbyEventPayloadV2;
     return {

@@ -80,6 +80,18 @@ export function useDraft(draftId: string) {
     },
   });
 
+  // A pick that leaves the board was undone, and that player may be missing from the loaded pool.
+  const picks = board.data?.picks;
+  const lastPicks = useRef(picks);
+  useEffect(() => {
+    if (!picks) return;
+    const onBoard = new Set(picks.map((pick) => pick.id));
+    if (lastPicks.current?.some((pick) => !onBoard.has(pick.id))) {
+      void client.invalidateQueries({ queryKey: draftKeys.players(draftId) });
+    }
+    lastPicks.current = picks;
+  }, [client, draftId, picks]);
+
   const status = board.data?.status ?? room.data?.status;
   const running = status !== undefined && status !== 'COMPLETED' && !removed;
   const { socket, status: connection } = useLiveSocket(running);
