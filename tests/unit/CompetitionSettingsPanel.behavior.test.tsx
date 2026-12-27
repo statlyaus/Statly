@@ -209,3 +209,212 @@ describe('CompetitionSettingsPanel fixture generation', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('CompetitionSettingsPanel fixture editing', () => {
+  const teams = ['a', 'b', 'c', 'd'].map((id) => ({
+    id,
+    teamName: `Team ${id.toUpperCase()}`,
+    draftSlot: null,
+  }));
+  type Pairing = { id: string; homeMemberId: string; awayMemberId: string };
+  function publishedPayload(rounds: Array<{ status: string; matchups: Pairing[] }>) {
+    const payload = competitionPayload('AUTOMATIC');
+    return {
+      ...payload,
+      data: {
+        ...payload.data,
+        status: 'PUBLISHED',
+        fixtureVersion: 1,
+        teams,
+        rounds: rounds.map(({ status, matchups }, index) => ({
+          id: `round-${index + 1}`,
+          round: index + 1,
+          aflRound: null,
+          phase: 'REGULAR',
+          status,
+          startsAt: null,
+          fallbackLockAt: null,
+          matchups: matchups.map((matchup) => ({
+            ...matchup,
+            bracketKey: null,
+            byeMemberId: null,
+          })),
+        })),
+      },
+    };
+  }
+  const pairing = (id: string, homeMemberId = 'a', awayMemberId = 'b'): Pairing => ({
+    id,
+    homeMemberId,
+    awayMemberId,
+  });
+  const twoRounds = () =>
+    publishedPayload([
+      { status: 'OPEN', matchups: [pairing('m1')] },
+      { status: 'OPEN', matchups: [pairing('m2')] },
+    ]);
+  const fixture = (name: string) => within(screen.getByRole('group', { name }));
+  const isWrite = (init?: RequestInit) => Boolean(init?.method);
+
+  beforeEach(() => {
+    authenticatedFetchMock.mockReset();
+  });
+
+  it('keeps the picked round and unsaved changes to other rounds while one fixture saves', async () => {
+    let server = twoRounds();
+    let finishReload: () => void = () => {};
+    authenticatedFetchMock.mockImplementation((_url: string, init?: RequestInit) => {
+      if (isWrite(init)) {
+        server = publishedPayload([
+          { status: 'OPEN', matchups: [pairing('m1', 'c', 'b')] },
+          { status: 'OPEN', matchups: [pairing('m2')] },
+        ]);
+        return Promise.resolve(response({ success: true, data: {} }));
+      }
+      if (server.data.rounds[0].matchups[0].homeMemberId === 'a') {
+        return Promise.resolve(response(server));
+      }
+      return new Promise((resolve) => {
+        finishReload = () => resolve(response(server));
+      });
+    });
+    render(<Harness leagueId="league-1" />);
+
+    fireEvent.change(await screen.findByLabelText('Round'), { target: { value: 'round-2' } });
+    fireEvent.change(fixture('Round 2, fixture').getByLabelText('Away team'), {
+      target: { value: 'd' },
+    });
+    fireEvent.change(fixture('Round 1, fixture').getByLabelText('Home team'), {
+      target: { value: 'c' },
+    });
+    fireEvent.click(fixture('Round 1, fixture').getByRole('button', { name: 'Save fixture' }));
+
+    expect(await screen.findByText(/Round 1 fixture saved/)).toBeInTheDocument();
+    expect(screen.queryByText('Loading competition settings.')).not.toBeInTheDocument();
+    expect(
+      fixture('Round 2, fixture').getByRole('button', { name: 'Save fixture' })
+    ).toBeDisabled();
+    finishReload();
+
+    await waitFor(() =>
+      expect(
+        fixture('Round 2, fixture').getByRole('button', { name: 'Save fixture' })
+      ).toBeEnabled()
+    );
+    expect(screen.getByLabelText('Round')).toHaveValue('round-2');
+    expect(fixture('Round 2, fixture').getByLabelText('Away team')).toHaveValue('d');
+    expect(fixture('Round 1, fixture').getByLabelText('Home team')).toHaveValue('c');
+  });
+
+  it('empties the new-fixture row once the added fixture is listed', async () => {
+    let added = false;
+    authenticatedFetchMock.mockImplementation((_url: string, init?: RequestInit) => {
+      if (isWrite(init)) added = true;
+      return Promise.resolve(
+        response(
+          isWrite(init)
+            ? { success: true, data: {} }
+            : publishedPayload([{ status: 'OPEN', matchups: added ? [pairing('m1')] : [] }])
+        )
+      );
+    });
+    render(<Harness leagueId="league-1" />);
+
+    await screen.findByLabelText('Round');
+    const newRow = fixture('Round 1, new fixture');
+    fireEvent.change(newRow.getByLabelText('Home team'), { target: { value: 'a' } });
+    fireEvent.change(newRow.getByLabelText('Away team'), { target: { value: 'b' } });
+    fireEvent.click(newRow.getByRole('button', { name: 'Add fixture' }));
+
+    await screen.findByRole('group', { name: 'Round 1, fixture' });
+    await waitFor(() =>
+      expect(fixture('Round 1, new fixture').getByLabelText('Home team')).toHaveValue('')
+    );
+    expect(fixture('Round 1, new fixture').getByLabelText('Away team')).toHaveValue('');
+  });
+
+  it('keeps showing what was saved when the reload after it fails', async () => {
+    let saved = false;
+    authenticatedFetchMock.mockImplementation((_url: string, init?: RequestInit) => {
+      if (isWrite(init)) {
+        saved = true;
+        return Promise.resolve(response({ success: true, data: {} }));
+      }
+      return Promise.resolve(saved ? response(null, false) : response(twoRounds()));
+    });
+    render(<Harness leagueId="league-1" />);
+
+    await screen.findByLabelText('Round');
+    fireEvent.change(fixture('Round 1, fixture').getByLabelText('Home team'), {
+      target: { value: 'c' },
+    });
+    fireEvent.click(fixture('Round 1, fixture').getByRole('button', { name: 'Save fixture' }));
+
+    expect(await screen.findByText(/Competition settings did not load/)).toBeInTheDocument();
+    expect(fixture('Round 1, fixture').getByLabelText('Home team')).toHaveValue('c');
+  });
+
+  it("shows a finalised round's own teams, not an unsaved change made before it finalised", async () => {
+    let saved = false;
+    authenticatedFetchMock.mockImplementation((_url: string, init?: RequestInit) => {
+      if (isWrite(init)) {
+        saved = true;
+        return Promise.resolve(response({ success: true, data: {} }));
+      }
+      return Promise.resolve(
+        response(
+          publishedPayload([
+            { status: saved ? 'FINAL' : 'OPEN', matchups: [pairing('m1')] },
+            { status: 'OPEN', matchups: [pairing('m2')] },
+          ])
+        )
+      );
+    });
+    render(<Harness leagueId="league-1" />);
+
+    await screen.findByLabelText('Round');
+    fireEvent.change(fixture('Round 1, fixture').getByLabelText('Home team'), {
+      target: { value: 'c' },
+    });
+    fireEvent.click(fixture('Round 2, fixture').getByRole('button', { name: 'Save fixture' }));
+
+    expect(await screen.findByText('Team A v Team B')).toBeInTheDocument();
+  });
+
+  it('drops the old league and its unsaved changes when the league changes', async () => {
+    let finishSecond: () => void = () => {};
+    authenticatedFetchMock.mockImplementation((url: string) =>
+      url.includes('/league-1/')
+        ? Promise.resolve(response(twoRounds()))
+        : new Promise((resolve) => {
+            finishSecond = () => resolve(response(twoRounds()));
+          })
+    );
+    const { rerender } = render(<Harness leagueId="league-1" />);
+    await screen.findByLabelText('Round');
+    fireEvent.change(fixture('Round 1, new fixture').getByLabelText('Home team'), {
+      target: { value: 'c' },
+    });
+
+    rerender(<Harness leagueId="league-2" />);
+    expect(screen.getByText('Loading competition settings.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Round')).not.toBeInTheDocument();
+    finishSecond();
+
+    await screen.findByLabelText('Round');
+    expect(fixture('Round 1, new fixture').getByLabelText('Home team')).toHaveValue('');
+  });
+
+  it('offers another try when the first load fails', async () => {
+    authenticatedFetchMock
+      .mockResolvedValueOnce(response(null, false))
+      .mockResolvedValue(response(twoRounds()));
+    render(<Harness leagueId="league-1" />);
+
+    expect(await screen.findByText(/Competition settings did not load/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByLabelText('Round')).toBeInTheDocument();
+    expect(screen.queryByText(/Competition settings did not load/)).not.toBeInTheDocument();
+  });
+});

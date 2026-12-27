@@ -12,7 +12,6 @@ import {
   ShieldCheck,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { EmptyState } from '@/components/ui/EmptyState';
 import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
@@ -20,7 +19,9 @@ import { formatLeagueTime } from '@/lib/leagueTime';
 import type { SocialMessage } from '@/types/social';
 
 import SafeSocialText from './SafeSocialText';
-import { isNearBottom } from './socialTimelineHelpers';
+import ShowNewButton from './ShowNewButton';
+import { TIMELINE_PAGE_HEIGHT } from './socialTimelineHelpers';
+import { useTimelineScroll } from './useTimelineScroll';
 
 interface ActivityPanelProps {
   activity: SocialMessage[];
@@ -28,6 +29,8 @@ interface ActivityPanelProps {
   loading: boolean;
   loadingEarlier: boolean;
   error?: string | null;
+  /** Why the last "Load earlier activity" failed. */
+  earlierError?: string | null;
   visible?: boolean;
   compact?: boolean;
   onRetry: () => Promise<void> | void;
@@ -134,6 +137,7 @@ export default function ActivityPanel({
   loading,
   loadingEarlier,
   error,
+  earlierError,
   visible = true,
   compact = false,
   onRetry,
@@ -141,66 +145,12 @@ export default function ActivityPanel({
   onLatestVisibleChange,
   onDiscuss,
 }: ActivityPanelProps): React.JSX.Element {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const previousLastIdRef = useRef<string | null>(null);
-  const previousScrollHeightRef = useRef<number | null>(null);
-  const hasInitializedRef = useRef(false);
-  const [newActivityCount, setNewActivityCount] = useState(0);
-  const latestActivity = activity.at(-1);
-
-  useLayoutEffect(() => {
-    const element = scrollRef.current;
-    if (!visible || !element) {
-      onLatestVisibleChange?.(false);
-      return;
-    }
-    onLatestVisibleChange?.(isNearBottom(element));
-  }, [onLatestVisibleChange, visible]);
-
-  useEffect(() => {
-    const element = scrollRef.current;
-    if (!visible || !element || !latestActivity) return;
-
-    if (!hasInitializedRef.current) {
-      element.scrollTop = element.scrollHeight;
-      hasInitializedRef.current = true;
-      previousLastIdRef.current = latestActivity.id;
-      onLatestVisibleChange?.(true);
-      return;
-    }
-
-    if (previousLastIdRef.current === latestActivity.id) return;
-    const shouldFollow = isNearBottom(element);
-    previousLastIdRef.current = latestActivity.id;
-    if (shouldFollow) {
-      element.scrollTop = element.scrollHeight;
-      setNewActivityCount(0);
-      onLatestVisibleChange?.(true);
-    } else {
-      setNewActivityCount((count) => count + 1);
-    }
-  }, [latestActivity, onLatestVisibleChange, visible]);
-
-  useEffect(() => {
-    const element = scrollRef.current;
-    if (!element || previousScrollHeightRef.current === null || loadingEarlier) return;
-    element.scrollTop += element.scrollHeight - previousScrollHeightRef.current;
-    previousScrollHeightRef.current = null;
-  }, [activity.length, loadingEarlier]);
-
-  function handleLoadEarlier(): void {
-    if (scrollRef.current) {
-      previousScrollHeightRef.current = scrollRef.current.scrollHeight;
-    }
-    void onLoadEarlier();
-  }
-
-  function jumpToLatest(): void {
-    const element = scrollRef.current;
-    if (element) element.scrollTop = element.scrollHeight;
-    setNewActivityCount(0);
-    onLatestVisibleChange?.(true);
-  }
+  const { scrollRef, onScroll, newCount, beforeLoadEarlier, jumpToLatest } = useTimelineScroll({
+    items: activity,
+    visible,
+    loadingEarlier,
+    onLatestVisibleChange,
+  });
 
   return (
     <section
@@ -221,26 +171,28 @@ export default function ActivityPanel({
       <div className="relative min-h-0 flex-1">
         <div
           ref={scrollRef}
-          className={`h-full overflow-y-auto ${compact ? 'min-h-0 px-3 py-2' : 'min-h-64 px-4 py-3'}`}
+          className={`h-full overflow-y-auto ${compact ? 'min-h-0 px-3 py-2' : `px-4 py-3 ${TIMELINE_PAGE_HEIGHT}`}`}
           aria-busy={loading || loadingEarlier}
-          onScroll={(event) => {
-            const latestIsVisible = isNearBottom(event.currentTarget);
-            onLatestVisibleChange?.(latestIsVisible);
-            if (latestIsVisible) {
-              setNewActivityCount(0);
-            }
-          }}
+          onScroll={onScroll}
         >
           {hasEarlierActivity ? (
-            <div className="mb-4 flex justify-center">
+            <div className="mb-4 flex flex-col items-center gap-2">
               <button
                 type="button"
-                onClick={handleLoadEarlier}
+                onClick={() => {
+                  beforeLoadEarlier();
+                  void onLoadEarlier();
+                }}
                 disabled={loadingEarlier}
                 className={buttonStyles({ size: 'sm' })}
               >
                 {loadingEarlier ? 'Loading…' : 'Load earlier activity'}
               </button>
+              {earlierError ? (
+                <p role="alert" className="text-sm text-destructive-text">
+                  {earlierError}
+                </p>
+              ) : null}
             </div>
           ) : null}
 
@@ -326,21 +278,7 @@ export default function ActivityPanel({
           )}
         </div>
 
-        {newActivityCount > 0 ? (
-          <button
-            type="button"
-            onClick={jumpToLatest}
-            className={buttonStyles({
-              variant: 'primary',
-              size: 'sm',
-              className: 'absolute bottom-3 left-1/2 z-10 -translate-x-1/2 shadow-hard',
-            })}
-          >
-            {newActivityCount === 1
-              ? 'Show 1 new activity item'
-              : `Show ${newActivityCount} new activity items`}
-          </button>
-        ) : null}
+        <ShowNewButton count={newCount} noun="activity item" onClick={jumpToLatest} />
       </div>
     </section>
   );

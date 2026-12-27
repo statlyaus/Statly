@@ -3,7 +3,8 @@
 import { Calendar } from 'lucide-react';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import Modal from '@/components/ui/Modal';
-import { formatRound, formatStatlyZCell, getResultBadge } from './matchLogFormat';
+import { formatStatlyZ } from '../players/playerDetailHelpers';
+import { formatMatchDate, formatRound } from './matchLogFormat';
 import type { MatchLog } from '@/types/matchLogs';
 import type { MatchLogTableState } from './useMatchLogTableState';
 
@@ -37,7 +38,7 @@ export function MatchLogDetailModal({
         <div className="bg-muted p-3">
           <div className="text-xs font-medium text-muted-foreground">Statly Z</div>
           <div className="text-2xl font-semibold tabular-nums text-foreground">
-            {formatStatlyZCell(selectedMatch.totalValue)}
+            {formatStatlyZ(selectedMatch.totalValue ?? null)}
           </div>
         </div>
         <div className="bg-muted p-3">
@@ -64,12 +65,6 @@ export function MatchLogDetailModal({
             {selectedMatch.tackles ?? '-'}
           </div>
         </div>
-        <div className="bg-muted p-3">
-          <div className="text-xs font-medium text-muted-foreground">Result</div>
-          <div className="text-2xl font-semibold tabular-nums text-foreground">
-            {getResultBadge(selectedMatch.result)}
-          </div>
-        </div>
       </div>
 
       {(selectedMatch.venue || selectedMatch.matchDate) && (
@@ -91,7 +86,7 @@ export function MatchLogDetailModal({
             {selectedMatch.matchDate && (
               <div className="flex items-center gap-2">
                 <Calendar aria-hidden="true" className="w-4 h-4 text-muted-foreground" />
-                <span>Date: {selectedMatch.matchDate}</span>
+                <span>Date: {formatMatchDate(selectedMatch.matchDate)}</span>
               </div>
             )}
           </div>

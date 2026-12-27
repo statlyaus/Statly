@@ -5,7 +5,12 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 import { focusOutline } from '@/components/ui/controlStyles';
 import { mentionsToText, textToMentions } from '@/lib/socialMentions';
-import type { SocialAuthor, SocialMessage, SocialReportReason } from '@/types/social';
+import {
+  SOCIAL_MESSAGE_MAX_LENGTH,
+  type SocialAuthor,
+  type SocialMessage,
+  type SocialReportReason,
+} from '@/types/social';
 
 import DiscussionContextCard from './DiscussionContextCard';
 import GiphyMessageMedia from './GiphyMessageMedia';
@@ -189,7 +194,7 @@ export default function ChatMessageRow({
                 <MessageEditForm
                   // Mentions edit as `@Team Name` and go back to tokens on save.
                   initialContent={mentionsToText(message.content, mentions)}
-                  maxLength={1000}
+                  maxLength={SOCIAL_MESSAGE_MAX_LENGTH}
                   onCancel={closeOptions}
                   onSave={async (content) => {
                     await onEdit(message.id, textToMentions(content, mentions));

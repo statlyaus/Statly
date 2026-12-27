@@ -4,15 +4,10 @@ import { Eye } from 'lucide-react';
 import { ClubSquare } from '@/components/ui/ClubSquare';
 import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
-import {
-  formatNumberCell,
-  formatRound,
-  formatStatlyZCell,
-  formatVenue,
-  getValueColor,
-  getValueIndicator,
-} from './matchLogFormat';
+import { formatStatlyZ } from '../players/playerDetailHelpers';
+import { formatNumberCell, formatRound, getValueColor, getValueIndicator } from './matchLogFormat';
 import { SortButton } from './MatchLogTableParts';
+import { sortLabels } from './matchLogTableTypes';
 import type { MatchLogTableState } from './useMatchLogTableState';
 
 // Separate borders keep the sticky head's rule in place, so head cells carry their own rule.
@@ -27,15 +22,40 @@ const stickyHead = 'z-20 bg-muted';
 const stickyBody =
   'z-[1] bg-background transition-colors group-hover:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))]';
 
+const statColumns = [
+  { field: 'goals', heading: 'Goals' },
+  { field: 'disposals', heading: 'D' },
+  { field: 'marks', heading: 'M' },
+  { field: 'tackles', heading: 'T' },
+  { field: 'clearances', heading: 'CLR' },
+  { field: 'inside50s', heading: 'I50' },
+  { field: 'rebound50s', heading: 'R50' },
+  { field: 'hitouts', heading: 'HO' },
+] as const;
+
+function StatlyZValue({ value, averageZ }: { value: number | null; averageZ: number | null }) {
+  const indicator = getValueIndicator(value, averageZ);
+  return (
+    <span className="inline-flex items-center justify-end gap-1">
+      {indicator ? (
+        <>
+          <span aria-hidden="true" className="text-[0.6875rem]">
+            {indicator.symbol}
+          </span>
+          <span className="sr-only">{indicator.label}</span>
+        </>
+      ) : null}
+      <span>{formatStatlyZ(value)}</span>
+    </span>
+  );
+}
+
 /** The sortable match log table. */
 export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
   const {
     playerName,
-    onMatchSelect,
-    showAdvancedStats,
-    compact,
     setSelectedMatch,
-    stats,
+    averageZ,
     filteredAndSortedLogs,
     sortField,
     sortDirection,
@@ -51,31 +71,24 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
       // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Scrollable table needs a keyboard-scroll target.
       tabIndex={0}
       role="region"
-      aria-label={`${playerName ?? 'Player'} match logs`}
+      aria-label={`${playerName} match logs`}
       className={cn(
         tableStyles.frame,
-        'max-w-full overflow-x-auto [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2 lg:max-h-[680px] lg:overflow-auto print:max-h-none print:overflow-visible'
+        'relative max-w-full overflow-x-auto [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2 lg:max-h-[680px] lg:overflow-auto print:max-h-none print:overflow-visible'
       )}
     >
       <table
         className={cn(tableStyles.table, 'table-fixed border-separate border-spacing-0')}
-        style={{ minWidth: compact ? 540 : 820 }}
-        aria-label={`${playerName ?? 'Player'} match logs table`}
+        style={{ minWidth: 820 }}
+        aria-label={`${playerName} match logs table`}
         aria-rowcount={filteredAndSortedLogs.length + 1}
       >
         <colgroup>
           <col className="w-20" />
           <col className="w-32" />
-          {!compact && <col className="w-16" />}
-          <col className="w-14" />
-          <col className="w-14" />
-          <col className="w-14" />
-          <col className="w-14" />
-          {!compact && <col className="w-14" />}
-          {!compact && <col className="w-14" />}
-          {!compact && <col className="w-14" />}
-          <col className="w-24" />
-          {!compact && <col className="w-24" />}
+          <col className="w-16" />
+          <col className="w-14" span={7} />
+          <col className="w-24" span={2} />
         </colgroup>
         <thead className="sticky top-0 z-10 border-b border-border bg-muted text-sm font-medium text-muted-foreground print:static">
           <tr className={cn(tableStyles.headRow, 'bg-transparent')}>
@@ -84,7 +97,7 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
               aria-sort={ariaSort('season')}
               className={cn(headCell, stickySeason, stickyHead)}
             >
-              <SortButton {...sortProps} field="season" label="season">
+              <SortButton {...sortProps} field="season">
                 Season
               </SortButton>
             </th>
@@ -93,123 +106,29 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
               aria-sort={ariaSort('round')}
               className={cn(headCell, stickyRound, stickyHead)}
             >
-              <SortButton {...sortProps} field="round" label="round">
+              <SortButton {...sortProps} field="round">
                 Round
               </SortButton>
             </th>
-            {!compact && (
-              <th scope="col" aria-sort={ariaSort('goals')} className={headNumberCell}>
-                <SortButton {...sortProps} field="goals" label="goals" align="right">
-                  Goals
+            {statColumns.map(({ field, heading }) => (
+              <th key={field} scope="col" aria-sort={ariaSort(field)} className={headNumberCell}>
+                <SortButton {...sortProps} field={field} align="right">
+                  <abbr title={sortLabels[field]} className="no-underline">
+                    {heading}
+                  </abbr>
                 </SortButton>
               </th>
-            )}
-            <th scope="col" aria-sort={ariaSort('disposals')} className={headNumberCell}>
-              <SortButton {...sortProps} field="disposals" label="disposals" align="right">
-                <abbr title="Disposals" className="no-underline">
-                  D
-                </abbr>
-              </SortButton>
-            </th>
-            <th scope="col" aria-sort={ariaSort('marks')} className={headNumberCell}>
-              <SortButton {...sortProps} field="marks" label="marks" align="right">
-                <abbr title="Marks" className="no-underline">
-                  M
-                </abbr>
-              </SortButton>
-            </th>
-            <th scope="col" aria-sort={ariaSort('tackles')} className={headNumberCell}>
-              <SortButton {...sortProps} field="tackles" label="tackles" align="right">
-                <abbr title="Tackles" className="no-underline">
-                  T
-                </abbr>
-              </SortButton>
-            </th>
-            <th scope="col" aria-sort={ariaSort('clearances')} className={headNumberCell}>
-              <SortButton {...sortProps} field="clearances" label="clearances" align="right">
-                <abbr title="Clearances" className="no-underline">
-                  CLR
-                </abbr>
-              </SortButton>
-            </th>
-            {!compact && (
-              <>
-                <th scope="col" aria-sort={ariaSort('inside50s')} className={headNumberCell}>
-                  <SortButton {...sortProps} field="inside50s" label="inside 50s" align="right">
-                    <abbr title="Inside 50s" className="no-underline">
-                      I50
-                    </abbr>
-                  </SortButton>
-                </th>
-                <th scope="col" aria-sort={ariaSort('rebound50s')} className={headNumberCell}>
-                  <SortButton {...sortProps} field="rebound50s" label="rebound 50s" align="right">
-                    <abbr title="Rebound 50s" className="no-underline">
-                      R50
-                    </abbr>
-                  </SortButton>
-                </th>
-                <th scope="col" aria-sort={ariaSort('hitouts')} className={headNumberCell}>
-                  <SortButton {...sortProps} field="hitouts" label="hit-outs" align="right">
-                    <abbr title="Hit-outs" className="no-underline">
-                      HO
-                    </abbr>
-                  </SortButton>
-                </th>
-              </>
-            )}
+            ))}
             <th scope="col" aria-sort={ariaSort('totalValue')} className={headNumberCell}>
-              <SortButton {...sortProps} field="totalValue" label="Statly Z" align="right">
+              <SortButton {...sortProps} field="totalValue" align="right">
                 <abbr title="Statly Z-score across nine categories" className="no-underline">
                   Statly Z
                 </abbr>
               </SortButton>
             </th>
-            {showAdvancedStats && !compact && (
-              <>
-                <th
-                  scope="col"
-                  aria-sort={ariaSort('superCoachScore')}
-                  className={cn(headNumberCell, 'px-2 py-2')}
-                >
-                  <SortButton
-                    {...sortProps}
-                    field="superCoachScore"
-                    label="SuperCoach score"
-                    align="right"
-                  >
-                    <abbr title="SuperCoach score" className="no-underline">
-                      SC Score
-                    </abbr>
-                  </SortButton>
-                </th>
-                <th
-                  scope="col"
-                  aria-sort={ariaSort('dreamTeamScore')}
-                  className={cn(headNumberCell, 'px-2 py-2')}
-                >
-                  <SortButton
-                    {...sortProps}
-                    field="dreamTeamScore"
-                    label="Dream Team score"
-                    align="right"
-                  >
-                    <abbr title="Dream Team score" className="no-underline">
-                      DT Score
-                    </abbr>
-                  </SortButton>
-                </th>
-                <th scope="col" className={cn(headNumberCell, 'px-2 py-2')}>
-                  <abbr title="Time on ground" className="no-underline">
-                    TOG%
-                  </abbr>
-                </th>
-              </>
-            )}
-            {!compact && (
-              <th scope="col" className={headNumberCell}>
-                Actions
-              </th>
-            )}
+            <th scope="col" className={headNumberCell}>
+              Actions
+            </th>
           </tr>
         </thead>
         <tbody className="bg-background">
@@ -221,28 +140,10 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
                 'group',
                 // Separate borders keep the sticky head's rule, so the row rule sits on its cells.
                 '[&:last-child>td]:border-b-0 [&>td]:border-b [&>td]:border-border',
-                'cursor-pointer duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+                'cursor-pointer duration-200'
               )}
-              // The full table has a View button in every row, so only the compact table
-              // makes the row itself a keyboard stop.
-              tabIndex={compact ? 0 : undefined}
-              aria-label={
-                compact
-                  ? `${log.season ?? 'Unknown season'} round ${formatRound(log.round)} versus ${log.opponent} at ${formatVenue(log.venue)}. Press Enter to review.`
-                  : undefined
-              }
               aria-rowindex={index + 2}
-              onClick={() => {
-                setSelectedMatch(log);
-                onMatchSelect?.(log);
-              }}
-              onKeyDown={(event) => {
-                if (compact && (event.key === 'Enter' || event.key === ' ')) {
-                  event.preventDefault();
-                  setSelectedMatch(log);
-                  onMatchSelect?.(log);
-                }
-              }}
+              onClick={() => setSelectedMatch(log)}
             >
               <td
                 className={cn(
@@ -267,70 +168,35 @@ export function MatchLogGrid({ table }: { table: MatchLogTableState }) {
                   <ClubSquare club={log.opponent} />
                 </div>
               </td>
-              {!compact && <td className={numberCell}>{formatNumberCell(log.goals)}</td>}
-              <td className={numberCell}>{formatNumberCell(log.disposals)}</td>
-              <td className={numberCell}>{formatNumberCell(log.marks)}</td>
-              <td className={numberCell}>{formatNumberCell(log.tackles)}</td>
-              <td className={numberCell}>{formatNumberCell(log.clearances)}</td>
-              {!compact && (
-                <>
-                  <td className={numberCell}>{formatNumberCell(log.inside50s)}</td>
-                  <td className={numberCell}>{formatNumberCell(log.rebound50s)}</td>
-                  <td className={numberCell}>{formatNumberCell(log.hitouts)}</td>
-                </>
-              )}
+              {statColumns.map(({ field }) => (
+                <td key={field} className={numberCell}>
+                  {formatNumberCell(log[field])}
+                </td>
+              ))}
               <td
                 className={cn(
                   tableStyles.td,
                   tableStyles.number,
                   'px-3 font-semibold',
-                  stats ? getValueColor(log.totalValue, stats.avgStatlyValue) : ''
+                  getValueColor(log.totalValue, averageZ)
                 )}
               >
-                {typeof log.totalValue === 'number' && Number.isFinite(log.totalValue)
-                  ? (() => {
-                      const indicator = stats
-                        ? getValueIndicator(log.totalValue, stats.avgStatlyValue)
-                        : null;
-                      return (
-                        <span className="inline-flex items-center justify-end gap-1">
-                          {indicator ? (
-                            <>
-                              <span aria-hidden="true" className="text-[0.6875rem]">
-                                {indicator.symbol}
-                              </span>
-                              <span className="sr-only">{indicator.label}</span>
-                            </>
-                          ) : null}
-                          <span>{formatStatlyZCell(log.totalValue)}</span>
-                        </span>
-                      );
-                    })()
-                  : '-'}
+                <StatlyZValue value={log.totalValue ?? null} averageZ={averageZ} />
               </td>
-              {showAdvancedStats && !compact && (
-                <>
-                  <td className={numberCell}>{log.superCoachScore ?? '—'}</td>
-                  <td className={numberCell}>{log.dreamTeamScore ?? '—'}</td>
-                  <td className={numberCell}>{log.timeOnGround ? `${log.timeOnGround}%` : '-'}</td>
-                </>
-              )}
-              {!compact && (
-                <td className={cn(tableStyles.td, tableStyles.number, 'px-3')}>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedMatch(log);
-                    }}
-                    className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 gap-1 px-3 text-xs')}
-                    aria-label={`View ${log.season ?? 'unknown season'} round ${formatRound(log.round)} against ${log.opponent}`}
-                  >
-                    <Eye aria-hidden="true" className="size-4" />
-                    View
-                  </button>
-                </td>
-              )}
+              <td className={cn(tableStyles.td, tableStyles.number, 'px-3')}>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedMatch(log);
+                  }}
+                  className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 gap-1 px-3 text-xs')}
+                  aria-label={`View ${log.season ?? 'unknown season'} round ${formatRound(log.round)} against ${log.opponent}`}
+                >
+                  <Eye aria-hidden="true" className="size-4" />
+                  View
+                </button>
+              </td>
             </tr>
           ))}
         </tbody>

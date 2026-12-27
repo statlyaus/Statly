@@ -19,6 +19,35 @@ const LOAD_FAILED = 'Competition settings did not load. Try again in a few minut
 const CHANGE_UNCONFIRMED =
   'We cannot confirm your change was saved. Reload the page to check, then try again.';
 
+/** Every row the fixture editor can show: what is saved, with any unsaved change over it. */
+function buildFixtureDrafts(
+  snapshot: CompetitionSnapshot | null,
+  edits: Record<string, Partial<FixtureDraft>>
+): Record<string, FixtureDraft> {
+  const drafts: Record<string, FixtureDraft> = {};
+  for (const { round, status, matchups } of snapshot?.rounds ?? []) {
+    for (const { id, homeMemberId, awayMemberId, byeMemberId } of matchups) {
+      drafts[id] = {
+        matchupId: id,
+        homeMemberId: homeMemberId ?? '',
+        awayMemberId: awayMemberId ?? '',
+        byeMemberId: byeMemberId ?? '',
+        // A finalised round is read-only, so it shows its result and never an unsaved change.
+        ...(status === 'FINAL' ? undefined : edits[id]),
+      };
+    }
+    const newKey = `new-${round}`;
+    drafts[newKey] = {
+      matchupId: null,
+      homeMemberId: '',
+      awayMemberId: '',
+      byeMemberId: '',
+      ...edits[newKey],
+    };
+  }
+  return drafts;
+}
+
 /** Loads the league's competition and runs the commissioner's rule, deadline and fixture changes. */
 export function useCompetitionSettings({
   leagueId,
@@ -26,20 +55,30 @@ export function useCompetitionSettings({
   fixtureGenerationMode,
   onFixtureGenerationModeChange,
 }: CompetitionSettingsPanelProps) {
-  const [snapshot, setSnapshot] = useState<CompetitionSnapshot | null>(null);
+  const [loaded, setLoaded] = useState<{ leagueId: string; snapshot: CompetitionSnapshot } | null>(
+    null
+  );
   const [rules, setRules] = useState<CompetitionRules | null>(null);
   const [excludedRounds, setExcludedRounds] = useState('');
   const [message, setMessage] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isFetching, setIsFetching] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [fallbackRound, setFallbackRound] = useState('');
   const [fallbackLockAt, setFallbackLockAt] = useState('');
-  const [fixtureDrafts, setFixtureDrafts] = useState<Record<string, FixtureDraft>>({});
+  // Only what has been changed and not saved yet, by matchup id or `new-<round>`.
+  const [fixtureEdits, setFixtureEdits] = useState<Record<string, Partial<FixtureDraft>>>({});
   const loadGenerationRef = useRef(0);
   const loadAbortControllerRef = useRef<AbortController | null>(null);
   const mutationGenerationRef = useRef(0);
   const mutationAbortControllerRef = useRef<AbortController | null>(null);
 
+  const snapshot = loaded?.leagueId === leagueId ? loaded.snapshot : null;
+  // A reload after a save keeps the panel up. Another league's snapshot is never shown.
+  const isLoading = !snapshot && (isFetching || loaded !== null);
+  const fixtureDrafts = useMemo(
+    () => buildFixtureDrafts(snapshot, fixtureEdits),
+    [fixtureEdits, snapshot]
+  );
   const isPublished = snapshot?.status !== 'SETUP';
   const canManage = Boolean(snapshot?.canManage);
   const editable = canManage && !isPublished && !isSaving;
@@ -56,13 +95,13 @@ export function useCompetitionSettings({
   onFixtureGenerationModeChangeRef.current = onFixtureGenerationModeChange;
 
   const loadSnapshot = useCallback(
-    async ({ preserveMessage = false }: { preserveMessage?: boolean } = {}) => {
+    async ({ preserveMessage = false }: { preserveMessage?: boolean } = {}): Promise<boolean> => {
       const controller = new AbortController();
       const generation = loadGenerationRef.current + 1;
       loadGenerationRef.current = generation;
       loadAbortControllerRef.current?.abort();
       loadAbortControllerRef.current = controller;
-      setIsLoading(true);
+      setIsFetching(true);
       try {
         const response = await authenticatedFetch(
           `/api/leagues/${leagueId}/competition`,
@@ -72,46 +111,29 @@ export function useCompetitionSettings({
         // An outage can answer with no body, which is not JSON.
         const payload = await response.json().catch(() => null);
         if (!response.ok || !payload?.success) throw new Error(payload?.error ?? LOAD_FAILED);
-        if (controller.signal.aborted || generation !== loadGenerationRef.current) return;
+        if (controller.signal.aborted || generation !== loadGenerationRef.current) return false;
 
         const nextSnapshot = payload.data as CompetitionSnapshot;
-        setSnapshot(nextSnapshot);
+        setLoaded({ leagueId, snapshot: nextSnapshot });
         setRules(nextSnapshot.rules);
         onFixtureGenerationModeChangeRef.current(nextSnapshot.rules.fixtureGenerationMode);
         setExcludedRounds(nextSnapshot.rules.excludedAflRounds.join(', '));
-        setFixtureDrafts(
-          Object.fromEntries(
-            nextSnapshot.rounds.flatMap((competitionRound) => [
-              ...competitionRound.matchups.map((matchup) => [
-                matchup.id,
-                {
-                  matchupId: matchup.id,
-                  homeMemberId: matchup.homeMemberId ?? '',
-                  awayMemberId: matchup.awayMemberId ?? '',
-                  byeMemberId: matchup.byeMemberId ?? '',
-                },
-              ]),
-              [
-                `new-${competitionRound.round}`,
-                { matchupId: null, homeMemberId: '', awayMemberId: '', byeMemberId: '' },
-              ],
-            ])
-          )
-        );
         if (!preserveMessage) setMessage(null);
+        return true;
       } catch (error) {
         if (
           controller.signal.aborted ||
           generation !== loadGenerationRef.current ||
           isAbortError(error)
         ) {
-          return;
+          return false;
         }
         setMessage(error instanceof Error ? error.message : LOAD_FAILED);
+        return false;
       } finally {
         if (generation === loadGenerationRef.current) {
           if (loadAbortControllerRef.current === controller) loadAbortControllerRef.current = null;
-          setIsLoading(false);
+          setIsFetching(false);
         }
       }
     },
@@ -123,6 +145,8 @@ export function useCompetitionSettings({
     mutationAbortControllerRef.current = null;
     mutationGenerationRef.current += 1;
     setIsSaving(false);
+    setLoaded(null);
+    setFixtureEdits({});
     void loadSnapshot();
     return () => {
       loadAbortControllerRef.current?.abort();
@@ -255,6 +279,16 @@ export function useCompetitionSettings({
     });
   }
 
+  function editFixture(draftKey: string, patch: Partial<FixtureDraft>) {
+    setFixtureEdits((current) => ({ ...current, [draftKey]: { ...current[draftKey], ...patch } }));
+  }
+
+  /** Drops one row's edit once the reload shows the saved fixture, so a failed reload keeps it. */
+  async function reloadSavedFixture(draftKey: string) {
+    if (!(await loadSnapshot({ preserveMessage: true }))) return;
+    setFixtureEdits(({ [draftKey]: _saved, ...unsaved }) => unsaved);
+  }
+
   async function saveFixture(round: number, draftKey: string) {
     const draft = fixtureDrafts[draftKey];
     if (!draft) return;
@@ -274,7 +308,7 @@ export function useCompetitionSettings({
         setMessage(
           `Round ${round} fixture saved. Any affected matchup score was cleared, and standings were recalculated when required.`
         );
-        await loadSnapshot({ preserveMessage: true });
+        await reloadSavedFixture(draftKey);
       },
     });
   }
@@ -285,7 +319,7 @@ export function useCompetitionSettings({
       body: { action: 'DELETE_FIXTURE', round, matchupId },
       onSaved: async () => {
         setMessage(`Round ${round} fixture deleted.`);
-        await loadSnapshot({ preserveMessage: true });
+        await reloadSavedFixture(matchupId);
       },
     });
   }
@@ -300,13 +334,14 @@ export function useCompetitionSettings({
     setExcludedRounds,
     message,
     isLoading,
+    loadSnapshot,
     isSaving,
     fallbackRound,
     setFallbackRound,
     fallbackLockAt,
     setFallbackLockAt,
     fixtureDrafts,
-    setFixtureDrafts,
+    editFixture,
     isPublished,
     canManage,
     editable,

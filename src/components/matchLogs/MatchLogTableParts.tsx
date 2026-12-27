@@ -2,11 +2,10 @@
 
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { focusOutline } from '@/components/ui/controlStyles';
-import type { SortDirection, SortField } from './matchLogTableTypes';
+import { sortLabels, type SortDirection, type SortField } from './matchLogTableTypes';
 
 export const SortButton = ({
   field,
-  label,
   children,
   align = 'left',
   sortField,
@@ -14,26 +13,21 @@ export const SortButton = ({
   onSort,
 }: {
   field: SortField;
-  label?: string;
   sortField: SortField;
   sortDirection: SortDirection;
   onSort: (field: SortField) => void;
   children: React.ReactNode;
-  align?: 'left' | 'center' | 'right';
+  align?: 'left' | 'right';
 }) => (
   <button
     type="button"
     onClick={() => onSort(field)}
     className={`flex w-full items-center gap-1 rounded-cut font-medium transition-colors duration-200 hover:text-primary ${focusOutline} ${
-      align === 'right'
-        ? 'justify-end text-right'
-        : align === 'center'
-          ? 'justify-center text-center'
-          : 'justify-start text-left'
+      align === 'right' ? 'justify-end text-right' : 'justify-start text-left'
     }`}
   >
     {children}
-    <span className="sr-only">, sort by {label ?? field}</span>
+    <span className="sr-only">, sort by {sortLabels[field]}</span>
     {sortField === field && (
       <span>
         {sortDirection === 'asc' ? (

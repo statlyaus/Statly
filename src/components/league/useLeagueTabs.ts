@@ -9,10 +9,11 @@ import type {
 import { preloadLeagueTab } from './leagueTabPanels';
 import {
   SOCIAL_PAGE_VIEWS,
+  buildLeagueTabs,
+  getLeagueSettingsAccess,
   getLeagueTabFromSearch,
   getSocialTabHref,
   groupLeagueTabs,
-  type Tab,
   type TabType,
 } from './leagueTabModel';
 import { useLeagueSocialUnread } from './useLeagueSocialUnread';
@@ -42,29 +43,18 @@ export function useLeagueTabs({
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const requestedTab = searchParams?.get('tab') ?? null;
-  const initialCompetitionRulesAccess =
-    currentUserId === league.ownerId ||
-    members.some(
-      (member) =>
-        member.userId === currentUserId &&
-        (member.role === 'owner' || member.role === 'manager' || member.isCoCommissioner === true)
-    );
+  const currentMember = members.find((member) => member.userId === currentUserId);
+  const access = getLeagueSettingsAccess(league, currentMember, currentUserId);
+  const { isAdmin, canAccessCompetitionRules } = access;
   const [activeTab, setActiveTab] = useState<TabType>(
     () =>
-      getLeagueTabFromSearch(initialTab ?? requestedTab, initialCompetitionRulesAccess) ??
-      'overview'
+      getLeagueTabFromSearch(initialTab ?? requestedTab, canAccessCompetitionRules) ?? 'overview'
   );
   const socialUnread = useLeagueSocialUnread(league.id, currentUserId);
   const hasReconciledUrl = useRef(false);
 
-  const currentMember = members.find((member) => member.userId === currentUserId);
   const selectedPlayerId = searchParams?.get('playerId') ?? null;
   const selectedPlayerOwnerMemberId = searchParams?.get('ownerMemberId') ?? null;
-  const isLeagueOwner = Boolean(currentUserId) && currentUserId === league.ownerId;
-  const isAdmin =
-    isLeagueOwner || currentMember?.role === 'owner' || currentMember?.role === 'manager';
-  const isCoCommissioner = currentMember?.isCoCommissioner === true;
-  const canAccessCompetitionRules = isAdmin || isCoCommissioner;
 
   useEffect(() => {
     if (!hasReconciledUrl.current && initialTab && requestedTab === null) {
@@ -115,51 +105,9 @@ export function useLeagueTabs({
     return () => window.removeEventListener('statly:trades-updated', handleTradesUpdated);
   }, [league.id]);
 
-  const baseTabs: Tab[] = [
-    { id: 'overview', name: 'Overview' },
-    { id: 'players', name: 'Players' },
-    { id: 'teams', name: 'Teams' },
-    { id: 'lineup', name: 'My Team' },
-    { id: 'matchups', name: 'Matchups' },
-    { id: 'standings', name: 'Standings' },
-    {
-      id: 'trades',
-      name: 'Trades',
-      badge: tradeBadgeCount > 0 ? tradeBadgeCount : undefined,
-      badgeLabel: 'pending',
-    },
-    { id: 'waivers', name: 'Waivers' },
-    { id: 'draft', name: 'Draft' },
-    {
-      id: 'social',
-      name: 'Chat',
-      badge: socialUnread.chat || undefined,
-      badgeLabel: 'unread',
-      href: getSocialTabHref(league.id, 'social'),
-    },
-    {
-      id: 'posts',
-      name: 'Posts',
-      badge: socialUnread.board || undefined,
-      badgeLabel: 'unread',
-      href: getSocialTabHref(league.id, 'posts'),
-    },
-    {
-      id: 'activity',
-      name: 'Activity',
-      badge: socialUnread.activity || undefined,
-      badgeLabel: 'unread',
-      href: getSocialTabHref(league.id, 'activity'),
-    },
-    { id: 'team-settings', name: 'Team settings' },
-  ];
-  const tabs: Tab[] = canAccessCompetitionRules
-    ? [
-        ...baseTabs,
-        { id: 'league-settings', name: isAdmin ? 'League settings' : 'Competition rules' },
-      ]
-    : baseTabs;
-  const tabGroups = groupLeagueTabs(tabs);
+  const tabGroups = groupLeagueTabs(
+    buildLeagueTabs({ leagueId: league.id, socialUnread, access, tradeBadgeCount })
+  );
 
   return {
     activeTab,

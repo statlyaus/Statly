@@ -12,7 +12,6 @@ import {
   replyPushKey,
 } from '@/server/notifications/pushOutbox';
 import {
-  DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES,
   type LeagueNotificationItem,
   type LeagueNotificationKind,
   type LeagueNotificationList,
@@ -20,6 +19,7 @@ import {
 } from '@/types/social';
 
 import { isActivePrismaMembership } from '../activeMembership';
+import { parseSocialPreferences } from '../notificationSettings';
 
 import { requireLeagueSocialAccess, type LeagueSocialAccess } from './socialAccess';
 import { listUsersBlocking } from './socialBlocks';
@@ -40,24 +40,6 @@ const KIND_SWITCH: Record<PostNotificationKind, keyof SocialNotificationPreferen
   TRADE_TALK: 'tradeDiscussions',
   BOARD_POST: 'boardPosts',
 };
-
-/** A member's chat switches from `notificationSettingsJson.social`, defaults for anything unset. */
-export function parseSocialPreferences(value: unknown): SocialNotificationPreferences {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES;
-  }
-  const stored = value as Record<string, unknown>;
-  const social =
-    stored.social && typeof stored.social === 'object' && !Array.isArray(stored.social)
-      ? (stored.social as Record<string, unknown>)
-      : {};
-  return Object.fromEntries(
-    Object.entries(DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES).map(([key, fallback]) => [
-      key,
-      typeof social[key] === 'boolean' ? social[key] : fallback,
-    ])
-  ) as SocialNotificationPreferences;
-}
 
 export function postNotificationKind(post: {
   isAnnouncement: boolean;

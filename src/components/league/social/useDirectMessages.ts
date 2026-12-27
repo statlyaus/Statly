@@ -79,6 +79,7 @@ export function useDirectMessages({
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [messagesError, setMessagesError] = useState<string | null>(null);
+  const [earlierError, setEarlierError] = useState<string | null>(null);
 
   const [sending, setSending] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -215,6 +216,7 @@ export function useDirectMessages({
   const resetThread = useCallback(() => {
     setLoaded(NO_MESSAGES);
     setMessagesError(null);
+    setEarlierError(null);
     setLoadingMessages(false);
     setLoadingEarlier(false);
     setSending(false);
@@ -269,6 +271,7 @@ export function useDirectMessages({
   const loadEarlierMessages = useCallback(async () => {
     if (!activeConversationId || !messagesCursor || loadingEarlier) return;
     setLoadingEarlier(true);
+    setEarlierError(null);
     try {
       const response = await authenticatedFetch(
         `${baseUrl}/${encodeURIComponent(activeConversationId)}/messages?cursor=${encodeURIComponent(messagesCursor)}`,
@@ -285,7 +288,7 @@ export function useDirectMessages({
       );
     } catch (error) {
       if (activeConversationIdRef.current !== activeConversationId) return;
-      setMessagesError(
+      setEarlierError(
         error instanceof Error ? error.message : 'Could not load earlier direct messages.'
       );
     } finally {
@@ -456,6 +459,7 @@ export function useDirectMessages({
     loadingMessages,
     loadingEarlier,
     messagesError,
+    earlierError,
     sending,
     submitError,
     openingCoach,

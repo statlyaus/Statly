@@ -25,6 +25,8 @@ export interface MessageBoardStatus {
   creating: boolean;
   hasMore: boolean;
   error?: string | null;
+  /** Why the last "Load more discussions" failed. */
+  loadMoreError?: string | null;
   /** Why the post a link or notice points at could not be shown. */
   linkedPostError?: string | null;
   submitError?: string | null;
@@ -60,7 +62,16 @@ export default function MessageBoardPanel({
   visible = true,
   compact = false,
 }: MessageBoardPanelProps): React.JSX.Element {
-  const { loading, loadingMore, creating, hasMore, error, linkedPostError, submitError } = status;
+  const {
+    loading,
+    loadingMore,
+    creating,
+    hasMore,
+    error,
+    loadMoreError,
+    linkedPostError,
+    submitError,
+  } = status;
   const { canPublish, canManage, mutedUntil } = permissions;
   const { onRetry, onLoadMore, onSelectPost, onCreatePost, onSortChange, onLatestVisibleChange } =
     actions;
@@ -437,7 +448,7 @@ export default function MessageBoardPanel({
           </ol>
         )}
         {hasMore ? (
-          <div className="mt-4 flex justify-center">
+          <div className="mt-4 flex flex-col items-center gap-2">
             <button
               type="button"
               onClick={() => void onLoadMore()}
@@ -446,6 +457,11 @@ export default function MessageBoardPanel({
             >
               {loadingMore ? 'Loading…' : 'Load more discussions'}
             </button>
+            {loadMoreError ? (
+              <p role="alert" className="text-sm text-destructive-text">
+                {loadMoreError}
+              </p>
+            ) : null}
           </div>
         ) : null}
       </div>

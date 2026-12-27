@@ -1,45 +1,29 @@
 'use client';
 
 import { ArrowLeft, EyeOff, Mail, Plus, Search, UserX } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { alertStyles, buttonStyles, fieldStyles, focusInset } from '@/components/ui/controlStyles';
 import { useIsPhone } from '@/hooks/useIsPhone';
 import { cn } from '@/lib/utils';
-import type {
-  SocialAuthor,
-  SocialMention,
-  SocialMessage,
-  SocialReportReason,
+import {
+  SOCIAL_MESSAGE_MAX_LENGTH,
+  type SocialAuthor,
+  type SocialMention,
+  type SocialReportReason,
 } from '@/types/social';
 
 import ChatMessageRow from './ChatMessageRow';
 import SocialBlockButton from './SocialBlockButton';
 import { assignMemberColours, formatSocialTime, memberColourIndex } from './SocialAuthor';
-import { isNearBottom, messageDay } from './socialTimelineHelpers';
+import { isMessageContinuation, messageDay, TIMELINE_PAGE_HEIGHT } from './socialTimelineHelpers';
 import { GIPHY_WEB_SDK_KEY } from './giphyClient';
 import GiphyPicker from './GiphyPicker';
 import SocialComposer from './SocialComposer';
 import SocialReportButton from './SocialReportButton';
+import ShowNewButton from './ShowNewButton';
 import { useDirectMessages, type DirectConversationSummary } from './useDirectMessages';
-
-const MESSAGE_GROUP_WINDOW_MS = 5 * 60 * 1000;
-const MAX_DM_LENGTH = 2000;
-
-function isContinuation(message: SocialMessage, previous?: SocialMessage): boolean {
-  if (!previous || messageDay(message.createdAt) !== messageDay(previous.createdAt)) return false;
-  const currentAuthor = message.author?.userId ?? 'former';
-  const previousAuthor = previous.author?.userId ?? 'former';
-  if (currentAuthor !== previousAuthor) return false;
-  const currentTime = new Date(message.createdAt).getTime();
-  const previousTime = new Date(previous.createdAt).getTime();
-  return (
-    Number.isFinite(currentTime) &&
-    Number.isFinite(previousTime) &&
-    currentTime >= previousTime &&
-    currentTime - previousTime <= MESSAGE_GROUP_WINDOW_MS
-  );
-}
+import { useTimelineScroll } from './useTimelineScroll';
 
 function formatPreview(conversation: DirectConversationSummary): string {
   const last = conversation.lastMessage;
@@ -91,8 +75,12 @@ export default function DirectMessagesPanel({
   const dm = useDirectMessages({ leagueId, currentUserId, active });
   const [pickerOpen, setPickerOpen] = useState(false);
   const [coachQuery, setCoachQuery] = useState('');
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const previousCountRef = useRef(0);
+  const { scrollRef, onScroll, newCount, beforeLoadEarlier, jumpToLatest } = useTimelineScroll({
+    items: dm.messages,
+    visible: active,
+    loadingEarlier: dm.loadingEarlier,
+    followOwn: true,
+  });
 
   const inThread = Boolean(dm.activeConversationId || dm.draftRecipient);
   const isFormerMember = dm.activeConversation?.isFormerMember ?? false;
@@ -122,20 +110,6 @@ export default function DirectMessagesPanel({
     () => assignMemberColours(dm.messages.map((message) => message.author)),
     [dm.messages]
   );
-
-  useEffect(() => {
-    const element = scrollRef.current;
-    if (!inThread || !element) {
-      previousCountRef.current = 0;
-      return;
-    }
-    const isInitialLoad = previousCountRef.current === 0 && dm.messages.length > 0;
-    const latestMessage = dm.messages.at(-1);
-    previousCountRef.current = dm.messages.length;
-    if (isInitialLoad || latestMessage?.isOwn || isNearBottom(element)) {
-      element.scrollTop = element.scrollHeight;
-    }
-  }, [dm.messages, inThread]);
 
   if (inThread) {
     return (
@@ -204,88 +178,100 @@ export default function DirectMessagesPanel({
           </div>
         ) : null}
 
-        <div
-          ref={scrollRef}
-          className={`flex-1 overflow-y-auto px-4 py-4 ${compact ? 'min-h-0' : 'min-h-64 max-md:min-h-0'}`}
-          aria-busy={dm.loadingMessages || dm.loadingEarlier}
-        >
-          {dm.messagesCursor ? (
-            <div className="mb-4 flex justify-center">
-              <button
-                type="button"
-                onClick={() => void dm.loadEarlierMessages()}
-                disabled={dm.loadingEarlier}
-                className={buttonStyles({ size: 'sm' })}
-              >
-                {dm.loadingEarlier ? 'Loading…' : 'Load earlier messages'}
-              </button>
-            </div>
-          ) : null}
-
-          {dm.loadingMessages && dm.messages.length === 0 ? (
-            <p role="status" className="py-10 text-center text-sm text-muted-foreground">
-              Loading direct messages…
-            </p>
-          ) : dm.messagesError && dm.messages.length === 0 ? (
-            <div
-              className={alertStyles({
-                tone: 'error',
-                className: 'mx-auto max-w-sm p-4 text-center',
-              })}
-            >
-              <p role="alert" className="text-sm font-medium text-destructive-text">
-                {dm.messagesError}
-              </p>
-              {dm.activeConversationId ? (
+        <div className="relative min-h-0 flex-1">
+          <div
+            ref={scrollRef}
+            className={`h-full overflow-y-auto px-4 py-4 ${compact ? 'min-h-0' : `max-md:min-h-0 ${TIMELINE_PAGE_HEIGHT}`}`}
+            aria-busy={dm.loadingMessages || dm.loadingEarlier}
+            onScroll={onScroll}
+          >
+            {dm.messagesCursor ? (
+              <div className="mb-4 flex flex-col items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
-                    if (dm.activeConversationId) {
-                      void dm.openConversation(dm.activeConversationId);
-                    }
+                    beforeLoadEarlier();
+                    void dm.loadEarlierMessages();
                   }}
-                  className={buttonStyles({
-                    variant: 'outline',
-                    size: 'sm',
-                    className: 'mt-3',
-                  })}
+                  disabled={dm.loadingEarlier}
+                  className={buttonStyles({ size: 'sm' })}
                 >
-                  Try again
+                  {dm.loadingEarlier ? 'Loading…' : 'Load earlier messages'}
                 </button>
-              ) : null}
-            </div>
-          ) : dm.messages.length === 0 ? (
-            <div className="py-10 text-center text-sm text-muted-foreground">
-              <p className="font-medium text-foreground">Start a private conversation</p>
-              <p className="mt-1">
-                Send a message to {threadTitle} to open your 1-to-1 direct message thread.
+                {dm.earlierError ? (
+                  <p role="alert" className="text-sm text-destructive-text">
+                    {dm.earlierError}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {dm.loadingMessages && dm.messages.length === 0 ? (
+              <p role="status" className="py-10 text-center text-sm text-muted-foreground">
+                Loading direct messages…
               </p>
-            </div>
-          ) : (
-            <ol>
-              {dm.messages.map((message, index) => {
-                const previous = dm.messages[index - 1];
-                const currentDay = messageDay(message.createdAt);
-                const previousDay = previous ? messageDay(previous.createdAt) : null;
-                return (
-                  <ChatMessageRow
-                    key={message.id}
-                    message={message}
-                    day={currentDay === previousDay ? null : currentDay}
-                    continuation={isContinuation(message, previous)}
-                    colourIndex={memberColourIndex(message.author, memberColours)}
-                    canManage={canManage}
-                    canEdit={canSendInThread}
-                    onReport={onReportMessage}
-                    onBlock={onBlockCoach}
-                    onRemove={dm.removeMessage}
-                    onEdit={dm.editMessage}
-                    onDelete={dm.deleteMessage}
-                  />
-                );
-              })}
-            </ol>
-          )}
+            ) : dm.messagesError && dm.messages.length === 0 ? (
+              <div
+                className={alertStyles({
+                  tone: 'error',
+                  className: 'mx-auto max-w-sm p-4 text-center',
+                })}
+              >
+                <p role="alert" className="text-sm font-medium text-destructive-text">
+                  {dm.messagesError}
+                </p>
+                {dm.activeConversationId ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (dm.activeConversationId) {
+                        void dm.openConversation(dm.activeConversationId);
+                      }
+                    }}
+                    className={buttonStyles({
+                      variant: 'outline',
+                      size: 'sm',
+                      className: 'mt-3',
+                    })}
+                  >
+                    Try again
+                  </button>
+                ) : null}
+              </div>
+            ) : dm.messages.length === 0 ? (
+              <div className="py-10 text-center text-sm text-muted-foreground">
+                <p className="font-medium text-foreground">Start a private conversation</p>
+                <p className="mt-1">
+                  Send a message to {threadTitle} to open your 1-to-1 direct message thread.
+                </p>
+              </div>
+            ) : (
+              <ol>
+                {dm.messages.map((message, index) => {
+                  const previous = dm.messages[index - 1];
+                  const currentDay = messageDay(message.createdAt);
+                  const previousDay = previous ? messageDay(previous.createdAt) : null;
+                  return (
+                    <ChatMessageRow
+                      key={message.id}
+                      message={message}
+                      day={currentDay === previousDay ? null : currentDay}
+                      continuation={isMessageContinuation(message, previous)}
+                      colourIndex={memberColourIndex(message.author, memberColours)}
+                      canManage={canManage}
+                      canEdit={canSendInThread}
+                      onReport={onReportMessage}
+                      onBlock={onBlockCoach}
+                      onRemove={dm.removeMessage}
+                      onEdit={dm.editMessage}
+                      onDelete={dm.deleteMessage}
+                    />
+                  );
+                })}
+              </ol>
+            )}
+          </div>
+          <ShowNewButton count={newCount} noun="message" onClick={jumpToLatest} />
         </div>
 
         {!isFormerMember ? (
@@ -305,7 +291,7 @@ export default function DirectMessagesPanel({
                     : 'Accept community standards above to send messages'
               }
               submitLabel="Send"
-              maxLength={MAX_DM_LENGTH}
+              maxLength={SOCIAL_MESSAGE_MAX_LENGTH}
               submitOnEnter
               compact={compact || isPhone}
               draftScope={

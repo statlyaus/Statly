@@ -120,4 +120,60 @@ describe('loadAuthorizedLeagueDetail notification settings persistence', () => {
     expect(viewer?.isCoCommissioner).toBe(false);
     expect(other?.isCoCommissioner).toBe(true);
   });
+
+  it.each([
+    [null, undefined],
+    [
+      { lineupReminder: false, emailNotifications: false, social: { boardPosts: true } },
+      {
+        tradePush: true,
+        waiverPush: true,
+        draftReminder: true,
+        scoringAlerts: true,
+        lineupReminder: false,
+        emailNotifications: false,
+        social: {
+          chatInApp: true,
+          boardPosts: true,
+          ownPostReplies: true,
+          announcements: true,
+          tradeDiscussions: false,
+          mentions: true,
+          systemActivityInApp: true,
+        },
+      },
+    ],
+  ])('fills in the switches a stored %j leaves unset', async (stored, expected) => {
+    mocks.getLeagueMembershipAccess.mockResolvedValue({ isMember: true, memberId: 'member-1' });
+    mocks.waiverPriorityFindMany.mockResolvedValue([]);
+    mocks.getLeagueDraftOperationalReadiness.mockResolvedValue({
+      status: 'NOT_STARTED',
+      blockers: [],
+    });
+    mocks.leagueFindUnique.mockResolvedValue({
+      id: 'league-1',
+      name: 'Test League',
+      ownerId: 'user-1',
+      categoriesJson: ['goals'],
+      createdAt: new Date('2026-06-01T00:00:00.000Z'),
+      settings: null,
+      drafts: [],
+      members: [
+        {
+          id: 'member-1',
+          leagueId: 'league-1',
+          userId: 'user-1',
+          teamName: 'Viewer Team',
+          notificationSettingsJson: stored,
+          joinedAt: new Date('2026-06-01T00:00:00.000Z'),
+          isActive: true,
+          status: 'ACTIVE',
+          user: { id: 'user-1' },
+        },
+      ],
+    });
+
+    const result = await loadAuthorizedLeagueDetail('league-1', 'user-1');
+    expect(result.ok && result.members[0]?.notificationSettings).toEqual(expected);
+  });
 });

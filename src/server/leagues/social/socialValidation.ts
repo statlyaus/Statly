@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-export const SOCIAL_MESSAGE_MAX_LENGTH = 1_000;
+import { SOCIAL_MESSAGE_MAX_LENGTH } from '@/types/social';
+
 export const SOCIAL_POST_TITLE_MAX_LENGTH = 150;
 export const SOCIAL_POST_BODY_MAX_LENGTH = 10_000;
 export const SOCIAL_REPLY_MAX_LENGTH = 10_000;

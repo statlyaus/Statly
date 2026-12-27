@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import UnifiedDraftRoom from '@/components/draft/UnifiedDraftRoom';
+import { normalizeDraftCore } from '@/contexts/draft/draftNormalize';
 import { getDraftRoomTimerState } from '@/lib/draftRoomSequencing';
+import type { DraftPositionLimits } from '@/lib/draftSettings';
 
 type DraftRoomPlayerFixture = {
   id: string;
@@ -46,6 +48,7 @@ const draftContext = vi.hoisted<{
   isYourTurn: boolean;
   startFeedback: { message: string } | null;
   firstSlotCanManage: boolean;
+  positionLimits: DraftPositionLimits | null;
   pickFeedback: {
     status: 'submitting' | 'failed';
     playerId: string;
@@ -62,6 +65,7 @@ const draftContext = vi.hoisted<{
   isYourTurn: false,
   startFeedback: null,
   firstSlotCanManage: true,
+  positionLimits: null,
   pickFeedback: null,
   watchlistItems: [],
   playerDirectory: {},
@@ -239,24 +243,24 @@ vi.mock('@/contexts/DraftContext', () => ({
       needsResync: draftContext.needsResync,
       lastPersistedSyncAt: draftContext.lastPersistedSyncAt,
     },
-    draft: {
+    // The fields GET /api/drafts/[id] sends, through the room's own normaliser.
+    draft: normalizeDraftCore({
       id: 'draft-1',
-      name: 'Test AFL Champions League - LIVE',
       leagueId: 'league-1',
+      name: 'Test AFL Champions League - LIVE',
+      leagueSize: 2,
+      draftType: 'SNAKE',
+      timePerPick: 60,
+      timeZone: 'Australia/Melbourne',
       status: draftContext.status,
       currentPick: 1,
-      totalPicks: 264,
-      pickDeadlineAt: new Date(Date.now() + 60_000),
+      totalPicks: 44,
       round: 1,
+      direction: 'FORWARD',
+      pickDeadlineAt: new Date(Date.now() + 60_000).toISOString(),
       managerUserIds: draftContext.firstSlotCanManage ? ['statly-dev-tester'] : [],
-      settings: {
-        timePerPick: 60,
-        totalRounds: 22,
-        rosterSize: 4,
-        startingLineup: { DEF: 1, MID: 1 },
-        benchSize: 2,
-      },
-    },
+    }),
+    positionLimits: draftContext.positionLimits,
     draftReadiness: { blockers: [] },
     error: null,
     forceRefresh: forceRefreshSpy,
@@ -333,6 +337,7 @@ describe('UnifiedDraftRoom live shell composition', () => {
     draftContext.pickFeedback = null;
     draftContext.startFeedback = null;
     draftContext.firstSlotCanManage = true;
+    draftContext.positionLimits = { DEF: 1, MID: 1, RUC: 0, FWD: 0, BENCH: 2 };
     draftContext.watchlistItems = [];
     draftContext.playerDirectory = {};
     draftContext.selectedCategories = [];
@@ -456,7 +461,22 @@ describe('UnifiedDraftRoom live shell composition', () => {
     expect(background).not.toHaveClass('opacity-45');
   });
 
-  it('builds left-rail roster slots from draft settings and current user picks', () => {
+  it('names the round from the payload the server sends', () => {
+    render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
+
+    expect(screen.getByText('Round 1 of 22. Pick 1 of 44.')).toBeInTheDocument();
+  });
+
+  it('lists one plain slot per round until the position limits arrive', () => {
+    draftContext.positionLimits = null;
+    render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
+
+    const { rosterSlots } = draftLeftRailSpy.mock.lastCall![0];
+    expect(rosterSlots).toHaveLength(22);
+    expect(rosterSlots[0]).toMatchObject({ label: 'Roster 1', player: { name: 'Nick Daicos' } });
+  });
+
+  it('builds left-rail roster slots from the position limits and current user picks', () => {
     render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
 
     const leftRailProps = draftLeftRailSpy.mock.calls.at(-1)?.[0];

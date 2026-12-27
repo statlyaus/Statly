@@ -141,12 +141,7 @@ export default function MainNavigation({
           <div className="col-start-3 flex min-w-0 items-center justify-self-end gap-2">
             {user ? (
               <div className={cn('hidden', barFrom.show)}>
-                <PlayerSearch
-                  placeholder="Search players"
-                  size="md"
-                  variant="default"
-                  className="w-40 2xl:w-56"
-                />
+                <PlayerSearch placeholder="Search players" className="w-40 2xl:w-56" />
               </div>
             ) : null}
 
@@ -230,7 +225,7 @@ export default function MainNavigation({
                     <div className="rounded-lg border border-border bg-muted p-4">
                       <p className="text-xs font-semibold text-muted-foreground">Quick actions</p>
                       <div className="mt-3 space-y-3">
-                        <PlayerSearch placeholder="Search players" size="md" variant="default" />
+                        <PlayerSearch placeholder="Search players" />
                         {showLeagueSwitcher ? <LeagueSwitcher /> : null}
                       </div>
                     </div>

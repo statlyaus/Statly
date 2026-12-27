@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import type { Player } from '@/types/players';
 import type { MatchLog } from '@/types/matchLogs';
+import type { PlayerMatchRecord } from '@/server/players/playerMatchesReadModel';
 import { fetchApi } from '@/lib/api';
 import { ClubSquare } from '@/components/ui/ClubSquare';
 import PlayerSummaryCard from './PlayerSummaryCard';
@@ -18,9 +19,9 @@ import {
   categoryProfile,
   getInjuryLabel,
   hasAggregateStats,
-  normalizeMatchLogsResponse,
   readMatchCategory,
   readMatchStatlyValue,
+  toMatchLog,
 } from './playerDetailHelpers';
 import { PlayerDecisionDashboard } from './PlayerDecisionDashboard';
 
@@ -41,6 +42,7 @@ export const PlayerDetail = ({ player }: PlayerDetailProps): ReactElement => {
   const [matchLogs, setMatchLogs] = useState<MatchLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const aggregateStatsAvailable = hasAggregateStats(player);
   const coverageLabel = buildCoverageLabel(player, matchLogs.length);
   const chartData = useMemo(
@@ -63,104 +65,30 @@ export const PlayerDetail = ({ player }: PlayerDetailProps): ReactElement => {
   );
 
   useEffect(() => {
-    if (!player || !player.id) {
-      setLoading(false);
-      return;
-    }
+    const controller = new AbortController();
 
-    const getMatchLogs = async () => {
+    const loadMatches = async () => {
+      setLoading(true);
+      setError(null);
       try {
-        setLoading(true);
-        const data = await fetchApi(`players/${player.id}/matches`);
-        const matches = normalizeMatchLogsResponse(data);
-
-        // Transform API data to match MatchLog interface
-        const processedMatches: MatchLog[] = matches.map((match) => {
-          const categories = (match.categories ?? {}) as Record<string, unknown>;
-          const stats = (match.stats ?? {}) as Record<string, unknown>;
-          const readMatchNumber = (...keys: string[]): number | undefined => {
-            for (const key of keys) {
-              const value = match[key] ?? categories[key] ?? stats[key];
-              if (typeof value === 'number' && Number.isFinite(value)) return value;
-            }
-            return undefined;
-          };
-
-          const rawCategoryZ = match.categoryZScores;
-          const categoryZScores =
-            rawCategoryZ && typeof rawCategoryZ === 'object' && !Array.isArray(rawCategoryZ)
-              ? Object.fromEntries(
-                  Object.entries(rawCategoryZ as Record<string, unknown>).filter(
-                    (entry): entry is [string, number] =>
-                      typeof entry[1] === 'number' && Number.isFinite(entry[1])
-                  )
-                )
-              : undefined;
-          const statlyZScore =
-            typeof match.statlyZScore === 'number' && Number.isFinite(match.statlyZScore)
-              ? match.statlyZScore
-              : typeof match.totalValue === 'number' && Number.isFinite(match.totalValue)
-                ? match.totalValue
-                : null;
-
-          return {
-            season: match.season as number,
-            round: match.round as number,
-            opponent: (match.opponent as string) || (match.opposition as string) || '',
-            goals: readMatchNumber('goals'),
-            disposals: readMatchNumber('disposals'),
-            marks: readMatchNumber('marks'),
-            tackles: readMatchNumber('tackles'),
-            clearances: readMatchNumber('clearances'),
-            metresGained: readMatchNumber('metresGained', 'metres_gained'),
-            inside50s: readMatchNumber('inside50s', 'inside_50s'),
-            rebound50s: readMatchNumber('rebound50s', 'rebound_50s'),
-            hitouts: readMatchNumber('hitouts'),
-            intercepts: readMatchNumber('intercepts'),
-            goalAssists: readMatchNumber('goalAssists', 'goal_assists'),
-            scoreInvolvements: readMatchNumber('scoreInvolvements', 'score_involvements'),
-            effectiveDisposals: readMatchNumber('effectiveDisposals', 'effective_disposals'),
-            disposalEffPct: readMatchNumber(
-              'disposalEffPct',
-              'disposal_efficiency',
-              'disposalEfficiency'
-            ),
-            contestedMarks: readMatchNumber('contestedMarks', 'contested_marks'),
-            contestedPossessions: readMatchNumber('contestedPossessions', 'contested_possessions'),
-            fantasyPoints: (match.fantasyPoints as number) || (match.fantasyScore as number),
-            matchDate: match.matchDate as string,
-            venue: match.venue as string,
-            result: match.result as 'W' | 'L' | 'D',
-            margin: match.margin as number,
-            kickingAccuracy: match.kickingAccuracy as string,
-            timeOnGround: match.timeOnGround as number,
-            superCoachScore: match.superCoachScore as number,
-            dreamTeamScore: match.dreamTeamScore as number,
-            statlyZScore,
-            categoryZScores,
-            totalValue: statlyZScore,
-            fantasyScore: match.fantasyScore as number, // For backward compatibility
-          };
-        });
-
-        // Sort matches by season descending, then round descending
-        processedMatches.sort((a, b) => (b.season ?? 0) - (a.season ?? 0) || b.round - a.round);
-
-        setMatchLogs(processedMatches);
+        const response = (await fetchApi(`players/${player.id}/matches`, {
+          signal: controller.signal,
+        })) as { data: PlayerMatchRecord[] };
+        if (controller.signal.aborted) return;
+        setMatchLogs(response.data.map(toMatchLog));
       } catch (err: unknown) {
+        if (controller.signal.aborted) return;
         setError('Failed to load match history.');
         console.error(err);
-      } finally {
-        setLoading(false);
       }
+      setLoading(false);
     };
 
-    void getMatchLogs();
-  }, [player]);
+    void loadMatches();
+    return () => controller.abort();
+  }, [player.id, attempt]);
 
-  if (!player) {
-    return <p>No player data available.</p>;
-  }
+  const reloadMatches = () => setAttempt((current) => current + 1);
 
   return (
     <div className="min-h-screen bg-muted text-foreground">
@@ -211,42 +139,48 @@ export const PlayerDetail = ({ player }: PlayerDetailProps): ReactElement => {
 
           <PlayerSummaryCard player={player} />
 
-          <section className="min-w-0">
-            {loading ? (
-              <div className="flex h-64 items-center justify-center border border-border bg-card">
-                <Spinner label="Loading the chart" />
-              </div>
-            ) : error ? (
-              <div role="alert" className={`p-5 text-sm ${alertStyles({ tone: 'error' })}`}>
-                {error}
-              </div>
-            ) : (
-              <PlayerChart
-                matchData={chartData}
-                playerName={player.name}
-                seasonGames={player.games}
-                hasAggregateStats={aggregateStatsAvailable}
-              />
-            )}
-          </section>
+          {error ? (
+            <div
+              role="alert"
+              className={`flex flex-wrap items-center justify-between gap-3 p-5 text-sm ${alertStyles({ tone: 'error' })}`}
+            >
+              {error}
+              <button type="button" onClick={reloadMatches} className={buttonStyles()}>
+                Try again
+              </button>
+            </div>
+          ) : (
+            <>
+              <section className="min-w-0">
+                {loading ? (
+                  <div className="flex h-64 items-center justify-center border border-border bg-card">
+                    <Spinner label="Loading the chart" />
+                  </div>
+                ) : (
+                  <PlayerChart
+                    matchData={chartData}
+                    playerName={player.name}
+                    seasonGames={player.games}
+                    hasAggregateStats={aggregateStatsAvailable}
+                  />
+                )}
+              </section>
 
-          <section className="min-w-0">
-            {loading ? (
-              <div className="flex h-64 items-center justify-center border border-border bg-card">
-                <Spinner label="Loading the match log" />
-              </div>
-            ) : error ? (
-              <div role="alert" className={`p-5 text-sm ${alertStyles({ tone: 'error' })}`}>
-                {error}
-              </div>
-            ) : (
-              <MatchLogTable
-                matchLogs={matchLogs}
-                playerName={player.name}
-                onRefresh={() => window.location.reload()}
-              />
-            )}
-          </section>
+              <section className="min-w-0">
+                {loading ? (
+                  <div className="flex h-64 items-center justify-center border border-border bg-card">
+                    <Spinner label="Loading the match log" />
+                  </div>
+                ) : (
+                  <MatchLogTable
+                    matchLogs={matchLogs}
+                    playerName={player.name}
+                    onRefresh={reloadMatches}
+                  />
+                )}
+              </section>
+            </>
+          )}
 
           <PlayerDecisionDashboard player={player} matchLogs={matchLogs} />
         </div>

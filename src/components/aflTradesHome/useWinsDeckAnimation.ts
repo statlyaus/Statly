@@ -22,6 +22,8 @@ import { cardFades, deckLayout, hoverTarget, springTo } from './winsDeckMotion';
 const GAP = 12;
 const TURN_MS = 5200;
 const CLICK_LOCK_MS = 900;
+/** Close enough to count as arrived: well under a pixel, so the last step cannot be seen. */
+const ARRIVED = 0.0001;
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
 const watchMotion = (onChange: () => void) => {
@@ -73,7 +75,7 @@ export function useWinsDeckAnimation(cards: readonly WinsDeckCard[]): WinsDeckAn
 
   useEffect(() => {
     wakeRef.current();
-  }, [open]);
+  }, [open, paused]);
 
   useEffect(() => {
     const list = deckRef.current;
@@ -115,34 +117,41 @@ export function useWinsDeckAnimation(cards: readonly WinsDeckCard[]): WinsDeckAn
         cancelAnimationFrame(frame);
         frame = 0;
       }
-      last = 0;
     };
 
     const schedule = () => {
       if (!frame && visible && wide.matches) {
+        // The deck has been standing still, so its first step back must not cover that time.
+        last = 0;
         frame = requestAnimationFrame(tick);
       }
     };
 
     // The open card's chart: the strands part under the pointer and the reading follows it.
+    // Returns whether anything on it is still easing.
     const drawCharts = (
       panelWidth: number,
       cardWidths: readonly number[],
       shownValues: number[],
       activeCanvasRect: DOMRect | null,
       dt: number,
-      snap: boolean
-    ) => {
+      snap: boolean,
+      held: boolean
+    ): boolean => {
       let local: number | null = null;
       if (pointer.current.on && activeCanvasRect && activeCanvasRect.width) {
         local =
           ((pointer.current.x - activeCanvasRect.left) * CHART_WIDTH) / activeCanvasRect.width;
       }
       const onChart = local !== null && local >= 0 && local <= CHART_WIDTH;
-      const ease = (rate: number) => (snap ? 1 : 1 - Math.exp(-dt * rate));
-      strength += ((onChart ? 1 : 0) - strength) * ease(8);
-      if (local !== null) chartX += (local - chartX) * ease(20);
-      clock += snap ? 0 : dt * (0.4 + strength * 0.6);
+      const ease = (from: number, to: number, rate: number) => {
+        const next = snap ? to : from + (to - from) * (1 - Math.exp(-dt * rate));
+        return Math.abs(to - next) < ARRIVED ? to : next;
+      };
+      strength = ease(strength, onChart ? 1 : 0, 8);
+      if (local !== null) chartX = ease(chartX, local, 20);
+      if (!snap && !held) clock += dt * (0.4 + strength * 0.6);
+      let easing = strength > 0;
       items.forEach((_, j) => {
         const card = cards[j];
         const chart = canvases[j];
@@ -157,8 +166,9 @@ export function useWinsDeckAnimation(cards: readonly WinsDeckCard[]): WinsDeckAn
           }
           const restingSeason = Math.max(0, card.points.length - 1);
           const goal = onChart ? seasonUnder(chartX, card.points.length) : restingSeason;
-          season = season === null ? goal : season + (goal - season) * ease(24);
+          season = season === null ? goal : ease(season, goal, 24);
           reading = season;
+          if (season !== goal) easing = true;
         } else if (card.points.length > 0) {
           reading = card.points.length - 1;
         }
@@ -177,6 +187,7 @@ export function useWinsDeckAnimation(cards: readonly WinsDeckCard[]): WinsDeckAn
           paint
         );
       });
+      return easing;
     };
 
     const tick = (now: number) => {
@@ -208,6 +219,8 @@ export function useWinsDeckAnimation(cards: readonly WinsDeckCard[]): WinsDeckAn
       [focus, speed] = snap
         ? [target, 0]
         : springTo(focus, speed, target, dt, pointer.current.on ? 4.2 : 3);
+      const arrived = Math.abs(target - focus) < ARRIVED && Math.abs(speed) < ARRIVED;
+      if (arrived) [focus, speed] = [target, 0];
       const layout = deckLayout(focus, n, listWidth - GAP * (n - 1));
       const panelWidth = Math.floor(layout.open);
       list.style.setProperty('--panel', `${panelWidth}px`);
@@ -225,10 +238,21 @@ export function useWinsDeckAnimation(cards: readonly WinsDeckCard[]): WinsDeckAn
         item.dataset.visible = shown > 0.01 ? 'true' : 'false';
       });
       if (pointer.current.on && hoverUnlocked && biggest !== live.current.open) setOpen(biggest);
-      drawCharts(panelWidth, layout.widths, shownValues, activeCanvasRect, dt, snap);
+      // Paused with the pointer off the deck, nothing may keep moving, the drifting lines included.
+      const held = live.current.paused && !pointer.current.on;
+      const easing = drawCharts(
+        panelWidth,
+        layout.widths,
+        shownValues,
+        activeCanvasRect,
+        dt,
+        snap,
+        held
+      );
 
-      // With reduced motion, snap once per state/pointer change instead of spinning at 60fps.
-      if (!snap) {
+      // With reduced motion, snap once per state/pointer change instead of spinning at 60fps. A held
+      // deck stops once it settles; `schedule` wakes either one.
+      if (!snap && !(held && arrived && !easing)) {
         frame = requestAnimationFrame(tick);
       }
     };
@@ -259,6 +283,10 @@ export function useWinsDeckAnimation(cards: readonly WinsDeckCard[]): WinsDeckAn
       } else stopFrame();
     });
     watch.observe(list);
+
+    // A deck at rest measures itself again only when its width changes.
+    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
+    resize?.observe(list);
 
     // Stacked on a phone: draw every chart once, still.
     const drawStill = () => {
@@ -304,6 +332,7 @@ export function useWinsDeckAnimation(cards: readonly WinsDeckCard[]): WinsDeckAn
       window.clearInterval(turn);
       document.removeEventListener('visibilitychange', handleVisibility);
       watch.disconnect();
+      resize?.disconnect();
       wide.removeEventListener('change', drawStill);
       stillMedia.removeEventListener('change', handleMotionChange);
     };

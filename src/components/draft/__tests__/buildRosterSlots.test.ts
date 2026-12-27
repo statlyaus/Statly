@@ -5,45 +5,15 @@ import {
   formatRosterSlotFillSummary,
   summarizeRosterSlotFill,
 } from '@/components/draft/unifiedDraftRoomHelpers';
-import type { DraftPick } from '@/types/draft';
+import type { DraftPlayer } from '@/types/draft';
 
-function makePick(
-  overall: number,
-  id: string,
-  name: string,
-  position: string,
-  memberId = 'member-1'
-): DraftPick {
-  return {
-    id: `pick-${overall}`,
-    overall,
-    round: 1,
-    slot: overall,
-    auto: false,
-    madeAt: new Date('2026-03-01T00:00:00.000Z'),
-    member: {
-      id: memberId,
-      userId: memberId === 'member-1' ? 'user-1' : 'user-2',
-      displayName: 'Test Coach',
-      teamName: 'Test Team',
-    },
-    player: {
-      id,
-      name,
-      club: 'Collingwood',
-      position,
-      isAvailable: false,
-    },
-  } as DraftPick;
+function makePlayer(id: string, name: string, position: string): DraftPlayer {
+  return { id, name, club: 'Collingwood', position, isAvailable: false };
 }
 
-describe('buildRosterSlots v2 positionLimits fallback and DPP flexing', () => {
-  it('builds real DEF, MID, RUC, FWD, and Bench slots from positionLimits when v2 settings.startingLineup is empty', () => {
+describe('buildRosterSlots summary and dual-position players', () => {
+  it('builds real DEF, MID, RUC, FWD, and Bench slots from positionLimits', () => {
     const slots = buildRosterSlots({
-      settings: {
-        startingLineup: {},
-        benchSize: 0,
-      },
       positionLimits: {
         DEF: 2,
         MID: 3,
@@ -51,13 +21,10 @@ describe('buildRosterSlots v2 positionLimits fallback and DPP flexing', () => {
         FWD: 2,
         BENCH: 2,
       },
-      picks: [
-        makePick(1, 'p-daicos', 'Nick Daicos', 'DEF/MID'),
-        makePick(2, 'p-cripps', 'Patrick Cripps', 'MID'),
-        makePick(3, 'p-other', 'Max Gawn', 'RUC', 'member-2'),
+      players: [
+        makePlayer('p-daicos', 'Nick Daicos', 'DEF/MID'),
+        makePlayer('p-cripps', 'Patrick Cripps', 'MID'),
       ],
-      userMemberId: 'member-1',
-      userId: 'user-1',
       fallbackRosterSize: 10,
     });
 
@@ -90,14 +57,11 @@ describe('buildRosterSlots v2 positionLimits fallback and DPP flexing', () => {
 
   it('flexes an earlier dual-position pick into an open line when a single-position pick arrives', () => {
     const slots = buildRosterSlots({
-      settings: { startingLineup: {}, benchSize: 0 },
       positionLimits: { DEF: 1, MID: 1, RUC: 0, FWD: 0, BENCH: 1 },
-      picks: [
-        makePick(1, 'p-dual', 'Nick Daicos', 'DEF/MID'),
-        makePick(2, 'p-def', 'Jeremy McGovern', 'DEF'),
+      players: [
+        makePlayer('p-dual', 'Nick Daicos', 'DEF/MID'),
+        makePlayer('p-def', 'Jeremy McGovern', 'DEF'),
       ],
-      userMemberId: 'member-1',
-      userId: 'user-1',
       fallbackRosterSize: 3,
     });
 
@@ -109,11 +73,8 @@ describe('buildRosterSlots v2 positionLimits fallback and DPP flexing', () => {
 
   it('returns an empty positional summary when only generic fallback Roster slots exist', () => {
     const slots = buildRosterSlots({
-      settings: { startingLineup: {}, benchSize: 0 },
       positionLimits: null,
-      picks: [],
-      userMemberId: 'member-1',
-      userId: 'user-1',
+      players: [],
       fallbackRosterSize: 4,
     });
 

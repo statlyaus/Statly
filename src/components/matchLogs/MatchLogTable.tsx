@@ -3,7 +3,6 @@
 import { RefreshCw, Info } from 'lucide-react';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Spinner } from '@/components/ui/Spinner';
 import type { MatchLogTableProps } from './matchLogTableTypes';
 import { MatchLogDetailModal } from './MatchLogDetailModal';
 import { MatchLogGrid } from './MatchLogGrid';
@@ -12,33 +11,12 @@ import { useMatchLogTableState } from './useMatchLogTableState';
 
 const MatchLogTable = (props: MatchLogTableProps) => {
   const table = useMatchLogTableState(props);
-  const {
-    matchLogs,
-    playerName,
-    isLoading,
-    onRefresh,
-    className,
-    selectedMatch,
-    filteredAndSortedLogs,
-    clearFilters,
-  } = table;
+  const { matchLogs, playerName, onRefresh, selectedMatch, filteredAndSortedLogs, clearFilters } =
+    table;
 
-  if (isLoading) {
+  if (matchLogs.length === 0) {
     return (
-      <div className={`border border-border bg-card ${className}`}>
-        <div className="flex items-center justify-center py-16">
-          <div role="status" aria-live="polite" className="text-center">
-            <Spinner className="mb-4" />
-            <p className="text-sm text-muted-foreground">Loading match logs...</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (!matchLogs || matchLogs.length === 0) {
-    return (
-      <div className={`border border-border bg-card p-5 ${className}`}>
+      <div className="border border-border bg-card p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h2 className="heading-card text-card-foreground">Match logs</h2>
@@ -51,18 +29,12 @@ const MatchLogTable = (props: MatchLogTableProps) => {
         <EmptyState
           title="No match data available"
           headingLevel={3}
-          message={
-            playerName
-              ? `No match logs were returned for ${playerName}.`
-              : 'No match logs were returned for this player.'
-          }
+          message={`No match logs were returned for ${playerName}.`}
           action={
-            onRefresh ? (
-              <button type="button" onClick={onRefresh} className={buttonStyles()}>
-                <RefreshCw className="size-5" aria-hidden="true" />
-                Refresh Data
-              </button>
-            ) : undefined
+            <button type="button" onClick={onRefresh} className={buttonStyles()}>
+              <RefreshCw className="size-5" aria-hidden="true" />
+              Refresh Data
+            </button>
           }
           className="mt-5"
         />
@@ -71,7 +43,7 @@ const MatchLogTable = (props: MatchLogTableProps) => {
   }
 
   return (
-    <div className={`min-w-0 space-y-3 ${className}`}>
+    <div className="min-w-0 space-y-3">
       {/* Controls */}
       <div className="min-w-0 border border-border bg-card p-4">
         <div className="min-w-0">

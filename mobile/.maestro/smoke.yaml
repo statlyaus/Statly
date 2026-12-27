@@ -39,7 +39,15 @@ appId: au.com.statly.fantasy
 - waitForAnimationToEnd:
     timeout: 15000
 - takeScreenshot: 03-my-team
-- tapOn: Matchup
+# My team can still be loading, and a tab tapped just as it draws can miss.
+- repeat:
+    times: 3
+    while:
+      notVisible: Tackles.*
+    commands:
+      - tapOn: Matchup
+      - waitForAnimationToEnd:
+          timeout: 15000
 - extendedWaitUntil:
     # iOS reads a category as one phrase: "Tackles. You 4, won. ..."
     visible: Tackles.*

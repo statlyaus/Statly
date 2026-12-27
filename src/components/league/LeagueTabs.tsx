@@ -92,7 +92,7 @@ export default function LeagueTabs({
     activeTab
   );
   const { overviewWaiverClaims, overviewWaiversStatus, retryOverviewWaivers } =
-    useOverviewWaiverClaims(league.id, currentUserId);
+    useOverviewWaiverClaims(league.id, currentUserId, activeTab === 'overview');
   // The page reads the trade digest on the server, so a retry asks the server for the page again.
   const router = useRouter();
   const [retryingTrades, startTradesRetry] = useTransition();

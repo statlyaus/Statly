@@ -3,12 +3,11 @@ import { createHash } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
-import type { SocialMessage } from '@/types/social';
+import { SOCIAL_MESSAGE_MAX_LENGTH, type SocialMessage } from '@/types/social';
 
 import { ensureActiveLeagueSeason } from './socialAccess';
 import { socialMessageInclude, toSocialMessage } from './socialDto';
 import { SocialError } from './socialErrors';
-import { SOCIAL_MESSAGE_MAX_LENGTH } from './socialValidation';
 
 export async function publishLeagueSystemMessage({
   leagueId,

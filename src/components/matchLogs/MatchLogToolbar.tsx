@@ -5,8 +5,8 @@ import { RefreshCw, ArrowUpDown, ChevronDown, Filter, Search } from 'lucide-reac
 import { badgeStyles, buttonStyles, chipStyles, fieldStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { MatchLogFilters } from './MatchLogFilters';
-import type { QuickFilter, SortField } from './matchLogTableTypes';
-import type { MatchLogTableState } from './useMatchLogTableState';
+import { sortLabels, type SortField } from './matchLogTableTypes';
+import { quickFilters, type MatchLogTableState, type QuickFilter } from './useMatchLogTableState';
 
 /**
  * Title, summary figures, refresh, the filter panel and the sort and quick-filter bar. "Filters"
@@ -16,6 +16,7 @@ import type { MatchLogTableState } from './useMatchLogTableState';
 export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
   const filtersPanelId = useId();
   const {
+    matchLogs,
     playerName,
     onRefresh,
     sortField,
@@ -27,21 +28,16 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
     quickFilter,
     setQuickFilter,
     filters,
-    quickFilterCounts,
     filteredAndSortedLogs,
     handleFilterChange,
     activeFilterCount,
-    sortOptions,
-    quickFilterLabels,
   } = table;
 
   return (
     <>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="heading-card text-foreground">
-            {playerName ? `${playerName}'s match logs` : 'Match logs'}
-          </h2>
+          <h2 className="heading-card text-foreground">{`${playerName}'s match logs`}</h2>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <span className={badgeStyles({ caps: false })}>
               {filteredAndSortedLogs.length} matches
@@ -72,12 +68,10 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
               )}
             />
           </button>
-          {onRefresh && (
-            <button type="button" onClick={onRefresh} className={buttonStyles()}>
-              <RefreshCw aria-hidden="true" className="size-4" />
-              Refresh
-            </button>
-          )}
+          <button type="button" onClick={onRefresh} className={buttonStyles()}>
+            <RefreshCw aria-hidden="true" className="size-4" />
+            Refresh
+          </button>
         </div>
       </div>
 
@@ -116,9 +110,9 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
               }}
               className={cn(fieldStyles(), 'w-auto font-medium')}
             >
-              {sortOptions.map((option) => (
-                <option key={option.field} value={option.field}>
-                  Sort by {option.label}
+              {Object.entries(sortLabels).map(([field, label]) => (
+                <option key={field} value={field}>
+                  Sort by {label}
                 </option>
               ))}
             </select>
@@ -134,14 +128,15 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            {(Object.keys(quickFilterLabels) as QuickFilter[]).map((filter) => (
+            {(Object.keys(quickFilters) as QuickFilter[]).map((filter) => (
               <button
                 key={filter}
                 type="button"
                 onClick={() => setQuickFilter(filter)}
+                aria-pressed={quickFilter === filter}
                 className={chipStyles({ picked: quickFilter === filter })}
               >
-                {quickFilterLabels[filter]}
+                {quickFilters[filter].label}
                 <span
                   className={
                     quickFilter === filter
@@ -149,13 +144,13 @@ export function MatchLogToolbar({ table }: { table: MatchLogTableState }) {
                       : 'ml-2 text-muted-foreground'
                   }
                 >
-                  {quickFilterCounts[filter]}
+                  {matchLogs.filter(quickFilters[filter].matches).length}
                 </span>
               </button>
             ))}
           </div>
           <div className="text-sm text-muted-foreground">
-            Sorted by {sortOptions.find((option) => option.field === sortField)?.label ?? 'Round'}{' '}
+            Sorted by {sortLabels[sortField]}{' '}
             {sortDirection === 'desc' ? 'high to low' : 'low to high'}.
           </div>
         </div>
