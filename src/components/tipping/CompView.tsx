@@ -69,6 +69,8 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
 
   useRefreshOnReturn();
 
+  useEffect(() => setOwnTips(view.myTips.own), [view.myTips.own]);
+
   useEffect(() => {
     setName(comp.name);
     setRenewName(comp.name);
@@ -595,7 +597,7 @@ export function CompView({ view }: { view: TippingCompView }): React.JSX.Element
           </p>
           {ownTips && !busy ? (
             <Link
-              href={`/tipping/play?comp=${comp.id}`}
+              href={`/tipping/play?season=${comp.season}&comp=${comp.id}`}
               className={buttonStyles({ variant: 'outline' })}
             >
               Tip for this comp

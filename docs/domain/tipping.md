@@ -60,7 +60,8 @@ alone takes their usual tip.
   started and keep the rest, so a match that has started keeps the tip it had. Once a round has started
   a row also stays if it, or the usual tip under it, has a margin, because the switch would move the
   margin after the first result is known.
-- A save for a comp locks the comp row and then the `User` row, the order leaving and account deletion use.
+  Such a row can only be changed after choosing different tips again.
+- A save for a comp, and changing the choice, lock the comp row and then the `User` row, the order leaving and account deletion use.
 - The Joker is one round for every comp, and the Gauntlet has its own picks. The tip split, reminders, the
   hub and match cards use the usual tips.
 

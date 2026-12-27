@@ -312,7 +312,11 @@ export async function setOwnTippingTips(
     return fail('invalid-input', 'Choose your usual tips or different tips for this comp.');
   }
   return client.$transaction(async (tx) => {
-    // The lock every tip save takes, so none lands between the switch and the clear.
+    // The comp before the User row, as saving its tips does, so no save lands between the switch and
+    // the clear and an account deletion cannot deadlock with this.
+    const comp = await tx.$queryRaw<{ season: number }[]>`
+      SELECT "season" FROM "TippingComp" WHERE "id" = ${compId} FOR KEY SHARE`;
+    if (comp.length === 0) return fail('not-found', 'Comp not found.');
     if (!(await ensureAccountRow(tx, userId, 'Tipster'))) return ACCOUNT_DELETED;
     const changed = await tx.tippingCompMember.updateMany({
       where: { compId, userId },
@@ -321,11 +325,7 @@ export async function setOwnTippingTips(
     // The same answer as no comp at all, so a guessed id reveals nothing.
     if (changed.count === 0) return fail('not-found', 'Comp not found.');
     if (!ownTips) {
-      const comp = await tx.tippingComp.findUniqueOrThrow({
-        where: { id: compId },
-        select: { season: true },
-      });
-      const fixture = await loadSeasonFixture(comp.season, tx);
+      const fixture = await loadSeasonFixture(comp[0].season, tx);
       await clearOpenCompTips(tx, { userId, compId, fixture });
     }
     return { ok: true as const, data: { ownTips } };

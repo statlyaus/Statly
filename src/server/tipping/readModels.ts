@@ -332,7 +332,9 @@ async function loadCompContext(
   const ownTips = new Map<string, Map<string, StoredTip[]>>();
   for (const tip of own) {
     const byUser = ownTips.get(tip.compId) ?? new Map<string, StoredTip[]>();
-    byUser.set(tip.userId, [...(byUser.get(tip.userId) ?? []), tip]);
+    const list = byUser.get(tip.userId) ?? [];
+    list.push(tip);
+    byUser.set(tip.userId, list);
     ownTips.set(tip.compId, byUser);
   }
   const jokerByUser = new Map<string, number>(jokers.map((j) => [j.userId, j.round]));

@@ -260,6 +260,44 @@ describe('different tips in one comp', () => {
     expect(await own()).toEqual([{ matchUid: SECOND, pickedClub: 'Richmond', margin: null }]);
   });
 
+  it('refuses to drop a margin from a comp once the round has started', async () => {
+    const work = await comp(true);
+    await prisma.aflMatch.update({
+      where: { matchUid: SECOND },
+      data: { startTimeUtc: hours(0.5) },
+    });
+    await save([tip(SECOND, 'Carlton', 20)]);
+    await prisma.aflMatch.update({
+      where: { matchUid: SECOND },
+      data: { startTimeUtc: hours(48) },
+    });
+    await playFirst();
+    expect(await save([tip(SECOND, 'Richmond')], work.id)).toMatchObject({ ok: false });
+    expect(await save([tip(SECOND, 'Richmond', 20)], work.id)).toMatchObject({ ok: true });
+  });
+
+  it('changing the choice waits for the comp before it holds the account', async () => {
+    const work = await comp(true);
+    let switching!: ReturnType<typeof setOwnTippingTips>;
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "TippingComp" WHERE "id" = ${work.id} FOR UPDATE`;
+      switching = setOwnTippingTips({ userId: ANN, compId: work.id, ownTips: false });
+      switching.catch(() => undefined);
+      await vi.waitFor(
+        async () => {
+          const [{ waiting }] = await prisma.$queryRaw<{ waiting: number }[]>`
+            SELECT count(*)::int AS waiting FROM pg_stat_activity
+             WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+          expect(waiting).toBeGreaterThan(0);
+        },
+        { timeout: 4_000, interval: 20 }
+      );
+      // As account deletion does next. NOWAIT fails here if the switch already holds the row.
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${ANN} FOR UPDATE NOWAIT`;
+    });
+    expect(await switching).toMatchObject({ ok: true });
+  });
+
   it('leaving and rejoining keeps started matches and starts open ones as a copy', async () => {
     const work = await comp(false);
     await joinTippingComp({

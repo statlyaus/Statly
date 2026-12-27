@@ -404,12 +404,10 @@ describe('different tips in one comp', () => {
     rerender(<CompView view={{ ...SAMPLE_COMP_VIEW, myTips: { own: false, offered: true } }} />);
     expect(screen.getByRole('radio', { name: /Use my usual tips/ })).toBeChecked();
     expect(screen.queryByRole('link', { name: 'Tip for this comp' })).not.toBeInTheDocument();
-    rerender(
-      <CompView key="own" view={{ ...SAMPLE_COMP_VIEW, myTips: { own: true, offered: true } }} />
-    );
+    rerender(<CompView view={{ ...SAMPLE_COMP_VIEW, myTips: { own: true, offered: true } }} />);
     expect(screen.getByRole('link', { name: 'Tip for this comp' })).toHaveAttribute(
       'href',
-      '/tipping/play?comp=comp-1'
+      '/tipping/play?season=2026&comp=comp-1'
     );
   });
 });

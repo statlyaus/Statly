@@ -58,11 +58,14 @@ export function TipSheet({
   comps,
   gauntlet,
   remindersOn = false,
+  sentToUsual = false,
 }: {
   readonly initialView: TippingRoundView;
   readonly comps?: readonly TippingCompSummary[];
   readonly gauntlet?: GauntletCard | null;
   readonly remindersOn?: boolean;
+  /** Came from a link to a comp's own tips that are not on. */
+  readonly sentToUsual?: boolean;
 }): React.JSX.Element {
   const [view, setView] = useState(initialView);
   const comp = view.comp ?? null;
@@ -251,6 +254,12 @@ export function TipSheet({
             )
           }
         />
+
+        {sentToUsual ? (
+          <p role="status" className={cn(alertStyles({ tone: 'info' }), 'p-4 font-sans text-sm')}>
+            You don’t have different tips for that comp. These are your usual tips.
+          </p>
+        ) : null}
 
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1">
