@@ -81,6 +81,11 @@ interface ReplacePreDraftQueueInput extends ActorDraftInput {
     rank: number;
     notes?: string;
   }>;
+  /**
+   * The players in the queue the caller last loaded. With it, changes saved from another tab or
+   * phone since then are kept: their added players stay, after these, and their removals stand.
+   */
+  basePlayerIds?: string[];
 }
 
 export interface ReplacePreDraftQueueResult {
@@ -201,6 +206,31 @@ async function replaceQueueRows(
     ...item,
     notes: item.notes ?? undefined,
   }));
+}
+
+/** Folds what another tab or phone saved since `basePlayerIds` was loaded into the new `queue`. */
+async function keepQueueChangesMadeElsewhere(
+  tx: Prisma.TransactionClient,
+  input: { draftId: string; memberId: string; queue: QueueWriteItem[]; basePlayerIds: string[] }
+): Promise<void> {
+  const { draftId, memberId, queue } = input;
+  const [stored, baseIds] = await Promise.all([
+    tx.preDraftQueue.findMany({
+      where: { draftId, memberId },
+      orderBy: [{ rank: 'asc' }, { createdAt: 'asc' }],
+      select: { playerId: true, notes: true },
+    }),
+    resolveCanonicalPlayerIds(input.basePlayerIds, STATLY_LEGACY_PLAYER_PROVIDER, tx),
+  ]);
+  const base = new Set(baseIds.values());
+  const storedIds = new Set(stored.map((item) => item.playerId));
+  const requestedIds = new Set(queue.map((item) => item.playerId));
+
+  const kept = queue.filter((item) => !base.has(item.playerId) || storedIds.has(item.playerId));
+  const addedElsewhere = stored
+    .filter((item) => !base.has(item.playerId) && !requestedIds.has(item.playerId))
+    .map((item) => ({ playerId: item.playerId, notes: item.notes ?? undefined }));
+  queue.splice(0, queue.length, ...kept, ...addedElsewhere);
 }
 
 async function logPrivateStateActivity(input: {
@@ -536,6 +566,14 @@ export class DraftPrivateStateService {
           if (!playerId || seenPlayerIds.has(playerId)) continue;
           seenPlayerIds.add(playerId);
           canonicalQueue.push({ playerId, notes: item.notes });
+        }
+        if (input.basePlayerIds) {
+          await keepQueueChangesMadeElsewhere(tx, {
+            draftId: input.draftId,
+            memberId,
+            queue: canonicalQueue,
+            basePlayerIds: input.basePlayerIds,
+          });
         }
 
         const canonicalIds = canonicalQueue.map((item) => item.playerId);

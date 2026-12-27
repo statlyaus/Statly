@@ -437,6 +437,42 @@ describe('league settings route locks', () => {
     });
   });
 
+  it('refuses a new draft time that has passed, and lets the stored one through', async () => {
+    const save = (draftDate: string) =>
+      PUT(settingsRequest({ draft: { draftDate }, trade: { tradeLimit: 4 } }), {
+        params: Promise.resolve({ id: 'league-1' }),
+      });
+
+    const past = await save(new Date(Date.now() - 60_000).toISOString());
+    expect(past.status).toBe(400);
+    await expect(past.json()).resolves.toMatchObject({
+      error: 'Choose a draft start time in the future.',
+    });
+    expect(mocks.updateSettings).not.toHaveBeenCalled();
+
+    expect((await save(league.settings.startAt.toISOString())).status).toBe(200);
+  });
+
+  it('keeps the overnight pause as it is while the clock runs, and changes it once paused', async () => {
+    mocks.findLeague.mockResolvedValue({
+      ...league,
+      settings: { ...league.settings, pickSeconds: 28_800 },
+    });
+    const save = () =>
+      PUT(settingsRequest({ draft: { overnightPauseStartHour: 22, overnightPauseEndHour: 7 } }), {
+        params: Promise.resolve({ id: 'league-1' }),
+      });
+
+    mocks.findDraft.mockResolvedValue(draftRow('LIVE'));
+    const running = await save();
+    expect(running.status).toBe(409);
+    await expect(running.json()).resolves.toMatchObject({ code: 'DRAFT_CLOCK_RUNNING' });
+    expect(mocks.updateSettings).not.toHaveBeenCalled();
+
+    mocks.findDraft.mockResolvedValue(draftRow('PAUSED'));
+    expect((await save()).status).toBe(200);
+  });
+
   it('saves other settings after the draft starts when draft structure is unchanged', async () => {
     mocks.findDraft.mockResolvedValue(draftRow('LIVE'));
 

@@ -210,12 +210,13 @@ export function useDraftQueue(draftId: string, enabled: boolean) {
   const save = useMutation({
     mutationKey: queryKey,
     scope: { id: queryKey.join() },
-    mutationFn: (next: DraftQueueItem[]) =>
+    mutationFn: ({ next, shown }: { next: DraftQueueItem[]; shown: DraftQueueItem[] }) =>
       saveQueue(
         draftId,
-        next.map((item) => item.playerId)
+        next.map((item) => item.playerId),
+        shown.map((item) => item.playerId)
       ),
-    onMutate: async (next) => {
+    onMutate: async ({ next }) => {
       await client.cancelQueries({ queryKey });
       client.setQueryData(queryKey, next);
     },
@@ -227,7 +228,7 @@ export function useDraftQueue(draftId: string, enabled: boolean) {
   });
   const change = (edit: (queue: DraftQueueItem[]) => DraftQueueItem[]) => {
     const shown = client.getQueryData<DraftQueueItem[]>(queryKey);
-    if (shown) save.mutate(edit(shown));
+    if (shown) save.mutate({ next: edit(shown), shown });
   };
   return {
     query,

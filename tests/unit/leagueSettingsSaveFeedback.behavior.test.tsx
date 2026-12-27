@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LeagueSettingsPanel } from '@/components/league/LeagueSettingsPanels';
@@ -158,7 +158,7 @@ describe('league settings save result', () => {
     expect(screen.getByRole('status')).not.toHaveTextContent('League settings saved.');
   });
 
-  it('sends the pick order only when it was changed here, so an old form cannot redraw it', async () => {
+  it('sends only what was changed here, so an old form cannot put other settings back', async () => {
     mockSave({ ok: true, body: settingsPayload });
     const lastSavedDraft = () => {
       const saves = authenticatedFetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT');
@@ -167,11 +167,75 @@ describe('league settings save result', () => {
 
     const save = await renderAndSave();
     await waitFor(() => expect(save).toBeEnabled());
-    expect(lastSavedDraft()).toMatchObject({ draftType: 'snake' });
-    expect(lastSavedDraft()).not.toHaveProperty('pickOrder');
+    expect(lastSavedDraft()).toEqual({});
 
     fireEvent.change(screen.getByLabelText('Pick order'), { target: { value: 'manual' } });
     fireEvent.click(save);
-    expect(lastSavedDraft()).toMatchObject({ pickOrder: 'manual' });
+    expect(lastSavedDraft()).toEqual({ pickOrder: 'manual' });
+  });
+
+  describe('with keepers', () => {
+    const keepers = {
+      ...settingsPayload,
+      data: {
+        ...settingsPayload.data,
+        roster: {
+          rosterSize: 18,
+          benchSize: 4,
+          positionLimits: { DEF: 6, MID: 7, RUC: 1, FWD: 4, BENCH: 4 },
+        },
+        draft: { ...settingsPayload.data.draft, keeperCount: 22 },
+      },
+    };
+    const rosterLimit = (label: string) =>
+      within(
+        screen.getByRole('heading', { name: 'Roster settings' }).closest('section')!
+      ).getByLabelText(label);
+    const saves = () =>
+      authenticatedFetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT');
+
+    async function openWithKeepers() {
+      authenticatedFetchMock.mockResolvedValue({ ok: true, json: async () => keepers });
+      render(
+        <LeagueSettingsPanel
+          league={{ id: 'league-1', name: 'Premier', code: 'CODE', maxTeams: 8 } as League}
+          memberCount={8}
+          isAdmin
+          canAccessCompetitionRules
+          isActive
+          currentUserId="owner"
+        />
+      );
+      const save = await screen.findByRole('button', { name: 'Save league settings' });
+      await waitFor(() => expect(save).toBeEnabled());
+      return save;
+    }
+
+    it('keeps the keeper number when a limit only passes through a smaller squad', async () => {
+      const save = await openWithKeepers();
+      fireEvent.change(rosterLimit('Midfielders'), { target: { value: '6' } });
+      fireEvent.change(rosterLimit('Bench'), { target: { value: '5' } });
+      fireEvent.click(save);
+
+      await waitFor(() => expect(saves()).toHaveLength(1));
+      const body = JSON.parse(saves()[0][1].body);
+      expect(body.draft).toEqual({});
+      expect(body.roster.positionLimits).toMatchObject({ MID: 6, BENCH: 5 });
+    });
+
+    it('asks before a smaller squad removes keepers, and saves nothing on cancel', async () => {
+      const save = await openWithKeepers();
+      fireEvent.change(rosterLimit('Midfielders'), { target: { value: '6' } });
+      fireEvent.click(save);
+
+      expect(await screen.findByText('Lower keepers to 21 for each team?')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(saves()).toHaveLength(0);
+
+      fireEvent.click(save);
+      fireEvent.click(await screen.findByRole('button', { name: 'Lower keepers' }));
+      await waitFor(() => expect(saves()).toHaveLength(1));
+      expect(JSON.parse(saves()[0][1].body).draft).toEqual({ keeperCount: 21 });
+    });
   });
 });

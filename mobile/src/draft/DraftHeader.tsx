@@ -8,6 +8,7 @@ import {
   clockPhase,
   clockText,
   nextPickFor,
+  overnightLine,
   spokenClock,
   teamForPick,
   waitLine,
@@ -64,7 +65,9 @@ export function DraftHeader({
           ? 'Time is up. Statly is making the pick'
           : phase === 'overdue'
             ? overdueLine(yourTurn, manages)
-            : null,
+            : phase === 'running'
+              ? overnightLine(room, Date.now() - board.clockOffset)
+              : null,
     !team
       ? 'You do not pick in this draft'
       : yourTurn
