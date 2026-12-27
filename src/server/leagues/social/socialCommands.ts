@@ -22,6 +22,8 @@ import type {
   SocialReportContentType,
 } from '@/types/social';
 
+import { updateNotificationSettings } from '../notificationSettings';
+
 import { requireAllowedWording } from './allowedWording';
 import { queueModerationReportEmail } from './moderationReportEmail';
 import {
@@ -818,23 +820,10 @@ export async function updateSocialPreferences(leagueId: string, userId: string, 
     throw new SocialError('VALIDATION', 'Social notification preferences are invalid');
   }
   const access = await requireLeagueSocialAccess(leagueId, userId);
-  const member = await prisma.leagueMember.findFirst({
-    where: { id: access.memberId, leagueId, isActive: true },
-    select: { id: true, notificationSettingsJson: true },
-  });
-  if (!member) throw new SocialError('FORBIDDEN', 'Active league membership is required');
-
-  const stored = member.notificationSettingsJson;
-  const existing = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
-  await prisma.leagueMember.update({
-    where: { id: member.id },
-    data: {
-      notificationSettingsJson: {
-        ...existing,
-        social: parsed.data,
-      },
-    },
-  });
+  await updateNotificationSettings(access.memberId, (stored) => ({
+    ...stored,
+    social: parsed.data,
+  }));
   return parsed.data;
 }
 

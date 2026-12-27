@@ -13,6 +13,7 @@ import type {
 import { requireLeagueSocialAccess, type LeagueSocialAccess } from './socialAccess';
 import { listBlockedUserIds, chatNotWrittenBy } from './socialBlocks';
 import { isActivePrismaMembership } from '../activeMembership';
+import { parseSocialPreferences } from '../notificationSettings';
 
 import {
   loadMentionNames,
@@ -24,7 +25,7 @@ import {
   toSocialPost,
   toSocialReply,
 } from './socialDto';
-import { markPostNotificationsRead, parseSocialPreferences } from './socialNotifications';
+import { markPostNotificationsRead } from './socialNotifications';
 import {
   LEAGUE_CHAT_EVENTS,
   LEAGUE_CHAT_MESSAGES,

@@ -17,8 +17,12 @@ vi.mock('@/lib/serverAuth', () => authMocks);
 
 import { PATCH } from '@/app/api/leagues/[id]/members/me/route';
 import { prisma } from '@/lib/prisma';
+import { updateSocialPreferences } from '@/server/leagues/social/socialCommands';
 import { unsubscribeFromEmails } from '@/server/notifications/emailUnsubscribe';
 import { createUnsubscribeToken } from '@/server/notifications/unsubscribeToken';
+import { DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES } from '@/types/social';
+
+import { activateLeagueSeason } from './helpers/leagueSeason';
 
 const FIXTURE = {
   leagueId: 'integration-member-me-league',
@@ -161,6 +165,44 @@ describe('PATCH /api/leagues/[id]/members/me', () => {
     expect(member.notificationSettingsJson).toMatchObject({
       tradePush: false,
       emailNotifications: false,
+    });
+  });
+
+  it('keeps an unsubscribe that commits while the chat switches are being saved', async () => {
+    await activateLeagueSeason(prisma, FIXTURE.leagueId);
+    const social = { ...DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES, boardPosts: true };
+
+    // Holds the member row as an unsubscribe does, and writes once the save is waiting for it: a
+    // save that had already read the old settings would then put them back.
+    let saving!: ReturnType<typeof updateSocialPreferences>;
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "LeagueMember" WHERE "id" = ${managerMemberId} FOR UPDATE`;
+        saving = updateSocialPreferences(FIXTURE.leagueId, managerUserId, social);
+        saving.catch(() => undefined);
+        await vi.waitFor(
+          async () => {
+            const [{ waiting }] = await prisma.$queryRaw<{ waiting: number }[]>`
+              SELECT count(*)::int AS waiting FROM pg_stat_activity
+               WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+            expect(waiting).toBeGreaterThanOrEqual(1);
+          },
+          { timeout: 10_000, interval: 20 }
+        );
+        await tx.leagueMember.update({
+          where: { id: managerMemberId },
+          data: { notificationSettingsJson: { tradePush: false, emailNotifications: false } },
+        });
+      },
+      { timeout: 15_000 }
+    );
+    await expect(saving).resolves.toEqual(social);
+
+    const member = await prisma.leagueMember.findUniqueOrThrow({ where: { id: managerMemberId } });
+    expect(member.notificationSettingsJson).toEqual({
+      tradePush: false,
+      emailNotifications: false,
+      social,
     });
   });
 

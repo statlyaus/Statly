@@ -11,19 +11,13 @@ import {
 } from '@/lib/teamSymbol';
 import { updateLeagueMember } from '@/server/leagues/memberCommands';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
-import { updateNotificationSettings } from '@/server/leagues/notificationSettings';
-import type { LeagueMemberNotificationSettings } from '@/types/leagues';
 import {
-  DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES,
-  type SocialNotificationPreferences,
-} from '@/types/social';
-
-const DEFAULT_NOTIFICATION_SETTINGS: LeagueMemberNotificationSettings = {
-  tradePush: true,
-  waiverPush: true,
-  draftReminder: true,
-  scoringAlerts: true,
-};
+  isSettingsObject,
+  parseLeagueSwitches,
+  parseSocialPreferences,
+  updateNotificationSettings,
+} from '@/server/leagues/notificationSettings';
+import type { LeagueMemberNotificationSettings } from '@/types/leagues';
 
 function hasBodyField(body: Record<string, unknown>, field: string): boolean {
   return Object.prototype.hasOwnProperty.call(body, field);
@@ -64,74 +58,17 @@ function parseTeamLogoPatch(body: Record<string, unknown>) {
 }
 
 function parseNotificationSettings(value: unknown): LeagueMemberNotificationSettings {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+  if (!isSettingsObject(value)) {
     throw new Error('Notification settings are invalid');
   }
 
-  const settings = value as Record<string, unknown>;
-  const social = parseSocialNotificationSettings(settings.social);
   return {
-    tradePush:
-      typeof settings.tradePush === 'boolean'
-        ? settings.tradePush
-        : DEFAULT_NOTIFICATION_SETTINGS.tradePush,
-    waiverPush:
-      typeof settings.waiverPush === 'boolean'
-        ? settings.waiverPush
-        : DEFAULT_NOTIFICATION_SETTINGS.waiverPush,
-    draftReminder:
-      typeof settings.draftReminder === 'boolean'
-        ? settings.draftReminder
-        : DEFAULT_NOTIFICATION_SETTINGS.draftReminder,
-    scoringAlerts:
-      typeof settings.scoringAlerts === 'boolean'
-        ? settings.scoringAlerts
-        : DEFAULT_NOTIFICATION_SETTINGS.scoringAlerts,
-    ...(typeof settings.lineupReminder === 'boolean'
-      ? { lineupReminder: settings.lineupReminder }
+    ...parseLeagueSwitches(value),
+    ...(typeof value.lineupReminder === 'boolean' ? { lineupReminder: value.lineupReminder } : {}),
+    ...(typeof value.emailNotifications === 'boolean'
+      ? { emailNotifications: value.emailNotifications }
       : {}),
-    ...(typeof settings.emailNotifications === 'boolean'
-      ? { emailNotifications: settings.emailNotifications }
-      : {}),
-    social,
-  };
-}
-
-function parseSocialNotificationSettings(value: unknown): SocialNotificationPreferences {
-  const settings =
-    value && typeof value === 'object' && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : {};
-
-  return {
-    chatInApp:
-      typeof settings.chatInApp === 'boolean'
-        ? settings.chatInApp
-        : DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES.chatInApp,
-    boardPosts:
-      typeof settings.boardPosts === 'boolean'
-        ? settings.boardPosts
-        : DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES.boardPosts,
-    ownPostReplies:
-      typeof settings.ownPostReplies === 'boolean'
-        ? settings.ownPostReplies
-        : DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES.ownPostReplies,
-    announcements:
-      typeof settings.announcements === 'boolean'
-        ? settings.announcements
-        : DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES.announcements,
-    tradeDiscussions:
-      typeof settings.tradeDiscussions === 'boolean'
-        ? settings.tradeDiscussions
-        : DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES.tradeDiscussions,
-    mentions:
-      typeof settings.mentions === 'boolean'
-        ? settings.mentions
-        : DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES.mentions,
-    systemActivityInApp:
-      typeof settings.systemActivityInApp === 'boolean'
-        ? settings.systemActivityInApp
-        : DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES.systemActivityInApp,
+    social: parseSocialPreferences(value),
   };
 }
 
