@@ -453,6 +453,10 @@ export class DraftRepository {
           },
         },
         picks: { orderBy: { overall: 'asc' } },
+        pickOwnerships: {
+          orderBy: [{ round: 'asc' }, { originalSlot: 'asc' }],
+          select: { round: true, originalSlot: true, ownerMemberId: true },
+        },
       },
     });
 
@@ -483,6 +487,11 @@ export class DraftRepository {
       participants: draft.orders.map(toParticipantSnapshot),
       managerUserIds: leagueManagerUserIds(draft.league),
       picks: draft.picks.map(toPickSnapshot),
+      pickOwnerships: (draft.pickOwnerships ?? []).map((entry) => ({
+        round: entry.round,
+        originalSlot: entry.originalSlot,
+        ownerMemberId: entry.ownerMemberId,
+      })),
     };
   }
 

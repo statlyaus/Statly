@@ -14,6 +14,7 @@ import {
   computePickDeadlineWithQuietHours,
   normalizeOvernightPauseWindow,
 } from '@/lib/draftQuietHours';
+import { getDraftTotalRounds } from '@/lib/draftPickOwnership';
 import { isSlowDraftPickSeconds, normalizeDraftPositionLimits } from '@/lib/draftSettings';
 import {
   buildAvailableDraftPlayer,
@@ -556,6 +557,10 @@ export class DraftApplicationService {
 
       // The stored total dates from when the draft room was made; teams have joined and left since.
       const totalPicks = await resolveDraftStartPickTotal(tx, draft);
+      const startTotalRounds = getDraftTotalRounds(totalPicks, draft.participants.length);
+      if (draft.pickOwnerships?.some((entry) => entry.round > startTotalRounds)) {
+        await tx.draftPickOwnership.deleteMany({ where: { draftId } });
+      }
 
       const startedAt = new Date();
       const pickDeadlineAt = buildPickDeadline(
@@ -895,7 +900,8 @@ export class DraftApplicationService {
       const turn = calculateDraftTurn(
         draft.settings.draftType,
         draft.currentPick,
-        draft.participants
+        draft.participants,
+        draft.pickOwnerships
       );
       const excludedPlayerIds = draft.picks.map((pick) => pick.playerId);
 

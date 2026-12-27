@@ -40,7 +40,16 @@ export default async function LeaguePage({
   const { id } = await params;
   const query = searchParams ? await searchParams : {};
   const userId = await getAuthenticatedUserIdFromServerContext();
-  const result = await loadAuthorizedLeagueDetail(id, userId);
+  // The database is a city away, so nothing here waits for another read. Each loader checks the
+  // viewer's membership itself, and a refused viewer gets none of the results.
+  const [result, tradeCentreResult, tradeDigestResult, initialOverview] = await Promise.all([
+    loadAuthorizedLeagueDetail(id, userId),
+    query.tab === 'trades'
+      ? loadTradeCentre(id, userId, toTradeView(query.tradeView), query.tradeCursor)
+      : { data: null, error: null },
+    loadTradeDigest(id, userId),
+    userId && (!query.tab || query.tab === 'overview') ? loadOverview(id, userId) : null,
+  ]);
 
   if (!result.ok && userId && (result.status === 403 || result.status === 404)) {
     return <NotLeagueMember leagues={await loadMemberLeagueOptions(userId)} />;
@@ -58,17 +67,6 @@ export default async function LeaguePage({
       />
     );
   }
-
-  const activeTradeView = toTradeView(query.tradeView);
-  const [tradeCentreResult, tradeDigestResult, initialOverview] = await Promise.all([
-    query.tab === 'trades'
-      ? loadTradeCentre(id, userId, activeTradeView, query.tradeCursor)
-      : Promise.resolve({ data: null, error: null }),
-    loadTradeDigest(id, userId),
-    userId && (!query.tab || query.tab === 'overview')
-      ? loadOverview(id, userId)
-      : Promise.resolve(null),
-  ]);
 
   return (
     <LeaguePageClient

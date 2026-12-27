@@ -240,8 +240,8 @@ it only after checking the affected games' box scores against the stored rows, b
 feed can be one off its own box scores. Both scripts refuse a non-local `DATABASE_URL` without
 `--allow-remote`, and treat a remote database as production for the licensing guard.
 
-`Scripts/dev/curl-admin.sh cron /api/cron/scoring` runs round scoring once, as
-`netlify/functions/cron-scoring.mts` does every hour (`src/server/leagues/roundScoringSchedule.ts`).
+`Scripts/dev/curl-admin.sh cron /api/cron/scoring` runs round scoring once, as Cloud Scheduler
+(`infrastructure/fantasy-production/scheduler.tf`) does every hour (`src/server/leagues/roundScoringSchedule.ts`).
 For every league with a published competition it recalculates each round that has an official start
 time in the past and is not `FINAL` or a no-matchup week, through the same
 `recalculateLeagueRoundMatchups` the commissioner route uses, never forcing finalization. It also
@@ -449,11 +449,9 @@ the real command.
 
 A file that needs several schemas should therefore give each one its own database, from
 `tests/outcomes-integration/outcomesWorkspaceDatabase.ts`. `createOutcomesWorkspaceDatabase()` returns
-the URL of a new template clone, so the next `migrate deploy` adopts. `createOutcomesDatabaseBefore()`
-is for migration tests: it deploys the history before one migration once per file and clones that for
-each case. Every case still starts from its own untouched database, and the helper drops them all
-after the file. A migrated database takes about 29 MB of the local harness's 1 GB, so a file with more
-than about ten cases should drop each one as it finishes with `dropOutcomesWorkspaceDatabase()`.
+the URL of a new template clone, so the next `migrate deploy` adopts, and the helper drops all
+created databases after the file. A migrated database takes about 29 MB of the local harness's 1 GB,
+so a file with more than about ten cases should drop each one as it finishes with `dropOutcomesWorkspaceDatabase()`.
 
 The global setup proves adoption on every run before enabling it: it deploys into one fresh database,
 adopts into a template clone under the same schema name, and compares every routine definition and

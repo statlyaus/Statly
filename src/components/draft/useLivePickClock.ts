@@ -55,6 +55,7 @@ export function useLivePickClock({
         totalPicks: draftData.totalPicks,
         participants: draftData.participants,
         picks: draftData.picks,
+        pickOwnerships: draftData.pickOwnerships,
         yourSlot,
         status: normalizedStatus as DraftRoomStatus,
         timePerPick,

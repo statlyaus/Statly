@@ -6,6 +6,7 @@ import {
   type PrismaClient,
 } from '@prisma/client';
 
+import { getDraftTotalRounds } from '@/lib/draftPickOwnership';
 import { normalizeDraftPositionLimits } from '@/lib/draftSettings';
 import { prisma as defaultPrisma } from '@/lib/prisma';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
@@ -117,6 +118,17 @@ async function ensureDraftRoomExists(client: ConvergenceClient, leagueId: string
             where: { id: existingDraft.id, status: DraftStatus.SCHEDULED },
             data: { totalPicks },
           });
+          // If roster size shrank below any swapped round, clear swaps so every team keeps equal picks.
+          if (tx.draftPickOwnership?.findFirst) {
+            const newTotalRounds = getDraftTotalRounds(totalPicks, drafters.length);
+            const outOfRangeSwap = await tx.draftPickOwnership.findFirst({
+              where: { draftId: existingDraft.id, round: { gt: newTotalRounds } },
+              select: { id: true },
+            });
+            if (outOfRangeSwap) {
+              await tx.draftPickOwnership.deleteMany({ where: { draftId: existingDraft.id } });
+            }
+          }
         }
 
         return existingDraft.id;

@@ -150,8 +150,6 @@ jobs:
       - uses: ./.github/actions/install
       - name: Validate isolated outcomes schema
         run: npm run outcomes:prisma:validate
-      - name: Generate isolated outcomes client
-        run: npm run outcomes:prisma:generate
       - name: Resolve disposable PostgreSQL service container
         shell: bash
         run: |

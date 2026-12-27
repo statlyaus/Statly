@@ -1,6 +1,9 @@
 generator client {
-  provider      = "prisma-client-js"
-  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+  provider        = "prisma-client-js"
+  // Reads a row and its relations in one query, not one per relation: the live website and database
+  // are in different cities, so every extra query is a wait.
+  previewFeatures = ["relationJoins"]
+  binaryTargets   = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
@@ -122,6 +125,7 @@ model LeagueMember {
   user                       User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
   picks                      Pick[]
   orders                     DraftOrder[]
+  ownedDraftPicks            DraftPickOwnership[]       @relation("OwnedDraftPicks")
   rosterPlayers              LeagueRosterPlayer[]
   homeMatchups               LeagueMatchup[]            @relation("HomeMemberMatchups")
   awayMatchups               LeagueMatchup[]            @relation("AwayMemberMatchups")
@@ -442,6 +446,7 @@ model Draft {
   direction              DraftDirection       @default(FORWARD)
   picks                  Pick[]
   orders                 DraftOrder[]
+  pickOwnerships         DraftPickOwnership[]
   rosterPlayers          LeagueRosterPlayer[]
   createdAt              DateTime             @default(now())
   startedAt              DateTime?
@@ -606,6 +611,25 @@ model DraftOrder {
 
   @@unique([draftId, slot])
   @@index([memberId])
+}
+
+/// Per-round draft pick ownership override created by pre-draft pick swaps.
+/// Absent rows default to the member occupying `originalSlot` in `DraftOrder`.
+model DraftPickOwnership {
+  id            String       @id @default(cuid())
+  draftId       String
+  round         Int
+  originalSlot  Int
+  ownerMemberId String
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  draft       Draft        @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  ownerMember LeagueMember @relation("OwnedDraftPicks", fields: [ownerMemberId], references: [id], onDelete: Cascade)
+
+  @@unique([draftId, round, originalSlot])
+  @@index([draftId, ownerMemberId])
+  @@index([ownerMemberId])
 }
 
 model Player {

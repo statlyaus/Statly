@@ -45,7 +45,11 @@ export async function requireLeagueSocialAccess(
   leagueId: string,
   userId: string
 ): Promise<LeagueSocialAccess> {
-  const membership = await getLeagueMembershipAccess(leagueId, userId);
+  // Every chat and notification refresh passes here, so reads that can share a wait do.
+  const [membership, knownSeasonId] = await Promise.all([
+    getLeagueMembershipAccess(leagueId, userId),
+    readActiveSeasonId(leagueId),
+  ]);
   if (!membership.isMember) {
     throw new SocialError('FORBIDDEN', 'You are not an active member of this league');
   }
@@ -56,21 +60,8 @@ export async function requireLeagueSocialAccess(
     );
   }
 
-  const seasonId = await ensureActiveLeagueSeason(leagueId);
-  const now = new Date();
-  const [mute, member] = await Promise.all([
-    prisma.socialMute.findFirst({
-      where: {
-        leagueId,
-        seasonId,
-        mutedUserId: userId,
-        revokedAt: null,
-        startsAt: { lte: now },
-        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-      },
-      orderBy: { createdAt: 'desc' },
-      select: { expiresAt: true },
-    }),
+  const [{ seasonId, mute }, member] = await Promise.all([
+    loadSeasonAndMute(leagueId, userId, knownSeasonId),
     prisma.leagueMember.findFirst({
       where: { id: membership.memberId, leagueId, userId, isActive: true },
       select: { socialStandardsAcceptedAt: true },
@@ -90,6 +81,29 @@ export async function requireLeagueSocialAccess(
     standardsAccepted: Boolean(member.socialStandardsAcceptedAt),
     canPublish: !mute && Boolean(member.socialStandardsAcceptedAt),
   };
+}
+
+async function loadSeasonAndMute(leagueId: string, userId: string, knownSeasonId: string | null) {
+  const findMute = (seasonId: string) => {
+    const now = new Date();
+    return prisma.socialMute.findFirst({
+      where: {
+        leagueId,
+        seasonId,
+        mutedUserId: userId,
+        revokedAt: null,
+        startsAt: { lte: now },
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { expiresAt: true },
+    });
+  };
+  const [seasonId, knownMute] = await Promise.all([
+    ensureKnownSeason(leagueId, knownSeasonId),
+    knownSeasonId ? findMute(knownSeasonId) : null,
+  ]);
+  return { seasonId, mute: seasonId === knownSeasonId ? knownMute : await findMute(seasonId) };
 }
 
 export function requireSocialPublishingAccess(access: LeagueSocialAccess): void {
@@ -116,21 +130,29 @@ export function requireSocialManager(access: LeagueSocialAccess): void {
 }
 
 export async function ensureActiveLeagueSeason(leagueId: string): Promise<string> {
-  // Nearly every request finds the season and its default categories in place: answer from reads,
-  // and open the seeding (write) transaction only when something is missing.
-  const known = await prisma.league.findUnique({
+  return ensureKnownSeason(leagueId, await readActiveSeasonId(leagueId));
+}
+
+async function readActiveSeasonId(leagueId: string): Promise<string | null> {
+  const league = await prisma.league.findUnique({
     where: { id: leagueId },
     select: { activeSeasonId: true },
   });
-  if (known?.activeSeasonId) {
+  return league?.activeSeasonId ?? null;
+}
+
+async function ensureKnownSeason(leagueId: string, knownSeasonId: string | null): Promise<string> {
+  // Nearly every request finds the season and its default categories in place: answer from reads,
+  // and open the seeding (write) transaction only when something is missing.
+  if (knownSeasonId) {
     const [season, defaults] = await Promise.all([
       prisma.leagueSeason.findFirst({
-        where: { id: known.activeSeasonId, leagueId },
+        where: { id: knownSeasonId, leagueId },
         select: { id: true },
       }),
       prisma.socialBoardCategory.count({
         where: {
-          seasonId: known.activeSeasonId,
+          seasonId: knownSeasonId,
           slug: { in: DEFAULT_BOARD_CATEGORIES.map(({ slug }) => slug) },
         },
       }),

@@ -234,21 +234,26 @@ export async function getLeagueDraftOperationalReadiness(
   input: DraftReadinessInput
 ): Promise<DraftOperationalReadiness> {
   const now = input.now ?? new Date();
-  const league = await client.league.findUnique({
-    where: { id: input.leagueId },
-    include: {
-      settings: true,
-      members: { where: { isActive: true }, orderBy: [{ draftSlot: 'asc' }, { joinedAt: 'asc' }] },
-      drafts: { ...ACTIVE_SEASON_DRAFT, include: { orders: true } },
-    },
-  });
+  const [league, availablePlayers, activePlayersByPosition] = await Promise.all([
+    client.league.findUnique({
+      where: { id: input.leagueId },
+      include: {
+        settings: true,
+        members: {
+          where: { isActive: true },
+          orderBy: [{ draftSlot: 'asc' }, { joinedAt: 'asc' }],
+        },
+        drafts: { ...ACTIVE_SEASON_DRAFT, include: { orders: true } },
+      },
+    }),
+    client.player.count({ where: { active: true } }),
+    countActiveDraftPlayersByPosition(client),
+  ]);
 
   if (!league) {
     return buildMissingLeagueReadiness(input.leagueId);
   }
 
-  const availablePlayers = await client.player.count({ where: { active: true } });
-  const activePlayersByPosition = await countActiveDraftPlayersByPosition(client);
   const draft = activeSeasonDraftOf(league);
   const positionLimits = normalizeDraftPositionLimits(league.settings?.positionLimitsJson);
   const { drafters, bloodsucker } = splitDraftingMembers(

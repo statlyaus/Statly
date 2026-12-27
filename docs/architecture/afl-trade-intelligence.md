@@ -667,24 +667,7 @@ different retrieval host also does not prove independent underlying statistical 
 does not itself establish a fixed history floor or complete 2025 coverage. These technical findings
 create neither a reviewed corroborating-source authority nor a model-method approval.
 
-`development/localFootywire2025FieldMap.ts` supplies the provider decoder-map constructor for the
-inspected cache-first, full-season 2025 return. It binds the exact 42 ordered field descriptors and
-invocation arguments, requires caller-supplied review metadata, and uses the existing normalizer.
-Raw annotated player names and missing statistics remain unchanged in the typed payload. The exact
-`Status` labels `Home` and `Away` orient the row-relative `Team` and `Opposition` into a match
-candidate; missing or unknown labels fail closed. Both club names and native IDs swap together.
-`Status` does not establish match completion. The map supplies no native player ID or participation
-claim: those require the existing identity and HPN reconciliation owners. A changed schema or
-invocation is rejected. The map does not
-authenticate its own review, broaden source-use rights, or admit the capture; the existing staging
-repository and source authority still enforce those boundaries.
-
-`development/localAflTablesRawEvidenceFieldMap.ts` separately preserves player-row evidence
-without asserting measured statistics or participation. Its explicit `raw_evidence_only` policy
-requires an empty metric interpretation and independent appearance review; the existing factual
-map remains unchanged. Missing source IDs are not filled, and source occurrence keys are not
-canonical player identities. The private canonical-reference adapter authenticates and reuses exact
-existing custody rather than relaxing immutability. Capture completion retains and reads back the
+Capture completion retains and reads back the
 receipt and snapshot before staging, so later staging failure does not lose the original authorization
 chronology. Exact normalization and registration replays return the retained records without changing
 raw source values, timestamps, authority or review evidence.
@@ -1635,9 +1618,6 @@ preparation with an exact factual-operation/HPN-run selection, while preserving 
 constructor. Both paths retain the binding through the same SQL owner. Replay of the older factual
 retention function alone is insufficient current-parent authentication because exact retention does
 not recheck every mutable source permission or review.
-
-The local HPN method authority reads an already registered method and authenticates its retained HTML
-source bytes.
 
 ### Retained source use and same-request admission
 

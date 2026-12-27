@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import type { PlayerGridProps } from '@/components/draft/PlayerGrid';
 import {
@@ -42,8 +42,24 @@ export function useResearchPhoneList({
   const [reversed, setReversed] = useState(false);
   // A season already in the loaded rows is shown from them, with no request.
   const [cachedSeason, setCachedSeason] = useState<number | null>(null);
-  const [rowCount, setRowCount] = useState(PAGE_SIZE);
   const season = cachedSeason ?? statSeason ?? null;
+  const pagingResetKey = JSON.stringify([
+    searchQuery,
+    positionFilter,
+    club,
+    movement,
+    bye,
+    minGames,
+    shortlist,
+    sortBy,
+    reversed,
+    season,
+  ]);
+  const [paging, setPaging] = useState({ key: pagingResetKey, count: PAGE_SIZE });
+  if (paging.key !== pagingResetKey) {
+    setPaging({ key: pagingResetKey, count: PAGE_SIZE });
+  }
+  const rowCount = paging.key === pagingResetKey ? paging.count : PAGE_SIZE;
 
   const pool = useMemo(
     () =>
@@ -86,22 +102,6 @@ export function useResearchPhoneList({
     statBasis,
     watchedIds,
   ]);
-
-  useEffect(
-    () => setRowCount(PAGE_SIZE),
-    [
-      searchQuery,
-      positionFilter,
-      club,
-      movement,
-      bye,
-      minGames,
-      shortlist,
-      sortBy,
-      reversed,
-      season,
-    ]
-  );
 
   const clubs = useMemo(
     () =>
@@ -190,7 +190,11 @@ export function useResearchPhoneList({
     matches,
     rows: matches.slice(0, rowCount),
     nextRows: Math.min(PAGE_SIZE, Math.max(0, matches.length - rowCount)),
-    showMore: () => setRowCount((count) => count + PAGE_SIZE),
+    showMore: () =>
+      setPaging((current) => ({
+        key: pagingResetKey,
+        count: (current.key === pagingResetKey ? current.count : PAGE_SIZE) + PAGE_SIZE,
+      })),
   };
 }
 

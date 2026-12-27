@@ -31,8 +31,21 @@ variable "scheduler_region" {
   }
 }
 
+variable "web_regions" {
+  description = "Regions that hold a copy of the web service. Keep WEB_REGIONS in deploy-fantasy-gcp.yml the same. Never remove the region Firebase Hosting is sending visitors to."
+  type        = set(string)
+  default     = ["australia-southeast1", "australia-southeast2"]
+
+  validation {
+    condition = length(var.web_regions) > 0 && alltrue([
+      for region in var.web_regions : contains(["australia-southeast1", "australia-southeast2"], region)
+    ])
+    error_message = "web_regions must name australia-southeast1 (Sydney), australia-southeast2 (Melbourne) or both."
+  }
+}
+
 variable "cloud_run_region" {
-  description = "Google Cloud Run region for public HTTP services (web and socket). Defaults to australia-southeast1 (Sydney) to co-locate with Redis Cloud and Cloud Scheduler."
+  description = "Region of the socket service and the trade bundle bucket. Defaults to australia-southeast1 (Sydney), beside Redis Cloud. Changing it deletes and recreates both; use web_regions for the web service."
   type        = string
   default     = "australia-southeast1"
 
@@ -236,7 +249,7 @@ variable "afl_trade_story_public_enabled" {
 variable "afl_trade_story_public_bundle_id" {
   description = "Owner-approved immutable trade-story-bundle:<sha256> identifier served on statly.com.au. Change the default when a new bundle is approved."
   type        = string
-  default     = "trade-story-bundle:f550939b41cdc8c3b4a10b279a17002a88426586a6f4d1329ccb1d920c14e1c8"
+  default     = "trade-story-bundle:4d3900a2b13bb307b794d999b5a2db3484b2214e90c62387740f2062b60d2a04"
 
   validation {
     condition = (

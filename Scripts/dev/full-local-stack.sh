@@ -129,7 +129,6 @@ if [[ -n "${DATABASE_URL:-}" && -z "${DIRECT_DATABASE_URL:-}" ]]; then
 fi
 npx prisma migrate deploy
 npm run dev:seed:local
-npm run outcomes:prisma:generate
 npm run outcomes:prisma:migrate:deploy
 npm run dev:outcomes:seed
 

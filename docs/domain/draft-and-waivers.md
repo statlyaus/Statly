@@ -118,6 +118,20 @@ so a draft that has started never has its order changed. `POST /api/drafts` take
 409 when the submitted order does not name the league's current members. An open draft room is not
 told about a new order before the start, as with joins and settings; it shows it on its next load.
 
+### Pre-draft pick swaps
+
+While a draft is `SCHEDULED`, a commissioner can swap equal numbers of round picks between two
+drafting teams via `POST /api/leagues/[id]/draft/pick-trades` (or clear all swaps via
+`DELETE /api/leagues/[id]/draft/pick-trades`). Overrides are stored in `DraftPickOwnership` keyed by
+`(draftId, round, originalSlot) -> ownerMemberId` (absent rows default to the slot occupant in
+`DraftOrder`), and every swap writes a `LEAGUE_FORMAT_CHANGED` audit row (`DRAFT_PICKS_TRADED` or
+`DRAFT_PICKS_RESET`) under the League row lock. Because swaps require equal counts on both sides,
+every drafting team retains the exact same total picks (`rosterSize + benchSize`). Changing the draft
+order (or shrinking the roster below a swapped round before start) clears pre-draft pick swaps so
+slot overrides never point at stale slots. `calculateDraftTurn`, `DraftProjectionService`, and
+`buildDraftRoomSequence` all resolve pick ownership through `DraftPickOwnership`, so live turn
+enforcement, auto-pick, roster projection, and the pick train reflect traded picks consistently.
+
 ## Queue and watchlist
 
 Queues and watchlists are user- and draft-scoped. Server commands validate membership, player identity,
@@ -145,7 +159,8 @@ Each private change also writes a `LobbyActivity` row. `pruneLobbyActivity`
 (`src/server/draft/lobbyActivityRetention.ts`) deletes rows older than `LOBBY_ACTIVITY_RETENTION_DAYS`
 (default 30, a whole number from 1 to 3650) across every league and season, since the table has no
 league or season column. `/api/cron/prune-lobby` runs it synchronously and returns the real
-`deleted` count, or 400 for an invalid retention. `netlify/functions/cron-prune-lobby.mts` calls it
+`deleted` count, or 400 for an invalid retention. Cloud Scheduler
+(`infrastructure/fantasy-production/scheduler.tf`) calls it
 once a day at 17:30 UTC (owner decision, 2026-11-20); like every cron it does nothing in trades-only
 mode. Picks live in `Pick` and are never pruned, so the draft history page is unaffected. By hand, `tsx Scripts/prune-lobby-activity.ts` only counts unless given `--apply`.
 
@@ -261,8 +276,9 @@ timer job validates the current draft version and turn before doing anything.
 ### Draft reminders
 
 Reminders are posts in the league's Activity feed; there is no reminder email or push. The commissioner's "Post draft reminders in league activity" checkbox is stored as
-`Draft.remindersEnabled` (default on) when the draft is created. `netlify/functions/cron-reminders.mts`
-calls `/api/cron/reminders` hourly with `CRON_SECRET`, and `sendDueDraftReminders`
+`Draft.remindersEnabled` (default on) when the draft is created. Cloud Scheduler
+(`infrastructure/fantasy-production/scheduler.tf`) calls `/api/cron/reminders` hourly, and
+`sendDueDraftReminders`
 (`src/server/draft/draftReminders.ts`) posts at most two reminders for each `SCHEDULED` draft: one
 when the start is within 24 hours and one when it is within 2 hours, so the second lands 1 to 2 hours
 before. A draft scheduled under 2 hours out gets only the second. A league with a start time but no draft created yet gets none. The times come from
@@ -470,7 +486,7 @@ COMMITTED; draft transactions run at Serializable and retry serialization failur
 unique key is re-read outside the aborted transaction: it is replayed as idempotent only when the slot
 holds the player that call sent, and refused otherwise. Two first claims in a league can both create
 priority rows; the second keeps the first's rows, but the two members can end up sharing a priority
-number, because priority is not unique. That is accepted. Waivers run automatically once a day, at 6 am Melbourne time: a Netlify scheduled function calls
+number, because priority is not unique. That is accepted. Waivers run automatically once a day, at 6 am Melbourne time: Cloud Scheduler (`infrastructure/fantasy-production/scheduler.tf`) calls
 `/api/cron/waivers` hourly, and each call settles the claims that were due by the latest 6 am
 Melbourne run, so the time holds through daylight saving. The tick in the 6 am hour does the day's
 run; later ticks that day retry what it left, and a claim that falls due after 6 am waits for the
