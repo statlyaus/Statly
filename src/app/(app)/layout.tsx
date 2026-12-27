@@ -8,6 +8,7 @@ import LeagueSocialAppProvider from '@/components/league/social/LeagueSocialAppP
 import AppLayout from '@/components/navigation/AppLayout';
 import PerformanceMonitor from '@/components/PerformanceMonitor';
 import { PageErrorBoundary } from '@/components/ui/ErrorBoundary';
+import { isPublicAppPage } from '@/lib/publicAppPages';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { canUseBasketball } from '@/server/basketball/basketballAccess';
 
@@ -26,13 +27,7 @@ export default async function AppRouteLayout({
   const userId = await getAuthenticatedUserIdFromServerContext();
   if (!userId) {
     const requestPath = (await headers()).get('x-statly-request-path');
-    const isPublicAppPage =
-      requestPath === '/help' ||
-      requestPath === '/leagues/join' ||
-      Boolean(requestPath?.startsWith('/leagues/join?')) ||
-      requestPath === '/drafts/practice' ||
-      Boolean(requestPath?.startsWith('/drafts/practice?'));
-    if (!isPublicAppPage) {
+    if (!isPublicAppPage(requestPath?.split('?', 1)[0] ?? '')) {
       const safeRequestPath =
         requestPath?.startsWith('/') && !requestPath.startsWith('//') ? requestPath : '/';
       redirect(`/login?next=${encodeURIComponent(safeRequestPath)}`);

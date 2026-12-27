@@ -1,6 +1,6 @@
-import Image from 'next/image';
 import Link from 'next/link';
 
+import { JumperImage } from '@/components/ui/JumperImage';
 import { badgeStyles, focusOutline } from '@/components/ui/controlStyles';
 
 import { DAWSON_TRADE } from './dawsonExample';
@@ -59,11 +59,8 @@ export function ResultFigure() {
             key={side.club}
             className="grid grid-cols-[2.75rem_1fr] items-center gap-x-4 gap-y-2 sm:grid-cols-[4rem_13rem_1fr] sm:gap-x-6"
           >
-            <Image
+            <JumperImage
               src={side.jumper}
-              alt=""
-              width={584}
-              height={1058}
               sizes="64px"
               data-illustration=""
               className="block h-auto w-full"

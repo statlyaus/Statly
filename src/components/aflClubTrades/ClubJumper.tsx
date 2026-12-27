@@ -1,6 +1,5 @@
-import Image from 'next/image';
-
 import { clubSlug } from '@/components/aflTradeStory/tradesListQuery';
+import { JumperImage } from '@/components/ui/JumperImage';
 import { getTeamName, isKnownTeam } from '@/lib/teamLogos';
 
 /** A club's painted jumper in /public/brand/jumpers, or null for a name that is no AFL club. */
@@ -23,11 +22,8 @@ export function ClubJumper({
   const src = jumperSrc(clubName);
   if (src === null) return null;
   return (
-    <Image
+    <JumperImage
       src={src}
-      alt=""
-      width={584}
-      height={1058}
       sizes={sizes}
       data-illustration=""
       className={`block h-auto ${className}`}

@@ -293,6 +293,7 @@ async function remindLeague(league: CandidateLeague, now: Date): Promise<number>
     // A team with nobody on it forfeits, and no lineup would change that.
     const members = await prisma.leagueMember.findMany({
       where: { leagueId: league.id, id: { in: playing }, rosterPlayers: { some: {} } },
+      orderBy: { id: 'asc' },
       select: { id: true, userId: true, isActive: true, status: true },
     });
     const lineups = await prisma.leagueLineup.findMany({

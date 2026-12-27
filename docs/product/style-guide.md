@@ -172,6 +172,13 @@ rule still applies unless the last column says otherwise.
 | Masthead, sign-in panel, wins deck | `data-illustration`   | Line drawings and round shapes, no club colour on text                                                                                                           |
 | Google and Facebook marks          | `data-provider-logo`  | Their owners' colours on the mark only, not the button                                                                                                           |
 
+Each jumper also has 128, 256 and 384 pixel copies in folders beside it, which pages load instead of
+having the server shrink the painting. After adding or repainting one, make its copies again:
+
+```sh
+node -e "const s=require('sharp'),d='public/brand/jumpers/';for(const f of require('fs').readdirSync(d).filter(f=>f.endsWith('.webp')))for(const w of [128,256,384])s(d+f).resize(w).webp({quality:75}).toFile(d+w+'/'+f)"
+```
+
 The audit cannot see text in a child element of a club-coloured shape, so check that by eye.
 
 ## Type

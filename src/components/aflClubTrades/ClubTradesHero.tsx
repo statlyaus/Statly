@@ -1,11 +1,11 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useState, type CSSProperties } from 'react';
 
 import { formatSigned } from '@/components/aflTradeStory/tradePageModel';
 import { chipStyles, focusOutline } from '@/components/ui/controlStyles';
+import { JumperImage } from '@/components/ui/JumperImage';
 
 import { jumperSrc } from './ClubJumper';
 import type { ClubPoster } from './clubPoster';
@@ -75,12 +75,9 @@ export function ClubTradesHero({
       </div>
       <div aria-hidden="true" data-illustration="" className="ct-jumpers">
         {jumpers.map(({ name, src }) => (
-          <Image
+          <JumperImage
             key={name}
             src={src}
-            alt=""
-            width={584}
-            height={1058}
             sizes="(min-width: 1024px) 370px, (min-width: 640px) 300px, 212px"
             preload={spot(name) !== 'off'}
             data-spot={spot(name)}

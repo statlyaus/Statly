@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
@@ -145,6 +145,48 @@ describe('session request security', () => {
     expect(redirectUrl.searchParams.get('next')).toBe(
       '/leagues/league-1/social?view=board&post=post-1'
     );
+  });
+
+  it.each(['/players', '/rankings', '/players/player-1', '/account', '/drafts/draft-1'])(
+    'turns a signed-out visitor away from %s before the page is built',
+    (path) => {
+      const response = proxy(new NextRequest(`https://statly.test${path}?season=2025`));
+      const redirectUrl = new URL(response.headers.get('location')!);
+
+      expect(response.status).toBe(307);
+      expect(redirectUrl.pathname).toBe('/login');
+      expect(redirectUrl.searchParams.get('next')).toBe(`${path}?season=2025`);
+    }
+  );
+
+  it.each(['/help', '/leagues/join?code=ABCD2345', '/drafts/practice?season=2025', '/fantasy'])(
+    'still shows %s to a signed-out visitor',
+    (path) => {
+      const response = proxy(new NextRequest(`https://statly.test${path}`));
+
+      expect(response.headers.get('x-middleware-next')).toBe('1');
+    }
+  );
+
+  it('covers every page under the app layout, so none is built for a signed-out visitor', () => {
+    const sections = readdirSync(join(process.cwd(), 'src/app/(app)'), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && entry.name !== 'help')
+      .map(({ name }) => name);
+
+    expect(sections.length).toBeGreaterThan(10);
+    for (const section of sections) {
+      const response = proxy(new NextRequest(`https://statly.test/${section}`));
+      expect(response.headers.get('location'), section).toContain('/login?next=');
+    }
+  });
+
+  it('leaves a request with no credential to the layout under local development sign-in', () => {
+    vi.stubEnv('STATLY_ENABLE_DEV_AUTH', 'true');
+    vi.stubEnv('NEXT_PUBLIC_STATLY_ENABLE_DEV_AUTH', 'true');
+    const response = proxy(new NextRequest('https://statly.test/players'));
+    vi.unstubAllEnvs();
+
+    expect(response.headers.get('x-middleware-next')).toBe('1');
   });
 
   it('passes a token-transported protected navigation to the server verification boundary', () => {
