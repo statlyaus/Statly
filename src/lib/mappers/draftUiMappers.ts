@@ -11,17 +11,17 @@ function formatDateToIso(value: unknown): string {
   }
 
   // Handle Firestore Timestamps
-  if (value && typeof value === 'object' && typeof (value as any).toDate === 'function') {
-    return (value as any).toDate().toISOString();
-  }
-
-  // Handle plain objects with seconds/nanoseconds (Firestore timestamp-like)
   if (
     value &&
     typeof value === 'object' &&
-    'seconds' in (value as any) &&
-    'nanoseconds' in (value as any)
+    'toDate' in value &&
+    typeof value.toDate === 'function'
   ) {
+    return (value as { toDate: () => Date }).toDate().toISOString();
+  }
+
+  // Handle plain objects with seconds/nanoseconds (Firestore timestamp-like)
+  if (value && typeof value === 'object' && 'seconds' in value && 'nanoseconds' in value) {
     const { seconds, nanoseconds } = value as { seconds: number; nanoseconds: number };
     const date = new Date(seconds * 1000 + Math.floor(nanoseconds / 1e6));
     return date.toISOString();

@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
-import { Prisma } from '@prisma/client';
-
 import { addDays, toEasternDate } from '@/lib/basketball/fantasyWeeks';
+import { isPrismaUniqueViolation } from '@/lib/prismaErrors';
 
 import {
   type NbaIngestJobOptions,
@@ -97,10 +96,6 @@ export function boxScoreProblem(
     return 'a player is listed twice';
   }
   return null;
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
 /**
@@ -422,7 +417,7 @@ export async function syncNbaBoxScores(
       } catch (error) {
         // An overlapping run wrote the same game or created the same player first. Its write
         // stands; this run reports the game and moves on.
-        if (!isUniqueViolation(error)) throw error;
+        if (!isPrismaUniqueViolation(error)) throw error;
         skipped.push({ gameExternalId: candidate.externalId, reason: CONCURRENT_WRITE });
         continue;
       }

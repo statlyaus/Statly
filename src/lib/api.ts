@@ -103,7 +103,6 @@ async function sendWithCredential(
 
 /**
  * A reusable fetch wrapper for making API calls.
- * This function should be exported so it can be used in other files.
  */
 export async function fetchApi(endpoint: string, options: RequestInit = {}) {
   const base =

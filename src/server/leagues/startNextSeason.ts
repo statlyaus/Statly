@@ -1,7 +1,8 @@
-import { Prisma } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
+import { isPrismaUniqueViolation } from '@/lib/prismaErrors';
 import { normalizeFantasyCategoryKeys } from '@/types/fantasyCategories';
 
 import { isActivePrismaMembership } from './activeMembership';
@@ -152,7 +153,7 @@ export async function startNextSeason(input: StartNextSeasonInput): Promise<Star
       return { seasonId: season.id, year: nextYear };
     }, INTERACTIVE_LEAGUE_LOCK.transaction);
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+    if (isPrismaUniqueViolation(error)) {
       throw new StartNextSeasonError(
         'SEASON_YEAR_TAKEN',
         'This league already has a season for that year.',

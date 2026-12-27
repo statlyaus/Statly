@@ -6,6 +6,7 @@ import { Prisma, type TradeReviewMode } from '@prisma/client';
 
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
+import { isPrismaUniqueViolation } from '@/lib/prismaErrors';
 import {
   assertRosterPlayersMovable,
   RosterSwapError,
@@ -861,7 +862,7 @@ async function castVeto(
       data: { offerId: thread.currentOffer.id, voterMemberId: access.memberId },
     });
   } catch (error) {
-    if (isUniqueConstraintError(error)) {
+    if (isPrismaUniqueViolation(error)) {
       throw new TradeServiceError('INVALID_STATE', 'You have already vetoed this trade.', 409);
     }
     throw error;
@@ -1491,7 +1492,7 @@ async function executeIdempotentTradeCommand<T extends Prisma.InputJsonValue>(
     if (error instanceof LeagueBusyError) {
       throw new TradeServiceError('LEAGUE_BUSY', error.message, 503);
     }
-    if (!isUniqueConstraintError(error)) throw error;
+    if (!isPrismaUniqueViolation(error)) throw error;
     const existing = await prisma.leagueTradeCommand.findUnique({
       where: {
         leagueId_actorUserId_idempotencyKey: {
@@ -1613,8 +1614,4 @@ function stableStringify(value: unknown): string {
       .join(',')}}`;
   }
   return JSON.stringify(value);
-}
-
-function isUniqueConstraintError(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }

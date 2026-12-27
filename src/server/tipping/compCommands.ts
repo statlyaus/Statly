@@ -1,8 +1,9 @@
 import { randomInt } from 'node:crypto';
 
-import { Prisma, type PrismaClient, type TippingMissedTipRule } from '@prisma/client';
+import type { Prisma, PrismaClient, TippingMissedTipRule } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
+import { isPrismaUniqueViolation } from '@/lib/prismaErrors';
 
 import { compSeason, loadSeasonFixture } from './fixture';
 import { ACCOUNT_DELETED, ensureAccountRow } from '@/server/account/accountRow';
@@ -69,10 +70,6 @@ function cleanName(raw: unknown, max: number): string | null {
   if (typeof raw !== 'string') return null;
   const name = raw.replace(/\s+/g, ' ').trim();
   return name.length >= 1 && name.length <= max ? name : null;
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
 /**
@@ -186,7 +183,7 @@ export async function createTippingComp(
         };
       });
     } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
+      if (!isPrismaUniqueViolation(error)) throw error;
     }
   }
   throw new Error('Could not reserve a unique tipping invite code');
@@ -333,7 +330,7 @@ export async function rotateTippingInviteCode(
         return { ok: true as const, data: { inviteCode } };
       });
     } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
+      if (!isPrismaUniqueViolation(error)) throw error;
     }
   }
   throw new Error('Could not reserve a unique tipping invite code');
@@ -367,7 +364,7 @@ export async function removeTippingMember(
         return { ok: true as const, data: { inviteCode } };
       });
     } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
+      if (!isPrismaUniqueViolation(error)) throw error;
     }
   }
   throw new Error('Could not reserve a unique tipping invite code');
@@ -526,7 +523,7 @@ export async function renewTippingComp(
         };
       });
     } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
+      if (!isPrismaUniqueViolation(error)) throw error;
       // A unique violation aborts the transaction. Either another renew won (answer with it) or the
       // invite code clashed (try again with a new one).
       const renewal = await client.tippingComp.findUnique({

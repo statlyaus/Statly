@@ -55,6 +55,7 @@ export function useDraftSync({
   const hydratedQueueMemberIdRef = useRef<string | null>(null);
   const initialHydrateStartedRef = useRef(Boolean(initialSnapshot));
   const availablePlayersHydratingRef = useRef(false);
+  const availablePlayersGenerationRef = useRef(0);
   const persistedPickHydratingRef = useRef(false);
   const hydratedPlayersKeyRef = useRef<string | null>(null);
   const availablePlayersRef = useRef(state.availablePlayers);
@@ -72,10 +73,11 @@ export function useDraftSync({
   }, [draftId]);
 
   useEffect(() => {
+    const hydration = privateStateHydrationRef.current;
     return () => {
-      privateStateHydrationRef.current.generation += 1;
-      privateStateHydrationRef.current.controller?.abort();
-      privateStateHydrationRef.current.controller = null;
+      hydration.generation += 1;
+      hydration.controller?.abort();
+      hydration.controller = null;
     };
   }, []);
 
@@ -85,6 +87,10 @@ export function useDraftSync({
       if (availablePlayersHydratingRef.current && !force) return;
       if (!force && hydratedPlayersKeyRef.current === hydrationKey) return;
 
+      // A season change starts a new read without waiting for the last one, so only the newest read
+      // may change the room.
+      const generation = ++availablePlayersGenerationRef.current;
+      const isNewest = () => availablePlayersGenerationRef.current === generation;
       availablePlayersHydratingRef.current = true;
 
       try {
@@ -92,18 +98,18 @@ export function useDraftSync({
           draftId,
           statSeason,
           onFirstPage: (firstPage) => {
-            if (!isMounted.current) return;
+            if (!isMounted.current || !isNewest()) return;
             dispatch({ type: 'SET_AVAILABLE_PLAYERS', ...firstPage });
           },
         });
 
-        if (!isMounted.current) return;
+        if (!isMounted.current || !isNewest()) return;
         hydratedPlayersKeyRef.current = hydrationKey;
         dispatch({ type: 'SET_AVAILABLE_PLAYERS', ...hydration });
       } catch {
         // Keep the draft usable even if the player pool hydrate fails.
       } finally {
-        availablePlayersHydratingRef.current = false;
+        if (isNewest()) availablePlayersHydratingRef.current = false;
       }
     },
     [dispatch, draftId, isMounted]
@@ -112,7 +118,7 @@ export function useDraftSync({
   const loadMyQueue = useCallback(
     async (signal: AbortSignal): Promise<string[]> => {
       const res = await fetchApi(`drafts/${draftId}/pre-queue`, { signal });
-      return toArray<any>(res?.data?.queue ?? res?.queue)
+      return toArray<{ rank?: number; playerId?: string }>(res?.data?.queue ?? res?.queue)
         .slice()
         .sort((a, b) => Number(a?.rank ?? 0) - Number(b?.rank ?? 0))
         .map((item) => String(item?.playerId))
@@ -295,11 +301,11 @@ export function useDraftSync({
         if (memberId && !silent) {
           await hydratePrivateDraftState(memberId);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (!isMounted.current || silent) return;
         dispatch({
           type: 'SET_ERROR',
-          error: err?.message ?? 'Failed to refresh draft state',
+          error: err instanceof Error ? err.message : 'Failed to refresh draft state',
         });
       } finally {
         if (isMounted.current && showInitialLoader)

@@ -1,5 +1,6 @@
-import { afterAll } from 'vitest';
-import { PrismaClient } from '@prisma/client';
+import { afterAll, vi } from 'vitest';
+
+vi.mock('server-only', () => ({}));
 
 const testDatabaseUrl = process.env.DATABASE_URL_TEST;
 
@@ -10,10 +11,7 @@ if (!testDatabaseUrl) {
 process.env.DATABASE_URL = testDatabaseUrl;
 process.env.DIRECT_DATABASE_URL = testDatabaseUrl;
 
-const prisma = new PrismaClient({
-  datasources: { db: { url: testDatabaseUrl } },
-});
-
 afterAll(async () => {
+  const { prisma } = await import('@/lib/prisma');
   await prisma.$disconnect();
 });

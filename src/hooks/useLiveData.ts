@@ -1,5 +1,4 @@
 // Custom React hook for consuming live ETL data
-// Place this in src/hooks/useLiveData.ts
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { type ETLPlayerStats, type ETLMatch, type LegacyPlayerStat } from '@/lib/etlIntegration';

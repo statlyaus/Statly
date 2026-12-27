@@ -20,11 +20,7 @@ export function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-export function ordinal(value: number): string {
-  const tens = value % 100;
-  if (tens >= 11 && tens <= 13) return `${value}th`;
-  return `${value}${['th', 'st', 'nd', 'rd'][value % 10] ?? 'th'}`;
-}
+export { ordinal } from '@/lib/formatters';
 
 export function leagueStatusLabel(
   status: ManagerHomeLeagueStatus,
