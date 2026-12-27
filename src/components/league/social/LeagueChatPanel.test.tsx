@@ -42,7 +42,6 @@ const gifMessage: SocialMessage = {
 function renderPanel(messages: SocialMessage[] = [], extra: Partial<LeagueChatPanelProps> = {}) {
   return render(
     <LeagueChatPanel
-      {...extra}
       messages={messages}
       status={{
         hasEarlierMessages: false,
@@ -59,6 +58,7 @@ function renderPanel(messages: SocialMessage[] = [], extra: Partial<LeagueChatPa
         onBlock: vi.fn(),
         onRemove: vi.fn(),
       }}
+      {...extra}
     />
   );
 }
@@ -81,6 +81,20 @@ describe('LeagueChatPanel', () => {
     expect(screen.queryByText('Player drafted')).not.toBeInTheDocument();
     expect(screen.getByText('Alex Smith')).toBeInTheDocument();
     expect(screen.getByText('Smith Squad')).toBeInTheDocument();
+  });
+
+  it('says why earlier messages did not load while others are on screen', () => {
+    renderPanel([memberMessage], {
+      status: {
+        hasEarlierMessages: true,
+        loading: false,
+        loadingEarlier: false,
+        sending: false,
+        earlierError: 'You are offline.',
+      },
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('You are offline.');
+    expect(screen.getByRole('button', { name: 'Load earlier messages' })).toBeEnabled();
   });
 
   it('groups consecutive messages from the same author into one identity block', () => {

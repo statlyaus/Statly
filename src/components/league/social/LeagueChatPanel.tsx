@@ -1,27 +1,29 @@
 'use client';
 
 import { MessageCircle } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { cn } from '@/lib/utils';
-import { isNearBottom, messageDay } from './socialTimelineHelpers';
-import type {
-  CreateSocialMessageInput,
-  SocialAuthor,
-  SocialDiscussionContext,
-  SocialMention,
-  SocialMessage,
-  SocialReportReason,
+import {
+  SOCIAL_MESSAGE_MAX_LENGTH,
+  type CreateSocialMessageInput,
+  type SocialAuthor,
+  type SocialDiscussionContext,
+  type SocialMention,
+  type SocialMessage,
+  type SocialReportReason,
 } from '@/types/social';
 
 import ChatMessageRow from './ChatMessageRow';
 import DiscussionContextCard from './DiscussionContextCard';
 import GiphyPicker from './GiphyPicker';
+import ShowNewButton from './ShowNewButton';
 import { assignMemberColours, memberColourIndex } from './SocialAuthor';
 import SocialComposer from './SocialComposer';
 import type { SocialComposerDraftScope } from './socialComposerDraft';
+import { isMessageContinuation, messageDay, TIMELINE_PAGE_HEIGHT } from './socialTimelineHelpers';
+import { useTimelineScroll } from './useTimelineScroll';
 
 export interface SocialMemberPermissions {
   canPublish: boolean;
@@ -35,6 +37,8 @@ export interface LeagueChatStatus {
   loadingEarlier: boolean;
   sending: boolean;
   error?: string | null;
+  /** Why the last "Load earlier messages" failed. */
+  earlierError?: string | null;
   submitError?: string | null;
 }
 
@@ -74,28 +78,6 @@ export interface LeagueChatPanelProps {
   compact?: boolean;
 }
 
-const MESSAGE_GROUP_WINDOW_MS = 5 * 60 * 1000;
-
-function messageAuthorKey(message: SocialMessage): string {
-  return (
-    message.author?.userId ??
-    `${message.author?.displayName ?? 'former-member'}:${message.author?.teamName ?? ''}`
-  );
-}
-
-function isMessageContinuation(message: SocialMessage, previous?: SocialMessage): boolean {
-  if (!previous || messageDay(message.createdAt) !== messageDay(previous.createdAt)) return false;
-  if (messageAuthorKey(message) !== messageAuthorKey(previous)) return false;
-  const currentTime = new Date(message.createdAt).getTime();
-  const previousTime = new Date(previous.createdAt).getTime();
-  return (
-    Number.isFinite(currentTime) &&
-    Number.isFinite(previousTime) &&
-    currentTime >= previousTime &&
-    currentTime - previousTime <= MESSAGE_GROUP_WINDOW_MS
-  );
-}
-
 export default function LeagueChatPanel({
   messages,
   status,
@@ -107,7 +89,8 @@ export default function LeagueChatPanel({
   visible = true,
   compact = false,
 }: LeagueChatPanelProps): React.JSX.Element {
-  const { hasEarlierMessages, loading, loadingEarlier, sending, error, submitError } = status;
+  const { hasEarlierMessages, loading, loadingEarlier, sending, error, earlierError, submitError } =
+    status;
   const { canPublish, canManage, mutedUntil } = permissions;
   const {
     onLatestVisibleChange,
@@ -125,71 +108,18 @@ export default function LeagueChatPanel({
   const composerContext = composer?.context;
   const onClearComposerContext = composer?.onClearContext;
   const onDismissSubmitError = composer?.onDismissSubmitError;
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const previousLastIdRef = useRef<string | null>(null);
-  const previousScrollHeightRef = useRef<number | null>(null);
-  const hasInitializedRef = useRef(false);
-  const [newMessageCount, setNewMessageCount] = useState(0);
   const visibleMessages = messages.filter((message) => message.type !== 'system');
   // Distinct colours for everyone in the loaded conversation, so coaches are told apart at a glance.
   const memberColours = assignMemberColours(visibleMessages.map((message) => message.author));
-  const latestMessage = visibleMessages.at(-1);
   const muted = Boolean(mutedUntil && new Date(mutedUntil).getTime() > Date.now());
 
-  useLayoutEffect(() => {
-    const element = scrollRef.current;
-    if (!visible || !element) {
-      onLatestVisibleChange?.(false);
-      return;
-    }
-    onLatestVisibleChange?.(isNearBottom(element));
-  }, [onLatestVisibleChange, visible]);
-
-  useLayoutEffect(() => {
-    const element = scrollRef.current;
-    if (!element || previousScrollHeightRef.current === null || loadingEarlier) return;
-    element.scrollTop += element.scrollHeight - previousScrollHeightRef.current;
-    previousScrollHeightRef.current = null;
-  }, [loadingEarlier, messages.length]);
-
-  useEffect(() => {
-    const element = scrollRef.current;
-    if (!visible || !element || !latestMessage) return;
-
-    if (!hasInitializedRef.current) {
-      element.scrollTop = element.scrollHeight;
-      hasInitializedRef.current = true;
-      previousLastIdRef.current = latestMessage.id;
-      onLatestVisibleChange?.(true);
-      return;
-    }
-
-    if (previousLastIdRef.current === latestMessage.id) return;
-    const shouldFollow = latestMessage.isOwn || isNearBottom(element);
-    previousLastIdRef.current = latestMessage.id;
-
-    if (shouldFollow) {
-      element.scrollTop = element.scrollHeight;
-      setNewMessageCount(0);
-      onLatestVisibleChange?.(true);
-    } else {
-      setNewMessageCount((count) => count + 1);
-    }
-  }, [latestMessage, onLatestVisibleChange, visible]);
-
-  function handleLoadEarlier(): void {
-    if (scrollRef.current) {
-      previousScrollHeightRef.current = scrollRef.current.scrollHeight;
-    }
-    void onLoadEarlier();
-  }
-
-  function jumpToLatest(): void {
-    const element = scrollRef.current;
-    if (element) element.scrollTop = element.scrollHeight;
-    setNewMessageCount(0);
-    onLatestVisibleChange?.(true);
-  }
+  const { scrollRef, onScroll, newCount, beforeLoadEarlier, jumpToLatest } = useTimelineScroll({
+    items: visibleMessages,
+    visible,
+    loadingEarlier,
+    followOwn: true,
+    onLatestVisibleChange,
+  });
 
   async function sendWithContext(input: Omit<CreateSocialMessageInput, 'context'>): Promise<void> {
     await onSend({
@@ -207,26 +137,28 @@ export default function LeagueChatPanel({
       <div className="relative min-h-0 flex-1">
         <div
           ref={scrollRef}
-          className={`h-full overflow-y-auto px-4 py-4 ${compact ? 'min-h-0' : 'min-h-64 max-md:min-h-0'}`}
+          className={`h-full overflow-y-auto px-4 py-4 ${compact ? 'min-h-0' : `max-md:min-h-0 ${TIMELINE_PAGE_HEIGHT}`}`}
           aria-busy={loading || loadingEarlier}
-          onScroll={(event) => {
-            const latestIsVisible = isNearBottom(event.currentTarget);
-            onLatestVisibleChange?.(latestIsVisible);
-            if (latestIsVisible) {
-              setNewMessageCount(0);
-            }
-          }}
+          onScroll={onScroll}
         >
           {hasEarlierMessages ? (
-            <div className="mb-4 flex justify-center">
+            <div className="mb-4 flex flex-col items-center gap-2">
               <button
                 type="button"
-                onClick={handleLoadEarlier}
+                onClick={() => {
+                  beforeLoadEarlier();
+                  void onLoadEarlier();
+                }}
                 disabled={loadingEarlier}
                 className={buttonStyles({ size: 'sm' })}
               >
                 {loadingEarlier ? 'Loading…' : 'Load earlier messages'}
               </button>
+              {earlierError ? (
+                <p role="alert" className="text-sm text-destructive-text">
+                  {earlierError}
+                </p>
+              ) : null}
             </div>
           ) : null}
 
@@ -288,19 +220,7 @@ export default function LeagueChatPanel({
           )}
         </div>
 
-        {newMessageCount > 0 ? (
-          <button
-            type="button"
-            onClick={jumpToLatest}
-            className={buttonStyles({
-              variant: 'primary',
-              size: 'sm',
-              className: 'absolute bottom-3 left-1/2 z-10 -translate-x-1/2 shadow-hard',
-            })}
-          >
-            {newMessageCount === 1 ? 'Show 1 new message' : `Show ${newMessageCount} new messages`}
-          </button>
-        ) : null}
+        <ShowNewButton count={newCount} noun="message" onClick={jumpToLatest} />
       </div>
 
       <footer
@@ -336,7 +256,7 @@ export default function LeagueChatPanel({
               label={composerLabel}
               placeholder="Message your league…"
               submitLabel="Send"
-              maxLength={1000}
+              maxLength={SOCIAL_MESSAGE_MAX_LENGTH}
               submitOnEnter
               pending={sending}
               error={submitError}

@@ -391,6 +391,7 @@ export default function LeagueSocialShell({
               loadingEarlier: controller.loadingEarlierMessages,
               sending: controller.sendingMessage,
               error: controller.error,
+              earlierError: controller.earlierMessagesError,
               submitError: controller.submitError,
             }}
             permissions={{
@@ -448,6 +449,7 @@ export default function LeagueSocialShell({
       >
         {selectedPost ? (
           <PostThread
+            key={selectedPost.id}
             post={selectedPost}
             draftScope={
               unsentIn && {
@@ -487,7 +489,6 @@ export default function LeagueSocialShell({
                 controller.reportContent(contentType, contentId, reason, details),
               onBlock: blockCoach,
             }}
-            visible={visible && activeView === 'board'}
             compact={compact}
           />
         ) : (
@@ -501,6 +502,7 @@ export default function LeagueSocialShell({
               creating: controller.creatingPost,
               hasMore: Boolean(controller.postsCursor),
               error: controller.error,
+              loadMoreError: controller.morePostsError,
               // A linked post that could not be loaded leaves the board on screen.
               linkedPostError: selectedThread?.error,
               submitError: controller.submitError,
@@ -537,6 +539,7 @@ export default function LeagueSocialShell({
           loading={controller.loading}
           loadingEarlier={controller.loadingEarlierActivity}
           error={controller.error}
+          earlierError={controller.earlierActivityError}
           visible={visible && activeView === 'activity'}
           compact={compact}
           onRetry={controller.retry}

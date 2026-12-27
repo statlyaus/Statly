@@ -864,6 +864,61 @@ describe('useLeagueSocial', () => {
     expect(leavesAfter).toBe(leavesBefore);
   });
 
+  it.each([
+    ['loadEarlierMessages', 'earlierMessagesError'],
+    ['loadEarlierActivity', 'earlierActivityError'],
+    ['loadMorePosts', 'morePostsError'],
+  ] as const)(
+    'keeps a failed %s to its own list, and clears it on retry or reload',
+    async (load, field) => {
+      let refuse = false;
+      mocks.authenticatedFetch.mockImplementation((url: string) => {
+        if (refuse && url.includes('cursor=')) {
+          return Promise.reject(new Error('You are offline.'));
+        }
+        if (url.endsWith('/summary')) return Promise.resolve(initialResponse(url));
+        const items = url.includes('/activity?')
+          ? [systemActivity]
+          : url.includes('/posts?')
+            ? []
+            : [memberMessage];
+        return Promise.resolve(response({ items, nextCursor: 'next' }));
+      });
+      const { result } = renderHook(() => useLeagueSocial('league-1', 'user-1'));
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      refuse = true;
+      await act(() => result.current[load]());
+      const errors = () => ({
+        earlierMessagesError: result.current.earlierMessagesError,
+        earlierActivityError: result.current.earlierActivityError,
+        morePostsError: result.current.morePostsError,
+        error: result.current.error,
+      });
+      const none = {
+        earlierMessagesError: null,
+        earlierActivityError: null,
+        morePostsError: null,
+        error: null,
+      };
+      expect(errors()).toEqual({ ...none, [field]: 'You are offline.' });
+
+      refuse = false;
+      let retried: Promise<void> | undefined;
+      act(() => {
+        retried = result.current[load]();
+      });
+      expect(errors()).toEqual(none);
+      await act(() => retried);
+
+      refuse = true;
+      await act(() => result.current[load]());
+      expect(errors()).toEqual({ ...none, [field]: 'You are offline.' });
+      await act(() => result.current.retry());
+      expect(errors()).toEqual(none);
+    }
+  );
+
   it('shows a removal made on an earlier loaded page while the connection was down', async () => {
     const at = (id: string, minute: string): SocialMessage => ({
       ...memberMessage,

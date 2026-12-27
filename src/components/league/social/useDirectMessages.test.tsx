@@ -266,6 +266,26 @@ describe('useDirectMessages', () => {
     expect(result.current.messagesCursor).toBeNull();
   });
 
+  it('says earlier messages did not load until they are asked for again', async () => {
+    const { result } = await renderDms();
+    await act(() => result.current.openConversation('a'));
+
+    const earlier = 'GET /conversations/a/messages?cursor=before-a-2';
+    overrides[earlier] = () => Promise.reject(new Error('You are offline.'));
+    await act(() => result.current.loadEarlierMessages());
+    expect(result.current.earlierError).toBe('You are offline.');
+
+    // A poll that works says nothing about the earlier page.
+    latestSequence = 2;
+    await poll();
+    expect(result.current.earlierError).toBe('You are offline.');
+
+    overrides[earlier] = () => ok({ items: [dm('a-1', 1)], nextCursor: null });
+    await act(() => result.current.loadEarlierMessages());
+    expect(result.current.earlierError).toBeNull();
+    expect(result.current.messages).toHaveLength(3);
+  });
+
   it('marks the open thread read when a poll brings in a new message, and only then', async () => {
     const { result } = await renderDms();
     await act(() => result.current.openConversation('a'));

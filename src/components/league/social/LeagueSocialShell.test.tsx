@@ -34,6 +34,9 @@ const controller = {
   sendingMessage: false,
   creatingPost: false,
   error: null,
+  earlierMessagesError: null,
+  earlierActivityError: null,
+  morePostsError: null,
   submitError: null,
   retry: vi.fn(),
   loadEarlierMessages: vi.fn(),
@@ -91,6 +94,27 @@ describe('LeagueSocialShell', () => {
 
     rerender(<LeagueSocialShell leagueId="league-1" currentUserId="user-1" view="activity" />);
     expect(screen.getByText(/^No league activity yet/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['chat', 'Load earlier messages', 'Chat page failed.'],
+    ['board', 'Load more discussions', 'Posts page failed.'],
+    ['activity', 'Load earlier activity', 'Activity page failed.'],
+  ] as const)('shows only the %s paging error on that view', (view, button, message) => {
+    const before = { ...controller };
+    Object.assign(controller, {
+      messagesCursor: 'older',
+      activityCursor: 'older',
+      postsCursor: 'older',
+      earlierMessagesError: 'Chat page failed.',
+      morePostsError: 'Posts page failed.',
+      earlierActivityError: 'Activity page failed.',
+    });
+    render(<LeagueSocialShell leagueId="league-1" currentUserId="user-1" view={view} />);
+    Object.assign(controller, before);
+
+    expect(screen.getByRole('button', { name: button })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(message);
   });
 
   it('shows the title and preferences on a page, and neither in the pop-up', () => {

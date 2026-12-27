@@ -2,7 +2,7 @@
 
 import { ArrowLeft, Link as LinkIcon, Lock, Megaphone, MessageSquare, Pin } from 'lucide-react';
 import Link from 'next/link';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { alertStyles, buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
@@ -15,7 +15,6 @@ import type {
 
 import type { SocialMemberPermissions } from './LeagueChatPanel';
 import SafeSocialText from './SafeSocialText';
-import { isNearBottom } from './socialTimelineHelpers';
 import SocialAuthor from './SocialAuthor';
 import SocialBlockButton from './SocialBlockButton';
 import SocialComposer from './SocialComposer';
@@ -47,7 +46,6 @@ export interface PostThreadActions {
   ) => Promise<void>;
   /** Blocks the coach who wrote the post or reply. */
   onBlock: (author: SocialMemberAuthor) => Promise<void>;
-  onLatestVisibleChange?: (visible: boolean) => void;
 }
 
 export interface PostThreadProps {
@@ -56,7 +54,6 @@ export interface PostThreadProps {
   status: PostThreadStatus;
   permissions: SocialMemberPermissions;
   actions: PostThreadActions;
-  visible?: boolean;
   compact?: boolean;
   /** Where a reply that has not been sent is kept. */
   draftScope?: SocialComposerDraftScope;
@@ -68,7 +65,6 @@ export default function PostThread({
   status,
   permissions,
   actions,
-  visible = true,
   compact = false,
   draftScope,
 }: PostThreadProps): React.JSX.Element {
@@ -85,23 +81,11 @@ export default function PostThread({
     onRemoveReply,
     onReport,
     onBlock,
-    onLatestVisibleChange,
   } = actions;
   const [replying, setReplying] = useState(false);
   const [moderating, setModerating] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
   const muted = Boolean(mutedUntil && new Date(mutedUntil).getTime() > Date.now());
-
-  const latestReplyId = replies.at(-1)?.id;
-
-  useLayoutEffect(() => {
-    const element = scrollRef.current;
-    if (!visible || !element) {
-      onLatestVisibleChange?.(false);
-      return;
-    }
-    onLatestVisibleChange?.(isNearBottom(element));
-  }, [latestReplyId, onLatestVisibleChange, post.latestActivityAt, visible]);
 
   async function handleReply(body: string, idempotencyKey: string): Promise<void> {
     setReplying(true);
@@ -118,6 +102,15 @@ export default function PostThread({
       await action();
     } finally {
       setModerating(false);
+    }
+  }
+
+  async function handleUpdate(input: { isPinned?: boolean; isLocked?: boolean }): Promise<void> {
+    setUpdateError(null);
+    try {
+      await handleModeration(() => onUpdatePost(input));
+    } catch (error) {
+      setUpdateError(error instanceof Error ? error.message : 'Could not update the discussion.');
     }
   }
 
@@ -146,11 +139,7 @@ export default function PostThread({
         </Link>
       </header>
 
-      <div
-        ref={scrollRef}
-        className="min-h-0 flex-1 overflow-y-auto"
-        onScroll={(event) => onLatestVisibleChange?.(isNearBottom(event.currentTarget))}
-      >
+      <div className="min-h-0 flex-1 overflow-y-auto">
         <article
           className={`border-b border-l-4 border-border ${compact ? 'p-3' : 'p-4 sm:p-5'} ${
             post.isAnnouncement ? 'border-l-primary bg-card' : 'border-l-transparent bg-card'
@@ -187,9 +176,7 @@ export default function PostThread({
               <button
                 type="button"
                 disabled={moderating}
-                onClick={() =>
-                  void handleModeration(() => onUpdatePost({ isPinned: !post.isPinned }))
-                }
+                onClick={() => void handleUpdate({ isPinned: !post.isPinned })}
                 className={buttonStyles({ size: 'sm' })}
               >
                 {post.isPinned ? 'Unpin' : 'Pin'} discussion
@@ -197,9 +184,7 @@ export default function PostThread({
               <button
                 type="button"
                 disabled={moderating}
-                onClick={() =>
-                  void handleModeration(() => onUpdatePost({ isLocked: !post.isLocked }))
-                }
+                onClick={() => void handleUpdate({ isLocked: !post.isLocked })}
                 className={buttonStyles({ size: 'sm' })}
               >
                 {post.isLocked ? 'Unlock' : 'Lock'} discussion
@@ -209,6 +194,11 @@ export default function PostThread({
                   label="discussion"
                   onRemove={(reason) => handleModeration(() => onRemovePost(reason))}
                 />
+              ) : null}
+              {updateError ? (
+                <p role="alert" className="text-sm text-destructive-text">
+                  {updateError}
+                </p>
               ) : null}
             </div>
           ) : null}
@@ -315,7 +305,7 @@ export default function PostThread({
           )}
 
           {hasMore ? (
-            <div className="mt-4 flex justify-center">
+            <div className="mt-4 flex flex-col items-center gap-2">
               <button
                 type="button"
                 onClick={() => void onLoadMore()}
@@ -324,6 +314,11 @@ export default function PostThread({
               >
                 {loading ? 'Loading…' : 'Load more replies'}
               </button>
+              {error && replies.length > 0 ? (
+                <p role="alert" className="text-sm text-destructive-text">
+                  {error}
+                </p>
+              ) : null}
             </div>
           ) : null}
         </div>
