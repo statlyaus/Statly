@@ -21,6 +21,7 @@ export interface DraftSettingsSnapshot {
   timeZone?: string;
   overnightPauseStartHour?: number | null;
   overnightPauseEndHour?: number | null;
+  keeperCount?: number;
   selectedCategories: string[];
   /** The league's HIGH_WINS or LOW_WINS direction for each selected category. */
   categoryDirections?: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
@@ -36,11 +37,13 @@ export interface DraftPickSnapshot {
   memberId: string;
   playerId: string;
   auto: boolean;
+  isKeeper?: boolean;
 }
 
 export interface DraftAggregate {
   id: string;
   leagueId: string;
+  seasonId?: string;
   status: DraftStatus;
   currentPick: number;
   totalPicks: number;
@@ -161,6 +164,8 @@ export type DraftLifecycleEventPayload = {
   pickStartedAt: string | null;
   pickDeadlineAt: string | null;
   pausedRemainingSeconds: number | null;
+  /** Present on `draft:started` when pre-draft keepers were materialised at start. */
+  keeperPicksCount?: number;
 };
 
 /**
@@ -182,7 +187,7 @@ export type DraftLobbyEventPayload = {
  */
 export type DraftPoolExhaustedEventPayload = {
   status: 'COMPLETED';
-  reason: 'PLAYER_POOL_EXHAUSTED';
+  reason: 'PLAYER_POOL_EXHAUSTED' | 'KEEPERS_FILLED';
   currentPick: number;
   plannedTotalPicks: number;
   schedulingVersion: number;

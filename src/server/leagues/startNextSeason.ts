@@ -130,6 +130,11 @@ export async function startNextSeason(input: StartNextSeasonInput): Promise<Star
       });
       await tx.league.update({ where: { id: leagueId }, data: { activeSeasonId: season.id } });
       await resetSettings(tx, league, season.id);
+      await snapshotPriorSeasonRosters(tx, {
+        leagueId,
+        fromSeasonId,
+        toSeasonId: season.id,
+      });
       // Rosters and pre-draft queues name no season: they are always the current one's.
       await tx.leagueRosterPlayer.deleteMany({ where: { leagueId } });
       await tx.queueItem.deleteMany({ where: { member: { leagueId } } });
@@ -230,6 +235,7 @@ async function resetSettings(
       scoringSettingsLockedAt: null,
       // A start time left in place would start the new draft by itself as soon as it exists.
       startAt: null,
+      keeperLockAt: null,
       tradeDeadline: null,
       bloodsuckerMemberId: null,
       competitionRulesJson: {
@@ -252,6 +258,36 @@ async function resetSettings(
       }),
     });
   }
+}
+
+/**
+ * Copies every active member's final roster into `LeaguePriorRosterPlayer` for the new season
+ * before `LeagueRosterPlayer` is cleared, so keeper leagues have a clean prior-season pool even if
+ * keepers are turned on after rollover.
+ */
+async function snapshotPriorSeasonRosters(
+  tx: Prisma.TransactionClient,
+  input: { leagueId: string; fromSeasonId: string; toSeasonId: string }
+): Promise<void> {
+  if (!tx.leaguePriorRosterPlayer?.createMany || !tx.leagueRosterPlayer?.findMany) return;
+  const rosterRows = await tx.leagueRosterPlayer.findMany({
+    where: {
+      leagueId: input.leagueId,
+      member: { isActive: true, status: 'ACTIVE' },
+    },
+    select: { memberId: true, playerId: true },
+  });
+  if (rosterRows.length === 0) return;
+  await tx.leaguePriorRosterPlayer.createMany({
+    data: rosterRows.map((row) => ({
+      leagueId: input.leagueId,
+      seasonId: input.toSeasonId,
+      sourceSeasonId: input.fromSeasonId,
+      memberId: row.memberId,
+      playerId: row.playerId,
+    })),
+    skipDuplicates: true,
+  });
 }
 
 /** Chat starts empty, but a mute that is still running is a moderation decision, so it carries over. */

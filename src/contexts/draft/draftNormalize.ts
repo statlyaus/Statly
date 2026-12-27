@@ -556,6 +556,7 @@ export function normalizeCommandPick(
       teamName: String(pick.member.teamName ?? participant?.teamName ?? ''),
     },
     auto: Boolean(pick.auto),
+    isKeeper: Boolean(pick.isKeeper),
     madeAt: new Date(pick.madeAt ?? pick.timestamp ?? Date.now()),
     timeToMake: typeof pick.timeToMake === 'number' ? pick.timeToMake : undefined,
   };

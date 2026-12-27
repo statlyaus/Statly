@@ -42,6 +42,8 @@ const saved: Pick<LeagueSettingsResponseData, 'draft' | 'roster'> = {
     timePerPick: 30,
     overnightPauseStartHour: null,
     overnightPauseEndHour: null,
+    keeperCount: 0,
+    keeperLockAt: null,
     pickOrder: 'random',
     timeZone: 'Australia/Melbourne',
   },

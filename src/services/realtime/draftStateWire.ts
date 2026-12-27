@@ -78,6 +78,7 @@ const DraftRoomSnapshotPickSchema = z.object({
     teamName: z.string().optional(),
   }),
   auto: z.boolean(),
+  isKeeper: z.boolean().optional(),
   madeAt: IsoTimestampSchema,
 });
 

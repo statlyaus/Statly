@@ -92,6 +92,7 @@ export interface DraftPick {
     teamName: string;
   };
   auto: boolean;
+  isKeeper?: boolean;
   madeAt: Date;
   timeToMake?: number; // Seconds taken to make pick
 }

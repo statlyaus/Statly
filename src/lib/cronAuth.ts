@@ -6,7 +6,7 @@ import { verifyGoogleOidcToken } from './googleOidcAuth';
 
 // Shared authorization for cron endpoints.
 // Outside local development, callers must present either:
-//   1. `Authorization: Bearer <CRON_SECRET>` (manual/operator or Netlify trigger), or
+//   1. `Authorization: Bearer <CRON_SECRET>` (manual/operator trigger), or
 //   2. a verified Google OIDC ID token minted by Cloud Scheduler for
 //      `CRON_SCHEDULER_SERVICE_ACCOUNT` targeting `CRON_OIDC_AUDIENCE`.
 // Fails closed when neither credential is configured or valid. Query strings are never accepted.

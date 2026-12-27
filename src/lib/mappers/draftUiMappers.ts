@@ -64,6 +64,7 @@ export type LivePickHeaderData = {
     player: { id: string; name: string; position: string; club: string };
     member: { id: string; displayName: string; teamName?: string };
     auto: boolean;
+    isKeeper?: boolean;
     madeAt: string;
   }>;
 };
@@ -74,6 +75,7 @@ export type DraftPickTrainSlot = {
   slot: number;
   status: 'completed' | 'current' | 'upcoming';
   isUserPick: boolean;
+  isKeeper?: boolean;
   displayName: string;
   teamName?: string;
   tradedFromName?: string;
@@ -115,6 +117,7 @@ type DraftPickTrainPick = {
     position: string;
     club: string;
   };
+  isKeeper?: boolean;
 };
 
 export function toLivePickHeaderData(
@@ -160,6 +163,7 @@ export function toFeedPicks(picks: DraftPick[]): FeedPick[] {
     },
     member: { id: pk.member.id, displayName: pk.member.displayName, teamName: pk.member.teamName },
     auto: pk.auto,
+    ...(pk.isKeeper ? { isKeeper: true } : {}),
     madeAt: formatDateToIso(pk.madeAt),
   }));
 }
@@ -228,6 +232,7 @@ function buildDraftPickTrainState(params: {
       slot: slot.slot,
       status: slot.status,
       isUserPick: slot.isUserPick,
+      ...(slot.isKeeper ? { isKeeper: true } : {}),
       displayName: slot.displayName,
       teamName: slot.teamName,
       ...(slot.tradedFromName ? { tradedFromName: slot.tradedFromName } : {}),

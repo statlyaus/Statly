@@ -32,8 +32,9 @@ Every asset a club receives or gives up has a **value line**: one value at each 
   season's games could show that he had left, so his old club kept what he was expected to add. The rule is
   `valuation/valueLineTradedOn.ts`.
 - **Delisted (Owner, 2026-12-27):** the database has no record of a delisting or a retirement, so either
-  shows only after three seasons without a game. A delisting confirmed from the club's announcement is
-  listed in `valuation/reviewedDelistings.ts` and closes the stint at that season's end, as a trade does.
+  shows only after three seasons without a game. One confirmed from the club's announcement or the AFL's
+  yearly list changes is listed in `valuation/reviewedDelistings.ts` and closes the stint at that season's
+  end, as a trade does. Every open stint was checked against the 2024, 2025 and 2026 list changes.
 
 A club's position in a trade at a checkpoint is the sum of the value lines it received, minus the sum of
 those it gave up. The value on trade day is the at-trade view. It is shown, and never subtracted from a

@@ -83,9 +83,27 @@ export function assertActorTurn(draft: DraftAggregate, memberId: string): DraftT
   return turn;
 }
 
+/**
+ * Returns the first overall pick number at or after `startOverall` that is not already filled
+ * (e.g., by pre-assigned keeper picks), or `totalPicks + 1` once every slot is filled.
+ */
+export function findNextUnfilledPick(
+  startOverall: number,
+  totalPicks: number,
+  filledOveralls: ReadonlySet<number>
+): number {
+  let candidate = Math.max(1, startOverall);
+  while (candidate <= totalPicks && filledOveralls.has(candidate)) {
+    candidate += 1;
+  }
+  return candidate;
+}
+
 export function buildNextDraftState(draft: DraftAggregate) {
-  const nextPick = draft.currentPick + 1;
   const expectedTotalPicks = getExpectedTotalPicks(draft);
+  const filledOveralls = new Set(draft.picks.map((pick) => pick.overall));
+  filledOveralls.add(draft.currentPick);
+  const nextPick = findNextUnfilledPick(draft.currentPick + 1, expectedTotalPicks, filledOveralls);
   const isComplete = nextPick > expectedTotalPicks;
 
   if (isComplete) {

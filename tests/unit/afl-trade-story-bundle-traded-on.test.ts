@@ -135,8 +135,21 @@ describe('closeAflTradeStoryBundleTradedOnStints', () => {
     expect(closeAflTradeStoryBundleTradedOnStints(once).bundleId).toBe(once.bundleId);
   });
 
+  it('lists each reviewed player once per club, with a source', () => {
+    const keys = AFL_TRADE_REVIEWED_DELISTINGS.map(
+      ({ playerId, fromClubId }) => `${playerId}|${fromClubId}`
+    );
+    expect(keys).toHaveLength(79);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const { playerId, fromClubId, source } of AFL_TRADE_REVIEWED_DELISTINGS) {
+      expect(playerId).toMatch(/^player:[0-9a-f]{64}$/u);
+      expect(fromClubId).toMatch(/^club:[0-9a-f]{64}$/u);
+      expect(source).toMatch(/^https:\/\/www\.afl\.com\.au\/news\//u);
+    }
+  });
+
   it.each(AFL_TRADE_REVIEWED_DELISTINGS)(
-    'closes $player’s stint at the end of the season he was delisted after, and not before',
+    'closes $player’s stint at the end of the season he left after, and not before',
     ({ playerId, fromClubId, tradeYear }) => {
       const assetKey = `player|${playerId}|${fromClubId}|${tradeYear}`;
       const point = (season: number) => ({ ...open(1), checkpoint: at.seasonEnd(season) });
