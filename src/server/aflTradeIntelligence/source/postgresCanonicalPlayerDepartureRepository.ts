@@ -10,7 +10,11 @@ import {
   type CanonicalPlayerDeparture,
 } from './canonicalPlayerDeparture';
 
-/** Current review and source checks also run in SQL, including direct writes and later reads. */
+/**
+ * Current review and source checks also run in SQL, including direct writes and later reads. Reads
+ * here use `clock_timestamp()`: a transaction that waited for the subject lock may have started
+ * before the registration it now has to read. The insert trigger uses `transaction_timestamp()`.
+ */
 export class PostgresCanonicalPlayerDepartureRepository {
   constructor(
     private readonly database: AflOutcomeSqlClient,
@@ -41,7 +45,7 @@ export class PostgresCanonicalPlayerDepartureRepository {
       const rows = await tx.query(
         `SELECT departure_event_id FROM outcome_canonical_player_departure
     WHERE departure_event_id=$1 AND content_canonical_json=$2 AND approval_decision_id=$3
-    AND outcome_canonical_player_departure_current(departure_event_id,transaction_timestamp()) FOR SHARE`,
+    AND outcome_canonical_player_departure_current(departure_event_id,clock_timestamp()) FOR SHARE`,
         [record.departureEventId, canonicalizeAflTradeJson(record.content), approvalDecisionId]
       );
       if (rows.rows.length !== 1)
@@ -53,7 +57,7 @@ export class PostgresCanonicalPlayerDepartureRepository {
     return this.database.transaction(async (tx) => {
       const result = await tx.query<{ content_canonical_json: string }>(
         `SELECT content_canonical_json FROM outcome_canonical_player_departure
-    WHERE departure_event_id=$1 AND outcome_canonical_player_departure_current(departure_event_id,transaction_timestamp()) FOR SHARE`,
+    WHERE departure_event_id=$1 AND outcome_canonical_player_departure_current(departure_event_id,clock_timestamp()) FOR SHARE`,
         [id]
       );
       if (result.rows.length !== 1)

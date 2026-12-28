@@ -8,6 +8,7 @@ import {
 import { createSyntheticAcquisitionPlayerPromotion } from '../testUtils/acquisitionPlayerPromotionFixture';
 import { PostgresAflTradeAcquisitionSpellRegistrationRepository } from '@/server/aflTradeIntelligence/outcomes/postgresAcquisitionSpellRegistrationRepository';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
+import { createOvertakenOutcomeSqlClient } from '../testUtils/overtakenOutcomeSqlClient';
 import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
 const { pool } = registerOutcomesSchema('acquisition_registration');
@@ -108,12 +109,16 @@ it('rejects a direct SQL registration that backdates its registration time', asy
 });
 
 it('registers an exactly reviewed rule, replays it, and rejects a revoked approval', async () => {
+  const register = () =>
+    repository.registerReviewedRule(rule, 'synthetic-rule-approval', execution);
+  const overtaken = new PostgresAflTradeAcquisitionSpellRegistrationRepository(
+    createOvertakenOutcomeSqlClient(pool, register),
+    { read: async () => bytes }
+  );
   await expect(
-    repository.registerReviewedRule(rule, 'synthetic-rule-approval', execution)
+    overtaken.registerReviewedRule(rule, 'synthetic-rule-approval', execution)
   ).resolves.toEqual(rule);
-  await expect(
-    repository.registerReviewedRule(rule, 'synthetic-rule-approval', execution)
-  ).resolves.toEqual(rule);
+  await expect(register()).resolves.toEqual(rule);
   await pool.query(
     `INSERT INTO outcome_review_decision
     (decision_id,subject_type,subject_id,decision,supersedes_decision_id,rationale,evidence_json,decided_by,decided_at)
@@ -197,12 +202,13 @@ it('registers a promoted incoming player spell and reloads its exact current evi
       'Synthetic exact rule',$2::jsonb,'synthetic-reviewer','2026-09-03T00:00:00.000Z')`,
     [spellRule.ruleId, canonicalizeAflTradeJson(spellRule)]
   );
+  const spellEvidence = {
+    read: async (ref: { artifactId: string }) =>
+      ref.artifactId === promoted.sourceArtifact.artifactId ? promoted.sourceBytes : bytes,
+  };
   const spells = new PostgresAflTradeAcquisitionSpellRegistrationRepository(
     createPgAflOutcomeSqlClient(pool),
-    {
-      read: async (ref) =>
-        ref.artifactId === promoted.sourceArtifact.artifactId ? promoted.sourceBytes : bytes,
-    }
+    spellEvidence
   );
   await spells.registerReviewedRule(spellRule, 'synthetic-player-rule-approval', execution);
   const proposalTime = await pool.query<{ instant: Date }>(
@@ -228,12 +234,17 @@ it('registers a promoted incoming player spell and reloads its exact current evi
       'Synthetic reviewed continuity through 2025',$2::jsonb,'synthetic-reviewer',date_trunc('milliseconds',clock_timestamp()))`,
     [spell.spellVersionId, canonicalizeAflTradeJson(spell)]
   );
+  const registerSpell = () =>
+    spells.registerReviewedSpell(spell, 'synthetic-player-spell-approval', execution);
+  const overtaken = new PostgresAflTradeAcquisitionSpellRegistrationRepository(
+    createOvertakenOutcomeSqlClient(pool, () =>
+      expect(Promise.all([registerSpell(), registerSpell()])).resolves.toEqual([spell, spell])
+    ),
+    spellEvidence
+  );
   await expect(
-    Promise.all([
-      spells.registerReviewedSpell(spell, 'synthetic-player-spell-approval', execution),
-      spells.registerReviewedSpell(spell, 'synthetic-player-spell-approval', execution),
-    ])
-  ).resolves.toEqual([spell, spell]);
+    overtaken.registerReviewedSpell(spell, 'synthetic-player-spell-approval', execution)
+  ).resolves.toEqual(spell);
   await expect(spells.loadCurrentExact(spell.spellVersionId, execution)).resolves.toEqual(spell);
   await expect(
     spells.loadCurrentExact(spell.spellVersionId, { ...execution, competition: 'AFLW' })

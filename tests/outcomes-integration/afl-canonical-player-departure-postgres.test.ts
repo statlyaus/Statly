@@ -10,6 +10,7 @@ import { createSyntheticAcquisitionPlayerPromotion } from '../testUtils/acquisit
 import { createRetainedExternalCaptureFixture } from '../testUtils/retainedExternalCaptureFixture';
 import { registerOutcomesSchema } from './outcomesSchemaHarness';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
+import { createOvertakenOutcomeSqlClient } from '../testUtils/overtakenOutcomeSqlClient';
 import {
   createCanonicalPlayerDeparture,
   canonicalDepartureSpellBinding,
@@ -27,6 +28,7 @@ const sql = createPgAflOutcomeSqlClient(pool);
 const execution = { environment: 'test_fixture' as const, competition: 'AFLM' as const };
 let event: CanonicalPlayerDeparture;
 let repository: PostgresCanonicalPlayerDepartureRepository;
+let overtaken: PostgresCanonicalPlayerDepartureRepository;
 let spells: PostgresAflTradeAcquisitionSpellRegistrationRepository;
 let source: Awaited<ReturnType<typeof createRetainedExternalCaptureFixture>>;
 const now = async () =>
@@ -76,6 +78,12 @@ beforeAll(async () => {
     },
   };
   repository = new PostgresCanonicalPlayerDepartureRepository(sql, reader);
+  overtaken = new PostgresCanonicalPlayerDepartureRepository(
+    createOvertakenOutcomeSqlClient(pool, () =>
+      repository.register(event, 'departure-review', execution)
+    ),
+    reader
+  );
   spells = new PostgresAflTradeAcquisitionSpellRegistrationRepository(sql, reader);
   event = createCanonicalPlayerDeparture({
     ...execution,
@@ -137,7 +145,7 @@ it('rejects reviewed records that disagree with the retained claim or incoming i
 });
 
 it('registers and replays the canonical departure, closes the exact spell, and rejects revoked authority', async () => {
-  await expect(repository.register(event, 'departure-review', execution)).resolves.toEqual(event);
+  await expect(overtaken.register(event, 'departure-review', execution)).resolves.toEqual(event);
   await expect(repository.register(event, 'departure-review', execution)).resolves.toEqual(event);
   await expect(repository.loadCurrentExact(event.departureEventId, execution)).resolves.toEqual(
     event
