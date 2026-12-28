@@ -5,97 +5,120 @@ import Link from 'next/link';
 import { Search } from 'lucide-react';
 
 import {
+  buttonStyles,
+  chipStyles,
   fieldLabelStyles,
   fieldStyles,
   focusInset,
   tableStyles,
 } from '@/components/ui/controlStyles';
 import { EmptyState } from '@/components/ui/EmptyState';
-import {
-  matchesPositionFilter,
-  PLAYER_POSITION_OPTIONS,
-  PLAYERS_CATEGORY_COLUMNS,
-} from '@/lib/players/nineCategoryTable';
+import { PLAYER_POSITION_OPTIONS } from '@/lib/players/nineCategoryTable';
 import { cn } from '@/lib/utils';
+import type { CategoryDirection } from '@/server/leagues/scoringTypes';
 import {
   FANTASY_CATEGORIES,
   formatStatValue,
   REAL_DATA_NINE_CATEGORY_PRESET,
+  type FantasyCategoryKey,
 } from '@/types/fantasyCategories';
 
+import {
+  buildRankingsHref,
+  computeWorkbenchRows,
+  formatRankDelta,
+  formatZScore,
+  MIN_GAMES_OPTIONS,
+  RANKINGS_WINDOW_OPTIONS,
+  togglePuntedCategory,
+  type RankingsDisplayMode,
+  type RankingsSortDir,
+  type RankingsSortKey,
+  type RankingsWindow,
+  type RankingsWorkbenchPlayer,
+} from './rankingsWorkbenchModel';
 import { statTierFor } from './statTiers';
 
-type RankingCategory = (typeof REAL_DATA_NINE_CATEGORY_PRESET)[number];
-type RankingsSortKey = 'rank' | 'playerName' | 'games' | 'overall' | RankingCategory;
-type RankingsSortDir = 'asc' | 'desc';
+export type PlayerCategoryRanking = RankingsWorkbenchPlayer;
 
-export interface PlayerCategoryRanking {
-  playerId: string;
-  playerName: string;
-  team: string;
-  position: string;
-  games: number;
-  overall: number;
-  rank: number;
-  categories: Partial<
-    Record<
-      RankingCategory,
-      {
-        /** Null when the player never reported the stat. */
-        perGame: number | null;
-        zScore: number | null;
-      }
-    >
-  >;
+export interface RankingsLeagueOption {
+  id: string;
+  name: string;
 }
 
 interface Props {
   players: PlayerCategoryRanking[];
   seasons?: number[];
   season?: number | null;
-}
-
-function getSortValue(player: PlayerCategoryRanking, key: RankingsSortKey): string | number | null {
-  if (key === 'rank') return player.rank;
-  if (key === 'playerName') return player.playerName;
-  if (key === 'games') return player.games;
-  if (key === 'overall') return Number.isFinite(player.overall) ? player.overall : null;
-  return player.categories?.[key]?.perGame ?? null;
+  period?: RankingsWindow;
+  categories?: readonly FantasyCategoryKey[];
+  categoryDirections?: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
+  leagueOptions?: readonly RankingsLeagueOption[];
+  selectedLeagueId?: string | null;
 }
 
 function NineCategoryRankingsTable({
   players,
   seasons = [],
   season = null,
+  period = 'season',
+  categories = REAL_DATA_NINE_CATEGORY_PRESET,
+  categoryDirections,
+  leagueOptions = [],
+  selectedLeagueId = null,
 }: Props): React.JSX.Element {
   const [query, setQuery] = useState('');
   const [positionFilter, setPositionFilter] = useState('ALL');
+  const [dppOnly, setDppOnly] = useState(false);
+  const [minGames, setMinGames] = useState(0);
+  const [displayMode, setDisplayMode] = useState<RankingsDisplayMode>('perGame');
+  const [puntedCategories, setPuntedCategories] = useState<FantasyCategoryKey[]>([]);
   const [sortKey, setSortKey] = useState<RankingsSortKey>('rank');
   const [sortDir, setSortDir] = useState<RankingsSortDir>('asc');
 
-  const filteredPlayers = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    const direction = sortDir === 'asc' ? 1 : -1;
-    return players
-      .filter(
-        (player) =>
-          matchesPositionFilter(player.position, positionFilter) &&
-          (normalizedQuery.length === 0 ||
-            player.playerName.toLowerCase().includes(normalizedQuery) ||
-            player.team.toLowerCase().includes(normalizedQuery))
-      )
-      .sort((left, right) => {
-        const leftValue = getSortValue(left, sortKey);
-        const rightValue = getSortValue(right, sortKey);
-        if (leftValue === null && rightValue === null) return left.rank - right.rank;
-        if (leftValue === null) return 1;
-        if (rightValue === null) return -1;
-        if (typeof leftValue === 'number' && typeof rightValue === 'number') {
-          return (leftValue - rightValue) * direction || left.rank - right.rank;
-        }
-        return String(leftValue).localeCompare(String(rightValue)) * direction;
-      });
-  }, [players, positionFilter, query, sortDir, sortKey]);
+  const categoryColumns = useMemo(
+    () =>
+      categories.map((key) => ({
+        key,
+        label: FANTASY_CATEGORIES[key].label,
+        shortLabel: FANTASY_CATEGORIES[key].shortLabel ?? FANTASY_CATEGORIES[key].label,
+        isLowWins: categoryDirections?.[key] === 'LOW_WINS',
+      })),
+    [categories, categoryDirections]
+  );
+
+  const puntedSet = useMemo(
+    () => new Set(puntedCategories.filter((cat) => categories.includes(cat))),
+    [categories, puntedCategories]
+  );
+
+  const activeCategoryCount = categories.length - puntedSet.size;
+
+  const filteredRows = useMemo(
+    () =>
+      computeWorkbenchRows({
+        players,
+        categories,
+        puntedCategories,
+        positionFilter,
+        dppOnly,
+        minGames,
+        query,
+        sortKey,
+        sortDir,
+      }),
+    [
+      categories,
+      dppOnly,
+      minGames,
+      players,
+      positionFilter,
+      puntedCategories,
+      query,
+      sortDir,
+      sortKey,
+    ]
+  );
 
   const sortBy = (key: RankingsSortKey) => {
     const nextDir: RankingsSortDir =
@@ -125,9 +148,23 @@ function NineCategoryRankingsTable({
     </button>
   );
 
+  const navigateWith = (next: {
+    season?: number | null;
+    period?: RankingsWindow;
+    leagueId?: string | null;
+  }) => {
+    window.location.assign(
+      buildRankingsHref({
+        season: next.season !== undefined ? next.season : season,
+        period: next.period ?? period,
+        leagueId: next.leagueId !== undefined ? next.leagueId : selectedLeagueId,
+      })
+    );
+  };
+
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_160px_140px] sm:items-end">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_repeat(auto-fit,minmax(140px,1fr))] sm:items-end">
         <label className={fieldLabelStyles}>
           <span>Search rankings</span>
           <span className="relative block">
@@ -145,6 +182,7 @@ function NineCategoryRankingsTable({
             />
           </span>
         </label>
+
         <label className={fieldLabelStyles}>
           <span>Filter by position</span>
           <select
@@ -160,16 +198,43 @@ function NineCategoryRankingsTable({
             ))}
           </select>
         </label>
+
+        <label className={fieldLabelStyles}>
+          <span>Minimum games</span>
+          <select
+            value={minGames}
+            onChange={(event) => setMinGames(Number(event.target.value))}
+            className={fieldStyles()}
+          >
+            {MIN_GAMES_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className={fieldLabelStyles}>
+          <span>Window</span>
+          <select
+            value={period}
+            onChange={(event) => navigateWith({ period: event.target.value as RankingsWindow })}
+            className={fieldStyles()}
+          >
+            {RANKINGS_WINDOW_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
         {seasons.length > 0 ? (
           <label className={fieldLabelStyles}>
             <span>Season</span>
             <select
               value={season ?? seasons[0]}
-              onChange={(event) => {
-                window.location.assign(
-                  `/rankings?season=${encodeURIComponent(event.target.value)}`
-                );
-              }}
+              onChange={(event) => navigateWith({ season: Number(event.target.value) })}
               className={fieldStyles()}
             >
               {seasons.map((option) => (
@@ -180,21 +245,127 @@ function NineCategoryRankingsTable({
             </select>
           </label>
         ) : null}
+
+        {leagueOptions.length > 0 ? (
+          <label className={fieldLabelStyles}>
+            <span>League categories</span>
+            <select
+              value={selectedLeagueId ?? ''}
+              onChange={(event) => navigateWith({ leagueId: event.target.value || null })}
+              className={fieldStyles()}
+            >
+              <option value="">Statly 9-cat standard</option>
+              {leagueOptions.map((league) => (
+                <option key={league.id} value={league.id}>
+                  {league.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={dppOnly}
+            onClick={() => setDppOnly((current) => !current)}
+            className={chipStyles({ picked: dppOnly, tone: 'ink' })}
+          >
+            <span>
+              <abbr title="Dual-position player" className="no-underline">
+                DPP
+              </abbr>{' '}
+              only
+            </span>
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Display">
+          <span className="text-sm font-medium text-muted-foreground">Display</span>
+          <button
+            type="button"
+            aria-pressed={displayMode === 'perGame'}
+            onClick={() => setDisplayMode('perGame')}
+            className={chipStyles({ picked: displayMode === 'perGame', tone: 'ink' })}
+          >
+            Per-game
+          </button>
+          <button
+            type="button"
+            aria-pressed={displayMode === 'zScore'}
+            onClick={() => setDisplayMode('zScore')}
+            className={chipStyles({ picked: displayMode === 'zScore', tone: 'ink' })}
+          >
+            Z-score
+          </button>
+        </div>
+      </div>
+
+      <fieldset className="space-y-2 border-0 p-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <legend className="text-sm font-medium text-foreground">Punt categories</legend>
+          {puntedSet.size > 0 ? (
+            <button
+              type="button"
+              onClick={() => setPuntedCategories([])}
+              className={buttonStyles({ variant: 'ghost', size: 'sm' })}
+            >
+              Reset punts
+            </button>
+          ) : null}
+          {activeCategoryCount === 1 ? (
+            <span className="text-xs text-muted-foreground">
+              Keep at least one active category.
+            </span>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {categoryColumns.map(({ key, label, shortLabel }) => {
+            const isPunted = puntedSet.has(key);
+            const isLastActive = !isPunted && activeCategoryCount <= 1;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={isPunted}
+                aria-label={`${shortLabel}, punt ${label}`}
+                disabled={isLastActive}
+                onClick={() =>
+                  setPuntedCategories((current) => togglePuntedCategory(current, key, categories))
+                }
+                className={cn(
+                  chipStyles({ picked: isPunted }),
+                  isLastActive &&
+                    'cursor-not-allowed border-dashed border-muted-foreground text-muted-foreground'
+                )}
+              >
+                <abbr title={label} className={cn('no-underline', isPunted && 'line-through')}>
+                  {shortLabel}
+                </abbr>
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+
       <p className="text-sm font-medium text-muted-foreground" aria-live="polite">
-        Showing {filteredPlayers.length} of {players.length}{' '}
+        Showing {filteredRows.length} of {players.length}{' '}
         {players.length === 1 ? 'player' : 'players'}
+        {puntedSet.size > 0
+          ? ` (${activeCategoryCount} of ${categories.length} categories active)`
+          : ''}
       </p>
 
-      {filteredPlayers.length === 0 ? (
+      {filteredRows.length === 0 ? (
         <EmptyState
           title={players.length === 0 ? 'No rankings available yet' : 'No matching players'}
           headingLevel={2}
           message={
             players.length === 0
               ? 'Season stats have not been recorded for this season yet.'
-              : 'Try clearing your search or choosing another position filter.'
+              : 'Try clearing your search or adjusting your position, DPP, or minimum games filters.'
           }
         />
       ) : (
@@ -203,11 +374,11 @@ function NineCategoryRankingsTable({
             // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Scrollable table needs a keyboard-scroll target.
             tabIndex={0}
             role="region"
-            aria-label="Nine category player rankings"
+            aria-label="Category player rankings"
             className="overflow-x-auto [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2 lg:max-h-[80vh] lg:overflow-auto print:max-h-none print:overflow-visible"
           >
             <table className={cn(tableStyles.table, 'min-w-full')}>
-              <caption className="sr-only">Nine category player rankings table</caption>
+              <caption className="sr-only">Category player rankings table</caption>
               <thead className="sticky top-0 z-10 border-b-[1.5px] border-foreground bg-muted print:static">
                 <tr
                   className={cn(tableStyles.headRow, 'border-b-[1.5px] border-foreground bg-muted')}
@@ -215,7 +386,11 @@ function NineCategoryRankingsTable({
                   <th
                     scope="col"
                     aria-sort={ariaSort('rank')}
-                    className={cn(tableStyles.th, 'bg-muted px-3 py-0 align-middle')}
+                    className={cn(
+                      tableStyles.th,
+                      tableStyles.number,
+                      'bg-muted px-3 py-0 align-middle'
+                    )}
                   >
                     {sortButton('rank', 'Rank', 'Rank')}
                   </th>
@@ -260,74 +435,142 @@ function NineCategoryRankingsTable({
                   >
                     {sortButton('overall', 'Overall', 'Overall')}
                   </th>
-                  {PLAYERS_CATEGORY_COLUMNS.map(({ key, label, shortLabel }) => (
-                    <th
-                      key={key}
-                      scope="col"
-                      aria-sort={ariaSort(key)}
-                      className={cn(
-                        tableStyles.th,
-                        tableStyles.number,
-                        'bg-muted px-2 py-0 align-middle'
-                      )}
-                    >
-                      {sortButton(
-                        key,
-                        `${shortLabel}, ${label}`,
-                        <abbr title={label} className="no-underline">
-                          {shortLabel}
-                        </abbr>
-                      )}
-                    </th>
-                  ))}
+                  {categoryColumns.map(({ key, label, shortLabel, isLowWins }) => {
+                    const isPunted = puntedSet.has(key);
+                    return (
+                      <th
+                        key={key}
+                        scope="col"
+                        aria-sort={ariaSort(key)}
+                        className={cn(
+                          tableStyles.th,
+                          tableStyles.number,
+                          'bg-muted px-2 py-0 align-middle'
+                        )}
+                      >
+                        {sortButton(
+                          key,
+                          `${shortLabel}, ${label}${isPunted ? ', punted' : ''}`,
+                          <abbr
+                            title={isLowWins ? `${label} (lower is better)` : label}
+                            className={cn(
+                              'no-underline',
+                              isPunted && 'line-through text-muted-foreground'
+                            )}
+                          >
+                            {shortLabel}
+                          </abbr>
+                        )}
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
 
               <tbody className="bg-card">
-                {filteredPlayers.map((player) => (
-                  <tr key={player.playerId} className={cn(tableStyles.row, 'hover:bg-muted')}>
-                    <td className={cn(tableStyles.td, 'whitespace-nowrap px-3')}>
-                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-secondary text-sm font-bold text-secondary-foreground">
-                        {player.rank}
-                      </span>
-                    </td>
-                    <td
-                      className={cn(
-                        tableStyles.td,
-                        'sticky left-0 z-[1] whitespace-nowrap bg-card shadow-[1px_0_0_0_var(--border)]'
-                      )}
-                    >
-                      <Link
-                        href={`/players/${encodeURIComponent(player.playerId)}`}
-                        className="text-sm font-medium text-foreground underline-offset-2 hover:underline"
+                {filteredRows.map((row) => {
+                  const { player, effectiveRank, effectiveOverall, rankDelta } = row;
+                  const deltaText = formatRankDelta(rankDelta);
+                  return (
+                    <tr key={player.playerId} className={cn(tableStyles.row, 'hover:bg-muted')}>
+                      <td
+                        className={cn(tableStyles.td, tableStyles.number, 'whitespace-nowrap px-3')}
                       >
-                        {player.playerName}
-                      </Link>
-                    </td>
-                    <td className={cn(tableStyles.td, 'whitespace-nowrap px-3')}>
-                      <span className="text-sm text-muted-foreground">{player.team}</span>
-                    </td>
-                    <td className={cn(tableStyles.td, 'whitespace-nowrap px-3')}>
-                      <span className="text-sm text-muted-foreground">{player.position}</span>
-                    </td>
-                    <td
-                      className={cn(tableStyles.td, tableStyles.number, 'whitespace-nowrap px-3')}
-                    >
-                      <span className="text-sm font-medium text-foreground">{player.games}</span>
-                    </td>
-                    <td
-                      className={cn(tableStyles.td, tableStyles.number, 'whitespace-nowrap px-3')}
-                    >
-                      <span className="text-sm font-bold text-foreground">
-                        {Number.isFinite(player.overall) ? player.overall.toFixed(1) : '0.0'}
-                      </span>
-                    </td>
+                        <span className="text-sm font-bold text-foreground">{effectiveRank}</span>
+                        {deltaText ? (
+                          <span
+                            className={cn(
+                              'ml-1.5 text-xs font-semibold tabular-nums',
+                              rankDelta > 0 ? 'text-success' : 'text-destructive-text'
+                            )}
+                          >
+                            <span aria-hidden="true">{deltaText}</span>
+                            <span className="sr-only">
+                              {rankDelta > 0 ? ` up ${rankDelta}` : ` down ${Math.abs(rankDelta)}`}
+                            </span>
+                          </span>
+                        ) : null}
+                      </td>
+                      <td
+                        className={cn(
+                          tableStyles.td,
+                          'sticky left-0 z-[1] whitespace-nowrap bg-card shadow-[1px_0_0_0_var(--border)]'
+                        )}
+                      >
+                        <Link
+                          href={`/players/${encodeURIComponent(player.playerId)}`}
+                          className="text-sm font-medium text-foreground underline-offset-2 hover:underline"
+                        >
+                          {player.playerName}
+                        </Link>
+                      </td>
+                      <td className={cn(tableStyles.td, 'whitespace-nowrap px-3')}>
+                        <span className="text-sm text-muted-foreground">{player.team}</span>
+                      </td>
+                      <td className={cn(tableStyles.td, 'whitespace-nowrap px-3')}>
+                        <span className="text-sm text-muted-foreground">{player.position}</span>
+                      </td>
+                      <td
+                        className={cn(tableStyles.td, tableStyles.number, 'whitespace-nowrap px-3')}
+                      >
+                        <span className="text-sm font-medium text-foreground">{player.games}</span>
+                      </td>
+                      <td
+                        className={cn(tableStyles.td, tableStyles.number, 'whitespace-nowrap px-3')}
+                      >
+                        <span className="text-sm font-bold text-foreground">
+                          {Number.isFinite(effectiveOverall) ? effectiveOverall.toFixed(1) : '0.0'}
+                        </span>
+                      </td>
 
-                    {PLAYERS_CATEGORY_COLUMNS.map(({ key: cat, label }) => {
-                      const perGame = player.categories?.[cat]?.perGame ?? null;
-                      const z = player.categories?.[cat]?.zScore ?? null;
-                      if (perGame === null || z === null) {
-                        // A stat the player never reported is missing, not zero.
+                      {categoryColumns.map(({ key: cat, label }) => {
+                        const perGame = player.categories?.[cat]?.perGame ?? null;
+                        const z = player.categories?.[cat]?.zScore ?? null;
+                        const isPunted = puntedSet.has(cat);
+
+                        if (perGame === null || z === null) {
+                          // A stat the player never reported is missing, not zero.
+                          return (
+                            <td
+                              key={cat}
+                              className={cn(
+                                tableStyles.td,
+                                tableStyles.number,
+                                'whitespace-nowrap px-2'
+                              )}
+                            >
+                              <span className="text-xs text-muted-foreground" aria-hidden="true">
+                                –
+                              </span>
+                              <span className="sr-only">{label} not reported</span>
+                            </td>
+                          );
+                        }
+
+                        const formattedValue =
+                          displayMode === 'zScore'
+                            ? formatZScore(z)
+                            : formatStatValue(perGame, FANTASY_CATEGORIES[cat]);
+
+                        if (isPunted) {
+                          return (
+                            <td
+                              key={cat}
+                              className={cn(
+                                tableStyles.td,
+                                tableStyles.number,
+                                'whitespace-nowrap px-2'
+                              )}
+                            >
+                              <div className="rounded bg-muted px-1 py-1 text-xs text-muted-foreground">
+                                <div className="font-semibold line-through">{formattedValue}</div>
+                                <span className="sr-only">Punted</span>
+                              </div>
+                            </td>
+                          );
+                        }
+
+                        const tier = statTierFor(z);
                         return (
                           <td
                             key={cat}
@@ -337,37 +580,19 @@ function NineCategoryRankingsTable({
                               'whitespace-nowrap px-2'
                             )}
                           >
-                            <span className="text-xs text-muted-foreground" aria-hidden="true">
-                              –
-                            </span>
-                            <span className="sr-only">{label} not reported</span>
+                            <div className={`rounded px-1 py-1 text-xs ${tier.className}`}>
+                              <div className="font-bold">{formattedValue}</div>
+                              <div className="mt-0.5">
+                                <tier.Icon aria-hidden="true" className="mx-auto size-3.5" />
+                                <span className="sr-only"> {tier.label}</span>
+                              </div>
+                            </div>
                           </td>
                         );
-                      }
-                      const tier = statTierFor(z);
-                      return (
-                        <td
-                          key={cat}
-                          className={cn(
-                            tableStyles.td,
-                            tableStyles.number,
-                            'whitespace-nowrap px-2'
-                          )}
-                        >
-                          <div className={`rounded px-1 py-1 text-xs ${tier.className}`}>
-                            <div className="font-bold">
-                              {formatStatValue(perGame, FANTASY_CATEGORIES[cat])}
-                            </div>
-                            <div className="mt-0.5 opacity-80">
-                              <tier.Icon aria-hidden="true" className="mx-auto size-3.5" />
-                              <span className="sr-only"> {tier.label}</span>
-                            </div>
-                          </div>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
+                      })}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -16,10 +16,28 @@ type StatRow = {
 
 const mocks = vi.hoisted(() => ({
   rows: [] as StatRow[],
+  viewerUserId: null as string | null,
+  memberships: [] as Array<{
+    isActive: boolean;
+    status: string;
+    league: {
+      id: string;
+      name: string;
+      categoriesJson: unknown;
+      settings: { categoryDirectionsJson: unknown } | null;
+    };
+  }>,
+}));
+
+vi.mock('@/lib/serverAuth', () => ({
+  getAuthenticatedUserIdFromServerContext: async () => mocks.viewerUserId,
 }));
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
+    leagueMember: {
+      findMany: async () => mocks.memberships,
+    },
     playerMatchStat: {
       findFirst: async () => ({ season: 2025 }),
     },
@@ -340,6 +358,11 @@ describe('getCategoryRankings', () => {
 });
 
 describe('rankings page', () => {
+  beforeEach(() => {
+    mocks.viewerUserId = null;
+    mocks.memberships = [];
+  });
+
   it('renders the ranked players in the first response', async () => {
     mocks.rows = [
       matchRow('a1', 'High Scorer', 'Geelong', { goals: 4, tackles: 2 }, { playerId: 'p-high' }),
@@ -349,5 +372,52 @@ describe('rankings page', () => {
 
     expect(screen.getByRole('heading', { name: 'Player rankings' })).toBeInTheDocument();
     expect(screen.getByText('High Scorer')).toBeInTheDocument();
+    expect(screen.queryByLabelText('League categories')).not.toBeInTheDocument();
+  });
+
+  it('passes the selected recency window and applies signed-in member league categories', async () => {
+    mocks.viewerUserId = 'user_1';
+    mocks.memberships = [
+      {
+        isActive: true,
+        status: 'ACTIVE',
+        league: {
+          id: 'lg_custom',
+          name: 'Ruck & Roll',
+          categoriesJson: ['goals', 'hitouts', 'turnovers'],
+          settings: { categoryDirectionsJson: { turnovers: 'LOW_WINS' } },
+        },
+      },
+    ];
+    mocks.rows = [
+      matchRow(
+        'r4',
+        'Clean Ruck',
+        'Melbourne',
+        { goals: 1, hit_outs: 40, turnovers: 1 },
+        { roundNumber: 4, playerId: 'p-ruck', position: 'RUC' }
+      ),
+      matchRow(
+        'm4',
+        'Messy Mid',
+        'Carlton',
+        { goals: 1, hit_outs: 0, turnovers: 8 },
+        { roundNumber: 4, playerId: 'p-mid', position: 'MID' }
+      ),
+    ];
+
+    render(
+      await RankingsPage({
+        searchParams: Promise.resolve({ period: 'last3', league: 'lg_custom' }),
+      })
+    );
+
+    expect((screen.getByLabelText('Window') as HTMLSelectElement).value).toBe('last3');
+    expect((screen.getByLabelText('League categories') as HTMLSelectElement).value).toBe(
+      'lg_custom'
+    );
+    expect(screen.getByText('Player rankings across Ruck & Roll categories')).toBeInTheDocument();
+    expect(screen.getAllByTitle('Hitouts').length).toBeGreaterThan(0);
+    expect(screen.getByTitle('Turnovers (lower is better)')).toBeInTheDocument();
   });
 });
