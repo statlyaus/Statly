@@ -8,7 +8,7 @@ import './tradeTree.css';
 import { TradeTreeKey } from './TradeTreeKey';
 import { TradeTreeMarginStrip } from './TradeTreeMarginStrip';
 import { TradeTreeRail } from './TradeTreeRail';
-import { checkpointText, clubSquare, formatPav } from './tradePageModel';
+import { checkpointText, clubSquare, formatPav, PICK_VALUE_TEXT } from './tradePageModel';
 import { tradeTree, type TradeTree as TreeModel, type TreeLane } from './tradeTreeModel';
 import { TradeTreePhone } from './TradeTreePhone';
 import { marginPointText, pathText, playerText, valueText } from './tradeTreeText';
@@ -373,8 +373,7 @@ export function TradeTree({
         <p className="tt-foot">
           PAV (Player Approximate Value) to {checkpointText(story.checkpoint)}: what each player has
           given the club that drafted or traded for him, plus what an open stint is expected to add.
-          A pick whose draft is to come is valued at its slot. Picks are named as traded; the number
-          drafted at can differ.
+          {PICK_VALUE_TEXT} Picks are named as traded; the number drafted at can differ.
         </p>
       )}
     </section>

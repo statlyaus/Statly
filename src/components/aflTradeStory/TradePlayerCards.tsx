@@ -12,6 +12,7 @@ import {
   leftoverPlayersOf,
   nameList,
   PENDING_TEXT,
+  pickValuedAtText,
   shareSubject,
   valueText,
   type AflTradePageBidShare,
@@ -54,7 +55,7 @@ export function acquiredText(
     return `From ${from}. ${reason[0]!.toUpperCase()}${reason.slice(1)}.`;
   }
   if (outcome.kind === 'pick')
-    return `From ${from}. The ${outcome.draftYear} draft is to come: valued at pick ${outcome.selectionNumber}.`;
+    return `From ${from}. The ${outcome.draftYear} draft is to come: ${pickValuedAtText(outcome)}.`;
   if (outcome.kind === 'bid_share')
     return `From ${from}. ${outcome.clubName} used it to match a bid for ${outcome.playerName}.`;
   if (outcome.selection === null) {
@@ -140,7 +141,7 @@ function PlayerCard({
               `PAV, share of ${outcome.playerName}`
             )
           ) : outcome.kind === 'pick' ? (
-            'PAV at its slot'
+            'PAV before its draft'
           ) : isOpenStint(outcome) ? (
             'PAV, produced plus expected'
           ) : (

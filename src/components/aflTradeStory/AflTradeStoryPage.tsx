@@ -20,6 +20,7 @@ import {
   inSentence,
   isProjection,
   netText,
+  PICK_VALUE_TEXT,
   storyClubNames,
   tradeStoriesHref,
   tradeStoryHref,
@@ -118,8 +119,7 @@ export function AflTradeStoryPage({ model }: { model: AflTradePageModel }) {
             <p className="mt-3 max-w-[68ch] text-muted-foreground">
               Values are PAV (Player Approximate Value) value lines at{' '}
               {checkpointText(story.checkpoint)}: what each player has given the club that drafted
-              or traded for him, plus what a stint still open is expected to add. A pick whose draft
-              is to come is valued at its slot.
+              or traded for him, plus what a stint still open is expected to add. {PICK_VALUE_TEXT}
             </p>
           )}
         </header>
