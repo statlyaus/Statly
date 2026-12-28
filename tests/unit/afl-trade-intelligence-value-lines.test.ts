@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { createAflTradeContentAddress } from '@/server/aflTradeIntelligence/artifacts/contentAddress';
 import { storeLocalAflTradeEvidence } from '@/server/aflTradeIntelligence/development/localEvidenceStorage';
 import {
   buildAflTradePlayerSeasonGames,
@@ -34,6 +35,7 @@ import type {
   AflTradeValueLineCheckpoint,
   AflTradeValueLines,
 } from '@/server/aflTradeIntelligence/valuation/valueLineContracts';
+import { discountAflTradeUnusedPicks } from '@/server/aflTradeIntelligence/valuation/valueLinePickUse';
 import {
   computeAflTradeValueLines,
   type AflTradeValueLineInputs,
@@ -47,6 +49,18 @@ import {
 vi.mock('@/server/aflTradeIntelligence/development/localEvidenceStorage', () => ({
   storeLocalAflTradeEvidence: vi.fn(async () => ({ custody: 'recorded' })),
 }));
+
+// The real discount, watched: these fixtures hold too few picks for it to change a value.
+vi.mock(
+  import('@/server/aflTradeIntelligence/valuation/valueLinePickUse'),
+  async (importOriginal) => {
+    const actual = await importOriginal();
+    return {
+      ...actual,
+      discountAflTradeUnusedPicks: vi.fn(actual.discountAflTradeUnusedPicks),
+    };
+  }
+);
 
 const METHOD = `hpn-pav-method:${'b'.repeat(64)}`;
 const CANDIDATE = `external-reconciliation:${'c'.repeat(64)}`;
@@ -212,7 +226,7 @@ interface Options {
   special?: boolean;
   /** The player C sends B in t2 is unresolved, so B's side of t2 cannot be valued. */
   unresolvedPears?: boolean;
-  custody?: { draftYear: number; recordedPickNumber: number }[];
+  custody?: { draftYear: number; recordedPickNumber: number; originalClubId?: string }[];
   oldPick?: boolean;
   /** Ledger stint ends by `player|club|fromSeason`, overriding the fixture's. */
   ends?: Record<string, number>;
@@ -579,7 +593,7 @@ function inputs(options: Options = {}): AflTradeValueLineInputs {
         draftType: 'national',
         roundNumber: 1,
         recordedPickNumber: row.recordedPickNumber,
-        originalClubId: 'a',
+        originalClubId: row.originalClubId ?? 'a',
         currentClubId: 'b',
         status: 'single_source',
         evidenceIds: [],
@@ -687,6 +701,18 @@ describe('computeAflTradeValueLines', () => {
       }
   });
 
+  it('seals the lines that the unused-pick discount returns, not the ones it was given', () => {
+    const pickUse = { intercept: 0.8, slope: -2, picks: 482, lapsed: 84 };
+    vi.mocked(discountAflTradeUnusedPicks).mockImplementationOnce((content) => ({
+      ...content,
+      inputs: { ...content.inputs, pickUse },
+    }));
+    const { valueLinesId, content } = computeAflTradeValueLines(inputs());
+    expect(content.inputs.pickUse).toEqual(pickUse);
+    expect(valueLinesId).toBe(createAflTradeContentAddress('value-lines', content));
+    expect(lines.content.inputs.pickUse).toBeNull();
+  });
+
   it('values a pick at its at-trade slot before the draft, never its eventual selection', () => {
     const l1 = trade(lines, 't1').legs.find(({ transferId: id }) => id === transferId('l1'))!;
     expect(l1.atTrade).toMatchObject({
@@ -717,15 +743,44 @@ describe('computeAflTradeValueLines', () => {
     expect(t2.atTrade.slot).toEqual({ selectionNumber: 12, source: 'stated_at_trade' });
   });
 
+  /** The whole first round of 2019: club a holds 16, and seventeen others the rest of 1 to 18. */
+  const orderOf2019 = [
+    { draftYear: 2019, recordedPickNumber: 16 },
+    ...Array.from({ length: 18 }, (_, index) => index + 1)
+      .filter((slot) => slot !== 16)
+      .map((slot) => ({
+        draftYear: 2019,
+        recordedPickNumber: slot,
+        originalClubId: `other-${slot}`,
+      })),
+  ];
+
   it('flags the previous draft order as a proxy slot', () => {
-    const proxied = computeAflTradeValueLines(
-      inputs({ custody: [{ draftYear: 2019, recordedPickNumber: 16 }] })
-    );
+    const proxied = computeAflTradeValueLines(inputs({ custody: orderOf2019 }));
     const l3 = trade(proxied, 't1').legs.find(({ transferId: id }) => id === transferId('l3'))!;
     expect(l3.atTrade.slot).toEqual({ selectionNumber: 16, source: 'order_proxy' });
     const unknown = computeAflTradeValueLines(inputs({ custody: [] }));
     const blind = trade(unknown, 't1').legs.find(({ transferId: id }) => id === transferId('l3'))!;
     expect(blind.atTrade).toMatchObject({ state: 'pending', value: null, pending: 'slot_unknown' });
+  });
+
+  it('averages a proxy slot with its round, one season after the order', () => {
+    const { content } = computeAflTradeValueLines(
+      inputs({
+        custody: [...orderOf2019, { draftYear: 2018, recordedPickNumber: 1, originalClubId: 'b' }],
+      })
+    );
+    expect(content.inputs.futurePicks).toEqual({
+      orderYear: 2019,
+      finishShares: [0.55, 0.35, 0.25],
+      rounds: [Array.from({ length: 18 }, (_, index) => index + 1)],
+    });
+    const l3 = content.trades
+      .find(({ transactionId }) => transactionId === 't1')!
+      .legs.find(({ transferId: id }) => id === transferId('l3'))!;
+    const average = orderOf2019.reduce((sum, row) => sum + V(row.recordedPickNumber), 0) / 18;
+    expect(l3.atTrade.value).toBeCloseTo(0.55 * V(16) + 0.45 * average, 5);
+    expect(lines.content.inputs.futurePicks).toBeNull();
   });
 
   it('follows a traded-on pick to its final hop', () => {

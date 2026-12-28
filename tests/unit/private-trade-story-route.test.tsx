@@ -180,8 +180,8 @@ describe('publication boundary', () => {
     /^server\/aflTradeIntelligence\/development\/(privateTradeStoryReads|tradeStorySamples|tradeStorySampleChain|tradeStorySampleLines|tradeStoryListResults)\.ts$/u,
     // The genuine bundle (#1052): read only by privateTradeStoryReads, exported by its own command.
     /^server\/aflTradeIntelligence\/development\/tradeStoryBundle\.ts$/u,
-    // Corrects an exported bundle file; only its own command (Scripts/) runs it.
-    /^server\/aflTradeIntelligence\/development\/tradeStoryBundleTradedOn\.ts$/u,
+    // Each corrects an exported bundle file; only its own command (Scripts/) runs it.
+    /^server\/aflTradeIntelligence\/development\/tradeStoryBundle(TradedOn|PickValues)\.ts$/u,
     /^server\/aflTradeIntelligence\/valuation\/realizedTrade(Story|StoryAssets|StoryContracts|PageContracts)\.ts$/u,
     // Every chain and trade of one club (#1051), read only by the private sources.
     /^server\/aflTradeIntelligence\/valuation\/clubTrade(Chains|Page)\.ts$/u,

@@ -86,6 +86,22 @@ shrinkage tends to 1 and the slot or age prior fades.
   uses the original club's slot in the latest order. The proxy is flagged. A pick of a held draft that no
   captured order places takes the number a reviewed Footyinfo board states it held before the draft
   (parser v3, owner decision 2026-10-18), as grade rule v19's at-trade view does.
+- **The chance it is used (Owner, 2026-12-28).** The pick curve is fitted on selections that were made, so on its
+  own it overvalues late picks, which often lapse. Before its draft a pick is worth the curve times the chance that
+  a pick at that slot is used (`valuation/valueLinePickUse.ts`): a logistic in the slot held at the pick's last trade
+  before its draft, held flat from pick 70, fitted on every traded pick whose fate is known. A pick spent on a bid
+  counts as used; a pending pick is left out. On the live trades of 2026-12-28 (482 picks, 84 lapsed) the chance is
+  0.94 at pick 50, 0.68 at 60 and 0.23 from 70. On drafts left out of the fit, picks from 46 on were
+  overvalued by 8.8 PAV on average without it and 1.5 with it. Drafts differ: that error runs from −3.3 (2019) to
+  +8.5 (2026). The at-trade view counts it too. Values from the draft on do not.
+- **Picks of drafts with no order yet (Owner, 2026-12-28).** A 2027 or 2028 pick borrows the slot its club held
+  in the latest order, and clubs move back towards the middle. So the borrowed slot counts for only part of the
+  value, and the average of the clubs' own picks in that round for the rest (`valuation/valueLineFuturePicks.ts`,
+  `inputs.futurePicks`). Both parts count the chance of use. The slot's share is 0.55 for the draft one season
+  after the order, 0.35 for two and 0.25 beyond. These are least-squares slopes on the home-and-away ladders of
+  2012 to 2026 (api.squiggle.com.au, read 2026-12-28), which leave out finals and traded places. On first-round
+  picks two seasons on, the borrowed slot alone missed by 27 PAV (root mean square), the round's average by 24 and
+  this mix by 22, with each season left out of its own fit. One season on they missed by 22, 24 and 20.
 - **At the draft:** the pick becomes the player, valued at the same slot expectation. From then on it
   follows the player's value line.
 - **Pick not used (no player taken):** 0 from the draft onward when it lapsed with the draft. Draftguru
@@ -445,7 +461,7 @@ the spec above is applied; it changes none of the owner's rules.
   through `--through-season`, which may not pass the fit's last season.
 - **At-trade view.** Each leg carries its asset's value at the trade, beside the trade's nets; the
   per-club at-trade net is shown, never subtracted from a later one.
-- **Picks before the draft.** `V(at-trade slot)`, never the eventual selection. The at-trade slot is the
+- **Picks before the draft.** `V(at-trade slot)` times the chance a pick there is used (`inputs.pickUse`), never the eventual selection. The at-trade slot is the
   number the trade states, else rule v6's slot in the live Official AFL order (the latest earlier draft's
   order is a flagged `order_proxy`), else the reviewed board's pre-draft number (rule v19); with none the
   point is pending (`slot_unknown`). A season end between trades takes the slot of the pick's latest hop (by

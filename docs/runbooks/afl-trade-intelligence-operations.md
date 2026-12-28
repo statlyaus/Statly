@@ -2770,6 +2770,33 @@ npm run outcomes:grading:close-traded-on -- --in <absolute-path.json> --out <abs
   replaces it and is stored as usual, so keep the input file until then.
 - Publish it as any new bundle ("Public trade pages: go live"), after the owner has seen the pages.
 
+## Updating pick values in an exported bundle
+
+A bundle whose value lines were computed before 2026-12-28 leaves picks two drafts out with no value, ignores
+the chance that a late pick is never used, and values a pick one draft out as if its club finished in the same
+place again. `outcomes:grading:update-pick-values` corrects the exported file with no database and no grading
+machine, through the function the calculator ends with.
+
+```sh
+npm run outcomes:grading:update-pick-values -- --in <absolute-path.json> --slots <absolute-path.json> \
+  --out <absolute-path.json>
+```
+
+- `--slots` holds the latest reviewed order's address and draft year, the clubs' own slots in each of its rounds
+  (18 a round), and each waiting pick's slot, by the pick's label:
+  `{ "source": "https://…", "orderYear": 2026, "rounds": [[1, 2]], "slots": { "2028 round 1 (Hawthorn)": 17 } }`.
+  Read them from the page that `source/officialAflDraftOrderSourceScope.ts` reviews. A club's own pick is the one
+  tied to it, else the one last received from it, else the one it holds; a compensation pick is no club's own.
+  First check that reading against the picks the bundle already places by proxy.
+- Start from the bundle that was live before these rules, never from an output of this command: it refuses one that
+  already counts the chance. It also refuses a bundle computed under other rules, a waiting pick with no slot, two
+  waiting picks with one label, a slot no pick waits for, a borrowed slot in none of the rounds, a round of fewer
+  than 18 clubs, and a slot no pick in the bundle holds.
+- It prints the new bundle id, the fitted chance, the averaging it used, and each trade whose latest net moved, old
+  and new. The calculator's own values can differ by a millionth of a PAV, because the bundle holds rounded ones.
+- The corrected bundle has no evidence record, and is published as any new bundle ("Public trade pages: go
+  live"), after the owner has seen the changes.
+
 ## Fitting the traded-player value line
 
 `outcomes:grading:traded-player-value-line-fit` fits and back-tests the traded-player value line

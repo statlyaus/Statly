@@ -18,7 +18,7 @@ import {
   type AflTradeValueLinesContent,
   type AflTradeValueLineTrade,
 } from '../valuation/valueLineContracts';
-import { aflTradeValueLineNetPoint } from '../valuation/valueLines';
+import { aflTradeValueLineNetPoint } from '../valuation/valueLineNets';
 
 /**
  * Seals hand-written sample value lines and their trade structure, for the private trade page's

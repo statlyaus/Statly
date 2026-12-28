@@ -6,6 +6,7 @@ import {
   type AflTradeValueLineFit,
 } from '../modeling/valueLineFit';
 import type { AflTradeAssetLedgerReadModel } from './assetLedger';
+import { aflTradeLatestPickOrderRounds } from './pickSlots';
 import { parseAflTradeStructure, type AflTradeStructure } from './tradeStructureContracts';
 import {
   AflTradeValueLineReader,
@@ -19,13 +20,13 @@ import {
   type AflTradeValueLineAsset,
   type AflTradeValueLineBasis,
   type AflTradeValueLineCheckpoint,
-  type AflTradeValueLineNetPoint,
   type AflTradeValueLinePoint,
   type AflTradeValueLines,
   type AflTradeValueLinesContent,
   type AflTradeValueLineTrade,
-  type AflTradeValueLineTradeLeg,
 } from './valueLineContracts';
+import { finishAflTradePickValues } from './valueLineFuturePicks';
+import { aflTradeValueLineNetPoint } from './valueLineNets';
 import { type AflTradeValueLineSpec, aflTradeValueLineSpecs } from './valueLineSpecs';
 import type { AflTradeValueLineCandidate } from './valueLineSlots';
 
@@ -122,28 +123,6 @@ function finish(
     produced: scale(raw.produced),
     expectedRemaining: scale(raw.expectedRemaining),
   };
-}
-
-/** A club's net at one checkpoint: known values received minus given, pending legs listed. */
-export function aflTradeValueLineNetPoint(
-  checkpoint: AflTradeValueLineCheckpoint,
-  clubId: string,
-  legs: readonly { leg: AflTradeValueLineTradeLeg; point: AflTradeValueLinePoint }[]
-): AflTradeValueLineNetPoint {
-  let net = 0;
-  const pendingLegs: AflTradeValueLineNetPoint['pending'][number][] = [];
-  for (const { leg, point } of legs) {
-    const sign = (leg.receivingClubId === clubId ? 1 : 0) - (leg.sendingClubId === clubId ? 1 : 0);
-    if (sign === 0) continue;
-    if (point.value === null)
-      pendingLegs.push({
-        assetKey: leg.assetKey,
-        direction: sign > 0 ? 'received' : 'given',
-        reason: point.pending ?? 'unavailable',
-      });
-    else net += sign * point.value;
-  }
-  return { checkpoint, net: round(net), provisional: pendingLegs.length > 0, pending: pendingLegs };
 }
 
 /** Counts the lines by basis, and what is still pending at the last season end. */
@@ -303,7 +282,7 @@ export function computeAflTradeValueLines(inputs: AflTradeValueLineInputs): AflT
     };
   });
 
-  const content: AflTradeValueLinesContent = {
+  const computed: AflTradeValueLinesContent = {
     schemaVersion: AFL_TRADE_VALUE_LINES_SCHEMA_VERSION,
     environment: 'non_production',
     valueUnit: 'hpn_pav',
@@ -328,5 +307,10 @@ export function computeAflTradeValueLines(inputs: AflTradeValueLineInputs): AflT
     publicationProhibited: true,
     limitation: AFL_TRADE_VALUE_LINES_LIMITATION,
   };
+  const content = finishAflTradePickValues(
+    computed,
+    aflTradeLatestPickOrderRounds(candidate.pickCustody ?? []),
+    (slot) => reader.pickValue(slot)
+  );
   return { valueLinesId: createAflTradeContentAddress('value-lines', content), content };
 }

@@ -7,7 +7,8 @@ import {
   type AflTradeValueLinesContent,
 } from '../valuation/valueLineContracts';
 import { aflTradeTradedOnPoint, aflTradeTradedOnYears } from '../valuation/valueLineTradedOn';
-import { aflTradeValueLineNetPoint, aflTradeValueLinesSummary } from '../valuation/valueLines';
+import { changeAflTradeValueLinePoints } from '../valuation/valueLineNets';
+import { aflTradeValueLinesSummary } from '../valuation/valueLines';
 import {
   sealAflTradeStoryBundle,
   verifyAflTradeStoryBundle,
@@ -114,36 +115,7 @@ export function closeAflTradeStoryBundleTradedOnStints(value: unknown): AflTrade
           tradedOn(asset.playerId!, asset.clubId!, got)
         );
   };
-  const assets = lines.assets.map((asset) => ({
-    ...asset,
-    points: asset.points.map((point) => close(asset.assetKey, point)),
-  }));
-  const trades = lines.trades.map((trade) => {
-    const legs = trade.legs.map((leg) => ({
-      ...leg,
-      atTrade: close(leg.assetKey, leg.atTrade),
-      points: leg.points.map((point) => close(leg.assetKey, point)),
-    }));
-    return {
-      ...trade,
-      legs,
-      clubs: trade.clubs.map((club) => ({
-        ...club,
-        atTrade: aflTradeValueLineNetPoint(
-          club.atTrade.checkpoint,
-          club.clubId,
-          legs.map((leg) => ({ leg, point: leg.atTrade }))
-        ),
-        points: club.points.map(({ checkpoint }, at) =>
-          aflTradeValueLineNetPoint(
-            checkpoint,
-            club.clubId,
-            legs.map((leg) => ({ leg, point: leg.points[at]! }))
-          )
-        ),
-      })),
-    };
-  });
+  const { assets, trades } = changeAflTradeValueLinePoints(lines, close);
   const content: AflTradeValueLinesContent = {
     ...lines,
     rules: AFL_TRADE_VALUE_LINE_RULES,
