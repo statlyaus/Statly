@@ -226,7 +226,7 @@ interface Options {
   special?: boolean;
   /** The player C sends B in t2 is unresolved, so B's side of t2 cannot be valued. */
   unresolvedPears?: boolean;
-  custody?: { draftYear: number; recordedPickNumber: number }[];
+  custody?: { draftYear: number; recordedPickNumber: number; originalClubId?: string }[];
   oldPick?: boolean;
   /** Ledger stint ends by `player|club|fromSeason`, overriding the fixture's. */
   ends?: Record<string, number>;
@@ -593,7 +593,7 @@ function inputs(options: Options = {}): AflTradeValueLineInputs {
         draftType: 'national',
         roundNumber: 1,
         recordedPickNumber: row.recordedPickNumber,
-        originalClubId: 'a',
+        originalClubId: row.originalClubId ?? 'a',
         currentClubId: 'b',
         status: 'single_source',
         evidenceIds: [],
@@ -743,15 +743,44 @@ describe('computeAflTradeValueLines', () => {
     expect(t2.atTrade.slot).toEqual({ selectionNumber: 12, source: 'stated_at_trade' });
   });
 
+  /** The whole first round of 2019: club a holds 16, and seventeen others the rest of 1 to 18. */
+  const orderOf2019 = [
+    { draftYear: 2019, recordedPickNumber: 16 },
+    ...Array.from({ length: 18 }, (_, index) => index + 1)
+      .filter((slot) => slot !== 16)
+      .map((slot) => ({
+        draftYear: 2019,
+        recordedPickNumber: slot,
+        originalClubId: `other-${slot}`,
+      })),
+  ];
+
   it('flags the previous draft order as a proxy slot', () => {
-    const proxied = computeAflTradeValueLines(
-      inputs({ custody: [{ draftYear: 2019, recordedPickNumber: 16 }] })
-    );
+    const proxied = computeAflTradeValueLines(inputs({ custody: orderOf2019 }));
     const l3 = trade(proxied, 't1').legs.find(({ transferId: id }) => id === transferId('l3'))!;
     expect(l3.atTrade.slot).toEqual({ selectionNumber: 16, source: 'order_proxy' });
     const unknown = computeAflTradeValueLines(inputs({ custody: [] }));
     const blind = trade(unknown, 't1').legs.find(({ transferId: id }) => id === transferId('l3'))!;
     expect(blind.atTrade).toMatchObject({ state: 'pending', value: null, pending: 'slot_unknown' });
+  });
+
+  it('averages a proxy slot with its round, one season after the order', () => {
+    const { content } = computeAflTradeValueLines(
+      inputs({
+        custody: [...orderOf2019, { draftYear: 2018, recordedPickNumber: 1, originalClubId: 'b' }],
+      })
+    );
+    expect(content.inputs.futurePicks).toEqual({
+      orderYear: 2019,
+      finishShares: [0.55, 0.35, 0.25],
+      rounds: [Array.from({ length: 18 }, (_, index) => index + 1)],
+    });
+    const l3 = content.trades
+      .find(({ transactionId }) => transactionId === 't1')!
+      .legs.find(({ transferId: id }) => id === transferId('l3'))!;
+    const average = orderOf2019.reduce((sum, row) => sum + V(row.recordedPickNumber), 0) / 18;
+    expect(l3.atTrade.value).toBeCloseTo(0.55 * V(16) + 0.45 * average, 5);
+    expect(lines.content.inputs.futurePicks).toBeNull();
   });
 
   it('follows a traded-on pick to its final hop', () => {

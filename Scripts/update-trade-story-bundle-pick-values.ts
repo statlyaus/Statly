@@ -22,11 +22,17 @@ import { requireOutAbsent, writeStoredOutputFile } from './gradingArguments';
  *     --slots <absolute-path.json> --out <absolute-path.json>
  */
 
-/** The order the slots were read from, and each waiting pick's slot by its label in the bundle. */
+/**
+ * The order the slots were read from, its clubs' own slots round by round, and each waiting pick's slot
+ * by its label in the bundle.
+ */
+const slot = z.number().int().min(1).max(90);
 const slotsSchema = z
   .object({
     source: z.string().url(),
-    slots: z.record(z.string(), z.number().int().min(1).max(90)),
+    orderYear: z.number().int(),
+    rounds: z.array(z.array(slot).min(18)).min(1),
+    slots: z.record(z.string(), slot),
   })
   .strict();
 
@@ -79,9 +85,14 @@ export async function runUpdatePickValuesCommand(input: {
   if (![inPath, slotsPath, outPath].every((path) => isAbsolute(path)))
     throw new TypeError('--in, --slots and --out must be absolute paths.');
   await requireOutAbsent(outPath, 'trade story bundle');
-  const { slots } = slotsSchema.parse(JSON.parse(await readFile(slotsPath, 'utf8')));
+  const { slots, orderYear, rounds } = slotsSchema.parse(
+    JSON.parse(await readFile(slotsPath, 'utf8'))
+  );
   const before = verifyAflTradeStoryBundle(JSON.parse(await readFile(inPath, 'utf8')));
-  const after = updateAflTradeStoryBundlePickValues(before, new Map(Object.entries(slots)));
+  const after = updateAflTradeStoryBundlePickValues(before, new Map(Object.entries(slots)), {
+    orderYear,
+    rounds,
+  });
   const bytes = new TextEncoder().encode(canonicalizeAflTradeJson(after));
   await writeStoredOutputFile(outPath, bytes, null, 'trade story bundle');
   const { inputs, summary } = after.content.valueLines.content;
@@ -90,6 +101,7 @@ export async function runUpdatePickValuesCommand(input: {
       from: before.bundleId,
       bundleId: after.bundleId,
       pickUse: inputs.pickUse,
+      futurePicks: inputs.futurePicks,
       moved: movedTrades(before, after),
       summary,
       out: outPath,

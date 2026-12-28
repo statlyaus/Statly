@@ -27,7 +27,8 @@ export const AFL_TRADE_VALUE_LINE_RULES = {
    * Before its draft a pick is worth the first-stint pick curve at its at-trade slot, never its
    * eventual selection: the number stated at the trade, else rule v6's live-order slot (a previous
    * draft's order as a flagged proxy), else rule v19's reviewed-board pre-draft slot. Since 2026-12-28
-   * that is multiplied by the chance a pick there is used; `inputs.pickUse` marks lines that count it.
+   * that is multiplied by the chance a pick there is used, and a proxy slot is averaged with its round;
+   * `inputs.pickUse` and `inputs.futurePicks` mark the lines that count them.
    */
   pickBeforeDraft: 'at_trade_slot_pick_curve',
   /** Between trades, a pick's slot is the at-trade slot of its latest hop by year, then trade id. */
@@ -230,7 +231,8 @@ export interface AflTradeValueLineTrade {
 
 export const AFL_TRADE_VALUE_LINES_LIMITATION: string =
   'Private, non-production value lines. Each asset has one line, in signed first-stint HPN PAV at ' +
-  'the club that holds it: a pick by its at-trade slot, times the chance it is used, until the draft, ' +
+  'the club that holds it: a pick by its at-trade slot, times the chance it is used, until the draft ' +
+  '(a pick whose draft has no order yet by the slot its club held in the latest order, averaged with its round), ' +
   'then the drafted player; a ' +
   "matched-bid spent pick by its own slot until the bid, then its share of the nominee's line (the " +
   'last spent pick also the line of the pick its leftover points became, when the evidence ties it); a ' +
@@ -248,6 +250,15 @@ export interface AflTradeValueLinePickUse {
   /** The traded picks of held drafts it was fitted on, and how many of them lapsed. */
   readonly picks: number;
   readonly lapsed: number;
+}
+
+/** The order that proxy slots come from, and the share of each pick's value that its slot decides. */
+export interface AflTradeValueLineFuturePicks {
+  readonly orderYear: number;
+  /** For the draft one season after the order, two, and three or more. */
+  readonly finishShares: readonly number[];
+  /** The clubs' own slots in each round, whose average value makes up the rest. */
+  readonly rounds: readonly (readonly number[])[];
 }
 
 export interface AflTradeValueLinesContent {
@@ -278,6 +289,8 @@ export interface AflTradeValueLinesContent {
      * picks were too few to say. Absent only from lines computed before the rule (2026-12-28).
      */
     readonly pickUse?: AflTradeValueLinePickUse | null;
+    /** How the picks of drafts with no order yet were averaged; null with none. Absent as above. */
+    readonly futurePicks?: AflTradeValueLineFuturePicks | null;
   };
   readonly assets: readonly AflTradeValueLineAsset[];
   readonly trades: readonly AflTradeValueLineTrade[];

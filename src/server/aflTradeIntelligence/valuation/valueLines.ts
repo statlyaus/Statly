@@ -6,6 +6,7 @@ import {
   type AflTradeValueLineFit,
 } from '../modeling/valueLineFit';
 import type { AflTradeAssetLedgerReadModel } from './assetLedger';
+import { aflTradeLatestPickOrderRounds } from './pickSlots';
 import { parseAflTradeStructure, type AflTradeStructure } from './tradeStructureContracts';
 import {
   AflTradeValueLineReader,
@@ -24,8 +25,8 @@ import {
   type AflTradeValueLinesContent,
   type AflTradeValueLineTrade,
 } from './valueLineContracts';
+import { finishAflTradePickValues } from './valueLineFuturePicks';
 import { aflTradeValueLineNetPoint } from './valueLineNets';
-import { discountAflTradeUnusedPicks } from './valueLinePickUse';
 import { type AflTradeValueLineSpec, aflTradeValueLineSpecs } from './valueLineSpecs';
 import type { AflTradeValueLineCandidate } from './valueLineSlots';
 
@@ -281,7 +282,7 @@ export function computeAflTradeValueLines(inputs: AflTradeValueLineInputs): AflT
     };
   });
 
-  const content = discountAflTradeUnusedPicks({
+  const computed: AflTradeValueLinesContent = {
     schemaVersion: AFL_TRADE_VALUE_LINES_SCHEMA_VERSION,
     environment: 'non_production',
     valueUnit: 'hpn_pav',
@@ -305,6 +306,11 @@ export function computeAflTradeValueLines(inputs: AflTradeValueLineInputs): AflT
     publicationEligible: false,
     publicationProhibited: true,
     limitation: AFL_TRADE_VALUE_LINES_LIMITATION,
-  });
+  };
+  const content = finishAflTradePickValues(
+    computed,
+    aflTradeLatestPickOrderRounds(candidate.pickCustody ?? []),
+    (slot) => reader.pickValue(slot)
+  );
   return { valueLinesId: createAflTradeContentAddress('value-lines', content), content };
 }

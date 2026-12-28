@@ -8,6 +8,7 @@ import {
   sealAflTradeStorySample,
 } from '@/server/aflTradeIntelligence/development/tradeStorySampleLines';
 import type { AflTradeValueLineAsset } from '@/server/aflTradeIntelligence/valuation/valueLineContracts';
+import { finishAflTradePickValues } from '@/server/aflTradeIntelligence/valuation/valueLineFuturePicks';
 import {
   aflTradePickUseChance,
   fitAflTradePickUse,
@@ -129,29 +130,40 @@ function bundle(waiting: readonly string[] = ['f']) {
   });
 }
 
+/** Four rounds of 18; the waiting pick's slot, 70, is in the last. */
+const order = {
+  orderYear: 2026,
+  rounds: [1, 19, 37, 55].map((first) => Array.from({ length: 18 }, (_, index) => first + index)),
+};
+
 describe('updateAflTradeStoryBundlePickValues', () => {
   const slots = new Map([['2028 round 4 (Carlton)', 70]]);
+  const update = (value: unknown, given = slots) =>
+    updateAflTradeStoryBundlePickValues(value, given, order);
 
-  it('values a waiting pick at its slot times the chance it is used, and settles the trade', () => {
+  it('values a waiting pick two drafts out mostly at its round, and settles the trade', () => {
     const before = bundle();
-    const { assets, trades, inputs, summary } = updateAflTradeStoryBundlePickValues(before, slots)
-      .content.valueLines.content;
+    const { assets, trades, inputs, summary } = update(before).content.valueLines.content;
     const worth = (slot: number) => curve(slot) * aflTradePickUseChance(inputs.pickUse!, slot);
     expect(inputs.pickUse).toEqual(fitAflTradePickUse(observed));
+    expect(inputs.futurePicks).toEqual({ ...order, finishShares: [0.55, 0.35, 0.25] });
+    const average = order.rounds[3]!.reduce((sum, slot) => sum + worth(slot), 0) / 18;
+    const waiting = 0.35 * worth(70) + 0.65 * average;
     const point = assets.find(({ assetKey }) => assetKey === 'pick|f')!.points[0]!;
     expect(point).toMatchObject({
       state: 'pick',
       slot: { selectionNumber: 70, source: 'order_proxy' },
       pending: null,
     });
-    expect(point.value).toBeCloseTo(worth(70), 5);
+    expect(point.value).toBeCloseTo(waiting, 5);
+    expect(point.expectedRemaining).toBe(point.value);
     const [trade] = trades;
     const net = (clubId: string) => trade!.clubs.find((club) => club.clubId === clubId)!;
     const used = observed.filter((pick) => pick.used).length;
-    expect(net('b').points.at(-1)!.net).toBeCloseTo(30 * used - worth(70), 4);
+    expect(net('b').points.at(-1)!.net).toBeCloseTo(30 * used - waiting, 4);
     expect(net('a').points.at(-1)!).toMatchObject({ provisional: false, pending: [] });
     expect(net('b').atTrade.net).toBeCloseTo(
-      observed.reduce((sum, { selectionNumber }) => sum + worth(selectionNumber), 0) - worth(70),
+      observed.reduce((sum, { selectionNumber }) => sum + worth(selectionNumber), 0) - waiting,
       3
     );
     expect(summary).toMatchObject({ provisionalTrades: 0, pendingAtLastCheckpoint: 0 });
@@ -162,18 +174,16 @@ describe('updateAflTradeStoryBundlePickValues', () => {
   });
 
   it('refuses to discount twice, and any slot that is missing, unwanted or off the curve', () => {
-    const once = updateAflTradeStoryBundlePickValues(bundle(), slots);
-    expect(() => updateAflTradeStoryBundlePickValues(once, slots)).toThrow('already counts');
-    expect(() => updateAflTradeStoryBundlePickValues(bundle(), new Map())).toThrow('No slot');
-    expect(() =>
-      updateAflTradeStoryBundlePickValues(bundle(), new Map([...slots, ['2029 round 1', 3]]))
-    ).toThrow('No pick waits');
-    expect(() =>
-      updateAflTradeStoryBundlePickValues(bundle(), new Map([['2028 round 4 (Carlton)', 91]]))
-    ).toThrow('no pick at 91');
-    expect(() => updateAflTradeStoryBundlePickValues(bundle(['f', 'g']), slots)).toThrow(
-      'one label'
+    const once = update(bundle());
+    expect(() => update(once)).toThrow('already counts');
+    expect(() => update(bundle(), new Map())).toThrow('No slot');
+    expect(() => update(bundle(), new Map([...slots, ['2029 round 1', 3]]))).toThrow(
+      'No pick waits'
     );
+    expect(() => update(bundle(), new Map([['2028 round 4 (Carlton)', 91]]))).toThrow(
+      'no pick at 91'
+    );
+    expect(() => update(bundle(['f', 'g']))).toThrow('one label');
     const { bundleId: _id, content } = bundle();
     const lines = { ...content.valueLines.content, rules: { atTradeView: 'other' } as never };
     const other = sealAflTradeStoryBundle({
@@ -183,6 +193,59 @@ describe('updateAflTradeStoryBundlePickValues', () => {
         content: lines,
       },
     });
-    expect(() => updateAflTradeStoryBundlePickValues(other, slots)).toThrow('other rules');
+    expect(() => update(other)).toThrow('other rules');
+  });
+});
+
+describe('finishAflTradePickValues', () => {
+  const held = { orderYear: 2025, rounds: order.rounds };
+  const lines = () => {
+    const { content } = bundle().content.valueLines;
+    return {
+      ...content,
+      trades: content.trades.map((trade) => ({
+        ...trade,
+        legs: trade.legs.map((leg) =>
+          leg.assetKey === 'pick|f'
+            ? {
+                ...leg,
+                atTrade: at.pick(
+                  leg.atTrade.checkpoint,
+                  { selectionNumber: 70, source: 'order_proxy' as const },
+                  curve(70)
+                ),
+              }
+            : leg
+        ),
+      })),
+    };
+  };
+  const valueOf = (orderYear: number) =>
+    finishAflTradePickValues(lines(), { ...held, orderYear }, curve).trades[0]!.legs.find(
+      ({ assetKey }) => assetKey === 'pick|f'
+    )!.atTrade.value!;
+
+  it('leans on the latest finish less the further off the draft is, then no less', () => {
+    const use = fitAflTradePickUse(observed)!;
+    const worth = (slot: number) => curve(slot) * aflTradePickUseChance(use, slot);
+    const average = order.rounds[3]!.reduce((sum, slot) => sum + worth(slot), 0) / 18;
+    for (const [orderYear, share] of [
+      [2027, 0.55],
+      [2026, 0.35],
+      [2025, 0.25],
+      [2024, 0.25],
+    ] as const)
+      expect(valueOf(orderYear)).toBeCloseTo(share * worth(70) + (1 - share) * average, 5);
+  });
+
+  it('refuses an order that is missing, too late, or without the slot', () => {
+    expect(() => finishAflTradePickValues(lines(), null, curve)).toThrow('not given');
+    expect(() => valueOf(2028)).toThrow('not from a draft after');
+    expect(() =>
+      finishAflTradePickValues(lines(), { orderYear: 2026, rounds: [[1, 2]] }, curve)
+    ).toThrow("no club's own pick");
+    expect(() =>
+      finishAflTradePickValues(lines(), { orderYear: 2026, rounds: [[70, 71]] }, curve)
+    ).toThrow('gives 2 clubs a pick');
   });
 });

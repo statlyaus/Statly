@@ -94,6 +94,14 @@ shrinkage tends to 1 and the slot or age prior fades.
   0.94 at pick 50, 0.68 at 60 and 0.23 from 70. On drafts left out of the fit, picks from 46 on were
   overvalued by 8.8 PAV on average without it and 1.5 with it. Drafts differ: that error runs from −3.3 (2019) to
   +8.5 (2026). The at-trade view counts it too. Values from the draft on do not.
+- **Picks of drafts with no order yet (Owner, 2026-12-28).** A 2027 or 2028 pick borrows the slot its club held
+  in the latest order, and clubs move back towards the middle. So the borrowed slot counts for only part of the
+  value, and the average of the clubs' own picks in that round for the rest (`valuation/valueLineFuturePicks.ts`,
+  `inputs.futurePicks`). Both parts count the chance of use. The slot's share is 0.55 for the draft one season
+  after the order, 0.35 for two and 0.25 beyond. These are least-squares slopes on the home-and-away ladders of
+  2012 to 2026 (api.squiggle.com.au, read 2026-12-28), which leave out finals and traded places. On first-round
+  picks two seasons on, the borrowed slot alone missed by 27 PAV (root mean square), the round's average by 24 and
+  this mix by 22, with each season left out of its own fit. One season on they missed by 22, 24 and 20.
 - **At the draft:** the pick becomes the player, valued at the same slot expectation. From then on it
   follows the player's value line.
 - **Pick not used (no player taken):** 0 from the draft onward when it lapsed with the draft. Draftguru

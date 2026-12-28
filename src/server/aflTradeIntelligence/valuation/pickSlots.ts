@@ -83,6 +83,36 @@ export function aflTradePickOrderSlotOf(
   return selectionNumber === undefined ? undefined : { custody: found!, selectionNumber, proxy };
 }
 
+/** One draft order's slots by round, each held by the club the round's pick belongs to. */
+export interface AflTradePickOrderRounds {
+  readonly orderYear: number;
+  /** Round 1 first. A compensation or assistance pick has no original club, so it is in none. */
+  readonly rounds: readonly (readonly number[])[];
+}
+
+/** The latest national draft with an order: the one every proxy slot is read from. */
+export function aflTradeLatestPickOrderRounds(
+  custody: readonly Custody[]
+): AflTradePickOrderRounds | null {
+  const rows = latestOrderBefore(custody, Infinity);
+  if (rows.length === 0) return null;
+  const captures = new Map<string, Custody[]>();
+  for (const row of rows) {
+    if (row.roundNumber === null || row.originalClubId === null) continue;
+    const key = `${row.roundNumber}|${row.originalClubId}`;
+    captures.set(key, [...(captures.get(key) ?? []), row]);
+  }
+  const rounds: number[][] = [];
+  for (const group of captures.values()) {
+    const slot = usableSlot(latestPickCustodyObservation(group));
+    if (slot !== undefined) (rounds[group[0]!.roundNumber! - 1] ??= []).push(slot);
+  }
+  return {
+    orderYear: rows[0]!.draftYear,
+    rounds: Array.from(rounds, (round) => (round ?? []).sort((left, right) => left - right)),
+  };
+}
+
 /**
  * The number a pick holds in the latest Official AFL order observation under its own pick id, for rule
  * R1 by order (statlyaus/Statly#1050; owner, 2026-10-25): a pick traded with no stated number (a

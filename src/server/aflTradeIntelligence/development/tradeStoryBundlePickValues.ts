@@ -8,8 +8,9 @@ import {
   type AflTradeValueLinePoint,
   type AflTradeValueLinesContent,
 } from '../valuation/valueLineContracts';
+import type { AflTradePickOrderRounds } from '../valuation/pickSlots';
+import { finishAflTradePickValues } from '../valuation/valueLineFuturePicks';
 import { changeAflTradeValueLinePoints } from '../valuation/valueLineNets';
-import { discountAflTradeUnusedPicks } from '../valuation/valueLinePickUse';
 import { aflTradeValueLinesSummary } from '../valuation/valueLines';
 import {
   sealAflTradeStoryBundle,
@@ -19,13 +20,15 @@ import {
 
 /**
  * Brings a sealed bundle's picks up to the rules of 2026-12-28 with no database: a pick whose draft
- * has no order yet takes its slot in the latest order, and every pick before its draft counts the
- * chance that it is never used. `futureSlots` gives the first of these, by the pick's name as the
- * bundle labels it. Each slot's curve value is read from another pick the bundle holds at that slot.
+ * has no order yet takes its club's slot in the latest order, averaged with its round, and every pick
+ * before its draft counts the chance that it is never used. `futureSlots` gives a slot to each pick
+ * that waits for one, by the pick's name as the bundle labels it, and `order` the whole order's slots.
+ * Each slot's curve value is read from a pick the bundle holds at that slot.
  */
 export function updateAflTradeStoryBundlePickValues(
   value: unknown,
-  futureSlots: ReadonlyMap<string, number>
+  futureSlots: ReadonlyMap<string, number>,
+  order: AflTradePickOrderRounds
 ): AflTradeStoryBundle {
   const bundle = verifyAflTradeStoryBundle(value);
   const lines = bundle.content.valueLines.content;
@@ -80,16 +83,22 @@ export function updateAflTradeStoryBundlePickValues(
       pending: null,
     };
   };
-  const discounted = discountAflTradeUnusedPicks({
-    ...lines,
-    ...changeAflTradeValueLinePoints(lines, place),
-  });
+  const curveAt = (slot: number) => {
+    const slotValue = curve.get(slot);
+    if (slotValue === undefined) throw new Error(`The bundle holds no pick at ${slot}.`);
+    return slotValue;
+  };
+  const finished = finishAflTradePickValues(
+    { ...lines, ...changeAflTradeValueLinePoints(lines, place) },
+    order,
+    curveAt
+  );
   const content: AflTradeValueLinesContent = {
-    ...discounted,
+    ...finished,
     limitation: AFL_TRADE_VALUE_LINES_LIMITATION,
     summary: aflTradeValueLinesSummary(
-      discounted.assets,
-      discounted.trades,
+      finished.assets,
+      finished.trades,
       lines.inputs.throughSeason
     ),
   };

@@ -95,8 +95,7 @@ export function aflTradePickUseObservations({
 
 /**
  * Value lines with every pick point before its draft discounted by its chance of being used, and the
- * nets that count them. The calculator ends with this, and a bundle computed before the rule is
- * brought up to it by the same call, so the two cannot differ.
+ * nets that count them.
  */
 export function discountAflTradeUnusedPicks(
   content: AflTradeValueLinesContent
