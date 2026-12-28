@@ -298,6 +298,12 @@ describe('WaiverFAABSystem table view', () => {
       expect(row.querySelectorAll('.tape').length).toBeLessThanOrEqual(3);
     }
 
+    // Voice control matches what is on screen, so a chip's spoken name holds its short text too.
+    const focusChips = within(screen.getByRole('group', { name: 'Category focus' }));
+    for (const name of ['HO, Hitouts', 'T, Tackles']) {
+      expect(focusChips.getByRole('button', { name })).toHaveTextContent(name.split(',')[0]);
+    }
+
     // 1-click "Target my weak categories" focuses hitouts + tackles and ranks Free Ruck Forward (+2.50 Fit Z) first!
     const weakToggle = screen.getByRole('button', { name: /Target my weak categories/i });
     await user.click(weakToggle);

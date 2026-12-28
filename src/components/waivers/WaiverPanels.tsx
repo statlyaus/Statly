@@ -299,6 +299,7 @@ export function WaiverToolbar({
             ) : null}
             {visibleCategories.map((category) => {
               const cat = FANTASY_CATEGORIES[category];
+              const chipText = cat.abbrev ?? cat.shortLabel ?? cat.label;
               const isFocused = focusCategories.includes(category);
               return (
                 <button
@@ -306,10 +307,10 @@ export function WaiverToolbar({
                   type="button"
                   aria-pressed={isFocused}
                   onClick={() => onToggleFocusCategory(category)}
-                  aria-label={`Focus ${cat.label}`}
+                  aria-label={`${chipText}, ${cat.label}`}
                   className={cn(chipStyles({ picked: isFocused, tone: 'ink' }), 'px-3 text-xs')}
                 >
-                  {cat.abbrev ?? cat.shortLabel ?? cat.label}
+                  {chipText}
                 </button>
               );
             })}
