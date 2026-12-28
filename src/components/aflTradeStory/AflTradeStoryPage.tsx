@@ -119,7 +119,7 @@ export function AflTradeStoryPage({ model }: { model: AflTradePageModel }) {
               Values are PAV (Player Approximate Value) value lines at{' '}
               {checkpointText(story.checkpoint)}: what each player has given the club that drafted
               or traded for him, plus what a stint still open is expected to add. A pick whose draft
-              is to come is valued at its slot.
+              is to come is valued at its slot, less the chance it is never used.
             </p>
           )}
         </header>

@@ -373,8 +373,8 @@ export function TradeTree({
         <p className="tt-foot">
           PAV (Player Approximate Value) to {checkpointText(story.checkpoint)}: what each player has
           given the club that drafted or traded for him, plus what an open stint is expected to add.
-          A pick whose draft is to come is valued at its slot. Picks are named as traded; the number
-          drafted at can differ.
+          A pick whose draft is to come is valued at its slot, less the chance it is never used.
+          Picks are named as traded; the number drafted at can differ.
         </p>
       )}
     </section>

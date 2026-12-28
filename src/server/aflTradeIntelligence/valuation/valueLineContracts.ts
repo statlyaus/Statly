@@ -26,7 +26,8 @@ export const AFL_TRADE_VALUE_LINE_RULES = {
   /**
    * Before its draft a pick is worth the first-stint pick curve at its at-trade slot, never its
    * eventual selection: the number stated at the trade, else rule v6's live-order slot (a previous
-   * draft's order as a flagged proxy), else rule v19's reviewed-board pre-draft slot.
+   * draft's order as a flagged proxy), else rule v19's reviewed-board pre-draft slot. Since 2026-12-28
+   * that is multiplied by the chance a pick there is used; `inputs.pickUse` marks lines that count it.
    */
   pickBeforeDraft: 'at_trade_slot_pick_curve',
   /** Between trades, a pick's slot is the at-trade slot of its latest hop by year, then trade id. */
@@ -229,7 +230,8 @@ export interface AflTradeValueLineTrade {
 
 export const AFL_TRADE_VALUE_LINES_LIMITATION: string =
   'Private, non-production value lines. Each asset has one line, in signed first-stint HPN PAV at ' +
-  'the club that holds it: a pick by its at-trade slot until the draft, then the drafted player; a ' +
+  'the club that holds it: a pick by its at-trade slot, times the chance it is used, until the draft, ' +
+  'then the drafted player; a ' +
   "matched-bid spent pick by its own slot until the bid, then its share of the nominee's line (the " +
   'last spent pick also the line of the pick its leftover points became, when the evidence ties it); a ' +
   'traded player by what he has produced at the receiving club plus what the traded-player fit ' +
@@ -237,6 +239,16 @@ export const AFL_TRADE_VALUE_LINES_LIMITATION: string =
   'Trades, legs and onward links come from the trade structure, with no realized grade read. Each ' +
   'trade is zero-sum on these lines. Grade rules v11 and v13 to v18 are not retired here. Not for ' +
   'publication.';
+
+/** A logistic in the slot held at the last trade before the draft. */
+export interface AflTradeValueLinePickUse {
+  readonly intercept: number;
+  /** Per ten selections from pick 60; the chance is held flat from pick 70. */
+  readonly slope: number;
+  /** The traded picks of held drafts it was fitted on, and how many of them lapsed. */
+  readonly picks: number;
+  readonly lapsed: number;
+}
 
 export interface AflTradeValueLinesContent {
   readonly schemaVersion: typeof AFL_TRADE_VALUE_LINES_SCHEMA_VERSION;
@@ -261,6 +273,11 @@ export interface AflTradeValueLinesContent {
      * (`AflTradeTradedPlayerValueEvaluator.projectedTradeSeasons`).
      */
     readonly projectedTradeSeasons?: readonly AflTradeTradedPlayerProjectedSeason[];
+    /**
+     * The chance a pick is used, already counted in every point before a draft; null when the traded
+     * picks were too few to say. Absent only from lines computed before the rule (2026-12-28).
+     */
+    readonly pickUse?: AflTradeValueLinePickUse | null;
   };
   readonly assets: readonly AflTradeValueLineAsset[];
   readonly trades: readonly AflTradeValueLineTrade[];
