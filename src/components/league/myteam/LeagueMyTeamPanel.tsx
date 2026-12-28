@@ -3,7 +3,7 @@
 import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { LineupField } from './LineupField';
-import { MatchupStrip, ReadinessRow } from './MyTeamSummary';
+import { MatchupComparisonDisclosure, MatchupStrip, ReadinessRow } from './MyTeamSummary';
 
 import { MyTeamBenchTable } from './MyTeamBenchTable';
 import { MyTeamHeader } from './MyTeamHeader';
@@ -110,6 +110,12 @@ export function LeagueMyTeamPanel(props: {
               unfillableSlots={editable ? unfillableSlots : []}
               onGoToRound={(value) => goToRound(String(value))}
               timeZone={timeZone}
+            />
+            <MatchupComparisonDisclosure
+              comparison={data.matchupComparison ?? null}
+              round={data.requestedRound}
+              statColumns={team.statColumns}
+              onFieldTotals={team.onFieldTotals}
             />
           </section>
 

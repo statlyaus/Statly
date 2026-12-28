@@ -4,10 +4,25 @@ import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-import { TeamMark } from '@/components/scores/MatchupScore';
+import {
+  CategoryBoxScore,
+  TeamMark,
+  type BoxScoreCategory,
+  type CategoryResult,
+} from '@/components/scores/MatchupScore';
+import { disclosureSummary } from '@/components/ui/Disclosure';
 import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
+import { compareCategoryValues } from '@/lib/leagues/categoryDirections';
+import { cn } from '@/lib/utils';
+import type { LeagueCategoryColumnDto } from '@/types/leaguePlayerStats';
 
-import { describeRecord, formatWhen, type MyTeamData, type SaveState } from './myTeamHelpers';
+import {
+  describeRecord,
+  formatWhen,
+  type MatchupComparison,
+  type MyTeamData,
+  type SaveState,
+} from './myTeamHelpers';
 import type { summarizeLineup } from './myTeamLineup';
 
 /** The My Team header: this round's matchup, then the lineup's readiness, lock and save state. */
@@ -231,6 +246,70 @@ export function ReadinessRow({
         </p>
       ) : null}
     </>
+  );
+}
+
+export function MatchupComparisonDisclosure({
+  comparison,
+  round,
+  statColumns,
+  onFieldTotals,
+}: {
+  comparison: MatchupComparison | null;
+  round: number;
+  statColumns: readonly LeagueCategoryColumnDto[];
+  onFieldTotals: ReadonlyArray<number | null>;
+}): React.JSX.Element | null {
+  if (!comparison || comparison.categories.length === 0) return null;
+
+  const summaryText =
+    comparison.mode === 'open'
+      ? `Compare starter averages with ${comparison.opponentName}`
+      : `Round ${round} category scores vs ${comparison.opponentName}`;
+
+  const categories: BoxScoreCategory[] = comparison.categories.map((category) => {
+    if (comparison.mode === 'live') {
+      return {
+        key: category.key,
+        label: category.label,
+        shortLabel: category.shortLabel,
+        yourValue: category.yourValue,
+        opponentValue: category.opponentValue,
+        result: category.result ?? 'pending',
+      };
+    }
+
+    const columnIndex = statColumns.findIndex((column) => column.key === category.key);
+    const yourValue = columnIndex >= 0 ? (onFieldTotals[columnIndex] ?? null) : null;
+    const opponentValue = category.opponentValue;
+    let result: CategoryResult = 'pending';
+    if (yourValue !== null && opponentValue !== null) {
+      const winner = compareCategoryValues(yourValue, opponentValue, category.direction);
+      result = winner === 'home' ? 'won' : winner === 'away' ? 'lost' : 'drawn';
+    }
+    return {
+      key: category.key,
+      label: category.label,
+      shortLabel: category.shortLabel,
+      yourValue,
+      opponentValue,
+      result,
+    };
+  });
+
+  return (
+    <details className="border-t border-border">
+      <summary className={cn(disclosureSummary, 'px-4 text-sm font-semibold text-foreground')}>
+        {summaryText}
+      </summary>
+      <div className="px-4 pb-3 pt-1">
+        <CategoryBoxScore
+          caption={summaryText}
+          categories={categories}
+          bothForfeited={comparison.bothForfeited}
+        />
+      </div>
+    </details>
   );
 }
 

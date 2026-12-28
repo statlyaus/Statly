@@ -736,4 +736,176 @@ describe('LeagueMyTeamPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
     expect(statCells().map((cell) => cell.textContent)).toEqual(['1', '3', '80.0%']);
   });
+
+  it('compares starter averages against the opponent in a disclosure and updates W/L/D chips live on swap', async () => {
+    authenticatedFetchMock.mockImplementation(() =>
+      respond(
+        payload({
+          players: [{ playerId: 'def-1', slot: 'DEF', slotIndex: 0, lockedAt: null }],
+          playerStats: {
+            context: {
+              basis: 'PER_GAME',
+              period: 'SEASON',
+              season: 2026,
+              availableSeasons: [2026],
+              dataThrough: '2026-07-01',
+            },
+            columns: [
+              {
+                key: 'goals',
+                label: 'Goals',
+                shortLabel: 'G',
+                format: 'number',
+                direction: 'HIGH_WINS',
+              },
+              {
+                key: 'clangers',
+                label: 'Clangers',
+                shortLabel: 'CG',
+                format: 'number',
+                direction: 'LOW_WINS',
+              },
+              {
+                key: 'disposalEffPct',
+                label: 'Disposal Efficiency %',
+                shortLabel: 'DE%',
+                format: 'percentage',
+                direction: 'HIGH_WINS',
+              },
+            ],
+            playersById: {
+              'def-1': {
+                gamesPlayed: 10,
+                values: { goals: 1, clangers: 3, disposalEffPct: 80 },
+                ratioInputs: { disposalEffPct: { numerator: 20, denominator: 25 } },
+              },
+              'def-3': {
+                gamesPlayed: 10,
+                values: { goals: 0.5, clangers: 1, disposalEffPct: 50 },
+                ratioInputs: { disposalEffPct: { numerator: 5, denominator: 10 } },
+              },
+              'mid-2': {
+                gamesPlayed: 10,
+                values: { goals: 2, clangers: 2, disposalEffPct: 75 },
+                ratioInputs: { disposalEffPct: { numerator: 15, denominator: 20 } },
+              },
+            },
+          },
+          matchupComparison: {
+            mode: 'open',
+            opponentName: 'Hard Ball Gets',
+            categories: [
+              {
+                key: 'goals',
+                label: 'Goals',
+                shortLabel: 'G',
+                direction: 'HIGH_WINS',
+                yourValue: null,
+                opponentValue: 2,
+              },
+              {
+                key: 'clangers',
+                label: 'Clangers',
+                shortLabel: 'CG',
+                direction: 'LOW_WINS',
+                yourValue: null,
+                opponentValue: 4,
+              },
+              {
+                key: 'disposalEffPct',
+                label: 'Disposal Efficiency %',
+                shortLabel: 'DE%',
+                direction: 'HIGH_WINS',
+                yourValue: null,
+                opponentValue: 75,
+              },
+            ],
+          },
+        })
+      )
+    );
+
+    render(<LeagueMyTeamPanel leagueId="league-1" currentUserId="user-1" />);
+
+    const readiness = await screen.findByRole('region', { name: 'Lineup readiness' });
+    const summary = within(readiness).getByText('Compare starter averages with Hard Ball Gets', {
+      selector: 'summary',
+    });
+    expect(summary.tagName).toBe('SUMMARY');
+    fireEvent.click(summary);
+
+    const compareTable = within(
+      within(readiness).getByRole('table', {
+        name: 'Compare starter averages with Hard Ball Gets',
+      })
+    );
+    // Initial on-field (def-1 only): Goals 1 vs 2 (lost), Clangers 3 vs 4 LOW_WINS (won), DE% 80.0% vs 75.0% (won).
+    expect(compareTable.getByText('Goals: lost')).toBeInTheDocument();
+    expect(compareTable.getByText('Clangers: won')).toBeInTheDocument();
+    expect(compareTable.getByText('Disposal Efficiency %: won')).toBeInTheDocument();
+
+    // Filling empty spots adds def-3 & mid-2: Goals 3.5 vs 2 (flips to won), Clangers 6 vs 4 (flips to lost), pooled DE% 72.7% vs 75.0% (flips to lost).
+    fireEvent.click(screen.getByRole('button', { name: 'Fill empty spots' }));
+    expect(compareTable.getByText('Goals: won')).toBeInTheDocument();
+    expect(compareTable.getByText('Clangers: lost')).toBeInTheDocument();
+    expect(compareTable.getByText('Disposal Efficiency %: lost')).toBeInTheDocument();
+  });
+
+  it('shows round category scores in the disclosure when the matchup is live or locked', async () => {
+    authenticatedFetchMock.mockImplementation(() =>
+      respond(
+        payload({
+          context: {
+            round: 5,
+            aflRound: 19,
+            startsAt: '2026-09-24T09:00:00.000Z',
+            lockAt: null,
+            lockState: 'LOCKED',
+            opponent: { id: 'member-2', teamName: 'Hard Ball Gets' },
+          },
+          matchupComparison: {
+            mode: 'live',
+            opponentName: 'Hard Ball Gets',
+            categories: [
+              {
+                key: 'goals',
+                label: 'Goals',
+                shortLabel: 'G',
+                direction: 'HIGH_WINS',
+                yourValue: 14,
+                opponentValue: 10,
+                result: 'won',
+              },
+              {
+                key: 'clangers',
+                label: 'Clangers',
+                shortLabel: 'CG',
+                direction: 'LOW_WINS',
+                yourValue: 20,
+                opponentValue: 20,
+                result: 'drawn',
+              },
+            ],
+          },
+        })
+      )
+    );
+
+    render(<LeagueMyTeamPanel leagueId="league-1" currentUserId="user-1" />);
+
+    const readiness = await screen.findByRole('region', { name: 'Lineup readiness' });
+    const summary = within(readiness).getByText('Round 5 category scores vs Hard Ball Gets', {
+      selector: 'summary',
+    });
+    expect(summary.tagName).toBe('SUMMARY');
+    fireEvent.click(summary);
+
+    const compareTable = within(
+      within(readiness).getByRole('table', {
+        name: 'Round 5 category scores vs Hard Ball Gets',
+      })
+    );
+    expect(compareTable.getByText('Goals: won')).toBeInTheDocument();
+    expect(compareTable.getByText('Clangers: drawn')).toBeInTheDocument();
+  });
 });

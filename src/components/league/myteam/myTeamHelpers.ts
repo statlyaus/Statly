@@ -3,7 +3,9 @@ import { ordinal } from '@/lib/formatters';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { preferredScrollBehavior } from '@/lib/motionPreference';
 import type { LineupSlotSettings } from '@/server/leagues/scoringTypes';
+import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
+import type { CategoryDirection } from '@/types/leagues';
 
 import {
   DEFAULT_LINEUP_BUILDER_SLOTS,
@@ -63,6 +65,23 @@ export interface LineupAutosubEntry {
   resolvedAt: string;
 }
 
+export interface MatchupComparisonCategory {
+  key: FantasyCategoryKey;
+  label: string;
+  shortLabel: string;
+  direction: CategoryDirection;
+  yourValue: number | null;
+  opponentValue: number | null;
+  result?: 'won' | 'lost' | 'drawn' | 'pending';
+}
+
+export interface MatchupComparison {
+  mode: 'open' | 'live';
+  opponentName: string;
+  bothForfeited?: boolean;
+  categories: MatchupComparisonCategory[];
+}
+
 export interface MyTeamData {
   requestedRound: number;
   savedRound: number | null;
@@ -76,6 +95,7 @@ export interface MyTeamData {
   departedPlayers?: SquadPlayer[];
   rounds: RoundSummary[];
   playerStats: LeaguePlayerStatDatasetDto | null;
+  matchupComparison?: MatchupComparison | null;
   lineupSlots: LineupSlotSettings;
   interchangeSlots: number;
   lockPolicy: string;

@@ -34,7 +34,11 @@ import {
   synchronizeLineupPlayerLocks,
 } from '@/server/leagues/lineupService';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
-import { activeSeasonIdOf } from '@/server/leagues/activeSeason';
+import { activeSeasonIdOf, currentFixtureMatchupWhere } from '@/server/leagues/activeSeason';
+import { parseStoredCategoryRows } from '@/server/leagues/matchupReadModel';
+import { isCountedSlot } from '@/server/leagues/matchupScoringEngine';
+import { pooledRatio } from '@/lib/players/ratioStats';
+import { categoryAggregation, FANTASY_CATEGORIES } from '@/types/fantasyCategories';
 import { listLatestSeasonStatPlayers } from '@/server/players/playerPoolReadModel';
 import { buildLeaguePlayerStatDatasetForTargets } from '@/server/players/readModels/leaguePlayerStatReadModel';
 import { logoFramingFields, TEAM_SYMBOL_FRAMING_SELECT } from '@/lib/teamSymbol';
@@ -173,61 +177,131 @@ export async function GET(
       return { timingResult, gameStartsByPlayerId, effectiveLocksByPlayerId };
     };
     // Two groups, not one: together they would ask for more connections than a server's pool holds.
-    const [{ timingResult, gameStartsByPlayerId, effectiveLocksByPlayerId }, fixtureResult] =
-      await Promise.all([
-        // The lock write follows the timing read alone, so no other failed read stops it.
-        loadTimingAndLocks(),
-        // Fixture context for every squad row: AFL opponent, home or away, start time and byes.
-        loadRoundPlayerFixtures({
-          aflRound: effectiveContext?.aflRound ?? null,
-          season: effectiveContext?.seasonYear ?? undefined,
-          players: [...timingPlayers.values()],
-        }).catch((error: unknown) => {
-          logger.warn('Lineup round fixtures unavailable', {
-            leagueId: id,
-            round: roundNumber,
-            error,
-          });
-          return { ok: false as const };
-        }),
-      ]);
-    const [clubRecords, standingRows, activeMembers, sourcePlayers, injuryFor] = await Promise.all([
-      // BR-42: a No Losers squad row also shows its club's season W-L-D, from stored results.
-      league.settings.leagueFormat === 'NO_LOSERS'
-        ? loadClubSeasonRecords(effectiveContext?.seasonYear ?? now.getFullYear()).catch(
-            (error: unknown) => {
-              logger.warn('No Losers club records unavailable', { leagueId: id, error });
-              return null;
-            }
-          )
-        : null,
-      // Record and ladder position for this team and this round's opponent.
-      prisma.leagueStanding.findMany({
-        where: { leagueId: id, seasonId: activeSeasonIdOf(league) },
+    const opponentMemberId = effectiveContext?.opponent?.id ?? null;
+    const seasonId = activeSeasonIdOf(league);
+    const loadOpponentStarters = async () => {
+      if (!opponentMemberId || roundHasStarted) return [];
+      const oppLineup =
+        (await loadMemberLineup({
+          leagueId: id,
+          memberId: opponentMemberId,
+          round: roundNumber,
+        })) ??
+        (await prisma.leagueLineup.findFirst({
+          where: { leagueId: id, seasonId, memberId: opponentMemberId, round: { lt: roundNumber } },
+          include: {
+            players: {
+              include: { player: true },
+              orderBy: [{ slot: 'asc' }, { slotIndex: 'asc' }],
+            },
+          },
+          orderBy: { round: 'desc' },
+        }));
+      return normalizeLegacyBenchAssignments(oppLineup?.players ?? []).filter((player) =>
+        isCountedSlot(player.slot)
+      );
+    };
+    const [
+      { timingResult, gameStartsByPlayerId, effectiveLocksByPlayerId },
+      fixtureResult,
+      opponentStarters,
+    ] = await Promise.all([
+      // The lock write follows the timing read alone, so no other failed read stops it.
+      loadTimingAndLocks(),
+      // Fixture context for every squad row: AFL opponent, home or away, start time and byes.
+      loadRoundPlayerFixtures({
+        aflRound: effectiveContext?.aflRound ?? null,
+        season: effectiveContext?.seasonYear ?? undefined,
+        players: [...timingPlayers.values()],
+      }).catch((error: unknown) => {
+        logger.warn('Lineup round fixtures unavailable', {
+          leagueId: id,
+          round: roundNumber,
+          error,
+        });
+        return { ok: false as const };
       }),
-      prisma.leagueMember.findMany({
-        where: { leagueId: id, isActive: true },
-        select: {
-          id: true,
-          teamName: true,
-          teamLogoUrl: true,
-          ...TEAM_SYMBOL_FRAMING_SELECT,
-          draftSlot: true,
-        },
-      }),
-      listLatestSeasonStatPlayers(rosterPlayers.map((row) => row.playerId)).catch(
-        (error: unknown) => {
-          logger.warn('Lineup player stats unavailable', { leagueId: id, error });
-          return null;
-        }
-      ),
-      // The injury list is not league- or season-scoped: every league reads the same snapshot.
-      loadInjuryLookup({
-        prisma,
-        now,
-        logContext: { leagueId: id, round: roundNumber, scope: 'lineup page' },
+      loadOpponentStarters().catch((error: unknown) => {
+        logger.warn('Opponent starter comparison unavailable', {
+          leagueId: id,
+          round: roundNumber,
+          error,
+        });
+        return [];
       }),
     ]);
+    const statPlayerIds = [
+      ...new Set([
+        ...rosterPlayers.map((row) => row.playerId),
+        ...opponentStarters.map((row) => row.playerId),
+      ]),
+    ];
+    const [clubRecords, standingRows, activeMembers, sourcePlayers, injuryFor, liveMatchup] =
+      await Promise.all([
+        // BR-42: a No Losers squad row also shows its club's season W-L-D, from stored results.
+        league.settings.leagueFormat === 'NO_LOSERS'
+          ? loadClubSeasonRecords(effectiveContext?.seasonYear ?? now.getFullYear()).catch(
+              (error: unknown) => {
+                logger.warn('No Losers club records unavailable', { leagueId: id, error });
+                return null;
+              }
+            )
+          : null,
+        // Record and ladder position for this team and this round's opponent.
+        prisma.leagueStanding.findMany({
+          where: { leagueId: id, seasonId },
+        }),
+        prisma.leagueMember.findMany({
+          where: { leagueId: id, isActive: true },
+          select: {
+            id: true,
+            teamName: true,
+            teamLogoUrl: true,
+            ...TEAM_SYMBOL_FRAMING_SELECT,
+            draftSlot: true,
+          },
+        }),
+        listLatestSeasonStatPlayers(statPlayerIds).catch((error: unknown) => {
+          logger.warn('Lineup player stats unavailable', { leagueId: id, error });
+          return null;
+        }),
+        // The injury list is not league- or season-scoped: every league reads the same snapshot.
+        loadInjuryLookup({
+          prisma,
+          now,
+          logContext: { leagueId: id, round: roundNumber, scope: 'lineup page' },
+        }),
+        opponentMemberId && roundHasStarted
+          ? prisma.leagueMatchup
+              .findFirst({
+                where: {
+                  AND: [
+                    currentFixtureMatchupWhere({
+                      leagueId: id,
+                      seasonId,
+                      fixtureVersion: league.settings.competitionRulesVersion,
+                    }),
+                    {
+                      round: roundNumber,
+                      OR: [
+                        { homeMemberId: memberId, awayMemberId: opponentMemberId },
+                        { homeMemberId: opponentMemberId, awayMemberId: memberId },
+                      ],
+                    },
+                  ],
+                },
+                include: { scores: true },
+              })
+              .catch((error: unknown) => {
+                logger.warn('Lineup matchup comparison unavailable', {
+                  leagueId: id,
+                  round: roundNumber,
+                  error,
+                });
+                return null;
+              })
+          : null,
+      ]);
     const timingUnavailable = !timingResult.ok;
     const fixturesByPlayerId = fixtureResult.ok ? fixtureResult.fixturesByPlayerId : new Map();
 
@@ -273,8 +347,26 @@ export async function GET(
     };
 
     const categories = parseLeagueCategories(league.categoriesJson);
+    const categoryDirections = normalizeCategoryDirections(
+      categories,
+      league.settings.categoryDirectionsJson
+    );
     let playerStats: ReturnType<typeof buildLeaguePlayerStatDatasetForTargets> | null = null;
     let scores = new Map<string, number>();
+    let matchupComparison: {
+      mode: 'open' | 'live';
+      opponentName: string;
+      bothForfeited?: boolean;
+      categories: Array<{
+        key: (typeof categories)[number];
+        label: string;
+        shortLabel: string;
+        direction: 'HIGH_WINS' | 'LOW_WINS';
+        yourValue: number | null;
+        opponentValue: number | null;
+        result?: 'won' | 'lost' | 'drawn' | 'pending';
+      }>;
+    } | null = null;
     if (sourcePlayers) {
       try {
         scores = scoreRosterPlayers({
@@ -294,16 +386,99 @@ export async function GET(
             name: row.player.name,
             club: row.player.club,
           })),
-          {
-            categories,
-            categoryDirections: normalizeCategoryDirections(
-              categories,
-              league.settings.categoryDirectionsJson
-            ),
-          }
+          { categories, categoryDirections }
         );
+        if (!roundHasStarted && effectiveContext?.opponent && opponentStarters.length > 0) {
+          const oppStats = buildLeaguePlayerStatDatasetForTargets(
+            sourcePlayers,
+            opponentStarters.map((row) => ({
+              id: row.playerId,
+              name: row.player.name,
+              club: row.player.club,
+            })),
+            { categories, categoryDirections }
+          );
+          if (oppStats.columns.length > 0) {
+            matchupComparison = {
+              mode: 'open',
+              opponentName: effectiveContext.opponent.teamName,
+              categories: oppStats.columns.map((column) => {
+                const aggregation = categoryAggregation(column.key);
+                let opponentValue: number | null = null;
+                if (aggregation.kind === 'ratio') {
+                  let numerator = 0;
+                  let denominator = 0;
+                  for (const starter of opponentStarters) {
+                    const input = oppStats.playersById[starter.playerId]?.ratioInputs?.[column.key];
+                    if (!input || input.denominator <= 0) continue;
+                    numerator += input.numerator;
+                    denominator += input.denominator;
+                  }
+                  opponentValue = pooledRatio({ numerator, denominator }, aggregation.scale);
+                } else if (column.format !== 'percentage') {
+                  let total = 0;
+                  let counted = 0;
+                  for (const starter of opponentStarters) {
+                    const value = oppStats.playersById[starter.playerId]?.values[column.key];
+                    if (typeof value === 'number' && Number.isFinite(value)) {
+                      total += value;
+                      counted += 1;
+                    }
+                  }
+                  opponentValue = counted > 0 ? total : null;
+                }
+                return {
+                  key: column.key,
+                  label: column.label,
+                  shortLabel: column.shortLabel,
+                  direction: column.direction,
+                  yourValue: null,
+                  opponentValue,
+                };
+              }),
+            };
+          }
+        }
       } catch (error) {
         logger.warn('Lineup player stats unavailable', { leagueId: id, error });
+      }
+    }
+    if (roundHasStarted && effectiveContext?.opponent && liveMatchup) {
+      const scoreRow =
+        liveMatchup.scores.find((score) => score.memberId === liveMatchup.homeMemberId) ??
+        liveMatchup.scores[0];
+      const storedRows = parseStoredCategoryRows(scoreRow?.categoriesJson);
+      if (storedRows.length > 0) {
+        const storedByKey = new Map(storedRows.map((row) => [row.category, row]));
+        const isHome = liveMatchup.homeMemberId === memberId;
+        const bothForfeited = storedRows.some((row) => row.forfeit === 'both');
+        matchupComparison = {
+          mode: 'live',
+          opponentName: effectiveContext.opponent.teamName,
+          ...(bothForfeited ? { bothForfeited: true } : {}),
+          categories: categories.map((key) => {
+            const row = storedByKey.get(key);
+            const meta = FANTASY_CATEGORIES[key];
+            const result = !row
+              ? ('pending' as const)
+              : row.forfeit === 'both'
+                ? ('lost' as const)
+                : row.winner === 'draw'
+                  ? ('drawn' as const)
+                  : (isHome && row.winner === 'home') || (!isHome && row.winner === 'away')
+                    ? ('won' as const)
+                    : ('lost' as const);
+            return {
+              key,
+              label: meta?.label ?? key,
+              shortLabel: meta?.shortLabel ?? meta?.abbrev ?? key,
+              direction: row?.direction ?? categoryDirections[key] ?? 'HIGH_WINS',
+              yourValue: row ? (isHome ? row.homeValue : row.awayValue) : null,
+              opponentValue: row ? (isHome ? row.awayValue : row.homeValue) : null,
+              result,
+            };
+          }),
+        };
       }
     }
 
@@ -405,6 +580,7 @@ export async function GET(
       })),
       categories,
       playerStats,
+      matchupComparison,
       lineupSlots,
       interchangeSlots: rules.interchangeSlots,
       lockPolicy: rules.lockPolicy,
