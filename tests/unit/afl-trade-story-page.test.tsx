@@ -4,7 +4,11 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AflTradeStoryPage, headline } from '@/components/aflTradeStory/AflTradeStoryPage';
 import { BidMatchShareCard } from '@/components/aflTradeStory/BidMatchShareCard';
 import { pavBar, TradePlayerCards } from '@/components/aflTradeStory/TradePlayerCards';
-import { bidSharesByPickId } from '@/components/aflTradeStory/tradePageModel';
+import {
+  bidSharesByPickId,
+  PICK_VALUE_TEXT,
+  pickValuedAtText,
+} from '@/components/aflTradeStory/tradePageModel';
 import { TradeTree } from '@/components/aflTradeStory/TradeTree';
 import { aflTradeStorySamples } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 import type { AflTradeAssetLedgerBidMatch } from '@/server/aflTradeIntelligence/valuation/assetLedgerContracts';
@@ -61,6 +65,15 @@ describe('player card bars: one scale from a zero line', () => {
     expect(pavBar(-5, -20, 80)).toEqual({ left: 15, width: 5 });
     // Nothing to scale against.
     expect(pavBar(0, 0, 0)).toBeNull();
+  });
+});
+
+describe('pickValuedAtText', () => {
+  it('names the slot, and the round when the slot is from an earlier order', () => {
+    expect(pickValuedAtText({ selectionNumber: 60, source: 'order' })).toBe('valued at pick 60');
+    expect(pickValuedAtText({ selectionNumber: 17, source: 'order_proxy' })).toBe(
+      'valued between pick 17 and its round’s average'
+    );
   });
 });
 
@@ -400,7 +413,7 @@ describe('private trade page: the headline', () => {
     const { container } = render(<AflTradeStoryPage model={forPublic} />);
     const text = textOf(container);
     expect(text.match(/what each player has given the club/gu)).toHaveLength(1);
-    expect(text).toContain('A pick whose draft is to come is valued at its slot.');
+    expect(text).toContain(PICK_VALUE_TEXT);
     expect(text).toContain('A pick used to match a bid is worth its share of the player.');
   });
 

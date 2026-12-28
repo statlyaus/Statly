@@ -288,13 +288,26 @@ export function pickLabelText(label: string): { shown: string; spoken: string } 
   };
 }
 
+/** How a pick is valued before its draft, for the page's own words about its values. */
+export const PICK_VALUE_TEXT =
+  'A pick whose draft is to come is valued at its slot, less the chance it is never used. With no draft order out yet, that is averaged with the rest of its round.';
+
+/** The slot a pick is valued at. One borrowed from an earlier draft's order is averaged with its round. */
+export const pickValuedAtText = ({
+  selectionNumber,
+  source,
+}: Pick<Extract<AflTradeStoryAsset['outcome'], { kind: 'pick' }>, 'selectionNumber' | 'source'>) =>
+  source === 'order_proxy'
+    ? `valued between pick ${selectionNumber} and its round’s average`
+    : `valued at pick ${selectionNumber}`;
+
 /** What an asset became, in a few words. */
 export function becameText(asset: AflTradeStoryAsset, clubNames: ReadonlyMap<string, string>) {
   const { outcome } = asset;
   if (outcome.kind === 'not_used') return 'not used';
   if (outcome.kind === 'pending') return PENDING_TEXT[outcome.pending];
   if (outcome.kind === 'pick')
-    return `${outcome.draftYear} draft to come, valued at pick ${outcome.selectionNumber}`;
+    return `${outcome.draftYear} draft to come, ${pickValuedAtText(outcome)}`;
   if (outcome.kind === 'bid_share') return 'used to match a bid';
   if (asset.assetKind === 'player') return `first stint at ${outcome.clubName}`;
   const elsewhere = outcome.clubId !== asset.toClubId;
