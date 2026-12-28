@@ -72,8 +72,13 @@ The Prisma authority resolves a caller through `getLeagueMembershipAccess`:
 
 - `isMember` requires an active Prisma membership. A league with no Prisma row, or a user with no
   active Prisma membership, is not a member. Firestore member and league documents never decide
-  membership, role, or the member list (`src/lib/leagueMembership.ts` reads Prisma only; its
-  Firestore helpers only write or locate the compatibility projection).
+  membership, role, or the member list (`src/lib/leagueMembership.ts` lists members from Prisma
+  only).
+- The league owner gets no exception. An owner without an active membership has no team and is refused
+  like any other non-member. It happens only when the owner deletes their account and nobody is left
+  to take the league over.
+- `memberId` is always present for a member and never for a non-member, so a route acts on that id and
+  never on the user id.
 - `canManage` is `league.ownerId === userId || member.isCoCommissioner`. The membership `role` value
   is not consulted.
 
@@ -114,14 +119,6 @@ write is also scoped to the league id. Someone else's league answers 404 exactly
 does not exist, from the API and from pages (`loadOwnedBasketballLeague` returns null and the page
 calls `notFound()`), so a profile's existence never leaks. The global `Nba*` reference tables hold no
 user data; player search only needs a signed-in user.
-
-## Known divergences
-
-These are recorded so a change cannot silently widen or narrow access. Correcting them is a separate
-reviewed change, not a drive-by edit.
-
-- Active-membership logic is duplicated with the same status list in `isActivePrismaMembership`
-  (`src/server/leagues/membership.ts`) and `isActiveMembershipData` (`src/lib/leagueMembership.ts`).
 
 ## Firestore client access
 

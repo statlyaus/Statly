@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   getAuthenticatedUserId: vi.fn(),
-  getLeagueMembership: vi.fn(),
+  getLeagueMembershipAccess: vi.fn(),
   leagueFindUnique: vi.fn(),
   rosterFindMany: vi.fn(),
   lineupFindFirst: vi.fn(),
@@ -44,8 +44,8 @@ vi.mock('@/lib/serverAuth', () => ({
   getAuthenticatedUserId: mocks.getAuthenticatedUserId,
 }));
 
-vi.mock('@/lib/leagueMembership', () => ({
-  getLeagueMembership: mocks.getLeagueMembership,
+vi.mock('@/server/leagues/membership', () => ({
+  getLeagueMembershipAccess: mocks.getLeagueMembershipAccess,
 }));
 
 vi.mock('@/lib/prisma', () => ({
@@ -84,9 +84,10 @@ const params = { params: Promise.resolve({ id: 'league-1', round: '2' }) };
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.getAuthenticatedUserId.mockResolvedValue('user-1');
-  mocks.getLeagueMembership.mockResolvedValue({
+  mocks.getLeagueMembershipAccess.mockResolvedValue({
     isMember: true,
-    memberDocId: 'member-1',
+    memberId: 'member-1',
+    canManage: false,
   });
   mocks.resolveRequestedLineupRound.mockReturnValue(2);
   mocks.loadMemberLineup.mockResolvedValue(null);
@@ -99,7 +100,6 @@ beforeEach(() => {
       competitionRulesJson: null,
       lineupSlotsJson: null,
     },
-    members: [{ isCoCommissioner: false }],
   });
   mocks.rosterFindMany.mockResolvedValue([]);
   mocks.loadMemberLineupRoundContext.mockResolvedValue({
@@ -149,6 +149,17 @@ beforeEach(() => {
   });
 });
 
+it('refuses to read or save a lineup for a caller with no active team in the league', async () => {
+  mocks.getLeagueMembershipAccess.mockResolvedValue({ isMember: false, canManage: false });
+  const url = 'http://localhost/api/leagues/league-1/lineups/2';
+
+  expect((await GET(new NextRequest(url), params)).status).toBe(403);
+  const patch = new NextRequest(url, { method: 'PATCH', body: JSON.stringify({ players: [] }) });
+  expect((await PATCH(patch, params)).status).toBe(403);
+  expect(mocks.loadMemberLineup).not.toHaveBeenCalled();
+  expect(mocks.saveMemberLineup).not.toHaveBeenCalled();
+});
+
 describe('lineup round route timing failures', () => {
   it('reads game times and fixtures for the round season, not the calendar year', async () => {
     mocks.leagueFindUnique.mockResolvedValue({
@@ -160,7 +171,6 @@ describe('lineup round route timing failures', () => {
         competitionRulesJson: { lockPolicy: 'INDIVIDUAL_GAME_START' },
         lineupSlotsJson: null,
       },
-      members: [{ isCoCommissioner: false }],
     });
     mocks.loadMemberLineupRoundContext.mockResolvedValue({
       source: 'PUBLISHED',
@@ -200,7 +210,6 @@ describe('lineup round route timing failures', () => {
         competitionRulesJson: { lockPolicy: 'INDIVIDUAL_GAME_START' },
         lineupSlotsJson: null,
       },
-      members: [{ isCoCommissioner: false }],
     });
     mocks.loadMemberLineup.mockResolvedValue({ id: 'lineup-1', round: 2, players: [] });
     const gameStartsByPlayerId = new Map([['player-1', new Date('2026-07-18T09:00:00.000Z')]]);
@@ -502,7 +511,6 @@ describe('carried lineup normalization', () => {
         competitionRulesJson: null,
         lineupSlotsJson: { DEF: 1, MID: 1, RUC: 0, FWD: 0, UTIL: 0 },
       },
-      members: [{ isCoCommissioner: false }],
     });
     mocks.loadMemberLineupRoundContext.mockResolvedValue({
       source: 'PUBLISHED',

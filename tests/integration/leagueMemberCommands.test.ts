@@ -8,7 +8,6 @@ import {
 } from '@prisma/client';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { getLeagueMembership } from '@/lib/leagueMembership';
 import { prisma } from '@/lib/prisma';
 import { ensureLeagueDraftSetupConverged } from '@/server/draft/services/DraftSetupConvergenceService';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
@@ -192,7 +191,7 @@ describe('league member commands', () => {
   });
 
   it('revokes league access and management from a removed manager', async () => {
-    expect((await getLeagueMembership(FIXTURE.leagueId, bravoUserId)).isMember).toBe(true);
+    expect((await getLeagueMembershipAccess(FIXTURE.leagueId, bravoUserId)).isMember).toBe(true);
 
     await removeLeagueMember({
       leagueId: FIXTURE.leagueId,
@@ -200,11 +199,11 @@ describe('league member commands', () => {
       targetUserId: bravoUserId,
     });
 
-    expect(await getLeagueMembership(FIXTURE.leagueId, bravoUserId)).toMatchObject({
+    expect(await getLeagueMembershipAccess(FIXTURE.leagueId, bravoUserId)).toMatchObject({
       isMember: false,
     });
     expect((await getLeagueMembershipAccess(FIXTURE.leagueId, bravoUserId)).canManage).toBe(false);
-    expect((await getLeagueMembership(FIXTURE.leagueId, ownerUserId)).isMember).toBe(true);
+    expect((await getLeagueMembershipAccess(FIXTURE.leagueId, ownerUserId)).isMember).toBe(true);
   });
 
   it('refuses removal once the draft room is live, even before the first pick', async () => {

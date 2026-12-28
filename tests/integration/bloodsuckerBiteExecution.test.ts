@@ -7,9 +7,6 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const auth = vi.hoisted(() => ({ userId: '' }));
 vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: vi.fn(async () => auth.userId) }));
-vi.mock('@/lib/leagueMembership', () => ({
-  verifyLeagueMembership: vi.fn().mockResolvedValue({ isMember: true }),
-}));
 
 import type { LeagueBite } from '@prisma/client';
 import type { NextRequest } from 'next/server';

@@ -2,19 +2,16 @@ import { prisma } from '@/lib/prisma';
 
 import { isActivePrismaMembership } from './activeMembership';
 
-export interface LeagueMembershipAccess {
-  leagueId: string;
-  userId: string;
-  memberId?: string;
-  role?: string;
-  isMember: boolean;
-  canManage: boolean;
-}
+export type LeagueMembershipAccess = { leagueId: string; userId: string } & (
+  | { isMember: true; memberId: string; role: string; canManage: boolean }
+  | { isMember: false; memberId?: undefined; role?: undefined; canManage: false }
+);
 
 /**
  * Resolves a caller's membership and management rights from Prisma alone. A league with no Prisma
  * row, or a user with no active Prisma membership, is not a member: Firestore member and league
- * documents are a compatibility projection and never decide access.
+ * documents are a compatibility projection and never decide access. That includes the league owner:
+ * without an active membership they have no team, so they are not a member either.
  */
 export async function getLeagueMembershipAccess(
   leagueId: string,

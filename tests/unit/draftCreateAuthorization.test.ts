@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
-import { getLeagueMembership } from '@/lib/leagueMembership';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
 
 const scheduleDraftStart = vi.fn();
@@ -19,10 +18,6 @@ vi.mock('@/lib/prisma', () => ({
 
 vi.mock('@/lib/serverAuth', () => ({
   getAuthenticatedUserId: vi.fn(),
-}));
-
-vi.mock('@/lib/leagueMembership', () => ({
-  getLeagueMembership: vi.fn(),
 }));
 
 vi.mock('@/server/queue/draftQueue', () => ({
@@ -57,21 +52,14 @@ describe('draft create authorization architecture', () => {
     );
   });
 
-  it('does not fall back to legacy membership when Prisma has no active member', async () => {
+  it('does not grant access when Prisma has no active member', async () => {
     vi.mocked(prisma.league.findUnique).mockResolvedValue({
       ownerId: 'prisma-owner',
       members: [],
     } as never);
-    vi.mocked(getLeagueMembership).mockResolvedValue({
-      isMember: true,
-      source: 'prisma',
-      memberDocId: 'legacy-member',
-      data: { role: 'commissioner' },
-    });
 
     const access = await getLeagueMembershipAccess('league-1', 'user-1');
 
-    expect(getLeagueMembership).not.toHaveBeenCalled();
     expect(access).toEqual({
       leagueId: 'league-1',
       userId: 'user-1',
@@ -91,7 +79,6 @@ describe('draft create authorization architecture', () => {
       isMember: false,
       canManage: false,
     });
-    expect(getLeagueMembership).not.toHaveBeenCalled();
   });
 
   it('does not let Firestore ownership override an active Prisma member role', async () => {
@@ -107,10 +94,6 @@ describe('draft create authorization architecture', () => {
         },
       ],
     } as never);
-    vi.mocked(getLeagueMembership).mockResolvedValue({
-      isMember: false,
-      source: 'none',
-    });
 
     const access = await getLeagueMembershipAccess('league-1', 'user-1');
 
@@ -164,12 +147,6 @@ describe('draft create authorization architecture', () => {
   it('returns 403 before draft side effects when the user cannot manage the league', async () => {
     vi.mocked(getAuthenticatedUserId).mockResolvedValue('user-1');
     vi.mocked(prisma.league.findUnique).mockResolvedValue(null);
-    vi.mocked(getLeagueMembership).mockResolvedValue({
-      isMember: true,
-      source: 'prisma',
-      memberDocId: 'member-1',
-      data: { role: 'member' },
-    });
     const { POST } = await import('@/app/api/drafts/route');
 
     const response = await POST({

@@ -17,10 +17,10 @@ import {
 } from '@/server/leagues/moveTimingGuard';
 import { describeLockedPlayers, findPlayersLockedForMove } from '@/server/leagues/playerMoveLock';
 import { prisma } from '@/lib/prisma';
+import { getLeagueMembershipAccess } from '@/server/leagues/membership';
 import { getTransactionWindow } from '@/server/leagues/transactionWindow';
 import { transactionsClosedResponse } from '@/server/leagues/transactionsClosedResponse';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
-import { verifyLeagueMembership } from '@/lib/leagueMembership';
 import { resolveCanonicalPlayerIds } from '@/server/players/playerIdentityService';
 import { dropRosterPlayerInTransaction } from '@/server/rosters/rosterDrop';
 
@@ -40,6 +40,7 @@ export async function POST(
     if (authorization.response) {
       return authorization.response;
     }
+    const { memberId } = authorization;
 
     const body = await request.json();
 
@@ -58,27 +59,15 @@ export async function POST(
     }
     const canonicalDetails = await resolveTeamActionPlayerIds(details);
 
-    // Get user's member record
-    const member = await prisma.leagueMember.findFirst({
-      where: {
-        leagueId,
-        userId,
-      },
-    });
-
-    if (!member) {
-      return errorResponse('User is not a member of this league', 404);
-    }
-
     // E10: during the Bloodsucker's exclusive window nobody else drops, so a dropped player cannot
     // become a free agent only the Bloodsucker can take.
-    const transactionWindow = await getTransactionWindow(leagueId, prisma, { memberId: member.id });
+    const transactionWindow = await getTransactionWindow(leagueId, prisma, { memberId });
     if (!transactionWindow.open && transactionWindow.code !== 'DRAFT_NOT_COMPLETE') {
       return transactionsClosedResponse(transactionWindow);
     }
 
     // The player must be on this member's roster in this league.
-    const validationResult = await validateDropPlayerAction(canonicalDetails, leagueId, member.id);
+    const validationResult = await validateDropPlayerAction(canonicalDetails, leagueId, memberId);
     if (!validationResult.valid) {
       return errorResponse(validationResult.error || 'Invalid action', 400);
     }
@@ -102,22 +91,22 @@ export async function POST(
       // on the same roster.
       await lockLeagueRowOrBusy(tx, leagueId, INTERACTIVE_LEAGUE_LOCK.waitMs);
       if (hasMoveTimingExpired(lock)) return 'MOVE_TIMING_EXPIRED' as const;
-      const lockedWindow = await getTransactionWindow(leagueId, tx, { memberId: member.id });
+      const lockedWindow = await getTransactionWindow(leagueId, tx, { memberId });
       if (!lockedWindow.open && lockedWindow.code !== 'DRAFT_NOT_COMPLETE') {
         return { closedWindow: lockedWindow } as const;
       }
-      const freeze = await findBiteFreeze(tx, leagueId, member.id);
+      const freeze = await findBiteFreeze(tx, leagueId, memberId);
       if (freeze) return freeze;
       // A Bloodsucker with a bite to make keeps one player to send back (#1343).
       if (
-        (await holdsUnexecutedBite(tx, leagueId, member.id)) &&
-        (await tx.leagueRosterPlayer.count({ where: { leagueId, memberId: member.id } })) <= 1
+        (await holdsUnexecutedBite(tx, leagueId, memberId)) &&
+        (await tx.leagueRosterPlayer.count({ where: { leagueId, memberId } })) <= 1
       ) {
         return 'LAST_PLAYER_BITE_HELD' as const;
       }
       return dropRosterPlayerInTransaction(tx, {
         leagueId,
-        memberId: member.id,
+        memberId,
         playerId,
         details: canonicalDetails,
         earlierRounds: lock.earlierRounds,
@@ -146,7 +135,7 @@ export async function POST(
     const action = {
       id: actionId,
       leagueId,
-      memberId: member.id,
+      memberId,
       actionType,
       details: canonicalDetails,
       targetMemberId: null,
@@ -157,7 +146,7 @@ export async function POST(
 
     logger.info('Created team action', {
       leagueId,
-      memberId: member.id,
+      memberId,
       actionType,
       actionId: action.id,
     });
@@ -236,12 +225,12 @@ async function authorizeTeamActionRequest(
     return { response: errorResponse('Forbidden', 403) };
   }
 
-  const membership = await verifyLeagueMembership(leagueId, authenticatedUserId);
-  if (!membership.isMember) {
+  const access = await getLeagueMembershipAccess(leagueId, authenticatedUserId);
+  if (!access.isMember) {
     return { response: errorResponse('User is not a member of this league', 403) };
   }
 
-  return { userId: authenticatedUserId };
+  return { memberId: access.memberId };
 }
 
 async function validateDropPlayerAction(

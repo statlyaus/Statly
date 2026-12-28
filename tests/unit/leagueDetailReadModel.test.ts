@@ -22,7 +22,6 @@ vi.mock('@/lib/firebaseAdmin', () => ({
   },
 }));
 vi.mock('@/lib/leagueMembership', () => ({
-  getLeagueMembership: vi.fn(),
   listActiveLeagueMembers: mocks.listActiveLeagueMembers,
 }));
 vi.mock('@/lib/logger', () => ({

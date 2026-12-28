@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const authMocks = vi.hoisted(() => ({ getAuthenticatedUserId: vi.fn() }));
-const membershipMocks = vi.hoisted(() => ({ verifyLeagueMembership: vi.fn() }));
+const membershipMocks = vi.hoisted(() => ({ getLeagueMembershipAccess: vi.fn() }));
 const moveLock = vi.hoisted(() => ({
   findPlayersLockedForMove: vi.fn(),
   removePlayersFromOpenLineups: vi.fn(),
@@ -24,7 +24,6 @@ const tx = vi.hoisted(() => ({
 
 const prismaMocks = vi.hoisted(() => ({
   $transaction: vi.fn(),
-  leagueMember: { findFirst: vi.fn() },
   leagueRosterPlayer: { findFirst: vi.fn(), deleteMany: vi.fn() },
   teamAction: { create: vi.fn(), update: vi.fn(), findUnique: vi.fn() },
 }));
@@ -33,9 +32,7 @@ vi.mock('@/server/leagues/pendingTradeInvalidation', () => ({
   invalidatePendingTradesForPlayers: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: authMocks.getAuthenticatedUserId }));
-vi.mock('@/lib/leagueMembership', () => ({
-  verifyLeagueMembership: membershipMocks.verifyLeagueMembership,
-}));
+vi.mock('@/server/leagues/membership', () => membershipMocks);
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMocks }));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 vi.mock('next/cache', () => ({ revalidateTag: vi.fn() }));
@@ -67,8 +64,10 @@ describe('team action drop commit', () => {
     vi.resetModules();
     vi.clearAllMocks();
     authMocks.getAuthenticatedUserId.mockResolvedValue('user-1');
-    membershipMocks.verifyLeagueMembership.mockResolvedValue({ isMember: true });
-    prismaMocks.leagueMember.findFirst.mockResolvedValue({ id: 'member-1' });
+    membershipMocks.getLeagueMembershipAccess.mockResolvedValue({
+      isMember: true,
+      memberId: 'member-1',
+    });
     prismaMocks.leagueRosterPlayer.findFirst.mockResolvedValue({ playerId: 'player-1' });
     prismaMocks.$transaction.mockImplementation((work: (client: typeof tx) => unknown) => work(tx));
     tx.leagueRosterPlayer.deleteMany.mockResolvedValue({ count: 1 });
@@ -81,6 +80,16 @@ describe('team action drop commit', () => {
     });
     moveLock.removePlayersFromOpenLineups.mockResolvedValue(1);
     transactionWindow.getTransactionWindow.mockResolvedValue({ open: true });
+  });
+
+  it('refuses with 403 when the caller has no active team in the league, and drops nothing', async () => {
+    membershipMocks.getLeagueMembershipAccess.mockResolvedValue({ isMember: false });
+
+    const response = await drop();
+
+    expect(response.status).toBe(403);
+    expect(prismaMocks.leagueRosterPlayer.findFirst).not.toHaveBeenCalled();
+    expect(prismaMocks.$transaction).not.toHaveBeenCalled();
   });
 
   it("refuses with 409 during the Bloodsucker's exclusive window, and drops nothing", async () => {

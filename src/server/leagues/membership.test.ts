@@ -77,6 +77,24 @@ describe('Prisma league membership access', () => {
     });
   });
 
+  it.each([
+    ['a removed member', 'removed-user', { isActive: false, status: 'removed' }],
+    ['an owner whose membership has ended', 'owner', { isActive: false, status: 'removed' }],
+    ['an owner with no member row', 'owner', null],
+  ])('treats %s as a non-member with no team', async (_name, userId, row) => {
+    mocks.leagueFindUnique.mockResolvedValue({
+      ownerId: 'owner',
+      members: row ? [{ id: 'member-1', role: 'OWNER', isCoCommissioner: true, ...row }] : [],
+    });
+
+    await expect(getLeagueMembershipAccess('league-1', userId)).resolves.toEqual({
+      leagueId: 'league-1',
+      userId,
+      isMember: false,
+      canManage: false,
+    });
+  });
+
   it('does not treat a Firestore-only owner or member as a member when the league has no Prisma row', async () => {
     mocks.leagueFindUnique.mockResolvedValue(null);
     mocks.firestoreCollection.mockImplementation(() => {

@@ -5,7 +5,6 @@ import { PRIVATE_NO_STORE_HEADERS, withJsonError } from '@/lib/apiResponse';
 
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { activeSeasonIdOf, currentFixtureRoundWhere } from '@/server/leagues/activeSeason';
-import { getLeagueMembership } from '@/lib/leagueMembership';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import {
@@ -18,6 +17,7 @@ import {
   saveCompetitionFixture,
   setCompetitionRoundFallbackDeadline,
 } from '@/server/leagues/competitionService';
+import { getLeagueMembershipAccess } from '@/server/leagues/membership';
 import { normalizeFantasyCategoryKeys, type FantasyCategoryKey } from '@/types/fantasyCategories';
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -29,16 +29,6 @@ const UNCONFIRMED_CHANGE =
 
 function parseCategories(value: unknown): FantasyCategoryKey[] {
   return normalizeFantasyCategoryKeys(value, ['goals']);
-}
-
-function missingActorMemberResponse() {
-  return NextResponse.json(
-    {
-      error:
-        'The commissioner account is not linked to a league team. Restore the owner membership before publishing or overriding competition rounds.',
-    },
-    { status: 409 }
-  );
 }
 
 function parsePositiveRound(value: unknown): number | null {
@@ -73,25 +63,19 @@ async function authorizeCompetitionRequest(request: NextRequest, leagueId: strin
   const userId = await getAuthenticatedUserId(request);
   if (!userId) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
 
-  const membership = await getLeagueMembership(leagueId, userId);
-  if (!membership.isMember) {
+  const access = await getLeagueMembershipAccess(leagueId, userId);
+  if (!access.isMember) {
     return { error: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) };
   }
 
   const league = await prisma.league.findUnique({
     where: { id: leagueId },
-    include: {
-      settings: true,
-      members: { where: { userId } },
-    },
+    include: { settings: true },
   });
   if (!league?.settings)
     return { error: NextResponse.json({ error: 'League not found' }, { status: 404 }) };
 
-  const member = league.members.find(isActivePrismaMembership);
-  const canManage = league.ownerId === userId || member?.isCoCommissioner === true;
-
-  return { userId, league, member, canManage };
+  return { league, memberId: access.memberId, canManage: access.canManage };
 }
 
 type CompetitionAccess = Exclude<
@@ -253,7 +237,6 @@ async function publishRules(
   authorization: CompetitionAccess
 ): Promise<NextResponse> {
   if (!authorization.canManage) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  if (!authorization.member) return missingActorMemberResponse();
   if (authorization.league.settings.competitionStatus !== 'SETUP') {
     return publishedRulesLockedResponse();
   }
@@ -270,7 +253,7 @@ async function publishRules(
       : normalizeCompetitionRules(body.rules, categories[0] ?? 'goals');
   const result = await publishCompetition({
     leagueId: id,
-    actorMemberId: authorization.member.id,
+    actorMemberId: authorization.memberId,
     rules,
   });
   if (!result.ok && result.code === 'COMPETITION_ALREADY_PUBLISHED') {
@@ -295,7 +278,6 @@ async function changeRound(
   authorization: CompetitionAccess
 ): Promise<NextResponse> {
   if (!authorization.canManage) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  if (!authorization.member) return missingActorMemberResponse();
 
   const body = await parseRequestObject(request);
   if (!body) return invalidMutationBodyResponse();
@@ -313,7 +295,7 @@ async function changeRound(
     const result = await setCompetitionRoundFallbackDeadline({
       leagueId: id,
       round,
-      actorMemberId: authorization.member.id,
+      actorMemberId: authorization.memberId,
       fallbackLockAt,
     });
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
@@ -331,7 +313,7 @@ async function changeRound(
     const result = await saveCompetitionFixture({
       leagueId: id,
       round,
-      actorMemberId: authorization.member.id,
+      actorMemberId: authorization.memberId,
       fixture: {
         matchupId: typeof fixture.matchupId === 'string' ? fixture.matchupId : null,
         homeMemberId: typeof fixture.homeMemberId === 'string' ? fixture.homeMemberId : null,
@@ -350,7 +332,7 @@ async function changeRound(
     const result = await deleteCompetitionFixture({
       leagueId: id,
       round,
-      actorMemberId: authorization.member.id,
+      actorMemberId: authorization.memberId,
       matchupId: body.matchupId,
     });
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });

@@ -3,12 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   getAuthenticatedUserId: vi.fn(),
-  getLeagueMembership: vi.fn(),
+  getLeagueMembershipAccess: vi.fn(),
   loadLeagueStandingsHistory: vi.fn(),
 }));
 
 vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: mocks.getAuthenticatedUserId }));
-vi.mock('@/lib/leagueMembership', () => ({ getLeagueMembership: mocks.getLeagueMembership }));
+vi.mock('@/server/leagues/membership', () => ({
+  getLeagueMembershipAccess: mocks.getLeagueMembershipAccess,
+}));
 vi.mock('@/server/leagues/standingsHistoryLoader', () => ({
   loadLeagueStandingsHistory: mocks.loadLeagueStandingsHistory,
 }));
@@ -22,7 +24,7 @@ describe('GET /api/leagues/[id]/standings', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getAuthenticatedUserId.mockResolvedValue('user-1');
-    mocks.getLeagueMembership.mockResolvedValue({ isMember: true, memberDocId: 'member-1' });
+    mocks.getLeagueMembershipAccess.mockResolvedValue({ isMember: true, memberId: 'member-1' });
   });
 
   it('requires a signed-in league member', async () => {
@@ -30,7 +32,7 @@ describe('GET /api/leagues/[id]/standings', () => {
     expect((await GET(request(), params)).status).toBe(401);
 
     mocks.getAuthenticatedUserId.mockResolvedValue('user-2');
-    mocks.getLeagueMembership.mockResolvedValue({ isMember: false });
+    mocks.getLeagueMembershipAccess.mockResolvedValue({ isMember: false });
     expect((await GET(request(), params)).status).toBe(403);
     expect(mocks.loadLeagueStandingsHistory).not.toHaveBeenCalled();
   });
@@ -41,7 +43,7 @@ describe('GET /api/leagues/[id]/standings', () => {
   });
 
   it('answers with a JSON error when the database is down', async () => {
-    mocks.getLeagueMembership.mockRejectedValue(new Error("Can't reach database server"));
+    mocks.getLeagueMembershipAccess.mockRejectedValue(new Error("Can't reach database server"));
 
     const response = await GET(request(), params);
 

@@ -15,8 +15,10 @@ const firestoreMocks = vi.hoisted(() => ({
 const membershipMocks = vi.hoisted(() => ({
   getLeagueMemberDocId: vi.fn(),
   listActiveLeagueMembers: vi.fn(),
-  verifyLeagueMembership: vi.fn(),
 }));
+
+const accessMocks = vi.hoisted(() => ({ getLeagueMembershipAccess: vi.fn() }));
+vi.mock('@/server/leagues/membership', () => accessMocks);
 
 const memberCommandMocks = vi.hoisted(() => ({
   findPrismaLeagueIdByInviteCode: vi.fn(),
@@ -68,13 +70,11 @@ vi.mock('../../src/lib/firebaseAdmin', () => ({
 vi.mock('@/lib/leagueMembership', () => ({
   getLeagueMemberDocId: membershipMocks.getLeagueMemberDocId,
   listActiveLeagueMembers: membershipMocks.listActiveLeagueMembers,
-  verifyLeagueMembership: membershipMocks.verifyLeagueMembership,
 }));
 
 vi.mock('../../src/lib/leagueMembership', () => ({
   getLeagueMemberDocId: membershipMocks.getLeagueMemberDocId,
   listActiveLeagueMembers: membershipMocks.listActiveLeagueMembers,
-  verifyLeagueMembership: membershipMocks.verifyLeagueMembership,
 }));
 
 vi.mock('@/lib/prisma', () => ({
@@ -133,10 +133,9 @@ describe('league membership route Firestore architecture', () => {
     membershipMocks.getLeagueMemberDocId.mockImplementation(
       (leagueId: string, userId: string) => `${leagueId}_${userId}`
     );
-    membershipMocks.verifyLeagueMembership.mockResolvedValue({
+    accessMocks.getLeagueMembershipAccess.mockResolvedValue({
       isMember: true,
-      source: 'prisma',
-      memberDocId: 'league-1_request-user',
+      memberId: 'league-1_request-user',
     });
     prismaMocks.leagueFindUnique.mockResolvedValue({ id: 'league-1' });
     // These leagues are Firestore-only legacy leagues with no Prisma row.
@@ -499,10 +498,9 @@ describe('league membership route Firestore architecture', () => {
     firestoreMocks.collection.mockImplementation(() => {
       throw new Error('Unexpected Firestore read for a Prisma league');
     });
-    membershipMocks.verifyLeagueMembership.mockResolvedValue({
+    accessMocks.getLeagueMembershipAccess.mockResolvedValue({
       isMember: true,
-      source: 'prisma',
-      memberDocId: 'member-request-user',
+      memberId: 'member-request-user',
     });
     membershipMocks.listActiveLeagueMembers.mockResolvedValue([
       {
@@ -568,14 +566,14 @@ describe('league membership route Firestore architecture', () => {
     );
 
     expect(response.status).toBe(404);
-    expect(membershipMocks.verifyLeagueMembership).not.toHaveBeenCalled();
+    expect(accessMocks.getLeagueMembershipAccess).not.toHaveBeenCalled();
     expect(membershipMocks.listActiveLeagueMembers).not.toHaveBeenCalled();
     expect(firestoreMocks.collection).not.toHaveBeenCalled();
   });
 
   it('rejects member list reads when the requester is not a member, without reading Firestore', async () => {
     authMocks.getAuthenticatedUserId.mockResolvedValue('outside-user');
-    membershipMocks.verifyLeagueMembership.mockResolvedValue({ isMember: false, source: 'none' });
+    accessMocks.getLeagueMembershipAccess.mockResolvedValue({ isMember: false });
     firestoreMocks.collection.mockImplementation(() => {
       throw new Error('Unexpected Firestore league read');
     });
@@ -589,7 +587,7 @@ describe('league membership route Firestore architecture', () => {
 
     expect(response.status).toBe(403);
     expect(body.success).toBe(false);
-    expect(membershipMocks.verifyLeagueMembership).toHaveBeenCalledWith('league-1', 'outside-user');
+    expect(accessMocks.getLeagueMembershipAccess).toHaveBeenCalledWith('league-1', 'outside-user');
     expect(membershipMocks.listActiveLeagueMembers).not.toHaveBeenCalled();
     expect(firestoreMocks.collection).not.toHaveBeenCalled();
   });

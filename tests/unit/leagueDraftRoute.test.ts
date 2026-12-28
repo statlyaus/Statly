@@ -8,17 +8,11 @@ const mocks = vi.hoisted(() => ({
   firestoreCollection: vi.fn(() => {
     throw new Error('Firestore must not be read');
   }),
-  legacyMembership: vi.fn(() => {
-    throw new Error('Firestore membership must not be read');
-  }),
 }));
 
 vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: mocks.authenticate }));
 vi.mock('@/lib/prisma', () => ({ prisma: { league: { findUnique: mocks.findLeague } } }));
 vi.mock('@/lib/firebaseAdmin', () => ({ adminDb: { collection: mocks.firestoreCollection } }));
-vi.mock('@/lib/leagueMembership', () => ({
-  getLeagueMembership: mocks.legacyMembership,
-}));
 vi.mock('@/server/draft/services/DraftReadinessService', () => ({
   getLeagueDraftOperationalReadiness: mocks.readiness,
 }));
@@ -115,7 +109,6 @@ describe('GET /api/leagues/[id]/draft', () => {
       },
     });
     expect(mocks.firestoreCollection).not.toHaveBeenCalled();
-    expect(mocks.legacyMembership).not.toHaveBeenCalled();
   });
 
   it('treats a league with no Prisma row as not found without consulting Firestore', async () => {
@@ -126,7 +119,6 @@ describe('GET /api/leagues/[id]/draft', () => {
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ success: false, error: 'League not found' });
     expect(mocks.firestoreCollection).not.toHaveBeenCalled();
-    expect(mocks.legacyMembership).not.toHaveBeenCalled();
     expect(mocks.readiness).not.toHaveBeenCalled();
   });
 

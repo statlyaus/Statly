@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   getAuthenticatedUserId: vi.fn(),
-  getLeagueMembership: vi.fn(),
+  getLeagueMembershipAccess: vi.fn(),
   findLeague: vi.fn(),
   updateLeagueSettings: vi.fn(),
   publishCompetition: vi.fn(),
@@ -17,10 +17,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/serverAuth', () => ({
   getAuthenticatedUserId: mocks.getAuthenticatedUserId,
-}));
-
-vi.mock('@/lib/leagueMembership', () => ({
-  getLeagueMembership: mocks.getLeagueMembership,
 }));
 
 vi.mock('@/lib/prisma', () => ({
@@ -41,7 +37,7 @@ vi.mock('@/server/leagues/competitionService', () => ({
 }));
 
 vi.mock('@/server/leagues/membership', () => ({
-  getLeagueMembershipAccess: mocks.getLeagueMembership,
+  getLeagueMembershipAccess: mocks.getLeagueMembershipAccess,
 }));
 
 vi.mock('@/server/leagues/matchupReadModel', () => ({ loadLeagueMatchupReadModel: vi.fn() }));
@@ -64,7 +60,9 @@ function requireResponse(response: Response | undefined): Response {
 describe('league matchup API route architecture', () => {
   beforeEach(() => {
     mocks.getAuthenticatedUserId.mockReset().mockResolvedValue('owner-user');
-    mocks.getLeagueMembership.mockReset().mockResolvedValue({ isMember: true });
+    mocks.getLeagueMembershipAccess
+      .mockReset()
+      .mockResolvedValue({ isMember: true, memberId: 'member-1', canManage: true });
     mocks.findLeague.mockReset().mockResolvedValue({
       ownerId: 'owner-user',
       categoriesJson: ['goals'],
@@ -100,7 +98,7 @@ describe('league matchup API route architecture', () => {
     const competitionRoute = readRepoFile('src/app/api/leagues/[id]/competition/route.ts');
 
     expect(matchupsRoute).toContain('getAuthenticatedUserId');
-    expect(matchupsRoute).toContain('getLeagueMembership');
+    expect(matchupsRoute).toContain('getLeagueMembershipAccess');
     expect(matchupsRoute).toContain('loadLeagueMatchupReadModel');
     expect(matchupsRoute).toContain('userId');
     expect(matchupsRoute).not.toContain('generateLeagueFixtures');
@@ -111,13 +109,13 @@ describe('league matchup API route architecture', () => {
     expect(matchupsRoute).toContain('export async function POST');
 
     expect(recalcRoute).toContain('getAuthenticatedUserId');
-    expect(recalcRoute).toContain('getLeagueMembership');
+    expect(recalcRoute).toContain('getLeagueMembershipAccess');
     expect(recalcRoute).toContain('recalculateLeagueRoundMatchups');
     expect(recalcRoute).not.toContain('scoreHeadToHeadCategories;');
     expect(recalcRoute).not.toContain('calculateStandingsRows;');
 
     expect(lineupRoute).toContain('getAuthenticatedUserId');
-    expect(lineupRoute).toContain('getLeagueMembership');
+    expect(lineupRoute).toContain('getLeagueMembershipAccess');
     expect(lineupRoute).toContain('loadMemberLineup');
     expect(lineupRoute).toContain('saveMemberLineup');
     expect(lineupRoute).not.toContain('requestedPlayers');
@@ -139,7 +137,7 @@ describe('league matchup API route architecture', () => {
     ['competition POST', POST, UNCONFIRMED_CHANGE],
     ['competition PATCH', PATCH, UNCONFIRMED_CHANGE],
   ])('answers %s with a JSON error when the database is down', async (_name, handler, error) => {
-    mocks.getLeagueMembership.mockRejectedValue(new Error("Can't reach database server"));
+    mocks.getLeagueMembershipAccess.mockRejectedValue(new Error("Can't reach database server"));
 
     const response = requireResponse(
       await handler(new NextRequest('http://localhost/api/leagues/league-1/any'), {
