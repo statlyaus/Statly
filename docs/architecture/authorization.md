@@ -75,7 +75,8 @@ The Prisma authority resolves a caller through `getLeagueMembershipAccess`:
   membership, role, or the member list (`src/lib/leagueMembership.ts` lists members from Prisma
   only).
 - The league owner gets no exception. An owner without an active membership has no team and is refused
-  like any other non-member. It happens only when the owner deletes their account and nobody is left
+  like any other non-member; only the wording differs when they save team settings (404, no team to
+  edit). It happens only when the owner deletes their account and nobody is left
   to take the league over.
 - `memberId` is always present for a member and never for a non-member, so a route acts on that id and
   never on the user id.

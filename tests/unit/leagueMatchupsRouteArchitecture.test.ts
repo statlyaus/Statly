@@ -72,15 +72,6 @@ describe('league matchup API route architecture', () => {
         competitionRulesJson: {},
         competitionRulesVersion: 1,
       },
-      members: [
-        {
-          id: 'member-1',
-          userId: 'owner-user',
-          isCoCommissioner: false,
-          isActive: true,
-          status: 'ACTIVE',
-        },
-      ],
     });
     mocks.updateLeagueSettings.mockReset().mockResolvedValue({ count: 1 });
     mocks.publishCompetition.mockReset();
@@ -167,6 +158,29 @@ describe('league matchup API route architecture', () => {
     expect(mocks.setCompetitionRoundFallbackDeadline).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['a member who cannot manage it', { isMember: true, memberId: 'member-1', canManage: false }],
+    ['a non-member', { isMember: false, canManage: false }],
+  ])('refuses competition changes from %s', async (_name, access) => {
+    mocks.getLeagueMembershipAccess.mockResolvedValue(access);
+
+    for (const [method, handler] of [
+      ['PUT', PUT],
+      ['POST', POST],
+      ['PATCH', PATCH],
+    ] as const) {
+      const request = new NextRequest('http://localhost/api/leagues/league-1/competition', {
+        method,
+        body: JSON.stringify({ action: 'SAVE_FIXTURE', round: 1, rules: {}, fixture: {} }),
+      });
+      const response = await handler(request, { params: Promise.resolve({ id: 'league-1' }) });
+      expect(requireResponse(response).status).toBe(403);
+    }
+    expect(mocks.updateLeagueSettings).not.toHaveBeenCalled();
+    expect(mocks.publishCompetition).not.toHaveBeenCalled();
+    expect(mocks.saveCompetitionFixture).not.toHaveBeenCalled();
+  });
+
   it('dispatches the current save-fixture action contract', async () => {
     mocks.saveCompetitionFixture.mockResolvedValue({
       ok: true,
@@ -216,15 +230,6 @@ describe('league matchup API route architecture', () => {
         competitionRulesJson: {},
         competitionRulesVersion: 0,
       },
-      members: [
-        {
-          id: 'member-1',
-          userId: 'owner-user',
-          isCoCommissioner: false,
-          isActive: true,
-          status: 'ACTIVE',
-        },
-      ],
     });
     const request = new NextRequest('http://localhost/api/leagues/league-1/competition', {
       method: 'PUT',
@@ -269,15 +274,6 @@ describe('league matchup API route architecture', () => {
         competitionRulesJson: {},
         competitionRulesVersion: 0,
       },
-      members: [
-        {
-          id: 'member-1',
-          userId: 'owner-user',
-          isCoCommissioner: false,
-          isActive: true,
-          status: 'ACTIVE',
-        },
-      ],
     });
     mocks.publishCompetition.mockResolvedValueOnce({
       ok: false,
@@ -307,15 +303,6 @@ describe('league matchup API route architecture', () => {
         competitionRulesJson: {},
         competitionRulesVersion: 0,
       },
-      members: [
-        {
-          id: 'member-1',
-          userId: 'owner-user',
-          isCoCommissioner: false,
-          isActive: true,
-          status: 'ACTIVE',
-        },
-      ],
     });
     const request = new NextRequest('http://localhost/api/leagues/league-1/competition', {
       method: 'PUT',
@@ -343,15 +330,6 @@ describe('league matchup API route architecture', () => {
         competitionRulesJson: {},
         competitionRulesVersion: 0,
       },
-      members: [
-        {
-          id: 'member-1',
-          userId: 'owner-user',
-          isCoCommissioner: false,
-          isActive: true,
-          status: 'ACTIVE',
-        },
-      ],
     });
     const request = new NextRequest('http://localhost/api/leagues/league-1/competition', {
       method: 'POST',
