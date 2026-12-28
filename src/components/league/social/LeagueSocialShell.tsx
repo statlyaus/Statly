@@ -59,10 +59,11 @@ const VIEW_DESCRIPTIONS: Record<LeagueSocialView, string> = {
 /**
  * On a phone the shell runs edge to edge and fills the room between the site header (6.875rem: the
  * 44px product bar, the 4rem bar and their borders) and the league's tab bar, so the message box is
- * always on screen. Posts and Activity grow past it and scroll with the page.
+ * always on screen. Chat and Activity scroll inside it, which is how they open at the newest item and
+ * keep the reader's place; Posts grow past it and scroll with the page.
  */
 const PHONE_FRAME = 'max-md:border-x-0 max-md:border-y-0';
-const PHONE_CHAT_HEIGHT = 'max-md:h-[calc(100dvh-6.875rem-var(--bottom-edge))]';
+const PHONE_TIMELINE_HEIGHT = 'max-md:h-[calc(100dvh-6.875rem-var(--bottom-edge))]';
 const PHONE_PAGE_HEIGHT = 'max-md:min-h-[calc(100dvh-6.875rem-var(--bottom-edge))]';
 
 /** League chat or Direct messages: text tabs with the current one bold and underlined. */
@@ -117,7 +118,8 @@ export default function LeagueSocialShell({
   // The panel needs the member's saved preferences, so it opens only once they have loaded.
   const preferencesOpen = showPreferences && controller.summary !== null;
   const standardsPending = Boolean(controller.summary && !controller.summary.standardsAccepted);
-  const preferencesTakeOver = preferencesOpen && !compact && activeView === 'chat';
+  const isTimeline = activeView !== 'board';
+  const preferencesTakeOver = preferencesOpen && !compact && isTimeline;
   const selectedPost = controller.posts.find((post) => post.id === selectedPostId) ?? null;
   // Whose unsent messages this browser keeps, and for which season of the league.
   const unsentIn =
@@ -198,9 +200,12 @@ export default function LeagueSocialShell({
           : [
               'min-h-[36rem]',
               PHONE_FRAME,
-              activeView === 'chat'
+              isTimeline
                 ? // Short phones scroll past the standards notice until it is accepted.
-                  [PHONE_CHAT_HEIGHT, standardsPending ? 'max-md:min-h-[36rem]' : 'max-md:min-h-80']
+                  [
+                    PHONE_TIMELINE_HEIGHT,
+                    standardsPending ? 'max-md:min-h-[36rem]' : 'max-md:min-h-80',
+                  ]
                 : PHONE_PAGE_HEIGHT,
             ],
         className
@@ -529,9 +534,12 @@ export default function LeagueSocialShell({
 
       <div
         hidden={activeView !== 'activity'}
-        className={`${activeView === 'activity' ? 'flex' : 'hidden'} min-h-0 flex-1 bg-muted ${
-          compact ? 'p-0' : 'p-3'
-        }`}
+        className={cn(
+          activeView === 'activity' ? 'flex' : 'hidden',
+          'min-h-0 flex-1 bg-muted',
+          compact ? 'p-0' : 'p-3',
+          preferencesTakeOver && 'max-md:hidden'
+        )}
       >
         <ActivityPanel
           activity={controller.activity}
