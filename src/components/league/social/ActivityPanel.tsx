@@ -171,7 +171,7 @@ export default function ActivityPanel({
       <div className="relative min-h-0 flex-1">
         <div
           ref={scrollRef}
-          className={`h-full overflow-y-auto ${compact ? 'min-h-0 px-3 py-2' : `px-4 py-3 ${TIMELINE_PAGE_HEIGHT}`}`}
+          className={`h-full overflow-y-auto ${compact ? 'min-h-0 px-3 py-2' : `px-4 py-3 max-md:min-h-0 ${TIMELINE_PAGE_HEIGHT}`}`}
           aria-busy={loading || loadingEarlier}
           onScroll={onScroll}
         >

@@ -131,4 +131,17 @@ describe('useTimelineScroll', () => {
     show([message(-2), message(-1), message(0), ...withNew]);
     expect(scroller.scrollTop).toBe(3 * ITEM_PX);
   });
+
+  it.each([
+    ['an earlier page lands', [message(0), ...start]],
+    ['the earlier page fails', start],
+    ['the list empties', []],
+  ])('turns the browser’s own scroll anchoring back on once %s', (_when, items) => {
+    const { scroller, show } = renderReadingBack();
+    fireEvent.click(screen.getByRole('button', { name: 'Load earlier' }));
+    show(start, true);
+    expect(scroller.style.overflowAnchor).toBe('none');
+    show(items, items.length === 0);
+    expect(scroller.style.overflowAnchor).toBe('');
+  });
 });

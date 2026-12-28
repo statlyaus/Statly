@@ -60,6 +60,7 @@ export function useTimelineScroll({
       return;
     }
     element.scrollTop += element.scrollHeight - previousScrollHeightRef.current;
+    element.style.overflowAnchor = '';
     previousScrollHeightRef.current = null;
   }, [items.length, loadingEarlier]);
 
@@ -68,6 +69,7 @@ export function useTimelineScroll({
     if (!last) {
       previousLastRef.current = null;
       previousScrollHeightRef.current = null;
+      if (scrollRef.current) scrollRef.current.style.overflowAnchor = '';
       setNewCount(0);
       return;
     }
@@ -96,7 +98,12 @@ export function useTimelineScroll({
       if (latestIsVisible) setNewCount(0);
     },
     beforeLoadEarlier: () => {
-      previousScrollHeightRef.current = scrollRef.current?.scrollHeight ?? null;
+      const element = scrollRef.current;
+      if (!element) return;
+      previousScrollHeightRef.current = element.scrollHeight;
+      // The browser's own scroll anchoring would move a reader who has scrolled on a second time. It
+      // has to be off before the page lands: by then it has already picked what to hold still.
+      element.style.overflowAnchor = 'none';
     },
     jumpToLatest: () => {
       const element = scrollRef.current;
