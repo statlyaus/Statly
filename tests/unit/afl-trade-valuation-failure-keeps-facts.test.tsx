@@ -62,16 +62,8 @@ vi.mock('@/components/draft/DraftTradeDetail', () => ({
 }));
 
 vi.mock('@/components/draft/DraftClubTradeHistory', () => ({
-  DraftClubTradeHistory: ({
-    refs,
-    statlyValuesByTradeId,
-  }: {
-    refs: Array<{ tradeId: string }>;
-    statlyValuesByTradeId: Record<string, unknown>;
-  }) => (
-    <div data-testid="club" data-values={Object.keys(statlyValuesByTradeId).length}>
-      {refs.map(({ tradeId }) => tradeId).join(',')}
-    </div>
+  DraftClubTradeHistory: ({ refs }: { refs: Array<{ tradeId: string }> }) => (
+    <div data-testid="club">{refs.map(({ tradeId }) => tradeId).join(',')}</div>
   ),
 }));
 
@@ -113,7 +105,7 @@ describe('a valuation read failure keeps the reviewed factual record visible', (
     expect(screen.getByText(/trade values are temporarily unavailable/i)).toBeInTheDocument();
   });
 
-  it('club history renders the trades and marks valuations unavailable', async () => {
+  it('club history renders the trades without reading a valuation', async () => {
     mocks.listRefsByClub.mockResolvedValue([
       { tradeId: 'trade-1', clubName: 'Carlton', year: 2025 },
     ]);
@@ -121,7 +113,7 @@ describe('a valuation read failure keeps the reviewed factual record visible', (
     render(await DraftClubDetailPage({ params: Promise.resolve({ clubSlug: 'carlton' }) }));
 
     expect(screen.getByTestId('club')).toHaveTextContent('trade-1');
-    expect(screen.getByTestId('club')).toHaveAttribute('data-values', '0');
-    expect(screen.getByText(/trade values are temporarily unavailable/i)).toBeInTheDocument();
+    expect(mocks.valueList).not.toHaveBeenCalled();
+    expect(mocks.valueDetail).not.toHaveBeenCalled();
   });
 });
