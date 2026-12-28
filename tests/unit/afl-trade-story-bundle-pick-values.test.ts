@@ -60,7 +60,7 @@ const stated = (selectionNumber: number) => ({
 });
 
 /** One 2025 trade sends every observed pick from A to B, and a 2028 pick with no slot back. */
-function bundle() {
+function bundle(waiting: readonly string[] = ['f']) {
   const picks = observed.map(({ selectionNumber, used }, index) => {
     const assetKey = `pick|p${index}`;
     const asset: AflTradeValueLineAsset = {
@@ -79,17 +79,17 @@ function bundle() {
       atTrade: at.pick(at.trade(2025), stated(selectionNumber), curve(selectionNumber)),
     };
   });
-  const future: AflTradeValueLineAsset = {
-    assetKey: 'pick|f',
+  const future = waiting.map((pickId): AflTradeValueLineAsset => ({
+    assetKey: `pick|${pickId}`,
     kind: 'pick',
     basis: 'pick_future',
-    pickId: 'f',
+    pickId,
     playerId: null,
     clubId: null,
     draftYear: 2028,
     share: null,
     points: [at.pending(at.seasonEnd(2026), 'slot_unknown')],
-  };
+  }));
   const leg = (transferId: string, assetKey: string, from: string, to: string) => ({
     transferId,
     assetKind: 'pick' as const,
@@ -99,7 +99,7 @@ function bundle() {
   });
   const { structure, valueLines } = sealAflTradeStorySample({
     throughSeason: 2026,
-    assets: [...picks.map(({ asset }) => asset), future],
+    assets: [...picks.map(({ asset }) => asset), ...future],
     trades: [
       {
         transactionId: 't1',
@@ -109,7 +109,10 @@ function bundle() {
             ...leg(`x${String(index).padStart(3, '0')}`, asset.assetKey, 'a', 'b'),
             atTrade,
           })),
-          { ...leg('f', 'pick|f', 'b', 'a'), atTrade: at.pending(at.trade(2025), 'slot_unknown') },
+          ...waiting.map((pickId) => ({
+            ...leg(pickId, `pick|${pickId}`, 'b', 'a'),
+            atTrade: at.pending(at.trade(2025), 'slot_unknown'),
+          })),
         ],
       },
     ],
@@ -119,7 +122,7 @@ function bundle() {
     environment: 'non_production',
     structure,
     valueLines,
-    names: { clubs: [], players: [], labels: [['f', '2028 round 4 (Carlton)']] },
+    names: { clubs: [], players: [], labels: waiting.map((id) => [id, '2028 round 4 (Carlton)']) },
     bidMatches: [],
     publicationEligible: false,
     publicationProhibited: true,
@@ -168,6 +171,9 @@ describe('updateAflTradeStoryBundlePickValues', () => {
     expect(() =>
       updateAflTradeStoryBundlePickValues(bundle(), new Map([['2028 round 4 (Carlton)', 91]]))
     ).toThrow('no pick at 91');
+    expect(() => updateAflTradeStoryBundlePickValues(bundle(['f', 'g']), slots)).toThrow(
+      'one label'
+    );
     const { bundleId: _id, content } = bundle();
     const lines = { ...content.valueLines.content, rules: { atTradeView: 'other' } as never };
     const other = sealAflTradeStoryBundle({

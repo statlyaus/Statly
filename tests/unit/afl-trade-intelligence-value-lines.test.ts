@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { createAflTradeContentAddress } from '@/server/aflTradeIntelligence/artifacts/contentAddress';
 import { storeLocalAflTradeEvidence } from '@/server/aflTradeIntelligence/development/localEvidenceStorage';
 import {
   buildAflTradePlayerSeasonGames,
@@ -34,6 +35,7 @@ import type {
   AflTradeValueLineCheckpoint,
   AflTradeValueLines,
 } from '@/server/aflTradeIntelligence/valuation/valueLineContracts';
+import { discountAflTradeUnusedPicks } from '@/server/aflTradeIntelligence/valuation/valueLinePickUse';
 import {
   computeAflTradeValueLines,
   type AflTradeValueLineInputs,
@@ -47,6 +49,18 @@ import {
 vi.mock('@/server/aflTradeIntelligence/development/localEvidenceStorage', () => ({
   storeLocalAflTradeEvidence: vi.fn(async () => ({ custody: 'recorded' })),
 }));
+
+// The real discount, watched: these fixtures hold too few picks for it to change a value.
+vi.mock(
+  import('@/server/aflTradeIntelligence/valuation/valueLinePickUse'),
+  async (importOriginal) => {
+    const actual = await importOriginal();
+    return {
+      ...actual,
+      discountAflTradeUnusedPicks: vi.fn(actual.discountAflTradeUnusedPicks),
+    };
+  }
+);
 
 const METHOD = `hpn-pav-method:${'b'.repeat(64)}`;
 const CANDIDATE = `external-reconciliation:${'c'.repeat(64)}`;
@@ -685,6 +699,18 @@ describe('computeAflTradeValueLines', () => {
           expect(sum((club) => club.points[index]!.net)).toBeCloseTo(0, 6)
         );
       }
+  });
+
+  it('seals the lines that the unused-pick discount returns, not the ones it was given', () => {
+    const pickUse = { intercept: 0.8, slope: -2, picks: 482, lapsed: 84 };
+    vi.mocked(discountAflTradeUnusedPicks).mockImplementationOnce((content) => ({
+      ...content,
+      inputs: { ...content.inputs, pickUse },
+    }));
+    const { valueLinesId, content } = computeAflTradeValueLines(inputs());
+    expect(content.inputs.pickUse).toEqual(pickUse);
+    expect(valueLinesId).toBe(createAflTradeContentAddress('value-lines', content));
+    expect(lines.content.inputs.pickUse).toBeNull();
   });
 
   it('values a pick at its at-trade slot before the draft, never its eventual selection', () => {

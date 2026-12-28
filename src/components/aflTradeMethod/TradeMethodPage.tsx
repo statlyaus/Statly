@@ -121,7 +121,7 @@ const RULES: readonly { title: string; picture: ReactNode; text: ReactNode }[] =
   {
     title: 'Picks become players',
     picture: <PickBecomesPlayer />,
-    text: 'Before the draft, a pick is worth what its slot has usually been worth, less the chance it is never used. Once used, it is worth what the player taken gives the club that drafted him.',
+    text: 'An unused pick is worth what its draft slot has usually been worth. Once used, it is worth what the player taken gives the club that drafted him.',
   },
   {
     title: 'Part of a bid, part of the player',

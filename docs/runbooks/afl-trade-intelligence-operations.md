@@ -2787,7 +2787,7 @@ npm run outcomes:grading:update-pick-values -- --in <absolute-path.json> --slots
   received from it, else the one it holds; a compensation pick is no club's own. First check that reading against the
   picks the bundle already places by proxy.
 - It refuses a bundle that already counts the chance or was computed under other rules, a waiting pick with no
-  slot, a slot no pick waits for, and a slot no other pick in the bundle holds.
+  slot, two waiting picks with one label, a slot no pick waits for, and a slot no other pick in the bundle holds.
 - It prints the new bundle id, the fitted chance, and each trade whose latest net moved, old and new. The
   calculator's own values can differ by a millionth of a PAV, because the bundle holds rounded ones.
 - The corrected bundle has no evidence record, and is published as any new bundle ("Public trade pages: go

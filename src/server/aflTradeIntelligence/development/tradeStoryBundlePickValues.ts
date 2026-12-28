@@ -62,6 +62,8 @@ export function updateAflTradeStoryBundlePickValues(
     slots.set(assetKey, { label, selectionNumber, value: slotValue });
   }
   const placed = new Set([...slots.values()].map(({ label }) => label));
+  if (placed.size !== slots.size)
+    throw new Error('Two waiting picks have one label, so a slot cannot say which it means.');
   const unknown = [...futureSlots.keys()].filter((label) => !placed.has(label));
   if (unknown.length > 0) throw new Error(`No pick waits for a slot: ${unknown.join(', ')}.`);
 
