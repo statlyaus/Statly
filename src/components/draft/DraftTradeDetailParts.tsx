@@ -1,35 +1,3 @@
-import { badgeStyles } from '@/components/ui/controlStyles';
-import { cn } from '@/lib/utils';
-import type { AflTradeStatlyClubGrade } from '@/lib/aflTradeIntelligence/statlyGrade';
-
-export function StatlyGradeValue({ grade }: { grade: AflTradeStatlyClubGrade | null }) {
-  if (!grade?.grade) {
-    return (
-      <span className="text-sm text-muted-foreground">
-        <span aria-hidden="true">—</span>
-        <span className="sr-only">Grade not available</span>
-      </span>
-    );
-  }
-
-  return (
-    <span className="inline-flex flex-col items-end gap-1">
-      <span
-        className={cn(
-          badgeStyles({ tone: 'brand', size: 'sm' }),
-          'min-w-10 justify-center font-semibold'
-        )}
-        aria-label={`Grade ${grade.grade}`}
-      >
-        {grade.grade}
-      </span>
-      {grade.state === 'provisional' ? (
-        <span className="text-xs font-medium text-muted-foreground">Provisional</span>
-      ) : null}
-    </span>
-  );
-}
-
 export function TradeModuleAccent({ tone }: { tone: 'summary' | 'parties' | 'receives' }) {
   const gradient =
     tone === 'summary'

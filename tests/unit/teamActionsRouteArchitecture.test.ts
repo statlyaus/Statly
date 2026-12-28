@@ -55,12 +55,15 @@ describe('team actions route architecture', () => {
     vi.clearAllMocks();
   });
 
-  it('rejects anonymous action reads before Prisma work', async () => {
+  it('rejects anonymous actions before Prisma work', async () => {
     authMocks.getAuthenticatedUserId.mockResolvedValue(null);
 
-    const { GET } = await import('../../src/app/api/leagues/[id]/actions/[userId]/route');
-    const response = await GET(
-      new Request('https://statly.test/api/leagues/league-1/actions/user-1') as NextRequest,
+    const { POST } = await import('../../src/app/api/leagues/[id]/actions/[userId]/route');
+    const response = await POST(
+      jsonRequest('/api/leagues/league-1/actions/user-1', {
+        actionType: 'DROP_PLAYER',
+        details: { playerId: 'player-1' },
+      }),
       { params: Promise.resolve({ id: 'league-1', userId: 'user-1' }) }
     );
 

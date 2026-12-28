@@ -2,12 +2,10 @@ import Link from 'next/link';
 
 import { AflTradeValueDetailPanel } from '@/components/draft/AflTradeValueDetailPanel';
 import { DraftTeamLogo } from '@/components/draft/DraftHubState';
-import { statlyGradesForSummary } from '@/lib/aflTradeIntelligence/statlyGrade';
 import { badgeStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 import {
-  gradeForClub,
   groupAssetsByClub,
   type DraftTradeAssetView,
   type DraftTradeDetailProps,
@@ -31,7 +29,6 @@ export function DraftTradeDetail({
   showOpenFullPageLink = false,
   mode = 'full',
   valueAnalysis,
-  statlyValues,
 }: DraftTradeDetailProps) {
   const groupedAssets = groupAssetsByClub(detail.assets);
   const playerAssetCount = detail.assets.filter((asset) => asset.assetType === 'player').length;
@@ -48,16 +45,7 @@ export function DraftTradeDetail({
 
   const sectionHeaderPad = isInline ? 'px-4 py-3' : 'px-5 py-3.5';
   const eyebrowClass = 'text-xs font-semibold text-muted-foreground';
-  const atTradeGrades = statlyValues ? statlyGradesForSummary(statlyValues.atTrade) : null;
-  const currentGrades = statlyValues ? statlyGradesForSummary(statlyValues.current) : null;
-  const partyGrades = detail.parties
-    .slice()
-    .sort((a, b) => a.rowOrder - b.rowOrder)
-    .map((party) => ({
-      party,
-      atTradeGrade: gradeForClub(atTradeGrades, party.clubName),
-      currentGrade: gradeForClub(currentGrades, party.clubName),
-    }));
+  const parties = detail.parties.slice().sort((a, b) => a.rowOrder - b.rowOrder);
 
   return (
     <div className={isInline ? 'space-y-4' : 'space-y-6'}>
@@ -171,7 +159,7 @@ export function DraftTradeDetail({
       {!isInline && valueAnalysis ? <AflTradeValueDetailPanel analysis={valueAnalysis} /> : null}
 
       <DraftTradePartiesSection
-        partyGrades={partyGrades}
+        parties={parties}
         isInline={isInline}
         sectionHeaderPad={sectionHeaderPad}
         eyebrowClass={eyebrowClass}

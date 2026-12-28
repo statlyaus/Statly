@@ -14,7 +14,6 @@ export function DraftTradesDetailRail({ explorer }: { explorer: DraftTradesExplo
     filteredTrades,
     railNav,
     selectedTrade,
-    selectedStatlyValues,
     openTrade,
     toggleExpanded,
     expandedDetail,
@@ -195,12 +194,7 @@ export function DraftTradesDetailRail({ explorer }: { explorer: DraftTradesExplo
               {loadingTradeId !== selectedTrade.tradeId &&
               !detailError &&
               expandedDetail?.trade.tradeId === selectedTrade.tradeId ? (
-                <DraftTradeDetail
-                  detail={expandedDetail}
-                  showOpenFullPageLink
-                  mode="inline"
-                  statlyValues={selectedStatlyValues}
-                />
+                <DraftTradeDetail detail={expandedDetail} showOpenFullPageLink mode="inline" />
               ) : null}
             </div>
           </>

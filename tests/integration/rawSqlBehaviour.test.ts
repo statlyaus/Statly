@@ -18,7 +18,7 @@ vi.mock('@/lib/firebaseAdmin', () => ({ adminDb: {} }));
 vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidateTag: vi.fn() }));
 
-import { GET, POST } from '@/app/api/leagues/[id]/actions/[userId]/route';
+import { POST } from '@/app/api/leagues/[id]/actions/[userId]/route';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { prisma } from '@/lib/prisma';
 import {
@@ -216,56 +216,22 @@ describe('team actions route', () => {
   };
   const post = (body: unknown) =>
     respond(POST(new NextRequest(url, { method: 'POST', body: JSON.stringify(body) }), params));
-  const list = async () =>
-    (await (await respond(GET(new NextRequest(url), params))).json()).data.actions;
+  const list = () =>
+    prisma.teamAction.findMany({
+      where: { leagueId: LEAGUE, memberId: members[0] },
+      orderBy: { createdAt: 'desc' },
+    });
 
   beforeEach(() => vi.mocked(getAuthenticatedUserId).mockResolvedValue(users[0]));
 
-  it('lists the member’s own actions newest first, including ones written outside the route', async () => {
-    await prisma.teamAction.create({
-      data: {
-        leagueId: LEAGUE,
-        seasonId,
-        memberId: members[0],
-        actionType: 'TRADE_PROPOSAL',
-        details: {},
-        createdAt: new Date(Date.now() - 60_000),
-      },
-    });
-    await prisma.teamAction.create({
-      data: {
-        leagueId: LEAGUE,
-        seasonId,
-        memberId: members[1],
-        actionType: 'TRADE_PROPOSAL',
-        details: {},
-      },
-    });
-    await prisma.teamAction.create({
-      data: {
-        leagueId: LEAGUE,
-        seasonId,
-        memberId: members[0],
-        actionType: 'WAIVER_CLAIM',
-        details: { playerId: players[3], dropPlayerId: players[0] },
-      },
-    });
-    // Claims enter through the waiver service only; the route refuses to write one.
+  it('refuses a waiver claim, which enters through the waiver service only', async () => {
     const refused = await post({
       actionType: 'WAIVER_CLAIM',
       details: { playerId: players[2], dropPlayerId: players[0] },
     });
-    expect(refused.status).toBe(400);
 
-    const actions = await list();
-    expect(actions.map((action: { actionType: string }) => action.actionType)).toEqual([
-      'WAIVER_CLAIM',
-      'TRADE_PROPOSAL',
-    ]);
-    expect(actions[0]).toMatchObject({
-      status: 'PENDING',
-      details: { playerId: players[3], dropPlayerId: players[0] },
-    });
+    expect(refused.status).toBe(400);
+    expect(await list()).toEqual([]);
   });
 
   it('removes a dropped player at once and keeps its waiver hold', async () => {

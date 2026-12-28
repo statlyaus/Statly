@@ -37,8 +37,6 @@ describe('public client bundle boundaries', () => {
     ['src/lib/authenticatedFetch.ts', '@/lib/firebase/clientAuth'],
     ['src/providers/SocketProvider.tsx', '@/lib/firebase/clientAuth'],
     ['src/providers/SocketProvider.tsx', 'socket.io-client'],
-    ['src/lib/aflTradeIntelligence/statlyGrade.ts', '@/types/aflTradeIntelligence'],
-    ['src/lib/aflTradeIntelligence/statlyGrade.ts', 'zod'],
   ])('%s imports only types from %s', (file, library) => {
     const content = fs.readFileSync(path.join(REPO_ROOT, file), 'utf8');
     const imports = content.match(/^import [^;]*;/gm) ?? [];

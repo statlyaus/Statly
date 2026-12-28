@@ -166,16 +166,7 @@ export function DraftTradesMobileList({ explorer }: { explorer: DraftTradesExplo
                 )}
                 {!isLoadingDetail && !detailError && expandedDetail?.trade && (
                   <div className="border border-border bg-muted/30 p-2 motion-safe:transition-all motion-safe:duration-200 motion-reduce:transition-none">
-                    <DraftTradeDetail
-                      detail={expandedDetail}
-                      showOpenFullPageLink
-                      mode="inline"
-                      statlyValues={
-                        atTradeValue && currentValue
-                          ? { atTrade: atTradeValue, current: currentValue }
-                          : null
-                      }
-                    />
+                    <DraftTradeDetail detail={expandedDetail} showOpenFullPageLink mode="inline" />
                   </div>
                 )}
               </section>

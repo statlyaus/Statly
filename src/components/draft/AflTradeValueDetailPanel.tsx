@@ -1,7 +1,6 @@
 import Link from 'next/link';
 
 import { AflTradeValueUnavailablePanel } from '@/components/draft/AflTradeValueUnavailablePanel';
-import { statlyGradesForDetail } from '@/lib/aflTradeIntelligence/statlyGrade';
 import type {
   AflTradeAssetValueResult,
   AflTradeClubValue,
@@ -9,7 +8,7 @@ import type {
   AflTradeValueDetailResponse,
   AflTradeValueResult,
 } from '@/types/aflTradeIntelligence';
-import { badgeStyles, buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { disclosureSummary } from '@/components/ui/Disclosure';
 
@@ -68,6 +67,10 @@ function verdict(value: AflTradeValueBearing): string {
 
 function statusCaveat(value: AflTradeValueBearing): string | null {
   return value.availability === 'available' ? null : value.message;
+}
+
+function evidenceSummary(value: AflTradeValueBearing): string {
+  return `${value.confidence.level} confidence · ${value.coverage.valuedAssetCount} of ${value.coverage.totalAssetCount} assets valued`;
 }
 
 function AssetValue({ value }: { value: AflTradeAssetValueResult }) {
@@ -180,8 +183,7 @@ export function AflTradeValueDetailPanel({ analysis }: AflTradeValueDetailPanelP
               {verdict(headline)}
             </h3>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              {headline.confidence.level} confidence · {headline.coverage.valuedAssetCount} of{' '}
-              {headline.coverage.totalAssetCount} assets valued ·{' '}
+              {evidenceSummary(headline)} ·{' '}
               {formatProbability(headline.comparison.practicalEquivalenceProbability)} practical
               equivalence
             </p>
@@ -210,96 +212,75 @@ export function AflTradeValueDetailPanel({ analysis }: AflTradeValueDetailPanelP
           Value by AFL club
         </h3>
         <div className="mt-4 space-y-4">
-          {numerical.map((value) => {
-            const statlyGrades = statlyGradesForDetail(value);
-            return (
-              <section key={value.view} aria-labelledby={`trade-value-${value.view}-heading`}>
-                <h4
-                  id={`trade-value-${value.view}-heading`}
-                  className="text-sm font-semibold text-foreground"
-                >
-                  {viewLabels[value.view]}
-                </h4>
-                <div className="mt-2 grid gap-3 md:grid-cols-2">
-                  {value.clubValues.map((club) => {
-                    const finishesAhead = value.comparison.probabilities.find(
-                      (probability) => probability.aflClubId === club.aflClubId
-                    )?.finishesAhead;
-                    const statlyGrade = statlyGrades.clubs.find(
-                      (candidate) => candidate.aflClubId === club.aflClubId
-                    );
-                    return (
-                      <article
-                        key={club.aflClubId}
-                        className="rounded-xl border border-border bg-background p-4"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <h5 className="font-semibold text-foreground">{club.clubName}</h5>
-                          <span className="inline-flex shrink-0 items-center gap-2">
-                            {statlyGrade?.grade ? (
-                              <span className="inline-flex flex-col items-end gap-0.5">
-                                <span
-                                  className={cn(
-                                    badgeStyles({ tone: 'brand', size: 'sm' }),
-                                    'min-w-10 justify-center font-semibold'
-                                  )}
-                                  aria-label={`${club.clubName} Statly grade ${statlyGrade.grade}`}
-                                >
-                                  {statlyGrade.grade}
-                                </span>
-                                {statlyGrade.state === 'provisional' ? (
-                                  <span className="text-xs font-medium text-muted-foreground">
-                                    Provisional
-                                  </span>
-                                ) : null}
-                              </span>
-                            ) : (
-                              <span className="text-xs font-medium text-muted-foreground">
-                                Grade unavailable
-                              </span>
-                            )}
-                            <span className="font-semibold tabular-nums text-foreground">
-                              {club.packageValue
-                                ? `Net ${formatSignedValue(club.packageValue.net.median)}`
-                                : formatValue(club.estimate)}
-                            </span>
-                          </span>
-                        </div>
-                        {club.packageValue ? (
-                          <>
-                            <PackageValueBreakdown
-                              packageValue={club.packageValue}
-                              unitLabel={value.unit.label}
-                            />
-                            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                              {finishesAhead === undefined
-                                ? 'Finish-ahead probability unavailable'
-                                : `${formatProbability(finishesAhead)} chance to finish ahead`}
-                            </p>
-                          </>
-                        ) : (
+          {numerical.map((value) => (
+            <section key={value.view} aria-labelledby={`trade-value-${value.view}-heading`}>
+              <h4
+                id={`trade-value-${value.view}-heading`}
+                className="text-sm font-semibold text-foreground"
+              >
+                {viewLabels[value.view]}
+              </h4>
+              {/* The verdict above speaks for the headline view; each other view states its own evidence. */}
+              {value === headline ? null : (
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                  {evidenceSummary(value)}
+                  {statusCaveat(value) ? (
+                    <span className="block">{statusCaveat(value)}</span>
+                  ) : null}
+                </p>
+              )}
+              <div className="mt-2 grid gap-3 md:grid-cols-2">
+                {value.clubValues.map((club) => {
+                  const finishesAhead = value.comparison.probabilities.find(
+                    (probability) => probability.aflClubId === club.aflClubId
+                  )?.finishesAhead;
+                  return (
+                    <article
+                      key={club.aflClubId}
+                      className="rounded-xl border border-border bg-background p-4"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <h5 className="font-semibold text-foreground">{club.clubName}</h5>
+                        <span className="shrink-0 font-semibold tabular-nums text-foreground">
+                          {club.packageValue
+                            ? `Net ${formatSignedValue(club.packageValue.net.median)}`
+                            : formatValue(club.estimate)}
+                        </span>
+                      </div>
+                      {club.packageValue ? (
+                        <>
+                          <PackageValueBreakdown
+                            packageValue={club.packageValue}
+                            unitLabel={value.unit.label}
+                          />
                           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                            Median {formatValue(club.uncertainty.median)} ·{' '}
-                            {formatProbability(club.uncertainty.intervalLevel)} range{' '}
-                            {formatValue(club.uncertainty.lower)}–
-                            {formatValue(club.uncertainty.upper)}
-                            <br />
                             {finishesAhead === undefined
-                              ? 'Winner probability unavailable'
+                              ? 'Finish-ahead probability unavailable'
                               : `${formatProbability(finishesAhead)} chance to finish ahead`}
-                            <br />
-                            {formatProbability(club.distribution.lowReturn.probability)} low-return
-                            · {formatProbability(club.distribution.eliteOutcome.probability)} elite
-                            outcome
                           </p>
-                        )}
-                      </article>
-                    );
-                  })}
-                </div>
-              </section>
-            );
-          })}
+                        </>
+                      ) : (
+                        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                          Median {formatValue(club.uncertainty.median)} ·{' '}
+                          {formatProbability(club.uncertainty.intervalLevel)} range{' '}
+                          {formatValue(club.uncertainty.lower)}–
+                          {formatValue(club.uncertainty.upper)}
+                          <br />
+                          {finishesAhead === undefined
+                            ? 'Winner probability unavailable'
+                            : `${formatProbability(finishesAhead)} chance to finish ahead`}
+                          <br />
+                          {formatProbability(club.distribution.lowReturn.probability)} low-return ·{' '}
+                          {formatProbability(club.distribution.eliteOutcome.probability)} elite
+                          outcome
+                        </p>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </div>
       </section>
 

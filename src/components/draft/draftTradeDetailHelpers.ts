@@ -1,11 +1,4 @@
-import type {
-  AflTradeStatlyClubGrade,
-  AflTradeStatlyGradeResult,
-} from '@/lib/aflTradeIntelligence/statlyGrade';
-import type {
-  AflTradeValueDetailResponse,
-  AflTradeValueSummary,
-} from '@/types/aflTradeIntelligence';
+import type { AflTradeValueDetailResponse } from '@/types/aflTradeIntelligence';
 
 export type DraftTradeHeaderView = {
   tradeId: string;
@@ -46,10 +39,6 @@ export type DraftTradeDetailProps = {
   showOpenFullPageLink?: boolean;
   mode?: 'full' | 'inline';
   valueAnalysis?: AflTradeValueDetailResponse;
-  statlyValues?: Readonly<{
-    atTrade: AflTradeValueSummary;
-    current: AflTradeValueSummary;
-  }> | null;
 };
 
 export function assetTypeLabel(assetType: DraftTradeAssetView['assetType']): string {
@@ -77,19 +66,6 @@ function stripTrailingReceivesLabel(raw: string): string {
   if (!t) return t;
   const stripped = t.replace(/\s+receives\s*$/i, '').trim();
   return stripped.length > 0 ? stripped : t;
-}
-
-function normalizedClubName(raw: string): string {
-  return stripTrailingReceivesLabel(raw).trim().toLocaleLowerCase('en-AU');
-}
-
-export function gradeForClub(
-  result: AflTradeStatlyGradeResult | null,
-  clubName: string
-): AflTradeStatlyClubGrade | null {
-  if (!result) return null;
-  const normalized = normalizedClubName(clubName);
-  return result.clubs.find((club) => normalizedClubName(club.clubName) === normalized) ?? null;
 }
 
 export function groupAssetsByClub(
@@ -142,5 +118,3 @@ export function splitAssetsByType(assets: DraftTradeAssetView[]): {
 
   return { players, picks, futurePicks, other };
 }
-
-/** Same height for every block: avoids one section reading as “selected”. */

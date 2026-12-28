@@ -10,12 +10,6 @@ import { draftHubHeroShellClass, draftHubSkyPillClass } from '@/components/draft
 import type { DraftClubTradeRefRow } from '@/lib/draftTrades/contracts';
 import { filterClubTradeRefs } from '@/lib/draftTrades/clubTradeRefSearch';
 import {
-  statlyGradesForSummary,
-  type AflTradeStatlyClubGrade,
-} from '@/lib/aflTradeIntelligence/statlyGrade';
-import { AFL_TRADE_METHODOLOGY_HREF } from '@/types/aflTradeIntelligence/methodologyHref';
-import type { AflTradeValueSummary } from '@/types/aflTradeIntelligence';
-import {
   badgeStyles,
   buttonStyles,
   fieldLabelStyles,
@@ -23,47 +17,6 @@ import {
   textLinkStyles,
 } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
-
-export interface DraftClubTradeStatlyValues {
-  atTrade: AflTradeValueSummary;
-  current: AflTradeValueSummary;
-}
-
-function normalizedClubName(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ');
-}
-
-function clubGrade(
-  summary: AflTradeValueSummary | undefined,
-  clubName: string
-): AflTradeStatlyClubGrade | null {
-  if (!summary) return null;
-  const expectedName = normalizedClubName(clubName);
-  return (
-    statlyGradesForSummary(summary).clubs.find(
-      (club) => normalizedClubName(club.clubName) === expectedName
-    ) ?? null
-  );
-}
-
-function StatlyGradeValue({ grade }: { grade: AflTradeStatlyClubGrade | null }) {
-  if (!grade?.grade) {
-    return <span className="text-muted-foreground">Grade unavailable</span>;
-  }
-  return (
-    <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
-      <span className="border border-border bg-background px-2 py-0.5 font-semibold text-foreground">
-        {grade.grade}
-      </span>
-      {grade.state === 'provisional' ? (
-        <span className="text-xs font-semibold text-muted-foreground">Provisional</span>
-      ) : null}
-    </span>
-  );
-}
 
 function clubLinkLabel(ref: DraftClubTradeRefRow): string {
   return `${ref.title} (${ref.year}). View trade detail.`;
@@ -74,13 +27,11 @@ export function DraftClubTradeHistory({
   clubName,
   refs,
   exportYear,
-  statlyValuesByTradeId = {},
 }: {
   clubSlug: string;
   clubName: string;
   refs: DraftClubTradeRefRow[];
   exportYear: number | null;
-  statlyValuesByTradeId?: Readonly<Record<string, DraftClubTradeStatlyValues>>;
 }) {
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
@@ -209,25 +160,6 @@ export function DraftClubTradeHistory({
         </div>
       </div>
 
-      <aside
-        id="statly-trade-grade-note"
-        aria-label="Statly grade note"
-        className="border border-border bg-card p-4 text-sm leading-6 text-muted-foreground md:p-5"
-      >
-        <p>
-          At-trade grades use information available when the deal occurred. Current grades reflect
-          the latest included outcomes. Provisional grades identify incomplete or lower-confidence
-          evidence, while unavailable means coverage is below the grading threshold.{' '}
-          <Link
-            href={AFL_TRADE_METHODOLOGY_HREF}
-            className="font-semibold text-foreground underline decoration-border underline-offset-4 transition hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          >
-            Read methodology and current limits
-          </Link>
-          .
-        </p>
-      </aside>
-
       <div className="space-y-3 md:hidden">
         {filtered.map((ref) => (
           <article
@@ -252,20 +184,6 @@ export function DraftClubTradeHistory({
             <p className="mt-2 text-sm leading-snug text-muted-foreground">
               {ref.assetsRaw || 'No raw club return recorded.'}
             </p>
-            <div className="mt-3 flex flex-wrap justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
-              <span className="space-y-1">
-                <span className="block">At-trade grade</span>
-                <StatlyGradeValue
-                  grade={clubGrade(statlyValuesByTradeId[ref.tradeId]?.atTrade, clubName)}
-                />
-              </span>
-              <span className="space-y-1 text-right">
-                <span className="block">Current grade</span>
-                <StatlyGradeValue
-                  grade={clubGrade(statlyValuesByTradeId[ref.tradeId]?.current, clubName)}
-                />
-              </span>
-            </div>
           </article>
         ))}
         {filtered.length === 0 && refs.length > 0 && (
@@ -296,7 +214,8 @@ export function DraftClubTradeHistory({
           />
         ) : (
           <div className={tableStyles.frame}>
-            <table aria-describedby="statly-trade-grade-note" className={tableStyles.table}>
+            <table className={tableStyles.table}>
+              <caption className="sr-only">{clubName} trades</caption>
               <thead>
                 <tr className={tableStyles.headRow}>
                   <th scope="col" className={tableStyles.th}>
@@ -310,12 +229,6 @@ export function DraftClubTradeHistory({
                   </th>
                   <th scope="col" className={tableStyles.th}>
                     Club return (raw)
-                  </th>
-                  <th scope="col" className={cn(tableStyles.th, tableStyles.number)}>
-                    At-trade grade
-                  </th>
-                  <th scope="col" className={cn(tableStyles.th, tableStyles.number)}>
-                    Current grade
                   </th>
                 </tr>
               </thead>
@@ -335,16 +248,6 @@ export function DraftClubTradeHistory({
                     </td>
                     <td className={cn(tableStyles.td, 'min-w-48 text-muted-foreground')}>
                       {ref.assetsRaw || 'No raw club return recorded'}
-                    </td>
-                    <td className={cn(tableStyles.td, tableStyles.number)}>
-                      <StatlyGradeValue
-                        grade={clubGrade(statlyValuesByTradeId[ref.tradeId]?.atTrade, clubName)}
-                      />
-                    </td>
-                    <td className={cn(tableStyles.td, tableStyles.number)}>
-                      <StatlyGradeValue
-                        grade={clubGrade(statlyValuesByTradeId[ref.tradeId]?.current, clubName)}
-                      />
                     </td>
                   </tr>
                 ))}

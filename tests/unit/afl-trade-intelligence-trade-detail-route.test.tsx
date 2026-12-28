@@ -54,15 +54,7 @@ describe('public AFL trade detail page', () => {
 
     expect(getDraftTradeByIdMock).toHaveBeenCalledWith(tradeId);
     expect(valueDetailMock).toHaveBeenCalledWith(expect.objectContaining({ tradeId }));
-    expect(valueListMock).toHaveBeenCalledTimes(2);
-    expect(valueListMock).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({ tradeIds: [tradeId], requestedView: 'at_trade' })
-    );
-    expect(valueListMock).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({ tradeIds: [tradeId], requestedView: 'current' })
-    );
+    expect(valueListMock).not.toHaveBeenCalled();
     expect(result.props.detail).toBe(detail);
   });
 

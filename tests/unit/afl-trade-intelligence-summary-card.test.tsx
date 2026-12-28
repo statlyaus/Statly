@@ -78,8 +78,8 @@ describe('AFL trade value summary card', () => {
     expect(screen.getByText('Moderate confidence')).toBeVisible();
     expect(screen.getByText(/55% chance to finish ahead/)).toBeVisible();
     expect(screen.getByText(/10% practical-equivalence chance/)).toBeVisible();
-    expect(screen.getByLabelText('Fabricated Club A Statly grade B+')).toBeVisible();
-    expect(screen.getByLabelText('Fabricated Club B Statly grade C+')).toBeVisible();
+    expect(screen.queryByText(/grade/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/grade/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Calculated 5 Aug 2026/)).toBeVisible();
     expect(screen.getByRole('link', { name: 'Methodology' })).toHaveAttribute(
       'href',
@@ -163,22 +163,5 @@ describe('AFL trade value summary card', () => {
     render(<AflTradeValueSummaryCard valuation={valuation} calculationAsOf={null} />);
 
     expect(screen.getByText('One fabricated asset is excluded.')).toBeVisible();
-    expect(screen.getAllByText('Grade unavailable')).toHaveLength(2);
   });
-
-  it('labels grades as provisional while confidence is low', () => {
-    const valuation = numericalSummary();
-    valuation.confidence.level = 'low';
-    valuation.confidence.dimensions[0] = {
-      ...valuation.confidence.dimensions[0]!,
-      level: 'low',
-      reasonCode: 'fixture-model-low',
-      explanation: 'Fabricated low model confidence.',
-    };
-
-    render(<AflTradeValueSummaryCard valuation={valuation} calculationAsOf={null} />);
-
-    expect(screen.getAllByText('Provisional')).toHaveLength(2);
-  });
-
 });

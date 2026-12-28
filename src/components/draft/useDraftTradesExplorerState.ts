@@ -204,16 +204,6 @@ export function useDraftTradesExplorerState({
   const selectedTrade = expandedTradeId
     ? (filteredTrades.find((trade) => trade.tradeId === expandedTradeId) ?? null)
     : null;
-  const selectedAtTradeValue = selectedTrade
-    ? atTradeValueByTradeId.get(selectedTrade.tradeId)
-    : undefined;
-  const selectedCurrentValue = selectedTrade
-    ? currentValueByTradeId.get(selectedTrade.tradeId)
-    : undefined;
-  const selectedStatlyValues =
-    selectedAtTradeValue && selectedCurrentValue
-      ? { atTrade: selectedAtTradeValue, current: selectedCurrentValue }
-      : null;
 
   return {
     year,
@@ -245,7 +235,6 @@ export function useDraftTradesExplorerState({
     exportParams,
     selectedClubLabel,
     selectedTrade,
-    selectedStatlyValues,
     clearFilters,
     setYear,
     setClub,
