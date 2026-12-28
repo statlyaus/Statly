@@ -71,7 +71,7 @@ export interface AflTradeAssetLedgerProjectedSlot {
   readonly selectionNumber: number;
   readonly custodyId: string;
   readonly orderDraftYear: number;
-  /** True when the previous draft's order stands in because the pick's own draft has none. */
+  /** True when the latest earlier draft's order stands in because the pick's own draft has none. */
   readonly proxy: boolean;
 }
 

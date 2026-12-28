@@ -23,7 +23,7 @@ export interface AflTradeValueLineSlot {
 /**
  * A pick's slot at a trade of year `tradeYear` (value-line method, "Picks"), never the selection it
  * was eventually used at: the number the trade states, else rule v6's slot in the live Official AFL
- * order (the previous draft's order as a flagged proxy when its own draft has none), else the number
+ * order (the latest earlier draft's order as a flagged proxy when its own has none), else the number
  * a reviewed Footyinfo board states it held before the draft (rule v19). Null for a pick of another
  * draft type, of an earlier draft, or one nothing places.
  */

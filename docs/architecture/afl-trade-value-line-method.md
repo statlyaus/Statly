@@ -446,10 +446,10 @@ the spec above is applied; it changes none of the owner's rules.
 - **At-trade view.** Each leg carries its asset's value at the trade, beside the trade's nets; the
   per-club at-trade net is shown, never subtracted from a later one.
 - **Picks before the draft.** `V(at-trade slot)`, never the eventual selection. The at-trade slot is the
-  number the trade states, else rule v6's slot in the live Official AFL order (the previous draft's order
-  is a flagged `order_proxy`), else the reviewed board's pre-draft number (rule v19); with none the
-  point is pending (`slot_unknown`). A season end between trades takes the slot of the pick's latest hop
-  (by year, then trade id).
+  number the trade states, else rule v6's slot in the live Official AFL order (the latest earlier draft's
+  order is a flagged `order_proxy`), else the reviewed board's pre-draft number (rule v19); with none the
+  point is pending (`slot_unknown`). A season end between trades takes the slot of the pick's latest hop (by
+  year, then trade id).
 - **Picks from the draft.** A used pick is `V(used slot)` at the draft, then the drafted player's first
   stint at the drafting club. A passed pick is 0. A pick not used, including one the boards show was not spent on a bid (owner, 2026-10-21), is 0 when the ledger says it lapsed (rule R2: its latest Official AFL order number under its id, else its last trade's stated number, within `notUsedLateWindow` of the draft's last selection, or no number stated) and pending from the draft (`not_used_holder_matched_bid` when its holder matched a bid that draft, else `not_used_mid_draft`) when it stood mid-draft; one the ledger relays (rule R1) is never a line of its own: the structure's `pick_relay` link carries its legs onto the next pick id's line, and a relayed pick the structure does not link is refused. A matched-bid spent pick is its share of
   the nominee's line (at the bid slot) from the bid; before it, its own slot. The bid's last spent

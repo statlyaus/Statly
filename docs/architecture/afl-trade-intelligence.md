@@ -2020,7 +2020,7 @@ one of:
   `spent_twice`). Never estimated, and 0 only through `not_used` with `board_not_spent` above.
 - `passed`: a board-stated passed or removed pick.
 - `future`: a pick not yet drafted, with its projected slot in the live Official AFL order (rule v6's
-  lookup over the hop's own entitlement, including the previous draft's order as a proxy), or null
+  lookup over the hop's own entitlement, including the latest earlier draft's order as a proxy), or null
   when it has none.
 - `unresolved`: with a reason, when the evidence does not say. A not-used pick without access evidence
   is unresolved, since it may have matched a bid.

@@ -15,6 +15,18 @@ const LAST = HPN_DPVC_V3_LAST_SUPPORTED_PICK;
 const nationalRows = (custody: readonly Custody[], draftYear: number) =>
   custody.filter((row) => row.draftYear === draftYear && row.draftType === 'national');
 
+/** The rows of the latest national draft before `draftYear` that has an order. */
+const latestOrderBefore = (custody: readonly Custody[], draftYear: number) => {
+  const latest = custody.reduce(
+    (year, row) =>
+      row.draftType === 'national' && row.draftYear < draftYear
+        ? Math.max(year, row.draftYear)
+        : year,
+    -Infinity
+  );
+  return nationalRows(custody, latest);
+};
+
 /** Rows of one entitlement by draft round and original club; a pick with neither matches none. */
 const sameEntitlement = (round: number | null, originalClubId: string | null) => (row: Custody) =>
   round !== null &&
@@ -48,9 +60,10 @@ export interface AflTradePickOrderSlot {
  * indicative order. Its draft's custody rows with its `pickId` or with its draft, round and original
  * club, whatever their status, give the latest observation of the pick; that row must be usable and
  * name a slot from 1 to 90, so a newer disputed or unnumbered capture is never overridden by an older
- * usable one. When its draft has no order at all, the same round and original club in the previous
- * draft's order stand in as a proxy (a 2027 pick before the 2027 order exists). A pick with no
- * original club (a compensation or assistance pick) matches only by `pickId`, so it never proxies.
+ * usable one. When its draft has no order at all, the same round and original club in the latest
+ * earlier draft's order stand in as a proxy (a 2027 or 2028 pick while 2026 is the latest order). A
+ * pick with no original club (a compensation or assistance pick) matches only by `pickId`, so it
+ * never proxies.
  */
 export function aflTradePickOrderSlotOf(
   custody: readonly Custody[],
@@ -61,7 +74,7 @@ export function aflTradePickOrderSlotOf(
   const proxy = own.length === 0;
   const found = proxy
     ? latestPickCustodyObservation(
-        nationalRows(custody, asset.draftYear - 1).filter(
+        latestOrderBefore(custody, asset.draftYear).filter(
           sameEntitlement(asset.nominalRound, asset.originalClubId)
         )
       )

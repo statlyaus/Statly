@@ -93,6 +93,24 @@ describe('a pick’s slot in the Official AFL order (rule v6)', () => {
     expect(aflTradePickOrderSlotOf([previous], asset({ originalClubId: null }))).toBeUndefined();
   });
 
+  it('takes the latest earlier order as a proxy for a draft two years out', () => {
+    const rows = [
+      custody('cu-2025', { draftYear: 2025, recordedPickNumber: 3 }),
+      custody('cu-2026', { recordedPickNumber: 7 }),
+    ];
+    const pick2028 = asset({ pickId: 'pick-2028-r1-carlton', draftYear: 2028 });
+    expect(aflTradePickOrderSlotOf(rows, pick2028)).toEqual({
+      custody: rows[1],
+      selectionNumber: 7,
+      proxy: true,
+    });
+    // The latest order does not name it: an older one never stands in.
+    const otherClub = custody('cu-2027', { draftYear: 2027, originalClubId: 'essendon' });
+    expect(aflTradePickOrderSlotOf([...rows, otherClub], pick2028)).toBeUndefined();
+    // Only a later draft has an order: that is not a proxy.
+    expect(aflTradePickOrderSlotOf(rows, asset({ draftYear: 2024 }))).toBeUndefined();
+  });
+
   it('gives no slot outside HPN’s 1 to 90 or outside the national draft', () => {
     expect(
       aflTradePickOrderSlotOf([custody('cu-1', { recordedPickNumber: 91 })], asset())
