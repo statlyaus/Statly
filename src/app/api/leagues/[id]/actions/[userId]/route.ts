@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { successResponse, errorResponse, PRIVATE_NO_STORE_HEADERS } from '@/lib/apiResponse';
+import { successResponse, errorResponse } from '@/lib/apiResponse';
 import { logger } from '@/lib/logger';
-import { inActiveSeason } from '@/server/leagues/activeSeason';
 import {
   findBiteFreeze,
   holdsUnexecutedBite,
@@ -24,69 +23,6 @@ import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { verifyLeagueMembership } from '@/lib/leagueMembership';
 import { resolveCanonicalPlayerIds } from '@/server/players/playerIdentityService';
 import { dropRosterPlayerInTransaction } from '@/server/rosters/rosterDrop';
-
-// GET /api/leagues/[id]/actions/[userId] - Get user's team actions
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string; userId: string }> }
-): Promise<NextResponse> {
-  try {
-    const { id: leagueId, userId } = await params;
-
-    if (!leagueId || !userId) {
-      return errorResponse('League ID and User ID are required', 400);
-    }
-
-    const authorization = await authorizeTeamActionRequest(request, leagueId, userId);
-    if (authorization.response) {
-      return authorization.response;
-    }
-
-    // Get user's member record
-    const member = await prisma.leagueMember.findFirst({
-      where: {
-        leagueId,
-        userId,
-      },
-    });
-
-    if (!member) {
-      return errorResponse('User is not a member of this league', 404);
-    }
-
-    const actions = await prisma.teamAction.findMany({
-      where: { leagueId, ...inActiveSeason(leagueId), memberId: member.id },
-      orderBy: { createdAt: 'desc' },
-      take: 50,
-    });
-
-    const formattedActions = actions.map((action) => ({
-      id: action.id,
-      actionType: action.actionType,
-      status: action.status,
-      details: action.details,
-      targetMemberId: action.targetMemberId,
-      processingAt: action.processingAt,
-      processedAt: action.processedAt,
-      createdAt: action.createdAt,
-      updatedAt: action.updatedAt,
-    }));
-
-    return successResponse(
-      {
-        actions: formattedActions,
-      },
-      200,
-      undefined,
-      PRIVATE_NO_STORE_HEADERS
-    );
-  } catch (error) {
-    logger.error('Failed to get team actions', {
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return errorResponse('Failed to retrieve team actions', 500);
-  }
-}
 
 // POST /api/leagues/[id]/actions/[userId] - Create new team action
 export async function POST(
