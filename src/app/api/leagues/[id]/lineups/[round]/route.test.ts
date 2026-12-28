@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   loadRoundPlayerFixtures: vi.fn(),
   standingFindMany: vi.fn(),
   memberFindMany: vi.fn(),
+  matchupFindFirst: vi.fn(),
   normalizeLegacyBenchAssignments: vi.fn(),
   resolveCurrentCompetitionRoundNumber: vi.fn(),
   resolveRequestedLineupRound: vi.fn(),
@@ -55,6 +56,7 @@ vi.mock('@/lib/prisma', () => ({
     leagueLineup: { findFirst: mocks.lineupFindFirst },
     leagueStanding: { findMany: mocks.standingFindMany },
     leagueMember: { findMany: mocks.memberFindMany },
+    leagueMatchup: { findFirst: mocks.matchupFindFirst },
     injuryListSnapshot: { findFirst: mocks.injurySnapshotFindFirst },
     injuryListEntry: { findMany: mocks.injuryEntryFindMany },
   },
@@ -132,6 +134,7 @@ beforeEach(() => {
   mocks.loadRoundPlayerFixtures.mockResolvedValue({ ok: true, fixturesByPlayerId: new Map() });
   mocks.standingFindMany.mockResolvedValue([]);
   mocks.memberFindMany.mockResolvedValue([]);
+  mocks.matchupFindFirst.mockResolvedValue(null);
   mocks.ensureDefaultLineups.mockResolvedValue(0);
   mocks.getPlayers.mockResolvedValue([]);
   mocks.injurySnapshotFindFirst.mockResolvedValue(null);
@@ -694,5 +697,304 @@ describe('squad fixture context', () => {
         },
       ],
     ]);
+  });
+});
+
+describe('matchup comparison payload', () => {
+  it('computes opponent starter averages with volume-weighted pooled DE% when OPEN', async () => {
+    mocks.leagueFindUnique.mockResolvedValue({
+      activeSeasonId: 'season-1',
+      id: 'league-1',
+      ownerId: 'owner-1',
+      categoriesJson: ['goals', 'clangers', 'disposalEffPct'],
+      settings: {
+        competitionStatus: 'ACTIVE',
+        competitionRulesVersion: 1,
+        competitionRulesJson: null,
+        categoryDirectionsJson: { clangers: 'LOW_WINS' },
+        lineupSlotsJson: null,
+      },
+    });
+    mocks.loadMemberLineupRoundContext.mockResolvedValue({
+      source: 'PUBLISHED',
+      round: 2,
+      aflRound: 17,
+      phase: 'REGULAR',
+      roundStatus: 'SCHEDULED',
+      startsAt: new Date('2099-07-18T09:00:00.000Z'),
+      fallbackLockAt: null,
+      lockAt: null,
+      lockState: 'OPEN',
+      opponent: { id: 'member-2', teamName: 'Hard Ball Gets' },
+    });
+    mocks.loadMemberLineup.mockImplementation(async ({ memberId }: { memberId: string }) =>
+      memberId === 'member-2'
+        ? {
+            id: 'opp-lineup-2',
+            round: 2,
+            players: [
+              {
+                id: 'opp-1',
+                playerId: 'opp-p1',
+                slot: 'MID',
+                slotIndex: 0,
+                lockedAt: null,
+                player: { id: 'opp-p1', name: 'Opp One', club: 'GWS', position: 'MID' },
+              },
+              {
+                id: 'opp-2',
+                playerId: 'opp-p2',
+                slot: 'FWD',
+                slotIndex: 0,
+                lockedAt: null,
+                player: { id: 'opp-p2', name: 'Opp Two', club: 'Sydney', position: 'FWD' },
+              },
+              {
+                id: 'opp-3',
+                playerId: 'opp-p3',
+                slot: 'INTERCHANGE',
+                slotIndex: 0,
+                lockedAt: null,
+                player: { id: 'opp-p3', name: 'Opp Sub', club: 'Geelong', position: 'DEF' },
+              },
+            ],
+          }
+        : null
+    );
+    mocks.getPlayers.mockResolvedValue([{ id: 'opp-p1' }, { id: 'opp-p2' }]);
+    mocks.buildLeaguePlayerStatDatasetForTargets.mockReturnValue({
+      context: {
+        basis: 'PER_GAME',
+        period: 'SEASON',
+        season: 2026,
+        availableSeasons: [2026],
+        dataThrough: '2026-07-01',
+      },
+      columns: [
+        { key: 'goals', label: 'Goals', shortLabel: 'G', format: 'number', direction: 'HIGH_WINS' },
+        {
+          key: 'clangers',
+          label: 'Clangers',
+          shortLabel: 'CG',
+          format: 'number',
+          direction: 'LOW_WINS',
+        },
+        {
+          key: 'disposalEffPct',
+          label: 'Disposal Efficiency %',
+          shortLabel: 'DE%',
+          format: 'percentage',
+          direction: 'HIGH_WINS',
+        },
+      ],
+      playersById: {
+        'opp-p1': {
+          gamesPlayed: 10,
+          values: { goals: 1.5, clangers: 2, disposalEffPct: 80 },
+          ratioInputs: { disposalEffPct: { numerator: 20, denominator: 25 } },
+        },
+        'opp-p2': {
+          gamesPlayed: 10,
+          values: { goals: 2, clangers: 1.5, disposalEffPct: 50 },
+          ratioInputs: { disposalEffPct: { numerator: 5, denominator: 10 } },
+        },
+        'opp-p3': {
+          gamesPlayed: 10,
+          values: { goals: 9, clangers: 9, disposalEffPct: 10 },
+          ratioInputs: { disposalEffPct: { numerator: 1, denominator: 10 } },
+        },
+      },
+    });
+
+    const response = await GET(
+      new NextRequest('http://localhost/api/leagues/league-1/lineups/2'),
+      params
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.data.matchupComparison).toEqual({
+      mode: 'open',
+      opponentName: 'Hard Ball Gets',
+      categories: [
+        {
+          key: 'goals',
+          label: 'Goals',
+          shortLabel: 'G',
+          direction: 'HIGH_WINS',
+          yourValue: null,
+          opponentValue: 3.5,
+        },
+        {
+          key: 'clangers',
+          label: 'Clangers',
+          shortLabel: 'CG',
+          direction: 'LOW_WINS',
+          yourValue: null,
+          opponentValue: 3.5,
+        },
+        {
+          key: 'disposalEffPct',
+          label: 'Disposal Efficiency %',
+          shortLabel: 'DE%',
+          direction: 'HIGH_WINS',
+          yourValue: null,
+          // Volume-weighted pooled DE%: (20 + 5) / (25 + 10) * 100, excluding INTERCHANGE opp-p3.
+          opponentValue: (25 / 35) * 100,
+        },
+      ],
+    });
+  });
+
+  it('returns stored round category totals oriented to the viewer when LIVE or LOCKED', async () => {
+    mocks.leagueFindUnique.mockResolvedValue({
+      activeSeasonId: 'season-1',
+      id: 'league-1',
+      ownerId: 'owner-1',
+      categoriesJson: ['goals', 'clangers', 'disposalEffPct'],
+      settings: {
+        competitionStatus: 'ACTIVE',
+        competitionRulesVersion: 2,
+        competitionRulesJson: null,
+        categoryDirectionsJson: { clangers: 'LOW_WINS' },
+        lineupSlotsJson: null,
+      },
+    });
+    mocks.loadMemberLineupRoundContext.mockResolvedValue({
+      source: 'PUBLISHED',
+      round: 2,
+      aflRound: 17,
+      phase: 'REGULAR',
+      roundStatus: 'LOCKED',
+      startsAt: new Date('2026-01-01T09:00:00.000Z'),
+      fallbackLockAt: null,
+      lockAt: null,
+      lockState: 'LOCKED',
+      opponent: { id: 'member-2', teamName: 'Hard Ball Gets' },
+    });
+    // Viewer (member-1) is the away team here, so awayValue is yourValue.
+    mocks.matchupFindFirst.mockResolvedValue({
+      id: 'matchup-1',
+      homeMemberId: 'member-2',
+      awayMemberId: 'member-1',
+      scores: [
+        {
+          memberId: 'member-2',
+          categoriesJson: [
+            {
+              category: 'goals',
+              homeValue: 10,
+              awayValue: 14,
+              direction: 'HIGH_WINS',
+              winner: 'away',
+            },
+            {
+              category: 'clangers',
+              homeValue: 18,
+              awayValue: 22,
+              direction: 'LOW_WINS',
+              winner: 'home',
+            },
+            {
+              category: 'disposalEffPct',
+              homeValue: 74.5,
+              awayValue: 74.5,
+              direction: 'HIGH_WINS',
+              winner: 'draw',
+            },
+          ],
+        },
+      ],
+    });
+
+    const response = await GET(
+      new NextRequest('http://localhost/api/leagues/league-1/lineups/2'),
+      params
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(mocks.matchupFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          AND: expect.arrayContaining([
+            expect.objectContaining({ leagueId: 'league-1', fixtureVersion: 2 }),
+          ]),
+        }),
+      })
+    );
+    expect(body.data.matchupComparison).toEqual({
+      mode: 'live',
+      opponentName: 'Hard Ball Gets',
+      categories: [
+        {
+          key: 'goals',
+          label: 'Goals',
+          shortLabel: 'G',
+          direction: 'HIGH_WINS',
+          yourValue: 14,
+          opponentValue: 10,
+          result: 'won',
+        },
+        {
+          key: 'clangers',
+          label: 'Clangers',
+          shortLabel: 'CG',
+          direction: 'LOW_WINS',
+          yourValue: 22,
+          opponentValue: 18,
+          result: 'lost',
+        },
+        {
+          key: 'disposalEffPct',
+          label: 'Disposal Efficiency %',
+          shortLabel: 'DE%',
+          direction: 'HIGH_WINS',
+          yourValue: 74.5,
+          opponentValue: 74.5,
+          result: 'drawn',
+        },
+      ],
+    });
+  });
+
+  it('fails closed to null when opponent has no starters (OPEN) or no stored scores (LIVE)', async () => {
+    mocks.loadMemberLineupRoundContext.mockResolvedValue({
+      source: 'PUBLISHED',
+      round: 2,
+      aflRound: 17,
+      phase: 'REGULAR',
+      roundStatus: 'SCHEDULED',
+      startsAt: new Date('2099-07-18T09:00:00.000Z'),
+      fallbackLockAt: null,
+      lockAt: null,
+      lockState: 'OPEN',
+      opponent: { id: 'member-2', teamName: 'Hard Ball Gets' },
+    });
+
+    const openResponse = await GET(
+      new NextRequest('http://localhost/api/leagues/league-1/lineups/2'),
+      params
+    );
+    expect((await openResponse.json()).data.matchupComparison).toBeNull();
+
+    mocks.loadMemberLineupRoundContext.mockResolvedValue({
+      source: 'PUBLISHED',
+      round: 2,
+      aflRound: 17,
+      phase: 'REGULAR',
+      roundStatus: 'LOCKED',
+      startsAt: new Date('2026-01-01T09:00:00.000Z'),
+      fallbackLockAt: null,
+      lockAt: null,
+      lockState: 'LOCKED',
+      opponent: { id: 'member-2', teamName: 'Hard Ball Gets' },
+    });
+
+    const liveResponse = await GET(
+      new NextRequest('http://localhost/api/leagues/league-1/lineups/2'),
+      params
+    );
+    expect((await liveResponse.json()).data.matchupComparison).toBeNull();
   });
 });
