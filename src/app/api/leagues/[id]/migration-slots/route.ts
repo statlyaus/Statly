@@ -4,7 +4,7 @@ import { PRIVATE_NO_STORE_HEADERS } from '@/lib/apiResponse';
 import { prisma } from '@/lib/prisma';
 import { rateLimitConfigs, withRateLimit } from '@/lib/rateLimit';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
-import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
+import { getLeagueMembershipAccess } from '@/server/leagues/membership';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -36,41 +36,28 @@ export async function GET(
 
   try {
     const { id: leagueId } = await context.params;
-    const league = await prisma.league.findUnique({
-      where: { id: leagueId },
-      select: {
-        ownerId: true,
-        members: {
-          where: { userId },
-          select: { isActive: true, status: true },
-        },
-        migrationSlots: {
-          where: { status: { in: ['UNCLAIMED', 'CLAIMED'] } },
-          orderBy: [{ prevFinishRank: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
-          select: {
-            id: true,
-            teamName: true,
-            placeholderCoach: true,
-            prevFinishRank: true,
-            legacyBadge: true,
-            status: true,
-          },
-        },
-      },
-    });
-
-    const isMember =
-      league &&
-      (league.ownerId === userId || league.members.some((m) => isActivePrismaMembership(m)));
-    if (!isMember) {
+    const access = await getLeagueMembershipAccess(leagueId, userId);
+    if (!access.isMember) {
       return NextResponse.json(
         { success: false, error: 'League not found.' },
         { status: 404, headers: PRIVATE_NO_STORE_HEADERS }
       );
     }
 
+    const slots = await prisma.leagueMigrationSlot.findMany({
+      where: { leagueId, status: { in: ['UNCLAIMED', 'CLAIMED'] } },
+      orderBy: [{ prevFinishRank: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        teamName: true,
+        placeholderCoach: true,
+        prevFinishRank: true,
+        legacyBadge: true,
+        status: true,
+      },
+    });
     return NextResponse.json(
-      { success: true, data: { slots: league.migrationSlots } },
+      { success: true, data: { slots } },
       { status: 200, headers: PRIVATE_NO_STORE_HEADERS }
     );
   } catch (error) {

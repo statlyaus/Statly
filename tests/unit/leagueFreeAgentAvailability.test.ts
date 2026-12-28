@@ -5,10 +5,6 @@ const authMocks = vi.hoisted(() => ({
   getAuthenticatedUserId: vi.fn(),
 }));
 
-const leagueMembershipMocks = vi.hoisted(() => ({
-  verifyLeagueMembership: vi.fn(),
-}));
-
 const leagueAccessMocks = vi.hoisted(() => ({
   getLeagueMembershipAccess: vi.fn(),
 }));
@@ -164,14 +160,6 @@ vi.mock('../../src/lib/serverAuth', () => ({
   getAuthenticatedUserId: authMocks.getAuthenticatedUserId,
 }));
 
-vi.mock('@/lib/leagueMembership', () => ({
-  verifyLeagueMembership: leagueMembershipMocks.verifyLeagueMembership,
-}));
-
-vi.mock('../../src/lib/leagueMembership', () => ({
-  verifyLeagueMembership: leagueMembershipMocks.verifyLeagueMembership,
-}));
-
 vi.mock('@/server/leagues/membership', () => ({
   getLeagueMembershipAccess: leagueAccessMocks.getLeagueMembershipAccess,
 }));
@@ -258,7 +246,6 @@ describe('league free-agent availability uses Prisma ownership as canonical', ()
     });
 
     authMocks.getAuthenticatedUserId.mockResolvedValue('statly-dev-tester');
-    leagueMembershipMocks.verifyLeagueMembership.mockResolvedValue({ isMember: true });
     leagueAccessMocks.getLeagueMembershipAccess.mockResolvedValue({
       leagueId: 'league-1',
       userId: 'statly-dev-tester',

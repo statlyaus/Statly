@@ -2,20 +2,6 @@ import { prisma } from './prisma';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { generateDeterministicMemberId } from './memberId';
 
-export type MembershipSource = 'prisma' | 'none';
-
-export interface MembershipCheckResult {
-  isMember: boolean;
-  /** Always `prisma` for a member and `none` otherwise: Prisma is the only membership authority. */
-  source: MembershipSource;
-  /** The Prisma `LeagueMember` id, or the user id for an owner with no member row. */
-  memberDocId?: string;
-}
-
-export interface LeagueMembershipReadResult extends MembershipCheckResult {
-  data?: Record<string, unknown>;
-}
-
 export interface LeagueMembershipListItem {
   id: string;
   leagueId: string;
@@ -29,7 +15,7 @@ export interface LeagueMembershipListItem {
   joinedAt?: unknown;
   leftAt?: unknown;
   isActive: boolean;
-  source: Exclude<MembershipSource, 'none'>;
+  source: 'prisma';
 }
 
 export function getLeagueMemberDocId(leagueId: string, userId: string): string {
@@ -134,90 +120,4 @@ export async function listActiveUserLeagueMemberships(
   return memberships
     .filter(isActivePrismaMembership)
     .map((member) => toPrismaMembershipListItem(member.leagueId, member.league.ownerId, member));
-}
-
-/**
- * Reads a user's league membership data from Prisma. A league with no Prisma row, or a user with no
- * active Prisma membership who is not the league owner, is not a member. Firestore member documents
- * are a compatibility projection and never decide membership or role.
- */
-export async function getLeagueMembership(
-  leagueId: string,
-  userId: string
-): Promise<LeagueMembershipReadResult> {
-  const prismaLeague = await prisma.league.findUnique({
-    where: { id: leagueId },
-    select: {
-      ownerId: true,
-      members: {
-        where: { userId },
-        select: {
-          id: true,
-          userId: true,
-          role: true,
-          teamName: true,
-          teamLogoUrl: true,
-          teamLogoPositionX: true,
-          teamLogoPositionY: true,
-          teamLogoZoom: true,
-          joinedAt: true,
-          isActive: true,
-          status: true,
-        },
-        take: 1,
-      },
-    },
-  });
-
-  if (prismaLeague) {
-    // A removed or declined member keeps its row for history but no longer belongs to the league.
-    const member = prismaLeague.members.find(isActivePrismaMembership);
-    if (!member && prismaLeague.ownerId !== userId) {
-      return { isMember: false, source: 'none' };
-    }
-
-    const role = String(member?.role ?? 'OWNER');
-    const teamName = member?.teamName ?? 'Team';
-    const teamLogoUrl = member?.teamLogoUrl ?? undefined;
-    const teamLogoPositionX = member?.teamLogoPositionX ?? undefined;
-    const teamLogoPositionY = member?.teamLogoPositionY ?? undefined;
-    const teamLogoZoom = member?.teamLogoZoom ?? undefined;
-    const joinedAt = member?.joinedAt;
-
-    return {
-      isMember: true,
-      source: 'prisma',
-      memberDocId: member?.id ?? userId,
-      data: {
-        leagueId,
-        userId: member?.userId ?? userId,
-        role,
-        teamName,
-        teamLogoUrl,
-        teamLogoPositionX,
-        teamLogoPositionY,
-        teamLogoZoom,
-        ...(joinedAt ? { joinedAt } : {}),
-        isActive: true,
-        status: 'ACTIVE',
-      },
-    };
-  }
-
-  return { isMember: false, source: 'none' };
-}
-
-/**
- * Verify whether a given user is a member of the specified league.
- */
-export async function verifyLeagueMembership(
-  leagueId: string,
-  userId: string
-): Promise<MembershipCheckResult> {
-  const result = await getLeagueMembership(leagueId, userId);
-  return {
-    isMember: result.isMember,
-    source: result.source,
-    ...(result.memberDocId ? { memberDocId: result.memberDocId } : {}),
-  };
 }

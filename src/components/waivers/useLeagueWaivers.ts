@@ -12,30 +12,8 @@ import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 export interface LeagueWaiversProps {
   leagueId: string;
   currentUserId?: string | null;
-  initialClaims?: Array<{
-    id: string;
-    userId: string;
-    teamId: string;
-    playerId: string;
-    dropPlayerId?: string;
-    priority: number;
-    status: 'PENDING' | 'SUCCESSFUL' | 'FAILED' | 'CANCELLED';
-    createdAt: string;
-    processedAt?: string;
-    processingAt?: string;
-    settlesAt?: string;
-    bidAmount?: number;
-  }>;
-  initialSettings?: {
-    waiverSettings?: { faabBudget?: number; minimumBid?: number; system?: string };
-  };
-  availablePlayers?: PlayerOption[];
-  playersIndex?: Record<string, PlayerOption>;
   membersIndex?: Record<string, { userId: string; teamId?: string; teamName?: string }>;
   selectedCategories?: FantasyCategoryKey[];
-  categoryDirections?: Partial<Record<FantasyCategoryKey, FreeAgentCategoryDirection>>;
-  teamCategoryProfile?: WaiverTeamCategoryProfile | null;
-  initialPlayersCursor?: string | null;
   initialPlayerId?: string | null;
   timeZone?: string;
 }
@@ -77,7 +55,20 @@ type SerializedLeagueActivityItem = Omit<LeagueActivityItem, 'timestamp'> & {
   timestamp?: string;
 };
 
-type SerializedWaiverClaim = NonNullable<LeagueWaiversProps['initialClaims']>[number];
+interface SerializedWaiverClaim {
+  id: string;
+  userId: string;
+  teamId: string;
+  playerId: string;
+  dropPlayerId?: string;
+  priority: number;
+  status: 'PENDING' | 'SUCCESSFUL' | 'FAILED' | 'CANCELLED';
+  createdAt: string;
+  processedAt?: string;
+  processingAt?: string;
+  settlesAt?: string;
+  bidAmount?: number;
+}
 
 interface WaiverBootstrapResponse {
   claims?: SerializedWaiverClaim[];
@@ -85,9 +76,11 @@ interface WaiverBootstrapResponse {
   activity?: SerializedLeagueActivityItem[];
   remainingFAAB?: number;
   waiverPriority?: number;
-  initialSettings?: LeagueWaiversProps['initialSettings'];
-  availablePlayers?: NonNullable<LeagueWaiversProps['availablePlayers']>;
-  playersIndex?: NonNullable<LeagueWaiversProps['playersIndex']>;
+  initialSettings?: {
+    waiverSettings?: { faabBudget?: number; minimumBid?: number; system?: string };
+  };
+  availablePlayers?: PlayerOption[];
+  playersIndex?: Record<string, PlayerOption>;
   selectedCategories?: FantasyCategoryKey[];
   categoryDirections?: Partial<Record<FantasyCategoryKey, FreeAgentCategoryDirection>>;
   teamCategoryProfile?: WaiverTeamCategoryProfile | null;
@@ -176,53 +169,30 @@ function waiverSnapshotUrl(
 }
 
 export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: string | null) {
-  const {
-    leagueId,
-    initialClaims,
-    initialSettings: _initialSettings,
-    availablePlayers: _availablePlayers,
-    playersIndex,
-    membersIndex,
-    selectedCategories: _selectedCategories,
-    categoryDirections: _categoryDirections,
-    teamCategoryProfile: _teamCategoryProfile,
-    initialPlayersCursor,
-    initialPlayerId,
-  } = props;
-
-  const hasInitialPlayerBootstrap =
-    _availablePlayers !== undefined ||
-    playersIndex !== undefined ||
-    initialPlayersCursor !== undefined;
-  const shouldRequestInitialPlayers = !hasInitialPlayerBootstrap;
+  const { leagueId, membersIndex, initialPlayerId } = props;
 
   // Player paging state
-  const [availablePlayers, setAvailablePlayers] = useState(_availablePlayers || []);
-  const [playersIdx, setPlayersIdx] = useState(playersIndex || {});
-  const [playersCursor, setPlayersCursor] = useState<string | null | undefined>(
-    initialPlayersCursor
-  );
-  const [hasMorePlayers, setHasMorePlayers] = useState<boolean>(!!initialPlayersCursor);
+  const [availablePlayers, setAvailablePlayers] = useState<PlayerOption[]>([]);
+  const [playersIdx, setPlayersIdx] = useState<Record<string, PlayerOption>>({});
+  const [playersCursor, setPlayersCursor] = useState<string | null>(null);
+  const [hasMorePlayers, setHasMorePlayers] = useState<boolean>(false);
   const [playerPool, setPlayerPool] = useState<WaiverBootstrapResponse['playerPool']>();
   const [loadingMorePlayers, setLoadingMorePlayers] = useState<boolean>(false);
 
   // League waiver state
-  const [claims, setClaims] = useState<LeagueWaiverClaim[]>(() => {
-    if (!initialClaims) return [] as LeagueWaiverClaim[];
-    return initialClaims.map((claim) => mapClaim(leagueId, claim));
-  });
+  const [claims, setClaims] = useState<LeagueWaiverClaim[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<FantasyCategoryKey[]>(
-    _selectedCategories || []
+    props.selectedCategories ?? []
   );
   const [categoryDirections, setCategoryDirections] = useState<
     Partial<Record<FantasyCategoryKey, FreeAgentCategoryDirection>> | undefined
-  >(_categoryDirections);
+  >();
   const [teamCategoryProfile, setTeamCategoryProfile] = useState<
     WaiverTeamCategoryProfile | null | undefined
-  >(_teamCategoryProfile);
+  >();
   const [roster, setRoster] = useState<LeagueRoster | null>(null);
   const [activity, setActivity] = useState<LeagueActivityItem[]>([]);
-  const [settings, setSettings] = useState(_initialSettings);
+  const [settings, setSettings] = useState<WaiverBootstrapResponse['initialSettings']>();
   const [remainingFAAB, setRemainingFAAB] = useState<number | undefined>(undefined);
   const [waiverPriority, setWaiverPriority] = useState<number | undefined>(undefined);
   const [waiverLoadErrors, setWaiverLoadErrors] = useState<
@@ -435,7 +405,7 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
       try {
         await loadWaiverSnapshot({
           signal: controller.signal,
-          includePlayers: shouldRequestInitialPlayers,
+          includePlayers: true,
         });
       } catch (error) {
         if (controller.signal.aborted) return;
@@ -450,7 +420,7 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
     return () => {
       controller.abort();
     };
-  }, [effectiveUserId, loadWaiverSnapshot, shouldRequestInitialPlayers]);
+  }, [effectiveUserId, loadWaiverSnapshot]);
 
   const handleLoadMoreActivity = useCallback(async () => {
     if (!activityNextCursor || loadingMoreActivity) return;
@@ -474,7 +444,7 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
     try {
       setRetryingWaiverSnapshot(true);
       await loadWaiverSnapshot({
-        includePlayers: shouldRequestInitialPlayers && availablePlayers.length === 0,
+        includePlayers: availablePlayers.length === 0,
         playersQuery: wantedPlayersQuery.current,
       });
     } catch (error) {
@@ -484,12 +454,7 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
     } finally {
       setRetryingWaiverSnapshot(false);
     }
-  }, [
-    availablePlayers.length,
-    loadWaiverSnapshot,
-    retryingWaiverSnapshot,
-    shouldRequestInitialPlayers,
-  ]);
+  }, [availablePlayers.length, loadWaiverSnapshot, retryingWaiverSnapshot]);
 
   const rosterDropOptions = useMemo((): PlayerOption[] => {
     if (!roster?.playerIds?.length) return [];

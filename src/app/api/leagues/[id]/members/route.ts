@@ -8,11 +8,8 @@ import { withRequestTracing } from '@/lib/requestTracing';
 import { prisma } from '@/lib/prisma';
 import type { LeagueMember } from '@/types/leagues';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
-import {
-  listActiveLeagueMembers,
-  type LeagueMembershipListItem,
-  verifyLeagueMembership,
-} from '@/lib/leagueMembership';
+import { listActiveLeagueMembers, type LeagueMembershipListItem } from '@/lib/leagueMembership';
+import { getLeagueMembershipAccess } from '@/server/leagues/membership';
 import {
   removeLeagueMember,
   transferLeagueOwnership,
@@ -76,8 +73,8 @@ export async function GET(
       return commonErrors.notFound('League not found');
     }
 
-    const membership = await verifyLeagueMembership(leagueId, userId);
-    if (!membership.isMember) {
+    const access = await getLeagueMembershipAccess(leagueId, userId);
+    if (!access.isMember) {
       return commonErrors.forbidden('Not a member of this league');
     }
 

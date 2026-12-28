@@ -8,7 +8,7 @@ const authMocks = vi.hoisted(() => ({
 }));
 
 const membershipMocks = vi.hoisted(() => ({
-  verifyLeagueMembership: vi.fn(),
+  getLeagueMembershipAccess: vi.fn(),
 }));
 
 vi.mock('@/lib/serverAuth', () => ({
@@ -19,12 +19,12 @@ vi.mock('../../src/lib/serverAuth', () => ({
   getAuthenticatedUserId: authMocks.getAuthenticatedUserId,
 }));
 
-vi.mock('@/lib/leagueMembership', () => ({
-  verifyLeagueMembership: membershipMocks.verifyLeagueMembership,
+vi.mock('@/server/leagues/membership', () => ({
+  getLeagueMembershipAccess: membershipMocks.getLeagueMembershipAccess,
 }));
 
-vi.mock('../../src/lib/leagueMembership', () => ({
-  verifyLeagueMembership: membershipMocks.verifyLeagueMembership,
+vi.mock('../../src/server/leagues/membership', () => ({
+  getLeagueMembershipAccess: membershipMocks.getLeagueMembershipAccess,
 }));
 
 vi.mock('@/lib/prisma', () => ({
@@ -68,7 +68,7 @@ describe('team actions route architecture', () => {
     );
 
     expect(response!.status).toBe(401);
-    expect(membershipMocks.verifyLeagueMembership).not.toHaveBeenCalled();
+    expect(membershipMocks.getLeagueMembershipAccess).not.toHaveBeenCalled();
   });
 
   it('rejects URL user impersonation before Prisma work', async () => {
@@ -84,7 +84,7 @@ describe('team actions route architecture', () => {
     );
 
     expect(response!.status).toBe(403);
-    expect(membershipMocks.verifyLeagueMembership).not.toHaveBeenCalled();
+    expect(membershipMocks.getLeagueMembershipAccess).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -94,7 +94,10 @@ describe('team actions route architecture', () => {
     'rejects %s so claims and trades only enter through their own services',
     async (actionType, details) => {
       authMocks.getAuthenticatedUserId.mockResolvedValue('user-1');
-      membershipMocks.verifyLeagueMembership.mockResolvedValue({ isMember: true });
+      membershipMocks.getLeagueMembershipAccess.mockResolvedValue({
+        isMember: true,
+        memberId: 'member-1',
+      });
 
       const { POST } = await import('../../src/app/api/leagues/[id]/actions/[userId]/route');
       const response = await POST(
@@ -116,7 +119,10 @@ describe('team actions route architecture', () => {
 
   it('rejects non-object action details without silently replacing the payload', async () => {
     authMocks.getAuthenticatedUserId.mockResolvedValue('user-1');
-    membershipMocks.verifyLeagueMembership.mockResolvedValue({ isMember: true });
+    membershipMocks.getLeagueMembershipAccess.mockResolvedValue({
+      isMember: true,
+      memberId: 'member-1',
+    });
 
     const { POST } = await import('../../src/app/api/leagues/[id]/actions/[userId]/route');
     const response = await POST(

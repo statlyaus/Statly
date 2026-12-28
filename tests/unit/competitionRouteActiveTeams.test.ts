@@ -10,8 +10,10 @@ vi.mock('@/lib/serverAuth', () => ({
   getAuthenticatedUserId: vi.fn().mockResolvedValue('owner-user'),
 }));
 
-vi.mock('@/lib/leagueMembership', () => ({
-  getLeagueMembership: vi.fn().mockResolvedValue({ isMember: true }),
+vi.mock('@/server/leagues/membership', () => ({
+  getLeagueMembershipAccess: vi
+    .fn()
+    .mockResolvedValue({ isMember: true, memberId: 'member-1', canManage: true }),
 }));
 
 vi.mock('@/lib/prisma', () => ({
@@ -48,7 +50,6 @@ describe('GET /api/leagues/[id]/competition fixture teams', () => {
         rosterSize: 30,
         lineupSlotsJson: null,
       },
-      members: [{ id: 'member-1', userId: 'owner-user', isCoCommissioner: false }],
     });
     mocks.findMembers.mockReset().mockResolvedValue([]);
   });

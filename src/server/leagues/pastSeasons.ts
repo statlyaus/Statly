@@ -1,5 +1,4 @@
 import { logger } from '@/lib/logger';
-import { getLeagueMembership } from '@/lib/leagueMembership';
 import { prisma } from '@/lib/prisma';
 import {
   TEAM_SYMBOL_FRAMING_SELECT,
@@ -7,6 +6,7 @@ import {
   type TeamSymbolFraming,
 } from '@/lib/teamSymbol';
 
+import { getLeagueMembershipAccess } from './membership';
 import { FALLBACK_TEAM_NAME } from './seasonChampion';
 import { parseSeasonResult, type SeasonResult } from './seasonResult';
 
@@ -53,8 +53,8 @@ function memberIdsIn({ ladder, finals, champion }: NonNullable<PastSeason['resul
  * shows none of its old ones.
  */
 export async function loadPastSeasons(leagueId: string, userId: string): Promise<PastSeasons> {
-  const membership = await getLeagueMembership(leagueId, userId);
-  if (!membership.isMember) throw new PastSeasonsForbiddenError();
+  const access = await getLeagueMembershipAccess(leagueId, userId);
+  if (!access.isMember) throw new PastSeasonsForbiddenError();
 
   const rows = await prisma.leagueSeason.findMany({
     where: { leagueId, activeForLeague: { is: null } },
@@ -103,5 +103,5 @@ export async function loadPastSeasons(leagueId: string, userId: string): Promise
       ];
     })
   );
-  return { seasons, teams, viewerMemberId: membership.memberDocId ?? null };
+  return { seasons, teams, viewerMemberId: access.memberId };
 }

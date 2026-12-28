@@ -23,10 +23,8 @@ vi.mock('../../src/lib/prisma', () => ({
 }));
 
 import {
-  getLeagueMembership,
   listActiveLeagueMembers,
   listActiveUserLeagueMemberships,
-  verifyLeagueMembership,
 } from '../../src/lib/leagueMembership';
 
 describe('leagueMembership architecture helpers', () => {
@@ -34,107 +32,6 @@ describe('leagueMembership architecture helpers', () => {
     vi.clearAllMocks();
     prismaMocks.leagueFindUnique.mockResolvedValue(null);
     prismaMocks.leagueMemberFindMany.mockResolvedValue([]);
-  });
-
-  it('does not treat a removed member as belonging to the league', async () => {
-    prismaMocks.leagueFindUnique.mockResolvedValue({
-      ownerId: 'owner-user',
-      members: [
-        {
-          id: 'member-2',
-          userId: 'removed-user',
-          role: 'MANAGER',
-          teamName: 'Gone FC',
-          joinedAt: new Date('2026-06-01T00:00:00.000Z'),
-          isActive: false,
-          status: 'removed',
-        },
-      ],
-    });
-
-    await expect(getLeagueMembership('league-1', 'removed-user')).resolves.toEqual({
-      isMember: false,
-      source: 'none',
-    });
-    expect(adminMocks.doc).not.toHaveBeenCalled();
-  });
-
-  it('reads active Prisma league membership without touching Firestore', async () => {
-    prismaMocks.leagueFindUnique.mockResolvedValue({
-      ownerId: 'owner-user',
-      members: [
-        {
-          id: 'member-1',
-          userId: 'owner-user',
-          role: 'OWNER',
-          teamName: 'Owner Team',
-          teamLogoUrl: 'https://cdn.example.com/owner.png',
-          teamLogoPositionX: 35,
-          teamLogoPositionY: 70,
-          teamLogoZoom: 1.6,
-          joinedAt: new Date('2026-06-01T00:00:00.000Z'),
-          isActive: true,
-          status: 'ACTIVE',
-        },
-      ],
-    });
-
-    const result = await getLeagueMembership('league-1', 'owner-user');
-
-    expect(result).toEqual({
-      isMember: true,
-      source: 'prisma',
-      memberDocId: 'member-1',
-      data: {
-        leagueId: 'league-1',
-        userId: 'owner-user',
-        role: 'OWNER',
-        teamName: 'Owner Team',
-        teamLogoUrl: 'https://cdn.example.com/owner.png',
-        teamLogoPositionX: 35,
-        teamLogoPositionY: 70,
-        teamLogoZoom: 1.6,
-        joinedAt: new Date('2026-06-01T00:00:00.000Z'),
-        isActive: true,
-        status: 'ACTIVE',
-      },
-    });
-    expect(adminMocks.doc).not.toHaveBeenCalled();
-    expect(adminMocks.collection).not.toHaveBeenCalled();
-  });
-
-  it('does not treat a Firestore-only member as a member when the league has no Prisma row', async () => {
-    const firestoreMember = {
-      exists: true,
-      id: 'user-1',
-      data: () => ({ leagueId: 'league-1', userId: 'user-1', role: 'owner', isActive: true }),
-    };
-    adminMocks.doc.mockReturnValue({ get: vi.fn().mockResolvedValue(firestoreMember) });
-    adminMocks.collection.mockImplementation(() => {
-      throw new Error('Firestore must not decide membership');
-    });
-
-    await expect(verifyLeagueMembership('league-1', 'user-1')).resolves.toEqual({
-      isMember: false,
-      source: 'none',
-    });
-    await expect(getLeagueMembership('league-1', 'user-1')).resolves.toEqual({
-      isMember: false,
-      source: 'none',
-    });
-    expect(adminMocks.doc).not.toHaveBeenCalled();
-    expect(adminMocks.collection).not.toHaveBeenCalled();
-  });
-
-  it('does not treat a Firestore-only member as a member of a Prisma league', async () => {
-    prismaMocks.leagueFindUnique.mockResolvedValue({ ownerId: 'owner-user', members: [] });
-
-    await expect(verifyLeagueMembership('league-1', 'firestore-user')).resolves.toEqual({
-      isMember: false,
-      source: 'none',
-    });
-    expect(adminMocks.doc).not.toHaveBeenCalled();
-    expect(adminMocks.collection).not.toHaveBeenCalled();
   });
 
   it('lists no members for a league with no Prisma row, without reading Firestore', async () => {

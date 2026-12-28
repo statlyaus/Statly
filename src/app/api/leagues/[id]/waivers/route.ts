@@ -140,15 +140,19 @@ function toWaiverTeamCategoryProfile(
   };
 }
 
-async function loadCurrentRoster(leagueId: string, userId: string): Promise<RosterLite | null> {
+async function loadCurrentRoster(
+  leagueId: string,
+  userId: string,
+  memberId: string
+): Promise<RosterLite | null> {
   const member = await prisma.leagueMember.findFirst({
-    where: { leagueId, userId },
-    select: { id: true, teamName: true },
+    where: { id: memberId, leagueId },
+    select: { teamName: true },
   });
   if (!member) return null;
 
   const rosterRows = await prisma.leagueRosterPlayer.findMany({
-    where: { leagueId, memberId: member.id },
+    where: { leagueId, memberId },
     orderBy: [{ acquiredAt: 'asc' }, { createdAt: 'asc' }],
     select: { playerId: true, benchPosition: true, createdAt: true, updatedAt: true },
   });
@@ -171,7 +175,7 @@ async function loadCurrentRoster(leagueId: string, userId: string): Promise<Rost
   );
 
   return {
-    id: member.id,
+    id: memberId,
     userId,
     teamName: member.teamName,
     playerIds,
@@ -367,6 +371,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!access.isMember) {
     return NextResponse.json({ error: 'League membership required' }, { status: 403 });
   }
+  const { memberId } = access;
 
   try {
     const url = new URL(req.url);
@@ -396,22 +401,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const requestedPlayerId = url.searchParams.get('playerId') || undefined;
     const activityCursor = url.searchParams.get('activityCursor') || undefined;
     const activityBefore = activityCursor ? parseWaiverActivityCursor(activityCursor) : null;
-    // Claims and the FAAB balance come from Prisma. The member is looked up there too: the
-    // membership check can return a Firestore member id for leagues that exist only in Firestore.
     const [
       { selectedCategories, categoryDirections, noLosers, seasonYear },
       statsLookup,
-      member,
       injuriesMeta,
       rawTeamProfile,
     ] = await Promise.all([
       loadLeagueCategories(leagueId),
       // Only the player list shows stats, and the league overview asks for no players.
       playersLimit > 0 ? loadStatsLookup(leagueId) : null,
-      prisma.leagueMember.findFirst({
-        where: { leagueId, userId },
-        select: { id: true },
-      }),
       playersLimit > 0 ? loadLatestMatchedInjuriesWithMeta() : null,
       playersLimit > 0
         ? loadTeamCategoryProfile({ leagueId, viewerUserId: userId }).catch((error: unknown) => {
@@ -437,14 +435,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const waiverStore = new PrismaWaiverClaimStore();
     const [memberClaims, rawActivity, waiverSettings, roster, availablePlayersResult] =
       await Promise.all([
-        member ? waiverStore.loadMemberClaims(leagueId, member.id) : Promise.resolve([]),
+        waiverStore.loadMemberClaims(leagueId, memberId),
         // Activity is the league's published waiver outcomes, from Prisma.
         loadWaiverOutcomes(leagueId, {
           limit: activityLimit,
           ...(activityBefore ?? {}),
         }),
         waiverStore.loadWaiverSettings(leagueId),
-        loadCurrentRoster(leagueId, userId),
+        loadCurrentRoster(leagueId, userId, memberId),
         loadAvailablePlayers({
           leagueId,
           limit: playersLimit,
@@ -482,14 +480,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }
 
     const [remainingFAAB, waiverPriority, transactionWindow, decisionTimes] = await Promise.all([
-      member
-        ? waiverStore.loadRemainingFaab(leagueId, member.id, waiverSettings)
-        : Promise.resolve(undefined),
-      member
-        ? waiverStore.loadMemberWaiverPriority(leagueId, member.id)
-        : Promise.resolve(undefined),
+      waiverStore.loadRemainingFaab(leagueId, memberId, waiverSettings),
+      waiverStore.loadMemberWaiverPriority(leagueId, memberId),
       // The guard the claim and add routes ask, so the tab never offers a move they will refuse.
-      getTransactionWindow(leagueId, prisma, { memberId: member?.id }),
+      getTransactionWindow(leagueId, prisma, { memberId }),
       // A failed read here only leaves the days off the claims; the page still loads.
       memberClaims.some((claim) => claim.status === 'PENDING')
         ? loadClaimDecisionTimes(prisma, leagueId).catch((error: unknown) => {

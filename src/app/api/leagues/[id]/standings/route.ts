@@ -2,8 +2,8 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
 import { withJsonError } from '@/lib/apiResponse';
-import { getLeagueMembership } from '@/lib/leagueMembership';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
+import { getLeagueMembershipAccess } from '@/server/leagues/membership';
 import { loadLeagueStandingsHistory } from '@/server/leagues/standingsHistoryLoader';
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -13,14 +13,14 @@ async function loadStandings(request: NextRequest, { params }: RouteContext) {
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const { id } = await params;
-  const membership = await getLeagueMembership(id, userId);
-  if (!membership.isMember) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  const access = await getLeagueMembershipAccess(id, userId);
+  if (!access.isMember) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
   const history = await loadLeagueStandingsHistory(id);
   if (!history) return NextResponse.json({ error: 'League not found' }, { status: 404 });
 
   return NextResponse.json(
-    { success: true, data: { ...history, viewerMemberId: membership.memberDocId ?? null } },
+    { success: true, data: { ...history, viewerMemberId: access.memberId } },
     { headers: { 'Cache-Control': 'private, no-store' } }
   );
 }

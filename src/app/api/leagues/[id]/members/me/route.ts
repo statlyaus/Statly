@@ -103,8 +103,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       return NextResponse.json({ error: 'League not found' }, { status: 404 });
     }
 
-    // Team settings live on the caller's active LeagueMember row. An owner without one belongs to
-    // the league but has no team to edit, so that is a missing resource, not a forbidden one.
+    // Team settings live on the caller's active LeagueMember row. An owner without one is
+    // refused too, with a 404 that says they have no team to edit.
     const access = await getLeagueMembershipAccess(id, userId);
     if (!access.memberId) {
       return league.ownerId === userId

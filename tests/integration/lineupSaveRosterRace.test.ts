@@ -20,9 +20,6 @@ vi.mock('@/server/etl/etlRoundData', () => ({
 vi.mock('@/lib/serverAuth', () => ({
   getAuthenticatedUserId: vi.fn(async () => 'int-lineup-race-user'),
 }));
-vi.mock('@/lib/leagueMembership', () => ({
-  verifyLeagueMembership: vi.fn().mockResolvedValue({ isMember: true }),
-}));
 
 import { POST } from '@/app/api/leagues/[id]/actions/[userId]/route';
 import { prisma } from '@/lib/prisma';

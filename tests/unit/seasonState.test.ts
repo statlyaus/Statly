@@ -4,10 +4,6 @@ import { getAuthorizedLeagueSeasonState } from '@/server/leagues/seasonState';
 
 vi.mock('@/lib/prisma', () => ({ prisma: {} }));
 vi.mock('@/lib/firebaseAdmin', () => ({ adminDb: {} }));
-vi.mock('@/lib/leagueMembership', () => ({
-  getLeagueMembership: vi.fn(),
-}));
-
 function buildLeague(overrides: Record<string, unknown> = {}) {
   return {
     id: 'league-1',

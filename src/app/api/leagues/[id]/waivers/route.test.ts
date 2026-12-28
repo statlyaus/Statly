@@ -84,7 +84,7 @@ describe('GET /api/leagues/[id]/waivers available players', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getAuthenticatedUserId.mockResolvedValue('user-1');
-    mocks.getLeagueMembershipAccess.mockResolvedValue({ isMember: true });
+    mocks.getLeagueMembershipAccess.mockResolvedValue({ isMember: true, memberId: 'member-1' });
     mocks.getTransactionWindow.mockResolvedValue({ open: true });
     mocks.loadMemberClaims.mockResolvedValue([]);
     mocks.loadDraftPoolIntelligence.mockResolvedValue({
@@ -99,7 +99,7 @@ describe('GET /api/leagues/[id]/waivers available players', () => {
     });
     mocks.loadTeamCategoryProfile.mockResolvedValue(null);
     mocks.leagueFindUnique.mockResolvedValue({ categoriesJson: null, settings: null });
-    mocks.leagueMemberFindFirst.mockResolvedValue({ id: 'member-1', teamName: 'Team One' });
+    mocks.leagueMemberFindFirst.mockResolvedValue({ teamName: 'Team One' });
     mocks.leagueRosterPlayerFindMany.mockImplementation(
       ({ where }: { where: { memberId?: string } }) =>
         Promise.resolve(where.memberId ? [] : [{ playerId: 'rostered-player' }])

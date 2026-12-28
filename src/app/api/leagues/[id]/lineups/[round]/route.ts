@@ -3,7 +3,6 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
 import { withJsonError } from '@/lib/apiResponse';
-import { getLeagueMembership } from '@/lib/leagueMembership';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
@@ -34,6 +33,7 @@ import {
   saveMemberLineup,
   synchronizeLineupPlayerLocks,
 } from '@/server/leagues/lineupService';
+import { getLeagueMembershipAccess } from '@/server/leagues/membership';
 import { activeSeasonIdOf } from '@/server/leagues/activeSeason';
 import { listLatestSeasonStatPlayers } from '@/server/players/playerPoolReadModel';
 import { buildLeaguePlayerStatDatasetForTargets } from '@/server/players/readModels/leaguePlayerStatReadModel';
@@ -65,11 +65,11 @@ export async function GET(
     if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
     const { id, round } = await params;
-    const membership = await getLeagueMembership(id, userId);
-    if (!membership.isMember || !membership.memberDocId) {
+    const access = await getLeagueMembershipAccess(id, userId);
+    if (!access.isMember) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
-    const memberId = membership.memberDocId;
+    const memberId = access.memberId;
 
     const roundNumber = await resolveRoundNumber(id, round);
     if (roundNumber === null) return NextResponse.json({ error: 'Invalid round' }, { status: 400 });
@@ -79,10 +79,7 @@ export async function GET(
       loadMemberLineup({ leagueId: id, memberId, round: roundNumber }),
       prisma.league.findUnique({
         where: { id },
-        include: {
-          settings: true,
-          members: { where: { userId }, select: { isCoCommissioner: true }, take: 1 },
-        },
+        include: { settings: true },
       }),
       prisma.leagueRosterPlayer.findMany({
         where: { leagueId: id, memberId },
@@ -412,8 +409,7 @@ export async function GET(
       interchangeSlots: rules.interchangeSlots,
       lockPolicy: rules.lockPolicy,
       setupRequired,
-      canManageCompetition:
-        league.ownerId === userId || league.members[0]?.isCoCommissioner === true,
+      canManageCompetition: access.canManage,
       context: effectiveContext
         ? {
             ...effectiveContext,
@@ -440,8 +436,8 @@ export async function PATCH(
     if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
     const { id, round } = await params;
-    const membership = await getLeagueMembership(id, userId);
-    if (!membership.isMember || !membership.memberDocId) {
+    const access = await getLeagueMembershipAccess(id, userId);
+    if (!access.isMember) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -461,7 +457,7 @@ export async function PATCH(
     }
     const result = await saveMemberLineup({
       leagueId: id,
-      memberId: membership.memberDocId,
+      memberId: access.memberId,
       round: roundNumber,
       players: body.players,
       base: body.base,
