@@ -52,6 +52,8 @@ export default function WaiverFAABSystem({
     availablePlayers = [],
     rosterDropOptions = [],
     selectedCategories = [...REAL_DATA_NINE_CATEGORY_PRESET],
+    categoryDirections,
+    teamCategoryProfile,
     onLoadMorePlayers,
     loadingMorePlayers,
     hasMorePlayers,
@@ -70,8 +72,20 @@ export default function WaiverFAABSystem({
     setSearchTerm,
     positionFilter,
     setPositionFilter,
+    availabilityFilter,
+    setAvailabilityFilter,
+    minGames,
+    setMinGames,
     sortBy,
+    sortDir,
     setSortBy,
+    handleSortColumn,
+    focusCategories,
+    weakCategories,
+    isTargetingWeakCategories,
+    handleToggleFocusCategory,
+    handleToggleWeakCategories,
+    handleClearFocusCategories,
     visibleCategories,
     availablePositions,
     filteredPlayers,
@@ -95,6 +109,8 @@ export default function WaiverFAABSystem({
     availablePlayers,
     rosterDropOptions,
     selectedCategories,
+    categoryDirections,
+    teamCategoryProfile,
     minimumBid,
     pendingBids,
     onSubmitClaim,
@@ -113,7 +129,10 @@ export default function WaiverFAABSystem({
 
   const isPhone = useIsPhone();
   const [phoneRows, setPhoneRows] = useState(PHONE_PAGE_SIZE);
-  useEffect(() => setPhoneRows(PHONE_PAGE_SIZE), [searchTerm, positionFilter, sortBy]);
+  useEffect(
+    () => setPhoneRows(PHONE_PAGE_SIZE),
+    [searchTerm, positionFilter, availabilityFilter, minGames, sortBy, sortDir, focusCategories]
+  );
   const showMorePhoneRows = () => setPhoneRows((rows) => rows + PHONE_PAGE_SIZE);
   const shownPlayers = isPhone
     ? filteredPlayers.filter(
@@ -131,10 +150,18 @@ export default function WaiverFAABSystem({
   const activePendingClaimsCount =
     pendingClaimsCount ?? userClaims.filter((claim) => claim.status === 'pending').length;
 
-  const hasActiveFilters = searchTerm.trim().length > 0 || positionFilter !== 'ALL';
+  const hasActiveFilters =
+    searchTerm.trim().length > 0 ||
+    positionFilter !== 'ALL' ||
+    availabilityFilter !== 'ALL' ||
+    minGames > 0 ||
+    focusCategories.length > 0;
   const handleClearFilters = () => {
     setSearchTerm('');
     setPositionFilter('ALL');
+    setAvailabilityFilter('ALL');
+    setMinGames(0);
+    handleClearFocusCategories();
   };
 
   return (
@@ -172,14 +199,26 @@ export default function WaiverFAABSystem({
         <WaiverToolbar
           searchTerm={searchTerm}
           positionFilter={positionFilter}
+          availabilityFilter={availabilityFilter}
+          minGames={minGames}
           sortBy={sortBy}
           availablePositions={availablePositions}
+          visibleCategories={visibleCategories}
+          focusCategories={focusCategories}
+          weakCategories={weakCategories}
+          teamCategoryProfile={teamCategoryProfile}
+          isTargetingWeakCategories={isTargetingWeakCategories}
           filteredCount={shownPlayers.length}
           totalCount={searchStatus === 'idle' ? (matchingTotal ?? availablePlayers.length) : null}
           loading={searchStatus === 'searching'}
           onSearchChange={setSearchTerm}
           onPositionFilterChange={setPositionFilter}
+          onAvailabilityFilterChange={setAvailabilityFilter}
+          onMinGamesChange={setMinGames}
           onSortChange={setSortBy}
+          onToggleFocusCategory={handleToggleFocusCategory}
+          onToggleWeakCategories={handleToggleWeakCategories}
+          onClearFocusCategories={handleClearFocusCategories}
         />
 
         {searchStatus === 'failed' && <WaiverSearchFailure onRetry={onRetrySearch} />}
@@ -188,6 +227,11 @@ export default function WaiverFAABSystem({
           <WaiverPlayerTable
             players={shownPlayers}
             visibleCategories={visibleCategories}
+            categoryDirections={categoryDirections}
+            focusCategories={focusCategories}
+            sortBy={sortBy}
+            sortDir={sortDir}
+            onSortColumn={handleSortColumn}
             selectedPlayerId={selectedPlayer?.id ?? null}
             isFaab={isFaab}
             bidAmount={bidAmount}

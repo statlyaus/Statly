@@ -88,6 +88,12 @@ export default function LeagueWaiversContainer(
             availablePlayers: waivers.availablePlayers,
             rosterDropOptions: waivers.rosterDropOptions,
             selectedCategories: waivers.selectedCategories,
+            ...(waivers.categoryDirections
+              ? { categoryDirections: waivers.categoryDirections }
+              : {}),
+            ...(waivers.teamCategoryProfile
+              ? { teamCategoryProfile: waivers.teamCategoryProfile }
+              : {}),
             onLoadMorePlayers: waivers.hasMorePlayers
               ? () => {
                   void waivers.handleLoadMorePlayers();

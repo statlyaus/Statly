@@ -129,4 +129,153 @@ describe('waiver available-player page', () => {
       ids(pageAvailablePlayers(players, { limit: 2, cursor: nextCursor!, requestedPlayerId: 'p4' }))
     ).toEqual(['p1', 'p2']);
   });
+
+  it('sorts by a league category best-first, honouring LOW_WINS and keeping missing stats last on reverse', () => {
+    const pool = [
+      {
+        ...player('a', 'High Tackler', 'SYD', 'MID', 2),
+        stats: { tackles: 7.5, turnovers: 4.8 },
+        statlyZBreakdown: [
+          { category: 'tackles' as const, value: 7.5, zScore: 1.9 },
+          { category: 'turnovers' as const, value: 4.8, zScore: -1.4 },
+        ],
+      },
+      {
+        ...player('b', 'Clean User', 'COL', 'DEF', 3),
+        stats: { tackles: 3.1, turnovers: 1.2 },
+        statlyZBreakdown: [
+          { category: 'tackles' as const, value: 3.1, zScore: -0.6 },
+          { category: 'turnovers' as const, value: 1.2, zScore: 1.8 },
+        ],
+      },
+      {
+        ...player('c', 'Unplayed Rookie', 'ESS', 'FWD', 0),
+        statlyZScore: undefined,
+        stats: {},
+        statlyZBreakdown: [],
+      },
+    ];
+
+    expect(ids(pageAvailablePlayers(pool, { limit: 5, sort: 'category:tackles' }))).toEqual([
+      'a',
+      'b',
+      'c',
+    ]);
+    expect(
+      ids(pageAvailablePlayers(pool, { limit: 5, sort: 'category:tackles', sortDir: 'asc' }))
+    ).toEqual(['b', 'a', 'c']);
+    // Turnovers is LOW_WINS (zScore already negated on server; also test raw-stat fallback via categoryDirections).
+    expect(ids(pageAvailablePlayers(pool, { limit: 5, sort: 'category:turnovers' }))).toEqual([
+      'b',
+      'a',
+      'c',
+    ]);
+
+    const rawOnlyPool = pool.map(({ statlyZBreakdown: _omit, ...rest }) => rest);
+    expect(
+      ids(
+        pageAvailablePlayers(rawOnlyPool, {
+          limit: 5,
+          sort: 'category:turnovers',
+          categoryDirections: { turnovers: 'LOW_WINS' },
+        })
+      )
+    ).toEqual(['b', 'a', 'c']);
+  });
+
+  it('sorts by games played, rostered percentage, and category-need Fit Z across focused categories', () => {
+    const pool = [
+      {
+        ...player('ruck-specialist', 'Ruck Specialist', 'MEL', 'RUC', 1.2),
+        gamesPlayed: 14,
+        rosteredPct: 18,
+        statlyZBreakdown: [
+          { category: 'goals' as const, value: 0.3, zScore: -0.9 },
+          { category: 'hitouts' as const, value: 34.0, zScore: 2.6 },
+          { category: 'tackles' as const, value: 4.9, zScore: 0.8 },
+        ],
+      },
+      {
+        ...player('goal-sneak', 'Goal Sneak', 'GEE', 'FWD', 3.5),
+        gamesPlayed: 6,
+        rosteredPct: 64,
+        statlyZBreakdown: [
+          { category: 'goals' as const, value: 2.8, zScore: 2.9 },
+          { category: 'hitouts' as const, value: 0, zScore: -0.5 },
+          { category: 'tackles' as const, value: 2.4, zScore: -0.7 },
+        ],
+      },
+      {
+        ...player('debutant', 'Late Debutant', 'RIC', 'MID', 0),
+        statlyZScore: undefined,
+        gamesPlayed: 0,
+        rosteredPct: 2,
+        statlyZBreakdown: [],
+      },
+    ];
+
+    expect(ids(pageAvailablePlayers(pool, { limit: 5, sort: 'games' }))).toEqual([
+      'ruck-specialist',
+      'goal-sneak',
+      'debutant',
+    ]);
+    expect(ids(pageAvailablePlayers(pool, { limit: 5, sort: 'rosteredPct' }))).toEqual([
+      'goal-sneak',
+      'ruck-specialist',
+      'debutant',
+    ]);
+    // Overall goal-sneak (3.5) beats ruck-specialist (1.2), but focusing hitouts + tackles flips to ruck-specialist (+3.4 vs -1.2).
+    expect(
+      ids(
+        pageAvailablePlayers(pool, {
+          limit: 5,
+          sort: 'needFit',
+          focusCategories: ['hitouts', 'tackles'],
+        })
+      )
+    ).toEqual(['ruck-specialist', 'goal-sneak', 'debutant']);
+  });
+
+  it('filters by instant free-agent vs waiver status, dual-position (DPP), and minimum games', () => {
+    const pool = [
+      {
+        ...player('fa-dpp', 'Instant Dual', 'COL', 'DEF/MID', 4),
+        waiverOnly: false,
+        gamesPlayed: 12,
+      },
+      {
+        ...player('waiver-dpp', 'Held Dual', 'SYD', 'MID/FWD', 6),
+        waiverOnly: true,
+        gamesPlayed: 4,
+      },
+      {
+        ...player('fa-single', 'Instant Single', 'CAR', 'RUC', 5),
+        waiverOnly: false,
+        gamesPlayed: 2,
+      },
+    ];
+
+    expect(ids(pageAvailablePlayers(pool, { limit: 5, availability: 'FREE_AGENT' }))).toEqual([
+      'fa-single',
+      'fa-dpp',
+    ]);
+    expect(ids(pageAvailablePlayers(pool, { limit: 5, availability: 'WAIVERS' }))).toEqual([
+      'waiver-dpp',
+    ]);
+    expect(ids(pageAvailablePlayers(pool, { limit: 5, position: 'DPP' }))).toEqual([
+      'waiver-dpp',
+      'fa-dpp',
+    ]);
+    expect(ids(pageAvailablePlayers(pool, { limit: 5, minGames: 5 }))).toEqual(['fa-dpp']);
+    expect(
+      ids(
+        pageAvailablePlayers(pool, {
+          limit: 5,
+          availability: 'FREE_AGENT',
+          position: 'DPP',
+          minGames: 3,
+        })
+      )
+    ).toEqual(['fa-dpp']);
+  });
 });

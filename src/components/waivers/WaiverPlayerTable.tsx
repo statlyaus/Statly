@@ -3,11 +3,12 @@
 import React from 'react';
 import Link from 'next/link';
 
-import { CategoryLegend, phoneRow } from '@/components/players/phonePlayerRow';
+import { CategoryLegend, LegendItem, phoneRow } from '@/components/players/phonePlayerRow';
 import { ClubSquare } from '@/components/ui/ClubSquare';
 import {
   badgeStyles,
   buttonStyles,
+  focusInset,
   focusOutline,
   noTilt,
   tableStyles,
@@ -15,17 +16,26 @@ import {
 import { StatlyZInfoPopover } from '@/components/ui/StatlyZInfoPopover';
 import { getStatlyZPresentation } from '@/lib/statlyZPresentation';
 import { cn } from '@/lib/utils';
+import {
+  computeFitZScore,
+  type FreeAgentCategoryDirection,
+  type FreeAgentSortDir,
+} from '@/lib/waivers/freeAgentOrder';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import {
   ACTIONS_COLUMN_WIDTH,
   formatCategoryAverage,
+  formatPlayerExtraBadge,
+  GAMES_COLUMN_WIDTH,
   MOBILE_PLAYER_COLUMN_WIDTH,
   PLAYER_COLUMN_WIDTH,
   PROFILE_COLUMN_WIDTH,
   readCategoryAverage,
+  readPlayerRosteredPct,
   readPlayerTeam,
   STAT_COLUMN_WIDTH,
   type PlayerOption,
+  type WaiverSortKey,
 } from './waiverHelpers';
 import { NoLosersClubLine } from './WaiverPanels';
 import { WaiverClaimForm } from './WaiverClaimForm';
@@ -33,6 +43,11 @@ import { WaiverClaimForm } from './WaiverClaimForm';
 export function WaiverPlayerTable({
   players,
   visibleCategories,
+  categoryDirections,
+  focusCategories = [],
+  sortBy = 'statlyZ',
+  sortDir = 'desc',
+  onSortColumn,
   selectedPlayerId,
   isFaab = true,
   bidAmount,
@@ -51,6 +66,11 @@ export function WaiverPlayerTable({
 }: {
   players: PlayerOption[];
   visibleCategories: FantasyCategoryKey[];
+  categoryDirections?: Partial<Record<FantasyCategoryKey, FreeAgentCategoryDirection>>;
+  focusCategories?: readonly FantasyCategoryKey[];
+  sortBy?: WaiverSortKey;
+  sortDir?: FreeAgentSortDir;
+  onSortColumn?: (sort: WaiverSortKey) => void;
   selectedPlayerId: string | null;
   isFaab?: boolean;
   bidAmount: number;
@@ -68,9 +88,39 @@ export function WaiverPlayerTable({
   /** Adds and claims are closed for the league: list the players, offer no move. */
   closed?: boolean;
 }): React.JSX.Element {
+  const hasCategoryFocus = focusCategories.length > 0;
+  const focusSet = new Set(focusCategories);
+  const zHeaderSortKey: WaiverSortKey = hasCategoryFocus ? 'needFit' : 'statlyZ';
+  const zHeaderSorted = sortBy === 'statlyZ' || sortBy === 'needFit';
+
+  const ariaSort = (key: WaiverSortKey): 'ascending' | 'descending' | undefined =>
+    sortBy === key ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined;
+
+  const renderSortButton = (
+    key: WaiverSortKey,
+    srLabel: string,
+    content: React.ReactNode,
+    active = sortBy === key
+  ) => (
+    <button
+      type="button"
+      onClick={() => onSortColumn?.(key)}
+      className={cn(
+        '-mx-1.5 inline-flex min-h-11 items-center justify-end gap-1 rounded-cut px-1.5 font-semibold text-muted-foreground hover:text-foreground',
+        active && 'text-foreground',
+        focusInset
+      )}
+    >
+      <span aria-hidden="true">{content}</span>
+      <span className="sr-only">{srLabel}</span>
+      {active ? <span aria-hidden="true">{sortDir === 'asc' ? '▲' : '▼'}</span> : null}
+    </button>
+  );
+
   const statColumnCount = Math.max(visibleCategories.length, 1);
   const tableMinWidth =
     MOBILE_PLAYER_COLUMN_WIDTH +
+    GAMES_COLUMN_WIDTH +
     PROFILE_COLUMN_WIDTH +
     statColumnCount * STAT_COLUMN_WIDTH +
     ACTIONS_COLUMN_WIDTH;
@@ -94,10 +144,12 @@ export function WaiverPlayerTable({
           aria-label="Available waiver players"
         >
           <caption className="sr-only">
-            Available waiver players with Statly Z, league stats, and waiver claim actions.
+            Available waiver players with games played, Statly Z, league stats, and waiver claim
+            actions.
           </caption>
           <colgroup>
             <col style={{ width: PLAYER_COLUMN_WIDTH }} />
+            <col style={{ width: GAMES_COLUMN_WIDTH }} />
             <col style={{ width: PROFILE_COLUMN_WIDTH }} />
             {visibleCategories.length > 0 ? (
               visibleCategories.map((category) => (
@@ -125,10 +177,32 @@ export function WaiverPlayerTable({
               <th
                 scope="col"
                 rowSpan={visibleCategories.length > 0 ? 2 : 1}
-                className={cn(tableStyles.th, tableStyles.number)}
+                aria-sort={ariaSort('games')}
+                className={cn(tableStyles.th, tableStyles.number, 'px-2 py-0 align-middle')}
+              >
+                {renderSortButton(
+                  'games',
+                  'Games played',
+                  <abbr title="Games played" className="no-underline">
+                    GP
+                  </abbr>
+                )}
+              </th>
+              <th
+                scope="col"
+                rowSpan={visibleCategories.length > 0 ? 2 : 1}
+                aria-sort={
+                  zHeaderSorted ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined
+                }
+                className={cn(tableStyles.th, tableStyles.number, 'px-2 py-0 align-middle')}
               >
                 <span className="inline-flex items-center justify-end gap-1">
-                  Statly Z
+                  {renderSortButton(
+                    zHeaderSortKey,
+                    hasCategoryFocus ? 'Fit Z, Statly Z in focused categories' : 'Statly Z',
+                    hasCategoryFocus ? 'Fit Z' : 'Statly Z',
+                    zHeaderSorted
+                  )}
                   <StatlyZInfoPopover align="start" />
                 </span>
               </th>
@@ -151,20 +225,30 @@ export function WaiverPlayerTable({
               <tr className={cn(tableStyles.headRow, 'border-t border-border/70 bg-transparent')}>
                 {visibleCategories.map((category) => {
                   const categoryData = FANTASY_CATEGORIES[category];
+                  const lowWins = categoryDirections?.[category] === 'LOW_WINS';
+                  const sortKey: WaiverSortKey = `category:${category}`;
+                  const label = lowWins ? `${categoryData.label}, lower wins` : categoryData.label;
 
                   return (
                     <th
                       key={category}
                       scope="col"
-                      aria-label={categoryData.label}
+                      aria-sort={ariaSort(sortKey)}
                       className={cn(
                         tableStyles.th,
                         tableStyles.number,
-                        'border-l border-border/70 px-3 py-2 first:border-l'
+                        'border-l border-border/70 px-2 py-0 align-middle first:border-l',
+                        focusSet.has(category) && 'text-foreground'
                       )}
-                      title={categoryData.label}
+                      title={label}
                     >
-                      {categoryData.abbrev}
+                      {renderSortButton(
+                        sortKey,
+                        label,
+                        <abbr title={label} className="no-underline">
+                          {categoryData.abbrev}
+                        </abbr>
+                      )}
                     </th>
                   );
                 })}
@@ -175,7 +259,20 @@ export function WaiverPlayerTable({
             {players.map((player) => {
               const team = readPlayerTeam(player);
               const isSelected = selectedPlayerId === player.id;
-              const statlyZ = getStatlyZPresentation(player);
+              const rosteredPct = readPlayerRosteredPct(player);
+              const extraBadge = formatPlayerExtraBadge(player, focusCategories);
+              const actionVerb = player.waiverOnly === false ? 'Add' : 'Claim';
+              const statlyZ = hasCategoryFocus
+                ? getStatlyZPresentation({
+                    statlyZScore: computeFitZScore(player, focusCategories),
+                    statlyZBreakdown: (player.statlyZBreakdown ?? []).filter((entry) =>
+                      focusSet.has(entry.category)
+                    ),
+                    statlyZMissingCategories: player.statlyZMissingCategories
+                      ? player.statlyZMissingCategories.filter((cat) => focusSet.has(cat))
+                      : undefined,
+                  })
+                : getStatlyZPresentation(player);
 
               return (
                 <tr
@@ -227,7 +324,21 @@ export function WaiverPlayerTable({
                               Waivers
                             </span>
                           ) : null}
+                          {extraBadge ? (
+                            <span
+                              className={badgeStyles({
+                                tone: extraBadge.tone,
+                                size: 'xs',
+                                caps: false,
+                              })}
+                            >
+                              {extraBadge.label}
+                            </span>
+                          ) : null}
                           {team ? <ClubSquare club={team} /> : <span>Club pending</span>}
+                          {rosteredPct !== null ? (
+                            <span className="tabular-nums">{rosteredPct}% rostered</span>
+                          ) : null}
                           {player.noLosersClub ? (
                             <NoLosersClubLine club={player.noLosersClub} />
                           ) : null}
@@ -236,13 +347,25 @@ export function WaiverPlayerTable({
                     </div>
                   </th>
                   <td
-                    data-label="Statly Z"
+                    data-label="GP"
                     className={cn(
                       tableStyles.td,
                       tableStyles.number,
-                      'font-semibold',
+                      'border-l border-border/60 px-3 text-muted-foreground',
                       phoneRow.stat,
-                      phoneRow.ranked
+                      sortBy === 'games' && phoneRow.ranked
+                    )}
+                  >
+                    {typeof player.gamesPlayed === 'number' ? player.gamesPlayed : '-'}
+                  </td>
+                  <td
+                    data-label={hasCategoryFocus ? 'Fit Z' : 'Statly Z'}
+                    className={cn(
+                      tableStyles.td,
+                      tableStyles.number,
+                      'border-l border-border/60 font-semibold',
+                      phoneRow.stat,
+                      zHeaderSorted && phoneRow.ranked
                     )}
                   >
                     {statlyZ.state === 'no-data' ? 'No stats' : statlyZ.value}
@@ -256,7 +379,8 @@ export function WaiverPlayerTable({
                           tableStyles.td,
                           tableStyles.number,
                           'border-l border-border/60 px-3 font-semibold text-foreground',
-                          phoneRow.stat
+                          phoneRow.stat,
+                          sortBy === `category:${category}` && phoneRow.ranked
                         )}
                         aria-label={`${FANTASY_CATEGORIES[category].label}: ${formatCategoryAverage(
                           readCategoryAverage(player, category),
@@ -291,6 +415,8 @@ export function WaiverPlayerTable({
                     ) : isSelected ? (
                       <WaiverClaimForm
                         player={player}
+                        visibleCategories={visibleCategories}
+                        categoryDirections={categoryDirections}
                         isFaab={isFaab}
                         bidAmount={bidAmount}
                         dropPlayerId={dropPlayerId}
@@ -314,9 +440,9 @@ export function WaiverPlayerTable({
                           noTilt,
                           'min-h-11 w-full px-3 text-xs'
                         )}
-                        aria-label={`Claim ${player.name}`}
+                        aria-label={`${actionVerb} ${player.name}`}
                       >
-                        Claim
+                        {actionVerb}
                       </button>
                     )}
                   </td>
@@ -329,7 +455,9 @@ export function WaiverPlayerTable({
       <CategoryLegend
         categories={visibleCategories}
         className="border-t border-border px-3 py-3 md:hidden"
-      />
+      >
+        <LegendItem short="GP">Games played</LegendItem>
+      </CategoryLegend>
     </div>
   );
 }

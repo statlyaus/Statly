@@ -4,9 +4,13 @@ import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import {
   compareFreeAgents,
+  defaultFreeAgentSortDir,
   listFreeAgentPositions,
   matchesFreeAgentFilters,
+  type FreeAgentAvailability,
+  type FreeAgentSortDir,
 } from '@/lib/waivers/freeAgentOrder';
+import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 import {
   normalizeCategories,
   readPlayerTeam,
@@ -29,19 +33,28 @@ type UseWaiverClaimFormOptions = Required<Pick<WaiverFAABSystemProps, 'userClaim
     WaiverBudgetState,
     'currentBalance' | 'totalBudget' | 'waiverSystem' | 'waiverPriority' | 'balanceStatus'
   > &
-  Pick<WaiverPlayerPool, 'initialPlayerId' | 'positions' | 'onSearchPlayers'> &
+  Pick<
+    WaiverPlayerPool,
+    | 'initialPlayerId'
+    | 'positions'
+    | 'onSearchPlayers'
+    | 'categoryDirections'
+    | 'teamCategoryProfile'
+  > &
   Pick<WaiverFAABSystemProps, 'timeZone'> &
   Pick<WaiverClaimActions, 'onSubmitClaim' | 'onAddFreeAgent' | 'onCancelClaim'>;
 
 /**
- * Waiver wire state: search, position filter and sort over the pool, the FAAB balance shown and
- * whether it blocks bidding, and the confirm-then-submit claim flow.
+ * Waiver wire state: search, filters, category-need focus and sort over the pool, the FAAB balance
+ * shown and whether it blocks bidding, and the confirm-then-submit claim flow.
  */
 export function useWaiverClaimForm({
   userClaims,
   availablePlayers,
   rosterDropOptions,
   selectedCategories,
+  categoryDirections,
+  teamCategoryProfile,
   minimumBid,
   pendingBids,
   onSubmitClaim,
@@ -59,10 +72,108 @@ export function useWaiverClaimForm({
 }: UseWaiverClaimFormOptions) {
   const [searchTerm, setSearchTerm] = useState('');
   const [positionFilter, setPositionFilter] = useState('ALL');
-  const [sortBy, setSortBy] = useState<WaiverSortKey>('statlyZ');
+  const [availabilityFilter, setAvailabilityFilter] = useState<FreeAgentAvailability>('ALL');
+  const [minGames, setMinGames] = useState(0);
+  const [sortBy, setSortByState] = useState<WaiverSortKey>('statlyZ');
+  const [sortDir, setSortDir] = useState<FreeAgentSortDir>('desc');
+  const [focusCategories, setFocusCategories] = useState<FantasyCategoryKey[]>([]);
+
+  const visibleCategories = useMemo(
+    () => normalizeCategories(selectedCategories),
+    [selectedCategories]
+  );
+
+  const weakCategories = useMemo(() => {
+    if (!teamCategoryProfile || teamCategoryProfile.roundsPlayed <= 0) return [];
+    const visibleSet = new Set(visibleCategories);
+    return teamCategoryProfile.weakCategories.filter((cat) => visibleSet.has(cat));
+  }, [teamCategoryProfile, visibleCategories]);
+
+  const isTargetingWeakCategories = useMemo(
+    () =>
+      weakCategories.length > 0 &&
+      focusCategories.length === weakCategories.length &&
+      weakCategories.every((cat) => focusCategories.includes(cat)),
+    [focusCategories, weakCategories]
+  );
+
+  const setSortBy = (nextSort: WaiverSortKey) => {
+    setSortByState(nextSort);
+    setSortDir(defaultFreeAgentSortDir(nextSort));
+  };
+
+  const handleSortColumn = (nextSort: WaiverSortKey) => {
+    if (nextSort === sortBy) {
+      setSortDir((current) => (current === 'asc' ? 'desc' : 'asc'));
+      return;
+    }
+    setSortByState(nextSort);
+    setSortDir(defaultFreeAgentSortDir(nextSort));
+  };
+
+  const handleToggleFocusCategory = (category: FantasyCategoryKey) => {
+    setFocusCategories((current) => {
+      const exists = current.includes(category);
+      const next = exists
+        ? current.filter((item) => item !== category)
+        : visibleCategories.filter((item) => item === category || current.includes(item));
+      if (next.length > 0 && sortBy === 'statlyZ') {
+        setSortByState('needFit');
+        setSortDir('desc');
+      } else if (next.length === 0 && sortBy === 'needFit') {
+        setSortByState('statlyZ');
+        setSortDir('desc');
+      }
+      return next;
+    });
+  };
+
+  const handleToggleWeakCategories = () => {
+    if (weakCategories.length === 0) return;
+    if (isTargetingWeakCategories) {
+      setFocusCategories([]);
+      if (sortBy === 'needFit') {
+        setSortByState('statlyZ');
+        setSortDir('desc');
+      }
+      return;
+    }
+    setFocusCategories([...weakCategories]);
+    setSortByState('needFit');
+    setSortDir('desc');
+  };
+
+  const handleClearFocusCategories = () => {
+    setFocusCategories([]);
+    if (sortBy === 'needFit') {
+      setSortByState('statlyZ');
+      setSortDir('desc');
+    }
+  };
+
   useEffect(() => {
-    onSearchPlayers?.(waiverPlayersQuery({ search: searchTerm, position: positionFilter, sortBy }));
-  }, [onSearchPlayers, positionFilter, searchTerm, sortBy]);
+    onSearchPlayers?.(
+      waiverPlayersQuery({
+        search: searchTerm,
+        position: positionFilter,
+        availability: availabilityFilter,
+        minGames,
+        sortBy,
+        sortDir,
+        focusCategories,
+      })
+    );
+  }, [
+    availabilityFilter,
+    focusCategories,
+    minGames,
+    onSearchPlayers,
+    positionFilter,
+    searchTerm,
+    sortBy,
+    sortDir,
+  ]);
+
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [dropPlayerId, setDropPlayerId] = useState('');
@@ -70,28 +181,46 @@ export function useWaiverClaimForm({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<string | null>(null);
-  const visibleCategories = useMemo(
-    () => normalizeCategories(selectedCategories),
-    [selectedCategories]
-  );
+
   // The server applies the same filters and order to the whole pool; this keeps the loaded rows in
   // step while it answers.
   const loadedPlayers = useMemo(
     () => availablePlayers.map((player) => ({ ...player, club: readPlayerTeam(player) })),
     [availablePlayers]
   );
-  const availablePositions = useMemo(
-    () => ['ALL', ...(positions ?? listFreeAgentPositions(loadedPlayers))],
-    [loadedPlayers, positions]
-  );
+  const availablePositions = useMemo(() => {
+    const base = positions ?? listFreeAgentPositions(loadedPlayers);
+    return ['ALL', ...base, ...(base.includes('DPP') ? [] : ['DPP'])];
+  }, [loadedPlayers, positions]);
   const filteredPlayers = useMemo(
     () =>
       loadedPlayers
         .filter((player) =>
-          matchesFreeAgentFilters(player, { search: searchTerm, position: positionFilter })
+          matchesFreeAgentFilters(player, {
+            search: searchTerm,
+            position: positionFilter,
+            availability: availabilityFilter,
+            minGames,
+          })
         )
-        .sort(compareFreeAgents(sortBy)),
-    [loadedPlayers, positionFilter, searchTerm, sortBy]
+        .sort(
+          compareFreeAgents(sortBy, {
+            sortDir,
+            focusCategories,
+            categoryDirections,
+          })
+        ),
+    [
+      availabilityFilter,
+      categoryDirections,
+      focusCategories,
+      loadedPlayers,
+      minGames,
+      positionFilter,
+      searchTerm,
+      sortBy,
+      sortDir,
+    ]
   );
   const selectedPlayer = useMemo(
     () => availablePlayers.find((player) => player.id === selectedPlayerId) ?? null,
@@ -305,8 +434,20 @@ export function useWaiverClaimForm({
     setSearchTerm,
     positionFilter,
     setPositionFilter,
+    availabilityFilter,
+    setAvailabilityFilter,
+    minGames,
+    setMinGames,
     sortBy,
+    sortDir,
     setSortBy,
+    handleSortColumn,
+    focusCategories,
+    weakCategories,
+    isTargetingWeakCategories,
+    handleToggleFocusCategory,
+    handleToggleWeakCategories,
+    handleClearFocusCategories,
     visibleCategories,
     availablePositions,
     filteredPlayers,

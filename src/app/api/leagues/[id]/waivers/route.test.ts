@@ -12,6 +12,9 @@ const mocks = vi.hoisted(() => ({
   loadMemberClaims: vi.fn(),
   loadNoLosersClubFacts: vi.fn(),
   getTransactionWindow: vi.fn(),
+  loadDraftPoolIntelligence: vi.fn(),
+  loadLatestMatchedInjuriesWithMeta: vi.fn(),
+  loadTeamCategoryProfile: vi.fn(),
 }));
 
 vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: mocks.getAuthenticatedUserId }));
@@ -59,6 +62,18 @@ vi.mock('@/server/leagues/transactionWindow', () => ({
   getTransactionWindow: mocks.getTransactionWindow,
 }));
 
+vi.mock('@/server/players/draftPoolIntelligence', () => ({
+  loadDraftPoolIntelligence: mocks.loadDraftPoolIntelligence,
+}));
+
+vi.mock('@/server/leagues/leaguePlayerResearchReadModel', () => ({
+  loadLatestMatchedInjuriesWithMeta: mocks.loadLatestMatchedInjuriesWithMeta,
+}));
+
+vi.mock('@/server/leagues/teamCategoryProfile', () => ({
+  loadTeamCategoryProfile: mocks.loadTeamCategoryProfile,
+}));
+
 import { loadDraftPlayerStatsLookup } from '@/server/draft/readModels/draftPlayerReadModel';
 
 import { GET } from './route';
@@ -72,6 +87,17 @@ describe('GET /api/leagues/[id]/waivers available players', () => {
     mocks.getLeagueMembershipAccess.mockResolvedValue({ isMember: true });
     mocks.getTransactionWindow.mockResolvedValue({ open: true });
     mocks.loadMemberClaims.mockResolvedValue([]);
+    mocks.loadDraftPoolIntelligence.mockResolvedValue({
+      adpByPlayerId: new Map(),
+      rosteredPctByPlayerId: new Map(),
+      byeRoundsByClub: new Map(),
+    });
+    mocks.loadLatestMatchedInjuriesWithMeta.mockResolvedValue({
+      byPlayerId: new Map(),
+      detailsByPlayerId: new Map(),
+      confirmedAt: null,
+    });
+    mocks.loadTeamCategoryProfile.mockResolvedValue(null);
     mocks.leagueFindUnique.mockResolvedValue({ categoriesJson: null, settings: null });
     mocks.leagueMemberFindFirst.mockResolvedValue({ id: 'member-1', teamName: 'Team One' });
     mocks.leagueRosterPlayerFindMany.mockImplementation(
@@ -289,5 +315,153 @@ describe('GET /api/leagues/[id]/waivers available players', () => {
       ['dropped-player', undefined],
       ['free-player', fact],
     ]);
+  });
+
+  it('enriches available players with rostered %, injuries, team weak categories, and drop-player stats', async () => {
+    mocks.leagueFindUnique.mockResolvedValue({
+      categoriesJson: ['goals', 'tackles', 'turnovers'],
+      activeSeason: { year: 2026 },
+      settings: {
+        categoryDirectionsJson: { turnovers: 'LOW_WINS' },
+        leagueFormat: 'STANDARD',
+      },
+    });
+    mocks.leagueRosterPlayerFindMany.mockImplementation(
+      ({ where }: { where: { memberId?: string } }) =>
+        Promise.resolve(
+          where.memberId
+            ? [
+                {
+                  playerId: 'rostered-player',
+                  benchPosition: 1,
+                  createdAt: new Date('2026-03-01T00:00:00Z'),
+                  updatedAt: new Date('2026-03-01T00:00:00Z'),
+                },
+              ]
+            : [{ playerId: 'rostered-player' }]
+        )
+    );
+    const statLine = (goals: number, tackles: number, turnovers: number, gamesPlayed = 8) => ({
+      gamesPlayed,
+      statsSeason: 2026,
+      availableStatSeasons: [2026],
+      stats: { goals, tackles, turnovers },
+      ratioTotals: {},
+    });
+    vi.mocked(loadDraftPlayerStatsLookup).mockResolvedValueOnce({
+      byId: new Map([
+        ['dropped-player', statLine(0.5, 7.2, 2.0, 10)],
+        ['free-player', statLine(2.4, 2.8, 4.1, 4)],
+        ['rostered-player', statLine(0.8, 3.5, 3.0, 9)],
+      ]),
+    });
+    mocks.loadDraftPoolIntelligence.mockResolvedValueOnce({
+      adpByPlayerId: new Map(),
+      rosteredPctByPlayerId: new Map([
+        ['dropped-player', 72],
+        ['free-player', 19],
+      ]),
+      byeRoundsByClub: new Map(),
+    });
+    mocks.loadLatestMatchedInjuriesWithMeta.mockResolvedValueOnce({
+      byPlayerId: new Map([['dropped-player', 'questionable']]),
+      detailsByPlayerId: new Map([
+        ['dropped-player', { status: 'questionable', detail: 'Hamstring', returnLabel: 'Test' }],
+      ]),
+      confirmedAt: new Date('2026-06-01T00:00:00Z'),
+    });
+    mocks.loadTeamCategoryProfile.mockResolvedValueOnce({
+      memberId: 'member-1',
+      teamName: 'Team One',
+      roundsPlayed: 5,
+      teamCount: 8,
+      categories: [
+        { key: 'goals', label: 'Goals', average: 14, leagueAverage: 11, rank: 1, lowWins: false },
+        {
+          key: 'tackles',
+          label: 'Tackles',
+          average: 42,
+          leagueAverage: 55,
+          rank: 8,
+          lowWins: false,
+        },
+        {
+          key: 'turnovers',
+          label: 'Turnovers',
+          average: 38,
+          leagueAverage: 30,
+          rank: 7,
+          lowWins: true,
+        },
+      ],
+    });
+
+    const response = await GET(
+      new NextRequest(
+        'http://localhost/api/leagues/league-1/waivers?playersSort=needFit&playersFocus=tackles,turnovers'
+      ),
+      { params: Promise.resolve({ id: 'league-1' }) }
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.categoryDirections).toEqual({
+      goals: 'HIGH_WINS',
+      tackles: 'HIGH_WINS',
+      turnovers: 'LOW_WINS',
+    });
+    expect(body.teamCategoryProfile).toMatchObject({
+      roundsPlayed: 5,
+      teamCount: 8,
+      weakCategories: ['tackles', 'turnovers'],
+    });
+    // Focusing tackles + turnovers ranks dropped-player (7.2 T, 2.0 TO) ahead of free-player (2.8 T, 4.1 TO).
+    expect(body.availablePlayers.map((p: { id: string }) => p.id)).toEqual([
+      'dropped-player',
+      'free-player',
+    ]);
+    expect(body.availablePlayers[0]).toMatchObject({
+      id: 'dropped-player',
+      rosteredPct: 72,
+      ownership: 72,
+      injuryStatus: 'questionable',
+      injuryDetail: 'Hamstring',
+      injuryReturn: 'Test',
+      waiverOnly: true,
+    });
+    // Rostered drop candidate in playersIndex carries stats & Z-score for Add vs Drop comparison.
+    expect(body.playersIndex['rostered-player']).toMatchObject({
+      id: 'rostered-player',
+      gamesPlayed: 9,
+      stats: { goals: 0.8, tackles: 3.5, turnovers: 3 },
+    });
+    expect(typeof body.playersIndex['rostered-player'].statlyZScore).toBe('number');
+  });
+
+  it('filters the whole pool by availability and minimum games before paging', async () => {
+    const statLine = (gamesPlayed: number) => ({
+      gamesPlayed,
+      statsSeason: 2026,
+      availableStatSeasons: [2026],
+      stats: { goals: 1.5 },
+      ratioTotals: {},
+    });
+    vi.mocked(loadDraftPlayerStatsLookup).mockResolvedValue({
+      byId: new Map([
+        ['dropped-player', statLine(10)],
+        ['free-player', statLine(4)],
+      ]),
+    });
+
+    const freeOnly = await GET(
+      new NextRequest(
+        'http://localhost/api/leagues/league-1/waivers?playersAvailability=FREE_AGENT&playersMinGames=3'
+      ),
+      { params: Promise.resolve({ id: 'league-1' }) }
+    ).then((r) => r.json());
+
+    expect(freeOnly.availablePlayers.map((p: { id: string }) => p.id)).toEqual(['free-player']);
+    expect(freeOnly.playerPool.total).toBe(1);
+    expect(freeOnly.playerPool.poolSize).toBe(2);
   });
 });
