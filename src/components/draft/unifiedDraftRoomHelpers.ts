@@ -1,5 +1,6 @@
-import { parseAflPositions } from '@/lib/players/positionChange';
-import type { DraftPlayer, DraftPick, DraftSettings } from '@/types/draft';
+import { assignRosterSpots } from '@/lib/draft/autoPickRosterFit';
+import { POSITION_LIMIT_KEYS, type DraftPositionLimits } from '@/lib/draftSettings';
+import type { DraftPlayer } from '@/types/draft';
 import type { DraftLeftRailRosterSlot } from './DraftLeftRail';
 import { filterResearchPlayers } from './playerResearchModel';
 
@@ -8,16 +9,15 @@ export interface UnifiedDraftRoomProps {
   userId: string;
 }
 
+export interface RosterSlotFillItem {
+  key: string;
+  label: string;
+  filled: number;
+  total: number;
+}
+
 export type QueueMutationFeedback =
   { kind: 'error'; message: string; retryQueue: string[] } | { kind: 'success'; message: string };
-
-export function getPositiveInteger(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
-}
-
-function playerEligiblePositions(position: string | null | undefined): string[] {
-  return parseAflPositions(position);
-}
 
 export function filterDraftPlayers(
   players: DraftPlayer[],
@@ -27,108 +27,84 @@ export function filterDraftPlayers(
   return filterResearchPlayers(players, { query, positionFilter });
 }
 
+/** The team's roster spots in order, each with the player it holds; plain slots until limits load. */
 export function buildRosterSlots({
-  settings,
-  picks,
-  userMemberId,
-  userId,
+  positionLimits,
+  players,
   fallbackRosterSize,
 }: {
-  settings?: Partial<DraftSettings> | null;
-  picks: DraftPick[];
-  userMemberId: string;
-  userId: string;
+  positionLimits: DraftPositionLimits | null | undefined;
+  players: DraftPlayer[];
   fallbackRosterSize: number;
 }): DraftLeftRailRosterSlot[] {
-  const userPicks = picks
-    .filter((pick) => {
-      const pickMemberId = String(pick.member?.id ?? '');
-      const pickUserId = String(pick.member?.userId ?? '');
-
-      return (
-        (userMemberId && pickMemberId === String(userMemberId)) ||
-        (userId && pickUserId === String(userId))
-      );
-    })
-    .sort((a, b) => a.overall - b.overall);
-
   const slots: DraftLeftRailRosterSlot[] = [];
-  const startingLineup =
-    settings?.startingLineup && typeof settings.startingLineup === 'object'
-      ? settings.startingLineup
-      : null;
+  let unplaced = players;
 
-  if (startingLineup) {
-    Object.entries(startingLineup).forEach(([position, count]) => {
-      const slotCount = getPositiveInteger(count);
+  if (positionLimits) {
+    const { assignments } = assignRosterSpots(
+      positionLimits,
+      players.map((player) => player.position)
+    );
+    unplaced = players.filter((_, index) => assignments[index] === null);
 
-      for (let index = 1; index <= slotCount; index += 1) {
+    for (const spot of POSITION_LIMIT_KEYS) {
+      const holders = players.filter((_, index) => assignments[index] === spot);
+      for (let index = 0; index < positionLimits[spot]; index += 1) {
         slots.push({
-          id: `starter-${position}-${index}`,
-          label: `${position} ${index}`,
-          position,
+          ...(spot === 'BENCH'
+            ? { id: `bench-${index + 1}`, label: `Bench ${index + 1}` }
+            : {
+                id: `starter-${spot}-${index + 1}`,
+                label: `${spot} ${index + 1}`,
+                position: spot,
+              }),
+          ...(holders[index] && { player: holders[index] }),
         });
       }
-    });
-  }
-
-  const benchSize = getPositiveInteger(settings?.benchSize);
-  for (let index = 1; index <= benchSize; index += 1) {
-    slots.push({
-      id: `bench-${index}`,
-      label: `Bench ${index}`,
-    });
-  }
-
-  const minimumSlotCount = Math.max(userPicks.length, fallbackRosterSize);
-  if (slots.length === 0) {
-    for (let index = 1; index <= minimumSlotCount; index += 1) {
-      slots.push({
-        id: `roster-${index}`,
-        label: `Roster ${index}`,
-      });
     }
   }
 
-  while (slots.length < userPicks.length) {
-    const nextIndex = slots.length + 1;
+  // Players the limits have no room for keep a slot of their own, so no pick goes missing.
+  const plainSlots = positionLimits
+    ? unplaced.length
+    : Math.max(unplaced.length, fallbackRosterSize);
+  for (let index = 0; index < plainSlots; index += 1) {
+    const number = slots.length + 1;
     slots.push({
-      id: `roster-${nextIndex}`,
-      label: `Roster ${nextIndex}`,
+      id: `roster-${number}`,
+      label: `Roster ${number}`,
+      ...(unplaced[index] && { player: unplaced[index] }),
     });
   }
 
-  const assignedSlots: DraftLeftRailRosterSlot[] = slots.map((slot) => ({ ...slot }));
+  return slots;
+}
 
-  // Place each drafted player by position fit: first matching open starter slot, then any open
-  // bench/generic slot, then any remaining open slot as a last resort so no pick is ever dropped.
-  for (const pick of userPicks) {
-    const player = pick.player;
-    if (!player) continue;
+export function summarizeRosterSlotFill(
+  rosterSlots: readonly DraftLeftRailRosterSlot[]
+): RosterSlotFillItem[] {
+  const buckets = new Map<string, RosterSlotFillItem>();
 
-    const eligible = new Set(playerEligiblePositions(player.position));
-    const starterIndex = assignedSlots.findIndex(
-      (slot) => !slot.player && slot.position && eligible.has(slot.position.toUpperCase())
-    );
-    const fallbackIndex =
-      starterIndex >= 0
-        ? starterIndex
-        : assignedSlots.findIndex((slot) => !slot.player && !slot.position);
-    const targetIndex =
-      fallbackIndex >= 0 ? fallbackIndex : assignedSlots.findIndex((slot) => !slot.player);
+  for (const slot of rosterSlots) {
+    const pos = slot.position?.trim().toUpperCase();
+    const isBench = !pos && (slot.id.startsWith('bench-') || /^bench\b/i.test(slot.label));
+    if (!pos && !isBench) continue;
 
-    if (targetIndex >= 0) {
-      assignedSlots[targetIndex] = {
-        ...assignedSlots[targetIndex],
-        player: {
-          id: player.id,
-          name: player.name,
-          club: player.club,
-          position: player.position,
-        },
-      };
-    }
+    const key = pos ?? 'BENCH';
+    const label = pos ?? 'Bench';
+    const existing = buckets.get(key) ?? { key, label, filled: 0, total: 0 };
+    existing.total += 1;
+    if (slot.player) existing.filled += 1;
+    buckets.set(key, existing);
   }
 
-  return assignedSlots;
+  return Array.from(buckets.values());
+}
+
+export function formatRosterSlotFillSummary(
+  rosterSlots: readonly DraftLeftRailRosterSlot[]
+): string | null {
+  const summary = summarizeRosterSlotFill(rosterSlots);
+  if (summary.length === 0) return null;
+  return summary.map((item) => `${item.label} ${item.filled}/${item.total}`).join(' · ');
 }

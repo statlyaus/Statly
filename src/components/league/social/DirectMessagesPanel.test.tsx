@@ -2,6 +2,8 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createDirectMessageSchema } from '@/server/leagues/social/socialValidation';
+
 import DirectMessagesPanel from './DirectMessagesPanel';
 
 const authenticatedFetchMock = vi.fn();
@@ -166,6 +168,32 @@ describe('DirectMessagesPanel', () => {
     expect(other.box).toHaveValue('');
     other.unmount();
     expect((await openBox('Geelong Cats FC')).box).toHaveValue('Half a thought');
+  });
+
+  it('stops typing at the longest message the server takes', async () => {
+    const user = userEvent.setup();
+    localStorage.clear();
+    authenticatedFetchMock.mockImplementation(async () =>
+      jsonResponse({
+        success: true,
+        data: { leagueId: 'league-1', seasonId: 'season-1', latestSequence: 0, conversations: [] },
+      })
+    );
+    render(<DirectMessagesPanel {...baseProps} />);
+    await user.click(await screen.findByRole('button', { name: /new (direct )?message/i }));
+    await user.click(await screen.findByRole('button', { name: /Geelong Cats FC/ }));
+    const box = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Message Geelong Cats FC',
+    });
+
+    const accepts = (length: number) =>
+      createDirectMessageSchema.safeParse({
+        memberId: 'member-2',
+        content: 'a'.repeat(length),
+        idempotencyKey: 'dm:12345678',
+      }).success;
+    expect(accepts(box.maxLength)).toBe(true);
+    expect(accepts(box.maxLength + 1)).toBe(false);
   });
 
   it('starts a brand new DM via the coach picker and sends the first message via /direct', async () => {

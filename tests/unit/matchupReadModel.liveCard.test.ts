@@ -205,4 +205,74 @@ describe('buildMatchupCard live totals', () => {
     expect(card.status).toBe('LIVE');
     expect(card.homeCategoryWins).toBe(1);
   });
+
+  it('exposes homeRatio and awayRatio disposal volume on ratio category rows for live and final matchups', () => {
+    const ratioCategories: FantasyCategoryKey[] = ['goals', 'disposalEffPct'];
+    const ratioDirections = normalizeCategoryDirections(ratioCategories);
+    const liveCard = buildMatchupCard({
+      matchup: persistedMatchup(),
+      categories: ratioCategories,
+      categoryDirections: ratioDirections,
+      scoringMode: 'H2H_EACH_CATEGORY',
+      lineupsByMemberId,
+      totalsByPlayerId: new Map([
+        ['h1', { goals: 2, effectiveDisposals: 120, disposals: 160 }],
+        ['h2', { goals: 1, effectiveDisposals: 78, disposals: 100 }],
+        ['a1', { goals: 1, effectiveDisposals: 84, disposals: 109 }],
+      ]),
+      liveRound: { available: true, started: true },
+    });
+
+    expect(liveCard.categoryRows[0]?.homeRatio).toBeUndefined();
+    expect(liveCard.categoryRows[1]).toMatchObject({
+      category: 'disposalEffPct',
+      homeRatio: { numerator: 198, denominator: 260 },
+      awayRatio: { numerator: 84, denominator: 109 },
+      winner: 'away',
+    });
+
+    const finalCard = buildMatchupCard({
+      matchup: persistedMatchup({
+        status: 'FINAL',
+        homeCategoryWins: 1,
+        awayCategoryWins: 0,
+        scores: [
+          {
+            memberId: 'home',
+            categoriesJson: [
+              {
+                category: 'disposalEffPct',
+                homeValue: 76.2,
+                awayValue: 75.0,
+                homeRatio: { numerator: 198, denominator: 260 },
+                awayRatio: { numerator: 150, denominator: 200 },
+                direction: 'HIGH_WINS',
+                winner: 'home',
+              },
+            ],
+            categoryWins: 1,
+            categoryLosses: 0,
+            categoryDraws: 0,
+            pointsFor: 0,
+            pointsAgainst: 0,
+            matchupWin: true,
+            matchupLoss: false,
+            matchupDraw: false,
+          },
+        ],
+      }),
+      categories: ['disposalEffPct'],
+      categoryDirections: normalizeCategoryDirections(['disposalEffPct']),
+      scoringMode: 'H2H_EACH_CATEGORY',
+      lineupsByMemberId,
+      totalsByPlayerId: new Map(),
+      liveRound: { available: true, started: true },
+    });
+
+    expect(finalCard.categoryRows[0]).toMatchObject({
+      category: 'disposalEffPct',
+      homeRatio: { numerator: 198, denominator: 260 },
+      awayRatio: { numerator: 150, denominator: 200 },
+    });
+  });
 });

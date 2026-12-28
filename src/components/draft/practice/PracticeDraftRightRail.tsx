@@ -41,6 +41,76 @@ interface PracticeDraftRightRailProps {
   onClearCheatSheet: () => void;
 }
 
+interface OrderedPlayerRowProps {
+  player: PracticeDraftPlayer;
+  index: number;
+  count: number;
+  detail: string;
+  list: 'queue' | 'cheat sheet';
+  isTaken?: boolean;
+  onMove: (playerId: string, direction: -1 | 1) => void;
+  onRemove: (playerId: string) => void;
+}
+
+function OrderedPlayerRow({
+  player,
+  index,
+  count,
+  detail,
+  list,
+  isTaken = false,
+  onMove,
+  onRemove,
+}: OrderedPlayerRowProps): ReactElement {
+  const inList = list === 'queue' ? '' : ` in ${list}`;
+  return (
+    <li
+      className={`flex items-center justify-between py-2 ${
+        isTaken ? 'text-muted-foreground line-through' : ''
+      }`}
+    >
+      <div className="flex items-center gap-1.5">
+        <span className="text-muted-foreground">{index + 1}.</span>
+        <ClubSquare club={player.club} />
+        <div>
+          <div className="font-medium">{player.name}</div>
+          <div className="text-xs text-muted-foreground">
+            {player.position} · {detail}
+          </div>
+        </div>
+      </div>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => onMove(player.id, -1)}
+          disabled={index === 0}
+          aria-label={`Move ${player.name} up${inList}`}
+          className={buttonStyles({ size: 'sm' })}
+        >
+          <ArrowUp className="size-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onMove(player.id, 1)}
+          disabled={index === count - 1}
+          aria-label={`Move ${player.name} down${inList}`}
+          className={buttonStyles({ size: 'sm' })}
+        >
+          <ArrowDown className="size-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onRemove(player.id)}
+          aria-label={`Remove ${player.name} from ${list}`}
+          className={buttonStyles({ size: 'sm' })}
+        >
+          <X className="size-3.5" />
+        </button>
+      </div>
+    </li>
+  );
+}
+
 export function PracticeDraftRightRail({
   draftState,
   railTab,
@@ -263,47 +333,16 @@ export function PracticeDraftRightRail({
             ) : (
               <ul className="divide-y divide-border text-xs">
                 {queuedPlayers.map((player, index) => (
-                  <li key={player.id} className="flex items-center justify-between py-2">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-muted-foreground">{index + 1}.</span>
-                      <ClubSquare club={player.club} />
-                      <div>
-                        <div className="font-medium">{player.name}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {player.position} · Z{' '}
-                          {formatOverall(getEffectiveOverall(player, puntedCategories))}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => onMoveQueueItem(player.id, -1)}
-                        disabled={index === 0}
-                        aria-label={`Move ${player.name} up`}
-                        className={buttonStyles({ size: 'sm' })}
-                      >
-                        <ArrowUp className="size-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onMoveQueueItem(player.id, 1)}
-                        disabled={index === queuedPlayers.length - 1}
-                        aria-label={`Move ${player.name} down`}
-                        className={buttonStyles({ size: 'sm' })}
-                      >
-                        <ArrowDown className="size-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onToggleQueue(player.id)}
-                        aria-label={`Remove ${player.name} from queue`}
-                        className={buttonStyles({ size: 'sm' })}
-                      >
-                        <X className="size-3.5" />
-                      </button>
-                    </div>
-                  </li>
+                  <OrderedPlayerRow
+                    key={player.id}
+                    player={player}
+                    index={index}
+                    count={queuedPlayers.length}
+                    detail={`Z ${formatOverall(getEffectiveOverall(player, puntedCategories))}`}
+                    list="queue"
+                    onMove={onMoveQueueItem}
+                    onRemove={onToggleQueue}
+                  />
                 ))}
               </ul>
             )}
@@ -330,56 +369,19 @@ export function PracticeDraftRightRail({
                   </button>
                 </div>
                 <ul className="divide-y divide-border text-xs">
-                  {cheatSheetPlayers.map((player, index) => {
-                    const isTaken = draftedIdSet.has(player.id);
-                    return (
-                      <li
-                        key={player.id}
-                        className={`flex items-center justify-between py-2 ${
-                          isTaken ? 'text-muted-foreground line-through' : ''
-                        }`}
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-muted-foreground">{index + 1}.</span>
-                          <ClubSquare club={player.club} />
-                          <div>
-                            <div className="font-medium">{player.name}</div>
-                            <div className="text-xs text-muted-foreground">
-                              {player.position} · {formatByeRounds(player.byeRounds)}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => onMoveCheatSheetItem(player.id, -1)}
-                            disabled={index === 0}
-                            aria-label={`Move ${player.name} up in cheat sheet`}
-                            className={buttonStyles({ size: 'sm' })}
-                          >
-                            <ArrowUp className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onMoveCheatSheetItem(player.id, 1)}
-                            disabled={index === cheatSheetPlayers.length - 1}
-                            aria-label={`Move ${player.name} down in cheat sheet`}
-                            className={buttonStyles({ size: 'sm' })}
-                          >
-                            <ArrowDown className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onToggleCheatSheet(player.id)}
-                            aria-label={`Remove ${player.name} from cheat sheet`}
-                            className={buttonStyles({ size: 'sm' })}
-                          >
-                            <X className="size-3.5" />
-                          </button>
-                        </div>
-                      </li>
-                    );
-                  })}
+                  {cheatSheetPlayers.map((player, index) => (
+                    <OrderedPlayerRow
+                      key={player.id}
+                      player={player}
+                      index={index}
+                      count={cheatSheetPlayers.length}
+                      detail={formatByeRounds(player.byeRounds)}
+                      list="cheat sheet"
+                      isTaken={draftedIdSet.has(player.id)}
+                      onMove={onMoveCheatSheetItem}
+                      onRemove={onToggleCheatSheet}
+                    />
+                  ))}
                 </ul>
               </div>
             )}

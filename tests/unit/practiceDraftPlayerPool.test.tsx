@@ -74,4 +74,88 @@ describe('practice draft player pool', () => {
 
     expect(within(ruck()).getByRole('button', { name: 'No spot' })).toBeDisabled();
   });
+
+  describe('sorting', () => {
+    const rated = (name: string, rank: number, overall: number | null, goals?: number) => ({
+      id: name,
+      name,
+      club: 'Carlton',
+      position: 'MID',
+      rank,
+      overall,
+      games: 20,
+      ...(goals === undefined ? {} : { perGame: { goals } as PracticeDraftPlayer['perGame'] }),
+    });
+    const pool: PracticeDraftPlayer[] = [
+      rated('Ash', 1, 9, 1),
+      rated('Bo', 2, 5),
+      rated('Cam', 3, -2, 3),
+      rated('Dee', 4, null, 2),
+    ];
+
+    const header = (name: string) => screen.getByRole('columnheader', { name });
+    const press = (name: string) =>
+      fireEvent.click(within(header(name)).getByRole('button', { name }));
+    const order = () =>
+      within(poolTable())
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => pool.find(({ name }) => within(row).queryByText(name))?.name);
+    const sorted = () =>
+      screen
+        .getAllByRole('columnheader')
+        .filter((cell) => cell.hasAttribute('aria-sort'))
+        .map((cell) => [cell.textContent, cell.getAttribute('aria-sort')]);
+    const start = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Start practice draft' }));
+
+    beforeEach(() => {
+      render(<PracticeDraftWorkspace players={pool} statsSeason={2026} />);
+      fireEvent.change(screen.getByLabelText('Your draft position'), { target: { value: '1' } });
+      start();
+    });
+
+    it('marks every heading as a column and only the sorted one as sorted', () => {
+      for (const cell of screen.getAllByRole('columnheader')) {
+        expect(cell).toHaveAttribute('scope', 'col');
+      }
+      expect(sorted()).toEqual([['9-Cat Z▼', 'descending']]);
+    });
+
+    it('reverses on a second press and keeps players with no value last both ways', () => {
+      expect(order()).toEqual(['Ash', 'Bo', 'Cam', 'Dee']);
+      press('9-Cat Z');
+      expect(order()).toEqual(['Cam', 'Bo', 'Ash', 'Dee']);
+      expect(sorted()).toEqual([['9-Cat Z▲', 'ascending']]);
+
+      press('GLS');
+      expect(order()).toEqual(['Cam', 'Dee', 'Ash', 'Bo']);
+      expect(sorted()).toEqual([['GLS▼', 'descending']]);
+      press('GLS');
+      expect(order()).toEqual(['Ash', 'Dee', 'Cam', 'Bo']);
+      press('GLS');
+      expect(order()).toEqual(['Cam', 'Dee', 'Ash', 'Bo']);
+    });
+
+    it('starts the next draft best first after a reset', () => {
+      press('9-Cat Z');
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      start();
+      expect(order()).toEqual(['Ash', 'Bo', 'Cam', 'Dee']);
+      expect(sorted()).toEqual([['9-Cat Z▼', 'descending']]);
+    });
+
+    it('never reverses your own cheat sheet', () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save Cam to cheat sheet' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save Bo to cheat sheet' }));
+      fireEvent.click(screen.getByRole('button', { name: /^My Sheet/ }));
+      expect(order()).toEqual(['Cam', 'Bo', 'Ash', 'Dee']);
+      expect(sorted()).toEqual([]);
+
+      press('9-Cat Z');
+      expect(order()).toEqual(['Cam', 'Bo', 'Ash', 'Dee']);
+      fireEvent.click(screen.getByRole('button', { name: /^My Sheet/ }));
+      expect(order()).toEqual(['Ash', 'Bo', 'Cam', 'Dee']);
+    });
+  });
 });

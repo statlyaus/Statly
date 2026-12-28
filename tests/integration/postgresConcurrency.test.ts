@@ -269,6 +269,8 @@ describe('waiver FAAB under two writers', () => {
   });
 
   it('applies both debits when two debits race', async () => {
+    const debit = (awarded: WaiverClaim) =>
+      prisma.$transaction((tx) => store().debitFaabInTransaction(tx, awarded, FAAB));
     for (let round = 0; round < ROUNDS; round += 1) {
       await prisma.waiverPriority.deleteMany({ where: { leagueId: LEAGUE } });
       await prisma.waiverPriority.create({
@@ -276,8 +278,8 @@ describe('waiver FAAB under two writers', () => {
       });
 
       const results = await Promise.all([
-        store().debitFaab(claim({ id: 'debit-30', bidAmount: 30 }), FAAB),
-        store().debitFaab(claim({ id: 'debit-40', bidAmount: 40 }), FAAB),
+        debit(claim({ id: 'debit-30', bidAmount: 30 })),
+        debit(claim({ id: 'debit-40', bidAmount: 40 })),
       ]);
 
       expect(results, `round ${round}`).toEqual([{ ok: true }, { ok: true }]);

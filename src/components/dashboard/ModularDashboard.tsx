@@ -43,6 +43,15 @@ interface ModularDashboardProps {
 type LoadState =
   { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; home: ManagerHome };
 
+async function loadHome(userId: string, signal: AbortSignal): Promise<ManagerHome> {
+  const response = await fetchJson<{ success: boolean; data: ManagerHome }>('/api/dashboard/home', {
+    fetcher: authenticatedFetch,
+    userId,
+    signal,
+  });
+  return response.data;
+}
+
 function LadderRail({ league }: { league: ManagerHomeLeague }) {
   if (!league.ladder || league.ladder.length === 0) return null;
   const rows = league.ladder;
@@ -177,14 +186,10 @@ export default function ModularDashboard({
     const controller = new AbortController();
     setState({ kind: 'loading' });
 
-    fetchJson<{ success: boolean; data: ManagerHome }>('/api/dashboard/home', {
-      fetcher: authenticatedFetch,
-      userId: effectiveUserId,
-      signal: controller.signal,
-    })
-      .then((response) => {
+    loadHome(effectiveUserId, controller.signal)
+      .then((home) => {
         setClockOffsetMs(0);
-        setState({ kind: 'ready', home: response.data });
+        setState({ kind: 'ready', home });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -222,14 +227,10 @@ export default function ModularDashboard({
     const controller = new AbortController();
     const timer = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return;
-      fetchJson<{ success: boolean; data: ManagerHome }>('/api/dashboard/home', {
-        fetcher: authenticatedFetch,
-        userId: effectiveUserId,
-        signal: controller.signal,
-      })
-        .then((response) => {
+      loadHome(effectiveUserId, controller.signal)
+        .then((home) => {
           setClockOffsetMs(0);
-          setState({ kind: 'ready', home: response.data });
+          setState({ kind: 'ready', home });
         })
         .catch((error: unknown) => {
           if (!controller.signal.aborted) {

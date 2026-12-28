@@ -4,10 +4,12 @@
 import {
   useEffect,
   useId,
+  useImperativeHandle,
   useRef,
   useState,
   type ChangeEvent,
   type ClipboardEvent,
+  type Ref,
   type ReactElement,
 } from 'react';
 
@@ -42,6 +44,11 @@ export interface MigrationImportPayload {
   migrationSlots: MigrationSlotInput[];
 }
 
+export interface FlushedMigrationPasteResult extends MigrationImportPayload {
+  status: 'none' | 'applied' | 'invalid';
+  suggestedTeamCount?: number;
+}
+
 interface EditableMigrationRow extends ParsedMigrationSlot {
   key: string;
 }
@@ -49,6 +56,7 @@ interface EditableMigrationRow extends ParsedMigrationSlot {
 interface LeagueMigrationImportSectionProps {
   teamCount: number;
   disabled?: boolean;
+  flushRef?: Ref<() => FlushedMigrationPasteResult>;
   onTeamCountSuggest?: (nextTeamCount: number) => void;
   onLeagueNameSuggest?: (suggestedName: string) => void;
   onBusyChange?: (busy: boolean) => void;
@@ -93,6 +101,7 @@ function extractClipboardImageFile(clipboardData: DataTransfer | null): File | n
 export function LeagueMigrationImportSection({
   teamCount,
   disabled = false,
+  flushRef,
   onTeamCountSuggest,
   onLeagueNameSuggest,
   onBusyChange,
@@ -114,7 +123,10 @@ export function LeagueMigrationImportSection({
     onBusyChange?.(busy);
   };
 
-  const emitChange = (nextRows: EditableMigrationRow[], nextOwnerKey: string | null) => {
+  const toPayload = (
+    nextRows: EditableMigrationRow[],
+    nextOwnerKey: string | null
+  ): MigrationImportPayload => {
     const ownerRow = nextRows.find((row) => row.key === nextOwnerKey) ?? null;
     const ownerTeamName = ownerRow?.teamName.trim() || undefined;
     const migrationSlots: MigrationSlotInput[] = nextRows
@@ -125,7 +137,11 @@ export function LeagueMigrationImportSection({
         prevFinishRank: row.prevFinishRank,
         legacyBadge: row.legacyBadge,
       }));
-    onChange({ ownerTeamName, migrationSlots });
+    return { ownerTeamName, migrationSlots };
+  };
+
+  const emitChange = (nextRows: EditableMigrationRow[], nextOwnerKey: string | null) => {
+    onChange(toPayload(nextRows, nextOwnerKey));
   };
 
   const applyImportedSlots = (
@@ -181,6 +197,43 @@ export function LeagueMigrationImportSection({
     }
     applyImportedSlots(parsed);
   };
+
+  const handlePasteBlur = () => {
+    if (controlsDisabled || rows.length > 0 || !pasteText.trim()) return;
+    const parsed = parseMigrationPaste(pasteText);
+    if (parsed.length > 0) {
+      applyImportedSlots(parsed);
+    }
+  };
+
+  useImperativeHandle(flushRef, () => () => {
+    if (controlsDisabled || rows.length > 0 || !pasteText.trim()) {
+      return { ...toPayload(rows, ownerRowKey), status: 'none' };
+    }
+    const parsed = parseMigrationPaste(pasteText);
+    if (parsed.length === 0) {
+      setImportNotice(
+        'No team names found. Paste one team per line (for example: "1. Bayside Ballers - Lachie").'
+      );
+      return { status: 'invalid', migrationSlots: [] };
+    }
+    const editable: EditableMigrationRow[] = parsed.map((slot) => ({
+      ...slot,
+      key: makeRowKey(),
+    }));
+    const defaultOwnerKey = editable[0]?.key ?? null;
+    setRows(editable);
+    setOwnerRowKey(defaultOwnerKey);
+    setImportNotice(null);
+    onTeamCountSuggest?.(editable.length);
+    const payload = toPayload(editable, defaultOwnerKey);
+    onChange(payload);
+    return {
+      ...payload,
+      status: 'applied',
+      suggestedTeamCount: editable.length,
+    };
+  });
 
   const processScreenshotFile = async (file: File) => {
     if (controlsDisabled) return;
@@ -322,6 +375,7 @@ export function LeagueMigrationImportSection({
           value={pasteText}
           disabled={controlsDisabled}
           onChange={(event) => setPasteText(event.target.value)}
+          onBlur={handlePasteBlur}
           placeholder={
             '1. Daicos & Chill - Lachie\n2. Bontempelli FC - Bazza\n3. Spoon Collectors - Tommo'
           }

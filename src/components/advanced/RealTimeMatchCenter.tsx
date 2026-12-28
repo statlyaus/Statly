@@ -15,11 +15,6 @@ import type { LegacyPlayerStat } from '@/lib/etlIntegration';
 import { cn } from '@/lib/utils';
 import { FANTASY_CATEGORIES, REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
 
-// Types
-interface RealTimeMatchCenterProps {
-  favoriteTeams?: string[];
-}
-
 /** One live player row: the nine league categories (null when the provider did not report one). */
 interface LivePlayerRow {
   id: string;
@@ -30,17 +25,12 @@ interface LivePlayerRow {
   hitouts: number | null;
 }
 
-export default function RealTimeMatchCenter({
-  favoriteTeams: _favoriteTeams = [],
-}: RealTimeMatchCenterProps) {
+export default function RealTimeMatchCenter() {
   const [activeTab, setActiveTab] = useState<'matches' | 'live-players'>('matches');
 
   // Live data from ETL (polling)
   const { playerStats, liveMatches, isLive, isStale, lastUpdate, isLoading, error, refresh } =
-    useLiveData({
-      enablePolling: true,
-      transformToLegacy: true,
-    });
+    useLiveData();
 
   // Determine and memoize the user's timezone for consistent date formatting
   const timeZone = useMemo(() => getBrowserTimeZone(), []);

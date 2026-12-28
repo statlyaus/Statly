@@ -14,14 +14,15 @@ import {
   type FantasyCategoryKey,
 } from '@/types/fantasyCategories';
 import type { League, LeagueMember, LeagueMemberNotificationSettings } from '@/types/leagues';
-import {
-  DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES,
-  type SocialNotificationPreferences,
-} from '@/types/social';
 
 import { normalizeCategoryDirections } from './categoryDirections';
 import { normalizeLeagueFormat } from './leagueFormat';
 import { normalizeLineupSlots } from './lineupSettings';
+import {
+  isSettingsObject,
+  parseLeagueSwitches,
+  parseSocialPreferences,
+} from './notificationSettings';
 
 export type LeagueDetailSuccess = {
   ok: true;
@@ -204,54 +205,12 @@ function normalizeLeagueCategories(value: unknown): FantasyCategoryKey[] {
 function parseStoredMemberNotificationSettings(
   value: unknown
 ): LeagueMemberNotificationSettings | undefined {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
-
-  const settings = value as Record<string, unknown>;
-  const rawSocial =
-    settings.social && typeof settings.social === 'object' && !Array.isArray(settings.social)
-      ? (settings.social as Record<string, unknown>)
-      : null;
-
-  const social: SocialNotificationPreferences | undefined = rawSocial
-    ? {
-        chatInApp:
-          typeof rawSocial.chatInApp === 'boolean'
-            ? rawSocial.chatInApp
-            : DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES.chatInApp,
-        boardPosts:
-          typeof rawSocial.boardPosts === 'boolean'
-            ? rawSocial.boardPosts
-            : DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES.boardPosts,
-        ownPostReplies:
-          typeof rawSocial.ownPostReplies === 'boolean'
-            ? rawSocial.ownPostReplies
-            : DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES.ownPostReplies,
-        announcements:
-          typeof rawSocial.announcements === 'boolean'
-            ? rawSocial.announcements
-            : DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES.announcements,
-        tradeDiscussions:
-          typeof rawSocial.tradeDiscussions === 'boolean'
-            ? rawSocial.tradeDiscussions
-            : DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES.tradeDiscussions,
-        mentions:
-          typeof rawSocial.mentions === 'boolean'
-            ? rawSocial.mentions
-            : DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES.mentions,
-        systemActivityInApp:
-          typeof rawSocial.systemActivityInApp === 'boolean'
-            ? rawSocial.systemActivityInApp
-            : DEFAULT_SOCIAL_NOTIFICATION_PREFERENCES.systemActivityInApp,
-      }
-    : undefined;
+  if (!isSettingsObject(value)) return undefined;
 
   return {
-    tradePush: typeof settings.tradePush === 'boolean' ? settings.tradePush : true,
-    waiverPush: typeof settings.waiverPush === 'boolean' ? settings.waiverPush : true,
-    draftReminder: typeof settings.draftReminder === 'boolean' ? settings.draftReminder : true,
-    scoringAlerts: typeof settings.scoringAlerts === 'boolean' ? settings.scoringAlerts : true,
-    lineupReminder: settings.lineupReminder !== false,
-    emailNotifications: settings.emailNotifications !== false,
-    ...(social ? { social } : {}),
+    ...parseLeagueSwitches(value),
+    lineupReminder: value.lineupReminder !== false,
+    emailNotifications: value.emailNotifications !== false,
+    ...(isSettingsObject(value.social) ? { social: parseSocialPreferences(value) } : {}),
   };
 }

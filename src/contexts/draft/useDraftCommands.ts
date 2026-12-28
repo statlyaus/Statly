@@ -124,7 +124,8 @@ export function useDraftCommands({
         return;
       }
 
-      const player = state.availablePlayers.find((p) => String(p.id) === playerId);
+      const { availablePlayers, participants } = stateRef.current;
+      const player = availablePlayers.find((p) => String(p.id) === playerId);
       if (!player) {
         failPick('That player is no longer available.', 'choose-another');
         return;
@@ -152,7 +153,7 @@ export function useDraftCommands({
           ),
           signal: AbortSignal.timeout(PICK_COMMAND_TIMEOUT_MS),
         });
-        const pick = normalizeCommandPick(res?.data?.pick ?? res?.pick, state.participants);
+        const pick = normalizeCommandPick(res?.data?.pick ?? res?.pick, participants);
         if (!isMounted.current) return;
         if (pick) {
           const { connection } = stateRef.current;
@@ -227,8 +228,6 @@ export function useDraftCommands({
       refreshSnapshot,
       rejoin,
       resyncFromDatabase,
-      state.availablePlayers,
-      state.participants,
       stateRef,
     ]
   );
@@ -243,13 +242,14 @@ export function useDraftCommands({
         throw new Error('A queue update is already in progress');
       }
 
-      const me = state.participants.find((p) => String(p.userId) === String(userId));
+      const { participants, picks } = stateRef.current;
+      const me = participants.find((p) => String(p.userId) === String(userId));
       const targetMemberId = me ? String(me.id) : undefined;
       if (!targetMemberId) {
         throw new Error('Unable to identify your draft membership');
       }
 
-      const desiredQueue = reconcileQueueWithPicks(queue, state.picks);
+      const desiredQueue = reconcileQueueWithPicks(queue, picks);
       queueMutationInFlightRef.current = true;
       invalidatePrivateStateHydration();
       try {
@@ -300,127 +300,34 @@ export function useDraftCommands({
       hydratePrivateDraftState,
       invalidatePrivateStateHydration,
       isMounted,
-      state.participants,
-      state.picks,
+      stateRef,
       userId,
     ]
   );
 
-  const addToWatchlist = useCallback(
-    async (playerId: string) => {
+  /**
+   * Shows the player on the watchlist straight away, saves them, and puts the list back as it was
+   * if the save fails. Leaving `notes` out leaves it out of the request.
+   */
+  const saveWatchlistItem = useCallback(
+    async (playerId: string, notes?: string) => {
+      const { availablePlayers, pendingWatchlistPlayerIds, watchlistItems } = stateRef.current;
       const normalizedPlayerId = String(playerId);
-      const player = state.availablePlayers.find((entry) => String(entry.id) === String(playerId));
-      if (!player) {
-        console.warn('Player is not available to add to watchlist', { playerId });
+      if (!memberId || pendingWatchlistPlayerIds.some((id) => String(id) === normalizedPlayerId)) {
         return;
       }
 
-      if (!memberId) {
-        console.warn('Unable to identify draft membership for watchlist update');
-        return;
-      }
-
-      if (
-        state.pendingWatchlistPlayerIds.some((id) => String(id) === normalizedPlayerId) ||
-        state.watchlistItems.some((item) => String(item.playerId) === normalizedPlayerId)
-      ) {
-        return;
-      }
-
-      const nextPriority =
-        Math.max(0, ...state.watchlistItems.map((item) => Number(item.priority ?? 0))) + 1;
-      const optimisticItem = normalizeWatchlistItem(
-        {
-          id: `optimistic-watchlist-${normalizedPlayerId}`,
-          playerId: normalizedPlayerId,
-          priority: nextPriority,
-          addedAt: new Date().toISOString(),
-        },
-        player,
-        nextPriority
-      );
-
-      dispatch({ type: 'SET_WATCHLIST_PENDING', playerId: normalizedPlayerId, pending: true });
-      invalidatePrivateStateHydration();
-      if (optimisticItem) {
-        dispatch({ type: 'MERGE_WATCHLIST_ITEM', item: optimisticItem });
-      }
-
-      try {
-        const res = await fetchApi(`drafts/${draftId}/watchlist`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            playerId,
-            priority: nextPriority,
-          }),
-        });
-
-        const persistedItem = normalizeWatchlistItem(
-          res?.data?.watchlistItem ?? res?.watchlistItem,
-          player,
-          nextPriority
-        );
-
-        if (persistedItem) {
-          dispatch({
-            type: 'MERGE_WATCHLIST_ITEM',
-            item: persistedItem,
-          });
-        } else {
-          await hydratePrivateDraftState(memberId);
-        }
-      } catch (err: unknown) {
-        // Never dispatch fatal SET_ERROR for a watchlist failure (that would unmount the live draft room).
-        console.warn('Failed to add player to watchlist', err);
-        dispatch({ type: 'REMOVE_WATCHLIST_ITEM', playerId: normalizedPlayerId });
-      } finally {
-        if (isMounted.current) {
-          dispatch({
-            type: 'SET_WATCHLIST_PENDING',
-            playerId: normalizedPlayerId,
-            pending: false,
-          });
-        }
-      }
-    },
-    [
-      dispatch,
-      draftId,
-      hydratePrivateDraftState,
-      invalidatePrivateStateHydration,
-      isMounted,
-      memberId,
-      state.availablePlayers,
-      state.pendingWatchlistPlayerIds,
-      state.watchlistItems,
-    ]
-  );
-
-  const saveWatchlistNote = useCallback(
-    async (playerId: string, notes: string) => {
-      const normalizedPlayerId = String(playerId);
-      if (!memberId) return;
-      if (state.pendingWatchlistPlayerIds.some((id) => String(id) === normalizedPlayerId)) {
-        return;
-      }
-
-      const existing = state.watchlistItems.find(
-        (item) => String(item.playerId) === normalizedPlayerId
-      );
-      const player = state.availablePlayers.find(
-        (entry) => String(entry.id) === normalizedPlayerId
-      );
+      const existing = watchlistItems.find((item) => String(item.playerId) === normalizedPlayerId);
+      const player = availablePlayers.find((entry) => String(entry.id) === normalizedPlayerId);
       const priority =
         existing?.priority ??
-        Math.max(0, ...state.watchlistItems.map((item) => Number(item.priority ?? 0))) + 1;
-      const trimmedNotes = notes.trim();
+        Math.max(0, ...watchlistItems.map((item) => Number(item.priority ?? 0))) + 1;
       const optimisticItem = normalizeWatchlistItem(
         {
           id: existing?.id ?? `optimistic-watchlist-${normalizedPlayerId}`,
           playerId: normalizedPlayerId,
           priority,
-          notes: trimmedNotes || undefined,
+          notes: notes || undefined,
           addedAt: existing?.addedAt ?? new Date().toISOString(),
           player: existing?.player,
         },
@@ -438,11 +345,7 @@ export function useDraftCommands({
         const res = await fetchApi(`drafts/${draftId}/watchlist`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            playerId: normalizedPlayerId,
-            ...(existing ? {} : { priority }),
-            notes: trimmedNotes,
-          }),
+          body: JSON.stringify({ playerId, ...(existing ? {} : { priority }), notes }),
         });
 
         const persistedItem = normalizeWatchlistItem(
@@ -456,13 +359,12 @@ export function useDraftCommands({
           await hydratePrivateDraftState(memberId);
         }
       } catch (err: unknown) {
-        console.warn('Failed to save watchlist note', err);
-        if (existing) {
-          dispatch({ type: 'MERGE_WATCHLIST_ITEM', item: existing });
-        } else {
-          dispatch({ type: 'REMOVE_WATCHLIST_ITEM', playerId: normalizedPlayerId });
-        }
-        throw err instanceof Error ? err : new Error('Failed to save watchlist note');
+        dispatch(
+          existing
+            ? { type: 'MERGE_WATCHLIST_ITEM', item: existing }
+            : { type: 'REMOVE_WATCHLIST_ITEM', playerId: normalizedPlayerId }
+        );
+        throw err;
       } finally {
         if (isMounted.current) {
           dispatch({ type: 'SET_WATCHLIST_PENDING', playerId: normalizedPlayerId, pending: false });
@@ -476,25 +378,61 @@ export function useDraftCommands({
       invalidatePrivateStateHydration,
       isMounted,
       memberId,
-      state.availablePlayers,
-      state.pendingWatchlistPlayerIds,
-      state.watchlistItems,
+      stateRef,
     ]
+  );
+
+  const addToWatchlist = useCallback(
+    async (playerId: string) => {
+      const { availablePlayers, watchlistItems } = stateRef.current;
+      if (!availablePlayers.some((entry) => String(entry.id) === String(playerId))) {
+        console.warn('Player is not available to add to watchlist', { playerId });
+        return;
+      }
+
+      if (!memberId) {
+        console.warn('Unable to identify draft membership for watchlist update');
+        return;
+      }
+
+      if (watchlistItems.some((item) => String(item.playerId) === String(playerId))) return;
+
+      try {
+        await saveWatchlistItem(playerId);
+      } catch (err: unknown) {
+        // Never dispatch fatal SET_ERROR for a watchlist failure (that would unmount the live draft room).
+        console.warn('Failed to add player to watchlist', err);
+      }
+    },
+    [memberId, saveWatchlistItem, stateRef]
+  );
+
+  const saveWatchlistNote = useCallback(
+    async (playerId: string, notes: string) => {
+      try {
+        await saveWatchlistItem(String(playerId), notes.trim());
+      } catch (err: unknown) {
+        console.warn('Failed to save watchlist note', err);
+        throw err instanceof Error ? err : new Error('Failed to save watchlist note');
+      }
+    },
+    [saveWatchlistItem]
   );
 
   const removeFromWatchlist = useCallback(
     async (playerId: string) => {
+      const { pendingWatchlistPlayerIds, watchlistItems } = stateRef.current;
       const normalizedPlayerId = String(playerId);
       if (!memberId) {
         console.warn('Unable to identify draft membership for watchlist removal');
         return;
       }
 
-      if (state.pendingWatchlistPlayerIds.some((id) => String(id) === normalizedPlayerId)) {
+      if (pendingWatchlistPlayerIds.some((id) => String(id) === normalizedPlayerId)) {
         return;
       }
 
-      const existingItem = state.watchlistItems.find(
+      const existingItem = watchlistItems.find(
         (item) => String(item.playerId) === normalizedPlayerId
       );
       if (!existingItem) return;
@@ -520,31 +458,24 @@ export function useDraftCommands({
         }
       }
     },
-    [
-      dispatch,
-      draftId,
-      invalidatePrivateStateHydration,
-      isMounted,
-      memberId,
-      state.pendingWatchlistPlayerIds,
-      state.watchlistItems,
-    ]
+    [dispatch, draftId, invalidatePrivateStateHydration, isMounted, memberId, stateRef]
   );
 
   const toggleWatchlist = useCallback(
     async (playerId: string) => {
-      if (state.pendingWatchlistPlayerIds.some((id) => String(id) === String(playerId))) {
+      const { pendingWatchlistPlayerIds, watchlistItems } = stateRef.current;
+      if (pendingWatchlistPlayerIds.some((id) => String(id) === String(playerId))) {
         return;
       }
 
-      if (state.watchlistItems.some((item) => String(item.playerId) === String(playerId))) {
+      if (watchlistItems.some((item) => String(item.playerId) === String(playerId))) {
         await removeFromWatchlist(playerId);
         return;
       }
 
       await addToWatchlist(playerId);
     },
-    [addToWatchlist, removeFromWatchlist, state.pendingWatchlistPlayerIds, state.watchlistItems]
+    [addToWatchlist, removeFromWatchlist, stateRef]
   );
 
   const isInWatchlist = useCallback(

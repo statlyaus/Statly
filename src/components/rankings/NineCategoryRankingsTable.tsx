@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowDown, Flame, Minus, Search, Star, TrendingDown, TrendingUp } from 'lucide-react';
+import { Search } from 'lucide-react';
 
 import {
   fieldLabelStyles,
@@ -11,6 +11,11 @@ import {
   tableStyles,
 } from '@/components/ui/controlStyles';
 import { EmptyState } from '@/components/ui/EmptyState';
+import {
+  matchesPositionFilter,
+  PLAYER_POSITION_OPTIONS,
+  PLAYERS_CATEGORY_COLUMNS,
+} from '@/lib/players/nineCategoryTable';
 import { cn } from '@/lib/utils';
 import {
   FANTASY_CATEGORIES,
@@ -18,11 +23,11 @@ import {
   REAL_DATA_NINE_CATEGORY_PRESET,
 } from '@/types/fantasyCategories';
 
+import { statTierFor } from './statTiers';
+
 type RankingCategory = (typeof REAL_DATA_NINE_CATEGORY_PRESET)[number];
 type RankingsSortKey = 'rank' | 'playerName' | 'games' | 'overall' | RankingCategory;
 type RankingsSortDir = 'asc' | 'desc';
-
-const POSITION_OPTIONS = ['DEF', 'MID', 'RUC', 'FWD'] as const;
 
 export interface PlayerCategoryRanking {
   playerId: string;
@@ -50,22 +55,6 @@ interface Props {
   season?: number | null;
 }
 
-// The league's nine categories, labelled from their definitions.
-const CATEGORY_COLUMNS = REAL_DATA_NINE_CATEGORY_PRESET.map((key) => ({
-  key,
-  label: FANTASY_CATEGORIES[key].label,
-  shortLabel: FANTASY_CATEGORIES[key].shortLabel ?? FANTASY_CATEGORIES[key].label,
-}));
-
-function matchesPosition(position: string | undefined, filter: string): boolean {
-  if (!filter || filter === 'ALL') return true;
-  if (!position) return false;
-  return position
-    .toUpperCase()
-    .split(/[/,\s]+/)
-    .includes(filter.toUpperCase());
-}
-
 function getSortValue(player: PlayerCategoryRanking, key: RankingsSortKey): string | number | null {
   if (key === 'rank') return player.rank;
   if (key === 'playerName') return player.playerName;
@@ -90,7 +79,7 @@ function NineCategoryRankingsTable({
     return players
       .filter(
         (player) =>
-          matchesPosition(player.position, positionFilter) &&
+          matchesPositionFilter(player.position, positionFilter) &&
           (normalizedQuery.length === 0 ||
             player.playerName.toLowerCase().includes(normalizedQuery) ||
             player.team.toLowerCase().includes(normalizedQuery))
@@ -136,41 +125,6 @@ function NineCategoryRankingsTable({
     </button>
   );
 
-  const getStatColor = (zScore: number) => {
-    if (zScore >= 2) return 'text-background bg-success';
-    if (zScore >= 1) return 'text-success bg-success-soft';
-    if (zScore >= 0.5) return 'text-secondary-foreground bg-secondary';
-    if (zScore >= -0.5) return 'text-foreground bg-muted';
-    if (zScore >= -1) return 'text-warning-text bg-warning-soft';
-    return 'border border-foreground bg-card text-foreground';
-  };
-
-  const getStatTier = (zScore: number): { icon: React.JSX.Element; label: string } => {
-    const className = 'mx-auto size-3.5';
-    if (zScore >= 2) {
-      return { icon: <Flame aria-hidden="true" className={className} />, label: 'Elite' };
-    }
-    if (zScore >= 1) {
-      return { icon: <Star aria-hidden="true" className={className} />, label: 'Excellent' };
-    }
-    if (zScore >= 0.5) {
-      return {
-        icon: <TrendingUp aria-hidden="true" className={className} />,
-        label: 'Above average',
-      };
-    }
-    if (zScore >= -0.5) {
-      return { icon: <Minus aria-hidden="true" className={className} />, label: 'Average' };
-    }
-    if (zScore >= -1) {
-      return {
-        icon: <TrendingDown aria-hidden="true" className={className} />,
-        label: 'Below average',
-      };
-    }
-    return { icon: <ArrowDown aria-hidden="true" className={className} />, label: 'Poor' };
-  };
-
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_160px_140px] sm:items-end">
@@ -199,7 +153,7 @@ function NineCategoryRankingsTable({
             className={fieldStyles()}
           >
             <option value="ALL">All positions</option>
-            {POSITION_OPTIONS.map((position) => (
+            {PLAYER_POSITION_OPTIONS.map((position) => (
               <option key={position} value={position}>
                 {position}
               </option>
@@ -306,7 +260,7 @@ function NineCategoryRankingsTable({
                   >
                     {sortButton('overall', 'Overall', 'Overall')}
                   </th>
-                  {CATEGORY_COLUMNS.map(({ key, label, shortLabel }) => (
+                  {PLAYERS_CATEGORY_COLUMNS.map(({ key, label, shortLabel }) => (
                     <th
                       key={key}
                       scope="col"
@@ -369,7 +323,7 @@ function NineCategoryRankingsTable({
                       </span>
                     </td>
 
-                    {CATEGORY_COLUMNS.map(({ key: cat, label }) => {
+                    {PLAYERS_CATEGORY_COLUMNS.map(({ key: cat, label }) => {
                       const perGame = player.categories?.[cat]?.perGame ?? null;
                       const z = player.categories?.[cat]?.zScore ?? null;
                       if (perGame === null || z === null) {
@@ -390,7 +344,7 @@ function NineCategoryRankingsTable({
                           </td>
                         );
                       }
-                      const tier = getStatTier(z);
+                      const tier = statTierFor(z);
                       return (
                         <td
                           key={cat}
@@ -400,12 +354,12 @@ function NineCategoryRankingsTable({
                             'whitespace-nowrap px-2'
                           )}
                         >
-                          <div className={`rounded px-1 py-1 text-xs ${getStatColor(z)}`}>
+                          <div className={`rounded px-1 py-1 text-xs ${tier.className}`}>
                             <div className="font-bold">
                               {formatStatValue(perGame, FANTASY_CATEGORIES[cat])}
                             </div>
                             <div className="mt-0.5 opacity-80">
-                              {tier.icon}
+                              <tier.Icon aria-hidden="true" className="mx-auto size-3.5" />
                               <span className="sr-only"> {tier.label}</span>
                             </div>
                           </div>

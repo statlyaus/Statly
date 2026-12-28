@@ -1,7 +1,7 @@
 import type { ClubStripCount, ClubStripGame } from '@/components/league/noLosers/ClubResultStrip';
 import type { NoLosersPlayerResult } from '@/components/league/noLosers/noLosersDisplay';
 import type { ForfeitSide } from '@/lib/leagues/forfeit';
-import type { PlayerAutosub } from '@/lib/leagues/matchupPlayers';
+import type { ActiveSlotCounts, PlayerAutosub } from '@/lib/leagues/matchupPlayers';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import type { TeamSymbolFraming } from '@/lib/teamSymbol';
 
@@ -63,6 +63,11 @@ export interface MatchupTeamSummary {
   players?: MatchupPlayerContribution[];
 }
 
+export interface MatchupCategoryRatio {
+  numerator: number;
+  denominator: number;
+}
+
 export interface MatchupCategoryRow {
   category: string;
   label: string;
@@ -70,6 +75,8 @@ export interface MatchupCategoryRow {
   /** Null when the side has no value, such as DE% for a team with no disposals. */
   homeValue: number | null;
   awayValue: number | null;
+  homeRatio?: MatchupCategoryRatio;
+  awayRatio?: MatchupCategoryRatio;
   direction: 'HIGH_WINS' | 'LOW_WINS';
   winner: 'home' | 'away' | 'draw';
 }
@@ -137,6 +144,7 @@ export interface MatchupReadModel {
   round: number;
   scoringMode?: 'H2H_EACH_CATEGORY' | 'H2H_MOST_CATEGORIES';
   fixtureGenerationMode?: 'AUTOMATIC' | 'MANUAL';
+  lineupSlots?: ActiveSlotCounts;
   availableRounds?: number[];
   matchups: MatchupModel[];
   /** Every two-team matchup of the round, the viewer's first. */

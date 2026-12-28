@@ -18,7 +18,7 @@ vi.mock('@/lib/firebaseAdmin', () => ({ adminDb: {} }));
 vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidateTag: vi.fn() }));
 
-import { GET, POST } from '@/app/api/leagues/[id]/actions/[userId]/route';
+import { POST } from '@/app/api/leagues/[id]/actions/[userId]/route';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { prisma } from '@/lib/prisma';
 import {
@@ -183,28 +183,24 @@ describe('waiver claim store', () => {
       leagueId: LEAGUE,
       claimId: first.id,
       claim: claim({ id: first.id, bidAmount: 60 }),
-      cancelledBy: users[0],
     });
 
     await expect(submit(0, 50)).resolves.toMatchObject({ id: expect.any(String) });
     await expect(submit(0, 60)).rejects.toBeInstanceOf(WaiverClaimStoreError);
   });
 
-  it('debits an awarded bid, refuses an unaffordable one and refunds', async () => {
+  it('debits an awarded bid and refuses an unaffordable one', async () => {
     await submit(0, 0);
-    expect(await store().debitFaab(claim({ bidAmount: 70 }), FAAB)).toEqual({ ok: true });
-    expect(await store().debitFaab(claim({ bidAmount: 40 }), FAAB)).toEqual({
-      ok: false,
-      reason: 'Insufficient FAAB',
-    });
-
-    await store().refundFaab(claim({ bidAmount: 70 }));
-    expect(await store().debitFaab(claim({ bidAmount: 100 }), FAAB)).toEqual({ ok: true });
+    const debit = (bidAmount: number) =>
+      prisma.$transaction((tx) => store().debitFaabInTransaction(tx, claim({ bidAmount }), FAAB));
+    expect(await debit(70)).toEqual({ ok: true });
+    expect(await debit(40)).toEqual({ ok: false, reason: 'Insufficient FAAB' });
+    expect(await debit(30)).toEqual({ ok: true });
   });
 
   it('moves a successful claimant to the bottom of the waiver order', async () => {
     const ids = await submitAll();
-    await store().advancePriority(LEAGUE, users[0]);
+    await prisma.$transaction((tx) => store().completeClaim(tx, claim({ id: ids[0] }), false));
 
     expect(await waiverOrder(ids)).toEqual([members[1], members[2], members[0]]);
   });
@@ -220,56 +216,22 @@ describe('team actions route', () => {
   };
   const post = (body: unknown) =>
     respond(POST(new NextRequest(url, { method: 'POST', body: JSON.stringify(body) }), params));
-  const list = async () =>
-    (await (await respond(GET(new NextRequest(url), params))).json()).data.actions;
+  const list = () =>
+    prisma.teamAction.findMany({
+      where: { leagueId: LEAGUE, memberId: members[0] },
+      orderBy: { createdAt: 'desc' },
+    });
 
   beforeEach(() => vi.mocked(getAuthenticatedUserId).mockResolvedValue(users[0]));
 
-  it('lists the member’s own actions newest first, including ones written outside the route', async () => {
-    await prisma.teamAction.create({
-      data: {
-        leagueId: LEAGUE,
-        seasonId,
-        memberId: members[0],
-        actionType: 'TRADE_PROPOSAL',
-        details: {},
-        createdAt: new Date(Date.now() - 60_000),
-      },
-    });
-    await prisma.teamAction.create({
-      data: {
-        leagueId: LEAGUE,
-        seasonId,
-        memberId: members[1],
-        actionType: 'TRADE_PROPOSAL',
-        details: {},
-      },
-    });
-    await prisma.teamAction.create({
-      data: {
-        leagueId: LEAGUE,
-        seasonId,
-        memberId: members[0],
-        actionType: 'WAIVER_CLAIM',
-        details: { playerId: players[3], dropPlayerId: players[0] },
-      },
-    });
-    // Claims enter through the waiver service only; the route refuses to write one.
+  it('refuses a waiver claim, which enters through the waiver service only', async () => {
     const refused = await post({
       actionType: 'WAIVER_CLAIM',
       details: { playerId: players[2], dropPlayerId: players[0] },
     });
-    expect(refused.status).toBe(400);
 
-    const actions = await list();
-    expect(actions.map((action: { actionType: string }) => action.actionType)).toEqual([
-      'WAIVER_CLAIM',
-      'TRADE_PROPOSAL',
-    ]);
-    expect(actions[0]).toMatchObject({
-      status: 'PENDING',
-      details: { playerId: players[3], dropPlayerId: players[0] },
-    });
+    expect(refused.status).toBe(400);
+    expect(await list()).toEqual([]);
   });
 
   it('removes a dropped player at once and keeps its waiver hold', async () => {

@@ -8,18 +8,6 @@ import { WEB_VITAL_NAMES, WEB_VITAL_NAVIGATION_TYPES } from '@/lib/webVitalsCont
 import crypto from 'node:crypto';
 import { getPublisherClient } from '@/server/realtime/scalableConnection';
 
-// Minimal commands needed for distributed de-dup
-interface RedisKV {
-  set: (key: string, value: string, ...args: unknown[]) => Promise<string | null>;
-}
-
-// Runtime type guard for RedisKV
-function isRedisKVClient(client: unknown): client is RedisKV {
-  if (typeof client !== 'object' || client === null) return false;
-  const c = client as { set?: unknown };
-  return typeof c.set === 'function';
-}
-
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -49,127 +37,39 @@ const performanceMetricSchema = z.object({
   url: z.string().url(),
 });
 
-// Deduplication manager encapsulating local cache and sweeper lifecycle
-class DeduplicationManager {
-  private recentIds = new Map<string, number>();
-  private ttlMs: number;
-  private maxSize: number;
-  private sweepMs: number;
-  private redisPrefix: string;
-  private timer: NodeJS.Timeout | null = null;
+const DEDUP_TTL_MS = Number(process.env.METRICS_DEDUP_TTL_MS || 2 * 60 * 1000);
+const DEDUP_MAX_SIZE = Number(process.env.METRICS_DEDUP_MAX_SIZE || 10_000);
 
-  constructor(
-    opts?: Partial<{ ttlMs: number; maxSize: number; sweepMs: number; redisPrefix: string }>
-  ) {
-    this.ttlMs = opts?.ttlMs ?? Number(process.env.METRICS_DEDUP_TTL_MS || 2 * 60 * 1000);
-    this.maxSize = opts?.maxSize ?? Number(process.env.METRICS_DEDUP_MAX_SIZE || '10000');
-    this.sweepMs = opts?.sweepMs ?? Number(process.env.METRICS_DEDUP_SWEEP_MS || '30000');
-    this.redisPrefix =
-      opts?.redisPrefix ?? (process.env.METRICS_DEDUP_REDIS_PREFIX || 'metrics:dedup:');
-  }
+/** The metrics this process has seen, with when it may forget each one. */
+const recentIds = new Map<string, number>();
 
-  startSweeper(): void {
-    if (this.timer) return;
-    this.timer = setInterval(() => this.prune(), this.sweepMs);
-    // Do not keep the process alive just for pruning
-    this.timer.unref?.();
-  }
-
-  shutdown(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
+function seenInThisProcess(key: string): boolean {
+  const now = Date.now();
+  if ((recentIds.get(key) ?? 0) > now) return true;
+  recentIds.set(key, now + DEDUP_TTL_MS);
+  if (recentIds.size > DEDUP_MAX_SIZE) {
+    for (const [id, expiresAt] of recentIds) if (expiresAt <= now) recentIds.delete(id);
+    for (const id of recentIds.keys()) {
+      if (recentIds.size <= DEDUP_MAX_SIZE) break;
+      recentIds.delete(id);
     }
   }
-
-  prune(): void {
-    const now = Date.now();
-    for (const [k, exp] of this.recentIds) {
-      if (exp <= now) this.recentIds.delete(k);
-    }
-    if (this.recentIds.size > this.maxSize) {
-      let toRemove = this.recentIds.size - this.maxSize;
-      for (const k of this.recentIds.keys()) {
-        if (toRemove-- <= 0) break;
-        this.recentIds.delete(k);
-      }
-    }
-  }
-
-  isDuplicateLocal(key: string): boolean {
-    const now = Date.now();
-    const exp = this.recentIds.get(key);
-    if (exp && exp > now) return true;
-    this.recentIds.set(key, now + this.ttlMs);
-    if (this.recentIds.size > this.maxSize) this.prune();
-    return false;
-  }
-
-  markLocal(key: string): void {
-    const now = Date.now();
-    this.recentIds.set(key, now + this.ttlMs);
-  }
-
-  releaseLocal(key: string): void {
-    this.recentIds.delete(key);
-  }
-
-  getRedisKey(key: string): string {
-    return `${this.redisPrefix}${key}`;
-  }
-
-  getTTLms(): number {
-    return this.ttlMs;
-  }
+  return false;
 }
 
-// Singleton and optional factory (kept internal to satisfy Next.js Route export rules)
-const dedupManager = new DeduplicationManager();
-
-dedupManager.startSweeper();
-
-function _createDeduplicationManager(
-  opts?: Partial<{ ttlMs: number; maxSize: number; sweepMs: number; redisPrefix: string }>
-) {
-  return new DeduplicationManager(opts);
-}
-
-// Cross-instance de-dup using Redis SET NX PX. Falls back to local cache on Redis issues.
+// Redis tells other instances; without it, each instance ignores only its own duplicates.
 async function isDuplicateKey(key: string): Promise<boolean> {
-  // Fast-path: local cache hit
-  if (dedupManager.isDuplicateLocal(key)) return true;
-
-  // Avoid opening a Redis connection on no-Redis deployments (e.g. Netlify).
-  if (!isRedisConfigured()) {
-    dedupManager.markLocal(key);
-    return false;
-  }
-
+  if (seenInThisProcess(key)) return true;
+  if (!isRedisConfigured()) return false;
   try {
-    const rawClient = getPublisherClient();
-    if (!isRedisKVClient(rawClient)) {
-      // No compatible Redis client; rely on local only
-      logger.warn('Distributed de-dup Redis client missing SET; using local-only de-dup');
-      return false;
-    }
-
-    const token = crypto.randomUUID();
-    const resp = await rawClient.set(
-      dedupManager.getRedisKey(key),
-      token,
+    const claimed = await getPublisherClient().set(
+      `metrics:dedup:${key}`,
+      '1',
       'PX',
-      dedupManager.getTTLms(),
+      DEDUP_TTL_MS,
       'NX'
     );
-    if (resp === null) {
-      // Already exists globally; mark local to avoid repeated remote checks during TTL
-      dedupManager.markLocal(key);
-      return true;
-    }
-
-    // Newly recorded globally; ensure local cache contains it too
-    dedupManager.markLocal(key);
-    return false;
+    return claimed === null;
   } catch (e) {
     logger.warn('Distributed de-dup unavailable; falling back to local', {
       error: e instanceof Error ? e.message : String(e),

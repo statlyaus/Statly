@@ -60,6 +60,16 @@ describe('ActivityPanel', () => {
     expect(onLoadEarlier).toHaveBeenCalledTimes(1);
   });
 
+  it('says why earlier activity did not load while other activity is on screen', () => {
+    renderPanel({
+      activity: [activity],
+      hasEarlierActivity: true,
+      earlierError: 'You are offline.',
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('You are offline.');
+    expect(screen.getByRole('button', { name: 'Load earlier activity' })).toBeEnabled();
+  });
+
   it('offers contextual discussion without making activity part of chat', async () => {
     const user = userEvent.setup();
     const onDiscuss = vi.fn();

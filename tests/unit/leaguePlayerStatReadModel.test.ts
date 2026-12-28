@@ -185,4 +185,45 @@ describe('league player stat read model', () => {
       'cuid-alex-alpha-2': { gamesPlayed: 0, values: { goals: null } },
     });
   });
+
+  it('includes per-game ratioInputs for volume-weighted ratio categories like disposalEffPct', () => {
+    const dataset = buildLeaguePlayerStatDataset(
+      [
+        player('high-volume', {
+          '2025': source(
+            10,
+            '2025-07-18',
+            {
+              effectiveDisposals: 200,
+              disposals: 250,
+              disposalEfficiency: 80,
+              goals: 10,
+            },
+            {
+              effectiveDisposals: 'TOTAL',
+              disposals: 'TOTAL',
+              disposalEfficiency: 'PER_GAME',
+              goals: 'TOTAL',
+            }
+          ),
+        }),
+        player('no-disposals', {
+          '2025': source(4, '2025-07-18', { goals: 4 }, { goals: 'TOTAL' }),
+        }),
+      ],
+      { categories: ['goals', 'disposalEffPct'] }
+    );
+
+    expect(dataset.playersById['high-volume']).toEqual({
+      gamesPlayed: 10,
+      values: { goals: 1, disposalEffPct: 80 },
+      ratioInputs: {
+        disposalEffPct: { numerator: 20, denominator: 25 },
+      },
+    });
+    expect(dataset.playersById['no-disposals']).toEqual({
+      gamesPlayed: 4,
+      values: { goals: 1, disposalEffPct: null },
+    });
+  });
 });

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { readRefusal } from '@/components/league/bloodsucker/bloodsuckerDisplay';
+import { readRefusal } from '@/lib/readRefusal';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type { FreeAgentCategoryDirection } from '@/lib/waivers/freeAgentOrder';
 import type { WaiverClaimSubmitResult } from '@/components/waivers/WaiverFAABSystem';

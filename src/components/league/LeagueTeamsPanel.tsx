@@ -7,6 +7,8 @@ import type { League, LeagueMember, MigrationSlotSummary } from '@/types/leagues
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { REQUEST_FAILED_MESSAGE } from '@/lib/api';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { copyText } from '@/lib/copyText';
+import { leagueJoinUrl } from '@/lib/statlyOrigins';
 import {
   badgeStyles,
   buttonStyles,
@@ -49,6 +51,7 @@ export function LeagueTeamsPanel({
   const [removingUserId, setRemovingUserId] = useState<string | null>(null);
   const [unclaimedSlots, setUnclaimedSlots] = useState<MigrationSlotSummary[]>([]);
   const [removingSlotId, setRemovingSlotId] = useState<string | null>(null);
+  const [copiedSlotId, setCopiedSlotId] = useState<string | null>(null);
 
   const canRemoveTeams = Boolean(currentUserId) && currentUserId === league.ownerId;
   const canRemoveMember = (member: LeagueMember) =>
@@ -90,6 +93,22 @@ export function LeagueTeamsPanel({
       cancelled = true;
     };
   }, [league.id, currentUserId, members.length, isPreseason]);
+
+  const handleCopySlotClaimLink = async (slot: MigrationSlotSummary) => {
+    if (!league.code) return;
+    const claimUrl = `${leagueJoinUrl(league.code)}&slot=${encodeURIComponent(slot.id)}&team=${encodeURIComponent(slot.teamName)}`;
+    const copied = await copyText(claimUrl);
+    if (copied) {
+      setCopiedSlotId(slot.id);
+      setTeamActionMessage(null);
+    } else {
+      setCopiedSlotId(null);
+      setTeamActionMessage({
+        type: 'error',
+        text: `Copy failed. Share this link: ${claimUrl}`,
+      });
+    }
+  };
 
   const handleRemoveSlot = async (slot: MigrationSlotSummary) => {
     if (!canRemoveTeams) return;
@@ -164,6 +183,7 @@ export function LeagueTeamsPanel({
       }
 
       const nextMembers = members.filter((candidate) => candidate.userId !== member.userId);
+      setCopiedSlotId(null);
       onMembersChange?.(nextMembers);
       // The removal also changed the invite code, which other tabs show.
       router.refresh?.();
@@ -398,7 +418,7 @@ export function LeagueTeamsPanel({
                     {slot.placeholderCoach ? `Coach: ${slot.placeholderCoach}` : 'No coach named'}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {slot.legacyBadge === 'REIGNING_PREMIER' && (
                     <span className={badgeStyles({ tone: 'neutral', size: 'xs' })}>
                       Reigning premier
@@ -408,6 +428,20 @@ export function LeagueTeamsPanel({
                     <span className={badgeStyles({ tone: 'neutral', size: 'xs' })}>
                       Wooden spoon
                     </span>
+                  )}
+                  {league.code && (
+                    <button
+                      type="button"
+                      aria-label={
+                        copiedSlotId === slot.id
+                          ? `Claim link copied for ${slot.teamName}`
+                          : `Copy claim link for ${slot.teamName}`
+                      }
+                      onClick={() => void handleCopySlotClaimLink(slot)}
+                      className={buttonStyles({ variant: 'outline', size: 'sm' })}
+                    >
+                      {copiedSlotId === slot.id ? 'Claim link copied' : 'Copy claim link'}
+                    </button>
                   )}
                   {canRemoveTeams && (
                     <button

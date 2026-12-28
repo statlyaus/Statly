@@ -16,7 +16,11 @@ import { cn } from '@/lib/utils';
 
 import { changedStats, NO_CHANGES } from './changedStats';
 import { LeagueScoreboard } from './LeagueScoreboard';
-import { CategoryTotalsGrid, MatchupHeadToHeadCard } from './MatchupDetailCards';
+import {
+  CategoryTotalsGrid,
+  ClosestCategoriesStrip,
+  MatchupHeadToHeadCard,
+} from './MatchupDetailCards';
 import {
   type LeagueMatchupsPanelProps,
   type MatchupReadModel,
@@ -276,6 +280,7 @@ export function LeagueMatchupsPanel({
                     leagueId={leagueId}
                     matchup={matchup}
                     firstSide={firstSideOf(matchup)}
+                    lineupSlots={data.lineupSlots}
                     timeZone={timeZone}
                   />
                   {data.noLosersRound && matchup.noLosersClubCounts ? (
@@ -287,8 +292,17 @@ export function LeagueMatchupsPanel({
                       timeZone={timeZone}
                     />
                   ) : null}
+                  <ClosestCategoriesStrip matchup={matchup} firstSide={firstSideOf(matchup)} />
                   <PhoneCategoryResults matchup={matchup} firstSide={firstSideOf(matchup)} />
-                  <CategoryTotalsGrid matchup={matchup} />
+                  <CategoryTotalsGrid
+                    matchup={matchup}
+                    firstSide={firstSideOf(matchup)}
+                    isViewer={Boolean(
+                      viewerMemberId &&
+                      (matchup.homeMember?.id === viewerMemberId ||
+                        matchup.awayMember?.id === viewerMemberId)
+                    )}
+                  />
                   <TeamBoxScores
                     matchup={matchup}
                     isViewer={

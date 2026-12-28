@@ -191,4 +191,35 @@ describe('LeagueMigrationImportSection', () => {
     expect(onLeagueNameSuggest).toHaveBeenCalledWith('AFL Fantasy Mates');
     expect(window.location.hash).toBe('');
   });
+
+  it('auto-parses unparsed pasteText on textarea blur so teams are not silently dropped', () => {
+    const onChange = vi.fn();
+    const onTeamCountSuggest = vi.fn();
+
+    render(
+      <LeagueMigrationImportSection
+        teamCount={12}
+        onTeamCountSuggest={onTeamCountSuggest}
+        onChange={onChange}
+      />
+    );
+
+    const textarea = screen.getByLabelText(/Paste teams or last season's ladder/i);
+    fireEvent.change(textarea, {
+      target: {
+        value: '1. Daicos & Chill - Lachie\n2. Bontempelli FC - Bazza',
+      },
+    });
+    fireEvent.blur(textarea);
+
+    expect(screen.getByDisplayValue('Daicos & Chill')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Bontempelli FC')).toBeInTheDocument();
+    expect(onTeamCountSuggest).toHaveBeenCalledWith(2);
+    expect(onChange).toHaveBeenLastCalledWith({
+      ownerTeamName: 'Daicos & Chill',
+      migrationSlots: [
+        expect.objectContaining({ teamName: 'Bontempelli FC', placeholderCoach: 'Bazza' }),
+      ],
+    });
+  });
 });

@@ -19,17 +19,9 @@ export interface MatchLog {
   disposalEffPct?: number;
   contestedMarks?: number;
   contestedPossessions?: number;
-  fantasyPoints?: number;
-  matchDate?: string;
-  venue?: string;
-  result?: 'W' | 'L' | 'D';
-  margin?: number;
-  kickingAccuracy?: string;
-  timeOnGround?: number;
-  superCoachScore?: number;
-  dreamTeamScore?: number;
+  matchDate?: string | null;
+  venue?: string | null;
   statlyZScore?: number | null;
   categoryZScores?: Record<string, number>;
   totalValue?: number | null;
-  fantasyScore?: number; // For backward compatibility
 }

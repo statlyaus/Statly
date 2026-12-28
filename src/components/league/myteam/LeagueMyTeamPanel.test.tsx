@@ -638,4 +638,102 @@ describe('LeagueMyTeamPanel', () => {
       ])
     );
   });
+
+  it('computes volume-weighted pooled DE% in On-field total, marks LOW_WINS headers, and shows unconfirmed swap deltas', async () => {
+    authenticatedFetchMock.mockImplementation(() =>
+      respond(
+        payload({
+          interchangeSlots: 1,
+          players: [
+            { playerId: 'def-1', slot: 'DEF', slotIndex: 0, lockedAt: null },
+            { playerId: 'def-2', slot: 'INTERCHANGE', slotIndex: 0, lockedAt: null },
+          ],
+          playerStats: {
+            context: {
+              basis: 'PER_GAME',
+              period: 'SEASON',
+              season: 2026,
+              availableSeasons: [2026],
+              dataThrough: '2026-07-01',
+            },
+            columns: [
+              {
+                key: 'goals',
+                label: 'Goals',
+                shortLabel: 'G',
+                format: 'number',
+                direction: 'HIGH_WINS',
+              },
+              {
+                key: 'clangers',
+                label: 'Clangers',
+                shortLabel: 'CG',
+                format: 'number',
+                direction: 'LOW_WINS',
+              },
+              {
+                key: 'disposalEffPct',
+                label: 'Disposal Efficiency %',
+                shortLabel: 'DE%',
+                format: 'percentage',
+                direction: 'HIGH_WINS',
+              },
+            ],
+            playersById: {
+              'def-1': {
+                gamesPlayed: 10,
+                values: { goals: 1, clangers: 3, disposalEffPct: 80 },
+                ratioInputs: { disposalEffPct: { numerator: 20, denominator: 25 } },
+              },
+              'def-2': {
+                gamesPlayed: 10,
+                values: { goals: 9, clangers: 9, disposalEffPct: 10 },
+                ratioInputs: { disposalEffPct: { numerator: 1, denominator: 10 } },
+              },
+              'def-3': {
+                gamesPlayed: 10,
+                values: { goals: 0.5, clangers: 1, disposalEffPct: 50 },
+                ratioInputs: { disposalEffPct: { numerator: 5, denominator: 10 } },
+              },
+              'mid-2': {
+                gamesPlayed: 10,
+                values: { goals: 2, clangers: 2, disposalEffPct: 75 },
+                ratioInputs: { disposalEffPct: { numerator: 15, denominator: 20 } },
+              },
+            },
+          },
+        })
+      )
+    );
+
+    render(<LeagueMyTeamPanel leagueId="league-1" currentUserId="user-1" />);
+
+    const lineupTable = within(
+      await screen.findByRole('table', { name: /Round 5 lineup by position/i })
+    );
+    // LOW_WINS header is marked in text and title; HIGH_WINS is not.
+    expect(lineupTable.getByRole('columnheader', { name: /^CG.*lower wins/i })).toBeInTheDocument();
+    expect(lineupTable.getByRole('columnheader', { name: /^G$/ })).toBeInTheDocument();
+    expect(
+      lineupTable.getByTitle('Clangers, season average per game (lower wins)')
+    ).toBeInTheDocument();
+
+    // Confirmed lineup: only def-1 is on field (def-2 in INTERCHANGE is excluded).
+    const totalRow = () => lineupTable.getByRole('row', { name: /On-field total/i });
+    const statCells = () => within(totalRow()).getAllByRole('cell').slice(2);
+    expect(statCells().map((cell) => cell.textContent)).toEqual(['1', '3', '80.0%']);
+
+    // Filling empty spots makes lineup dirty and updates pooled DE% (40/55 = 72.7%) + deltas.
+    fireEvent.click(screen.getByRole('button', { name: 'Fill empty spots' }));
+    expect(statCells()[0]).toHaveTextContent('3.5');
+    expect(statCells()[0]).toHaveTextContent('+2.5');
+    expect(statCells()[1]).toHaveTextContent('6');
+    expect(statCells()[1]).toHaveTextContent('+3');
+    expect(statCells()[2]).toHaveTextContent('72.7%');
+    expect(statCells()[2]).toHaveTextContent('−7.3%');
+
+    // Discarding removes the unconfirmed deltas and restores the confirmed totals.
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(statCells().map((cell) => cell.textContent)).toEqual(['1', '3', '80.0%']);
+  });
 });

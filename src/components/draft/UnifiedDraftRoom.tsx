@@ -57,7 +57,6 @@ import { useDraftQueueActions } from './useDraftQueueActions';
 import {
   buildRosterSlots,
   filterDraftPlayers,
-  getPositiveInteger,
   type UnifiedDraftRoomProps,
 } from './unifiedDraftRoomHelpers';
 
@@ -69,7 +68,8 @@ const NO_CATEGORIES: FantasyCategoryKey[] = [];
 export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomProps) {
   const draft = useDraft();
   const { open: openLeagueSocial, setLeagueContext } = useLeagueSocialWidget();
-  const { forceRefresh } = draft;
+  // The draft value changes on every room update; these do not, so the player rows can sit it out.
+  const { forceRefresh, makePick, toggleWatchlist, updateQueue } = draft;
   // A finished Bloodsucker draw clears the "Choose a Bloodsucker" readiness blocker.
   const refreshAfterDraw = useCallback(() => void forceRefresh(), [forceRefresh]);
 
@@ -171,17 +171,17 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   const handlePlayerSelect = useCallback(
     async (player: DraftPlayer) => {
       if (!canMakePick) return;
-      await draft.makePick(player.id);
+      await makePick(player.id);
     },
-    [canMakePick, draft]
+    [canMakePick, makePick]
   );
 
   const handlePlayerSelectById = useCallback(
     async (playerId: string) => {
       if (!canMakePick) return;
-      await draft.makePick(playerId);
+      await makePick(playerId);
     },
-    [canMakePick, draft]
+    [canMakePick, makePick]
   );
 
   const {
@@ -193,19 +193,19 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
     handleQueueUpdate,
     handleRetryQueueUpdate,
     dismissQueueFeedback,
-  } = useDraftQueueActions({ draft, queue: me?.queue, playersList });
+  } = useDraftQueueActions({ updateQueue, queue: me?.queue, playersList });
 
   const queuePlayerIds = me?.queue || NO_PLAYER_IDS;
 
   const handleToggleWatchlist = useCallback(
     async (player: DraftPlayer) => {
       try {
-        await draft.toggleWatchlist(player.id);
+        await toggleWatchlist(player.id);
       } catch (error) {
         console.error('Failed to toggle watchlist:', error);
       }
     },
-    [draft]
+    [toggleWatchlist]
   );
 
   // Memoized feed props (perf + stability)
@@ -228,26 +228,10 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   const userMemberId = me?.id || '';
   const draftState = draft.draft;
   const draftStatus = draftState?.status ?? 'LOBBY';
-  const rosterSlots = useMemo(() => {
-    const settings = draftState?.settings;
-    const derivedRosterSize =
-      draftState && draftState.totalPicks > 0 && participants.length > 0
-        ? Math.ceil(draftState.totalPicks / participants.length)
-        : 0;
-    const fallbackRosterSize = Math.max(
-      getPositiveInteger(settings?.rosterSize),
-      getPositiveInteger(settings?.totalRounds),
-      derivedRosterSize
-    );
-
-    return buildRosterSlots({
-      settings,
-      picks,
-      userMemberId,
-      userId,
-      fallbackRosterSize,
-    });
-  }, [draftState, participants.length, picks, userId, userMemberId]);
+  const totalRounds =
+    draftState && draftState.totalPicks > 0 && participants.length > 0
+      ? Math.ceil(draftState.totalPicks / participants.length)
+      : 0;
   // Starters count per drafting team; drafted starters leave the pool, so they shift the baseline.
   const draftPositionLimits = draft.positionLimits;
   const vorpConfig = useMemo(
@@ -275,6 +259,25 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
 
   const playerDirectory = draft.playerDirectory;
 
+  const hydratePickPlayer = useCallback(
+    (raw: DraftPlayer | null | undefined): DraftPlayer | null => {
+      if (!raw) return null;
+      const hydrated = playerDirectory?.[String(raw.id)] ?? playersById.get(String(raw.id));
+      return hydrated
+        ? {
+            ...hydrated,
+            ...raw,
+            statlyZScore: hydrated.statlyZScore ?? raw.statlyZScore,
+            statlyZBreakdown: hydrated.statlyZBreakdown ?? raw.statlyZBreakdown,
+            statlyZMissingCategories:
+              hydrated.statlyZMissingCategories ?? raw.statlyZMissingCategories,
+            byeRounds: hydrated.byeRounds ?? raw.byeRounds,
+          }
+        : raw;
+    },
+    [playerDirectory, playersById]
+  );
+
   const myDraftedPlayers = useMemo(
     () =>
       picks
@@ -283,25 +286,54 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
             (userMemberId && String(pick.member?.id ?? '') === String(userMemberId)) ||
             (userId && String(pick.member?.userId ?? '') === String(userId))
         )
-        .map((pick) => {
-          const raw = pick.player;
-          if (!raw) return null;
-          const hydrated = playerDirectory?.[String(raw.id)] ?? playersById.get(String(raw.id));
-          return hydrated
-            ? {
-                ...hydrated,
-                ...raw,
-                statlyZScore: hydrated.statlyZScore ?? raw.statlyZScore,
-                statlyZBreakdown: hydrated.statlyZBreakdown ?? raw.statlyZBreakdown,
-                statlyZMissingCategories:
-                  hydrated.statlyZMissingCategories ?? raw.statlyZMissingCategories,
-                byeRounds: hydrated.byeRounds ?? raw.byeRounds,
-              }
-            : raw;
-        })
+        .map((pick) => hydratePickPlayer(pick.player))
         .filter((player): player is DraftPlayer => Boolean(player)),
-    [picks, playerDirectory, playersById, userId, userMemberId]
+    [hydratePickPlayer, picks, userId, userMemberId]
   );
+
+  const rosterSlots = useMemo(
+    () =>
+      buildRosterSlots({
+        positionLimits: draftPositionLimits,
+        players: myDraftedPlayers,
+        fallbackRosterSize: totalRounds,
+      }),
+    [draftPositionLimits, myDraftedPlayers, totalRounds]
+  );
+
+  const viewerLeagueTeamId = userMemberId || (userId ? `user:${userId}` : '');
+  const leagueDraftedSquads = useMemo(() => {
+    const byTeamId = new Map<string, DraftPlayer[]>();
+    for (const participant of participants) {
+      const teamId = String(participant.id || `user:${participant.userId}`);
+      if (teamId) byTeamId.set(teamId, []);
+    }
+    if (viewerLeagueTeamId && !byTeamId.has(viewerLeagueTeamId)) {
+      byTeamId.set(viewerLeagueTeamId, []);
+    }
+    for (const pick of picks) {
+      const hydrated = hydratePickPlayer(pick.player);
+      if (!hydrated) continue;
+      const isViewerPick =
+        (userMemberId && String(pick.member?.id ?? '') === String(userMemberId)) ||
+        (userId && String(pick.member?.userId ?? '') === String(userId));
+      const teamId = isViewerPick
+        ? viewerLeagueTeamId
+        : String(pick.member?.id || (pick.member?.userId ? `user:${pick.member.userId}` : ''));
+      if (!teamId) continue;
+      const squad = byTeamId.get(teamId) ?? [];
+      squad.push(hydrated);
+      byTeamId.set(teamId, squad);
+    }
+    return Array.from(byTeamId.entries()).map(([teamId, players]) => ({ teamId, players }));
+  }, [hydratePickPlayer, participants, picks, userId, userMemberId, viewerLeagueTeamId]);
+
+  const candidatePlayer = useMemo(() => {
+    const candidateId =
+      inspectedPlayerId ?? (comparedPlayerIds.length === 1 ? comparedPlayerIds[0] : null);
+    if (!candidateId || draftedPlayerIds.includes(candidateId)) return null;
+    return playersById.get(candidateId) ?? playerDirectory?.[String(candidateId)] ?? null;
+  }, [comparedPlayerIds, draftedPlayerIds, inspectedPlayerId, playerDirectory, playersById]);
 
   // The same check the server makes of every pick, so a player it would refuse is not offered.
   const hasSpot = useMemo(() => {
@@ -366,11 +398,6 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
 
   const activeDraft = draft.draft;
   const isCompletedDraft = String(activeDraft.status).toUpperCase() === 'COMPLETED';
-  const derivedTotalRounds =
-    activeDraft.totalPicks > 0 && participants.length > 0
-      ? Math.ceil(activeDraft.totalPicks / participants.length)
-      : null;
-  const totalRounds = activeDraft.settings?.totalRounds ?? derivedTotalRounds;
   const displayCurrentPick = isCompletedDraft
     ? Math.max(1, activeDraft.totalPicks)
     : activeDraft.currentPick;
@@ -381,7 +408,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   const displayDraftTitle = hasPlaceholderDraftName ? 'League Draft' : activeDraft.name;
   const displayDraftSubtitle = isCompletedDraft
     ? `${displayCurrentPick} of ${activeDraft.totalPicks} picks finalised. Review your roster and every team in the archive.`
-    : totalRounds && totalRounds > 0
+    : totalRounds > 0
       ? `Round ${activeDraft.round} of ${totalRounds}. Pick ${displayCurrentPick} of ${activeDraft.totalPicks}.`
       : `Pick ${displayCurrentPick} of ${activeDraft.totalPicks}.`;
   const timePerPick =
@@ -758,7 +785,12 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                         watchlistPlayers={myWatchedPlayers}
                         categories={selectedCategories}
                         puntedCategories={puntedCategories}
+                        categoryDirections={categoryDirections}
                         positionLimits={draftPositionLimits}
+                        draftStatus={activeDraft.status}
+                        candidatePlayer={candidatePlayer}
+                        leagueSquads={leagueDraftedSquads}
+                        viewerTeamId={viewerLeagueTeamId || null}
                         className="ground-white"
                       />
                       <RosterPanel rosterSlots={rosterSlots} />
@@ -787,76 +819,81 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
               )}
             </div>
           ) : (
-            <section
-              aria-label={isCompletedDraft ? 'Completed draft background' : undefined}
-              // The finished board stays readable (WCAG 1.4.3) but inert: the completion panel above is the way on.
-              className={isCompletedDraft ? 'pointer-events-none select-none' : undefined}
-              inert={isCompletedDraft ? true : undefined}
-            >
-              {!isCompletedDraft ? (
-                <SquadBuildAnalyzerPanel
-                  draftedPlayers={myDraftedPlayers}
-                  queuedPlayers={myQueuedPlayers}
-                  watchlistPlayers={myWatchedPlayers}
-                  categories={selectedCategories}
-                  puntedCategories={puntedCategories}
-                  positionLimits={draftPositionLimits}
-                  className="ground-white mt-4"
-                />
-              ) : null}
+            <>
+              <SquadBuildAnalyzerPanel
+                draftedPlayers={myDraftedPlayers}
+                queuedPlayers={myQueuedPlayers}
+                watchlistPlayers={myWatchedPlayers}
+                categories={selectedCategories}
+                puntedCategories={puntedCategories}
+                categoryDirections={categoryDirections}
+                positionLimits={draftPositionLimits}
+                draftStatus={activeDraft.status}
+                candidatePlayer={candidatePlayer}
+                leagueSquads={leagueDraftedSquads}
+                viewerTeamId={viewerLeagueTeamId || null}
+                className="ground-white mt-4"
+              />
               <section
-                aria-label="Draft board"
-                className="mt-6 grid min-h-[calc(100vh-24rem)] items-stretch gap-4 lg:grid-cols-[minmax(17rem,19rem)_minmax(0,1fr)] xl:min-h-[calc(100vh-20rem)] xl:grid-cols-[minmax(18rem,20rem)_minmax(0,1fr)_minmax(20rem,22rem)] 2xl:grid-cols-[20rem_minmax(0,1fr)_22rem]"
+                aria-label={isCompletedDraft ? 'Completed draft background' : undefined}
+                // The finished board stays readable (WCAG 1.4.3) but inert: the completion panel above is the way on.
+                className={isCompletedDraft ? 'pointer-events-none select-none' : undefined}
+                inert={isCompletedDraft ? true : undefined}
               >
-                <div className="lg:hidden">
-                  <button
-                    type="button"
-                    onClick={() => setIsMobileRailOpen((open) => !open)}
-                    aria-expanded={isMobileRailOpen}
-                    aria-controls="mobile-draft-left-rail"
-                    className={cn(
-                      buttonStyles({ variant: 'outline', size: 'sm' }),
-                      'w-full justify-between'
-                    )}
-                  >
-                    <span>
-                      {isMobileRailOpen ? 'Hide' : 'Show'} roster, queue ({queuePlayerIds.length})
-                      &amp; watchlist ({watchlistItems.length})
-                    </span>
-                    <span aria-hidden="true">{isMobileRailOpen ? '−' : '+'}</span>
-                  </button>
-                </div>
-
-                <div
-                  id="mobile-draft-left-rail"
-                  className={isMobileRailOpen ? 'block min-h-0' : 'hidden min-h-0 lg:block'}
+                <section
+                  aria-label="Draft board"
+                  className="mt-6 grid min-h-[calc(100vh-24rem)] items-stretch gap-4 lg:grid-cols-[minmax(17rem,19rem)_minmax(0,1fr)] xl:min-h-[calc(100vh-20rem)] xl:grid-cols-[minmax(18rem,20rem)_minmax(0,1fr)_minmax(20rem,22rem)] 2xl:grid-cols-[20rem_minmax(0,1fr)_22rem]"
                 >
-                  <DraftLeftRail
-                    draftStatus={activeDraft.status}
-                    storageKey={`draft-left-rail:${activeDraft.id}:${userMemberId || userId}`}
-                    rosterSlots={rosterSlots}
-                    queueCount={queuePlayerIds.length}
-                    watchlistCount={watchlistItems.length}
-                    queuePanel={queuePanel}
-                    watchlistPanel={watchlistPanel}
-                    className="ground-white h-full min-h-[30rem] border-border bg-card text-foreground lg:sticky lg:top-[calc(var(--draft-room-bar)+1rem)] lg:max-h-[calc(100vh-var(--draft-room-bar)-2rem)]"
-                  />
-                </div>
-
-                <div className="flex min-h-0 min-w-0 overflow-x-auto">
-                  <PlayerGrid
-                    {...playerListProps}
-                    className="ground-white h-full min-h-[30rem] border-border bg-card text-foreground"
-                  />
-                </div>
-
-                <aside className="hidden min-h-0 xl:block" aria-label="Desktop pick feed">
-                  <div className="ground-white sticky top-[calc(var(--draft-room-bar)+1rem)] flex h-full min-h-[30rem] max-h-[calc(100vh-var(--draft-room-bar)-2rem)] flex-col overflow-hidden border border-border bg-card p-3 text-foreground">
-                    {desktopPickFeed}
+                  <div className="lg:hidden">
+                    <button
+                      type="button"
+                      onClick={() => setIsMobileRailOpen((open) => !open)}
+                      aria-expanded={isMobileRailOpen}
+                      aria-controls="mobile-draft-left-rail"
+                      className={cn(
+                        buttonStyles({ variant: 'outline', size: 'sm' }),
+                        'w-full justify-between'
+                      )}
+                    >
+                      <span>
+                        {isMobileRailOpen ? 'Hide' : 'Show'} roster, queue ({queuePlayerIds.length})
+                        &amp; watchlist ({watchlistItems.length})
+                      </span>
+                      <span aria-hidden="true">{isMobileRailOpen ? '−' : '+'}</span>
+                    </button>
                   </div>
-                </aside>
+
+                  <div
+                    id="mobile-draft-left-rail"
+                    className={isMobileRailOpen ? 'block min-h-0' : 'hidden min-h-0 lg:block'}
+                  >
+                    <DraftLeftRail
+                      draftStatus={activeDraft.status}
+                      storageKey={`draft-left-rail:${activeDraft.id}:${userMemberId || userId}`}
+                      rosterSlots={rosterSlots}
+                      queueCount={queuePlayerIds.length}
+                      watchlistCount={watchlistItems.length}
+                      queuePanel={queuePanel}
+                      watchlistPanel={watchlistPanel}
+                      className="ground-white h-full min-h-[30rem] border-border bg-card text-foreground lg:sticky lg:top-[calc(var(--draft-room-bar)+1rem)] lg:max-h-[calc(100vh-var(--draft-room-bar)-2rem)]"
+                    />
+                  </div>
+
+                  <div className="flex min-h-0 min-w-0 overflow-x-auto">
+                    <PlayerGrid
+                      {...playerListProps}
+                      className="ground-white h-full min-h-[30rem] border-border bg-card text-foreground"
+                    />
+                  </div>
+
+                  <aside className="hidden min-h-0 xl:block" aria-label="Desktop pick feed">
+                    <div className="ground-white sticky top-[calc(var(--draft-room-bar)+1rem)] flex h-full min-h-[30rem] max-h-[calc(100vh-var(--draft-room-bar)-2rem)] flex-col overflow-hidden border border-border bg-card p-3 text-foreground">
+                      {desktopPickFeed}
+                    </div>
+                  </aside>
+                </section>
               </section>
-            </section>
+            </>
           )}
         </main>
 

@@ -1,34 +1,49 @@
 import { useCallback, useEffect, useState } from 'react';
+import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { isRecord } from './leagueTabPanelUtils';
 
 export type OverviewWaiverClaim = {
   id: string;
-  playerId: string;
   playerName: string;
   bidAmount?: number;
 };
 
 export type OverviewWaiversStatus = 'idle' | 'loading' | 'ready' | 'error';
 
-/** The viewer's first three pending waiver claims, for the league overview. */
-export function useOverviewWaiverClaims(leagueId: string, currentUserId: string | undefined) {
+/**
+ * The viewer's first three pending waiver claims, for the league overview. Read each time `enabled`
+ * turns on, so a claim lodged or cancelled on another tab shows on return. The last claims stay up
+ * meanwhile, because on a phone the waiver card moves when they go.
+ */
+export function useOverviewWaiverClaims(
+  leagueId: string,
+  currentUserId: string | undefined,
+  enabled: boolean
+) {
   const [overviewWaiverClaims, setOverviewWaiverClaims] = useState<OverviewWaiverClaim[]>([]);
   const [overviewWaiversStatus, setOverviewWaiversStatus] = useState<OverviewWaiversStatus>('idle');
   const [attempt, setAttempt] = useState(0);
   const retryOverviewWaivers = useCallback(() => setAttempt((current) => current + 1), []);
 
+  // Runs before the read below, so another league's or account's claims never stay up.
   useEffect(() => {
-    if (!currentUserId) return;
+    setOverviewWaiverClaims([]);
+    setOverviewWaiversStatus('idle');
+  }, [currentUserId, leagueId]);
+
+  useEffect(() => {
+    if (!enabled || !currentUserId) return;
 
     const controller = new AbortController();
 
     async function loadOverviewWaivers() {
-      setOverviewWaiversStatus('loading');
+      setOverviewWaiversStatus((current) => (current === 'ready' ? current : 'loading'));
 
       try {
-        const response = await fetch(
+        const response = await authenticatedFetch(
           `/api/leagues/${encodeURIComponent(leagueId)}/waivers?playersLimit=0&activityLimit=0`,
-          { signal: controller.signal }
+          { signal: controller.signal },
+          currentUserId
         );
         const payload = (await response.json().catch(() => null)) as unknown;
 
@@ -55,7 +70,6 @@ export function useOverviewWaiverClaims(leagueId: string, currentUserId: string 
 
             return {
               id,
-              playerId,
               playerName,
               bidAmount: typeof claim.bidAmount === 'number' ? claim.bidAmount : undefined,
             };
@@ -80,7 +94,7 @@ export function useOverviewWaiverClaims(leagueId: string, currentUserId: string 
     return () => {
       controller.abort();
     };
-  }, [attempt, currentUserId, leagueId]);
+  }, [attempt, currentUserId, enabled, leagueId]);
 
   return { overviewWaiverClaims, overviewWaiversStatus, retryOverviewWaivers };
 }

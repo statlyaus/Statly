@@ -4,7 +4,7 @@ import { useMemo, useOptimistic, useState } from 'react';
 
 import { buttonStyles, fieldLabelStyles, fieldStyles } from '@/components/ui/controlStyles';
 
-import { formatSigned } from '../analysis/format';
+import { formatSigned, normalise } from '../analysis/format';
 import type { SearchParams } from '../analysis/searchParams';
 import { useParamNavigation } from '../analysis/useParamNavigation';
 
@@ -18,13 +18,6 @@ export interface TradePlayerOption {
 }
 
 const SEARCH_RESULTS = 8;
-
-function normalise(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
-}
 
 /** Give from my roster, get from anyone else. Choices live in the URL; the server scores them. */
 export function TradeBuilder({

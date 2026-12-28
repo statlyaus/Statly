@@ -1,15 +1,12 @@
-import Link from 'next/link';
 import type { CSSProperties } from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
 import type { PoolPlayer } from '@/server/basketball/readModels/playerPool';
 import { getBasketballCategory, type BasketballCategoryId } from '@/types/basketball';
 
-import { InjuryBadge, OwnerLabel, SortHeaderLink, zHeatClass } from '../analysis/AnalysisBits';
+import { OwnerLabel, PlayerNameLines, SortHeaderLink, zHeatClass } from '../analysis/AnalysisBits';
 import { formatPct, formatSigned } from '../analysis/format';
+import type { SortState } from '../analysis/searchParams';
 import type { PlayerSortKey } from './playersView';
-
-type SortState = 'ascending' | 'descending' | 'none';
 
 const SORT_LABELS: Record<string, string> = {
   value: 'total value',
@@ -165,15 +162,7 @@ export function PlayersTable({
                   scope="row"
                   className={`sticky left-12 z-10 px-2 text-left font-normal shadow-[1px_0_0_0_var(--border)] ${rowBg}`}
                 >
-                  <span className="block truncate font-semibold text-foreground">
-                    {player.fullName}
-                  </span>
-                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <span className="truncate">
-                      {player.teamCode ?? 'No team'} · {player.positions.join('/') || '–'}
-                    </span>
-                    <InjuryBadge injury={player.injury} />
-                  </span>
+                  <PlayerNameLines player={player} />
                 </th>
                 <td className={`px-2 ${rowBg}`}>
                   <span className="flex min-w-0">
@@ -223,31 +212,6 @@ export function PlayersTable({
           })}
         </tbody>
       </table>
-    </div>
-  );
-}
-
-export function PlayersTableFooter({
-  shown,
-  total,
-  moreHref,
-}: {
-  shown: number;
-  total: number;
-  moreHref: string | null;
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-      <p>
-        Showing {shown} of {total} players. Each category shows the per-game number (percentages
-        with attempts) above its z-score; shading follows the z-score, green above the pool and red
-        below. Struck-through categories are punted.
-      </p>
-      {moreHref ? (
-        <Link href={moreHref} scroll={false} className={buttonStyles({ size: 'sm' })}>
-          Show 100 more
-        </Link>
-      ) : null}
     </div>
   );
 }

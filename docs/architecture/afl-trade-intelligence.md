@@ -2020,7 +2020,7 @@ one of:
   `spent_twice`). Never estimated, and 0 only through `not_used` with `board_not_spent` above.
 - `passed`: a board-stated passed or removed pick.
 - `future`: a pick not yet drafted, with its projected slot in the live Official AFL order (rule v6's
-  lookup over the hop's own entitlement, including the previous draft's order as a proxy), or null
+  lookup over the hop's own entitlement, including the latest earlier draft's order as a proxy), or null
   when it has none.
 - `unresolved`: with a reason, when the evidence does not say. A not-used pick without access evidence
   is unresolved, since it may have matched a bid.
@@ -2630,16 +2630,15 @@ list items, preventing the explorer from becoming a batch simulation-detail endp
 reads retain the richer valuation result contract, including fifth/tenth-percentile downside,
 ninetieth/ninety-fifth-percentile upside, low-return probability and elite-outcome probability.
 
-The public UI consumes those contracts without recalculating value distributions. One central grade
-policy derives presentation grades from the validated summaries so explorer cards, trade detail,
-valuation detail, and club history cannot drift. When any list item is value-bearing, mobile and
-desktop explorer cards render per-trade summaries with the assessment, grade, expected and median side
+The public UI consumes those contracts without recalculating value distributions, and shows no letter
+grade anywhere. When any list item is value-bearing, mobile and
+desktop explorer cards render per-trade summaries with the assessment, expected and median side
 values, central interval, finishes-ahead and practical-equivalence probabilities, coverage,
-confidence, calculation date and methodology link. Full detail renders the published club grades and
+confidence, calculation date and methodology link. Full detail renders the published club values and
 distributions, asset attribution, resolved lineage, per-view values, current
 realized-plus-remaining components and explanation factors. Balanced assessments remain explicitly
-too close to call. Partial, stale and previous-available states retain their public caveat; below-threshold
-coverage renders `Grade unavailable`.
+too close to call. Partial, stale and previous-available states retain their public caveat. Club
+history lists the trade records only and reads no valuation.
 
 Numerical detail also requires a public asset-attribution projection. Each original traded asset has
 a stable asset ID, canonical public kind, receiving AFL club, lineage root, uniquely credited lineage
@@ -3306,8 +3305,8 @@ The remaining work proceeds through these independently verifiable gates:
      adds set-based currency. A season without a finalized current calculation is refused, never
      guessed. Migration 0259 is not a dependency: the reader never calls the functions it
      rewrites.
-   - **No letter grade.** A trade's result is each club's value-line net. The Statly grade policy
-     converts probability distributions and does not apply. Asset letter grades stay prohibited.
+   - **No letter grade.** A trade's result is each club's value-line net. Trade and asset letter
+     grades stay prohibited.
 
 4. **Activate factual production independently.** Build the exact factual corpus and candidate,
    generate sealed public projections and exports, complete factual and operational review, activate

@@ -63,6 +63,10 @@ interface LeagueSocialState {
   sendingMessage: boolean;
   creatingPost: boolean;
   error: string | null;
+  /** Why the last "Load earlier" or "Load more" failed, one for each list that has the button. */
+  earlierMessagesError: string | null;
+  earlierActivityError: string | null;
+  morePostsError: string | null;
   submitError: string | null;
 }
 
@@ -82,6 +86,9 @@ const initialState: LeagueSocialState = {
   sendingMessage: false,
   creatingPost: false,
   error: null,
+  earlierMessagesError: null,
+  earlierActivityError: null,
+  morePostsError: null,
   submitError: null,
 };
 
@@ -419,6 +426,9 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
           postsCursor: postPage.nextCursor,
           loading: false,
           error: null,
+          earlierMessagesError: null,
+          earlierActivityError: null,
+          morePostsError: null,
         };
       };
       // Another load can start before React renders this one, and must see these items as on screen.
@@ -675,7 +685,11 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
 
   const loadEarlierMessages = useCallback(async (): Promise<void> => {
     if (!state.messagesCursor || state.loadingEarlierMessages) return;
-    setState((current) => ({ ...current, loadingEarlierMessages: true }));
+    setState((current) => ({
+      ...current,
+      loadingEarlierMessages: true,
+      earlierMessagesError: null,
+    }));
     try {
       const page = await apiRequest<SocialCursorPage<SocialMessage>>(
         `/messages?limit=50&cursor=${encodeURIComponent(state.messagesCursor)}`
@@ -701,14 +715,19 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
       setState((current) => ({
         ...current,
         loadingEarlierMessages: false,
-        error: error instanceof Error ? error.message : 'Failed to load earlier messages.',
+        earlierMessagesError:
+          error instanceof Error ? error.message : 'Failed to load earlier messages.',
       }));
     }
   }, [apiRequest, state.loadingEarlierMessages, state.messagesCursor]);
 
   const loadEarlierActivity = useCallback(async (): Promise<void> => {
     if (!state.activityCursor || state.loadingEarlierActivity) return;
-    setState((current) => ({ ...current, loadingEarlierActivity: true }));
+    setState((current) => ({
+      ...current,
+      loadingEarlierActivity: true,
+      earlierActivityError: null,
+    }));
     try {
       const page = await apiRequest<SocialCursorPage<SocialMessage>>(
         `/activity?limit=50&cursor=${encodeURIComponent(state.activityCursor)}`
@@ -728,14 +747,15 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
       setState((current) => ({
         ...current,
         loadingEarlierActivity: false,
-        error: error instanceof Error ? error.message : 'Failed to load earlier league activity.',
+        earlierActivityError:
+          error instanceof Error ? error.message : 'Failed to load earlier league activity.',
       }));
     }
   }, [apiRequest, state.activityCursor, state.loadingEarlierActivity]);
 
   const loadMorePosts = useCallback(async (): Promise<void> => {
     if (!state.postsCursor || state.loadingMorePosts) return;
-    setState((current) => ({ ...current, loadingMorePosts: true }));
+    setState((current) => ({ ...current, loadingMorePosts: true, morePostsError: null }));
     try {
       const page = await apiRequest<SocialCursorPage<SocialPost>>(
         `/posts?limit=30&sort=${postSort}&cursor=${encodeURIComponent(state.postsCursor)}`
@@ -755,7 +775,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
       setState((current) => ({
         ...current,
         loadingMorePosts: false,
-        error: error instanceof Error ? error.message : 'Failed to load more posts.',
+        morePostsError: error instanceof Error ? error.message : 'Failed to load more posts.',
       }));
     }
   }, [apiRequest, postSort, state.loadingMorePosts, state.postsCursor]);

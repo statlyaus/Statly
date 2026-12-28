@@ -230,8 +230,8 @@ describe('AFL trade value detail panel', () => {
     expect(screen.getByText('Calculated as at 5 Aug 2026')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Value by AFL club' })).toBeVisible();
     const clubValue = screen.getByRole('heading', { name: 'Fabricated Club A' }).closest('article');
-    expect(screen.getByLabelText('Fabricated Club A Statly grade B+')).toBeVisible();
-    expect(screen.getByLabelText('Fabricated Club B Statly grade C+')).toBeVisible();
+    expect(screen.queryByLabelText(/grade/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/grade/i)).not.toBeInTheDocument();
     expect(clubValue).toHaveTextContent('Net +30');
     expect(clubValue).toHaveTextContent('120 received − 90 given up');
     expect(clubValue).toHaveTextContent('Received value');
@@ -251,6 +251,31 @@ describe('AFL trade value detail panel', () => {
     expect(screen.getByRole('link', { name: 'Methodology and limits' })).toHaveAttribute(
       'href',
       '/draft/trades/methodology/publication-fixture'
+    );
+  });
+
+  it('states the evidence and caveat of every view the verdict does not speak for', () => {
+    const analysis = numericalResponse();
+    const current = analysis.valuations[0];
+    if (!current || !('clubValues' in current)) throw new Error('Expected a numerical valuation');
+    const atTrade: AflTradeValueBearing = {
+      ...current,
+      availability: 'available_partial',
+      view: 'at_trade',
+      confidence: { ...current.confidence, level: 'low' },
+      coverage: { ...current.coverage, valuedAssetCount: 1, excludedAssetCount: 1 },
+      reasonCode: 'fixture-partial',
+      message: 'One fabricated asset is excluded.',
+      nextAction: null,
+    };
+
+    render(<AflTradeValueDetailPanel analysis={{ ...analysis, valuations: [atTrade, current] }} />);
+
+    const atTradeView = screen.getByRole('region', { name: 'At the time' });
+    expect(atTradeView).toHaveTextContent('low confidence · 1 of 2 assets valued');
+    expect(atTradeView).toHaveTextContent('One fabricated asset is excluded.');
+    expect(screen.getByRole('region', { name: 'Outcome today' })).not.toHaveTextContent(
+      'assets valued'
     );
   });
 

@@ -12,11 +12,11 @@ import type { QueueMutationFeedback } from './unifiedDraftRoomHelpers';
  * save so the manager can retry, and the announcement feeds the room's live region.
  */
 export function useDraftQueueActions({
-  draft,
+  updateQueue,
   queue,
   playersList,
 }: {
-  draft: ReturnType<typeof useDraft>;
+  updateQueue: ReturnType<typeof useDraft>['updateQueue'];
   queue: string[] | undefined;
   playersList: DraftPlayer[];
 }) {
@@ -37,7 +37,7 @@ export function useDraftQueueActions({
       if (!options.retry) setQueueMutationFeedback(null);
 
       try {
-        await draft.updateQueue(queue);
+        await updateQueue(queue);
         setQueueAnnouncement('Queue saved.');
         setQueueMutationFeedback(
           options.retry ? { kind: 'success', message: 'Queue saved.' } : null
@@ -57,7 +57,7 @@ export function useDraftQueueActions({
         setIsQueueMutationPending(false);
       }
     },
-    [draft]
+    [updateQueue]
   );
 
   const handleAddToQueue = useCallback(

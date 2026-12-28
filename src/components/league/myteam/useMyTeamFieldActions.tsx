@@ -1,7 +1,10 @@
 'use client';
 
 import type { CSSProperties } from 'react';
-import type { LineupFieldSpot } from '../matchups/lineupBuilderTypes';
+import { pooledRatio } from '@/lib/players/ratioStats';
+import { categoryAggregation } from '@/types/fantasyCategories';
+import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
+import type { LineupAssignment, LineupFieldSpot } from '../matchups/lineupBuilderTypes';
 import type { FieldTarget } from './LineupField';
 import { FIELD_COLLAPSED_KEY, groupSpots, revealRow, type SquadPlayer } from './myTeamHelpers';
 import {
@@ -14,11 +17,47 @@ import {
 import { ActionButton } from './MyTeamTableParts';
 import type { MyTeamLineupState } from './useMyTeamLineup';
 
+function computeOnFieldTotals(
+  statColumns: LeaguePlayerStatDatasetDto['columns'],
+  assignments: readonly LineupAssignment[],
+  statsById: LeaguePlayerStatDatasetDto['playersById']
+): Array<number | null> {
+  return statColumns.map((column) => {
+    const aggregation = categoryAggregation(column.key);
+    if (aggregation.kind === 'ratio') {
+      let numerator = 0;
+      let denominator = 0;
+      for (const assignment of assignments) {
+        if (assignment.slot === 'INTERCHANGE') continue;
+        const input = statsById[assignment.playerId]?.ratioInputs?.[column.key];
+        if (!input || input.denominator <= 0) continue;
+        numerator += input.numerator;
+        denominator += input.denominator;
+      }
+      return pooledRatio({ numerator, denominator }, aggregation.scale);
+    }
+    if (column.format === 'percentage') return null;
+    let total = 0;
+    let counted = 0;
+    for (const assignment of assignments) {
+      if (assignment.slot === 'INTERCHANGE') continue;
+      const value = statsById[assignment.playerId]?.values[column.key];
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        total += value;
+        counted += 1;
+      }
+    }
+    return counted > 0 ? total : null;
+  });
+}
+
 /** Field and table interactions: move, swap, drop and the per-row action cells. */
 export function useMyTeamFieldActions(lineup: MyTeamLineupState) {
   const {
     data,
     assignments,
+    baseline,
+    dirty,
     selection,
     setSelection,
     setFieldCollapsed,
@@ -197,20 +236,16 @@ export function useMyTeamFieldActions(lineup: MyTeamLineupState) {
     '--table-min-sm': `${4.5 + 11 + 11 + 8 + statColumns.length * 4.25}rem`,
   } as CSSProperties;
   const statsById = data?.playerStats?.playersById ?? {};
-  const onFieldTotals = statColumns.map((column) => {
-    if (column.format === 'percentage') return null;
-    let total = 0;
-    let counted = 0;
-    for (const assignment of assignments) {
-      if (assignment.slot === 'INTERCHANGE') continue;
-      const value = statsById[assignment.playerId]?.values[column.key];
-      if (typeof value === 'number' && Number.isFinite(value)) {
-        total += value;
-        counted += 1;
-      }
-    }
-    return counted > 0 ? total : null;
-  });
+  const onFieldTotals = computeOnFieldTotals(statColumns, assignments, statsById);
+  const baselineTotals = dirty ? computeOnFieldTotals(statColumns, baseline, statsById) : null;
+  const onFieldDeltas = baselineTotals
+    ? onFieldTotals.map((total, index) => {
+        const previous = baselineTotals[index];
+        if (total === null || previous === null) return null;
+        const diff = Math.round((total - previous) * 10) / 10;
+        return Math.abs(diff) < 0.05 ? null : diff;
+      })
+    : null;
 
   return {
     movingPlayerId,
@@ -218,6 +253,7 @@ export function useMyTeamFieldActions(lineup: MyTeamLineupState) {
     tableMinWidthStyle,
     statsById,
     onFieldTotals,
+    onFieldDeltas,
     spotAction,
     benchAction,
     toggleField,

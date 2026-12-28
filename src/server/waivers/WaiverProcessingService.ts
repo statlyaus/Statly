@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
+import type { TeamAction } from '@prisma/client';
+
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
@@ -35,7 +37,7 @@ import {
   type WaiverAliasIndex,
 } from '@/server/waivers/waiverPlayerIdentity';
 import { loadPinnedPriorityMemberId } from '@/server/waivers/pinnedWaiverPriority';
-import { publishWaiverOutcome } from '@/server/waivers/waiverActivity';
+import { publishWaiverOutcome, type WaiverOutcomeType } from '@/server/waivers/waiverActivity';
 import { previousWaiverRunAt } from './nextWaiverRun';
 
 export interface WaiverSettings {
@@ -61,7 +63,6 @@ export interface WaiverClaim {
   processingAt?: Date;
   processedAt?: Date;
   bidAmount?: number;
-  canonicalActionId?: string;
 }
 
 export interface WaiverProcessingResult {
@@ -86,10 +87,10 @@ interface PriorityEntry {
 }
 
 interface ClaimStore {
-  acquireProcessingLease?(leagueId: string): Promise<Date | null>;
-  releaseProcessingLease?(leagueId: string, startedAt: Date): Promise<void>;
-  loadWaiverSettings?(leagueId: string): Promise<WaiverSettings>;
-  loadPendingClaims?(leagueId: string, dueBy?: Date): Promise<WaiverClaim[]>;
+  acquireProcessingLease(leagueId: string): Promise<Date | null>;
+  releaseProcessingLease(leagueId: string, startedAt: Date): Promise<void>;
+  loadWaiverSettings(leagueId: string): Promise<WaiverSettings>;
+  loadPendingClaims(leagueId: string, dueBy?: Date): Promise<WaiverClaim[]>;
   // A claim settles in one transaction: these take the settling transaction and never commit alone.
   claimPending(tx: WaiverSettlementTransaction, claim: WaiverClaim): Promise<Date | null>;
   rejectClaim(tx: WaiverSettlementTransaction, claim: WaiverClaim, isFAAB: boolean): Promise<void>;
@@ -104,17 +105,10 @@ interface ClaimStore {
     isFAAB: boolean
   ): Promise<void>;
   // Runs after the commit, so it cannot change an outcome.
-  publishSettlement(input: {
-    leagueId: string;
-    claim: WaiverClaim;
-    status: 'SUCCESSFUL' | 'FAILED';
-    processedAt: Date;
-    reason?: string;
-  }): Promise<void>;
   recordActivity(input: {
     leagueId: string;
     claim: WaiverClaim;
-    type: 'waiver-submitted' | 'waiver-successful' | 'waiver-failed';
+    type: WaiverOutcomeType;
     reason?: string;
   }): Promise<void>;
 }
@@ -125,8 +119,8 @@ type ClaimSettlement =
   | { status: 'HELD' }
   /** A round locked or a match started as this claim waited for the League row: nothing written. */
   | { status: 'TIMING_EXPIRED' }
-  | { status: 'SUCCESSFUL'; processedAt: Date }
-  | { status: 'FAILED'; processedAt: Date; reason: string };
+  | { status: 'SUCCESSFUL' }
+  | { status: 'FAILED'; reason: string };
 
 export interface SubmitWaiverClaimInput {
   leagueId: string;
@@ -143,7 +137,6 @@ export interface CancelWaiverClaimInput {
   leagueId: string;
   claimId: string;
   claim: WaiverClaim;
-  cancelledBy: string;
 }
 
 export class WaiverClaimStoreError extends Error {
@@ -152,7 +145,6 @@ export class WaiverClaimStoreError extends Error {
       | 'TEAM_NOT_FOUND'
       | 'INSUFFICIENT_FAAB'
       | 'FAAB_BALANCE_UNAVAILABLE'
-      | 'CLAIM_NOT_FOUND'
       | 'CLAIM_NOT_PENDING'
       | 'DROP_NOT_ON_ROSTER'
       | 'ROSTER_FULL'
@@ -200,19 +192,6 @@ type CanonicalRosterPlan =
       dropPlayerId?: string;
     }
   | { status: 'FAILED'; reason: string };
-
-function normalizeDate(value: unknown): Date {
-  if (value instanceof Date) return value;
-  if (
-    value &&
-    typeof value === 'object' &&
-    'toDate' in value &&
-    typeof (value as { toDate?: unknown }).toDate === 'function'
-  ) {
-    return (value as { toDate(): Date }).toDate();
-  }
-  return new Date();
-}
 
 function parseActionDetails(raw: unknown): Record<string, unknown> {
   if (raw && typeof raw === 'object') return raw as Record<string, unknown>;
@@ -363,13 +342,13 @@ export class WaiverProcessingService {
   async processLeague(input: { leagueId: string; dueBy?: Date }): Promise<WaiverProcessingResult> {
     // One run per league: two runs would each load the same pending claims, debit them twice, and
     // could award one player to two members.
-    const lease = await this.claimStore.acquireProcessingLease?.(input.leagueId);
+    const lease = await this.claimStore.acquireProcessingLease(input.leagueId);
     if (lease === null) return { processed: 0, results: [], alreadyRunning: true };
 
     try {
       const [waiverSettings, claims] = await Promise.all([
-        this.claimStore.loadWaiverSettings?.(input.leagueId) ?? Promise.resolve({}),
-        this.claimStore.loadPendingClaims?.(input.leagueId, input.dueBy) ?? Promise.resolve([]),
+        this.claimStore.loadWaiverSettings(input.leagueId),
+        this.claimStore.loadPendingClaims(input.leagueId, input.dueBy),
       ]);
 
       const result = await this.processClaims({
@@ -381,7 +360,7 @@ export class WaiverProcessingService {
       await sendPushesNow(result.results.map(({ id }) => waiverPushKey(id)));
       return result;
     } finally {
-      if (lease) await this.claimStore.releaseProcessingLease?.(input.leagueId, lease);
+      await this.claimStore.releaseProcessingLease(input.leagueId, lease);
     }
   }
 
@@ -491,8 +470,6 @@ export class WaiverProcessingService {
         continue;
       }
 
-      await this.claimStore.publishSettlement({ leagueId: input.leagueId, claim, ...settlement });
-
       if (settlement.status === 'FAILED') {
         await this.claimStore.recordActivity({
           leagueId: input.leagueId,
@@ -569,13 +546,12 @@ export class WaiverProcessingService {
       if (hasMoveTimingExpired(timing)) return { status: 'TIMING_EXPIRED' };
       // BR-30, E12: a frozen team neither adds nor drops, so every claim of its waits.
       if (await findBiteFreeze(tx, leagueId, claim.teamId)) return { status: 'HELD' };
-      const processedAt = await this.claimStore.claimPending(tx, claim);
-      if (!processedAt) return { status: 'SKIPPED' };
+      if (!(await this.claimStore.claimPending(tx, claim))) return { status: 'SKIPPED' };
 
       const reject = async (reason: string): Promise<ClaimSettlement> => {
         await this.claimStore.rejectClaim(tx, claim, isFAAB);
         await enqueueWaiverPush(tx, claim, 'WAIVER_FAILED');
-        return { status: 'FAILED', processedAt, reason };
+        return { status: 'FAILED', reason };
       };
 
       // A drop player whose game has started this round cannot leave the roster until it ends.
@@ -593,7 +569,7 @@ export class WaiverProcessingService {
       await this.applyCanonicalRosterPlan(tx, leagueId, claim, plan, waiverSettings, timing);
       await this.claimStore.completeClaim(tx, claim, isFAAB);
       await enqueueWaiverPush(tx, claim, 'WAIVER_SUCCESSFUL');
-      return { status: 'SUCCESSFUL', processedAt };
+      return { status: 'SUCCESSFUL' };
     }, SCHEDULED_LEAGUE_LOCK.transaction);
   }
 
@@ -808,16 +784,11 @@ async function findDropRosterPlayerId(
   return dropOwnership?.playerId ?? null;
 }
 
-interface CanonicalWaiverActionRow {
-  id: string;
-  leagueId: string;
-  memberId: string;
-  details: unknown;
-  status: string;
-  processingAt?: Date | string | null;
-  processedAt?: Date | string | null;
-  createdAt?: Date | string | null;
-}
+type WaiverActionRow = Pick<
+  TeamAction,
+  'id' | 'leagueId' | 'memberId' | 'details' | 'status' | 'processingAt' | 'createdAt'
+> &
+  Partial<Pick<TeamAction, 'processedAt'>>;
 
 interface WaiverPriorityRow {
   memberId: string;
@@ -894,7 +865,7 @@ export class PrismaWaiverClaimStore implements ClaimStore {
   // one player compete at one run by priority or bid, whenever each was submitted. Without this, a
   // claim made a few hours earlier is due a run earlier and wins outright.
   async loadPendingClaims(leagueId: string, now = new Date()): Promise<WaiverClaim[]> {
-    const actions = (await this.db.teamAction.findMany({
+    const actions = await this.db.teamAction.findMany({
       where: {
         leagueId,
         ...inActiveSeason(leagueId),
@@ -911,7 +882,7 @@ export class PrismaWaiverClaimStore implements ClaimStore {
         processingAt: true,
         createdAt: true,
       },
-    })) as CanonicalWaiverActionRow[];
+    });
 
     const claims = await this.mapActionsToClaims(leagueId, actions);
     const isDue = (claim: WaiverClaim) =>
@@ -927,7 +898,7 @@ export class PrismaWaiverClaimStore implements ClaimStore {
 
   // A member's most recent claims, newest first, with statuses in the words the waivers page uses.
   async loadMemberClaims(leagueId: string, memberId: string): Promise<WaiverClaim[]> {
-    const actions = (await this.db.teamAction.findMany({
+    const actions = await this.db.teamAction.findMany({
       where: { leagueId, ...inActiveSeason(leagueId), memberId, actionType: 'WAIVER_CLAIM' },
       orderBy: { createdAt: 'desc' },
       take: 100,
@@ -941,7 +912,7 @@ export class PrismaWaiverClaimStore implements ClaimStore {
         processedAt: true,
         createdAt: true,
       },
-    })) as CanonicalWaiverActionRow[];
+    });
 
     return (await this.mapActionsToClaims(leagueId, actions)).map((claim) => ({
       ...claim,
@@ -966,7 +937,7 @@ export class PrismaWaiverClaimStore implements ClaimStore {
   }
 
   async loadClaim(leagueId: string, claimId: string): Promise<WaiverClaim | null> {
-    const action = (await this.db.teamAction.findFirst({
+    const action = await this.db.teamAction.findFirst({
       where: {
         id: claimId,
         leagueId,
@@ -982,7 +953,7 @@ export class PrismaWaiverClaimStore implements ClaimStore {
         processingAt: true,
         createdAt: true,
       },
-    })) as CanonicalWaiverActionRow | null;
+    });
 
     if (!action) return null;
     const [claim] = await this.mapActionsToClaims(leagueId, [action]);
@@ -1119,23 +1090,6 @@ export class PrismaWaiverClaimStore implements ClaimStore {
       });
     }, INTERACTIVE_LEAGUE_LOCK.transaction);
 
-    const claim: WaiverClaim = {
-      id: action.id,
-      canonicalActionId: action.id,
-      leagueId: input.leagueId,
-      userId: input.userId,
-      teamId: member.id,
-      playerId: input.playerId,
-      priority: input.priority,
-      status: 'PENDING',
-      createdAt: new Date(),
-      processingAt,
-      ...(input.dropPlayerId ? { dropPlayerId: input.dropPlayerId } : {}),
-      ...(typeof input.bidAmount === 'number' ? { bidAmount: input.bidAmount } : {}),
-    };
-
-    await this.recordActivity({ leagueId: input.leagueId, claim, type: 'waiver-submitted' });
-
     return { id: action.id, processingAt };
   }
 
@@ -1169,16 +1123,6 @@ export class PrismaWaiverClaimStore implements ClaimStore {
     await this.advancePriorityRows(tx, claim.leagueId, claim.userId);
   }
 
-  async publishSettlement(_input: {
-    leagueId: string;
-    claim: WaiverClaim;
-    status: 'SUCCESSFUL' | 'FAILED';
-    processedAt: Date;
-    reason?: string;
-  }): Promise<void> {
-    // Settlement is persisted canonically in Prisma; no external claim projection is maintained.
-  }
-
   async cancelPendingClaim(input: CancelWaiverClaimInput): Promise<void> {
     const cancelledAt = new Date();
     await this.db.$transaction(async (tx) => {
@@ -1204,13 +1148,11 @@ export class PrismaWaiverClaimStore implements ClaimStore {
   async recordActivity(input: {
     leagueId: string;
     claim: WaiverClaim;
-    type: 'waiver-submitted' | 'waiver-successful' | 'waiver-failed';
+    type: WaiverOutcomeType;
     reason?: string;
   }): Promise<void> {
-    // Submitted claims are private until waivers run, so only outcomes are published.
-    if (input.type === 'waiver-submitted') return;
     try {
-      await publishWaiverOutcome({ ...input, type: input.type });
+      await publishWaiverOutcome(input);
     } catch (error) {
       // The activity feed must never fail waiver processing.
       logger.warn('Failed to publish waiver activity', {
@@ -1219,25 +1161,6 @@ export class PrismaWaiverClaimStore implements ClaimStore {
         type: input.type,
         error: error instanceof Error ? error.message : String(error),
       });
-    }
-  }
-
-  async debitFaab(
-    claim: WaiverClaim,
-    waiverSettings: WaiverSettings
-  ): Promise<{ ok: boolean; reason?: string }> {
-    try {
-      return await this.db.$transaction((tx) =>
-        this.debitFaabInTransaction(tx, claim, waiverSettings)
-      );
-    } catch (error) {
-      logger.warn('Failed to debit FAAB during waiver processing', {
-        leagueId: claim.leagueId,
-        userId: claim.userId,
-        claimId: claim.id,
-        error: error instanceof Error ? error.message : String(error),
-      });
-      return { ok: false, reason: 'FAAB balance unavailable' };
     }
   }
 
@@ -1277,30 +1200,6 @@ export class PrismaWaiverClaimStore implements ClaimStore {
     return typeof priority?.remainingFAAB === 'number'
       ? { ok: false, reason: 'Insufficient FAAB' }
       : { ok: false, reason: 'FAAB balance unavailable' };
-  }
-  async refundFaab(claim: WaiverClaim): Promise<void> {
-    if (typeof claim.bidAmount !== 'number' || claim.bidAmount <= 0) return;
-
-    const member = {
-      leagueId: claim.leagueId,
-      ...inActiveSeason(claim.leagueId),
-      memberId: claim.teamId,
-    };
-    await this.db.$transaction([
-      this.db.waiverPriority.updateMany({
-        where: { ...member, remainingFAAB: { not: null } },
-        data: { remainingFAAB: { increment: claim.bidAmount } },
-      }),
-      // A missing balance counts as zero.
-      this.db.waiverPriority.updateMany({
-        where: { ...member, remainingFAAB: null },
-        data: { remainingFAAB: claim.bidAmount },
-      }),
-    ]);
-  }
-
-  async advancePriority(leagueId: string, userId: string): Promise<void> {
-    await this.advancePriorityRows(this.db, leagueId, userId);
   }
 
   private async advancePriorityRows(
@@ -1344,7 +1243,7 @@ export class PrismaWaiverClaimStore implements ClaimStore {
 
   private async mapActionsToClaims(
     leagueId: string,
-    actions: CanonicalWaiverActionRow[]
+    actions: WaiverActionRow[]
   ): Promise<WaiverClaim[]> {
     if (actions.length === 0) return [];
 
@@ -1369,7 +1268,6 @@ export class PrismaWaiverClaimStore implements ClaimStore {
         const priority = readOptionalNumber(details.priority) ?? 1;
         return {
           id: action.id,
-          canonicalActionId: action.id,
           leagueId: action.leagueId,
           userId,
           teamId: action.memberId,
@@ -1377,9 +1275,9 @@ export class PrismaWaiverClaimStore implements ClaimStore {
           priority,
           waiverPriority: priorityByMemberId.get(action.memberId) ?? priority,
           status: action.status,
-          createdAt: normalizeDate(action.createdAt),
-          processingAt: action.processingAt ? normalizeDate(action.processingAt) : undefined,
-          ...(action.processedAt ? { processedAt: normalizeDate(action.processedAt) } : {}),
+          createdAt: action.createdAt,
+          processingAt: action.processingAt ?? undefined,
+          ...(action.processedAt ? { processedAt: action.processedAt } : {}),
           ...(readOptionalString(details.dropPlayerId)
             ? { dropPlayerId: readOptionalString(details.dropPlayerId) }
             : {}),

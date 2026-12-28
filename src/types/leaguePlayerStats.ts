@@ -25,6 +25,11 @@ export type LeaguePlayerStatValues = Partial<Record<FantasyCategoryKey, number |
 export interface LeaguePlayerStatLineDto {
   gamesPlayed: number;
   values: LeaguePlayerStatValues;
+  /**
+   * Per-game numerator and denominator behind a ratio category (DE%: effective disposals over
+   * disposals), so a lineup can pool them by volume. Absent for a player with no denominator.
+   */
+  ratioInputs?: Partial<Record<FantasyCategoryKey, { numerator: number; denominator: number }>>;
 }
 
 export interface LeaguePlayerStatDatasetDto {

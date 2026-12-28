@@ -1,7 +1,7 @@
 'use client';
 
 import type React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import Link from 'next/link';
 import { ChevronRight, Copy, Check } from 'lucide-react';
@@ -14,6 +14,7 @@ import {
 } from '@/components/scores/MatchupScore';
 import { DisclosureChevron } from '@/components/ui/Disclosure';
 import { badgeStyles, buttonStyles, focusInset, focusOutline } from '@/components/ui/controlStyles';
+import { copyText } from '@/lib/copyText';
 import { formatPickDuration } from '@/lib/draftSettings';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { leagueJoinUrl } from '@/lib/statlyOrigins';
@@ -169,16 +170,14 @@ export function Scorecard({
 
 export function DraftBody({ league, now }: { league: ManagerHomeLeague; now: Date }) {
   const { status } = league;
-  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
-  const copyTimerRef = useRef<number | null>(null);
+  // An object, so pressing the button again starts the three seconds over.
+  const [copy, setCopy] = useState<{ status: 'idle' | 'copied' | 'error' }>({ status: 'idle' });
 
   useEffect(() => {
-    return () => {
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
-      }
-    };
-  }, []);
+    if (copy.status === 'idle') return;
+    const timer = window.setTimeout(() => setCopy({ status: 'idle' }), 3000);
+    return () => window.clearTimeout(timer);
+  }, [copy]);
 
   if (status.kind === 'draft_live') {
     return (
@@ -220,28 +219,10 @@ export function DraftBody({ league, now }: { league: ManagerHomeLeague; now: Dat
   const visibleMembers = members.slice(0, 6);
   const settings = league.draftSettings;
 
-  const handleCopyInvite = () => {
-    if (!league.inviteCode || typeof window === 'undefined') return;
-    const scheduleReset = () => {
-      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(() => setCopyStatus('idle'), 3000);
-    };
-    if (!navigator.clipboard) {
-      setCopyStatus('error');
-      scheduleReset();
-      return;
-    }
-    const url = leagueJoinUrl(league.inviteCode);
-    void navigator.clipboard
-      .writeText(url)
-      .then(() => {
-        setCopyStatus('copied');
-        scheduleReset();
-      })
-      .catch(() => {
-        setCopyStatus('error');
-        scheduleReset();
-      });
+  const handleCopyInvite = async () => {
+    if (!league.inviteCode) return;
+    const copied = await copyText(leagueJoinUrl(league.inviteCode));
+    setCopy({ status: copied ? 'copied' : 'error' });
   };
 
   return (
@@ -281,7 +262,10 @@ export function DraftBody({ league, now }: { league: ManagerHomeLeague; now: Dat
           <Link href={lobbyHref} className={buttonStyles({ variant: 'primary' })}>
             {status.kind === 'draft_paused' ? 'Open draft room' : 'Open draft lobby'}
           </Link>
-          <Link href="/drafts/practice" className={buttonStyles()}>
+          <Link
+            href={`/drafts/practice?leagueId=${encodeURIComponent(league.leagueId)}`}
+            className={buttonStyles()}
+          >
             Practice draft
           </Link>
         </div>
@@ -304,22 +288,26 @@ export function DraftBody({ league, now }: { league: ManagerHomeLeague; now: Dat
           </div>
           {spotsOpen > 0 && league.inviteCode ? (
             <div className="flex flex-col items-end gap-1">
-              <button type="button" onClick={handleCopyInvite} className={buttonStyles()}>
-                {copyStatus === 'copied' ? (
+              <button
+                type="button"
+                onClick={() => void handleCopyInvite()}
+                className={buttonStyles()}
+              >
+                {copy.status === 'copied' ? (
                   <Check className="size-4" aria-hidden="true" />
                 ) : (
                   <Copy className="size-4" aria-hidden="true" />
                 )}
-                {copyStatus === 'copied' ? 'Invite link copied' : 'Copy invite link'}
+                {copy.status === 'copied' ? 'Invite link copied' : 'Copy invite link'}
               </button>
               <span
                 role="status"
                 aria-live="polite"
-                className={copyStatus === 'error' ? 'text-xs text-destructive-text' : 'sr-only'}
+                className={copy.status === 'error' ? 'text-xs text-destructive-text' : 'sr-only'}
               >
-                {copyStatus === 'copied'
+                {copy.status === 'copied'
                   ? 'Invite link copied to clipboard.'
-                  : copyStatus === 'error'
+                  : copy.status === 'error'
                     ? 'Could not copy invite link. Open Teams to copy it manually.'
                     : ''}
               </span>
@@ -415,6 +403,8 @@ export function TeamCard({ league, now }: { league: ManagerHomeLeague; now: Date
       ]
     : [
         { label: 'League', href: base },
+        { label: 'Players', href: `${base}?tab=players` },
+        { label: 'Draft', href: `${base}?tab=draft` },
         { label: 'Teams', href: `${base}?tab=teams` },
       ];
 

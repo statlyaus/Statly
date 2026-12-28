@@ -273,6 +273,40 @@ describe('LeagueOverviewPanel first-run checklist', () => {
       screen.getByRole('table', { name: /preview of your weekly matchup, no fixtures yet/i })
     ).toBeInTheDocument();
   });
+
+  it('explains scoringMode in plain Australian English, badges Lower wins and Team ratio categories, and links to a league-matched practice mock draft', () => {
+    renderPanel({
+      activeMembers: members(12),
+      draftBlockers: [],
+      league: {
+        ...league,
+        scoringMode: 'H2H_MOST_CATEGORIES',
+        categories: ['goals', 'turnovers', 'disposalEffPct'],
+        categoryDirections: { turnovers: 'LOW_WINS' },
+      },
+      categoryLabels: ['Goals', 'Turnovers', 'Disposal Efficiency %'],
+    });
+
+    const beforeDraft = screen.getByRole('region', { name: /before the draft/i });
+    expect(within(beforeDraft).getByRole('link', { name: 'Practice mock draft' })).toHaveAttribute(
+      'href',
+      '/drafts/practice?leagueId=league-1'
+    );
+    expect(
+      within(beforeDraft).getByText('New to 9-category AFL? How drafting and scoring work')
+    ).toBeInTheDocument();
+    expect(
+      within(beforeDraft).getByRole('link', { name: /read the full draft and scoring guide/i })
+    ).toHaveAttribute('href', '/help#draft');
+
+    const detailsCard = screen.getByRole('region', { name: /league details/i });
+    expect(within(detailsCard).getByText('Most categories')).toBeInTheDocument();
+    expect(within(detailsCard).getByText('Lower wins')).toBeInTheDocument();
+    expect(within(detailsCard).getByText('Team ratio')).toBeInTheDocument();
+
+    const matchupPreview = screen.getByRole('region', { name: /your weekly matchup/i });
+    expect(matchupPreview).toHaveTextContent(/winning more categories than your opponent/i);
+  });
 });
 
 describe('LeagueOverviewPanel on a phone', () => {

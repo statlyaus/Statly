@@ -19,7 +19,7 @@ describe('PlayerSearch club colours', () => {
         { id: 'p3', name: 'Unknown Player', team: 'Tasmania Devils', position: 'FWD' },
       ],
     });
-    const { container } = render(<PlayerSearch navigateToProfile={false} />);
+    const { container } = render(<PlayerSearch />);
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Search players' }), {
       target: { value: 'pa' },

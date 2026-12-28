@@ -278,13 +278,6 @@ export function normalizeDraftCore(raw: unknown): DraftCore | null {
       overnightPauseStartHour: typeof overnightStart === 'number' ? overnightStart : null,
       overnightPauseEndHour: typeof overnightEnd === 'number' ? overnightEnd : null,
       enableReminders: Boolean(settingsSource.enableReminders ?? true),
-      totalRounds: Number(settingsSource.totalRounds ?? 0),
-      rosterSize: Number(settingsSource.rosterSize ?? 0),
-      startingLineup:
-        settingsSource.startingLineup && typeof settingsSource.startingLineup === 'object'
-          ? (settingsSource.startingLineup as Record<string, number>)
-          : {},
-      benchSize: Number(settingsSource.benchSize ?? 0),
       allowTrades: Boolean(settingsSource.allowTrades ?? false),
       pauseOnDisconnect: Boolean(settingsSource.pauseOnDisconnect ?? false),
       maxPauseDuration: Number(settingsSource.maxPauseDuration ?? 0),

@@ -6,7 +6,7 @@ import { SCHEDULED_DRAFT_LATE_START_WINDOW_MS } from '@/lib/constants/draft';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { MIN_LEAGUE_TEAMS } from '@/server/leagues/leagueCapacity';
-import getRedisConnection from '@/server/realtime/scalableConnection';
+import { getRedisConnection } from '@/server/realtime/scalableConnection';
 
 /**
  * The draft worker costs money for as long as it runs, so in production it is a Cloud Run job that

@@ -55,12 +55,7 @@ export const POST = withMetrics(
         );
       }
 
-      await waiverStore.cancelPendingClaim({
-        leagueId,
-        claimId,
-        claim,
-        cancelledBy: callerId,
-      });
+      await waiverStore.cancelPendingClaim({ leagueId, claimId, claim });
 
       // audit: waiver-cancelled via shared helper
       // A cancelled claim was never public, so it is not published to the league's activity.

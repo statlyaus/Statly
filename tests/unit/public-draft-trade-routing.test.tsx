@@ -258,7 +258,6 @@ describe('public AFL draft trade routing', () => {
     expect(detailRoute).toContain('export default async function DraftTradeDetailPage');
     expect(detailRoute).toContain("export const dynamic = 'force-dynamic'");
     expect(detailRoute).toContain('getPublicAflTradeReadRuntime');
-    expect(detailRoute).toContain('statlyValues={statlyValues}');
     expect(detailRoute).not.toMatch(/developmentWorkbook|development_preview/);
     expect(detailRoute).not.toMatch(/legacy/i);
   });
@@ -269,7 +268,6 @@ describe('public AFL draft trade routing', () => {
       'src/app/(public)/draft/drafts/[year]/page.tsx',
       'src/app/(public)/draft/trades/page.tsx',
       'src/app/(public)/draft/trades/[tradeId]/page.tsx',
-      'src/app/(public)/draft/clubs/[clubSlug]/page.tsx',
       'src/app/api/draft-trades/outcomes/route.ts',
       'src/app/api/draft-trades/valuations/route.ts',
       'src/app/api/draft-trades/[tradeId]/valuation/route.ts',
@@ -284,10 +282,10 @@ describe('public AFL draft trade routing', () => {
     }
   });
 
-  it('loads club-history grades in bounded batches without dropping older trades', () => {
+  it('reads only the reviewed trade records for a club, never a valuation', () => {
     const clubRoute = readRequiredFile('src/app/(public)/draft/clubs/[clubSlug]/page.tsx');
 
-    expect(clubRoute).toContain('tradeIds.slice(offset, offset + 100)');
-    expect(clubRoute).not.toContain('refs.slice(0, 100)');
+    expect(clubRoute).toContain('listDraftTradeRefsByClub(normalizedClubSlug)');
+    expect(clubRoute).not.toMatch(/valueReadService|getPublicAflTradeReadRuntime/);
   });
 });

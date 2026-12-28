@@ -146,6 +146,8 @@ export interface LeagueMatchupCategoryRow {
   /** Null when the side has no value, such as DE% for a team with no disposals. */
   homeValue: number | null;
   awayValue: number | null;
+  homeRatio?: RatioParts;
+  awayRatio?: RatioParts;
   direction: 'HIGH_WINS' | 'LOW_WINS';
   winner: MatchupTeamSide;
 }
@@ -399,6 +401,8 @@ function buildCategoryRows({
       shortLabel: meta?.shortLabel ?? meta?.abbrev ?? category,
       homeValue: storedRow ? storedRow.homeValue : 0,
       awayValue: storedRow ? storedRow.awayValue : 0,
+      ...(storedRow?.homeRatio ? { homeRatio: storedRow.homeRatio } : {}),
+      ...(storedRow?.awayRatio ? { awayRatio: storedRow.awayRatio } : {}),
       direction: storedRow?.direction ?? categoryDirections[category] ?? 'HIGH_WINS',
       winner: storedRow?.winner ?? 'draw',
     };
@@ -1134,6 +1138,15 @@ async function loadLeagueCompetitionSettings(leagueId: string) {
 
 export { resolveCurrentCompetitionRound };
 
+const noRoundStatus = (): NormalizedRoundMatchStatus => ({
+  earliestStartAt: null,
+  latestEndAt: null,
+  anyLive: false,
+  allFinal: false,
+  hasUnavailableStatus: true,
+  matches: [],
+});
+
 /** A round with no AFL round behind it has no stats or games to show. */
 const NO_LIVE_TOTALS: LivePlayerTotalsForRound = {
   available: false,
@@ -1143,14 +1156,7 @@ const NO_LIVE_TOTALS: LivePlayerTotalsForRound = {
   nonPlayingReasonByPlayerId: new Map(),
   statRows: [],
   rawMatches: [],
-  roundStatus: {
-    earliestStartAt: null,
-    latestEndAt: null,
-    anyLive: false,
-    allFinal: false,
-    hasUnavailableStatus: true,
-    matches: [],
-  },
+  roundStatus: noRoundStatus(),
 };
 
 export async function loadLeagueMatchupReadModel({
@@ -1695,14 +1701,7 @@ export async function recalculateLeagueRoundMatchups({
     recalculated: 0,
     scores: [],
     blocked: 'COMPETITION_NOT_PUBLISHED' as const,
-    roundStatus: {
-      earliestStartAt: null,
-      latestEndAt: null,
-      anyLive: false,
-      allFinal: false,
-      hasUnavailableStatus: true,
-      matches: [],
-    },
+    roundStatus: noRoundStatus(),
   };
   if (settings.competitionStatus === 'SETUP' && fixtureVersion > 0) return seasonNotPublished;
   const currentFixture = { leagueId, seasonId, fixtureVersion };
@@ -1745,14 +1744,7 @@ export async function recalculateLeagueRoundMatchups({
       status: 'SCHEDULED' as const,
       recalculated: 0,
       scores: [],
-      roundStatus: {
-        earliestStartAt: null,
-        latestEndAt: null,
-        anyLive: false,
-        allFinal: false,
-        hasUnavailableStatus: true,
-        matches: [],
-      },
+      roundStatus: noRoundStatus(),
     };
   }
   // Finals get their teams when the round before them is scored. If that step was missed, it is done
@@ -1785,14 +1777,7 @@ export async function recalculateLeagueRoundMatchups({
       scores: [],
       blocked: 'UNSCORED_MATCHUP_IN_FINAL_ROUND' as const,
       unscoredMatchupIds,
-      roundStatus: {
-        earliestStartAt: null,
-        latestEndAt: null,
-        anyLive: false,
-        allFinal: false,
-        hasUnavailableStatus: true,
-        matches: [],
-      },
+      roundStatus: noRoundStatus(),
     };
   }
   const twoTeamMatchups = matchups.flatMap((matchup) =>
@@ -1808,14 +1793,7 @@ export async function recalculateLeagueRoundMatchups({
       status: 'SCHEDULED' as const,
       recalculated: 0,
       scores: [],
-      roundStatus: {
-        earliestStartAt: null,
-        latestEndAt: null,
-        anyLive: false,
-        allFinal: false,
-        hasUnavailableStatus: true,
-        matches: [],
-      },
+      roundStatus: noRoundStatus(),
     };
   }
   // Managers only confirm changes: anyone without a saved lineup for this round gets their
@@ -2130,80 +2108,50 @@ export async function recalculateLeagueRoundMatchups({
           )
         );
         await Promise.all(
-          preparedMatchups.flatMap(({ scored, mirroredCategories }) => [
-            tx.leagueMatchupScore.upsert({
-              where: {
-                matchupId_memberId: { matchupId: scored.matchupId, memberId: scored.homeMemberId },
-              },
-              create: {
-                leagueId,
-                seasonId,
-                matchupId: scored.matchupId,
+          preparedMatchups.flatMap(({ scored, mirroredCategories }) => {
+            const { matchupId, result } = scored;
+            const shared = {
+              categoryDraws: result.drawnCategories,
+              matchupDraw: result.matchupDraw,
+              status,
+              finalizedAt,
+            };
+            const sides = [
+              {
                 memberId: scored.homeMemberId,
-                round,
-                categoriesJson: scored.result.categories,
-                categoryWins: scored.result.homeCategoryWins,
-                categoryLosses: scored.result.homeCategoryLosses,
-                categoryDraws: scored.result.drawnCategories,
-                pointsFor: scored.homePointsFor,
-                pointsAgainst: scored.awayPointsFor,
-                matchupWin: scored.result.homeMatchupWin,
-                matchupLoss: scored.result.homeMatchupLoss,
-                matchupDraw: scored.result.matchupDraw,
-                status,
-                finalizedAt,
+                row: {
+                  ...shared,
+                  categoriesJson: result.categories,
+                  categoryWins: result.homeCategoryWins,
+                  categoryLosses: result.homeCategoryLosses,
+                  pointsFor: scored.homePointsFor,
+                  pointsAgainst: scored.awayPointsFor,
+                  matchupWin: result.homeMatchupWin,
+                  matchupLoss: result.homeMatchupLoss,
+                },
               },
-              update: {
-                categoriesJson: scored.result.categories,
-                categoryWins: scored.result.homeCategoryWins,
-                categoryLosses: scored.result.homeCategoryLosses,
-                categoryDraws: scored.result.drawnCategories,
-                pointsFor: scored.homePointsFor,
-                pointsAgainst: scored.awayPointsFor,
-                matchupWin: scored.result.homeMatchupWin,
-                matchupLoss: scored.result.homeMatchupLoss,
-                matchupDraw: scored.result.matchupDraw,
-                status,
-                finalizedAt,
-              },
-            }),
-            tx.leagueMatchupScore.upsert({
-              where: {
-                matchupId_memberId: { matchupId: scored.matchupId, memberId: scored.awayMemberId },
-              },
-              create: {
-                leagueId,
-                seasonId,
-                matchupId: scored.matchupId,
+              {
                 memberId: scored.awayMemberId,
-                round,
-                categoriesJson: mirroredCategories,
-                categoryWins: scored.result.awayCategoryWins,
-                categoryLosses: scored.result.awayCategoryLosses,
-                categoryDraws: scored.result.drawnCategories,
-                pointsFor: scored.awayPointsFor,
-                pointsAgainst: scored.homePointsFor,
-                matchupWin: scored.result.awayMatchupWin,
-                matchupLoss: scored.result.awayMatchupLoss,
-                matchupDraw: scored.result.matchupDraw,
-                status,
-                finalizedAt,
+                row: {
+                  ...shared,
+                  categoriesJson: mirroredCategories,
+                  categoryWins: result.awayCategoryWins,
+                  categoryLosses: result.awayCategoryLosses,
+                  pointsFor: scored.awayPointsFor,
+                  pointsAgainst: scored.homePointsFor,
+                  matchupWin: result.awayMatchupWin,
+                  matchupLoss: result.awayMatchupLoss,
+                },
               },
-              update: {
-                categoriesJson: mirroredCategories,
-                categoryWins: scored.result.awayCategoryWins,
-                categoryLosses: scored.result.awayCategoryLosses,
-                categoryDraws: scored.result.drawnCategories,
-                pointsFor: scored.awayPointsFor,
-                pointsAgainst: scored.homePointsFor,
-                matchupWin: scored.result.awayMatchupWin,
-                matchupLoss: scored.result.awayMatchupLoss,
-                matchupDraw: scored.result.matchupDraw,
-                status,
-                finalizedAt,
-              },
-            }),
-          ])
+            ];
+            return sides.map(({ memberId, row }) =>
+              tx.leagueMatchupScore.upsert({
+                where: { matchupId_memberId: { matchupId, memberId } },
+                create: { leagueId, seasonId, matchupId, memberId, round, ...row },
+                update: row,
+              })
+            );
+          })
         );
       }
       if (noLosers) {

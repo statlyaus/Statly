@@ -1,5 +1,8 @@
 import type { TeamSymbolFraming } from '@/lib/teamSymbol';
 
+/** The longest chat or direct message the server takes, in characters. */
+export const SOCIAL_MESSAGE_MAX_LENGTH = 1_000;
+
 export type SocialMessageType = 'member' | 'system';
 export type SocialChannel = 'chat' | 'board' | 'activity';
 export type SocialModerationStatus = 'active' | 'removed';

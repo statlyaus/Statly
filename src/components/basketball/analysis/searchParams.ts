@@ -33,3 +33,29 @@ export function hrefWith(
   const query = next.toString();
   return query ? `${path}?${query}` : path;
 }
+
+export type SortState = 'ascending' | 'descending' | 'none';
+
+/**
+ * A table's sort links: the current column turns round, any other starts in its own direction. The
+ * defaults stay out of the URL; `reset` clears params that a new sort makes stale.
+ */
+export function sortLinks<Key extends string>(
+  path: string,
+  params: SearchParams,
+  current: { sort: Key; descending: boolean },
+  defaults: { sort: Key; descending: (key: Key) => boolean; reset?: Record<string, null> }
+) {
+  return {
+    sortHref: (key: Key): string => {
+      const descending = key === current.sort ? !current.descending : defaults.descending(key);
+      return hrefWith(path, params, {
+        sort: key === defaults.sort ? null : key,
+        dir: descending === defaults.descending(key) ? null : descending ? 'desc' : 'asc',
+        ...defaults.reset,
+      });
+    },
+    sortState: (key: Key): SortState =>
+      key !== current.sort ? 'none' : current.descending ? 'descending' : 'ascending',
+  };
+}

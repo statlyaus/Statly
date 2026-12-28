@@ -61,6 +61,20 @@ function renderBoard(overrides: Partial<React.ComponentProps<typeof MessageBoard
 }
 
 describe('MessageBoardPanel colour hierarchy', () => {
+  it('says why more discussions did not load while others are on screen', () => {
+    renderBoard({
+      status: {
+        loading: false,
+        loadingMore: false,
+        creating: false,
+        hasMore: true,
+        loadMoreError: 'You are offline.',
+      },
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('You are offline.');
+    expect(screen.getByRole('button', { name: 'Load more discussions' })).toBeEnabled();
+  });
+
   it('distinguishes announcements, pinned posts, and locked posts with labels and semantic tokens', () => {
     renderBoard();
 

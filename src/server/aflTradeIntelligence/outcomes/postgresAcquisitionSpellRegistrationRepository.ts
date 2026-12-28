@@ -34,6 +34,10 @@ export interface AflTradeAcquisitionRegistrationExecution {
  * Writes only proposals already approved by the existing review owner. Outside test fixtures,
  * evidence is written first: its bytes are stored and read back through the registered evidence
  * store before the transaction that records their location and the registration.
+ *
+ * Reads here check currency at `clock_timestamp()`: a transaction that waited for the subject lock
+ * may have started before the registration it now has to read. The insert triggers still stamp and
+ * check a new row at `transaction_timestamp()`.
  */
 export class PostgresAflTradeAcquisitionSpellRegistrationRepository {
   constructor(
@@ -83,7 +87,7 @@ export class PostgresAflTradeAcquisitionSpellRegistrationRepository {
         `SELECT definition_json FROM outcome_acquisition_spell_rule
          WHERE rule_id=$1 AND definition_json=$2::jsonb
            AND registration_approval_decision_id=$3
-           AND outcome_acquisition_rule_registration_current(rule_id,transaction_timestamp())
+           AND outcome_acquisition_rule_registration_current(rule_id,clock_timestamp())
          FOR SHARE`,
         [rule.ruleId, canonicalizeAflTradeJson(rule), approvalDecisionId]
       );
@@ -194,7 +198,7 @@ export class PostgresAflTradeAcquisitionSpellRegistrationRepository {
       `SELECT registration_canonical_json FROM outcome_acquisition_spell_version
        WHERE spell_version_id=$1 AND registration_canonical_json=$2
          AND registration_approval_decision_id=$3
-         AND outcome_acquisition_spell_registration_current(spell_version_id,transaction_timestamp())
+         AND outcome_acquisition_spell_registration_current(spell_version_id,clock_timestamp())
        FOR SHARE`,
       [spell.spellVersionId, canonicalizeAflTradeJson(spell.content), approvalDecisionId]
     );
@@ -211,7 +215,7 @@ export class PostgresAflTradeAcquisitionSpellRegistrationRepository {
       const result = await transaction.query<{ registration_canonical_json: string }>(
         `SELECT registration_canonical_json FROM outcome_acquisition_spell_version
          WHERE spell_version_id=$1
-           AND outcome_acquisition_spell_registration_current(spell_version_id,transaction_timestamp())
+           AND outcome_acquisition_spell_registration_current(spell_version_id,clock_timestamp())
          FOR SHARE`,
         [spellVersionId]
       );
@@ -233,7 +237,7 @@ export class PostgresAflTradeAcquisitionSpellRegistrationRepository {
   ): Promise<AflTradeAcquisitionSpellRegistrationRule> {
     const result = await transaction.query<{ definition_json: unknown }>(
       `SELECT definition_json FROM outcome_acquisition_spell_rule
-       WHERE rule_id=$1 AND outcome_acquisition_rule_registration_current(rule_id,transaction_timestamp())
+       WHERE rule_id=$1 AND outcome_acquisition_rule_registration_current(rule_id,clock_timestamp())
        FOR SHARE`,
       [ruleId]
     );

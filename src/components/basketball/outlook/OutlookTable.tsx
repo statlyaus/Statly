@@ -2,12 +2,11 @@ import type { ReactNode } from 'react';
 
 import type { OutlookPlayer } from '@/server/basketball/readModels/roleOutlook';
 
-import { InjuryBadge, OwnerLabel, SortHeaderLink } from '../analysis/AnalysisBits';
+import { InjuryBadge, OwnerLabel, PlayerNameLines, SortHeaderLink } from '../analysis/AnalysisBits';
 import { formatChance, formatPct, formatSigned } from '../analysis/format';
+import type { SortState } from '../analysis/searchParams';
 import { driverText } from './OutlookPanels';
 import type { OutlookTableView } from './outlookView';
-
-type SortState = 'ascending' | 'descending' | 'none';
 
 interface Column {
   /** The sort key, shared with `SORTS` in outlookView. */
@@ -299,19 +298,13 @@ export function OutlookTable({
                   scope="row"
                   className={`sticky left-0 z-10 px-2 text-left font-normal shadow-[1px_0_0_0_var(--border)] ${rowBg}`}
                 >
-                  <span className="block truncate font-semibold text-foreground">
-                    {player.fullName}
-                  </span>
-                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <span className="truncate">
-                      {player.teamCode} · {player.positions.join('/') || '–'}
-                    </span>
+                  <PlayerNameLines player={player}>
                     <InjuryBadge
                       injury={player.injury}
                       seasonEnding={player.injury?.seasonEnding}
                       stale={injuriesStale}
                     />
-                  </span>
+                  </PlayerNameLines>
                 </th>
                 <td className="px-2">
                   <span className="flex min-w-0">

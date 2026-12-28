@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { formatRefusal, readRefusal } from '@/components/league/bloodsucker/bloodsuckerDisplay';
+import { formatRefusal } from '@/components/league/bloodsucker/bloodsuckerDisplay';
+import { readRefusal } from '@/lib/readRefusal';
 import type { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type { SquadPlayer } from './myTeamHelpers';

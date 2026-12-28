@@ -12,16 +12,11 @@ import {
   focusOutline,
 } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { readRefusal, type Refusal } from '@/lib/readRefusal';
 import { cn } from '@/lib/utils';
 import type { BiteCommissionerAction } from '@/server/leagues/biteCommissionerActions';
 
-import {
-  biteStatusLabel,
-  readRefusal,
-  refusalHeading,
-  type BiteStatus,
-  type Refusal,
-} from './bloodsuckerDisplay';
+import { biteStatusLabel, refusalHeading, type BiteStatus } from './bloodsuckerDisplay';
 
 export interface BiteReviewPlayerView {
   id: string;

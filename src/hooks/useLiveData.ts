@@ -1,7 +1,7 @@
 // Custom React hook for consuming live ETL data
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { type ETLPlayerStats, type ETLMatch, type LegacyPlayerStat } from '@/lib/etlIntegration';
+import { type ETLMatch, type LegacyPlayerStat } from '@/lib/etlIntegration';
 import type { LiveMatchData } from '@/app/api/matches/live/route';
 import { isAbortError } from '@/lib/utils';
 
@@ -11,9 +11,10 @@ import { isAbortError } from '@/lib/utils';
  */
 export const LIVE_DATA_STALE_MINUTES = 20;
 
+const POLLING_INTERVAL_MS = 30_000;
+
 interface LiveDataState {
-  playerStats: LegacyPlayerStat[]; // Legacy format for compatibility
-  rawPlayerStats: ETLPlayerStats[];
+  playerStats: LegacyPlayerStat[];
   liveMatches: ETLMatch[];
   isLive: boolean;
   lastUpdate: string | null;
@@ -26,24 +27,15 @@ interface LiveDataState {
 
 interface UseLiveDataOptions {
   enablePolling?: boolean;
-  pollingInterval?: number; // in milliseconds
-  transformToLegacy?: boolean;
 }
 
 export interface UseLiveDataResult extends LiveDataState {
   refresh: () => void;
 }
 
-export function useLiveData(options: UseLiveDataOptions = {}): UseLiveDataResult {
-  const {
-    enablePolling = true,
-    pollingInterval = 30000, // 30 seconds default
-    transformToLegacy = true,
-  } = options;
-
+export function useLiveData({ enablePolling = true }: UseLiveDataOptions = {}): UseLiveDataResult {
   const [state, setState] = useState<LiveDataState>({
     playerStats: [],
-    rawPlayerStats: [],
     liveMatches: [],
     isLive: false,
     lastUpdate: null,
@@ -79,7 +71,6 @@ export function useLiveData(options: UseLiveDataOptions = {}): UseLiveDataResult
       if (!data || !Array.isArray(data.matches) || !Array.isArray(data.stats)) {
         throw new Error('Live match data response was not understood');
       }
-      const rawStats = data.stats;
       const matches = data.matches;
       const lastUpdate = data.lastUpdate ?? null;
       const minutesSinceUpdate = lastUpdate
@@ -95,14 +86,13 @@ export function useLiveData(options: UseLiveDataOptions = {}): UseLiveDataResult
           minutesSinceUpdate >= LIVE_DATA_STALE_MINUTES,
       };
 
-      const playerStats = transformToLegacy ? transformToLegacyPlayerStats(rawStats) : [];
+      const playerStats = transformToLegacyPlayerStats(data.stats);
 
       if (!mountedRef.current || controller.signal.aborted) return;
 
       firstReadSettledRef.current = true;
       setState({
         playerStats,
-        rawPlayerStats: rawStats,
         liveMatches: matches,
         isLive: freshness.isLive,
         lastUpdate: freshness.lastUpdate,
@@ -121,7 +111,7 @@ export function useLiveData(options: UseLiveDataOptions = {}): UseLiveDataResult
         error: error instanceof Error ? error.message : 'Failed to fetch live data',
       }));
     }
-  }, [transformToLegacy]);
+  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -141,7 +131,7 @@ export function useLiveData(options: UseLiveDataOptions = {}): UseLiveDataResult
           return;
         }
         void fetchData();
-      }, pollingInterval);
+      }, POLLING_INTERVAL_MS);
       if (typeof document !== 'undefined') {
         document.addEventListener('visibilitychange', onVisibilityChange);
       }
@@ -155,7 +145,7 @@ export function useLiveData(options: UseLiveDataOptions = {}): UseLiveDataResult
         document.removeEventListener('visibilitychange', onVisibilityChange);
       }
     };
-  }, [fetchData, enablePolling, pollingInterval]);
+  }, [fetchData, enablePolling]);
 
   const refresh = useCallback(() => {
     void fetchData();

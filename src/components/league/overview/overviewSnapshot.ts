@@ -1,3 +1,7 @@
+import type {
+  OverviewWaiverClaim,
+  OverviewWaiversStatus,
+} from '@/components/league/useOverviewWaiverClaims';
 import type { StandingsData } from '@/components/league/standings/standingsFormat';
 import type { BoxScoreCategory } from '@/components/scores/MatchupScore';
 import { readForfeit, viewerForfeitLine, type ForfeitSide } from '@/lib/leagues/forfeit';
@@ -16,12 +20,6 @@ export type OverviewTarget =
   | 'draft'
   | 'league-settings';
 
-export interface OverviewWaiverClaimSummary {
-  id: string;
-  playerName: string;
-  bidAmount?: number;
-}
-
 export interface LeagueOverviewPanelProps {
   league: League;
   activeMembers: LeagueMember[];
@@ -36,8 +34,8 @@ export interface LeagueOverviewPanelProps {
   tradeDigest?: LeagueTradeDigest | null;
   onRetryTrades: () => void;
   retryingTrades?: boolean;
-  waiverClaims: OverviewWaiverClaimSummary[];
-  waiversStatus: 'idle' | 'loading' | 'ready' | 'error';
+  waiverClaims: OverviewWaiverClaim[];
+  waiversStatus: OverviewWaiversStatus;
   onRetryWaivers: () => void;
   onNavigate: (target: OverviewTarget) => void;
   /** Read with the page. Missing when the page opened on another tab or could not read it. */

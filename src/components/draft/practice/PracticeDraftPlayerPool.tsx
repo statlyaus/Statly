@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, type ReactElement } from 'react';
+import { memo, useMemo, useState, type ReactElement } from 'react';
 import { Search, Star, X } from 'lucide-react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
@@ -88,6 +88,33 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
   onDraftPlayer,
   onShowMore,
 }: PracticeDraftPlayerPoolProps): ReactElement {
+  // Leaving the room unmounts this table, so the next draft starts best first again.
+  const [sortReversed, setSortReversed] = useState(false);
+  const isCheatSheetOrder = useCheatSheetOrder && cheatSheetIds.length > 0 && sortKey === 'rank';
+  const isReversed = sortReversed && !isCheatSheetOrder;
+
+  // The list arrives best first. Reversed, players with no value for the column still come last.
+  const orderedPlayers = useMemo(() => {
+    if (!isReversed) return filteredPlayers;
+    const hasValue = (player: PracticeDraftPlayer) =>
+      sortKey === 'rank'
+        ? getEffectiveOverall(player, puntedCategories) !== null
+        : Number.isFinite(sortKey === 'games' ? player.games || null : player.perGame?.[sortKey]);
+    return [
+      ...filteredPlayers.filter(hasValue).reverse(),
+      ...filteredPlayers.filter((player) => !hasValue(player)),
+    ];
+  }, [filteredPlayers, isReversed, puntedCategories, sortKey]);
+
+  const handleSort = (key: SortKey) => {
+    if (key !== sortKey) {
+      setSortReversed(false);
+      onSortKeyChange(key);
+    } else if (!isCheatSheetOrder) {
+      setSortReversed((current) => !current);
+    }
+  };
+
   return (
     <section className="flex min-w-0 flex-col rounded-cut border border-border bg-card p-3.5 lg:col-span-8 xl:col-span-9">
       {/* Click-to-inspect Player 9-Cat Breakdown */}
@@ -245,10 +272,18 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
         <table className="w-full min-w-[840px] text-left text-xs">
           <thead className="sticky top-0 z-10 border-b border-border bg-card text-xs text-muted-foreground">
             <tr>
-              <th className="py-2 pr-2">#</th>
-              <th className="py-2 pr-2">Player</th>
-              <th className="py-2 pr-2">Pos</th>
-              <th className="py-2 pr-2">Bye</th>
+              <th scope="col" className="py-2 pr-2">
+                #
+              </th>
+              <th scope="col" className="py-2 pr-2">
+                Player
+              </th>
+              <th scope="col" className="py-2 pr-2">
+                Pos
+              </th>
+              <th scope="col" className="py-2 pr-2">
+                Bye
+              </th>
               {(
                 [
                   {
@@ -283,16 +318,22 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
                 ] as const
               ).map((col) => {
                 const isPuntedCol = puntedCategories.includes(col.key as PracticeCategoryKey);
+                const isSorted = sortKey === col.key && !isCheatSheetOrder;
                 return (
-                  <th key={col.key} className="py-2 pr-1.5 text-right">
+                  <th
+                    key={col.key}
+                    scope="col"
+                    aria-sort={isSorted ? (isReversed ? 'ascending' : 'descending') : undefined}
+                    className="py-2 pr-1.5 text-right"
+                  >
                     <button
                       type="button"
                       title={`Sort by ${col.title}`}
-                      onClick={() => onSortKeyChange(col.key)}
+                      onClick={() => handleSort(col.key)}
                       className={buttonStyles({
                         variant: 'outline',
                         size: 'sm',
-                        className: `h-auto border-0 bg-transparent px-1 py-0.5 text-xs ${
+                        className: `h-auto gap-1 whitespace-nowrap border-0 bg-transparent px-1 py-0.5 text-xs ${
                           sortKey === col.key
                             ? 'font-bold text-foreground underline'
                             : 'font-normal text-muted-foreground'
@@ -300,17 +341,21 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
                       })}
                     >
                       {col.label}
+                      {isSorted ? <span aria-hidden="true">{isReversed ? '▲' : '▼'}</span> : null}
                     </button>
                   </th>
                 );
               })}
-              <th className="sticky right-0 z-20 bg-card py-2 pl-2 pr-4 text-right shadow-[-1px_0_0_0_var(--border)]">
+              <th
+                scope="col"
+                className="sticky right-0 z-20 bg-card py-2 pl-2 pr-4 text-right shadow-[-1px_0_0_0_var(--border)]"
+              >
                 Action
               </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {filteredPlayers.slice(0, visibleLimit).map((player) => {
+            {orderedPlayers.slice(0, visibleLimit).map((player) => {
               const fitCheck = checkUserRosterFit(player.position);
               const isQueued = queueIds.includes(player.id);
               const isInspected = inspectedPlayerId === player.id;

@@ -26,19 +26,8 @@ interface ScalableRedisConfig {
     db?: number;
     tls?: Record<string, unknown>;
   };
-  poolSize?: number;
-  maxRetries?: number;
-  retryDelayOnFailover?: number;
-  enableHealthCheck?: boolean;
-  healthCheckIntervalMs?: number;
-}
-
-interface ConnectionHealth {
-  isHealthy: boolean;
-  lastCheck: Date;
-  consecutiveFailures: number;
-  latency?: number;
-  error?: string;
+  enableHealthCheck: boolean;
+  healthCheckIntervalMs: number;
 }
 
 const TRANSIENT_REDIS_ERROR_CODES = new Set(['ECONNRESET', 'EPIPE', 'ETIMEDOUT']);
@@ -123,19 +112,13 @@ class ScalableRedisConnection {
   private genericClient?: IORedisClient | IORedisCluster;
   private subscriberClient?: IORedisClient | IORedisCluster; // dedicated Pub/Sub client
 
-  private healthStatus: ConnectionHealth;
+  private consecutiveHealthFailures = 0;
   private healthCheckInterval?: ReturnType<typeof setInterval>;
   private healthChecksStarted = false;
   private clientForHealth?: RedisLike;
   private connectionType: 'cluster' | 'standalone';
 
   private constructor() {
-    this.healthStatus = {
-      isHealthy: false,
-      lastCheck: new Date(),
-      consecutiveFailures: 0,
-    };
-
     this.connectionType = process.env.REDIS_CLUSTER_NODES ? 'cluster' : 'standalone';
 
     if (this.connectionType === 'standalone' && !process.env.REDIS_HOST && !process.env.REDIS_URL) {
@@ -248,9 +231,6 @@ class ScalableRedisConnection {
     return {
       cluster,
       standalone,
-      poolSize: Number(process.env.REDIS_POOL_SIZE) || 10,
-      maxRetries: Number(process.env.REDIS_MAX_RETRIES) || 3,
-      retryDelayOnFailover: Number(process.env.REDIS_RETRY_DELAY) || 100,
       enableHealthCheck: !isNextProductionBuild() && process.env.REDIS_HEALTH_CHECK !== 'false',
       healthCheckIntervalMs,
     } as ScalableRedisConfig;
@@ -276,20 +256,19 @@ class ScalableRedisConnection {
   }
 
   private createClientInstance(
-    role: 'publisher' | 'worker' | 'queueEvents' | 'generic' | 'subscriber'
+    role: 'publisher' | 'worker' | 'generic' | 'subscriber'
   ): IORedisClient | IORedisCluster {
     if (isNextProductionBuild()) {
       return createDisabledRedisClient();
     }
 
     const config = ScalableRedisConnection.buildScalableRedisConfig();
-    const isBlockingRole = role === 'worker' || role === 'queueEvents';
-    const commandTimeout = isBlockingRole ? undefined : 5000;
+    // The worker's commands block, so they have no timeout.
+    const commandTimeout = role === 'worker' ? undefined : 5000;
 
     if (config.cluster) {
       logger.info(`Creating Redis cluster client for role=${role}`, {
         nodeCount: config.cluster.nodes.length,
-        poolSize: config.poolSize,
       });
 
       const nodes = config.cluster.nodes.map((n) => ({ host: n.host, port: n.port }));
@@ -337,7 +316,6 @@ class ScalableRedisConnection {
       host: standalone.host,
       port: standalone.port,
       db: standalone.db,
-      poolSize: config.poolSize,
     });
 
     const redisOptions: RedisOptions = {
@@ -377,7 +355,7 @@ class ScalableRedisConnection {
       // Start periodic health checks only if enabled in config
       const cfg = ScalableRedisConnection.buildScalableRedisConfig();
       if (cfg.enableHealthCheck) {
-        void this.initializeHealthChecks();
+        void this.initializeHealthChecks(cfg.healthCheckIntervalMs);
         this.healthChecksStarted = true;
         logger.info('Health checks initialized', {
           role:
@@ -417,20 +395,11 @@ class ScalableRedisConnection {
     return this.genericClient;
   }
 
-  // Resolve interval from config (env-driven) with validation and sensible default
-  private resolveHealthCheckIntervalMs(): number {
-    const cfg = ScalableRedisConnection.buildScalableRedisConfig();
-    const ms = cfg.healthCheckIntervalMs;
-    if (typeof ms === 'number' && Number.isFinite(ms) && ms > 0) {
-      return Math.round(ms);
-    }
-    return 30_000; // default 30s
-  }
-
-  private async initializeHealthChecks(): Promise<void> {
+  private async initializeHealthChecks(configuredMs: number): Promise<void> {
     if (!this.clientForHealth) return;
 
-    const intervalMs = this.resolveHealthCheckIntervalMs();
+    // A setting such as "0s" parses to no interval at all.
+    const intervalMs = Number.isFinite(configuredMs) && configuredMs > 0 ? configuredMs : 30_000;
 
     // Initial health check (performHealthCheck handles its own errors)
     await this.performHealthCheck();
@@ -449,37 +418,21 @@ class ScalableRedisConnection {
   }
 
   private async performHealthCheck(): Promise<void> {
-    const start = Date.now();
-
     try {
       if (!this.clientForHealth) throw new Error('No Redis client available for health checks');
       await this.clientForHealth.ping();
-
-      const latency = Date.now() - start;
-
-      this.healthStatus = {
-        isHealthy: true,
-        lastCheck: new Date(),
-        consecutiveFailures: 0,
-        latency,
-      };
+      this.consecutiveHealthFailures = 0;
     } catch (error) {
-      this.healthStatus = {
-        isHealthy: false,
-        lastCheck: new Date(),
-        consecutiveFailures: this.healthStatus.consecutiveFailures + 1,
-        error: error instanceof Error ? error.message : 'Unknown error',
-      };
+      this.consecutiveHealthFailures += 1;
+      const consecutiveFailures = this.consecutiveHealthFailures;
+      const message = error instanceof Error ? error.message : 'Unknown error';
 
-      if (this.healthStatus.consecutiveFailures < REDIS_HEALTH_CHECK_ERROR_ESCALATION_THRESHOLD) {
-        logger.warn('Redis health check failed', {
-          consecutiveFailures: this.healthStatus.consecutiveFailures,
-          error: this.healthStatus.error,
-        });
+      if (consecutiveFailures < REDIS_HEALTH_CHECK_ERROR_ESCALATION_THRESHOLD) {
+        logger.warn('Redis health check failed', { consecutiveFailures, error: message });
       } else {
         logger.error('Redis health check failed', error, {
-          consecutiveFailures: this.healthStatus.consecutiveFailures,
-          ...(error instanceof Error ? {} : { error: this.healthStatus.error }),
+          consecutiveFailures,
+          ...(error instanceof Error ? {} : { error: message }),
         });
       }
     }
@@ -519,7 +472,6 @@ class ScalableRedisConnection {
 
 // Exports
 export { ScalableRedisConnection };
-export const buildScalableRedisConfig = ScalableRedisConnection.buildScalableRedisConfig;
 
 // Role-specific convenience getters — prefer these over calling getInstance() in call sites
 export function getPublisherClient(): IORedisClient | IORedisCluster {
@@ -534,6 +486,3 @@ export function getSubscriberClient(): IORedisClient | IORedisCluster {
 export function getRedisConnection(): IORedisClient | IORedisCluster {
   return ScalableRedisConnection.getInstance().getConnection();
 }
-
-// Default export kept for backward-compatibility
-export default getRedisConnection;

@@ -1,6 +1,6 @@
 import type React from 'react';
 
-import type { League } from '@/types/leagues';
+import type { League, LeagueMember } from '@/types/leagues';
 
 export type TabType =
   | 'overview'
@@ -151,6 +151,81 @@ export const SOCIAL_PAGE_VIEWS = { social: '', posts: 'board', activity: 'activi
 export function getSocialTabHref(leagueId: string, tabId: keyof typeof SOCIAL_PAGE_VIEWS): string {
   const socialView = SOCIAL_PAGE_VIEWS[tabId];
   return `/leagues/${encodeURIComponent(leagueId)}/social${socialView ? `?view=${socialView}` : ''}`;
+}
+
+export interface LeagueSettingsAccess {
+  isAdmin: boolean;
+  canAccessCompetitionRules: boolean;
+}
+
+/** Which league settings the menu offers. Display only: the server checks every read and write. */
+export function getLeagueSettingsAccess(
+  league: Pick<League, 'ownerId'>,
+  currentMember: Pick<LeagueMember, 'role' | 'isCoCommissioner'> | undefined,
+  currentUserId: string | undefined
+): LeagueSettingsAccess {
+  const isLeagueOwner = Boolean(currentUserId) && currentUserId === league.ownerId;
+  const isAdmin =
+    isLeagueOwner || currentMember?.role === 'owner' || currentMember?.role === 'manager';
+  return {
+    isAdmin,
+    canAccessCompetitionRules: isAdmin || currentMember?.isCoCommissioner === true,
+  };
+}
+
+/** Every section the viewer's league menu lists. */
+export function buildLeagueTabs({
+  leagueId,
+  socialUnread,
+  access: { isAdmin, canAccessCompetitionRules },
+  tradeBadgeCount = 0,
+}: {
+  leagueId: string;
+  socialUnread: { chat: number; board: number; activity: number };
+  access: LeagueSettingsAccess;
+  tradeBadgeCount?: number;
+}): Tab[] {
+  return [
+    { id: 'overview', name: 'Overview' },
+    { id: 'players', name: 'Players' },
+    { id: 'teams', name: 'Teams' },
+    { id: 'lineup', name: 'My Team' },
+    { id: 'matchups', name: 'Matchups' },
+    { id: 'standings', name: 'Standings' },
+    { id: 'trades', name: 'Trades', badge: tradeBadgeCount || undefined, badgeLabel: 'pending' },
+    { id: 'waivers', name: 'Waivers' },
+    { id: 'draft', name: 'Draft' },
+    {
+      id: 'social',
+      name: 'Chat',
+      badge: socialUnread.chat || undefined,
+      badgeLabel: 'unread',
+      href: getSocialTabHref(leagueId, 'social'),
+    },
+    {
+      id: 'posts',
+      name: 'Posts',
+      badge: socialUnread.board || undefined,
+      badgeLabel: 'unread',
+      href: getSocialTabHref(leagueId, 'posts'),
+    },
+    {
+      id: 'activity',
+      name: 'Activity',
+      badge: socialUnread.activity || undefined,
+      badgeLabel: 'unread',
+      href: getSocialTabHref(leagueId, 'activity'),
+    },
+    { id: 'team-settings', name: 'Team settings' },
+    ...(canAccessCompetitionRules
+      ? [
+          {
+            id: 'league-settings' as const,
+            name: isAdmin ? 'League settings' : 'Competition rules',
+          },
+        ]
+      : []),
+  ];
 }
 
 function isLeagueTab(value: unknown): value is TabType {

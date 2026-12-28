@@ -1,8 +1,10 @@
 import { ResultChip, type CategoryResult } from '@/components/scores/MatchupScore';
 import { tableStyles } from '@/components/ui/controlStyles';
+import { categoryMargin, formatCategoryMargin } from '@/lib/leagues/matchupPlayers';
 import { cn } from '@/lib/utils';
 import { formatCategoryValue } from '@/types/fantasyCategories';
 
+import { RatioVolumeSubline } from './MatchupDetailCards';
 import type { MatchupCategoryRow, MatchupModel, MatchupSide } from './matchupTypes';
 
 /**
@@ -58,6 +60,12 @@ export function PhoneCategoryResults({
                 {row.direction === 'LOW_WINS' ? (
                   <span className="block text-xs text-muted-foreground"> Lower wins</span>
                 ) : null}
+                {started && matchup.forfeit !== 'both' ? (
+                  <span className="block text-xs font-medium tabular-nums text-muted-foreground">
+                    {' '}
+                    {formatCategoryMargin(categoryMargin(row, firstSide), row.category)}
+                  </span>
+                ) : null}
               </th>
               {cell(row, secondSide)}
             </tr>
@@ -84,6 +92,8 @@ function CategoryValueCell({
   const won = started && row.winner === side;
   const drawn = started && row.winner === 'draw' && !bothForfeited;
   const result: CategoryResult = won ? 'won' : drawn ? 'drawn' : 'lost';
+  const value = side === 'home' ? row.homeValue : row.awayValue;
+  const ratio = side === 'home' ? row.homeRatio : row.awayRatio;
   return (
     <td
       className={cn(
@@ -104,7 +114,7 @@ function CategoryValueCell({
           first ? '' : 'flex-row-reverse'
         )}
       >
-        {formatCategoryValue(side === 'home' ? row.homeValue : row.awayValue, row.category)}
+        {formatCategoryValue(value, row.category)}
         {started ? (
           <ResultChip
             result={result}
@@ -113,6 +123,13 @@ function CategoryValueCell({
           />
         ) : null}
       </span>
+      {started && value !== null ? (
+        <RatioVolumeSubline
+          ratio={ratio}
+          category={row.category}
+          className={first ? 'text-left' : 'text-right'}
+        />
+      ) : null}
     </td>
   );
 }

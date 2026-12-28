@@ -5,18 +5,20 @@ import {
   HowCalculated,
   PageHeading,
   StaleStatsNotice,
+  TableFooter,
 } from '@/components/basketball/analysis/AnalysisBits';
-import { hrefWith, type SearchParams } from '@/components/basketball/analysis/searchParams';
+import {
+  hrefWith,
+  sortLinks,
+  type SearchParams,
+} from '@/components/basketball/analysis/searchParams';
 import {
   PanelLink,
   PlayerAlertList,
   RotationPanel,
 } from '@/components/basketball/rotation/RotationAlerts';
 import { RotationFilters } from '@/components/basketball/rotation/RotationFilters';
-import {
-  RotationPlayersTable,
-  RotationTableFooter,
-} from '@/components/basketball/rotation/RotationPlayersTable';
+import { RotationPlayersTable } from '@/components/basketball/rotation/RotationPlayersTable';
 import {
   RotationTeamsTable,
   sortTeamsByChurn,
@@ -26,7 +28,6 @@ import {
   parseRotationQuery,
   ROTATION_PAGE_SIZE,
   selectRotationPlayers,
-  type RotationSortKey,
 } from '@/components/basketball/rotation/rotationView';
 import { loadLeagueForPage } from '@/server/basketball/readModels/leaguePage';
 import { loadRotation } from '@/server/basketball/readModels/rotationModel';
@@ -56,20 +57,11 @@ export default async function BasketballRotationPage({
   const hasRoster = league.rosterSpots.some((spot) => spot.teamId === league.myTeamId);
   const tableHref = (updates: Record<string, string | null>) =>
     `${hrefWith(path, query, { ...updates, limit: null })}#rotation-players`;
-  const sortHref = (key: RotationSortKey) => {
-    const descending = key === tableQuery.sort ? !tableQuery.descending : defaultDescending(key);
-    return hrefWith(path, query, {
-      sort: key === 'alert' ? null : key,
-      dir: descending === defaultDescending(key) ? null : descending ? 'desc' : 'asc',
-      limit: null,
-    });
-  };
-  const sortState = (key: RotationSortKey) =>
-    key === tableQuery.sort
-      ? tableQuery.descending
-        ? ('descending' as const)
-        : ('ascending' as const)
-      : ('none' as const);
+  const { sortHref, sortState } = sortLinks(path, query, tableQuery, {
+    sort: 'alert',
+    descending: defaultDescending,
+    reset: { limit: null },
+  });
 
   return (
     <div className="space-y-5">
@@ -167,7 +159,7 @@ export default async function BasketballRotationPage({
             ) : (
               <>
                 <RotationPlayersTable players={shown} sortHref={sortHref} sortState={sortState} />
-                <RotationTableFooter
+                <TableFooter
                   shown={shown.length}
                   total={selected.length}
                   moreHref={
@@ -177,7 +169,9 @@ export default async function BasketballRotationPage({
                         })
                       : null
                   }
-                />
+                >
+                  A traded player counts games for his current team only.
+                </TableFooter>
               </>
             )}
           </section>

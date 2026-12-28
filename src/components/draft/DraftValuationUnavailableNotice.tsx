@@ -9,8 +9,8 @@ export function DraftValuationUnavailableNotice() {
     >
       <p className="font-semibold">Statly trade values are temporarily unavailable</p>
       <p className="text-muted-foreground">
-        The reviewed trade records below are unaffected. Grades and values will show again once the
-        published valuation can be read.
+        The reviewed trade records below are unaffected. Values will show again once the published
+        valuation can be read.
       </p>
     </section>
   );

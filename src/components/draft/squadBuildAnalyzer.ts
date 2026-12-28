@@ -2,7 +2,12 @@ import { DEFAULT_DRAFT_POSITION_LIMITS, type DraftPositionLimits } from '@/lib/d
 import { roundTwoDecimals } from '@/lib/formatters';
 import { parseAflPositions, type AflLineupPosition } from '@/lib/players/positionChange';
 import type { DraftPlayer } from '@/types/draft';
-import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
+import {
+  categoryAggregation,
+  FANTASY_CATEGORIES,
+  type FantasyCategoryKey,
+} from '@/types/fantasyCategories';
+import type { CategoryDirection } from '@/types/leagues';
 
 export type CategoryBuildStatus = 'strong' | 'balanced' | 'weak' | 'punted';
 
@@ -13,6 +18,18 @@ export interface SquadPositionFill {
   remaining: number;
 }
 
+export interface LeagueTeamDraftedSquad {
+  teamId: string;
+  players: readonly DraftPlayer[];
+}
+
+export interface CandidatePickImpactSummary {
+  id: string;
+  name: string;
+  position: string;
+  totalActiveZ: number;
+}
+
 export interface SquadCategoryProfile {
   category: FantasyCategoryKey;
   label: string;
@@ -21,6 +38,12 @@ export interface SquadCategoryProfile {
   avgZ: number;
   scoredCount: number;
   status: CategoryBuildStatus;
+  isLowWins: boolean;
+  isRatio: boolean;
+  leagueRank: number | null;
+  leagueTeamCount: number | null;
+  candidateDeltaZ: number | null;
+  projectedTotalZ: number;
 }
 
 export interface SquadByeRoundSummary {
@@ -40,11 +63,28 @@ export interface SquadBuildAnalysis {
   weakestCategories: SquadCategoryProfile[];
   byeDistribution: SquadByeRoundSummary[];
   priorityPositions: AflLineupPosition[];
+  candidate: CandidatePickImpactSummary | null;
 }
 
 // Scarce AFL lines receive dual-position players first so a DEF/MID fills DEF before MID.
 const ALLOCATION_PRIORITY: readonly AflLineupPosition[] = ['RUC', 'DEF', 'FWD', 'MID'];
 const DISPLAY_LINES: readonly AflLineupPosition[] = ['DEF', 'MID', 'RUC', 'FWD'];
+
+function sumPlayersCategoryZ(
+  players: readonly DraftPlayer[],
+  category: FantasyCategoryKey
+): { totalZ: number; scoredCount: number } {
+  let totalZ = 0;
+  let scoredCount = 0;
+  for (const player of players) {
+    const entry = player.statlyZBreakdown?.find((item) => item.category === category);
+    if (entry && typeof entry.zScore === 'number' && Number.isFinite(entry.zScore)) {
+      totalZ += entry.zScore;
+      scoredCount += 1;
+    }
+  }
+  return { totalZ: roundTwoDecimals(totalZ), scoredCount };
+}
 
 /**
  * Evaluates a drafted roster, pre-draft queue, or watchlist against the league's scoring
@@ -54,7 +94,11 @@ export function buildSquadCategoryAnalysis(input: {
   players: readonly DraftPlayer[];
   categories: readonly FantasyCategoryKey[];
   puntedCategories?: readonly FantasyCategoryKey[];
+  categoryDirections?: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
   positionLimits?: Partial<DraftPositionLimits> | null;
+  candidatePlayer?: DraftPlayer | null;
+  leagueSquads?: readonly LeagueTeamDraftedSquad[];
+  viewerTeamId?: string | null;
 }): SquadBuildAnalysis {
   const puntedSet = new Set<FantasyCategoryKey>(input.puntedCategories ?? []);
   const targets: Record<AflLineupPosition, number> = {
@@ -98,6 +142,24 @@ export function buildSquadCategoryAnalysis(input: {
       new Map((player.statlyZBreakdown ?? []).map((entry) => [entry.category, entry.zScore]))
   );
 
+  const activeCandidate =
+    input.candidatePlayer &&
+    !input.players.some((player) => player.id === input.candidatePlayer?.id)
+      ? input.candidatePlayer
+      : null;
+  const candidateBreakdown = activeCandidate
+    ? new Map(
+        (activeCandidate.statlyZBreakdown ?? []).map((entry) => [entry.category, entry.zScore])
+      )
+    : null;
+
+  const canRankLeague = Boolean(
+    input.viewerTeamId &&
+    input.leagueSquads &&
+    input.leagueSquads.length >= 2 &&
+    input.leagueSquads.some((squad) => squad.teamId === input.viewerTeamId)
+  );
+
   const validCategories = input.categories.filter((category) =>
     Boolean(FANTASY_CATEGORIES[category])
   );
@@ -123,6 +185,30 @@ export function buildSquadCategoryAnalysis(input: {
           ? 'weak'
           : 'balanced';
 
+    let leagueRank: number | null = null;
+    let leagueTeamCount: number | null = null;
+    if (canRankLeague && input.leagueSquads && input.viewerTeamId) {
+      const teamScores = input.leagueSquads.map((squad) =>
+        squad.teamId === input.viewerTeamId
+          ? { teamId: squad.teamId, totalZ: roundedTotal, scoredCount }
+          : { teamId: squad.teamId, ...sumPlayersCategoryZ(squad.players, category) }
+      );
+      if (teamScores.some((entry) => entry.scoredCount > 0)) {
+        const betterTeams = teamScores.filter(
+          (entry) => entry.teamId !== input.viewerTeamId && entry.totalZ > roundedTotal
+        ).length;
+        leagueRank = betterTeams + 1;
+        leagueTeamCount = teamScores.length;
+      }
+    }
+
+    const rawCandidateZ = candidateBreakdown?.get(category);
+    const candidateDeltaZ =
+      typeof rawCandidateZ === 'number' && Number.isFinite(rawCandidateZ)
+        ? roundTwoDecimals(rawCandidateZ)
+        : null;
+    const projectedTotalZ = roundTwoDecimals(roundedTotal + (candidateDeltaZ ?? 0));
+
     return {
       category,
       label: meta.label,
@@ -131,6 +217,12 @@ export function buildSquadCategoryAnalysis(input: {
       avgZ,
       scoredCount,
       status,
+      isLowWins: input.categoryDirections?.[category] === 'LOW_WINS',
+      isRatio: categoryAggregation(category).kind === 'ratio',
+      leagueRank,
+      leagueTeamCount,
+      candidateDeltaZ,
+      projectedTotalZ,
     };
   });
 
@@ -147,6 +239,26 @@ export function buildSquadCategoryAnalysis(input: {
     .slice(0, 2);
 
   const totalZ = roundTwoDecimals(activeCategories.reduce((sum, entry) => sum + entry.totalZ, 0));
+
+  let candidate: CandidatePickImpactSummary | null = null;
+  if (activeCandidate) {
+    const hasBreakdown = categories.some((entry) => entry.candidateDeltaZ !== null);
+    const totalActiveZ = hasBreakdown
+      ? roundTwoDecimals(
+          activeCategories.reduce((sum, entry) => sum + (entry.candidateDeltaZ ?? 0), 0)
+        )
+      : typeof activeCandidate.statlyZScore === 'number' &&
+          Number.isFinite(activeCandidate.statlyZScore) &&
+          puntedSet.size === 0
+        ? roundTwoDecimals(activeCandidate.statlyZScore)
+        : 0;
+    candidate = {
+      id: activeCandidate.id,
+      name: activeCandidate.name,
+      position: activeCandidate.position,
+      totalActiveZ,
+    };
+  }
 
   const byesByRound = new Map<number, string[]>();
   for (const player of input.players) {
@@ -179,5 +291,6 @@ export function buildSquadCategoryAnalysis(input: {
     weakestCategories,
     byeDistribution,
     priorityPositions,
+    candidate,
   };
 }

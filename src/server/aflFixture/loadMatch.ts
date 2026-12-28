@@ -176,6 +176,13 @@ export async function loadMatchPage(
   };
 }
 
+/** One match for its calendar file. Null when the AFL lists no such match, or its time is not set. */
+export async function loadMatchCalendar(matchUid: string): Promise<TippingFixtureRow | null> {
+  const fixture = await loadSeasonFixture(Number(matchUid.slice(0, 4)));
+  const row = fixture.find((match) => match.matchUid === matchUid);
+  return row && timesSet(fixture, row.round) ? row : null;
+}
+
 export interface ClubSeasonMatch extends FixtureMatchView {
   readonly round: number;
   readonly finalsWeek: number | null;

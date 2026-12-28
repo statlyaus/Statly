@@ -43,44 +43,22 @@ export default async function DraftTradeDetailPage({
   if (!detail) {
     notFound();
   }
-  const values = await readPublicValuationOrUnavailable('draft-trade-detail', async () => {
+  const valueAnalysis = await readPublicValuationOrUnavailable('draft-trade-detail', async () => {
     const runtime = await getPublicAflTradeReadRuntime();
-    return Promise.all([
-      runtime.valueReadService.detail({
-        scopeKey: AFL_TRADE_PUBLIC_VALUE_SCOPE,
-        tradeId,
-        requestedViews: [...AFL_TRADE_VALUATION_VIEWS],
-      }),
-      runtime.valueReadService.list({
-        scopeKey: AFL_TRADE_PUBLIC_VALUE_SCOPE,
-        requestedView: 'at_trade',
-        tradeIds: [tradeId],
-        limit: 1,
-        cursor: null,
-      }),
-      runtime.valueReadService.list({
-        scopeKey: AFL_TRADE_PUBLIC_VALUE_SCOPE,
-        requestedView: 'current',
-        tradeIds: [tradeId],
-        limit: 1,
-        cursor: null,
-      }),
-    ]);
+    return runtime.valueReadService.detail({
+      scopeKey: AFL_TRADE_PUBLIC_VALUE_SCOPE,
+      tradeId,
+      requestedViews: [...AFL_TRADE_VALUATION_VIEWS],
+    });
   });
-  if (values === null) {
+  if (valueAnalysis === null) {
     return (
       <div className="space-y-4">
         <DraftValuationUnavailableNotice />
-        <DraftTradeDetail detail={detail} statlyValues={null} />
+        <DraftTradeDetail detail={detail} />
       </div>
     );
   }
-  const [valueAnalysis, atTradeResponse, currentResponse] = values;
-  const atTrade = atTradeResponse.items.find((item) => item.tradeId === tradeId)?.valuation;
-  const current = currentResponse.items.find((item) => item.tradeId === tradeId)?.valuation;
-  const statlyValues = atTrade && current ? { atTrade, current } : null;
 
-  return (
-    <DraftTradeDetail detail={detail} valueAnalysis={valueAnalysis} statlyValues={statlyValues} />
-  );
+  return <DraftTradeDetail detail={detail} valueAnalysis={valueAnalysis} />;
 }
