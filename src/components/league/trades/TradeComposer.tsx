@@ -291,6 +291,7 @@ export function TradeComposer({
                 })}
                 mode={isCounter ? 'counteroffer' : 'proposal'}
                 playerStats={playerStats}
+                teams={teams}
                 isSubmitting={isSubmitting}
                 error={validationError ?? error}
                 headingRef={reviewHeadingRef}
@@ -304,6 +305,7 @@ export function TradeComposer({
               give={sendingPlayers}
               get={receivingPlayers}
               playerStats={playerStats}
+              teams={teams}
               verdict={verdict}
               squadChanges={squadPositionImpact(
                 viewerTeam.players,

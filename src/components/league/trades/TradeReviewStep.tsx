@@ -11,11 +11,13 @@ import type {
   TradeRulesDto,
   TradeTeamDto,
 } from '@/server/leagues/trades/tradeContracts';
+import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
 
 import { TradeComparisonTable } from './TradeComparisonTable';
 import { TradeSendCheckpoint, type TradeComposerMode } from './TradeSendCheckpoint';
 import { TradeSquadImpact, TradeVerdictHeadline } from './TradeVerdictStrip';
+import type { RankableTradeTeam } from './tradeComparison';
 import { buildTradeVerdict, squadPositionImpact } from './tradeVerdict';
 
 export interface TradeReviewStepProps {
@@ -29,6 +31,7 @@ export interface TradeReviewStepProps {
   rules: TradeRulesDto;
   mode: TradeComposerMode;
   playerStats: LeaguePlayerStatDatasetDto;
+  teams?: readonly RankableTradeTeam[];
   isSubmitting: boolean;
   error?: string | null;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
@@ -52,6 +55,7 @@ export function TradeReviewStep({
   rules,
   mode,
   playerStats,
+  teams,
   isSubmitting,
   error,
   headingRef,
@@ -64,7 +68,18 @@ export function TradeReviewStep({
   const messageHelpId = `${messageId}-help`;
   const messageCountId = `${messageId}-count`;
   const [showBreakdown, setShowBreakdown] = useState(false);
-  const verdict = buildTradeVerdict(sendingPlayerIds, receivingPlayerIds, playerStats);
+  const [puntedCategories, setPuntedCategories] = useState<FantasyCategoryKey[]>([]);
+  const verdict = buildTradeVerdict(sendingPlayerIds, receivingPlayerIds, playerStats, {
+    puntedCategories,
+  });
+
+  function togglePunt(category: FantasyCategoryKey): void {
+    setPuntedCategories((current) =>
+      current.includes(category)
+        ? current.filter((item) => item !== category)
+        : [...current, category]
+    );
+  }
 
   return (
     <section aria-label="Confirm trade" className="min-w-0">
@@ -80,7 +95,12 @@ export function TradeReviewStep({
         onBack={onBack}
         onSubmit={onSubmit}
       >
-        <TradeVerdictHeadline verdict={verdict} />
+        <div>
+          <TradeVerdictHeadline verdict={verdict} />
+          {verdict.unevenDealNote ? (
+            <p className="mt-1 text-xs text-muted-foreground">{verdict.unevenDealNote}</p>
+          ) : null}
+        </div>
         <TradeSquadImpact
           changes={squadPositionImpact(viewerTeam.players, sendingPlayers, receivingPlayers)}
         />
@@ -135,6 +155,10 @@ export function TradeReviewStep({
               receivingPlayerIds={receivingPlayerIds}
               playerStats={playerStats}
               headingLevel={5}
+              teams={teams}
+              puntedCategories={puntedCategories}
+              onTogglePunt={togglePunt}
+              onResetPunts={() => setPuntedCategories([])}
             />
           </div>
         ) : null}

@@ -1,16 +1,23 @@
 'use client';
 
 import { ChevronDown, ChevronUp } from 'lucide-react';
+import { useState } from 'react';
 import type React from 'react';
 
 import { focusInset } from '@/components/ui/controlStyles';
 import type { TradePlayerDto } from '@/server/leagues/trades/tradeContracts';
+import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
 
 import { TradePlayerChip } from './TradePlayerChip';
 import { TradeSelectionTray } from './TradeSelectionTray';
 import { TradeSquadImpact, TradeVerdictStrip } from './TradeVerdictStrip';
-import type { SquadPositionChange, TradeVerdict } from './tradeVerdict';
+import {
+  computeTeamCategoryRanks,
+  type RankableTradeTeam,
+  type TeamCategoryRank,
+} from './tradeComparison';
+import { applyPuntedCategories, type SquadPositionChange, type TradeVerdict } from './tradeVerdict';
 
 export interface TradeBuildPanelProps {
   give: TradePlayerDto[];
@@ -23,6 +30,9 @@ export interface TradeBuildPanelProps {
   reviewButtonRef: React.RefObject<HTMLButtonElement | null>;
   /** Phones show the panel as a bottom sheet that starts folded to its footer. */
   sheetOpen: boolean;
+  /** Optional league teams used to compute the viewer's pre-trade 1st..Nth category ranks. */
+  teams?: readonly RankableTradeTeam[];
+  viewerCategoryRanks?: Partial<Record<FantasyCategoryKey, TeamCategoryRank>>;
   onToggleSheet: () => void;
   onRemoveGive: (playerId: string) => void;
   onRemoveGet: (playerId: string) => void;
@@ -45,12 +55,28 @@ export function TradeBuildPanel({
   disabled,
   reviewButtonRef,
   sheetOpen,
+  teams,
+  viewerCategoryRanks,
   onToggleSheet,
   onRemoveGive,
   onRemoveGet,
   onClear,
   onReview,
 }: TradeBuildPanelProps): React.JSX.Element {
+  const [puntedCategories, setPuntedCategories] = useState<FantasyCategoryKey[]>([]);
+  const effectiveVerdict =
+    puntedCategories.length > 0 ? applyPuntedCategories(verdict, puntedCategories) : verdict;
+  const ranks =
+    viewerCategoryRanks ?? (teams ? computeTeamCategoryRanks(teams, playerStats) : undefined);
+
+  function togglePunt(category: FantasyCategoryKey): void {
+    setPuntedCategories((current) =>
+      current.includes(category)
+        ? current.filter((item) => item !== category)
+        : [...current, category]
+    );
+  }
+
   return (
     <div className="flex min-h-0 flex-col">
       <button
@@ -102,17 +128,21 @@ export function TradeBuildPanel({
             <>
               <div className="px-4 py-3">
                 <TradeVerdictStrip
-                  verdict={verdict}
+                  verdict={effectiveVerdict}
                   sendingLabel="You give"
                   receivingLabel="You get"
+                  viewerCategoryRanks={ranks}
+                  puntedCategories={puntedCategories}
+                  onTogglePunt={togglePunt}
+                  onResetPunts={() => setPuntedCategories([])}
                 />
               </div>
               <div className="px-4 py-3">
                 <TradeSquadImpact changes={squadChanges} showBasis={false} />
               </div>
               <p className="px-4 py-2.5 text-xs text-muted-foreground">
-                Per-game averages per player, {playerStats.context.season} season. Dual-position
-                players count in both.
+                Per-game package totals, {playerStats.context.season} season. Dual-position players
+                count in both.
               </p>
             </>
           ) : null}
@@ -126,7 +156,7 @@ export function TradeBuildPanel({
         reviewButtonRef={reviewButtonRef}
         onClear={onClear}
         onReview={onReview}
-        verdict={verdict}
+        verdict={effectiveVerdict}
       />
     </div>
   );

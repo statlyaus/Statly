@@ -1,9 +1,14 @@
 import type { TradePlayerDto } from '@/server/leagues/trades/tradeContracts';
-import { FANTASY_CATEGORIES, formatStatValue } from '@/types/fantasyCategories';
+import {
+  FANTASY_CATEGORIES,
+  formatStatValue,
+  type FantasyCategoryKey,
+} from '@/types/fantasyCategories';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
 
 import {
   compareTradeSelections,
+  formatUnevenDealNote,
   summarizeTradeComparisons,
   type TradeCategoryComparison,
 } from './tradeComparison';
@@ -14,20 +19,88 @@ export interface TradeVerdict {
   tone: TradeVerdictTone;
   /** One line for the whole trade, from the viewer's side: "You win 5 of 9 categories". */
   headline: string;
-  /** Short form for pills and trays: "5 of 9 for you". */
+  /** Short form for pills and trays: "Wins 5 of 9". */
   short: string;
   gained: number;
   lost: number;
   even: number;
   counted: number;
+  puntedCount: number;
+  unevenDealNote: string | null;
   comparisons: TradeCategoryComparison[];
+}
+
+export interface BuildTradeVerdictOptions {
+  puntedCategories?: ReadonlySet<FantasyCategoryKey> | readonly FantasyCategoryKey[];
+}
+
+function summarizeVerdictFromComparisons(
+  comparisons: TradeCategoryComparison[],
+  puntedCategories: ReadonlySet<FantasyCategoryKey>,
+  unevenDealNote: string | null
+): TradeVerdict {
+  const activeComparisons = comparisons.filter(
+    (comparison) => !puntedCategories.has(comparison.column.key)
+  );
+  const puntedCount = comparisons.length - activeComparisons.length;
+  const { gained, lost, even } = summarizeTradeComparisons(activeComparisons);
+  const counted = gained + lost + even;
+  const base = { gained, lost, even, counted, puntedCount, unevenDealNote, comparisons };
+
+  if (counted === 0) {
+    return {
+      ...base,
+      tone: 'unknown',
+      headline: puntedCount > 0 ? 'All categories punted' : 'No stats yet',
+      short: puntedCount > 0 ? 'All punted' : 'No stats',
+    };
+  }
+
+  const categoryWord = puntedCount > 0 ? 'active categories' : 'categories';
+
+  if (gained > lost) {
+    return {
+      ...base,
+      tone: 'good',
+      headline: `You win ${gained} of ${counted} ${categoryWord}`,
+      short: `Wins ${gained} of ${counted}`,
+    };
+  }
+  if (lost > gained) {
+    return {
+      ...base,
+      tone: 'bad',
+      headline: `You lose ${lost} of ${counted} ${categoryWord}`,
+      short: `Loses ${lost} of ${counted}`,
+    };
+  }
+  return {
+    ...base,
+    tone: 'even',
+    headline:
+      puntedCount > 0
+        ? `Active categories split ${gained}–${lost}`
+        : `Categories split ${gained}–${lost}`,
+    short: 'Even',
+  };
+}
+
+/** Recomputes an existing verdict's headline and counts with the given punted categories ignored. */
+export function applyPuntedCategories(
+  verdict: TradeVerdict,
+  puntedCategories: ReadonlySet<FantasyCategoryKey> | readonly FantasyCategoryKey[]
+): TradeVerdict {
+  const puntedSet = puntedCategories instanceof Set ? puntedCategories : new Set(puntedCategories);
+  if (verdict.comparisons.length === 0) return verdict;
+  return summarizeVerdictFromComparisons(verdict.comparisons, puntedSet, verdict.unevenDealNote);
 }
 
 /** The trade's verdict across every league category, per game, from the receiving side. */
 export function buildTradeVerdict(
   sendingPlayerIds: readonly string[],
   receivingPlayerIds: readonly string[],
-  dataset: LeaguePlayerStatDatasetDto
+  dataset: LeaguePlayerStatDatasetDto,
+  options?: BuildTradeVerdictOptions
 ): TradeVerdict {
   if (sendingPlayerIds.length === 0 || receivingPlayerIds.length === 0) {
     return {
@@ -38,38 +111,18 @@ export function buildTradeVerdict(
       lost: 0,
       even: 0,
       counted: 0,
+      puntedCount: 0,
+      unevenDealNote: null,
       comparisons: [],
     };
   }
   const comparisons = compareTradeSelections(sendingPlayerIds, receivingPlayerIds, dataset);
-  const { gained, lost, even } = summarizeTradeComparisons(comparisons);
-  const counted = gained + lost + even;
-  const base = { gained, lost, even, counted, comparisons };
-  if (counted === 0) {
-    return { ...base, tone: 'unknown', headline: 'No stats yet', short: 'No stats' };
-  }
-  if (gained > lost) {
-    return {
-      ...base,
-      tone: 'good',
-      headline: `You win ${gained} of ${counted} categories`,
-      short: `Wins ${gained} of ${counted}`,
-    };
-  }
-  if (lost > gained) {
-    return {
-      ...base,
-      tone: 'bad',
-      headline: `You lose ${lost} of ${counted} categories`,
-      short: `Loses ${lost} of ${counted}`,
-    };
-  }
-  return {
-    ...base,
-    tone: 'even',
-    headline: `Categories split ${gained}–${lost}`,
-    short: 'Even',
-  };
+  const puntedSet =
+    options?.puntedCategories instanceof Set
+      ? options.puntedCategories
+      : new Set(options?.puntedCategories ?? []);
+  const unevenDealNote = formatUnevenDealNote(sendingPlayerIds.length, receivingPlayerIds.length);
+  return summarizeVerdictFromComparisons(comparisons, puntedSet, unevenDealNote);
 }
 
 export interface StandoutStat {
