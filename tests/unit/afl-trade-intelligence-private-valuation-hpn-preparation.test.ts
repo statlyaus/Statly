@@ -449,6 +449,13 @@ describe('private valuation HPN preparation', () => {
           retainedAdmissions.set(sourceRole, admission);
           return { state: 'admitted', admission };
         });
+      const registeredMethod = { methodId: addressed('hpn-pav-method', 'method') } as never;
+      const registerMethod = vi
+        .spyOn(PostgresAflTradeHpnPavCalculationRepository.prototype, 'registerMethod')
+        .mockImplementation(async () => {
+          sqlClient.events.push('method');
+          return registeredMethod;
+        });
       const calculate = vi
         .spyOn(PostgresAflTradeHpnPavCalculationRepository.prototype, 'calculateAndPersist')
         .mockImplementation(async () => {
@@ -469,7 +476,9 @@ describe('private valuation HPN preparation', () => {
         ...(kind === 'source_first' ? { captureAuthority: 'source_first' as const } : {}),
         factualPreparation: { prepare: prepareFactual },
         methodId: addressed('hpn-pav-method', 'method'),
-        methodAuthority: { loadExact: vi.fn() },
+        methodAuthority: {
+          loadExact: async () => ({ method: registeredMethod, sourceBytes: new Uint8Array() }),
+        },
         captureSource,
       });
 
@@ -540,7 +549,12 @@ describe('private valuation HPN preparation', () => {
           knowledgeCutoffAt: retainedInputCustody.knowledgeCutoffAt,
           reviewedNonparticipantDecisions: retainedInputCustody.reviewedNonparticipantDecisions,
         });
-      expect(sqlClient.events.slice(-4)).toEqual([
+      // The method is registered before the calculation's transaction starts with its heartbeat.
+      expect(registerMethod).toHaveBeenCalledWith(registeredMethod, {
+        environment: 'non_production',
+      });
+      expect(sqlClient.events.slice(-5)).toEqual([
+        'method',
         'heartbeat',
         'input',
         'calculation',

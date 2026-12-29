@@ -228,7 +228,6 @@ export async function buildAppearanceMembershipHpnInputFixture({
   });
   const methodAuthority = { loadExact: async () => ({ method, sourceBytes: methodBytes }) };
   const calculations = new PostgresAflTradeHpnPavCalculationRepository(client, methodAuthority);
-  await calculations.registerMethod(method, scope);
   const request = {
     ...scope,
     seasonYear: 2026,
@@ -240,5 +239,16 @@ export async function buildAppearanceMembershipHpnInputFixture({
     knowledgeCutoffAt: await instant(),
   };
   const built = await repository.buildAndPersistSeasonInputSet(request, scope);
-  return { approve, built, calculations, proposals, repository, request, scope, spells };
+  return {
+    approve,
+    built,
+    calculations,
+    method,
+    methodAuthority,
+    proposals,
+    repository,
+    request,
+    scope,
+    spells,
+  };
 }

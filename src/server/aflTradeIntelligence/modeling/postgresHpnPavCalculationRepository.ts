@@ -314,12 +314,17 @@ export class PostgresAflTradeHpnPavCalculationRepository implements AflTradeHpnP
     }
     const authenticatedMethod = await authenticateMethod(this.methodAuthority, request.methodId);
     try {
+      // The insert trigger needs the method registered by the calculation transaction's start, so
+      // register it, or see it committed, before starting. A caller already inside a transaction must
+      // register the method before that one.
+      await this.client.transaction((transaction) =>
+        registerMethodInTransaction(transaction, authenticatedMethod.method, execution)
+      );
       return await this.client.transaction(async (transaction) => {
         const lockKey = `outcome-hpn-pav-calculation:${request.inputSetId}:${request.methodId}:${AFL_TRADE_HPN_PAV_FINALIZED_CALCULATION_SCHEMA_VERSION}`;
         await transaction.query(`SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, [lockKey]);
         const replay = await findCalculationReplay(transaction, request);
         if (replay) return { calculation: replay, idempotentReplay: true };
-        await registerMethodInTransaction(transaction, authenticatedMethod.method, execution);
         const calculatedAt = await trustedNow(transaction);
         const calculation = await createAflTradeFinalizedHpnPavCalculationService({
           inputRepository: new PostgresAflTradeHpnPavInputRepository(

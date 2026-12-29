@@ -105,6 +105,11 @@ export class PostgresAflTradeAcquisitionSpellRegistrationRepository {
     const spell = aflTradeAcquisitionSpellRegistrationSchema.parse(input);
     const evidence = await this.authenticateSpell(spell, execution);
     await this.writeEvidenceFirst(execution, evidence);
+    // The insert trigger needs the rule registered by the insert transaction's start, so see it committed
+    // before starting that one.
+    await this.database.transaction((transaction) =>
+      this.authenticateRule(transaction, spell.content.ruleId)
+    );
     return this.database.transaction(async (transaction) => {
       await transaction.query(`SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, [
         `outcome-review-subject:acquisition_spell_registration:${spell.spellVersionId}`,
