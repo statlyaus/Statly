@@ -1,14 +1,27 @@
 /* eslint-disable jsx-a11y/no-noninteractive-tabindex -- Wide data tables need a named keyboard-scroll target. */
 
 import { AlertTriangle } from 'lucide-react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
 import { focusInset, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
-import { FANTASY_CATEGORIES, formatStatValue } from '@/types/fantasyCategories';
+import {
+  FANTASY_CATEGORIES,
+  formatStatValue,
+  type FantasyCategoryKey,
+} from '@/types/fantasyCategories';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
 
-import { compareTradeSelections, summarizeTradeComparisons } from './tradeComparison';
+import { TradePuntToggleStrip } from './TradeVerdictStrip';
+import {
+  compareTradeSelections,
+  computeTeamCategoryRanks,
+  formatOrdinalRank,
+  formatUnevenDealNote,
+  summarizeTradeComparisons,
+  type RankableTradeTeam,
+  type TeamCategoryRank,
+} from './tradeComparison';
 
 interface TradeComparisonTableProps {
   sendingTeamName: string;
@@ -17,6 +30,11 @@ interface TradeComparisonTableProps {
   receivingPlayerIds: string[];
   playerStats: LeaguePlayerStatDatasetDto;
   headingLevel?: 4 | 5;
+  teams?: readonly RankableTradeTeam[];
+  viewerCategoryRanks?: Partial<Record<FantasyCategoryKey, TeamCategoryRank>>;
+  puntedCategories?: readonly FantasyCategoryKey[];
+  onTogglePunt?: (category: FantasyCategoryKey) => void;
+  onResetPunts?: () => void;
 }
 
 export function TradeComparisonTable({
@@ -26,8 +44,14 @@ export function TradeComparisonTable({
   receivingPlayerIds,
   playerStats,
   headingLevel = 4,
+  teams,
+  viewerCategoryRanks,
+  puntedCategories,
+  onTogglePunt,
+  onResetPunts,
 }: TradeComparisonTableProps): React.JSX.Element {
   const headingId = useId();
+  const [localPunted, setLocalPunted] = useState<FantasyCategoryKey[]>([]);
   const Heading = headingLevel === 5 ? 'h5' : 'h4';
   const selectionComplete = sendingPlayerIds.length > 0 && receivingPlayerIds.length > 0;
 
@@ -42,9 +66,30 @@ export function TradeComparisonTable({
     );
   }
 
+  const activePunted = puntedCategories ?? localPunted;
+  const handleTogglePunt =
+    onTogglePunt ??
+    ((category: FantasyCategoryKey) => {
+      setLocalPunted((current) =>
+        current.includes(category)
+          ? current.filter((item) => item !== category)
+          : [...current, category]
+      );
+    });
+  const handleResetPunts = onResetPunts ?? (() => setLocalPunted([]));
+
   const comparisons = compareTradeSelections(sendingPlayerIds, receivingPlayerIds, playerStats);
-  const summary = summarizeTradeComparisons(comparisons);
+  const puntedSet = new Set(activePunted);
+  const activeComparisons = comparisons.filter(
+    (comparison) => !puntedSet.has(comparison.column.key)
+  );
+  const puntedCount = comparisons.length - activeComparisons.length;
+  const summary = summarizeTradeComparisons(activeComparisons);
   const unavailableSummary = summary.unavailable > 0 ? ` · ${summary.unavailable} no data` : '';
+  const puntedSummary = puntedCount > 0 ? ` · ${puntedCount} punted` : '';
+  const unevenDealNote = formatUnevenDealNote(sendingPlayerIds.length, receivingPlayerIds.length);
+  const ranks =
+    viewerCategoryRanks ?? (teams ? computeTeamCategoryRanks(teams, playerStats) : undefined);
   const isHistorical = playerStats.context.season !== new Date().getFullYear();
   const sendingSample = formatPackageSample(sendingPlayerIds, playerStats);
   const receivingSample = formatPackageSample(receivingPlayerIds, playerStats);
@@ -58,13 +103,24 @@ export function TradeComparisonTable({
         <p className="mt-0.5 text-sm text-foreground">
           For {sendingTeamName}: {summary.gained} up · {summary.lost} down · {summary.even} level
           {unavailableSummary}
+          {puntedSummary}
         </p>
+        {unevenDealNote ? (
+          <p className="mt-1 text-xs text-muted-foreground">{unevenDealNote}</p>
+        ) : null}
         {isHistorical && (
           <p className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-warning-text">
             <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" />
             Based on {playerStats.context.season} stats, not this season.
           </p>
         )}
+        <TradePuntToggleStrip
+          columns={comparisons.map((comparison) => comparison.column)}
+          puntedCategories={activePunted}
+          onTogglePunt={handleTogglePunt}
+          onResetPunts={handleResetPunts}
+          className="mt-3"
+        />
       </div>
 
       {/* A focus target is required so keyboard users can scroll the wide comparison table. */}
@@ -103,6 +159,8 @@ export function TradeComparisonTable({
           <tbody>
             {comparisons.map((comparison) => {
               const direction = comparison.column.direction === 'LOW_WINS' ? 'lower' : 'higher';
+              const isPunted = puntedSet.has(comparison.column.key);
+              const rank = ranks?.[comparison.column.key];
 
               return (
                 <tr key={comparison.column.key} className={cn(tableStyles.row, 'h-11')}>
@@ -116,16 +174,25 @@ export function TradeComparisonTable({
                     <abbr
                       title={`${comparison.column.label}, ${direction} is better`}
                       aria-label={`${comparison.column.label}, ${direction} is better`}
-                      className="no-underline"
+                      className={cn(
+                        'no-underline',
+                        isPunted && 'line-through text-muted-foreground'
+                      )}
                     >
                       {comparison.column.label}
                     </abbr>
+                    {rank ? (
+                      <span className="ml-2 text-xs font-normal tabular-nums text-muted-foreground">
+                        {formatOrdinalRank(rank.rank, rank.totalTeams)}
+                      </span>
+                    ) : null}
                   </th>
                   <td
                     className={cn(
                       tableStyles.td,
                       tableStyles.number,
-                      'px-2 py-2 text-sm text-foreground sm:px-3'
+                      'px-2 py-2 text-sm sm:px-3',
+                      isPunted ? 'text-muted-foreground' : 'text-foreground'
                     )}
                   >
                     {formatComparisonValue(comparison.sendingAverage, comparison.column.key)}
@@ -134,20 +201,25 @@ export function TradeComparisonTable({
                     className={cn(
                       tableStyles.td,
                       tableStyles.number,
-                      'px-2 py-2 text-sm text-foreground sm:px-3'
+                      'px-2 py-2 text-sm sm:px-3',
+                      isPunted ? 'text-muted-foreground' : 'text-foreground'
                     )}
                   >
                     {formatComparisonValue(comparison.receivingAverage, comparison.column.key)}
                   </td>
                   <td className={cn(tableStyles.td, 'px-3 py-2 sm:px-4')}>
-                    <PackageDifferenceLabel
-                      outcome={comparison.outcome}
-                      value={formatImpactValue(
-                        comparison.favourableDifference,
-                        comparison.column.key,
-                        comparison.outcome
-                      )}
-                    />
+                    {isPunted ? (
+                      <span className="text-sm font-semibold text-muted-foreground">Punted</span>
+                    ) : (
+                      <PackageDifferenceLabel
+                        outcome={comparison.outcome}
+                        value={formatImpactValue(
+                          comparison.favourableDifference,
+                          comparison.column.key,
+                          comparison.outcome
+                        )}
+                      />
+                    )}
                   </td>
                 </tr>
               );
@@ -157,7 +229,7 @@ export function TradeComparisonTable({
       </div>
 
       <p className="border-t border-border px-4 py-2.5 text-xs leading-5 text-muted-foreground">
-        Per-game averages per player, {playerStats.context.season} season. {sendingTeamName}:{' '}
+        Per-game package totals, {playerStats.context.season} season. {sendingTeamName}:{' '}
         {sendingSample}. {receivingTeamName}: {receivingSample}. For low-is-better categories a drop
         counts as up.
       </p>

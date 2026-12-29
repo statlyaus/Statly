@@ -84,7 +84,7 @@ test('trade centre remains usable and responsive across supported viewports', as
   await expect(sendingPackage).toContainText('Darcy Cameron');
   await expect(receivingPackage).toContainText('Zach Merrett');
   await page.getByRole('button', { name: 'All categories' }).click();
-  await expect(page.getByText(/per-game averages per player/i)).toBeVisible();
+  await expect(page.getByText(/per-game package totals/i)).toBeVisible();
 
   for (const viewport of viewports.slice(1)) {
     await test.step(`${viewport.name} final checkpoint`, async () => {
