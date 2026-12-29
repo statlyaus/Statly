@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { AflTradeValueSummaryCard } from '@/components/draft/AflTradeValueSummaryCard';
 import { DraftTeamLogo } from '@/components/draft/DraftHubState';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { badgeStyles, buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
@@ -18,12 +17,7 @@ import type { DraftTradesExplorerState } from './useDraftTradesExplorerState';
 /** Desktop trade index; selecting a row opens it in the detail rail. */
 export function DraftTradesDesktopList({ explorer }: { explorer: DraftTradesExplorerState }) {
   const {
-    atTradeValueResponse,
-    currentValueResponse,
     expandedTradeId,
-    atTradeValueByTradeId,
-    currentValueByTradeId,
-    showPerTradeValuations,
     filteredTrades,
     clearFilters,
     openTrade,
@@ -71,8 +65,6 @@ export function DraftTradesDesktopList({ explorer }: { explorer: DraftTradesExpl
         <div className="space-y-3">
           {filteredTrades.map((trade) => {
             const isExpanded = expandedTradeId === trade.tradeId;
-            const atTradeValue = atTradeValueByTradeId.get(trade.tradeId);
-            const currentValue = currentValueByTradeId.get(trade.tradeId);
             const receives =
               trade.receivesByClub.length > 0
                 ? trade.receivesByClub
@@ -135,23 +127,6 @@ export function DraftTradesDesktopList({ explorer }: { explorer: DraftTradesExpl
                     </button>
                   </div>
                 </div>
-
-                {showPerTradeValuations && (atTradeValue || currentValue) ? (
-                  <div className="mt-4 grid gap-3 xl:grid-cols-2">
-                    {atTradeValue ? (
-                      <AflTradeValueSummaryCard
-                        valuation={atTradeValue}
-                        calculationAsOf={atTradeValueResponse?.consistency.calculationAsOf ?? null}
-                      />
-                    ) : null}
-                    {currentValue ? (
-                      <AflTradeValueSummaryCard
-                        valuation={currentValue}
-                        calculationAsOf={currentValueResponse?.consistency.calculationAsOf ?? null}
-                      />
-                    ) : null}
-                  </div>
-                ) : null}
 
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {trade.clubNames.map((clubName, index) => {

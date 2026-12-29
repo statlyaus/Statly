@@ -5,10 +5,6 @@ import { describe, expect, it } from 'vitest';
 import { DraftClubTradeHistory } from '@/components/draft/DraftClubTradeHistory';
 import { DraftTradeDetail, type DraftTradeDetailView } from '@/components/draft/DraftTradeDetail';
 import type { DraftClubTradeRefRow } from '@/lib/draftTrades/contracts';
-import {
-  AFL_TRADE_PUBLIC_VALUE_SCOPE,
-  aflTradePrePublicationValueReadService,
-} from '@/server/aflTradeIntelligence/publication/prePublicationValueReadService';
 
 const detail: DraftTradeDetailView = {
   trade: {
@@ -62,31 +58,18 @@ function expectDocumentOrder(first: Element, second: Element) {
 
 describe('AFL trade-intelligence public product', () => {
   it.each(['full', 'inline'] as const)(
-    'keeps identity, unavailable value, and the parties in order in %s detail mode',
-    async (mode) => {
-      const valueAnalysis = await aflTradePrePublicationValueReadService.detail({
-        scopeKey: AFL_TRADE_PUBLIC_VALUE_SCOPE,
-        tradeId: detail.trade.tradeId,
-        requestedViews: ['at_trade', 'realized', 'remaining', 'current'],
-      });
-      const { container } = render(
-        <DraftTradeDetail detail={detail} mode={mode} valueAnalysis={valueAnalysis} />
-      );
+    'shows the trade then its parties, with no value panel, in %s detail mode',
+    (mode) => {
+      const { container } = render(<DraftTradeDetail detail={detail} mode={mode} />);
 
       const summary = container.querySelector('#trade-detail-summary');
       const parties = container.querySelector('#trade-detail-parties');
 
       expect(summary).not.toBeNull();
       expect(parties).not.toBeNull();
+      expectDocumentOrder(summary!, parties!);
+      expect(screen.queryByText(/trade value/i)).not.toBeInTheDocument();
       if (mode === 'full') {
-        const availability = screen.getByRole('region', {
-          name: 'Current outcome trade value status',
-        });
-        expectDocumentOrder(summary!, availability);
-        expectDocumentOrder(availability, parties!);
-        expect(
-          screen.getByRole('heading', { level: 3, name: 'Trade value not calculated' })
-        ).toBeVisible();
         const partyTable = screen.getByRole('table', {
           name: 'Trade parties',
         });
@@ -98,8 +81,6 @@ describe('AFL trade-intelligence public product', () => {
         const partyRow = within(partyTable).getByRole('row', { name: /Fabricated Club A/ });
         expect(within(partyRow).getByText('Fabricated player and pick')).toBeVisible();
       } else {
-        expectDocumentOrder(summary!, parties!);
-        expect(screen.queryByRole('region', { name: /trade value status/i })).toBeNull();
         expect(screen.queryByRole('table', { name: 'Trade parties' })).toBeNull();
       }
 

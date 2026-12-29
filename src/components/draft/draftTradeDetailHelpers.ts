@@ -1,5 +1,3 @@
-import type { AflTradeValueDetailResponse } from '@/types/aflTradeIntelligence';
-
 export type DraftTradeHeaderView = {
   tradeId: string;
   year: number;
@@ -38,7 +36,6 @@ export type DraftTradeDetailProps = {
   detail: DraftTradeDetailView;
   showOpenFullPageLink?: boolean;
   mode?: 'full' | 'inline';
-  valueAnalysis?: AflTradeValueDetailResponse;
 };
 
 export function assetTypeLabel(assetType: DraftTradeAssetView['assetType']): string {

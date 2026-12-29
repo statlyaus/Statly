@@ -2,16 +2,6 @@ import { z } from 'zod';
 
 import { AFL_TRADE_METHODOLOGY_HREF } from './methodologyHref';
 
-export const AFL_TRADE_PUBLICATION_STATES = [
-  'candidate',
-  'validated',
-  'approved',
-  'published',
-  'superseded',
-  'rejected',
-  'withdrawn',
-] as const;
-
 export const AFL_TRADE_NEXT_ACTION_KINDS = [
   'await_source_approval',
   'collect_more_evidence',
@@ -56,35 +46,6 @@ export function addAflTradeUniqueArrayIssue(
   if (hasAflTradeDuplicates(values)) context.addIssue({ code: 'custom', message, path });
 }
 
-export const aflTradePublicationStateSchema = z.enum(AFL_TRADE_PUBLICATION_STATES);
-
-export const aflTradeTemporalContextSchema = z
-  .object({
-    effectiveAt: aflTradeIsoDateTimeSchema,
-    knowledgeCutoffAt: aflTradeIsoDateTimeSchema,
-    valuationAsOf: aflTradeIsoDateTimeSchema,
-  })
-  .strict()
-  .superRefine((value, context) => {
-    const effectiveAt = Date.parse(value.effectiveAt);
-    const knowledgeCutoffAt = Date.parse(value.knowledgeCutoffAt);
-    const valuationAsOf = Date.parse(value.valuationAsOf);
-    if (effectiveAt > valuationAsOf) {
-      context.addIssue({
-        code: 'custom',
-        path: ['effectiveAt'],
-        message: 'The effective time cannot be later than the valuation as-of time.',
-      });
-    }
-    if (knowledgeCutoffAt > valuationAsOf) {
-      context.addIssue({
-        code: 'custom',
-        path: ['knowledgeCutoffAt'],
-        message: 'The knowledge cutoff cannot be later than the valuation as-of time.',
-      });
-    }
-  });
-
 export const aflTradePublicationRefSchema = z
   .object({
     publicationId: z.string().regex(/^publication:[a-f0-9]{64}$/),
@@ -121,7 +82,5 @@ export const aflTradeValueUnitSchema = z
   })
   .strict();
 
-export type AflTradePublicationState = z.infer<typeof aflTradePublicationStateSchema>;
-export type AflTradeTemporalContext = z.infer<typeof aflTradeTemporalContextSchema>;
 export type AflTradePublicationRef = z.infer<typeof aflTradePublicationRefSchema>;
 export type AflTradePublicWarning = z.infer<typeof aflTradePublicWarningSchema>;

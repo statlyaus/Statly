@@ -5,7 +5,6 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   buildClubOptions,
   formatClubLabel,
-  isValueBearingSummary,
   normalizeQuery,
   updateSearchParam,
 } from './draftTradesExplorerHelpers';
@@ -20,8 +19,6 @@ export function useDraftTradesExplorerState({
   yearOptions,
   trades,
   initialSearchString,
-  atTradeValueResponse,
-  currentValueResponse,
 }: DraftTradesExplorerProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -70,24 +67,6 @@ export function useDraftTradesExplorerState({
   }, [params, pathname, queryInput, router]);
 
   const clubOptions = useMemo(() => buildClubOptions(trades), [trades]);
-  const atTradeValueByTradeId = useMemo(
-    () =>
-      new Map(
-        atTradeValueResponse?.items.map((item) => [item.tradeId, item.valuation] as const) ?? []
-      ),
-    [atTradeValueResponse]
-  );
-  const currentValueByTradeId = useMemo(
-    () =>
-      new Map(
-        currentValueResponse?.items.map((item) => [item.tradeId, item.valuation] as const) ?? []
-      ),
-    [currentValueResponse]
-  );
-  const showPerTradeValuations = [
-    ...atTradeValueByTradeId.values(),
-    ...currentValueByTradeId.values(),
-  ].some(isValueBearingSummary);
   const filteredTrades = useMemo(() => {
     // Keep in sync with `listDraftTradesByYear` (firestore.ts): trim/lowercase q only;
     // do not trim trade title/club strings so SSR trade list and client filter agree.
@@ -209,8 +188,6 @@ export function useDraftTradesExplorerState({
     year,
     yearOptions,
     trades,
-    atTradeValueResponse,
-    currentValueResponse,
     queryInput,
     setQueryInput,
     activeTradeId,
@@ -222,9 +199,6 @@ export function useDraftTradesExplorerState({
     q,
     selectedType,
     clubOptions,
-    atTradeValueByTradeId,
-    currentValueByTradeId,
-    showPerTradeValuations,
     filteredTrades,
     filteredSummary,
     filteredClubCount,

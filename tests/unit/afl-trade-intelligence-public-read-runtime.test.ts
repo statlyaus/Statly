@@ -4,7 +4,6 @@ import type { DraftTradeReadRepository } from '@/lib/draftTrades/read';
 import type { AflDraftHistoryReadService } from '@/server/aflTradeIntelligence/outcomes/draftHistoryReadService';
 import type { AflDraftTradeOutcomeReadService } from '@/server/aflTradeIntelligence/outcomes/outcomeReadService';
 import type { AflTradeMethodologyReadService } from '@/server/aflTradeIntelligence/publication/methodologyReadService';
-import type { AflTradeValueReadService } from '@/server/aflTradeIntelligence/publication/valueReadService';
 import {
   createAflTradePublicReadRuntime,
   createAflTradePublicReadRuntimeLoader,
@@ -31,7 +30,6 @@ function fixtureRuntime(close = vi.fn(async () => undefined)): AflTradePublicRea
   return {
     mode: 'postgres',
     outcomeReadService: {} as AflDraftTradeOutcomeReadService,
-    valueReadService: {} as AflTradeValueReadService,
     methodologyReadService: {} as AflTradeMethodologyReadService,
     archiveReadRepository: {} as DraftTradeReadRepository,
     draftHistoryReadService: {} as AflDraftHistoryReadService,

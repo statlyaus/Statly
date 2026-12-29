@@ -5,8 +5,10 @@ import {
   createAflTradeMethodologyReadService,
   type AflTradeMethodologyProjectionRepository,
 } from '@/server/aflTradeIntelligence/publication/methodologyReadService';
-import type { AflTradePublicationReadSelection } from '@/server/aflTradeIntelligence/publication/publicationReadContracts';
-import type { AflTradeProjectionReadMetadata } from '@/server/aflTradeIntelligence/publication/valueReadService';
+import type {
+  AflTradeProjectionReadMetadata,
+  AflTradePublicationReadSelection,
+} from '@/server/aflTradeIntelligence/publication/publicationReadContracts';
 import type { AflTradePublishedMethodology } from '@/types/aflTradeIntelligence';
 
 const digest = (character: string) => character.repeat(64);

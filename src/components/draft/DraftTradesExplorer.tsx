@@ -1,9 +1,8 @@
 'use client';
 
 import type { ReactElement } from 'react';
-import { AflTradeValueUnavailablePanel } from '@/components/draft/AflTradeValueUnavailablePanel';
 
-import { isValueBearingSummary, type DraftTradesExplorerProps } from './draftTradesExplorerHelpers';
+import type { DraftTradesExplorerProps } from './draftTradesExplorerHelpers';
 import { DraftTradesDesktopList } from './DraftTradesDesktopList';
 import { DraftTradesDetailRail } from './DraftTradesDetailRail';
 import { DraftTradesExplorerHero } from './DraftTradesExplorerHero';
@@ -12,20 +11,10 @@ import { useDraftTradesExplorerState } from './useDraftTradesExplorerState';
 
 export function DraftTradesExplorer(props: DraftTradesExplorerProps): ReactElement {
   const explorer = useDraftTradesExplorerState(props);
-  const { currentValueResponse, showPerTradeValuations } = explorer;
 
   return (
     <section className="space-y-6">
       <DraftTradesExplorerHero explorer={explorer} />
-
-      {!showPerTradeValuations &&
-      currentValueResponse?.items[0] &&
-      !isValueBearingSummary(currentValueResponse.items[0].valuation) ? (
-        <AflTradeValueUnavailablePanel
-          availability={currentValueResponse.items[0].valuation}
-          variant="compact"
-        />
-      ) : null}
 
       <DraftTradesMobileList explorer={explorer} />
 

@@ -35,7 +35,7 @@ describe('public trade API rate limit', () => {
     const { readFileSync } = await import('node:fs');
     const { globSync } = await import('node:fs');
     const routes = globSync('src/app/api/draft-trades/**/route.ts');
-    expect(routes.length).toBeGreaterThanOrEqual(10);
+    expect(routes.length).toBeGreaterThanOrEqual(8);
     for (const route of routes) {
       const source = readFileSync(route, 'utf8');
       const body = source.slice(source.indexOf('export async function GET'));

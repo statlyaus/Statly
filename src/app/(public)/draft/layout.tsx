@@ -28,8 +28,8 @@ export default function DraftLayout({ children }: { children: ReactNode }) {
           <div className="max-w-3xl">
             <h1 className={draftHubHeaderTitleClass}>AFL Draft &amp; Trade Outcomes</h1>
             <p className={draftHubHeaderDescriptionClass}>
-              Explore AFL trades, draft selections, pick movement, and club history. Records and
-              valuations are each published only after their own review.
+              Explore AFL trades, draft selections, pick movement, and club history. Records are
+              published only after review.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 lg:justify-end">
