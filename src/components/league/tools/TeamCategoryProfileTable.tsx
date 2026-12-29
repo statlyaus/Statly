@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 import { EmptyState } from '@/components/ui/EmptyState';
-import { buttonStyles, tableStyles } from '@/components/ui/controlStyles';
+import { alertStyles, badgeStyles, buttonStyles, tableStyles } from '@/components/ui/controlStyles';
 import { ordinal } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 import type { TeamCategoryProfile } from '@/server/leagues/teamCategoryProfile';
@@ -45,12 +45,23 @@ export function TeamCategoryProfileTable({
     <section aria-labelledby="team-profile-heading" className="border border-border bg-background">
       <div className="flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 id="team-profile-heading" className="heading-card text-foreground">
-            {profile.teamName}
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="team-profile-heading" className="heading-card text-foreground">
+              {profile.teamName}
+            </h2>
+            {profile.provisional ? (
+              <span className={badgeStyles({ tone: 'brand' })}>Provisional</span>
+            ) : null}
+          </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            Per-round averages over {profile.roundsPlayed} completed{' '}
-            {profile.roundsPlayed === 1 ? 'round' : 'rounds'}. {rankSummary}
+            {profile.provisional ? (
+              <>Prior-season squad averages. {rankSummary}</>
+            ) : (
+              <>
+                Per-round averages over {profile.roundsPlayed} completed{' '}
+                {profile.roundsPlayed === 1 ? 'round' : 'rounds'}. {rankSummary}
+              </>
+            )}
           </p>
         </div>
         <Link
@@ -60,6 +71,17 @@ export function TeamCategoryProfileTable({
           View your roster
         </Link>
       </div>
+      {profile.provisional ? (
+        <p
+          className={cn(
+            alertStyles({ tone: 'info' }),
+            'border-b border-border px-4 py-2.5 text-sm'
+          )}
+        >
+          Provisional preseason ranks based on drafted squads&apos; prior-season averages. Replaces
+          automatically after Round 1.
+        </p>
+      ) : null}
       <div
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Scrollable table needs a keyboard-scroll target.
         tabIndex={0}
