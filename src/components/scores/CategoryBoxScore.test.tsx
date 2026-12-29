@@ -21,6 +21,18 @@ describe('CategoryBoxScore', () => {
     expect(screen.getByRole('group', { name: 'Round 1' })).toHaveAttribute('tabindex', '0');
   });
 
+  it('widens the table only when a number is too long for a phone column', () => {
+    const { rerender } = render(
+      <CategoryBoxScore caption="Round 1" categories={[{ ...lostGoals, yourValue: 100 }]} />
+    );
+    expect(screen.getByRole('table')).toHaveStyle({ minWidth: '20rem' });
+
+    rerender(
+      <CategoryBoxScore caption="Round 1" categories={[{ ...lostGoals, yourValue: 131.7 }]} />
+    );
+    expect(screen.getByRole('table').style.minWidth).toContain('5ch');
+  });
+
   it('names the opponent as the winner of a category you lost', () => {
     render(<CategoryBoxScore caption="Round 1" categories={[lostGoals]} />);
 

@@ -91,7 +91,7 @@ export function WaiverPlayerTable({
   const hasCategoryFocus = focusCategories.length > 0;
   const focusSet = new Set(focusCategories);
   const zHeaderSortKey: WaiverSortKey = hasCategoryFocus ? 'needFit' : 'statlyZ';
-  const zHeaderSorted = sortBy === 'statlyZ' || sortBy === 'needFit';
+  const zHeaderSorted = sortBy === zHeaderSortKey;
 
   const ariaSort = (key: WaiverSortKey): 'ascending' | 'descending' | undefined =>
     sortBy === key ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined;
@@ -117,12 +117,11 @@ export function WaiverPlayerTable({
     </button>
   );
 
-  const statColumnCount = Math.max(visibleCategories.length, 1);
   const tableMinWidth =
     MOBILE_PLAYER_COLUMN_WIDTH +
     GAMES_COLUMN_WIDTH +
     PROFILE_COLUMN_WIDTH +
-    statColumnCount * STAT_COLUMN_WIDTH +
+    visibleCategories.length * STAT_COLUMN_WIDTH +
     ACTIONS_COLUMN_WIDTH;
 
   return (
@@ -151,13 +150,9 @@ export function WaiverPlayerTable({
             <col style={{ width: PLAYER_COLUMN_WIDTH }} />
             <col style={{ width: GAMES_COLUMN_WIDTH }} />
             <col style={{ width: PROFILE_COLUMN_WIDTH }} />
-            {visibleCategories.length > 0 ? (
-              visibleCategories.map((category) => (
-                <col key={category} style={{ width: STAT_COLUMN_WIDTH }} />
-              ))
-            ) : (
-              <col style={{ width: STAT_COLUMN_WIDTH }} />
-            )}
+            {visibleCategories.map((category) => (
+              <col key={category} style={{ width: STAT_COLUMN_WIDTH }} />
+            ))}
             <col style={{ width: ACTIONS_COLUMN_WIDTH }} />
           </colgroup>
           <thead
@@ -169,14 +164,14 @@ export function WaiverPlayerTable({
             <tr className={cn(tableStyles.headRow, 'bg-transparent')}>
               <th
                 scope="col"
-                rowSpan={visibleCategories.length > 0 ? 2 : 1}
+                rowSpan={2}
                 className={cn(tableStyles.th, 'sticky left-0 z-20 bg-muted md:px-5')}
               >
                 Player
               </th>
               <th
                 scope="col"
-                rowSpan={visibleCategories.length > 0 ? 2 : 1}
+                rowSpan={2}
                 aria-sort={ariaSort('games')}
                 className={cn(tableStyles.th, tableStyles.number, 'px-2 py-0 align-middle')}
               >
@@ -190,7 +185,7 @@ export function WaiverPlayerTable({
               </th>
               <th
                 scope="col"
-                rowSpan={visibleCategories.length > 0 ? 2 : 1}
+                rowSpan={2}
                 aria-sort={
                   zHeaderSorted ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined
                 }
@@ -207,53 +202,47 @@ export function WaiverPlayerTable({
                 </span>
               </th>
               <th
-                scope={visibleCategories.length > 0 ? 'colgroup' : 'col'}
-                colSpan={visibleCategories.length > 0 ? visibleCategories.length : 1}
+                scope="colgroup"
+                colSpan={visibleCategories.length}
                 className={cn(tableStyles.th, 'border-x border-border/70')}
               >
                 League stats
               </th>
-              <th
-                scope="col"
-                rowSpan={visibleCategories.length > 0 ? 2 : 1}
-                className={cn(tableStyles.th, 'md:px-5')}
-              >
+              <th scope="col" rowSpan={2} className={cn(tableStyles.th, 'md:px-5')}>
                 Actions
               </th>
             </tr>
-            {visibleCategories.length > 0 && (
-              <tr className={cn(tableStyles.headRow, 'border-t border-border/70 bg-transparent')}>
-                {visibleCategories.map((category) => {
-                  const categoryData = FANTASY_CATEGORIES[category];
-                  const lowWins = categoryDirections?.[category] === 'LOW_WINS';
-                  const sortKey: WaiverSortKey = `category:${category}`;
-                  const label = lowWins ? `${categoryData.label}, lower wins` : categoryData.label;
+            <tr className={cn(tableStyles.headRow, 'border-t border-border/70 bg-transparent')}>
+              {visibleCategories.map((category) => {
+                const categoryData = FANTASY_CATEGORIES[category];
+                const lowWins = categoryDirections?.[category] === 'LOW_WINS';
+                const sortKey: WaiverSortKey = `category:${category}`;
+                const label = lowWins ? `${categoryData.label}, lower wins` : categoryData.label;
 
-                  return (
-                    <th
-                      key={category}
-                      scope="col"
-                      aria-sort={ariaSort(sortKey)}
-                      className={cn(
-                        tableStyles.th,
-                        tableStyles.number,
-                        'border-l border-border/70 px-2 py-0 align-middle first:border-l',
-                        focusSet.has(category) && 'text-foreground'
-                      )}
-                      title={label}
-                    >
-                      {renderSortButton(
-                        sortKey,
-                        label,
-                        <abbr title={label} className="no-underline">
-                          {categoryData.abbrev}
-                        </abbr>
-                      )}
-                    </th>
-                  );
-                })}
-              </tr>
-            )}
+                return (
+                  <th
+                    key={category}
+                    scope="col"
+                    aria-sort={ariaSort(sortKey)}
+                    className={cn(
+                      tableStyles.th,
+                      tableStyles.number,
+                      'border-l border-border/70 px-2 py-0 align-middle first:border-l',
+                      focusSet.has(category) && 'text-foreground'
+                    )}
+                    title={label}
+                  >
+                    {renderSortButton(
+                      sortKey,
+                      label,
+                      <abbr title={label} className="no-underline">
+                        {categoryData.abbrev}
+                      </abbr>
+                    )}
+                  </th>
+                );
+              })}
+            </tr>
           </thead>
           <tbody className={phoneRow.body}>
             {players.map((player) => {
@@ -370,39 +359,27 @@ export function WaiverPlayerTable({
                   >
                     {statlyZ.state === 'no-data' ? 'No stats' : statlyZ.value}
                   </td>
-                  {visibleCategories.length > 0 ? (
-                    visibleCategories.map((category) => (
-                      <td
-                        key={category}
-                        data-label={FANTASY_CATEGORIES[category].abbrev}
-                        className={cn(
-                          tableStyles.td,
-                          tableStyles.number,
-                          'border-l border-border/60 px-3 font-semibold text-foreground',
-                          phoneRow.stat,
-                          sortBy === `category:${category}` && phoneRow.ranked
-                        )}
-                        aria-label={`${FANTASY_CATEGORIES[category].label}: ${formatCategoryAverage(
-                          readCategoryAverage(player, category),
-                          category
-                        )}`}
-                      >
-                        <span className="inline-flex min-w-12 justify-end tabular-nums max-md:min-w-0">
-                          {formatCategoryAverage(readCategoryAverage(player, category), category)}
-                        </span>
-                      </td>
-                    ))
-                  ) : (
+                  {visibleCategories.map((category) => (
                     <td
+                      key={category}
+                      data-label={FANTASY_CATEGORIES[category].abbrev}
                       className={cn(
                         tableStyles.td,
-                        'border-l border-border/60 text-muted-foreground',
-                        phoneRow.stat
+                        tableStyles.number,
+                        'border-l border-border/60 px-3 font-semibold text-foreground',
+                        phoneRow.stat,
+                        sortBy === `category:${category}` && phoneRow.ranked
                       )}
+                      aria-label={`${FANTASY_CATEGORIES[category].label}: ${formatCategoryAverage(
+                        readCategoryAverage(player, category),
+                        category
+                      )}`}
                     >
-                      League categories pending.
+                      <span className="inline-flex min-w-12 justify-end tabular-nums max-md:min-w-0">
+                        {formatCategoryAverage(readCategoryAverage(player, category), category)}
+                      </span>
                     </td>
-                  )}
+                  ))}
                   <td
                     className={cn(
                       tableStyles.td,

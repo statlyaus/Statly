@@ -368,6 +368,43 @@ export function resolveKeeperPlayerEntry(
   return resolveIndexedKeeperPlayerEntry(rawPlayerText, indexPlayerPool(players), explicitClubHint);
 }
 
+interface PlayerNameMatches {
+  players: IndexedPlayer[];
+  /** False when only a surname or first initial matched, which another player could share. */
+  isFullName: boolean;
+}
+
+function findPlayersByName(
+  queryKey: string,
+  pool: readonly IndexedPlayer[]
+): PlayerNameMatches | null {
+  // 1. Exact full-name match
+  const exactMatches = pool.filter((p) => p.fullKey === queryKey);
+  if (exactMatches.length > 0) return { players: exactMatches, isFullName: true };
+
+  const [given = '', ...restTokens] = queryKey.split(' ');
+  const rest = restTokens.join(' ');
+  const surnamePool = rest
+    ? pool.filter((p) => p.surnameKey === rest || p.lastTokenKey === rest)
+    : [];
+
+  // 2. Surname alone (e.g. "Bontempelli", "De Goey", or bare "King" -> ambiguous), or first initial
+  // + surname (e.g. "N. Daicos" -> ["n", "daicos"]). Read together, because one text can be both:
+  // "O'Brien" is keyed as "o brien", and "J. Williams" is also the end of "Bailey J. Williams".
+  const shortMatches = pool.filter(
+    (p) =>
+      p.surnameKey === queryKey ||
+      p.lastTokenKey === queryKey ||
+      (given.length === 1 && p.firstInitial === given && surnamePool.includes(p))
+  );
+  if (shortMatches.length > 0) return { players: shortMatches, isFullName: false };
+
+  // 3. Shortened AFL given-name alias + surname (e.g. "Lachie Neale" <-> "Lachlan Neale")
+  const aliases = GIVEN_NAME_ALIASES.get(given);
+  const aliasMatches = aliases ? surnamePool.filter((p) => aliases.has(p.firstTokenKey)) : [];
+  return aliasMatches.length > 0 ? { players: aliasMatches, isFullName: true } : null;
+}
+
 function resolveIndexedKeeperPlayerEntry(
   rawPlayerText: string,
   indexed: readonly IndexedPlayer[],
@@ -376,60 +413,35 @@ function resolveIndexedKeeperPlayerEntry(
   const rawClean = cleanToken(rawPlayerText);
   const { cleanedName, clubHint } = stripBulletsAndAnnotations(rawClean, explicitClubHint);
   const queryKey = normalizePersonKey(cleanedName);
-  if (!queryKey) {
-    return { rawText: rawClean, status: 'unmatched', player: null, candidates: [] };
-  }
+  if (!queryKey) return classifyCandidates(rawClean, []);
 
-  const clubFiltered = clubHint
+  const clubPool = clubHint
     ? indexed.filter((p) => p.canonicalClub?.toLowerCase() === clubHint.toLowerCase())
     : indexed;
+  const clubMatches = findPlayersByName(queryKey, clubPool);
+  if (clubMatches || !clubHint) return classifyCandidates(rawClean, clubMatches?.players ?? []);
 
-  // 1. Exact full-name match
-  const exactMatches = clubFiltered.filter((p) => p.fullKey === queryKey);
-  if (exactMatches.length > 0) {
-    return classifyCandidates(rawClean, exactMatches);
+  // The pasted club can be last season's, so look for the player at any club. A full name is enough
+  // to match; a surname or initial could be someone else, so the commissioner chooses.
+  const anyClubMatches = findPlayersByName(queryKey, indexed);
+  // The pasted club may still have him under a middle name: "Bailey Williams" at West Coast is
+  // Bailey J. Williams, not the Bailey Williams at another club.
+  const nameParts = queryKey.split(' ');
+  const clubNamesakes = clubPool.filter(
+    (p) => p.firstTokenKey === nameParts[0] && p.lastTokenKey === nameParts.at(-1)
+  );
+  if (!anyClubMatches || (anyClubMatches.isFullName && clubNamesakes.length === 0)) {
+    return classifyCandidates(rawClean, anyClubMatches?.players ?? []);
   }
-
-  const tokens = queryKey.split(' ').filter(Boolean);
-
-  // 2. First initial + surname (e.g. "N. Daicos" -> ["n", "daicos"])
-  if (tokens.length >= 2 && tokens[0]!.length === 1) {
-    const initial = tokens[0]!;
-    const rest = tokens.slice(1).join(' ');
-    const initialMatches = clubFiltered.filter(
-      (p) => p.firstInitial === initial && (p.surnameKey === rest || p.lastTokenKey === rest)
-    );
-    if (initialMatches.length > 0) {
-      return classifyCandidates(rawClean, initialMatches);
-    }
-  }
-
-  // 2b. Shortened AFL given-name alias + surname (e.g. "Lachie Neale" <-> "Lachlan Neale")
-  if (tokens.length >= 2) {
-    const aliases = GIVEN_NAME_ALIASES.get(tokens[0]!);
-    if (aliases) {
-      const rest = tokens.slice(1).join(' ');
-      const aliasMatches = clubFiltered.filter(
-        (p) => aliases.has(p.firstTokenKey) && (p.surnameKey === rest || p.lastTokenKey === rest)
-      );
-      if (aliasMatches.length > 0) {
-        return classifyCandidates(rawClean, aliasMatches);
-      }
-    }
-  }
-
-  // 3. Surname-only match (e.g. "Bontempelli", "King" + club "STK", or bare "King" -> ambiguous)
-  if (tokens.length === 1) {
-    const single = tokens[0]!;
-    const surnameMatches = clubFiltered.filter(
-      (p) => p.surnameKey === single || p.lastTokenKey === single
-    );
-    if (surnameMatches.length > 0) {
-      return classifyCandidates(rawClean, surnameMatches);
-    }
-  }
-
-  return { rawText: rawClean, status: 'unmatched', player: null, candidates: [] };
+  const candidates = [...clubNamesakes, ...anyClubMatches.players]
+    .filter((p) => p.item.active)
+    .map((p) => p.item);
+  return {
+    rawText: rawClean,
+    status: candidates.length > 0 ? 'ambiguous' : 'unmatched',
+    player: null,
+    candidates,
+  };
 }
 
 export function recomputeKeeperImportDuplicates(

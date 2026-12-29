@@ -1,8 +1,9 @@
-// cspell:words Bazza Boak Bontempeli Bontempelli Curnow Daicos Errol Gawn Gulden Heeney Hinge Lachie Lachlan Merrett MaxKing Neale NickDaicos Petracca Rayner Rowell STKilda Xerri Zachary
+// cspell:words Bazza Boak Goey Hagan Jaeger Jamarra Meara Omeara Obrien Reilly Ugle Bontempeli Bontempelli Curnow Daicos Errol Gawn Gulden Heeney Hinge Lachie Lachlan Merrett MaxKing Neale NickDaicos Petracca Rayner Rowell STKilda Xerri Zachary
 import { describe, expect, it } from 'vitest';
 
 import {
   parseKeeperRosterPaste,
+  resolveKeeperPlayerEntry,
   summarizeTeamCategoryFit,
   type KeeperImportPlayerPoolItem,
   type KeeperImportTeamTarget,
@@ -297,6 +298,120 @@ describe('parseKeeperRosterPaste', () => {
     expect(result.teams.find((t) => t.memberId === 'm2')?.entries.map((e) => e.player?.id)).toEqual(
       ['p-rayner', 'p-kelly', 'p-merrett', 'p-newman']
     );
+  });
+});
+
+describe('resolveKeeperPlayerEntry', () => {
+  const player = (
+    id: string,
+    name: string,
+    club: string,
+    active = true
+  ): KeeperImportPlayerPoolItem => ({ id, name, club, position: 'MID', active });
+
+  const POOL: KeeperImportPlayerPoolItem[] = [
+    player('petracca', 'Christian Petracca', 'Gold Coast'),
+    player('neale', 'Lachlan Neale', 'Brisbane'),
+    player('de-goey', 'Jordan De Goey', 'Collingwood'),
+    player('omeara', "Jaeger O'Meara", 'Fremantle'),
+    player('ugle-hagan', 'Jamarra Ugle-Hagan', 'Gold Coast'),
+    player('reilly-obrien', "Reilly O'Brien", 'Adelaide'),
+    player('oscar-obrien', "Oscar O'Brien", 'Carlton'),
+    player('max-king', 'Max King', 'St Kilda'),
+    player('ben-king', 'Ben King', 'Gold Coast'),
+    player('boak', 'Travis Boak', 'Port Adelaide', false),
+  ];
+
+  const summary = (text: string, club?: string) => {
+    const entry = resolveKeeperPlayerEntry(text, POOL, club);
+    return {
+      status: entry.status,
+      player: entry.player?.id ?? null,
+      candidates: entry.candidates.map((candidate) => candidate.id),
+    };
+  };
+
+  it('matches a full name or given-name alias when the player has changed clubs', () => {
+    const matched = { status: 'matched', player: 'petracca', candidates: [] };
+    expect(summary('Christian Petracca (MEL)')).toEqual(matched);
+    expect(summary('Christian Petracca', 'MEL')).toEqual(matched);
+    expect(summary('Lachie Neale (MEL)')).toEqual({
+      status: 'matched',
+      player: 'neale',
+      candidates: [],
+    });
+  });
+
+  it('asks the commissioner when only an initial or surname matches at another club', () => {
+    const ask = { status: 'ambiguous', player: null, candidates: ['petracca'] };
+    expect(summary('C. Petracca (MEL)')).toEqual(ask);
+    expect(summary('Petracca (MEL)')).toEqual(ask);
+    expect(summary('King (MEL)')).toEqual({
+      status: 'ambiguous',
+      player: null,
+      candidates: ['max-king', 'ben-king'],
+    });
+  });
+
+  it('still lets the club pick between players who share a surname', () => {
+    expect(summary('King (STK)')).toEqual({
+      status: 'matched',
+      player: 'max-king',
+      candidates: [],
+    });
+  });
+
+  it('does not guess a retired player from a surname at another club', () => {
+    expect(summary('Boak (MEL)').status).toBe('unmatched');
+    expect(summary('Travis Boak (MEL)')).toMatchObject({ status: 'inactive', player: 'boak' });
+  });
+
+  it.each([
+    ['De Goey', 'de-goey'],
+    ["O'Meara", 'omeara'],
+    ['Ugle-Hagan', 'ugle-hagan'],
+  ])('matches the surname %s on its own', (text, id) => {
+    expect(summary(text)).toEqual({ status: 'matched', player: id, candidates: [] });
+  });
+
+  it("does not read the O in O'Brien as a first initial", () => {
+    expect(summary("O'Brien")).toEqual({
+      status: 'ambiguous',
+      player: null,
+      candidates: ['reilly-obrien', 'oscar-obrien'],
+    });
+  });
+});
+
+describe('resolveKeeperPlayerEntry with a middle initial in the pool', () => {
+  const player = (id: string, name: string, club: string): KeeperImportPlayerPoolItem => ({
+    id,
+    name,
+    club,
+    position: 'RUC',
+    active: true,
+  });
+  const POOL = [
+    player('bailey-j', 'Bailey J. Williams', 'West Coast'),
+    player('jack', 'Jack Williams', 'West Coast'),
+    player('bailey', 'Bailey Williams', 'Western Bulldogs'),
+  ];
+
+  it.each([
+    ['J. Williams (WCE)', ['bailey-j', 'jack']],
+    ['J Williams', ['bailey-j', 'jack']],
+    // The club has a player of that name, so the namesake elsewhere is only a possibility.
+    ['Bailey Williams (WCE)', ['bailey-j', 'bailey']],
+  ])('asks which player %s means', (text, ids) => {
+    const entry = resolveKeeperPlayerEntry(text, POOL);
+    expect(entry.status).toBe('ambiguous');
+    expect(entry.player).toBeNull();
+    expect(entry.candidates.map((candidate) => candidate.id).sort()).toEqual([...ids].sort());
+  });
+
+  it('still matches a full name that only one player has', () => {
+    expect(resolveKeeperPlayerEntry('Bailey Williams (WBD)', POOL).player?.id).toBe('bailey');
+    expect(resolveKeeperPlayerEntry('Bailey Williams', POOL).player?.id).toBe('bailey');
   });
 });
 

@@ -1,6 +1,7 @@
+import { assignRosterSpots } from '@/lib/draft/autoPickRosterFit';
 import { DEFAULT_DRAFT_POSITION_LIMITS, type DraftPositionLimits } from '@/lib/draftSettings';
 import { roundTwoDecimals } from '@/lib/formatters';
-import { parseAflPositions, type AflLineupPosition } from '@/lib/players/positionChange';
+import type { AflLineupPosition } from '@/lib/players/positionChange';
 import type { DraftPlayer } from '@/types/draft';
 import {
   categoryAggregation,
@@ -66,7 +67,7 @@ export interface SquadBuildAnalysis {
   candidate: CandidatePickImpactSummary | null;
 }
 
-// Scarce AFL lines receive dual-position players first so a DEF/MID fills DEF before MID.
+// Open lines are suggested scarcest first.
 const ALLOCATION_PRIORITY: readonly AflLineupPosition[] = ['RUC', 'DEF', 'FWD', 'MID'];
 const DISPLAY_LINES: readonly AflLineupPosition[] = ['DEF', 'MID', 'RUC', 'FWD'];
 
@@ -108,27 +109,14 @@ export function buildSquadCategoryAnalysis(input: {
     FWD: input.positionLimits?.FWD ?? DEFAULT_DRAFT_POSITION_LIMITS.FWD,
   };
 
-  const filled: Record<AflLineupPosition, number> = { DEF: 0, MID: 0, RUC: 0, FWD: 0 };
-  let benchOrOverflow = 0;
-
-  // Assign single-position players first, then dual-position players to the scarcest open line.
-  const orderedForAllocation = [...input.players].sort((a, b) => {
-    const aLines = parseAflPositions(a.position);
-    const bLines = parseAflPositions(b.position);
-    return aLines.length - bLines.length;
-  });
-
-  for (const player of orderedForAllocation) {
-    const eligible = parseAflPositions(player.position);
-    const chosen = ALLOCATION_PRIORITY.find(
-      (line) => eligible.includes(line) && filled[line] < targets[line]
-    );
-    if (chosen) {
-      filled[chosen] += 1;
-    } else {
-      benchOrOverflow += 1;
-    }
-  }
+  // The roster beside this panel uses the same assignment, so the two always agree.
+  const { counts: filled } = assignRosterSpots(
+    { ...targets, BENCH: input.positionLimits?.BENCH ?? DEFAULT_DRAFT_POSITION_LIMITS.BENCH },
+    input.players.map((player) => player.position)
+  );
+  // Counted here because the shared bench count stops at the bench limit, and a queue can be longer.
+  const benchOrOverflow =
+    input.players.length - DISPLAY_LINES.reduce((sum, line) => sum + filled[line], 0);
 
   const positionFill: SquadPositionFill[] = DISPLAY_LINES.map((line) => ({
     line,

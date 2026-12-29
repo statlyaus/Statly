@@ -160,6 +160,9 @@ describe('LeagueWaiversContainer', () => {
                 position: 'RUC',
                 statlyZScore: 6.85,
                 stats: { goals: 0.2, tackles: 4.8, inside50s: 1.1 },
+                // The coach's own pending claim holds him on waivers.
+                waiverOnly: true,
+                waiverOnlyReason: 'PENDING_CLAIM',
               },
             ],
             rosterDropOptions: [
@@ -473,7 +476,9 @@ describe('LeagueWaiversContainer', () => {
     await waitFor(() => {
       expect(waiverSystemSpy).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          playerPool: expect.objectContaining({ availablePlayers: [player] }),
+          playerPool: expect.objectContaining({
+            availablePlayers: [{ ...player, waiverOnly: true, waiverOnlyReason: 'PENDING_CLAIM' }],
+          }),
           userClaims: [expect.objectContaining({ id: 'claim-1', playerName: 'Darcy Cameron' })],
           budget: expect.objectContaining({ currentBalance: 90 }),
         })

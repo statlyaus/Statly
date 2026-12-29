@@ -102,7 +102,7 @@ export function toAutoFillPlayers({
 }
 
 /** Season per-game scores for ranking, or an empty map when the stat feed is unavailable. */
-export function scoreRosterPlayers({
+function scoreRosterPlayers({
   sourcePlayers,
   roster,
   categoriesJson,

@@ -125,7 +125,6 @@ describe('summarizeLineup', () => {
       interchange: 1,
       interchangeSpots: 1,
       emptyField: 7,
-      emptyInterchange: 0,
     });
   });
 });

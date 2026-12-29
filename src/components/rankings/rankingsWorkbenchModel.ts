@@ -13,9 +13,9 @@ export interface RankingsWindowOption {
 
 export const RANKINGS_WINDOW_OPTIONS: readonly RankingsWindowOption[] = [
   { value: 'season', label: 'Full season' },
-  { value: 'last3', label: 'Last 3 rounds' },
-  { value: 'last5', label: 'Last 5 rounds' },
-  { value: 'last10', label: 'Last 10 rounds' },
+  { value: 'last3', label: 'Last 3 games' },
+  { value: 'last5', label: 'Last 5 games' },
+  { value: 'last10', label: 'Last 10 games' },
 ] as const;
 
 const VALID_WINDOWS = new Set<string>(RANKINGS_WINDOW_OPTIONS.map((option) => option.value));
@@ -29,12 +29,25 @@ export interface MinGamesOption {
   label: string;
 }
 
-export const MIN_GAMES_OPTIONS: readonly MinGamesOption[] = [
+const MIN_GAMES_OPTIONS: readonly MinGamesOption[] = [
   { value: 0, label: 'Any' },
   { value: 3, label: '3+' },
   { value: 5, label: '5+' },
   { value: 10, label: '10+' },
 ] as const;
+
+/** The most games a player can have in each window. */
+const WINDOW_GAMES: Record<RankingsWindow, number> = {
+  season: Infinity,
+  last3: 3,
+  last5: 5,
+  last10: 10,
+};
+
+/** Only minimums a player can reach in the window. */
+export function minGamesOptionsFor(period: RankingsWindow): readonly MinGamesOption[] {
+  return MIN_GAMES_OPTIONS.filter((option) => option.value <= WINDOW_GAMES[period]);
+}
 
 export interface RankingsWorkbenchPlayer {
   playerId: string;
@@ -106,11 +119,25 @@ export function isDualPositionPlayer(position: string | null | undefined): boole
   return tokens.size >= 2;
 }
 
-export function togglePuntedCategory(
+/** The punts that apply to these categories. Punting every one of them counts as punting none. */
+export function activePunts(
   punted: readonly FantasyCategoryKey[],
+  categories: readonly FantasyCategoryKey[]
+): FantasyCategoryKey[] {
+  const inUse = punted.filter((item) => categories.includes(item));
+  return inUse.length < categories.length ? inUse : [];
+}
+
+export function togglePuntedCategory(
+  allPunted: readonly FantasyCategoryKey[],
   category: FantasyCategoryKey,
   categories: readonly FantasyCategoryKey[]
 ): FantasyCategoryKey[] {
+  // Punts of categories this league lacks are kept, for when the league changes back.
+  const punted = [
+    ...allPunted.filter((item) => !categories.includes(item)),
+    ...activePunts(allPunted, categories),
+  ];
   if (punted.includes(category)) {
     return punted.filter((item) => item !== category);
   }
@@ -144,7 +171,7 @@ export function computeWorkbenchRows({
   sortKey,
   sortDir,
 }: ComputeWorkbenchRowsInput): RankingsWorkbenchRow[] {
-  const puntedSet = new Set(puntedCategories.filter((cat) => categories.includes(cat)));
+  const puntedSet = new Set(activePunts(puntedCategories, categories));
   const hasPunts = puntedSet.size > 0;
   const activeCategories = categories.filter((cat) => !puntedSet.has(cat));
 

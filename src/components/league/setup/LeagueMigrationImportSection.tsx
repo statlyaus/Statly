@@ -108,8 +108,11 @@ export function LeagueMigrationImportSection({
   onChange,
 }: LeagueMigrationImportSectionProps): ReactElement {
   const pasteId = useId();
+  const noticeId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadSeqRef = useRef(0);
+  // The paste box text when the rows were last filled; other text in the box was never imported.
+  const importedPasteTextRef = useRef('');
   const [pasteText, setPasteText] = useState('');
   const [rows, setRows] = useState<EditableMigrationRow[]>([]);
   const [ownerRowKey, setOwnerRowKey] = useState<string | null>(null);
@@ -153,6 +156,7 @@ export function LeagueMigrationImportSection({
       key: makeRowKey(),
     }));
     const defaultOwnerKey = editable[0]?.key ?? null;
+    importedPasteTextRef.current = pasteText;
     setRows(editable);
     setOwnerRowKey(defaultOwnerKey);
     setImportNotice(null);
@@ -207,8 +211,19 @@ export function LeagueMigrationImportSection({
   };
 
   useImperativeHandle(flushRef, () => () => {
-    if (controlsDisabled || rows.length > 0 || !pasteText.trim()) {
+    if (controlsDisabled || !pasteText.trim()) {
       return { ...toPayload(rows, ownerRowKey), status: 'none' };
+    }
+    // Already imported: the rows now say what the person wants, even when they removed them all.
+    if (pasteText.trim() === importedPasteTextRef.current.trim()) {
+      return { ...toPayload(rows, ownerRowKey), status: 'none' };
+    }
+    if (rows.length > 0) {
+      // Importing here would replace any edits made in the rows, so the person decides.
+      setImportNotice(
+        'The text in the paste box was not imported. Press Import teams to replace your list with it, or clear the box to keep your list as it is.'
+      );
+      return { status: 'invalid', migrationSlots: [] };
     }
     const parsed = parseMigrationPaste(pasteText);
     if (parsed.length === 0) {
@@ -222,6 +237,7 @@ export function LeagueMigrationImportSection({
       key: makeRowKey(),
     }));
     const defaultOwnerKey = editable[0]?.key ?? null;
+    importedPasteTextRef.current = pasteText;
     setRows(editable);
     setOwnerRowKey(defaultOwnerKey);
     setImportNotice(null);
@@ -339,6 +355,7 @@ export function LeagueMigrationImportSection({
     setRows([]);
     setOwnerRowKey(null);
     setPasteText('');
+    importedPasteTextRef.current = '';
     setImportNotice(null);
     onChange({ ownerTeamName: undefined, migrationSlots: [] });
   };
@@ -374,7 +391,11 @@ export function LeagueMigrationImportSection({
           id={pasteId}
           value={pasteText}
           disabled={controlsDisabled}
-          onChange={(event) => setPasteText(event.target.value)}
+          aria-describedby={importNotice ? noticeId : undefined}
+          onChange={(event) => {
+            setPasteText(event.target.value);
+            setImportNotice(null);
+          }}
           onBlur={handlePasteBlur}
           placeholder={
             '1. Daicos & Chill - Lachie\n2. Bontempelli FC - Bazza\n3. Spoon Collectors - Tommo'
@@ -427,7 +448,11 @@ export function LeagueMigrationImportSection({
       )}
 
       {importNotice && (
-        <div role="alert" className={cn(alertStyles({ tone: 'outage' }), 'p-3 text-xs')}>
+        <div
+          id={noticeId}
+          role="alert"
+          className={cn(alertStyles({ tone: 'outage' }), 'p-3 text-xs')}
+        >
           {importNotice}
         </div>
       )}

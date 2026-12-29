@@ -14,7 +14,7 @@ import {
 } from '@/lib/waivers/freeAgentOrder';
 import type { ClubRecord } from '@/components/league/noLosers/noLosersDisplay';
 
-export type WaiverClaimStatus = 'pending' | 'successful' | 'failed' | 'outbid' | 'cancelled';
+export type WaiverClaimStatus = 'pending' | 'successful' | 'failed' | 'cancelled';
 
 export interface WaiverClaim {
   id: string;
@@ -22,7 +22,6 @@ export interface WaiverClaim {
   playerName: string;
   playerPosition: string;
   playerTeam: string;
-  action: 'add' | 'drop' | 'trade';
   dropPlayerId?: string;
   dropPlayerName?: string;
   bidAmount?: number;

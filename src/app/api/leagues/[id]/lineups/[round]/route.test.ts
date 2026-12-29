@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   leagueFindUnique: vi.fn(),
   rosterFindMany: vi.fn(),
   lineupFindFirst: vi.fn(),
+  lineupFindMany: vi.fn(),
   createSetupLineupRoundContext: vi.fn(),
   loadMemberLineup: vi.fn(),
   loadMemberLineupRoundContext: vi.fn(),
@@ -27,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   injurySnapshotFindFirst: vi.fn(),
   injuryEntryFindMany: vi.fn(),
   buildLeaguePlayerStatDatasetForTargets: vi.fn(),
+  loadLeagueMatchupReadModel: vi.fn(),
 }));
 
 vi.mock('@/server/players/playerPoolReadModel', () => ({
@@ -36,6 +38,10 @@ vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: 
 vi.mock('@/server/leagues/defaultLineups', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/server/leagues/defaultLineups')>()),
   ensureDefaultLineups: mocks.ensureDefaultLineups,
+}));
+vi.mock('@/server/leagues/matchupReadModel', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/server/leagues/matchupReadModel')>()),
+  loadLeagueMatchupReadModel: mocks.loadLeagueMatchupReadModel,
 }));
 vi.mock('@/server/players/readModels/leaguePlayerStatReadModel', () => ({
   buildLeaguePlayerStatDatasetForTargets: mocks.buildLeaguePlayerStatDatasetForTargets,
@@ -53,7 +59,7 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     league: { findUnique: mocks.leagueFindUnique },
     leagueRosterPlayer: { findMany: mocks.rosterFindMany },
-    leagueLineup: { findFirst: mocks.lineupFindFirst },
+    leagueLineup: { findFirst: mocks.lineupFindFirst, findMany: mocks.lineupFindMany },
     leagueStanding: { findMany: mocks.standingFindMany },
     leagueMember: { findMany: mocks.memberFindMany },
     leagueMatchup: { findFirst: mocks.matchupFindFirst },
@@ -117,6 +123,7 @@ beforeEach(() => {
     opponent: null,
   });
   mocks.lineupFindFirst.mockResolvedValue(null);
+  mocks.lineupFindMany.mockResolvedValue([]);
   mocks.normalizeLegacyBenchAssignments.mockImplementation(
     (players: Array<Record<string, unknown>>) =>
       players.map((player) => ({
@@ -135,6 +142,7 @@ beforeEach(() => {
   mocks.standingFindMany.mockResolvedValue([]);
   mocks.memberFindMany.mockResolvedValue([]);
   mocks.matchupFindFirst.mockResolvedValue(null);
+  mocks.loadLeagueMatchupReadModel.mockResolvedValue(null);
   mocks.ensureDefaultLineups.mockResolvedValue(0);
   mocks.getPlayers.mockResolvedValue([]);
   mocks.injurySnapshotFindFirst.mockResolvedValue(null);
@@ -337,15 +345,34 @@ describe('lineup round route timing failures', () => {
 });
 
 describe('round resolution and default lineups', () => {
-  it('resolves "next" to the next editable round', async () => {
+  it('resolves "next" to the next editable round from one read of the rounds', async () => {
+    const summary = {
+      round: 5,
+      aflRound: 17,
+      seasonYear: 2026,
+      phase: 'REGULAR',
+      status: 'SCHEDULED',
+      startsAt: null,
+      endsAt: null,
+      lockAt: null,
+      lockState: 'OPEN',
+    };
+    mocks.loadLineupRoundSummaries.mockResolvedValue([summary]);
     mocks.resolveNextEditableRoundNumber.mockResolvedValue(5);
     mocks.resolveRequestedLineupRound.mockReturnValue(5);
 
-    await GET(new NextRequest('http://localhost/api/leagues/league-1/lineups/next'), {
-      params: Promise.resolve({ id: 'league-1', round: 'next' }),
-    });
+    const response = await GET(
+      new NextRequest('http://localhost/api/leagues/league-1/lineups/next'),
+      { params: Promise.resolve({ id: 'league-1', round: 'next' }) }
+    );
 
-    expect(mocks.resolveNextEditableRoundNumber).toHaveBeenCalledWith('league-1');
+    expect((await response.json()).data.rounds).toEqual([summary]);
+    expect(mocks.loadLineupRoundSummaries).toHaveBeenCalledTimes(1);
+    expect(mocks.resolveNextEditableRoundNumber).toHaveBeenCalledWith(
+      'league-1',
+      expect.any(Date),
+      [summary]
+    );
     expect(mocks.resolveRequestedLineupRound).toHaveBeenCalledWith({
       requestedRound: 'next',
       publishedCurrentRound: 5,
@@ -727,39 +754,41 @@ describe('matchup comparison payload', () => {
       lockState: 'OPEN',
       opponent: { id: 'member-2', teamName: 'Hard Ball Gets' },
     });
-    mocks.loadMemberLineup.mockImplementation(async ({ memberId }: { memberId: string }) =>
-      memberId === 'member-2'
-        ? {
-            id: 'opp-lineup-2',
-            round: 2,
-            players: [
-              {
-                id: 'opp-1',
-                playerId: 'opp-p1',
-                slot: 'MID',
-                slotIndex: 0,
-                lockedAt: null,
-                player: { id: 'opp-p1', name: 'Opp One', club: 'GWS', position: 'MID' },
-              },
-              {
-                id: 'opp-2',
-                playerId: 'opp-p2',
-                slot: 'FWD',
-                slotIndex: 0,
-                lockedAt: null,
-                player: { id: 'opp-p2', name: 'Opp Two', club: 'Sydney', position: 'FWD' },
-              },
-              {
-                id: 'opp-3',
-                playerId: 'opp-p3',
-                slot: 'INTERCHANGE',
-                slotIndex: 0,
-                lockedAt: null,
-                player: { id: 'opp-p3', name: 'Opp Sub', club: 'Geelong', position: 'DEF' },
-              },
-            ],
-          }
-        : null
+    mocks.lineupFindMany.mockImplementation(async ({ where }: { where: { memberId: string } }) =>
+      where.memberId === 'member-2'
+        ? [
+            {
+              id: 'opp-lineup-2',
+              round: 2,
+              players: [
+                {
+                  id: 'opp-1',
+                  playerId: 'opp-p1',
+                  slot: 'MID',
+                  slotIndex: 0,
+                  lockedAt: null,
+                  player: { id: 'opp-p1', name: 'Opp One', club: 'GWS', position: 'MID' },
+                },
+                {
+                  id: 'opp-2',
+                  playerId: 'opp-p2',
+                  slot: 'FWD',
+                  slotIndex: 0,
+                  lockedAt: null,
+                  player: { id: 'opp-p2', name: 'Opp Two', club: 'Sydney', position: 'FWD' },
+                },
+                {
+                  id: 'opp-3',
+                  playerId: 'opp-p3',
+                  slot: 'INTERCHANGE',
+                  slotIndex: 0,
+                  lockedAt: null,
+                  player: { id: 'opp-p3', name: 'Opp Sub', club: 'Geelong', position: 'DEF' },
+                },
+              ],
+            },
+          ]
+        : []
     );
     mocks.getPlayers.mockResolvedValue([{ id: 'opp-p1' }, { id: 'opp-p2' }]);
     mocks.buildLeaguePlayerStatDatasetForTargets.mockReturnValue({
@@ -846,7 +875,7 @@ describe('matchup comparison payload', () => {
     });
   });
 
-  it('returns stored round category totals oriented to the viewer when LIVE or LOCKED', async () => {
+  it('returns stored round category totals oriented to the viewer once the matchup is FINAL', async () => {
     mocks.leagueFindUnique.mockResolvedValue({
       activeSeasonId: 'season-1',
       id: 'league-1',
@@ -875,6 +904,7 @@ describe('matchup comparison payload', () => {
     // Viewer (member-1) is the away team here, so awayValue is yourValue.
     mocks.matchupFindFirst.mockResolvedValue({
       id: 'matchup-1',
+      status: 'FINAL',
       homeMemberId: 'member-2',
       awayMemberId: 'member-1',
       scores: [
@@ -956,9 +986,10 @@ describe('matchup comparison payload', () => {
         },
       ],
     });
+    expect(mocks.loadLeagueMatchupReadModel).not.toHaveBeenCalled();
   });
 
-  it('fails closed to null when opponent has no starters (OPEN) or no stored scores (LIVE)', async () => {
+  it('fails closed to null when the opponent has no squad (OPEN) or there is no matchup (LIVE)', async () => {
     mocks.loadMemberLineupRoundContext.mockResolvedValue({
       source: 'PUBLISHED',
       round: 2,
@@ -996,5 +1027,488 @@ describe('matchup comparison payload', () => {
       params
     );
     expect((await liveResponse.json()).data.matchupComparison).toBeNull();
+  });
+});
+
+describe('opponent team before the round starts', () => {
+  const VIEWER = 'member-1';
+  const OPPONENT = 'member-2';
+  const goalsPerGame: Record<string, number> = {
+    mine: 1,
+    traded: 50,
+    'opp-fwd': 2,
+    'opp-mid': 3,
+    'opp-mid-2': 1,
+    'opp-spare': 0.5,
+    'opp-injured': 40,
+    'opp-bye': 30,
+  };
+  type SquadRow = ReturnType<typeof squadRow>;
+  type StoredLineup = {
+    id: string;
+    memberId: string;
+    round: number;
+    lockedAt: null;
+    players: Array<SquadRow & { id: string; slot: string; slotIndex: number; lockedAt: null }>;
+  };
+
+  function squadRow(playerId: string, position: string) {
+    return {
+      playerId,
+      player: { id: playerId, name: `Name ${playerId}`, club: 'GWS', position },
+    };
+  }
+
+  const lineupRow = (row: SquadRow, slot: string, slotIndex = 0) => ({
+    ...row,
+    id: `row-${row.playerId}`,
+    slot,
+    slotIndex,
+    lockedAt: null,
+  });
+
+  const lineupOf = (
+    memberId: string,
+    round: number,
+    players: StoredLineup['players']
+  ): StoredLineup => ({ id: `${memberId}-${round}`, memberId, round, lockedAt: null, players });
+
+  /** One spot of each kind; the stat columns come from the real read model. */
+  async function open({
+    squads,
+    lineups = [],
+    hasOpponent = true,
+  }: {
+    squads: Record<string, SquadRow[]>;
+    lineups?: StoredLineup[];
+    hasOpponent?: boolean;
+  }) {
+    const actual = await vi.importActual<
+      typeof import('@/server/players/readModels/leaguePlayerStatReadModel')
+    >('@/server/players/readModels/leaguePlayerStatReadModel');
+    mocks.buildLeaguePlayerStatDatasetForTargets.mockImplementation(
+      actual.buildLeaguePlayerStatDatasetForTargets
+    );
+    mocks.leagueFindUnique.mockResolvedValue({
+      activeSeasonId: 'season-1',
+      id: 'league-1',
+      ownerId: 'owner-1',
+      categoriesJson: ['goals'],
+      settings: {
+        competitionStatus: 'ACTIVE',
+        competitionRulesVersion: 1,
+        competitionRulesJson: { interchangeSlots: 1 },
+        lineupSlotsJson: { DEF: 1, MID: 1, RUC: 1, FWD: 1, UTIL: 1 },
+      },
+    });
+    mocks.loadMemberLineupRoundContext.mockResolvedValue({
+      source: 'PUBLISHED',
+      round: 5,
+      aflRound: 17,
+      phase: 'REGULAR',
+      roundStatus: 'SCHEDULED',
+      startsAt: new Date('2099-07-18T09:00:00.000Z'),
+      fallbackLockAt: null,
+      lockAt: null,
+      lockState: 'OPEN',
+      opponent: hasOpponent ? { id: OPPONENT, teamName: 'Beta FC' } : null,
+    });
+    mocks.resolveRequestedLineupRound.mockReturnValue(5);
+    mocks.rosterFindMany.mockImplementation(
+      async ({ where }: { where: { memberId: string } }) => squads[where.memberId] ?? []
+    );
+    // Both ways to read a stored lineup answer from the same rows, newest first.
+    const stored = [...lineups].sort((left, right) => right.round - left.round);
+    mocks.loadMemberLineup.mockImplementation(
+      async ({ memberId, round }: { memberId: string; round: number }) =>
+        stored.find((row) => row.memberId === memberId && row.round === round) ?? null
+    );
+    const matching = ({
+      where,
+    }: {
+      where: { memberId: string; round: { lt?: number; lte?: number } };
+    }) =>
+      stored.filter(
+        (row) =>
+          row.memberId === where.memberId &&
+          (where.round.lt === undefined || row.round < where.round.lt) &&
+          (where.round.lte === undefined || row.round <= where.round.lte)
+      );
+    mocks.lineupFindFirst.mockImplementation(
+      async (query: Parameters<typeof matching>[0]) => matching(query)[0] ?? null
+    );
+    mocks.lineupFindMany.mockImplementation(
+      async (query: Parameters<typeof matching>[0] & { take?: number }) =>
+        matching(query).slice(0, query.take)
+    );
+    mocks.getPlayers.mockImplementation(async (ids: string[]) =>
+      ids.map((id) => ({
+        id,
+        name: `Name ${id}`,
+        statsBySeason: {
+          2026: {
+            games: 10,
+            dataThrough: null,
+            stats: { goals: goalsPerGame[id] },
+            basisByStat: { goals: 'PER_GAME' },
+          },
+        },
+      }))
+    );
+    mocks.loadRoundPlayerFixtures.mockImplementation(
+      async ({ players }: { players: Array<{ playerId: string }> }) => ({
+        ok: true,
+        fixturesByPlayerId: new Map(
+          players
+            .filter((player) => player.playerId === 'opp-bye')
+            .map((player) => [
+              player.playerId,
+              { startsAt: null, opponent: null, isHome: null, bye: true, status: null },
+            ])
+        ),
+      })
+    );
+    mocks.injurySnapshotFindFirst.mockResolvedValue({ id: 'snapshot-1', confirmedAt: new Date() });
+    mocks.injuryEntryFindMany.mockResolvedValue([
+      { playerId: 'opp-injured', status: 'WEEKS', injuryRaw: 'Knee', returnRaw: '4 weeks' },
+    ]);
+
+    const response = await GET(
+      new NextRequest('http://localhost/api/leagues/league-1/lineups/5'),
+      params
+    );
+    expect(response.status).toBe(200);
+    return (await response.json()).data;
+  }
+
+  const opponentGoals = (data: {
+    matchupComparison: { categories: Array<{ key: string; opponentValue: number | null }> } | null;
+  }) => data.matchupComparison?.categories.find((row) => row.key === 'goals')?.opponentValue;
+
+  const traded = squadRow('traded', 'MID');
+  const oppFwd = squadRow('opp-fwd', 'FWD');
+  const oppMid = squadRow('opp-mid', 'MID');
+  const oppMid2 = squadRow('opp-mid-2', 'MID');
+  const oppSpare = squadRow('opp-spare', 'MID');
+  const roundFour = lineupOf(OPPONENT, 4, [lineupRow(traded, 'MID'), lineupRow(oppFwd, 'FWD')]);
+
+  it('leaves out a player the opponent no longer owns and counts his replacement', async () => {
+    const data = await open({
+      squads: { [VIEWER]: [traded], [OPPONENT]: [oppFwd, oppSpare, oppMid2, oppMid] },
+      lineups: [roundFour],
+    });
+
+    // The kept forward (2), then the best midfielder (3) and the next best at utility (1). The
+    // fourth player is on the interchange, which does not count.
+    expect(opponentGoals(data)).toBe(6);
+  });
+
+  it('picks the opponent a team by position when they have no earlier lineup', async () => {
+    const data = await open({
+      squads: {
+        [VIEWER]: [squadRow('mine', 'MID')],
+        [OPPONENT]: [oppFwd, oppSpare, oppMid2, oppMid],
+      },
+    });
+
+    expect(opponentGoals(data)).toBe(6);
+  });
+
+  it('skips players on a bye or injured, as the lineup made at round start does', async () => {
+    const data = await open({
+      squads: {
+        [VIEWER]: [],
+        [OPPONENT]: [
+          squadRow('opp-bye', 'MID'),
+          squadRow('opp-injured', 'FWD'),
+          oppFwd,
+          oppMid,
+          oppMid2,
+        ],
+      },
+    });
+
+    expect(opponentGoals(data)).toBe(6);
+  });
+
+  it('treats a saved lineup with nobody in it as not saved', async () => {
+    const data = await open({
+      squads: { [VIEWER]: [], [OPPONENT]: [oppFwd, oppMid] },
+      lineups: [roundFour, lineupOf(OPPONENT, 5, [])],
+    });
+
+    expect(opponentGoals(data)).toBe(5);
+  });
+
+  it('keeps the on-field players of a lineup the opponent has saved for the round', async () => {
+    const data = await open({
+      squads: { [VIEWER]: [], [OPPONENT]: [oppFwd, oppMid2, oppMid] },
+      lineups: [
+        roundFour,
+        lineupOf(OPPONENT, 5, [
+          lineupRow(oppFwd, 'FWD'),
+          lineupRow(oppMid2, 'MID'),
+          lineupRow(oppMid, 'INTERCHANGE'),
+        ]),
+      ],
+    });
+
+    expect(opponentGoals(data)).toBe(3);
+  });
+
+  it('still loads the page when the opponent squad cannot be read', async () => {
+    const squads = { [VIEWER]: [squadRow('mine', 'MID')], [OPPONENT]: [oppFwd, oppMid] };
+    await open({ squads });
+    mocks.rosterFindMany.mockImplementation(async ({ where }) => {
+      if (where.memberId === OPPONENT) throw new Error('connection refused');
+      return squads[VIEWER];
+    });
+
+    const response = await GET(
+      new NextRequest('http://localhost/api/leagues/league-1/lineups/5'),
+      params
+    );
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.matchupComparison).toBeNull();
+  });
+
+  it("answers with totals only, and leaves the viewer's own team as it was", async () => {
+    const squads = {
+      [VIEWER]: [squadRow('mine', 'MID'), traded],
+      [OPPONENT]: [oppFwd, oppMid, oppMid2, squadRow('opp-injured', 'FWD')],
+    };
+    const lineups = [lineupOf(OPPONENT, 4, [lineupRow(oppMid, 'MID'), lineupRow(oppFwd, 'BENCH')])];
+    const alone = await open({ squads, lineups, hasOpponent: false });
+    const data = await open({ squads, lineups });
+
+    expect(opponentGoals(data)).toBe(6);
+    expect(JSON.stringify(data)).not.toContain('opp-');
+    expect(data.players).toEqual(alone.players);
+    expect(data.rosterPlayers).toEqual(alone.rosterPlayers);
+    expect(data.departedPlayers).toEqual(alone.departedPlayers);
+    expect(data.playerStats).toEqual(alone.playerStats);
+  });
+
+  it('writes nothing for the opponent', async () => {
+    await open({
+      squads: { [VIEWER]: [], [OPPONENT]: [oppFwd, oppMid] },
+      // `loadMemberLineup` rewrites a stored BENCH row, so it is a write for a lineup like this one.
+      lineups: [lineupOf(OPPONENT, 5, [lineupRow(oppMid, 'MID'), lineupRow(oppFwd, 'BENCH')])],
+    });
+
+    expect(mocks.ensureDefaultLineups).not.toHaveBeenCalled();
+    expect(mocks.synchronizeLineupPlayerLocks).not.toHaveBeenCalled();
+    expect(mocks.loadMemberLineup).not.toHaveBeenCalledWith(
+      expect.objectContaining({ memberId: OPPONENT })
+    );
+  });
+});
+
+describe('round category scores before the matchup is final', () => {
+  const HOME_WINS_GOALS = [
+    { category: 'goals', homeValue: 9, awayValue: 4, direction: 'HIGH_WINS', winner: 'home' },
+    { category: 'clangers', homeValue: 12, awayValue: 12, direction: 'LOW_WINS', winner: 'draw' },
+  ];
+  /** What the matchup loader fills in when it has no score for a category. */
+  const FILLED_ZEROS = HOME_WINS_GOALS.map((row) => ({
+    ...row,
+    homeValue: 0,
+    awayValue: 0,
+    winner: 'draw',
+  }));
+  const team = (id: string) => ({
+    id,
+    teamName: `Team ${id}`,
+    players: [{ playerId: `player-of-${id}`, name: `Player of ${id}` }],
+  });
+  const card = (over: Record<string, unknown> = {}) => ({
+    id: 'matchup-1',
+    status: 'LIVE',
+    provisional: true,
+    homeMember: team('member-1'),
+    awayMember: team('member-2'),
+    byeMember: null,
+    categoryRows: HOME_WINS_GOALS,
+    ...over,
+  });
+  const storedScore = (categoriesJson: unknown) => [{ memberId: 'member-1', categoriesJson }];
+
+  async function openLiveRound({
+    matchup = {},
+    model,
+  }: {
+    matchup?: Record<string, unknown>;
+    model: Record<string, unknown> | Error | null;
+  }) {
+    mocks.leagueFindUnique.mockResolvedValue({
+      activeSeasonId: 'season-1',
+      id: 'league-1',
+      ownerId: 'owner-1',
+      categoriesJson: ['goals', 'clangers'],
+      settings: {
+        competitionStatus: 'ACTIVE',
+        competitionRulesVersion: 2,
+        competitionRulesJson: null,
+        categoryDirectionsJson: { clangers: 'LOW_WINS' },
+        lineupSlotsJson: null,
+      },
+    });
+    mocks.loadMemberLineupRoundContext.mockResolvedValue({
+      source: 'PUBLISHED',
+      round: 2,
+      aflRound: 17,
+      phase: 'REGULAR',
+      roundStatus: 'LOCKED',
+      startsAt: new Date('2026-01-01T09:00:00.000Z'),
+      fallbackLockAt: null,
+      lockAt: null,
+      lockState: 'LOCKED',
+      opponent: { id: 'member-2', teamName: 'Hard Ball Gets' },
+    });
+    mocks.matchupFindFirst.mockResolvedValue({
+      id: 'matchup-1',
+      status: 'SCHEDULED',
+      homeMemberId: 'member-1',
+      awayMemberId: 'member-2',
+      scores: [],
+      ...matchup,
+    });
+    if (model instanceof Error) mocks.loadLeagueMatchupReadModel.mockRejectedValue(model);
+    else mocks.loadLeagueMatchupReadModel.mockResolvedValue(model);
+
+    const response = await GET(
+      new NextRequest('http://localhost/api/leagues/league-1/lineups/2'),
+      params
+    );
+    expect(response.status).toBe(200);
+    return (await response.json()).data;
+  }
+
+  const scoresOf = (data: {
+    matchupComparison: {
+      categories: Array<{
+        key: string;
+        yourValue: number | null;
+        opponentValue: number | null;
+        result: string;
+      }>;
+    } | null;
+  }) =>
+    data.matchupComparison?.categories.map((row) => [
+      row.key,
+      row.yourValue,
+      row.opponentValue,
+      row.result,
+    ]);
+
+  it('shows the live score while nothing is stored yet', async () => {
+    const data = await openLiveRound({ model: { round: 2, matchups: [card()] } });
+
+    expect(data.matchupComparison).toMatchObject({
+      mode: 'live',
+      opponentName: 'Hard Ball Gets',
+    });
+    expect(scoresOf(data)).toEqual([
+      ['goals', 9, 4, 'won'],
+      ['clangers', 12, 12, 'drawn'],
+    ]);
+    expect(mocks.loadLeagueMatchupReadModel).toHaveBeenCalledWith({
+      leagueId: 'league-1',
+      userId: 'user-1',
+      round: 2,
+      canManage: false,
+    });
+  });
+
+  it("reads the live score from the away side when that is the viewer's", async () => {
+    const data = await openLiveRound({
+      matchup: { homeMemberId: 'member-2', awayMemberId: 'member-1' },
+      model: {
+        round: 2,
+        matchups: [card({ homeMember: team('member-2'), awayMember: team('member-1') })],
+      },
+    });
+
+    expect(scoresOf(data)).toEqual([
+      ['goals', 4, 9, 'lost'],
+      ['clangers', 12, 12, 'drawn'],
+    ]);
+  });
+
+  it('prefers the live score to an older stored one', async () => {
+    const data = await openLiveRound({
+      matchup: { status: 'LIVE', scores: storedScore(FILLED_ZEROS) },
+      model: { round: 2, matchups: [card()] },
+    });
+
+    expect(scoresOf(data)?.[0]).toEqual(['goals', 9, 4, 'won']);
+  });
+
+  it('leaves every category pending until the first AFL game starts', async () => {
+    const data = await openLiveRound({
+      model: {
+        round: 2,
+        matchups: [card({ status: 'SCHEDULED', provisional: false, categoryRows: FILLED_ZEROS })],
+      },
+    });
+
+    expect(scoresOf(data)).toEqual([
+      ['goals', null, null, 'pending'],
+      ['clangers', null, null, 'pending'],
+    ]);
+  });
+
+  it('never shows the zeros a card is filled with when it has no live score', async () => {
+    const data = await openLiveRound({
+      model: {
+        round: 2,
+        matchups: [card({ status: 'LIVE', provisional: false, categoryRows: FILLED_ZEROS })],
+      },
+    });
+
+    expect(data.matchupComparison).toBeNull();
+  });
+
+  it('uses the stored score when the live one cannot be read', async () => {
+    const data = await openLiveRound({
+      matchup: { status: 'LIVE', scores: storedScore(HOME_WINS_GOALS) },
+      model: new Error('AFL stats could not be read'),
+    });
+
+    expect(scoresOf(data)?.[0]).toEqual(['goals', 9, 4, 'won']);
+  });
+
+  it.each([
+    ['another round', { round: 3, matchups: [card()] }],
+    ['a bye', { round: 2, matchups: [card({ awayMember: null })] }],
+    ['another opponent', { round: 2, matchups: [card({ awayMember: team('member-3') })] }],
+  ])('ignores a card for %s', async (_name, model) => {
+    expect((await openLiveRound({ model })).matchupComparison).toBeNull();
+  });
+
+  it('answers with category totals only, never a player line from the card', async () => {
+    const data = await openLiveRound({ model: { round: 2, matchups: [card()] } });
+
+    expect(data.matchupComparison).not.toBeNull();
+    expect(JSON.stringify(data)).not.toMatch(/player-of-|Player of/);
+  });
+
+  it('waits for the other reads before it loads the live score', async () => {
+    let releasePlayers!: (players: unknown[]) => void;
+    mocks.getPlayers.mockReturnValue(
+      new Promise((resolve) => {
+        releasePlayers = resolve;
+      })
+    );
+
+    const pending = openLiveRound({ model: { round: 2, matchups: [card()] } });
+    await vi.waitFor(() => expect(mocks.matchupFindFirst).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(mocks.loadLeagueMatchupReadModel).not.toHaveBeenCalled();
+    releasePlayers([]);
+    await pending;
+
+    expect(mocks.loadLeagueMatchupReadModel).toHaveBeenCalledTimes(1);
   });
 });

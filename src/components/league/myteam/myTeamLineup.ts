@@ -184,6 +184,5 @@ export function summarizeLineup(
     interchange,
     interchangeSpots: interchangeSpots.length,
     emptyField: fieldSpots.length - onField,
-    emptyInterchange: interchangeSpots.length - interchange,
   };
 }

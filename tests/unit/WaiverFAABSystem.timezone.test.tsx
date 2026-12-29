@@ -18,7 +18,6 @@ describe('WaiverFAABSystem times', () => {
             playerName: 'Darcy Cameron',
             playerPosition: 'RUC',
             playerTeam: 'COL',
-            action: 'add',
             bidAmount: 5,
             priority: 1,
             status: 'pending',

@@ -571,7 +571,10 @@ export function LeagueKeeperImportPanel({
                       ) : entry.status === 'ambiguous' ? (
                         <div className="flex flex-1 flex-wrap items-center gap-2">
                           <span className="text-xs font-semibold text-foreground">
-                            “{entry.rawText}” matches multiple players:
+                            “{entry.rawText}”{' '}
+                            {entry.candidates.length === 1
+                              ? 'may be this player:'
+                              : 'matches multiple players:'}
                           </span>
                           <select
                             aria-label={`Choose player for ${entry.rawText}`}

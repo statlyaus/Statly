@@ -135,13 +135,6 @@ export type SaveMemberLineupResult =
       errors: string[];
     };
 
-export function canAssignPlayerToSlot(
-  _playerPosition: string | null | undefined,
-  slot: LeagueLineupSlot
-): boolean {
-  return LINEUP_SLOTS.has(slot);
-}
-
 export function isLineupPlayerLocked(
   gameStartsAt: Date | null | undefined,
   now = new Date()
@@ -452,13 +445,15 @@ export async function loadLineupRoundSummaries(
 /**
  * The first round a manager can still change: the round in progress when players lock
  * individually, otherwise the next round that has not locked. Falls back to the current round.
+ * Pass `summaries` when the rounds are already loaded.
  */
 export async function resolveNextEditableRoundNumber(
   leagueId: string,
-  now = new Date()
+  now = new Date(),
+  summaries?: readonly LineupRoundSummary[]
 ): Promise<number | null> {
-  const summaries = await loadLineupRoundSummaries(leagueId, now);
-  const editable = summaries.find(
+  const rounds = summaries ?? (await loadLineupRoundSummaries(leagueId, now));
+  const editable = rounds.find(
     (summary) => summary.lockState === 'OPEN' || summary.lockState === 'PUBLISHED_PENDING'
   );
   return editable?.round ?? resolveCurrentCompetitionRoundNumber(leagueId, now);

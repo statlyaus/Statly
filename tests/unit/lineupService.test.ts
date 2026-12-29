@@ -1,29 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+const { findLeague } = vi.hoisted(() => ({ findLeague: vi.fn() }));
+
+vi.mock('@/lib/prisma', () => ({ prisma: { league: { findUnique: findLeague } } }));
 
 import {
-  canAssignPlayerToSlot,
   isLineupPlayerLocked,
+  resolveNextEditableRoundNumber,
   validateLineupSubmission,
+  type LineupRoundSummary,
 } from '@/server/leagues/lineupService';
 import { DEFAULT_ACTIVE_LINEUP_SLOTS } from '@/server/leagues/lineupSettings';
 
 describe('lineup service', () => {
-  it('allows every supported lineup slot regardless of AFL position', () => {
-    expect(canAssignPlayerToSlot('DEF', 'UTIL')).toBe(true);
-    expect(canAssignPlayerToSlot('MID', 'UTIL')).toBe(true);
-    expect(canAssignPlayerToSlot('RUC', 'BENCH')).toBe(true);
-    expect(canAssignPlayerToSlot('FWD', 'UTIL')).toBe(true);
-    expect(canAssignPlayerToSlot('DEF', 'DEF')).toBe(true);
-    expect(canAssignPlayerToSlot('DEF', 'MID')).toBe(true);
-    expect(canAssignPlayerToSlot('RUC', 'FWD')).toBe(true);
-  });
-
-  it('allows missing positions while player position data is incomplete', () => {
-    expect(canAssignPlayerToSlot(null, 'MID')).toBe(true);
-    expect(canAssignPlayerToSlot(undefined, 'FWD')).toBe(true);
-    expect(canAssignPlayerToSlot('', 'RUC')).toBe(true);
-  });
-
   it('locks a player once their AFL game has started', () => {
     const now = new Date('2026-07-04T10:10:00.000Z');
     expect(isLineupPlayerLocked(new Date('2026-07-04T10:00:00.000Z'), now)).toBe(true);
@@ -56,5 +45,29 @@ describe('lineup service', () => {
     expect(result.errors).not.toEqual(
       expect.arrayContaining([expect.stringContaining('eligible')])
     );
+  });
+
+  it('picks the next editable round from rounds the caller has already read', async () => {
+    const summary = (round: number, lockState: LineupRoundSummary['lockState']) => ({
+      round,
+      aflRound: null,
+      seasonYear: null,
+      phase: 'REGULAR' as const,
+      status: 'SCHEDULED' as const,
+      startsAt: null,
+      endsAt: null,
+      lockAt: null,
+      lockState,
+    });
+
+    await expect(
+      resolveNextEditableRoundNumber('league-1', new Date(), [
+        summary(3, 'LOCKED'),
+        summary(4, 'NO_MATCHUP'),
+        summary(5, 'PUBLISHED_PENDING'),
+        summary(6, 'OPEN'),
+      ])
+    ).resolves.toBe(5);
+    expect(findLeague).not.toHaveBeenCalled();
   });
 });

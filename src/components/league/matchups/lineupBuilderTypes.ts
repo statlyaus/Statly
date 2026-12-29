@@ -8,13 +8,6 @@ export const DEFAULT_LINEUP_BUILDER_SLOTS: LineupSlotSettings = {
   UTIL: 3,
 };
 
-export interface LineupRosterPlayer {
-  playerId: string;
-  name: string;
-  position: string | null;
-  club: string | null;
-}
-
 export interface LineupAssignment {
   playerId: string;
   slot: LeagueLineupSlot;
