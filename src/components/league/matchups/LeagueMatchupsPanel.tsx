@@ -20,6 +20,7 @@ import {
   CategoryTotalsGrid,
   ClosestCategoriesStrip,
   MatchupHeadToHeadCard,
+  ProvisionalProjectionDisclosure,
 } from './MatchupDetailCards';
 import {
   type LeagueMatchupsPanelProps,
@@ -303,6 +304,7 @@ export function LeagueMatchupsPanel({
                         matchup.awayMember?.id === viewerMemberId)
                     )}
                   />
+                  <ProvisionalProjectionDisclosure matchup={matchup} />
                   <TeamBoxScores
                     matchup={matchup}
                     isViewer={

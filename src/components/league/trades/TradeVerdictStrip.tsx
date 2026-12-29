@@ -2,9 +2,20 @@ import { ArrowRight } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 
 import { resultStyle, type CategoryResult } from '@/components/scores/MatchupScore';
-import { FANTASY_CATEGORIES, formatStatValue } from '@/types/fantasyCategories';
+import { buttonStyles, chipStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
+import {
+  FANTASY_CATEGORIES,
+  formatStatValue,
+  type FantasyCategoryKey,
+} from '@/types/fantasyCategories';
+import type { LeagueCategoryColumnDto } from '@/types/leaguePlayerStats';
 
-import type { TradeCategoryComparison } from './tradeComparison';
+import {
+  formatOrdinalRank,
+  type TeamCategoryRank,
+  type TradeCategoryComparison,
+} from './tradeComparison';
 import type { SquadPositionChange, TradeVerdict, TradeVerdictTone } from './tradeVerdict';
 
 // Ink for both directions: the W, L or D mark and the words carry the verdict, never good and bad
@@ -51,15 +62,92 @@ export function TradeVerdictHeadline({
 }
 
 /**
+ * Ink-toned category punt toggles (max 1 sun area per view). Always keeps at least one active
+ * category so a punt build cannot blank the whole verdict.
+ */
+export function TradePuntToggleStrip({
+  columns,
+  puntedCategories,
+  onTogglePunt,
+  onResetPunts,
+  className = '',
+}: {
+  columns: readonly LeagueCategoryColumnDto[];
+  puntedCategories: readonly FantasyCategoryKey[];
+  onTogglePunt: (category: FantasyCategoryKey) => void;
+  onResetPunts: () => void;
+  className?: string;
+}): React.JSX.Element | null {
+  const groupId = useId();
+  if (columns.length < 2) return null;
+
+  const puntedSet = new Set(puntedCategories);
+  const activeCount = columns.filter((column) => !puntedSet.has(column.key)).length;
+
+  return (
+    <div role="group" aria-labelledby={groupId} className={cn('space-y-2', className)}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span id={groupId} className="text-xs font-semibold text-muted-foreground">
+          Ignore punted categories
+        </span>
+        {puntedSet.size > 0 ? (
+          <button
+            type="button"
+            onClick={onResetPunts}
+            className={buttonStyles({ variant: 'ghost', size: 'sm' })}
+          >
+            Reset punts
+          </button>
+        ) : null}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {columns.map((column) => {
+          const isPunted = puntedSet.has(column.key);
+          const cannotPunt = !isPunted && activeCount <= 1;
+
+          return (
+            <button
+              key={column.key}
+              type="button"
+              aria-pressed={isPunted}
+              disabled={cannotPunt}
+              onClick={() => onTogglePunt(column.key)}
+              className={chipStyles({
+                picked: isPunted,
+                tone: 'ink',
+                className:
+                  'px-3 disabled:cursor-not-allowed disabled:border-dashed disabled:border-muted-foreground disabled:text-muted-foreground',
+              })}
+            >
+              <abbr title={column.label} className={cn('no-underline', isPunted && 'line-through')}>
+                {column.shortLabel}
+              </abbr>
+              <span className="sr-only"> {column.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      {activeCount <= 1 ? (
+        <p className="text-xs text-muted-foreground">Keep at least one active category.</p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
  * The trade category by category, laid out like match stats: the category in the middle with each
- * side's average beside it, over two bars that meet at the centre line. Both bars in a row share one
- * scale, so their lengths compare with each other and never with another category's.
+ * side's package value beside it, over two bars that meet at the centre line. Both bars in a row
+ * share one scale, so their lengths compare with each other and never with another category's.
  */
 export function TradeVerdictStrip({
   verdict,
   sendingLabel,
   receivingLabel,
   youLabel = 'you',
+  viewerCategoryRanks,
+  puntedCategories = [],
+  onTogglePunt,
+  onResetPunts,
   children,
 }: {
   verdict: TradeVerdict;
@@ -69,11 +157,17 @@ export function TradeVerdictStrip({
   receivingLabel: string;
   /** Who the verdict is written for; "you" unless a commissioner is looking at someone's trade. */
   youLabel?: string;
+  /** Viewer's pre-trade 1st..Nth roster rank per category, when league rosters are known. */
+  viewerCategoryRanks?: Partial<Record<FantasyCategoryKey, TeamCategoryRank>>;
+  puntedCategories?: readonly FantasyCategoryKey[];
+  onTogglePunt?: (category: FantasyCategoryKey) => void;
+  onResetPunts?: () => void;
   /** Shown beside the result, or under it when there is no room. */
   children?: ReactNode;
 }): React.JSX.Element {
   const headingId = useId();
   const rows = verdict.comparisons.filter((comparison) => comparison.outcome !== 'unavailable');
+  const puntedSet = new Set(puntedCategories);
 
   return (
     <section aria-labelledby={headingId} className="grid min-w-0 gap-4">
@@ -83,9 +177,20 @@ export function TradeVerdictStrip({
             Verdict
           </h4>
           <TradeVerdictHeadline verdict={verdict} className="mt-1" />
+          {verdict.unevenDealNote ? (
+            <p className="mt-1 text-xs text-muted-foreground">{verdict.unevenDealNote}</p>
+          ) : null}
         </div>
         {children}
       </div>
+      {onTogglePunt && onResetPunts && rows.length > 1 ? (
+        <TradePuntToggleStrip
+          columns={rows.map((row) => row.column)}
+          puntedCategories={puntedCategories}
+          onTogglePunt={onTogglePunt}
+          onResetPunts={onResetPunts}
+        />
+      ) : null}
       {rows.length > 0 ? (
         <div className="min-w-0">
           <div
@@ -113,6 +218,8 @@ export function TradeVerdictStrip({
                 sendingLabel={sendingLabel}
                 receivingLabel={receivingLabel}
                 youLabel={youLabel}
+                isPunted={puntedSet.has(comparison.column.key)}
+                viewerRank={viewerCategoryRanks?.[comparison.column.key]}
               />
             ))}
           </ul>
@@ -123,7 +230,7 @@ export function TradeVerdictStrip({
 }
 
 /**
- * Both averages as printed. Two that round to the same text but differ get enough decimals to tell
+ * Both values as printed. Two that round to the same text but differ get enough decimals to tell
  * them apart, so the numbers never look level beside a bar and a verdict that say otherwise.
  */
 function formatPair(
@@ -133,7 +240,7 @@ function formatPair(
 ): [string, string] {
   const category = FANTASY_CATEGORIES[column.key];
   const print = (value: number) => (category ? formatStatValue(value, category) : value.toFixed(1));
-  // Level averages can still differ by float error and land either side of a rounding boundary.
+  // Level values can still differ by float error and land either side of a rounding boundary.
   if (outcome === 'even') return [print(sending), print(sending)];
   if (print(sending) !== print(receiving)) {
     return [print(sending), print(receiving)];
@@ -149,11 +256,15 @@ function CategoryRow({
   sendingLabel,
   receivingLabel,
   youLabel,
+  isPunted = false,
+  viewerRank,
 }: {
   comparison: TradeCategoryComparison;
   sendingLabel: string;
   receivingLabel: string;
   youLabel: string;
+  isPunted?: boolean;
+  viewerRank?: TeamCategoryRank;
 }): React.JSX.Element {
   const { column, outcome } = comparison;
   const sending = comparison.sendingAverage ?? 0;
@@ -162,22 +273,34 @@ function CategoryRow({
   const longest = Math.max(Math.abs(sending), Math.abs(receiving));
   const width = (value: number) => (longest === 0 ? '0%' : `${(Math.abs(value) / longest) * 100}%`);
   const lowWins = column.direction === 'LOW_WINS';
-  const weight = (wins: boolean) => (wins ? 'font-bold text-foreground' : 'text-muted-foreground');
-  const meaning =
-    outcome === 'even'
+  const weight = (wins: boolean) =>
+    !isPunted && wins ? 'font-bold text-foreground' : 'text-muted-foreground';
+  const meaning = isPunted
+    ? 'punted'
+    : outcome === 'even'
       ? 'level'
       : `${outcome === 'favourable' ? 'better' : 'worse'} for ${youLabel}`;
+  const rankText = viewerRank ? formatOrdinalRank(viewerRank.rank, viewerRank.totalTeams) : null;
+  const rankAria = rankText ? `, your rank ${rankText}` : '';
 
   return (
     <li
-      aria-label={`${column.label}: ${sendingLabel} ${sendingText}, ${receivingLabel} ${receivingText}, ${meaning}`}
+      aria-label={`${column.label}: ${sendingLabel} ${sendingText}, ${receivingLabel} ${receivingText}, ${meaning}${rankAria}`}
       className="py-2"
     >
       <div className="grid grid-cols-[minmax(0,1fr)_9.5rem_minmax(0,1fr)] items-baseline gap-x-2 text-sm tabular-nums">
         <span className={`text-right ${weight(outcome === 'unfavourable')}`}>{sendingText}</span>
         <span className="text-center text-xs text-foreground">
-          {column.label}
-          {lowWins ? <span className="text-muted-foreground"> (lower is better)</span> : null}
+          <span className={isPunted ? 'line-through text-muted-foreground' : undefined}>
+            {column.label}
+          </span>
+          {isPunted ? <span className="text-muted-foreground"> (punted)</span> : null}
+          {!isPunted && lowWins ? (
+            <span className="text-muted-foreground"> (lower is better)</span>
+          ) : null}
+          {rankText ? (
+            <span className="block tabular-nums text-muted-foreground">{rankText}</span>
+          ) : null}
         </span>
         <span className={weight(outcome === 'favourable')}>{receivingText}</span>
       </div>

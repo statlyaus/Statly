@@ -10,6 +10,7 @@ import type {
 } from '@/server/leagues/trades/tradeContracts';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
 
+import { TradeComposer } from './TradeComposer';
 import { TradeReviewStep } from './TradeReviewStep';
 import { formatTradeDateTime } from './tradeDateFormatting';
 
@@ -317,5 +318,93 @@ describe('TradeReviewStep', () => {
     expect(new Set(headingIds).size).toBe(2);
     expect(regions.map((region) => region.getAttribute('aria-labelledby'))).toEqual(headingIds);
     headingIds.forEach((id) => expect(document.querySelectorAll(`[id="${id}"]`)).toHaveLength(1));
+  });
+
+  it('updates the verdict headline over active categories when punted categories are toggled', async () => {
+    const user = userEvent.setup();
+    const statsWithCategories: LeaguePlayerStatDatasetDto = {
+      ...playerStats,
+      columns: [
+        { key: 'goals', label: 'Goals', shortLabel: 'G', format: 'number', direction: 'HIGH_WINS' },
+        {
+          key: 'tackles',
+          label: 'Tackles',
+          shortLabel: 'T',
+          format: 'number',
+          direction: 'HIGH_WINS',
+        },
+        { key: 'kicks', label: 'Kicks', shortLabel: 'K', format: 'number', direction: 'HIGH_WINS' },
+      ],
+      playersById: {
+        'send-mid': { gamesPlayed: 10, values: { goals: 1, tackles: 5, kicks: 15 } },
+        'send-fwd': { gamesPlayed: 10, values: { goals: 2, tackles: 2, kicks: 10 } },
+        'receive-fwd': { gamesPlayed: 10, values: { goals: 4, tackles: 2, kicks: 8 } },
+        'receive-def': { gamesPlayed: 10, values: { goals: 1, tackles: 3, kicks: 10 } },
+      },
+    };
+
+    render(<TradeReviewStep {...createProps({ playerStats: statsWithCategories })} />);
+
+    expect(screen.getByText('You lose 2 of 3 categories')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'All categories' }));
+    const puntGroup = screen.getByRole('group', { name: 'Ignore punted categories' });
+    await user.click(within(puntGroup).getByRole('button', { name: /Tackles/ }));
+    await user.click(within(puntGroup).getByRole('button', { name: /Kicks/ }));
+
+    expect(screen.getByText('You win 1 of 1 active categories')).toBeInTheDocument();
+    expect(within(puntGroup).getByRole('button', { name: /Goals/ })).toBeDisabled();
+    expect(within(puntGroup).getByText('Keep at least one active category.')).toBeInTheDocument();
+  });
+
+  it('passes league teams through TradeComposer so viewer category ranks appear in build and review', async () => {
+    const user = userEvent.setup();
+    const statsWithCategories: LeaguePlayerStatDatasetDto = {
+      ...playerStats,
+      columns: [
+        { key: 'goals', label: 'Goals', shortLabel: 'G', format: 'number', direction: 'HIGH_WINS' },
+        {
+          key: 'tackles',
+          label: 'Tackles',
+          shortLabel: 'T',
+          format: 'number',
+          direction: 'HIGH_WINS',
+        },
+      ],
+      playersById: {
+        'send-mid': { gamesPlayed: 10, values: { goals: 1, tackles: 6 } },
+        'send-fwd': { gamesPlayed: 10, values: { goals: 2, tackles: 2 } },
+        'receive-fwd': { gamesPlayed: 10, values: { goals: 4, tackles: 1 } },
+        'receive-def': { gamesPlayed: 10, values: { goals: 1, tackles: 3 } },
+      },
+    };
+
+    render(
+      <TradeComposer
+        teams={[viewerTeam, partnerTeam]}
+        rules={rules}
+        playerStats={statsWithCategories}
+        initialPlayerId="send-mid"
+        isSubmitting={false}
+        onSubmit={vi.fn().mockResolvedValue(true)}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /You get/ }));
+    await user.click(screen.getByRole('checkbox', { name: /Alex Legend/ }));
+
+    const buildPanel = screen.getByRole('complementary', { name: 'Your trade' });
+    expect(within(buildPanel).getByText('2nd of 2')).toBeInTheDocument();
+    expect(within(buildPanel).getByText('1st of 2')).toBeInTheDocument();
+
+    await user.click(within(buildPanel).getByRole('button', { name: /Review/i }));
+    await user.click(screen.getByRole('button', { name: 'All categories' }));
+    const table = screen.getByRole('table', { name: /category comparison/i });
+    expect(
+      within(within(table).getByRole('row', { name: /Goals/ })).getByText('2nd of 2')
+    ).toBeInTheDocument();
+    expect(
+      within(within(table).getByRole('row', { name: /Tackles/ })).getByText('1st of 2')
+    ).toBeInTheDocument();
   });
 });

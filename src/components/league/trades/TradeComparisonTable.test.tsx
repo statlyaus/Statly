@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
@@ -117,12 +118,12 @@ describe('TradeComparisonTable', () => {
     ).toBeInTheDocument();
   });
 
-  it('explains its per-player per-game basis and direction normalization once', () => {
+  it('explains its per-game package totals basis and direction normalization once', () => {
     render(<TradeComparisonTable {...defaultProps} />);
 
     expect(
       screen.getByText(
-        'Per-game averages per player, 2026 season. Robbo Rockers: 1 player · 12 GP each. AFL Legends: 1 player · 12 GP each. For low-is-better categories a drop counts as up.'
+        'Per-game package totals, 2026 season. Robbo Rockers: 1 player · 12 GP each. AFL Legends: 1 player · 12 GP each. For low-is-better categories a drop counts as up.'
       )
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Goals, higher is better')).toBeInTheDocument();
@@ -192,5 +193,75 @@ describe('TradeComparisonTable', () => {
     const goalsRow = screen.getByRole('row', { name: /Goals/ });
     expect(within(goalsRow).getByText('10.0')).toHaveClass('text-sm');
     expect(within(goalsRow).getByText('Up').parentElement).toHaveClass('text-sm');
+  });
+
+  it('shows an explicit uneven deal note for 2-for-1 packages', () => {
+    const twoForOneStats: LeaguePlayerStatDatasetDto = {
+      ...playerStats,
+      playersById: {
+        ...playerStats.playersById,
+        sendingTwo: {
+          gamesPlayed: 10,
+          values: { goals: 5, clangers: 1, marks: 4, kicks: 12 },
+        },
+      },
+    };
+    render(
+      <TradeComparisonTable
+        {...defaultProps}
+        sendingPlayerIds={['sending', 'sendingTwo']}
+        receivingPlayerIds={['receiving']}
+        playerStats={twoForOneStats}
+      />
+    );
+
+    expect(
+      screen.getByText('Uneven deal (2 for 1): totals exclude open roster spot')
+    ).toBeInTheDocument();
+  });
+
+  it('toggles ignored punted categories with ink chips and updates the summary', async () => {
+    const user = userEvent.setup();
+    render(<TradeComparisonTable {...defaultProps} />);
+
+    const puntGroup = screen.getByRole('group', { name: 'Ignore punted categories' });
+    const clangersChip = within(puntGroup).getByRole('button', { name: /Clangers/ });
+    expect(clangersChip).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(clangersChip);
+
+    expect(clangersChip).toHaveAttribute('aria-pressed', 'true');
+    expect(clangersChip).toHaveClass('bg-foreground', 'text-background');
+    expect(
+      screen.getByText('For Robbo Rockers: 1 up · 0 down · 1 level · 1 no data · 1 punted')
+    ).toBeInTheDocument();
+    const clangersRow = screen.getByRole('row', { name: /Clangers/ });
+    expect(within(clangersRow).getByText('Punted')).toBeInTheDocument();
+
+    await user.click(within(puntGroup).getByRole('button', { name: 'Reset punts' }));
+    expect(clangersChip).toHaveAttribute('aria-pressed', 'false');
+    expect(
+      screen.getByText('For Robbo Rockers: 1 up · 1 down · 1 level · 1 no data')
+    ).toBeInTheDocument();
+
+    // Punting down to one active category disables the last chip beside a visible reason.
+    await user.click(within(puntGroup).getByRole('button', { name: /Goals/ }));
+    await user.click(within(puntGroup).getByRole('button', { name: /Clangers/ }));
+    await user.click(within(puntGroup).getByRole('button', { name: /Marks/ }));
+    expect(within(puntGroup).getByRole('button', { name: /Kicks/ })).toBeDisabled();
+    expect(within(puntGroup).getByText('Keep at least one active category.')).toBeInTheDocument();
+  });
+
+  it('shows viewer pre-trade roster rank labels beside each category row when teams are given', () => {
+    const teams = [
+      { memberId: 'viewer', isViewer: true, players: [{ id: 'sending' }] },
+      { memberId: 'partner', isViewer: false, players: [{ id: 'receiving' }] },
+    ];
+    render(<TradeComparisonTable {...defaultProps} teams={teams} />);
+
+    const goalsRow = screen.getByRole('row', { name: /Goals/ });
+    expect(within(goalsRow).getByText('2nd of 2')).toBeInTheDocument();
+    const clangersRow = screen.getByRole('row', { name: /Clangers/ });
+    expect(within(clangersRow).getByText('1st of 2')).toBeInTheDocument();
   });
 });

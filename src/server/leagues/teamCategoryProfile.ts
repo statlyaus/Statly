@@ -1,9 +1,13 @@
+import { pooledRatio } from '@/lib/players/ratioStats';
+import { readPerGameValue, readSeasonRatioTotals } from '@/lib/players/readPerGameValue';
 import { prisma } from '@/lib/prisma';
+import { listLatestSeasonStatPlayers } from '@/server/players/playerPoolReadModel';
 import {
   FANTASY_CATEGORIES,
   categoryAggregation,
   type FantasyCategoryKey,
 } from '@/types/fantasyCategories';
+import type { PlayerSeasonStatSource } from '@/types/players';
 
 import { activeSeasonIdOf } from './activeSeason';
 import { isActivePrismaMembership } from './membership';
@@ -33,6 +37,8 @@ export interface TeamCategoryProfile {
   teamName: string;
   roundsPlayed: number;
   teamCount: number;
+  /** True when pre-Round-1 ranks come from rostered players' prior-season averages. */
+  provisional?: boolean;
   categories: TeamCategoryStanding[];
 }
 
@@ -42,11 +48,103 @@ interface BuildInput {
   categories: readonly FantasyCategoryKey[];
   categoryDirections: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
   finalizedScores: ReadonlyArray<{ memberId: string; categoriesJson: unknown }>;
+  /** Rostered players' prior-season stat sources per active member, used when roundsPlayed === 0. */
+  rostersByMemberId?: ReadonlyMap<string, readonly PlayerSeasonStatSource[]>;
 }
 
 const roundToTenth = (value: number) => Math.round(value * 10) / 10;
 // Pools every team's rows under one key to get the league's season ratio.
 const POOLED_LEAGUE_KEY = '\u0000league';
+
+function rankCategoryStanding({
+  category,
+  viewerMemberId,
+  lowWins,
+  averages,
+  leagueAverage,
+}: {
+  category: FantasyCategoryKey;
+  viewerMemberId: string;
+  lowWins: boolean;
+  averages: ReadonlyArray<{ memberId: string; average: number | null }>;
+  leagueAverage: number | null;
+}): TeamCategoryStanding {
+  const average = averages.find((entry) => entry.memberId === viewerMemberId)?.average ?? null;
+  const valued = averages.flatMap((entry) => (entry.average === null ? [] : [entry.average]));
+  const better =
+    average === null
+      ? valued.length
+      : valued.filter((value) => (lowWins ? value < average : value > average)).length;
+  return {
+    key: category,
+    label: FANTASY_CATEGORIES[category]?.label ?? category,
+    average: average === null ? null : roundToTenth(average),
+    leagueAverage: leagueAverage === null ? null : roundToTenth(leagueAverage),
+    rank: better + 1,
+    lowWins,
+  };
+}
+
+function buildProvisionalCategories(input: BuildInput): TeamCategoryStanding[] | null {
+  const rosters = input.rostersByMemberId;
+  if (!rosters || (rosters.get(input.viewerMemberId)?.length ?? 0) === 0) return null;
+
+  return input.categories.map((category) => {
+    const aggregation = categoryAggregation(category);
+    const lowWins = input.categoryDirections[category] === 'LOW_WINS';
+    if (aggregation.kind === 'ratio') {
+      let leagueNum = 0;
+      let leagueDen = 0;
+      const averages = input.members.map(({ id }) => {
+        let numerator = 0;
+        let denominator = 0;
+        for (const source of rosters.get(id) ?? []) {
+          const totals = readSeasonRatioTotals(source, category);
+          if (!totals || totals.games <= 0) continue;
+          numerator += totals.numerator / totals.games;
+          denominator += totals.denominator / totals.games;
+        }
+        leagueNum += numerator;
+        leagueDen += denominator;
+        return {
+          memberId: id,
+          average: pooledRatio({ numerator, denominator }, aggregation.scale),
+        };
+      });
+      return rankCategoryStanding({
+        category,
+        viewerMemberId: input.viewerMemberId,
+        lowWins,
+        averages,
+        leagueAverage: pooledRatio(
+          { numerator: leagueNum, denominator: leagueDen },
+          aggregation.scale
+        ),
+      });
+    }
+
+    const averages = input.members.map(({ id }) => {
+      let sum = 0;
+      let counted = 0;
+      for (const source of rosters.get(id) ?? []) {
+        const value = readPerGameValue(source, category);
+        if (value === null) continue;
+        sum += value;
+        counted += 1;
+      }
+      return { memberId: id, average: counted > 0 ? sum : null };
+    });
+    const valued = averages.flatMap((entry) => (entry.average === null ? [] : [entry.average]));
+    return rankCategoryStanding({
+      category,
+      viewerMemberId: input.viewerMemberId,
+      lowWins,
+      averages,
+      leagueAverage:
+        valued.length > 0 ? valued.reduce((acc, v) => acc + v, 0) / valued.length : null,
+    });
+  });
+}
 
 /** Per-round category averages for every team, then the viewer's rank in each category. */
 export function buildTeamCategoryProfile(input: BuildInput): TeamCategoryProfile | null {
@@ -75,7 +173,12 @@ export function buildTeamCategoryProfile(input: BuildInput): TeamCategoryProfile
     roundsPlayed,
     teamCount: input.members.length,
   };
-  if (roundsPlayed === 0) return { ...base, categories: [] };
+  if (roundsPlayed === 0) {
+    const provisionalCategories = buildProvisionalCategories(input);
+    return provisionalCategories
+      ? { ...base, provisional: true, categories: provisionalCategories }
+      : { ...base, provisional: false, categories: [] };
+  }
 
   const memberScores = input.finalizedScores.filter((score) => memberIds.has(score.memberId));
   const averagesFor = (
@@ -106,24 +209,16 @@ export function buildTeamCategoryProfile(input: BuildInput): TeamCategoryProfile
 
   return {
     ...base,
+    provisional: false,
     categories: input.categories.map((category) => {
-      const lowWins = input.categoryDirections[category] === 'LOW_WINS';
       const averages = averagesFor(category);
-      const average = averages.find((entry) => entry.memberId === viewer.id)?.average ?? null;
-      const valued = averages.flatMap((entry) => (entry.average === null ? [] : [entry.average]));
-      const better =
-        average === null
-          ? valued.length
-          : valued.filter((value) => (lowWins ? value < average : value > average)).length;
-      const leagueAverage = leagueAverageFor(category, averages);
-      return {
-        key: category,
-        label: FANTASY_CATEGORIES[category]?.label ?? category,
-        average: average === null ? null : roundToTenth(average),
-        leagueAverage: leagueAverage === null ? null : roundToTenth(leagueAverage),
-        rank: better + 1,
-        lowWins,
-      };
+      return rankCategoryStanding({
+        category,
+        viewerMemberId: viewer.id,
+        lowWins: input.categoryDirections[category] === 'LOW_WINS',
+        averages,
+        leagueAverage: leagueAverageFor(category, averages),
+      });
     }),
   };
 }
@@ -165,6 +260,35 @@ export async function loadTeamCategoryProfile({
     select: { memberId: true, categoriesJson: true },
   });
 
+  let rostersByMemberId: Map<string, PlayerSeasonStatSource[]> | undefined;
+  if (!finalizedScores.some((score) => score.memberId === viewer.id)) {
+    const activeMemberIds = new Set(members.map((member) => member.id));
+    const rosterRows = await prisma.leagueRosterPlayer.findMany({
+      where: { leagueId },
+      select: { memberId: true, playerId: true },
+    });
+    const activeRoster = rosterRows.filter((row) => activeMemberIds.has(row.memberId));
+    if (activeRoster.length > 0) {
+      const playerIds = [...new Set(activeRoster.map((row) => row.playerId))];
+      const statPlayers = await listLatestSeasonStatPlayers(playerIds).catch(() => []);
+      const sourceByPlayerId = new Map<string, PlayerSeasonStatSource>();
+      for (const player of statPlayers) {
+        const source = player.statsSeason
+          ? player.statsBySeason?.[String(player.statsSeason)]
+          : undefined;
+        if (source) sourceByPlayerId.set(player.id, source);
+      }
+      rostersByMemberId = new Map();
+      for (const row of activeRoster) {
+        const source = sourceByPlayerId.get(row.playerId);
+        if (!source) continue;
+        const list = rostersByMemberId.get(row.memberId) ?? [];
+        list.push(source);
+        rostersByMemberId.set(row.memberId, list);
+      }
+    }
+  }
+
   return buildTeamCategoryProfile({
     viewerMemberId: viewer.id,
     members,
@@ -174,5 +298,6 @@ export async function loadTeamCategoryProfile({
       league.settings.categoryDirectionsJson
     ),
     finalizedScores,
+    rostersByMemberId,
   });
 }

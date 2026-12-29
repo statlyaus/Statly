@@ -118,7 +118,7 @@ export function TradeOfferDetails({
         </TradeVerdictStrip>
       </div>
       <p className="mx-4 mt-3 text-xs text-muted-foreground sm:mx-5">
-        Per-game averages per player, {playerStats.context.season} season.
+        Per-game package totals, {playerStats.context.season} season.
         {perspectiveSquad ? ' Dual-position players count in both.' : null}
       </p>
 

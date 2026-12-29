@@ -7,7 +7,8 @@ import {
   ResultChip,
   type CategoryResult,
 } from '@/components/scores/MatchupScore';
-import { tableStyles } from '@/components/ui/controlStyles';
+import { disclosureSummary } from '@/components/ui/Disclosure';
+import { alertStyles, badgeStyles, tableStyles } from '@/components/ui/controlStyles';
 import {
   categoryMargin,
   closestCategories,
@@ -378,6 +379,140 @@ export function CategoryTotalsRow({
         {score}
       </td>
     </tr>
+  );
+}
+
+export function ProvisionalProjectionDisclosure({ matchup }: { matchup: MatchupModel }) {
+  const projection = matchup.provisionalProjection;
+  if (matchup.status !== 'LIVE' || !projection || matchup.forfeit) return null;
+
+  const rows = projection.categoryRows;
+  const renderRow = (
+    team: MatchupTeamSummary | null | undefined,
+    side: 'home' | 'away',
+    score: number
+  ) => (
+    <tr className={tableStyles.row}>
+      <th
+        scope="row"
+        className={cn(
+          tableStyles.compactTd,
+          'sticky left-0 z-10 bg-card pr-3 text-left font-semibold text-foreground shadow-[1px_0_0_0_var(--border)]'
+        )}
+      >
+        {team?.teamName ?? (side === 'home' ? 'Home' : 'Away')}
+      </th>
+      {rows.map((row) => {
+        const result: CategoryResult =
+          row.winner === side ? 'won' : row.winner === 'draw' ? 'drawn' : 'lost';
+        const value = side === 'home' ? row.homeValue : row.awayValue;
+        return (
+          <td
+            key={row.category}
+            className={cn(
+              tableStyles.compactTd,
+              'px-2.5 text-center tabular-nums',
+              result === 'won'
+                ? 'bg-secondary font-semibold text-foreground'
+                : result === 'drawn'
+                  ? 'font-semibold text-foreground'
+                  : 'text-muted-foreground'
+            )}
+          >
+            <span className="inline-flex items-center justify-center gap-1.5">
+              {formatCategoryValue(value, row.category)}
+              <ResultChip
+                result={result}
+                srLabel={`Projected ${row.label} ${result}`}
+                className="size-5 shrink-0"
+              />
+            </span>
+          </td>
+        );
+      })}
+      <td
+        className={cn(
+          tableStyles.compactTd,
+          tableStyles.number,
+          'border-l border-border pl-3 font-sans text-base font-bold text-foreground'
+        )}
+      >
+        {score}
+      </td>
+    </tr>
+  );
+
+  return (
+    <details className="border-t border-border pt-2">
+      <summary className={cn(disclosureSummary, 'text-sm font-semibold text-foreground')}>
+        Show provisional projected finish
+      </summary>
+      <div className="mt-2 space-y-2">
+        <div
+          className={cn(
+            alertStyles({ tone: 'info' }),
+            'flex flex-wrap items-center gap-2 px-3 py-2 text-xs'
+          )}
+        >
+          <span className={badgeStyles({ tone: 'brand', size: 'xs' })}>Provisional</span>
+          <span>
+            Actual totals plus remaining starters&apos; prior-season per-game averages. Replaces as
+            games finish.
+          </span>
+        </div>
+        <div
+          role="region"
+          aria-label="Provisional projected finish by scoring category"
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Wide table needs keyboard scroll.
+          tabIndex={0}
+          className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
+        >
+          <table className={cn(tableStyles.compactTable, 'min-w-full text-sm')}>
+            <caption className="sr-only">Provisional projected finish by scoring category.</caption>
+            <thead>
+              <tr className={tableStyles.headRow}>
+                <th
+                  scope="col"
+                  className={cn(
+                    tableStyles.compactTh,
+                    'sticky left-0 z-10 bg-muted pr-3 text-left'
+                  )}
+                >
+                  Team
+                </th>
+                {rows.map((row) => (
+                  <th
+                    key={row.category}
+                    scope="col"
+                    className={cn(tableStyles.compactTh, 'px-2.5 text-center')}
+                  >
+                    <abbr
+                      title={row.direction === 'LOW_WINS' ? `${row.label} (lower wins)` : row.label}
+                      className="no-underline"
+                    >
+                      {row.shortLabel}
+                    </abbr>
+                    {row.direction === 'LOW_WINS' ? (
+                      <span className="ml-0.5 inline-flex align-middle">
+                        <ArrowDown aria-hidden="true" className="size-3" />
+                        <span className="sr-only"> lower wins</span>
+                      </span>
+                    ) : null}
+                  </th>
+                ))}
+                <th scope="col" className={cn(tableStyles.compactTh, tableStyles.number, 'pl-3')}>
+                  Score
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {renderRow(matchup.homeMember, 'home', projection.homeCategoryWins)}
+              {renderRow(matchup.awayMember, 'away', projection.awayCategoryWins)}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
   );
 }
 
