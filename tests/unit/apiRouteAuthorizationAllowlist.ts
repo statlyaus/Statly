@@ -73,10 +73,8 @@ export const PUBLIC_API_ROUTES: readonly PublicRouteEntry[] = [
   { route: '/draft-trades/search', reason: 'Public AFL draft and trade research surface.' },
   { route: '/draft-trades/outcomes', reason: 'Public AFL draft and trade research surface.' },
   { route: '/draft-trades/methodology', reason: 'Public methodology description.' },
-  { route: '/draft-trades/valuations', reason: 'Public AFL draft and trade research surface.' },
   { route: '/draft-trades/export', reason: 'CSV export of the public research surface.' },
   { route: '/draft-trades/[tradeId]', reason: 'Public AFL draft and trade research surface.' },
-  { route: '/draft-trades/[tradeId]/valuation', reason: 'Public research surface detail.' },
   { route: '/draft-trades/[tradeId]/export', reason: 'CSV export of a public research record.' },
   { route: '/draft-trades/club/[clubSlug]', reason: 'Public club draft and trade history.' },
 ];

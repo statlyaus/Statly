@@ -12,12 +12,12 @@ import {
   aflTradePublicIdSchema,
 } from '@/types/aflTradeIntelligence';
 
-import type { AflTradePublicationReadSelection } from './publicationReadContracts';
 import type {
   AflTradeProjectionReadMetadata,
+  AflTradePublicationReadSelection,
   AflTradePublicationSelector,
   AflTradePublicationSelectionSnapshot,
-} from './valueReadService';
+} from './publicationReadContracts';
 
 const methodologyRequestSchema = z.object({ scopeKey: aflTradePublicIdSchema }).strict();
 

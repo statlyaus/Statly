@@ -58,7 +58,7 @@ unmigrated database, or a newer format fails with one clear error. It does not d
 mode and never discovers a fantasy database or Firestore source. The application role needs only the
 isolated outcomes queries.
 
-Value and methodology reads answer that no valuation is published, in both modes.
+Methodology reads answer that no valuation is published, in both modes.
 
 ## Public trade pages: go live
 
@@ -257,8 +257,7 @@ target environment:
    after a deployment record identifies that same commit.
 
 Until the source and factual checklist passes, the public archive may expose only its current
-historical records and truthful factual-unavailable states. Valuation numerical states stay
-unavailable either way.
+historical records and truthful factual-unavailable states. It shows no trade values either way.
 
 ## Raw evidence payload retention
 

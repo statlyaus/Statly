@@ -1,9 +1,3 @@
-import type {
-  AflTradeValueBearingSummary,
-  AflTradeValueListResponse,
-  AflTradeValueSummary,
-} from '@/types/aflTradeIntelligence';
-
 export type DraftTradeHeader = {
   tradeId: string;
   year: number;
@@ -74,8 +68,6 @@ export type DraftTradesExplorerProps = {
   trades: DraftTradeHeader[];
   /** RSC snapshot of the URL query — must match the request so SSR and first client paint agree (useSearchParams differs on the server). */
   initialSearchString: string;
-  atTradeValueResponse: AflTradeValueListResponse | null;
-  currentValueResponse: AflTradeValueListResponse | null;
 };
 
 export const detailCache = new Map<string, DraftTradeDetailData>();
@@ -83,12 +75,6 @@ export const detailRequestCache = new Map<string, Promise<DraftTradeDetailData>>
 
 export function normalizeQuery(value: string): string {
   return value.trim().toLowerCase();
-}
-
-export function isValueBearingSummary(
-  valuation: AflTradeValueSummary
-): valuation is AflTradeValueBearingSummary {
-  return 'clubValues' in valuation;
 }
 
 export function buildClubOptions(

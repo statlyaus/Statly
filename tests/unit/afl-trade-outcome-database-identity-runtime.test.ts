@@ -45,16 +45,8 @@ describe('public read runtime checks the outcomes database identity before servi
     );
     // No valuation is published, so the live runtime answers without reading the database again.
     await expect(
-      runtime.valueReadService.list({
-        scopeKey: AFL_TRADE_PUBLIC_VALUE_SCOPE,
-        requestedView: 'current',
-        tradeIds: ['trade-1'],
-        limit: 1,
-        cursor: null,
-      })
-    ).resolves.toMatchObject({
-      items: [{ valuation: { reasonCode: 'no-active-publication' } }],
-    });
+      runtime.methodologyReadService.read({ scopeKey: AFL_TRADE_PUBLIC_VALUE_SCOPE })
+    ).resolves.toMatchObject({ reasonCode: 'no-active-publication' });
     expect(pg.query).toHaveBeenCalledTimes(1);
     await runtime.close();
   });

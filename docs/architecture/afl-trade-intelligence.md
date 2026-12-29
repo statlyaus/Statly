@@ -104,10 +104,9 @@ outcomes describe recorded contribution and coverage; they do not by themselves 
 impact, objective fairness, or a trade winner. Each public response must identify the reviewed factual
 release and its effective-through date.
 
-The archive and factual outcomes must remain useful when numerical valuation is unavailable,
-withdrawn, stale, or unsupported for a cohort. A failed valuation read on the public trade, trade
-detail, or club page is logged and shown as "trade values temporarily unavailable" beside the factual
-record; it never hides that record. The public value contract keeps four distinct views:
+The archive pages under `/draft` show the factual record only and carry no trade value. The public
+trade values are the value lines on the `/afl/trades` pages ([Value lines](#value-lines)). A published
+valuation methodology would have to explain four distinct views:
 
 1. **At-trade decision value:** the distribution of future contribution knowable at the transaction
    date.
@@ -117,9 +116,7 @@ record; it never hides that record. The public value contract keeps four distinc
 4. **Current outcome distribution:** a present-day combination of realized contribution and remaining
    value using an explicitly identified valuation bundle.
 
-These views must never be silently combined with each other or with factual metrics. Every numerical
-response identifies its value unit, valuation view, effective date, knowledge cutoff, publication,
-valuation bundle, and uncertainty.
+These views must never be silently combined with each other or with factual metrics.
 
 Permitted language describes model estimates, distributions, assumptions, and evidence. Public copy
 must not claim objective fairness, causal certainty, or an unqualified winner or loser.
@@ -1451,71 +1448,20 @@ database or release.
 
 ## Public response contract
 
-The public contract uses a closed 13-state availability vocabulary:
-
-| State                       | Numerical payload | Meaning                                                                     |
-| --------------------------- | ----------------- | --------------------------------------------------------------------------- |
-| `not_calculated`            | No                | No calculation has been attempted for the requested view                    |
-| `source_blocked`            | No                | Required source use is not approved                                         |
-| `insufficient_data`         | No                | Approved evidence cannot support a result                                   |
-| `identity_unresolved`       | No                | A required public AFL identity remains unresolved                           |
-| `lineage_unresolved`        | No                | The attribution frontier cannot be reconciled                               |
-| `model_not_approved`        | No                | No model is approved for the requested scope                                |
-| `calculating`               | No                | An approved calculation is in progress                                      |
-| `available`                 | Yes               | A current result with complete asset coverage                               |
-| `available_partial`         | Yes               | A current result with explicit exclusions and narrower or adjusted scope    |
-| `stale`                     | Yes               | The last approved result remains visible with an explicit freshness warning |
-| `failed_previous_available` | Yes               | A prior approved result remains visible after the latest attempt failed     |
-| `withdrawn`                 | No                | The selected publication was withdrawn                                      |
-| `unsupported_trade`         | No                | The trade is outside the declared model or product scope                    |
-
-Only `available`, `available_partial`, `stale`, and `failed_previous_available` may carry numerical
-values. Every other state returns a reason, public message, constrained next action where applicable,
-warnings, and methodology link without placeholder estimates, zero values, inferred winners, or model
-internals. Payloads are strict and reject Statly user, fantasy league, membership, season, roster, and
-ownership fields.
-
-Every numerical result declares its valuation view, model vintage, effective time, knowledge cutoff,
-valuation time, unit, per-club mean estimate and uncertainty, structured factors, comparison
-probabilities, practical-equivalence probability, assessment, methodology link, and asset coverage. A
-mean is explicitly identified and is not incorrectly constrained to lie inside a central quantile
-interval. Probabilities
-name the complete multi-club comparison set and reconcile to one with practical equivalence.
-
-Coverage reconciles valued and excluded asset counts to the total. Every excluded asset has one public
-reason. A comparison then declares exactly one basis:
-
-- `complete_trade` requires complete coverage and supports only a complete-trade assessment;
-- `included_assets_only` names exactly the excluded assets and limits the assessment to the included
-  assets; or
-- `model_adjusted_for_exclusions` names exactly the excluded assets, the approved adjustment method,
-  and a public explanation, and may support a complete-trade assessment.
-
-An incomplete result can never silently present included-assets-only probabilities as a whole-trade
-conclusion. Comparison exclusions must exactly equal coverage exclusions, including for stale or
-previously available results that retain partial coverage.
-
 The public consistency envelope is `afl-trade-value/v2`. Publication, valuation-bundle, and projection
 identifiers are lowercase SHA-256 content addresses with `publication:`, `valuation-bundle:`, and
 `projection:` prefixes. The publication reference names the exact bundle and value unit; it does not
 misrepresent one component model or dataset as the identity of the whole calculation. A response
-selects one active publication, one explicit historical publication, or none. Numerical results require
-one immutable selected publication and must use its declared value unit; active selection references
-only a published publication; withdrawn results identify the withdrawn publication; a withdrawn
-publication cannot serve any value-bearing result; and list items cannot override the response
-publication. The retired v1 single-model metadata shape is rejected rather than silently interpreted.
+selects one active publication, one explicit historical publication, or none. Active
+selection references only a published publication, and a withdrawn publication must be served with
+withdrawn freshness. The retired v1 single-model metadata shape is rejected rather than silently interpreted.
 Serving, publication, calculation, and knowledge-cutoff times must be chronologically consistent.
 
 ### Governed public delivery boundary
 
-The public explorer and trade-detail server pages read through the same runtime as the value APIs. The explorer requests a bounded list page for the `current` view; a full trade page
-requests all four views. The runtime mounts no valuation publication, so every requested view returns
-`not_calculated` with reason `no-active-publication`. That response has no publication reference,
-model vintage, temporal context, numerical payload, winner, or estimated release time.
-
-This unavailable result applies only to the additional evidence needed for Statly valuation. It does
-not disable the existing historical AFL archive. The archive remains anonymous and separate from the
-fantasy domain: public AFL trades and assets have no user, league, roster, or membership owner.
+The public explorer and trade-detail pages read the factual archive through the runtime and request no
+valuation. The archive is anonymous and separate from the fantasy domain: public AFL trades and assets
+have no user, league, roster, or membership owner.
 
 Public pages and APIs call the server-only runtime getter. `disabled` returns honest no-release and
 no-publication services. `postgres` requires the read environment, the isolated database URL and the
@@ -1525,8 +1471,7 @@ failures never fall back to legacy archive numbers.
 
 Imported archive fields labelled `Expected` and `Actual` remain retained only in staging, audit, and
 source-compatible export records. They are not rendered as public trade grades and never feed Statly
-value, fairness, or winner calculations. Public archive and club-history surfaces instead render an
-explicit unavailable state. Methodology links open `/afl/trades/method`, which explains the live trade
+value, fairness, or winner calculations. Methodology links open `/afl/trades/method`, which explains the live trade
 values. The old `/draft/trades/methodology` address redirects there.
 
 The current UI has local desktop and 390-pixel evidence for the no-publication archive and detail
@@ -2386,8 +2331,8 @@ included ("taken with pick 18"), and a pick label is capitalised only where it s
 `NODE_ENV` is not `production`, `STATLY_ENABLE_DEV_TOOLS=true` and `AFL_TRADE_STORY_READER_ENABLED=true`,
 for the verified local development user (the development-auth fallback is not accepted). Anything else
 is not found. A unit test fails if any module outside the private route, the page components, the
-sample modules, the story read model and the value lines imports them, so public pages stay on the publication runtime and keep showing
-`not_calculated` without an active publication.
+sample modules, the story read model and the value lines imports them,
+so public pages stay on the publication runtime.
 
 **Source.** Until the page reads sealed value lines and a ledger, `development/tradeStorySamples.ts`
 serves the Jeremy Cameron chain (the story's test fixture) and Sam Darcy's 2021 matched bid, with shares
@@ -2612,63 +2557,21 @@ season; Footywire (or Official AFL) only corroborates it. Trades, drafts and pic
 Draftguru and Official AFL, draft boards from Footyinfo, and the PAV method and published values from
 HPN. The public pages credit each and state which values are provisional or pending.
 
-## Public value and methodology API
+## Public methodology API
 
-The runtime mounts no valuation publication, so these routes return unavailable results. The contract
-below still fixes what a numerical response must contain.
-
-`GET /api/draft-trades/valuations` accepts a bounded page of public trade IDs and one view.
-`GET /api/draft-trades/[tradeId]/valuation` first confirms the trade exists in the legacy public
-archive, then returns one to four requested views. Both are anonymous transport adapters over the same
-runtime-selected read service.
-
-The list projection is intentionally distinct from the full detail projection. A numerical list item
-contains side expected and median values, one central interval, finishes-ahead probabilities,
-practical equivalence, assessment, value unit, compact coverage, warnings and confidence. Strict
-validation rejects detail-only uncertainty components, explanation factors and exclusion records in
-list items, preventing the explorer from becoming a batch simulation-detail endpoint. Full detail
-reads retain the richer valuation result contract, including fifth/tenth-percentile downside,
-ninetieth/ninety-fifth-percentile upside, low-return probability and elite-outcome probability.
-
-The public UI consumes those contracts without recalculating value distributions, and shows no letter
-grade anywhere. When any list item is value-bearing, mobile and
-desktop explorer cards render per-trade summaries with the assessment, expected and median side
-values, central interval, finishes-ahead and practical-equivalence probabilities, coverage,
-confidence, calculation date and methodology link. Full detail renders the published club values and
-distributions, asset attribution, resolved lineage, per-view values, current
-realized-plus-remaining components and explanation factors. Balanced assessments remain explicitly
-too close to call. Partial, stale and previous-available states retain their public caveat. Club
-history lists the trade records only and reads no valuation.
-
-Numerical detail also requires a public asset-attribution projection. Each original traded asset has
-a stable asset ID, canonical public kind, receiving AFL club, lineage root, uniquely credited lineage
-frontier, and a value or explicit exclusion for every numerical view in the response. Current asset
-value must equal realized plus remaining value. Per-view exclusions must match coverage records and
-valued asset estimates must sum exactly to each receiving club's published total, preventing ancestor
-and successor double-counting from passing the API boundary. This is real AFL club attribution only;
-the contract rejects user, fantasy league, roster and owner fields.
-
-When no numerical publication is selected, detail returns no asset attribution and a lineage summary
-whose counts, edge total and maximum depth are `null`. Unknown lineage is never represented as zero.
-Raw evidence, lineage graphs and operational review data remain behind the analytical boundary.
-
-Every numerical result and numerical list summary has structured confidence dimensions for model
-calibration, data coverage, identity, lineage and source freshness as applicable. The public overall
-confidence level must equal the weakest included dimension. Confidence therefore cannot be raised by
-averaging strong model evidence over a weak identity, lineage, coverage or freshness boundary.
+The runtime mounts no valuation publication, so this route returns an unavailable result. The contract
+below still fixes what a published response must contain.
 
 `GET /api/draft-trades/methodology` is the stable public model-metadata boundary. A published
 response must identify the exact valuation bundle and value unit, both governed model components,
 the primary outcome definition, training period, calculation time, all four valuation views,
 supported data coverage, known limitations and material changes from the previous release. Those
-fields must match the same captured publication and projection metadata used by value reads. The
-endpoint returns `methodology: null` and `no-active-publication`; it does not invent a model
-version, training period, calculation date or outcome definition.
+fields must match the captured publication and projection metadata. The endpoint returns
+`methodology: null` and `no-active-publication`; it does not invent a model version, training period, calculation date or outcome definition.
 
-List and detail reads return the requested views as `not_calculated` and call no projection
-repository. The read services reserve `source_blocked` for a publication with ineffective source
-authority. Repository failure, revision drift, mismatched publication/projection/scope, missing
-trade or view members, and invalid chronology fail closed as typed serving errors.
+The read service reserves `source_blocked` for a publication with ineffective source authority.
+Repository failure, revision drift, mismatched publication, projection or scope, and invalid
+chronology fail closed as typed serving errors.
 
 ## Remaining production delivery milestones
 

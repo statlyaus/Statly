@@ -24,14 +24,11 @@ import {
   aflTradePrePublicationMethodologyReadService,
   type AflTradeMethodologyReadService,
 } from '../publication/methodologyReadService';
-import { aflTradePrePublicationValueReadService } from '../publication/prePublicationValueReadService';
-import type { AflTradeValueReadService } from '../publication/valueReadService';
 import { parseAflTradePublicReadConfig, type AflTradePublicReadConfig } from './publicReadConfig';
 
 export interface AflTradePublicReadRuntime {
   readonly mode: 'disabled' | 'postgres';
   readonly outcomeReadService: AflDraftTradeOutcomeReadService;
-  readonly valueReadService: AflTradeValueReadService;
   readonly methodologyReadService: AflTradeMethodologyReadService;
   readonly archiveReadRepository: DraftTradeReadRepository;
   readonly draftHistoryReadService: AflDraftHistoryReadService;
@@ -93,7 +90,6 @@ async function createPostgresRuntime(config: PostgresConfig): Promise<AflTradePu
         loadSourceRightsDecisionLedger: async () => (await gateRepository.load()).ledger,
         now,
       }),
-      valueReadService: aflTradePrePublicationValueReadService,
       methodologyReadService: aflTradePrePublicationMethodologyReadService,
       archiveReadRepository,
       draftHistoryReadService: createAflDraftHistoryReadService({
@@ -119,7 +115,6 @@ async function createPostgresRuntime(config: PostgresConfig): Promise<AflTradePu
 const disabledRuntime: AflTradePublicReadRuntime = Object.freeze({
   mode: 'disabled',
   outcomeReadService: aflDraftTradePrePublicationOutcomeReadService,
-  valueReadService: aflTradePrePublicationValueReadService,
   methodologyReadService: aflTradePrePublicationMethodologyReadService,
   archiveReadRepository: {
     async listTradesByYear() {

@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { AflTradeValueSummaryCard } from '@/components/draft/AflTradeValueSummaryCard';
 import { DraftTeamLogo } from '@/components/draft/DraftHubState';
 import { DraftTradeDetail } from './DraftTradeDetail';
 import { badgeStyles, buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
@@ -20,14 +19,9 @@ import type { DraftTradesExplorerState } from './useDraftTradesExplorerState';
 /** Stacked trade cards with inline detail, shown below the lg breakpoint. */
 export function DraftTradesMobileList({ explorer }: { explorer: DraftTradesExplorerState }) {
   const {
-    atTradeValueResponse,
-    currentValueResponse,
     activeTradeId,
     setActiveTradeId,
     expandedTradeId,
-    atTradeValueByTradeId,
-    currentValueByTradeId,
-    showPerTradeValuations,
     filteredTrades,
     toggleExpanded,
     expandedDetail,
@@ -50,8 +44,6 @@ export function DraftTradesMobileList({ explorer }: { explorer: DraftTradesExplo
       {filteredTrades.map((trade) => {
         const isExpanded = expandedTradeId === trade.tradeId;
         const isLoadingDetail = isExpanded && loadingTradeId === trade.tradeId;
-        const atTradeValue = atTradeValueByTradeId.get(trade.tradeId);
-        const currentValue = currentValueByTradeId.get(trade.tradeId);
         const receives =
           trade.receivesByClub.length > 0
             ? trade.receivesByClub
@@ -108,22 +100,6 @@ export function DraftTradesMobileList({ explorer }: { explorer: DraftTradesExplo
                 <DisclosureChevron open={isExpanded} />
               </button>
             </div>
-            {showPerTradeValuations && (atTradeValue || currentValue) ? (
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {atTradeValue ? (
-                  <AflTradeValueSummaryCard
-                    valuation={atTradeValue}
-                    calculationAsOf={atTradeValueResponse?.consistency.calculationAsOf ?? null}
-                  />
-                ) : null}
-                {currentValue ? (
-                  <AflTradeValueSummaryCard
-                    valuation={currentValue}
-                    calculationAsOf={currentValueResponse?.consistency.calculationAsOf ?? null}
-                  />
-                ) : null}
-              </div>
-            ) : null}
             <div className="mt-2 space-y-1 border border-border bg-muted/35 p-2">
               {renderReceiveSummary(receives, `mobile-receives-${trade.tradeId}`)}
             </div>

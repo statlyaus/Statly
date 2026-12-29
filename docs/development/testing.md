@@ -157,15 +157,11 @@ change. After `npm run dev:full:local` reports that the web process is ready, op
 `http://localhost:3000/draft/trades`. Verify the 38 year filters, the 783-trade archive, the 21 trades
 in 2025, and the 20 trades in 1988. Then compare the governed 2025 trade detail page with:
 
-- `GET /api/draft-trades/valuations?tradeId=<tradeId>&view=current&limit=1`;
-- `GET /api/draft-trades/<tradeId>/valuation`;
 - `GET /api/draft-trades/<tradeId>/export`; and
 - `GET /api/draft-trades/export?year=2025`.
 
-Both CSV routes must retain the same factual trade identity. No valuation is published, so both
-valuation APIs answer with the reason code `no-active-publication` and the detail page still renders
-its facts. Run the seed again with `npm run dev:outcomes:seed` to prove an idempotent replay. Run the
-database or seed independently with `npm run dev:outcomes-db` and `npm run dev:outcomes:seed`; the
+Both CSV routes must retain the same factual trade identity. Run the seed again with
+`npm run dev:outcomes:seed` to prove an idempotent replay. Run the database or seed independently with `npm run dev:outcomes-db` and `npm run dev:outcomes:seed`; the
 standalone database command generates its own local identity nonce, while the full-stack launcher
 supplies the nonce it subsequently authenticates before writes. The seed always targets the fixed
 loopback URL on port `55432`; it rejects an absent or mismatched nonce and does not accept a

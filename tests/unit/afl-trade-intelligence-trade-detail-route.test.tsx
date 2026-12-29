@@ -1,13 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getDraftTradeByIdMock, getRuntimeMock, valueDetailMock, valueListMock } = vi.hoisted(
-  () => ({
-    getDraftTradeByIdMock: vi.fn(),
-    getRuntimeMock: vi.fn(),
-    valueDetailMock: vi.fn(),
-    valueListMock: vi.fn(),
-  })
-);
+const { getDraftTradeByIdMock } = vi.hoisted(() => ({ getDraftTradeByIdMock: vi.fn() }));
 
 vi.mock('next/navigation', () => ({
   notFound: vi.fn(() => {
@@ -19,26 +12,14 @@ vi.mock('@/lib/draftTrades/read', () => ({
   getDraftTradeById: getDraftTradeByIdMock,
 }));
 
-vi.mock('@/server/aflTradeIntelligence/runtime/publicReadRuntime', () => ({
-  getPublicAflTradeReadRuntime: getRuntimeMock,
-}));
-
 import DraftTradeDetailPage from '@/app/(public)/draft/trades/[tradeId]/page';
 
 describe('public AFL trade detail page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    getRuntimeMock.mockResolvedValue({
-      valueReadService: {
-        detail: valueDetailMock,
-        list: valueListMock,
-      },
-    });
-    valueDetailMock.mockResolvedValue({ status: 'unavailable' });
-    valueListMock.mockResolvedValue({ items: [], nextCursor: null });
   });
 
-  it('decodes the canonical trade id once before every archive and valuation read', async () => {
+  it('decodes the canonical trade id once before the archive read', async () => {
     const tradeId =
       'external-transaction:c1a851b7fbdb99383ca071519ee382d44a296ac3e969e33c4502aa31a29a77f2';
     const detail = {
@@ -53,8 +34,6 @@ describe('public AFL trade detail page', () => {
     });
 
     expect(getDraftTradeByIdMock).toHaveBeenCalledWith(tradeId);
-    expect(valueDetailMock).toHaveBeenCalledWith(expect.objectContaining({ tradeId }));
-    expect(valueListMock).not.toHaveBeenCalled();
     expect(result.props.detail).toBe(detail);
   });
 
@@ -64,6 +43,5 @@ describe('public AFL trade detail page', () => {
     ).rejects.toThrow('not found');
 
     expect(getDraftTradeByIdMock).not.toHaveBeenCalled();
-    expect(getRuntimeMock).not.toHaveBeenCalled();
   });
 });

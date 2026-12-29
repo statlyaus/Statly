@@ -1,6 +1,5 @@
 import Link from 'next/link';
 
-import { AflTradeValueDetailPanel } from '@/components/draft/AflTradeValueDetailPanel';
 import { DraftTeamLogo } from '@/components/draft/DraftHubState';
 import { badgeStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
@@ -28,7 +27,6 @@ export function DraftTradeDetail({
   detail,
   showOpenFullPageLink = false,
   mode = 'full',
-  valueAnalysis,
 }: DraftTradeDetailProps) {
   const groupedAssets = groupAssetsByClub(detail.assets);
   const playerAssetCount = detail.assets.filter((asset) => asset.assetType === 'player').length;
@@ -155,8 +153,6 @@ export function DraftTradeDetail({
           </div>
         </div>
       </section>
-
-      {!isInline && valueAnalysis ? <AflTradeValueDetailPanel analysis={valueAnalysis} /> : null}
 
       <DraftTradePartiesSection
         parties={parties}

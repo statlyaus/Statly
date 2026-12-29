@@ -1,4 +1,8 @@
-import type { AflTradePublicationRef, AflTradeValuationView } from '@/types/aflTradeIntelligence';
+import type {
+  AflTradePublicWarning,
+  AflTradePublicationRef,
+  AflTradeValuationView,
+} from '@/types/aflTradeIntelligence';
 
 export const AFL_TRADE_PUBLIC_VALUE_SCOPE = 'public-afl-trades-current' as const;
 
@@ -17,4 +21,26 @@ export interface AflTradePublicationReadSelection {
   supportedViews: readonly AflTradeValuationView[];
   supportedCohorts: readonly string[];
   excludedCohorts: readonly string[];
+}
+
+export type AflTradeNoPublicationReason = 'no_active_publication' | 'source_blocked';
+
+export interface AflTradePublicationSelectionSnapshot {
+  registryRevision: number;
+  selection: AflTradePublicationReadSelection | null;
+  unavailabilityReason?: AflTradeNoPublicationReason;
+}
+
+export interface AflTradeProjectionReadMetadata {
+  publicationId: string;
+  projectionBuildId: string;
+  scopeKey: string;
+  calculationAsOf: string;
+  knowledgeCutoffAt: string;
+  freshness: 'current' | 'stale';
+  warnings: readonly AflTradePublicWarning[];
+}
+
+export interface AflTradePublicationSelector {
+  capture(scopeKey: string): Promise<AflTradePublicationSelectionSnapshot>;
 }

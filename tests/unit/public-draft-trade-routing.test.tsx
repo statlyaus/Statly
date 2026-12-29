@@ -257,7 +257,7 @@ describe('public AFL draft trade routing', () => {
 
     expect(detailRoute).toContain('export default async function DraftTradeDetailPage');
     expect(detailRoute).toContain("export const dynamic = 'force-dynamic'");
-    expect(detailRoute).toContain('getPublicAflTradeReadRuntime');
+    expect(detailRoute).toContain("from '@/lib/draftTrades/read'");
     expect(detailRoute).not.toMatch(/developmentWorkbook|development_preview/);
     expect(detailRoute).not.toMatch(/legacy/i);
   });
@@ -266,11 +266,8 @@ describe('public AFL draft trade routing', () => {
     const callers = [
       'src/app/(public)/draft/outcomes/page.tsx',
       'src/app/(public)/draft/drafts/[year]/page.tsx',
-      'src/app/(public)/draft/trades/page.tsx',
-      'src/app/(public)/draft/trades/[tradeId]/page.tsx',
+      'src/lib/draftTrades/read.ts',
       'src/app/api/draft-trades/outcomes/route.ts',
-      'src/app/api/draft-trades/valuations/route.ts',
-      'src/app/api/draft-trades/[tradeId]/valuation/route.ts',
       'src/app/api/draft-trades/methodology/route.ts',
     ];
 
@@ -280,12 +277,22 @@ describe('public AFL draft trade routing', () => {
       expect(source).not.toMatch(/afl(?:DraftTrade)?PrePublication\w*ReadService/);
       expect(source).not.toMatch(/firebase|firestore|leagueId|userId/i);
     }
+
+    // The archive pages reach that runtime through src/lib/draftTrades/read.ts, checked above.
+    for (const page of [
+      'src/app/(public)/draft/trades/page.tsx',
+      'src/app/(public)/draft/trades/[tradeId]/page.tsx',
+    ]) {
+      const source = readRequiredFile(page);
+      expect(source).toContain("from '@/lib/draftTrades/read'");
+      expect(source).not.toMatch(/afl(?:DraftTrade)?PrePublication\w*ReadService/);
+      expect(source).not.toMatch(/firebase|firestore|leagueId|userId/i);
+    }
   });
 
-  it('reads only the reviewed trade records for a club, never a valuation', () => {
+  it('reads the reviewed trade records for a club', () => {
     const clubRoute = readRequiredFile('src/app/(public)/draft/clubs/[clubSlug]/page.tsx');
 
     expect(clubRoute).toContain('listDraftTradeRefsByClub(normalizedClubSlug)');
-    expect(clubRoute).not.toMatch(/valueReadService|getPublicAflTradeReadRuntime/);
   });
 });
