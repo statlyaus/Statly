@@ -12,10 +12,13 @@ import {
   readStoredForfeit,
   type ForfeitSide,
 } from '@/lib/leagues/forfeit';
-import type { PlayerAutosub } from '@/lib/leagues/matchupPlayers';
+import { isRemainingStarter, type PlayerAutosub } from '@/lib/leagues/matchupPlayers';
 import { logger } from '@/lib/logger';
+import { pooledRatio } from '@/lib/players/ratioStats';
+import { readPerGameValue, readSeasonRatioTotals } from '@/lib/players/readPerGameValue';
 import { prisma } from '@/lib/prisma';
 import { resolveFootywirePlayerIds } from '@/server/players/footywireIdentity';
+import { listLatestSeasonStatPlayers } from '@/server/players/playerPoolReadModel';
 import { getTeamName } from '@/lib/teamLogos';
 import {
   FANTASY_CATEGORIES,
@@ -26,6 +29,7 @@ import {
   REAL_DATA_NINE_CATEGORY_PRESET,
   type FantasyCategoryKey,
 } from '@/types/fantasyCategories';
+import type { PlayerSeasonStatSource } from '@/types/players';
 
 import {
   activeSeasonIdOf,
@@ -204,10 +208,24 @@ export interface LeagueMatchupCard {
   awayCategoryWins: number;
   drawnCategories: number;
   categoryRows: LeagueMatchupCategoryRow[];
+  /**
+   * Opt-in provisional projected finish on LIVE matchups with remaining starters:
+   * actual totals plus remaining starters' prior-season per-game averages.
+   */
+  provisionalProjection?: MatchupProvisionalProjection;
   /** No Losers leagues only: why the round cannot be final yet ("Waiting on the result of ..."). */
   waitingOnResults?: string[];
   /** No Losers leagues only: each side's counted players per club, for the club-result strip. */
   noLosersClubCounts?: NoLosersClubCount[];
+}
+
+export interface MatchupProvisionalProjection {
+  homeCategoryWins: number;
+  awayCategoryWins: number;
+  drawnCategories: number;
+  homeRemainingStarters: number;
+  awayRemainingStarters: number;
+  categoryRows: LeagueMatchupCategoryRow[];
 }
 
 /** One of the round's matchups as the league scoreboard lists it. */
@@ -580,6 +598,123 @@ function aggregateCardLineupTotals(
   });
 }
 
+const roundToTenth = (value: number) => Math.round(value * 10) / 10;
+
+function projectSideCategoryTotals({
+  actualTotals,
+  remainingPlayers,
+  categories,
+  totalsByPlayerId,
+  seasonStatsByPlayerId,
+}: {
+  actualTotals: CategoryTotals | null;
+  remainingPlayers: readonly LeagueMatchupPlayerContribution[];
+  categories: readonly FantasyCategoryKey[];
+  totalsByPlayerId: ReadonlyMap<string, CategoryTotals>;
+  seasonStatsByPlayerId: ReadonlyMap<string, PlayerSeasonStatSource>;
+}): CategoryTotals | null {
+  if (!actualTotals && remainingPlayers.length === 0) return null;
+  const projected: CategoryTotals = {};
+  for (const category of categories) {
+    const aggregation = categoryAggregation(category);
+    if (aggregation.kind === 'ratio') {
+      let numerator = actualTotals?.[aggregation.numerator] ?? 0;
+      let denominator = actualTotals?.[aggregation.denominator] ?? 0;
+      for (const player of remainingPlayers) {
+        const source = seasonStatsByPlayerId.get(player.playerId);
+        const totals = source ? readSeasonRatioTotals(source, category) : null;
+        if (!totals || totals.games <= 0) continue;
+        const avgNum = totals.numerator / totals.games;
+        const avgDen = totals.denominator / totals.games;
+        const liveDen = totalsByPlayerId.get(player.playerId)?.[aggregation.denominator] ?? 0;
+        const remainingDen = Math.max(0, avgDen - liveDen);
+        if (remainingDen > 0 && avgDen > 0) {
+          numerator += remainingDen * (avgNum / avgDen);
+          denominator += remainingDen;
+        }
+      }
+      projected[aggregation.numerator] = roundToTenth(numerator);
+      projected[aggregation.denominator] = roundToTenth(denominator);
+      const ratioValue = pooledRatio({ numerator, denominator }, aggregation.scale);
+      if (ratioValue !== null) projected[category] = roundToTenth(ratioValue);
+      continue;
+    }
+
+    let total = actualTotals?.[category] ?? 0;
+    for (const player of remainingPlayers) {
+      const source = seasonStatsByPlayerId.get(player.playerId);
+      const avg = source ? readPerGameValue(source, category) : null;
+      if (avg === null) continue;
+      const liveVal = totalsByPlayerId.get(player.playerId)?.[category] ?? 0;
+      total += Math.max(0, avg - liveVal);
+    }
+    projected[category] = roundToTenth(total);
+  }
+  return projected;
+}
+
+function buildProvisionalProjection({
+  categories,
+  categoryDirections,
+  scoringMode,
+  homeActualTotals,
+  awayActualTotals,
+  homePlayers,
+  awayPlayers,
+  totalsByPlayerId,
+  seasonStatsByPlayerId,
+}: {
+  categories: FantasyCategoryKey[];
+  categoryDirections: ReturnType<typeof normalizeCategoryDirections>;
+  scoringMode: LeagueScoringMode;
+  homeActualTotals: CategoryTotals | null;
+  awayActualTotals: CategoryTotals | null;
+  homePlayers: readonly LeagueMatchupPlayerContribution[];
+  awayPlayers: readonly LeagueMatchupPlayerContribution[];
+  totalsByPlayerId: ReadonlyMap<string, CategoryTotals>;
+  seasonStatsByPlayerId?: ReadonlyMap<string, PlayerSeasonStatSource>;
+}): MatchupProvisionalProjection | undefined {
+  if (!seasonStatsByPlayerId || seasonStatsByPlayerId.size === 0) return undefined;
+  const homeRemaining = homePlayers.filter(isRemainingStarter);
+  const awayRemaining = awayPlayers.filter(isRemainingStarter);
+  const allRemaining = [...homeRemaining, ...awayRemaining];
+  if (allRemaining.length === 0) return undefined;
+  if (!allRemaining.some((player) => seasonStatsByPlayerId.has(player.playerId))) return undefined;
+
+  const projectedScore = scoreHeadToHeadCategories({
+    categories,
+    categoryDirections,
+    homeTotals: projectSideCategoryTotals({
+      actualTotals: homeActualTotals,
+      remainingPlayers: homeRemaining,
+      categories,
+      totalsByPlayerId,
+      seasonStatsByPlayerId,
+    }),
+    awayTotals: projectSideCategoryTotals({
+      actualTotals: awayActualTotals,
+      remainingPlayers: awayRemaining,
+      categories,
+      totalsByPlayerId,
+      seasonStatsByPlayerId,
+    }),
+    scoringMode,
+  });
+
+  return {
+    homeCategoryWins: projectedScore.homeCategoryWins,
+    awayCategoryWins: projectedScore.awayCategoryWins,
+    drawnCategories: projectedScore.drawnCategories,
+    homeRemainingStarters: homeRemaining.length,
+    awayRemainingStarters: awayRemaining.length,
+    categoryRows: buildCategoryRows({
+      categories,
+      categoryDirections,
+      categoriesJson: projectedScore.categories,
+    }),
+  };
+}
+
 /**
  * Until a matchup is final, its card is scored from the same live stats as its player rows, so the
  * headline cannot claim every category is drawn while the rows show real numbers. The result is
@@ -595,6 +730,7 @@ export function buildMatchupCard({
   totalsByPlayerId: rawTotalsByPlayerId,
   liveRound,
   clubGames,
+  seasonStatsByPlayerId,
   noLosers,
   noLosersStored,
   noLosersFormat = false,
@@ -625,6 +761,8 @@ export function buildMatchupCard({
   liveRound: { available: boolean; started: boolean };
   /** Each club's AFL game this round, from `gamesByClub`. */
   clubGames?: ReadonlyMap<string, PlayerGame>;
+  /** Prior-season per-player stat sources, used for LIVE provisional projected finishes. */
+  seasonStatsByPlayerId?: ReadonlyMap<string, PlayerSeasonStatSource>;
   /** No Losers leagues only: the round's stored results (BR-20: nothing is guessed). */
   noLosers?: NoLosersRoundContext;
   /** No Losers leagues only: this matchup's stored per-player rows (BR-21), shown once FINAL. */
@@ -651,6 +789,30 @@ export function buildMatchupCard({
     matchup.status === 'FINAL' && noLosersStored?.length
       ? storedRawTotalsByPlayerId(noLosersStored, rawTotalsByPlayerId)
       : rawTotalsByPlayerId;
+  const homeActualTotals =
+    matchup.status !== 'FINAL' &&
+    matchup.homeMemberId &&
+    matchup.awayMemberId &&
+    liveRound.available
+      ? aggregateCardLineupTotals(
+          lineupsByMemberId.get(matchup.homeMemberId),
+          categories,
+          totalsByPlayerId,
+          liveRound.started
+        )
+      : null;
+  const awayActualTotals =
+    matchup.status !== 'FINAL' &&
+    matchup.homeMemberId &&
+    matchup.awayMemberId &&
+    liveRound.available
+      ? aggregateCardLineupTotals(
+          lineupsByMemberId.get(matchup.awayMemberId),
+          categories,
+          totalsByPlayerId,
+          liveRound.started
+        )
+      : null;
   const provisionalResult =
     matchup.status !== 'FINAL' &&
     matchup.homeMemberId &&
@@ -659,18 +821,8 @@ export function buildMatchupCard({
       ? scoreHeadToHeadCategories({
           categories,
           categoryDirections,
-          homeTotals: aggregateCardLineupTotals(
-            lineupsByMemberId.get(matchup.homeMemberId),
-            categories,
-            totalsByPlayerId,
-            liveRound.started
-          ),
-          awayTotals: aggregateCardLineupTotals(
-            lineupsByMemberId.get(matchup.awayMemberId),
-            categories,
-            totalsByPlayerId,
-            liveRound.started
-          ),
+          homeTotals: homeActualTotals,
+          awayTotals: awayActualTotals,
           scoringMode,
         })
       : null;
@@ -686,13 +838,32 @@ export function buildMatchupCard({
     });
   const homePlayers = sidePlayers(matchup.homeMemberId);
   const awayPlayers = sidePlayers(matchup.awayMemberId);
+  const cardStatus = provisionalResult
+    ? liveRound.started
+      ? 'LIVE'
+      : 'SCHEDULED'
+    : matchup.status;
+  const provisionalProjection =
+    cardStatus === 'LIVE' && provisionalResult !== null
+      ? buildProvisionalProjection({
+          categories,
+          categoryDirections,
+          scoringMode,
+          homeActualTotals,
+          awayActualTotals,
+          homePlayers,
+          awayPlayers,
+          totalsByPlayerId,
+          seasonStatsByPlayerId,
+        })
+      : undefined;
 
   return {
     id: matchup.id,
     round: matchup.round,
     phase: matchup.phase,
     bracketKey: matchup.bracketKey ?? null,
-    status: provisionalResult ? (liveRound.started ? 'LIVE' : 'SCHEDULED') : matchup.status,
+    status: cardStatus,
     provisional: provisionalResult !== null && liveRound.started,
     startsAt: toIsoString(matchup.startsAt),
     endsAt: toIsoString(matchup.endsAt),
@@ -725,6 +896,7 @@ export function buildMatchupCard({
       categoryDirections,
       categoriesJson: provisionalResult?.categories ?? homeScore?.categoriesJson,
     }),
+    ...(provisionalProjection ? { provisionalProjection } : {}),
     ...noLosersWaitingFields(waitingOnResults, matchup.status),
     ...(noLosersFormat
       ? {
@@ -1325,7 +1497,39 @@ export async function loadLeagueMatchupReadModel({
     }),
     liveTotals.rawMatches
   );
-  const cardOf = (matchup: (typeof roundMatchups)[number]) =>
+  const liveRoundStarted = liveTotals.roundStatus.matches.some(
+    (match) => match.status === 'live' || match.status === 'final'
+  );
+  const seasonStatsByPlayerId = new Map<string, PlayerSeasonStatSource>();
+  if (liveTotals.available && liveRoundStarted) {
+    const remainingStarterIds = [
+      ...new Set(
+        matchups
+          .filter(
+            (matchup) => matchup.status !== 'FINAL' && matchup.homeMemberId && matchup.awayMemberId
+          )
+          .flatMap((matchup) => [matchup.homeMemberId, matchup.awayMemberId])
+          .flatMap((memberId) => (memberId ? (lineupsByMemberId.get(memberId)?.players ?? []) : []))
+          .filter((row) =>
+            isRemainingStarter({
+              slot: row.slot,
+              ...playerGameFields(row.player.club, clubGames),
+            })
+          )
+          .map((row) => row.playerId)
+      ),
+    ];
+    if (remainingStarterIds.length > 0) {
+      const statPlayers = await listLatestSeasonStatPlayers(remainingStarterIds).catch(() => []);
+      for (const player of statPlayers) {
+        const source = player.statsSeason
+          ? player.statsBySeason?.[String(player.statsSeason)]
+          : undefined;
+        if (source) seasonStatsByPlayerId.set(player.id, source);
+      }
+    }
+  }
+  const cardOf = (matchup: (typeof roundMatchups)[number], includeProjection = false) =>
     buildMatchupCard({
       matchup,
       categories: settings.categories,
@@ -1335,11 +1539,10 @@ export async function loadLeagueMatchupReadModel({
       totalsByPlayerId: liveTotals.totalsByPlayerId,
       liveRound: {
         available: liveTotals.available,
-        started: liveTotals.roundStatus.matches.some(
-          (match) => match.status === 'live' || match.status === 'final'
-        ),
+        started: liveRoundStarted,
       },
       clubGames,
+      ...(includeProjection ? { seasonStatsByPlayerId } : {}),
       ...noLosersReadModel.cardFields(matchup.id),
     });
   const tieBreakCategoryTotalByMemberId = aggregateFinalizedCategoryTotals(
@@ -1375,7 +1578,7 @@ export async function loadLeagueMatchupReadModel({
       at: nextLineupLock.at.toISOString(),
     },
     statsUpdatedAt: toIsoString(newestStatRead(liveTotals.statRows)),
-    matchups: matchups.map(cardOf),
+    matchups: matchups.map((matchup) => cardOf(matchup, true)),
     leagueMatchups: roundMatchups
       .flatMap((matchup) => summarizeMatchup(cardOf(matchup), isViewerMatchup(matchup)))
       .sort((a, b) => Number(b.isViewer) - Number(a.isViewer)),

@@ -41,10 +41,21 @@ export interface MatchupModel {
   awayCategoryWins?: number;
   drawnCategories?: number;
   categoryRows?: MatchupCategoryRow[];
+  /** Opt-in provisional projected finish on LIVE matchups with remaining starters. */
+  provisionalProjection?: MatchupProvisionalProjection;
   /** No Losers: why the round cannot be final yet ("Waiting on the result of ..."). */
   waitingOnResults?: string[];
   /** No Losers: each side's counted players per club, for the club-result strip. */
   noLosersClubCounts?: ClubStripCount[];
+}
+
+export interface MatchupProvisionalProjection {
+  homeCategoryWins: number;
+  awayCategoryWins: number;
+  drawnCategories: number;
+  homeRemainingStarters: number;
+  awayRemainingStarters: number;
+  categoryRows: MatchupCategoryRow[];
 }
 
 export interface MatchupTeamSummary {

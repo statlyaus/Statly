@@ -57,4 +57,36 @@ describe('TeamCategoryProfileTable', () => {
       '/leagues/league-1/teams/you'
     );
   });
+
+  it('shows a Provisional badge and tint explanation banner for pre-Round-1 squad ranks', () => {
+    render(
+      <TeamCategoryProfileTable
+        leagueId="league-1"
+        profile={{ ...profile([2, 1, 4]), roundsPlayed: 0, provisional: true }}
+      />
+    );
+
+    expect(screen.getByText('Provisional')).toBeInTheDocument();
+    const banner = screen.getByText(
+      "Provisional preseason ranks based on drafted squads' prior-season averages. Replaces automatically after Round 1."
+    );
+    expect(banner).toBeInTheDocument();
+    expect(banner.closest('.ground-tint')).not.toBeNull();
+    expect(screen.queryByText(/0 completed rounds/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Strongest: Tackles \(1st\)\. Weakest: Clangers \(4th\)\./)
+    ).toBeInTheDocument();
+  });
+
+  it('does not show the Provisional badge or preseason banner once rounds are completed', () => {
+    render(
+      <TeamCategoryProfileTable
+        leagueId="league-1"
+        profile={{ ...profile([2, 1, 4]), roundsPlayed: 2, provisional: false }}
+      />
+    );
+
+    expect(screen.queryByText('Provisional')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Provisional preseason ranks/i)).not.toBeInTheDocument();
+  });
 });

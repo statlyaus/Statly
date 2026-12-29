@@ -24,6 +24,16 @@ export interface ManGamesSummary {
 
 const ACTIVE_SLOT_KEYS = ['FWD', 'DEF', 'MID', 'RUC', 'UTIL'] as const;
 const PLAYED_STATES = new Set(['FINAL', 'RESULT_PENDING', 'ABANDONED']);
+const REMAINING_STATES = new Set(['SCHEDULED', 'IN_PROGRESS']);
+
+/** True when an active non-interchange starter's AFL game has not finished yet. */
+export function isRemainingStarter(player: LineupPlayer): boolean {
+  return (
+    player.slot !== 'INTERCHANGE' &&
+    player.slot !== 'BENCH' &&
+    Boolean(player.game?.state && REMAINING_STATES.has(player.game.state))
+  );
+}
 
 function sumActiveSlots(lineupSlots?: ActiveSlotCounts | null): number | null {
   if (!lineupSlots) return null;

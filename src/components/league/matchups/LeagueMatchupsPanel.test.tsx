@@ -1024,4 +1024,62 @@ describe('LeagueMatchupsPanel 9-Cat H2H strategy cues (ratio volume, margins, cl
     ).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Closest categories' })).not.toBeInTheDocument();
   });
+
+  it('renders an opt-in collapsed provisional projected finish disclosure on LIVE matchups without altering factual totals', async () => {
+    const live = respond('LIVE');
+    authenticatedFetchMock.mockImplementation(async () => {
+      const response = await live();
+      const body = await response.json();
+      (body.data.matchups[0] as Record<string, unknown>).provisionalProjection = {
+        homeCategoryWins: 2,
+        awayCategoryWins: 1,
+        drawnCategories: 1,
+        homeRemainingStarters: 3,
+        awayRemainingStarters: 2,
+        categoryRows: [
+          row('goals', 'Goals', 'G', 21.5, 18, 'home'),
+          row('tackles', 'Tackles', 'T', 92, 96.5, 'away'),
+          row('intercepts', 'Intercepts', 'ITC', 70, 70, 'draw'),
+          row('clangers', 'Clangers', 'CL', 48, 52, 'home', 'LOW_WINS'),
+        ],
+      };
+      return { ok: true, json: async () => body };
+    });
+
+    render(<LeagueMatchupsPanel leagueId="league-1" currentUserId="user-1" />);
+
+    // Main factual totals table stays 100% factual.
+    const factualTable = await totalsTable();
+    expect(factualTable.getByRole('row', { name: /Ball Magnets/ })).toHaveTextContent('14');
+    expect(factualTable.getByRole('row', { name: /Ball Magnets/ })).not.toHaveTextContent('21.5');
+
+    // Collapsed native <details> disclosure.
+    const summary = screen.getByText('Show provisional projected finish');
+    const details = summary.closest('details');
+    expect(details).not.toBeNull();
+    expect(details).not.toHaveAttribute('open');
+
+    fireEvent.click(summary);
+    expect(details).toHaveAttribute('open');
+
+    const projRegion = within(details!);
+    expect(projRegion.getByText('Provisional')).toBeInTheDocument();
+    const projTable = within(
+      projRegion.getByRole('table', { name: /provisional projected finish by scoring category/i })
+    );
+    const homeProjRow = projTable.getByRole('row', { name: /Ball Magnets/ });
+    expect(homeProjRow).toHaveTextContent('21.5');
+    expect(within(homeProjRow).getByText('Projected Goals won')).toBeInTheDocument();
+    expect(within(homeProjRow).getByText('Projected Tackles lost')).toBeInTheDocument();
+    expect(within(homeProjRow).getByText('Projected Intercepts drawn')).toBeInTheDocument();
+    expect(within(homeProjRow).getAllByRole('cell').at(-1)).toHaveTextContent('2');
+  });
+
+  it('omits the provisional projected finish disclosure when matchup is FINAL or has no projection', async () => {
+    authenticatedFetchMock.mockImplementation(respond('FINAL'));
+    render(<LeagueMatchupsPanel leagueId="league-1" currentUserId="user-1" />);
+
+    await totalsTable();
+    expect(screen.queryByText('Show provisional projected finish')).not.toBeInTheDocument();
+  });
 });
