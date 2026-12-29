@@ -31,10 +31,15 @@ const ImportPriorRostersBodySchema = z.object({
   applyAsKeepers: z.boolean().optional(),
   rosters: z
     .array(
-      z.object({
-        memberId: z.string().min(1),
-        playerIds: z.array(z.string().min(1)),
-      })
+      z
+        .object({
+          memberId: z.string().min(1).optional(),
+          migrationSlotId: z.string().min(1).optional(),
+          playerIds: z.array(z.string().min(1)),
+        })
+        .refine((entry) => Boolean(entry.memberId) !== Boolean(entry.migrationSlotId), {
+          message: 'Specify either memberId or migrationSlotId.',
+        })
     )
     .min(1),
 });

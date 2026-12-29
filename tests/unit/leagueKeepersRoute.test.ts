@@ -152,4 +152,53 @@ describe('/api/leagues/[id]/keepers', () => {
     const forbiddenRes = await POST(forbiddenReq, { params: Promise.resolve({ id: 'l1' }) });
     expect(forbiddenRes.status).toBe(403);
   });
+
+  it('accepts migrationSlotId rosters on POST and rejects entries with both or neither target ID', async () => {
+    mockGetAuthenticatedUserId.mockResolvedValue('user-1');
+    mockImportPriorRosters.mockResolvedValue({
+      leagueId: 'l1',
+      seasonId: 's1',
+      keeperCount: 2,
+      hasPriorSeasonRoster: true,
+      teams: [],
+      unclaimedSlots: [
+        { migrationSlotId: 'slot-1', teamName: 'Spoon Collectors', eligibleCount: 1 },
+      ],
+    });
+
+    const slotReq = new NextRequest('http://localhost/api/leagues/l1/keepers', {
+      method: 'POST',
+      body: JSON.stringify({
+        rosters: [{ migrationSlotId: 'slot-1', playerIds: ['p1'] }],
+      }),
+    });
+    const slotRes = await POST(slotReq, { params: Promise.resolve({ id: 'l1' }) });
+    expect(slotRes.status).toBe(200);
+    expect(mockImportPriorRosters).toHaveBeenCalledWith({
+      leagueId: 'l1',
+      userId: 'user-1',
+      applyAsKeepers: undefined,
+      rosters: [{ migrationSlotId: 'slot-1', playerIds: ['p1'] }],
+    });
+
+    const invalidBothReq = new NextRequest('http://localhost/api/leagues/l1/keepers', {
+      method: 'POST',
+      body: JSON.stringify({
+        rosters: [{ memberId: 'm1', migrationSlotId: 'slot-1', playerIds: ['p1'] }],
+      }),
+    });
+    const invalidBothRes = await POST(invalidBothReq, { params: Promise.resolve({ id: 'l1' }) });
+    expect(invalidBothRes.status).toBe(400);
+
+    const invalidNeitherReq = new NextRequest('http://localhost/api/leagues/l1/keepers', {
+      method: 'POST',
+      body: JSON.stringify({
+        rosters: [{ playerIds: ['p1'] }],
+      }),
+    });
+    const invalidNeitherRes = await POST(invalidNeitherReq, {
+      params: Promise.resolve({ id: 'l1' }),
+    });
+    expect(invalidNeitherRes.status).toBe(400);
+  });
 });

@@ -14,7 +14,7 @@ import { writeDraftOrder } from '@/server/draft/draftOrderWriter';
 import { containsObjectionableWord } from '@/server/moderation/objectionableWords';
 
 import { withdrawPublishedFixture } from './fixtureWithdrawal';
-import { inheritDepartedSquad } from './inheritedSquad';
+import { inheritDepartedSquad, transferStagedMigrationSlotRoster } from './inheritedSquad';
 import { clearBloodsuckerOnDeparture, splitDraftingMembers } from './leagueFormat';
 import { invalidatePendingTradesForMember } from './pendingTradeInvalidation';
 
@@ -806,25 +806,34 @@ export async function joinLeague(
       });
     }
 
+    let transferredStagedCount = 0;
     if (targetSlot) {
       // Read as unclaimed under the League row lock, which every slot writer takes.
       await tx.leagueMigrationSlot.update({
         where: { id: targetSlot.id },
         data: { status: 'CLAIMED', claimedByMemberId: member.id, claimedAt: joinedAt },
       });
+      transferredStagedCount = await transferStagedMigrationSlotRoster(tx, {
+        leagueId: league.id,
+        seasonId: league.activeSeasonId,
+        migrationSlotId: targetSlot.id,
+        joiner: { id: member.id, teamName },
+      });
     }
 
-    await inheritDepartedSquad(tx, {
-      leagueId: league.id,
-      seasonId: league.activeSeasonId,
-      joiner: { id: member.id, teamName },
-      departed: league.members.filter((candidate) => !isActivePrismaMembership(candidate)),
-      claimedSlotId: targetSlot?.id ?? null,
-      unclaimedSlotIds: unclaimedSlots.map((slot) => slot.id),
-      keeperCount: league.settings?.keeperCount ?? 0,
-      keeperLockAt: league.settings?.keeperLockAt ?? null,
-      now: joinedAt,
-    });
+    if (transferredStagedCount === 0) {
+      await inheritDepartedSquad(tx, {
+        leagueId: league.id,
+        seasonId: league.activeSeasonId,
+        joiner: { id: member.id, teamName },
+        departed: league.members.filter((candidate) => !isActivePrismaMembership(candidate)),
+        claimedSlotId: targetSlot?.id ?? null,
+        unclaimedSlotIds: unclaimedSlots.map((slot) => slot.id),
+        keeperCount: league.settings?.keeperCount ?? 0,
+        keeperLockAt: league.settings?.keeperLockAt ?? null,
+        now: joinedAt,
+      });
+    }
 
     // The new member takes a random place in a random draft order and drafts last in a manual one.
     // With no draft yet they go last: creating a random draft shuffles everyone. BR-09: a Bloodsucker
@@ -922,6 +931,10 @@ export async function removeLeagueMigrationSlot(
         'That team has already been claimed. Remove its manager instead.'
       );
     }
+
+    await tx.leaguePriorRosterPlayer?.deleteMany?.({
+      where: { leagueId: league.id, migrationSlotId: slot.id },
+    });
 
     await tx.leagueMigrationSlot.update({
       where: { id: slot.id },

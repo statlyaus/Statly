@@ -288,6 +288,7 @@ export function LeagueKeepersPanel({
             currentUserId={currentUserId}
             keeperCount={data.keeperCount}
             teams={data.teams}
+            unclaimedSlots={data.unclaimedSlots}
             playerPool={playerPool}
             leagueCategories={data.leagueCategories}
             unclaimedSlotNames={data.unclaimedSlotNames}
@@ -443,6 +444,26 @@ export function LeagueKeepersPanel({
                   ) : (
                     <p className="mt-1 text-xs text-muted-foreground">No keepers selected yet</p>
                   )}
+                </li>
+              ))}
+              {(data.unclaimedSlots ?? []).map((slot) => (
+                <li key={`slot:${slot.migrationSlotId}`} className="px-3 py-2 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium text-foreground">{slot.teamName}</span>
+                      <span className={badgeStyles({ tone: 'neutral', size: 'xs', caps: false })}>
+                        Unclaimed
+                      </span>
+                    </div>
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {slot.eligibleCount > 0 ? `${slot.eligibleCount} staged` : 'No roster staged'}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {slot.eligibleCount > 0
+                      ? 'Prior-season roster staged. Transfers automatically when a coach claims this team.'
+                      : 'Waiting for a coach to claim this team.'}
+                  </p>
                 </li>
               ))}
             </ul>

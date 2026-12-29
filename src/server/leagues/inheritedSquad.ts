@@ -10,6 +10,77 @@ interface DepartedMember {
 }
 
 /**
+ * Transfers prior-season roster players staged onto an unclaimed Ghost Team (`LeagueMigrationSlot`)
+ * onto the joining coach's `LeagueMember` when they claim that slot, deduplicating safely against
+ * any prior-roster rows the member may already hold. Returns the number of rows transferred.
+ *
+ * The caller holds the League row lock and has already marked the slot claimed by `joiner.id`.
+ */
+export async function transferStagedMigrationSlotRoster(
+  tx: Prisma.TransactionClient,
+  input: {
+    leagueId: string;
+    seasonId: string | null | undefined;
+    migrationSlotId: string;
+    joiner: { id: string; teamName: string };
+  }
+): Promise<number> {
+  const { leagueId, seasonId, migrationSlotId, joiner } = input;
+  if (!seasonId || !tx.leaguePriorRosterPlayer?.findMany) return 0;
+
+  const staged = await tx.leaguePriorRosterPlayer.findMany({
+    where: { leagueId, seasonId, migrationSlotId },
+    select: { id: true, playerId: true },
+  });
+  if (staged.length === 0) return 0;
+
+  const existingMemberRows = await tx.leaguePriorRosterPlayer.findMany({
+    where: {
+      leagueId,
+      seasonId,
+      memberId: joiner.id,
+      playerId: { in: staged.map((row) => row.playerId) },
+    },
+    select: { playerId: true },
+  });
+  const existingPlayerIds = new Set(existingMemberRows.map((row) => row.playerId));
+  const duplicateIds = staged
+    .filter((row) => existingPlayerIds.has(row.playerId))
+    .map((row) => row.id);
+  const transferIds = staged
+    .filter((row) => !existingPlayerIds.has(row.playerId))
+    .map((row) => row.id);
+
+  if (duplicateIds.length > 0) {
+    await tx.leaguePriorRosterPlayer.deleteMany({
+      where: { id: { in: duplicateIds } },
+    });
+  }
+  if (transferIds.length > 0) {
+    await tx.leaguePriorRosterPlayer.updateMany({
+      where: { id: { in: transferIds } },
+      data: { memberId: joiner.id, migrationSlotId: null },
+    });
+    await tx.leagueCompetitionAudit.create({
+      data: {
+        leagueId,
+        actorMemberId: joiner.id,
+        eventType: 'LEAGUE_FORMAT_CHANGED',
+        payloadJson: {
+          reason: 'STAGED_ROSTER_TRANSFERRED',
+          seasonId,
+          migrationSlotId,
+          toMemberId: joiner.id,
+          playerCount: transferIds.length,
+        },
+      },
+    });
+  }
+
+  return transferIds.length;
+}
+
+/**
  * Hands a coach who joins before the draft the squad of a team that left (owner decision
  * 2026-12-27), so they choose keepers like everyone else. The squad is the departed team's
  * `LeaguePriorRosterPlayer` rows for the active season, and the keepers it had already saved come
