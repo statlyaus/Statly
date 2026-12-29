@@ -996,4 +996,27 @@ describe('UnifiedDraftRoom live shell composition', () => {
     expect(completedAnalyser.querySelector('details')).toHaveAttribute('open');
     expect(completedAnalyser.closest('[inert]')).toBeNull();
   });
+
+  it.each(['SCHEDULED', 'LIVE', 'COMPLETED'] as const)(
+    'opens and closes the live snake draft board modal during %s drafts',
+    async (status) => {
+      const user = userEvent.setup();
+      draftContext.status = status;
+
+      render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
+
+      const trigger = screen.getByRole('button', { name: 'Draft board' });
+      expect(trigger).toBeInTheDocument();
+      expect(trigger.closest('[inert]')).toBeNull();
+
+      await user.click(trigger);
+
+      const dialog = screen.getByRole('dialog', { name: 'Draft board' });
+      expect(dialog).toHaveAttribute('aria-modal', 'true');
+      expect(dialog).toHaveTextContent('Nick Daicos');
+
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog', { name: 'Draft board' })).not.toBeInTheDocument();
+    }
+  );
 });

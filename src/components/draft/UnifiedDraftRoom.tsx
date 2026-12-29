@@ -3,7 +3,7 @@
 import { useMemo, useCallback, useState, useDeferredValue, useEffect, useRef } from 'react';
 
 import Link from 'next/link';
-import { MessagesSquare } from 'lucide-react';
+import { LayoutGrid, MessagesSquare } from 'lucide-react';
 
 import DraftWatchlist from '@/components/draft/DraftWatchlist';
 import LivePickHeader from '@/components/draft/LivePickHeader';
@@ -38,6 +38,7 @@ import DraftLeftRail, { RosterPanel } from './DraftLeftRail';
 import { DraftPhoneHeader, type DraftPhoneView } from './DraftPhoneHeader';
 import DraftQueue from './DraftQueue';
 import DraftStatusBanner from './DraftStatusBanner';
+import LiveDraftBoardModal from './LiveDraftBoardModal';
 import PlayerGrid, { type PlayerGridProps } from './PlayerGrid';
 import { SquadBuildAnalyzerPanel } from './SquadBuildAnalyzerPanel';
 import { toggleComparisonPlayerId } from './playerComparisonModel';
@@ -78,6 +79,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   const [positionFilter, setPositionFilter] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<PlayerSortKey>('statlyZ');
   const [isPickFeedOpen, setIsPickFeedOpen] = useState(false);
+  const [isDraftBoardOpen, setIsDraftBoardOpen] = useState(false);
   const [isMobileRailOpen, setIsMobileRailOpen] = useState(false);
   const isPhone = useIsPhone();
   const [pickedPhoneView, setPickedPhoneView] = useState<DraftPhoneView | null>(null);
@@ -430,6 +432,16 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
       ? `/drafts/history?leagueId=${encodeURIComponent(activeDraft.leagueId)}`
       : '/drafts/history';
   const historyLinkLabel = isCompletedDraft ? 'Review completed draft' : 'History';
+  const draftBoardButton = (
+    <button
+      type="button"
+      onClick={() => setIsDraftBoardOpen(true)}
+      className={buttonStyles({ variant: 'outline', size: 'sm' })}
+    >
+      <LayoutGrid className="size-4" aria-hidden="true" />
+      Draft board
+    </button>
+  );
   const filledRosterSlots = rosterSlots.filter((slot) => slot.player).length;
   const queuePanel = (
     <DraftQueue
@@ -673,11 +685,14 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
             >
               <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(36rem,48rem)] xl:items-end">
                 <div className="min-w-0">
-                  <span
-                    className={`inline-flex px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${statusTone}`}
-                  >
-                    Completed
-                  </span>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span
+                      className={`inline-flex px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${statusTone}`}
+                    >
+                      Completed
+                    </span>
+                    {draftBoardButton}
+                  </div>
                   <h1 className="heading-section mt-4 text-foreground">Draft complete</h1>
                   <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
                     {displayDraftTitle} is finalised with {displayCurrentPick} of{' '}
@@ -742,7 +757,8 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  {draftBoardButton}
                   {activeDraft.leagueId && activeDraft.status !== 'LIVE' ? (
                     <Link
                       href={`/drafts/practice?leagueId=${encodeURIComponent(String(activeDraft.leagueId))}`}
@@ -981,6 +997,17 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
             </div>
           </div>
         )}
+
+        {isDraftBoardOpen ? (
+          <LiveDraftBoardModal
+            draft={activeDraft}
+            participants={participants}
+            picks={picks}
+            positionLimits={draftPositionLimits}
+            viewerUserId={userId}
+            onClose={() => setIsDraftBoardOpen(false)}
+          />
+        ) : null}
       </div>
     </DraftErrorBoundary>
   );
