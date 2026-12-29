@@ -8,9 +8,11 @@ import {
   createAflTradeAcquisitionSpellRegistrationRule,
   createAflTradeAppearanceMembershipSpell,
 } from '@/server/aflTradeIntelligence/outcomes/acquisitionSpellRegistrationContracts';
+import { PostgresAflTradeHpnPavCalculationRepository } from '@/server/aflTradeIntelligence/modeling/postgresHpnPavCalculationRepository';
 import { PostgresAflTradeAcquisitionSpellRegistrationRepository } from '@/server/aflTradeIntelligence/outcomes/postgresAcquisitionSpellRegistrationRepository';
 import { createSyntheticAcquisitionPlayerPromotion } from '../testUtils/acquisitionPlayerPromotionFixture';
 import { buildAppearanceMembershipHpnInputFixture } from '../testUtils/appearanceMembershipHpnInputFixture';
+import { createOvertakenOutcomeSqlClient } from '../testUtils/overtakenOutcomeSqlClient';
 import { bindTestEvidenceStore } from '../testUtils/testEvidenceStore';
 import { registerOutcomesSchema } from './outcomesSchemaHarness';
 import {
@@ -111,8 +113,18 @@ const instant = async () => {
 // membership and HPN owners execute without replacing database guards. No player has a promoted
 // entry event: season PAV is attributed through appearance-membership (v3) spells only.
 it('builds, calculates and reloads season HPN PAV attributed through appearance-membership spells', async () => {
-  const { approve, built, calculations, proposals, repository, request, scope, spells } =
-    await buildAppearanceMembershipHpnInputFixture({ pool, client, instant });
+  const {
+    approve,
+    built,
+    calculations,
+    method,
+    methodAuthority,
+    proposals,
+    repository,
+    request,
+    scope,
+    spells,
+  } = await buildAppearanceMembershipHpnInputFixture({ pool, client, instant });
   expect(built.idempotentReplay).toBe(false);
   const players = built.inputSet.content.rows.filter((row) => row.kind === 'player_match_stats');
   expect(players).toHaveLength(4);
@@ -142,7 +154,12 @@ it('builds, calculates and reloads season HPN PAV attributed through appearance-
     inputSet: built.inputSet,
     idempotentReplay: true,
   });
-  const finalized = await calculations.calculateAndPersist(read, scope);
+  // Another session registers the method after this calculation has started.
+  const overtaken = new PostgresAflTradeHpnPavCalculationRepository(
+    createOvertakenOutcomeSqlClient(pool, () => calculations.registerMethod(method, scope)),
+    methodAuthority
+  );
+  const finalized = await overtaken.calculateAndPersist(read, scope);
   expect(finalized.calculation.content.valueUnit).toBe('season_pav');
   expect(
     finalized.calculation.content.players.map((player) => player.spellVersionId).sort()

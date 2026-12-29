@@ -10,6 +10,7 @@ import {
 import { deriveAflTradeAppearanceMembershipSpells } from '@/server/aflTradeIntelligence/outcomes/appearanceMembershipSpellDerivation';
 import { PostgresAflTradeAcquisitionSpellRegistrationRepository } from '@/server/aflTradeIntelligence/outcomes/postgresAcquisitionSpellRegistrationRepository';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
+import { createOvertakenOutcomeSqlClient } from '../testUtils/overtakenOutcomeSqlClient';
 import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
 const { pool } = registerOutcomesSchema('appearance_membership');
@@ -771,4 +772,60 @@ it('withdraws a window whose boundary appearance loses its current player identi
     client.release();
   }
   expect(await isCurrent(spellVersionId)).toBe(false);
+});
+
+it('registers a spell whose rule another session registers after this one has started', async () => {
+  await seedLaterAppearances({
+    season: 2024,
+    batch: 'fact-batch:synthetic-2024',
+    matches: [{ id: 'match:2024:r1', at: '2024-03-20' }],
+    players: ['player:late-rule'],
+    facts: [
+      {
+        factId: 'fact:late-rule:r1',
+        player: 'player:late-rule',
+        club: 'club:a',
+        match: 'match:2024:r1',
+        at: '2024-03-20T08:00:00.000Z',
+      },
+    ],
+  });
+  const lateRule = createAflTradeAppearanceMembershipSpellRule({
+    ...rule.content,
+    ruleVersion: 'synthetic-late-rule-v1',
+  });
+  await pool.query(
+    `INSERT INTO outcome_review_decision
+    (decision_id,subject_type,subject_id,decision,rationale,evidence_json,decided_by,decided_at)
+    VALUES ('late-rule-approval','acquisition_spell_rule',$1,'approved',
+      'Synthetic late rule',$2::jsonb,'synthetic-reviewer','2026-09-03T00:00:00.000Z')`,
+    [lateRule.ruleId, canonicalizeAflTradeJson(lateRule)]
+  );
+  const appearance = {
+    appearanceFactId: 'fact:late-rule:r1',
+    matchId: 'match:2024:r1',
+    date: '2024-03-20',
+  };
+  const spell = createAflTradeAppearanceMembershipSpell({
+    ...execution,
+    playerId: 'player:late-rule',
+    clubId: 'club:a',
+    seasonYear: 2024,
+    firstAppearance: appearance,
+    lastAppearance: appearance,
+    ruleId: lateRule.ruleId,
+    version: 1,
+    supersedesSpellVersionId: null,
+    createdAt: await proposalTime(),
+  });
+  await approveSpell(spell, 'late-rule-spell-approval');
+  const overtaken = new PostgresAflTradeAcquisitionSpellRegistrationRepository(
+    createOvertakenOutcomeSqlClient(pool, () =>
+      repository.registerReviewedRule(lateRule, 'late-rule-approval', execution)
+    ),
+    { read: async () => ruleBytes }
+  );
+  await expect(
+    overtaken.registerReviewedSpell(spell, 'late-rule-spell-approval', execution)
+  ).resolves.toEqual(spell);
 });

@@ -459,6 +459,13 @@ export class PostgresAflTradePrivateValuationHpnPreparation {
     const effectiveThrough = await this.loadEffectiveThrough(
       bindings.map(({ content }) => content.normalizationRunId)
     );
+    // The calculation runs inside the transaction below, so its method must be registered by that
+    // transaction's start.
+    const { method } = await this.dependencies.methodAuthority.loadExact(methodId);
+    await new PostgresAflTradeHpnPavCalculationRepository(
+      this.client,
+      this.dependencies.methodAuthority
+    ).registerMethod(method, { environment: 'non_production' });
     const { inputSet, calculation } = await this.client.transaction(async (transaction) => {
       await this.renewClaimInTransaction(transaction, claim);
       if ((await loadFactualRun(transaction)) !== factualRunId) {
