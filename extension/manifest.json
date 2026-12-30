@@ -1,9 +1,15 @@
 {
   "manifest_version": 3,
-  "name": "Statly Companion: AFL 9-Cat Fantasy",
+  "name": "Statly Companion: Fantasy Footy",
   "short_name": "Statly",
-  "version": "1.0.0",
-  "description": "1-click AFL fantasy league migration to Statly, 9-Cat player value & availability badges across Australian AFL sites, and live H2H matchup scores.",
+  "version": "1.1.0",
+  "description": "See each AFL player's Statly rank on stats sites, follow your live matchup, and move a fantasy league to Statly.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
   "permissions": ["activeTab", "scripting", "storage"],
   "host_permissions": ["https://fantasy.statly.com.au/*", "http://localhost:3000/*"],
   "background": {
@@ -12,7 +18,12 @@
   },
   "action": {
     "default_title": "Statly Companion",
-    "default_popup": "popup.html"
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png"
+    }
   },
   "content_scripts": [
     {

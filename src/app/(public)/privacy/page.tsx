@@ -16,13 +16,13 @@ export default function PrivacyPolicyPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-10">
       <h1 className="heading-page mb-6">Privacy policy</h1>
-      <p className="text-sm text-muted-foreground mb-8">Last updated: 26 December 2026</p>
+      <p className="text-sm text-muted-foreground mb-8">Last updated: 30 December 2026</p>
 
       <section className="prose prose-neutral">
         <p>
           Statly (&quot;we&quot;, &quot;us&quot;, or &quot;our&quot;) is committed to protecting
           your privacy. This privacy policy explains how we collect, use, disclose, and safeguard
-          your information when you use our website, mobile apps and services.
+          your information when you use our website, mobile apps, browser extension and services.
         </p>
 
         <h2>Information we collect</h2>
@@ -59,7 +59,9 @@ export default function PrivacyPolicyPage() {
         <ul>
           <li>
             Google runs our account sign-in through Firebase Authentication, and hosts the website
-            and its database on Google Cloud.
+            and its database on Google Cloud. If you import a league from a screenshot, we send the
+            image to Google&apos;s Gemini service to read the league, team and coach names and the
+            ladder positions. We do not keep the image.
           </li>
           <li>Redis Cloud passes live draft and chat updates between our servers.</li>
           <li>
@@ -111,6 +113,39 @@ export default function PrivacyPolicyPage() {
         <p>
           The apps have no advertising. We do not track you across other companies&apos; apps or
           websites, and we do not sell your information.
+        </p>
+
+        <h2>Browser extension</h2>
+        <p>
+          Statly Companion adds Statly ranks to player names on the footy sites it lists. It looks
+          for the names inside your browser. When you open one of those sites, the extension may ask
+          us for the latest ranks, but it does not tell us which site or page you are on.
+        </p>
+        <ul>
+          <li>
+            When you connect your account, the extension holds a sign-in token that lasts about an
+            hour. It sends us the token and your chosen league to load your league&apos;s ranks and
+            matchup, and keeps a copy of them. Your browser forgets the token and the copy when you
+            disconnect or close the browser.
+          </li>
+          <li>
+            Your browser remembers your chosen league until you disconnect, and whether ranks are on
+            until you remove the extension.
+          </li>
+          <li>
+            Ranks are added to the page you are reading, with who has the player in your league. The
+            site you are on could read them.
+          </li>
+          <li>
+            When you import a league from its ladder, the extension reads the page in front of you
+            for the league, team and coach names and the ladder positions. They stay in your browser
+            until you create the league on Statly.
+          </li>
+        </ul>
+        <p>
+          We use what the extension handles only for these features. We do not sell it or use it for
+          advertising. Our use of it follows the Chrome Web Store User Data Policy, including the
+          Limited Use requirements.
         </p>
 
         <h2>Reports and blocks</h2>

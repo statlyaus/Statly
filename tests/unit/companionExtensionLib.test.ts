@@ -790,4 +790,25 @@ describe('companion extension popup control hub', () => {
     expect(shown.body).toContain(body);
     expect(shown.body).toContain('using your league’s categories');
   });
+
+  it('says to paste the ladder when the page has none to read', async () => {
+    const html = readFileSync(resolve(__dirname, '../../extension/popup.html'), 'utf8');
+    document.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
+    const create = vi.fn();
+    await initCompanionPopup(document, {
+      runtime: {
+        lastError: null,
+        sendMessage: (_msg: unknown, cb: (s: unknown) => void) => cb({}),
+      },
+      tabs: { query: async () => [{ id: 1 }], create },
+      scripting: {
+        executeScript: async () => [{ result: { title: 'News', bodyHtml: '<p>Hi</p>' } }],
+      },
+    });
+    document.getElementById('importDomBtn')!.click();
+    const status = document.getElementById('importStatus')!;
+    await vi.waitFor(() => expect(status.textContent).toContain('copy the ladder and paste it'));
+    expect(status.hidden).toBe(false);
+    expect(create).not.toHaveBeenCalled();
+  });
 });

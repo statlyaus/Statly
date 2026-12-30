@@ -69,6 +69,8 @@ authority when a document and implementation disagree; fix the document in the s
   jobs, socket server and worker error reporting, and the Sentry settings only the owner can make.
 - [Phone app release](runbooks/mobile-release.md) — store accounts, signing, submission, and the privacy,
   rating and review answers for the App Store and Google Play.
+- [Browser extension release](runbooks/extension-release.md) — building the package, and the listing and
+  privacy answers for the Chrome Web Store.
 
 ## Subsystem guides
 

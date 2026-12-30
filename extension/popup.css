@@ -45,16 +45,8 @@ body {
 }
 
 .brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: 6px;
-  background: var(--sun);
-  color: var(--ink);
-  font-weight: 900;
-  font-size: 15px;
 }
 
 .brand-title {

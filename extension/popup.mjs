@@ -36,7 +36,6 @@ export async function initCompanionPopup(
   const matchupBadge = doc.getElementById('matchupBadge');
   const matchupBody = doc.getElementById('matchupBody');
   const importDomBtn = doc.getElementById('importDomBtn');
-  const importScreenshotBtn = doc.getElementById('importScreenshotBtn');
   const importStatus = doc.getElementById('importStatus');
   const badgesToggle = doc.getElementById('badgesToggle');
 
@@ -287,7 +286,6 @@ export async function initCompanionPopup(
   importDomBtn.addEventListener('click', async () => {
     setImportNotice('Scanning visible ladder or team list…');
     importDomBtn.disabled = true;
-    importScreenshotBtn.hidden = true;
 
     try {
       const [activeTab] = await chromeApi.tabs.query({ active: true, currentWindow: true });
@@ -310,18 +308,10 @@ export async function initCompanionPopup(
 
       const extracted = extractLeagueFromDocument(parsedDoc);
       if (!extracted.teams || extracted.teams.length < 2) {
-        if (currentState.connected) {
-          importScreenshotBtn.hidden = false;
-          setImportNotice(
-            'Could not find a plain HTML ladder table on this page. Click "Use screenshot parser" to read the visible screen with AI.',
-            true
-          );
-        } else {
-          setImportNotice(
-            'Could not find a ladder table on this page. Open your league standings table, or connect Statly to use screenshot import.',
-            true
-          );
-        }
+        setImportNotice(
+          'Could not find a ladder on this page. Open your league’s ladder and try again, or copy the ladder and paste it when you create the league on Statly.',
+          true
+        );
         return;
       }
 
@@ -336,18 +326,6 @@ export async function initCompanionPopup(
     } finally {
       importDomBtn.disabled = false;
     }
-  });
-
-  importScreenshotBtn.addEventListener('click', async () => {
-    importScreenshotBtn.disabled = true;
-    setImportNotice('Capturing visible ladder and parsing teams…');
-    const res = await sendMessage({ type: 'SCREENSHOT_FALLBACK_IMPORT' });
-    importScreenshotBtn.disabled = false;
-    if (!res?.ok) {
-      setImportNotice(res?.error || 'Screenshot import failed.', true);
-      return;
-    }
-    globalThis.close?.();
   });
 
   const initial = await sendMessage({ type: 'GET_POPUP_STATE' });
