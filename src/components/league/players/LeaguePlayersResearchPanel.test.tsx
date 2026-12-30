@@ -266,7 +266,7 @@ describe('LeaguePlayersResearchPanel', () => {
     );
   });
 
-  it('shows full research before a draft is scheduled and explains when shortlist sync unlocks', async () => {
+  it('shows full research before a draft is scheduled and says when the watchlist and queue open', async () => {
     authenticatedFetchMock.mockResolvedValueOnce({
       ok: true,
       json: async () => makeResearchPayload(null),
@@ -276,9 +276,7 @@ describe('LeaguePlayersResearchPanel', () => {
 
     expect(await screen.findByText('Nick Daicos')).toBeInTheDocument();
     expect(
-      screen.getByText(
-        /Watchlist and pre-draft queue unlock once your commissioner schedules the draft/i
-      )
+      screen.getByText(/watchlist and queue open once your commissioner sets the draft time/)
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Compare Nick Daicos across seasons' })
@@ -335,7 +333,7 @@ describe('LeaguePlayersResearchPanel', () => {
     expect(screen.getByText('Nick Daicos')).toBeInTheDocument();
   });
 
-  it('renders the league-matched mock draft link, 9-cat squad build analyser, and persists private watchlist notes', async () => {
+  it('renders the league-matched mock draft link, squad build analyser, and persists private watchlist notes', async () => {
     const payload = makeResearchPayload();
     payload.data.queuePlayerIds = ['p-daicos'];
     payload.data.watchedPlayerIds = ['p-daicos'];
@@ -364,8 +362,8 @@ describe('LeaguePlayersResearchPanel', () => {
     const mockLink = await screen.findByRole('link', { name: 'Practice mock draft' });
     expect(mockLink).toHaveAttribute('href', '/drafts/practice?leagueId=league-1');
 
-    // 9-cat squad build analyser renders for queued/watched targets
-    expect(screen.getByRole('region', { name: '9-cat squad build analyser' })).toBeInTheDocument();
+    // Squad build analyser renders for queued/watched targets
+    expect(screen.getByRole('region', { name: 'Squad build analyser' })).toBeInTheDocument();
 
     // Open research drawer and save updated note
     fireEvent.click(
@@ -416,5 +414,85 @@ describe('LeaguePlayersResearchPanel', () => {
     ).toBeInTheDocument();
     expect(within(drawer).queryByText('Saved to your watchlist.')).not.toBeInTheDocument();
     expect(noteInput).toHaveValue('Must target early');
+  });
+
+  describe('once the draft is over', () => {
+    const completed = { id: 'draft-1', status: 'COMPLETED', canWatchlist: false, canQueue: false };
+
+    function makeOwnedPayload() {
+      const payload = makeResearchPayload(completed);
+      const [daicos] = payload.data.players;
+      return {
+        ...payload,
+        data: {
+          ...payload.data,
+          players: [
+            {
+              ...daicos,
+              leagueStatus: {
+                kind: 'owned',
+                label: 'Owned by Bay 13 Bruisers',
+                action: {
+                  label: 'Trade',
+                  href: '/leagues/league-1/trades?playerId=p-daicos&ownerMemberId=member-2',
+                },
+              },
+            },
+            {
+              ...daicos,
+              id: 'p-houston',
+              name: 'Dan Houston',
+              leagueStatus: {
+                kind: 'free_agent',
+                label: 'Free agent',
+                action: {
+                  label: 'Add',
+                  href: '/leagues/league-1?tab=waivers&playerId=p-houston&action=claim',
+                },
+              },
+            },
+          ],
+        },
+      };
+    }
+
+    it('lists owned players beside free agents and narrows by ownership', async () => {
+      authenticatedFetchMock.mockResolvedValue({ ok: true, json: async () => makeOwnedPayload() });
+      render(<LeaguePlayersResearchPanel league={sampleLeague} currentUserId="user-1" />);
+
+      const daicos = { name: 'Nick Daicos, view multi-year stats' };
+      expect(await screen.findByRole('button', daicos)).toBeInTheDocument();
+      const ownership = screen.getByLabelText('Ownership');
+      expect(ownership).toHaveValue('ALL');
+
+      fireEvent.change(ownership, { target: { value: 'free_agent' } });
+
+      await waitFor(() => expect(screen.queryByRole('button', daicos)).not.toBeInTheDocument());
+      expect(
+        screen.getByRole('button', { name: 'Dan Houston, view multi-year stats' })
+      ).toBeInTheDocument();
+    });
+
+    it('offers the trade from the research drawer of an owned player', async () => {
+      authenticatedFetchMock.mockResolvedValue({ ok: true, json: async () => makeOwnedPayload() });
+      render(<LeaguePlayersResearchPanel league={sampleLeague} currentUserId="user-1" />);
+
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Nick Daicos, view multi-year stats' })
+      );
+
+      expect(await screen.findByRole('link', { name: 'Trade for Nick Daicos' })).toHaveAttribute(
+        'href',
+        '/leagues/league-1/trades?playerId=p-daicos&ownerMemberId=member-2'
+      );
+    });
+  });
+
+  it('has no ownership filter before the draft', async () => {
+    authenticatedFetchMock.mockResolvedValue({ ok: true, json: async () => makeResearchPayload() });
+    render(<LeaguePlayersResearchPanel league={sampleLeague} currentUserId="user-1" />);
+
+    await screen.findByRole('button', { name: 'Nick Daicos, view multi-year stats' });
+    expect(screen.queryByLabelText('Ownership')).not.toBeInTheDocument();
   });
 });

@@ -117,6 +117,7 @@ export function ResearchPhoneRow({
     describePositionChange(player.position, player.previousPosition).badgeLabel,
     describeClubChange(player.club, resolveTransferSourceClub(player))?.badgeLabel,
     formatByeRoundsBadge(player.byeRounds),
+    player.leagueStatus?.label,
     isQueued ? 'Queued' : null,
     isWatched ? 'Watchlist' : null,
     isCompared ? 'Pinned' : null,

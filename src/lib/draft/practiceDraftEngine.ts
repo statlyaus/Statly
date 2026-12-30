@@ -12,6 +12,12 @@ import {
   noOpenRosterSpotMessage,
   type RosterSlotAllocation,
 } from '@/lib/draft/autoPickRosterFit';
+import {
+  FANTASY_CATEGORIES,
+  type FantasyCategoryKey,
+  type ScoringStatKey,
+} from '@/types/fantasyCategories';
+import type { CategoryDirection } from '@/types/leagues';
 
 export type PracticeDraftFormat = 'SNAKE' | 'LINEAR';
 
@@ -21,7 +27,18 @@ export type BotPersonality = 'BALANCED' | 'MIDFIELD_HEAVY' | 'RUCK_EARLY' | 'VAL
 
 export type PracticeBotSpeed = 'INSTANT' | 'FAST' | 'REALISTIC';
 
-export const PRACTICE_NINE_CATEGORIES = [
+export type PracticeCategoryKey = FantasyCategoryKey;
+
+export interface PracticeCategory {
+  key: PracticeCategoryKey;
+  short: string;
+  label: string;
+  /** Set when the lower total wins the category. */
+  lowWins?: true;
+}
+
+/** What a practice draft with no league behind it scores. */
+export const PRACTICE_NINE_CATEGORIES: readonly PracticeCategory[] = [
   { key: 'goals', short: 'GLS', label: 'Goals' },
   { key: 'tackles', short: 'TCK', label: 'Tackles' },
   { key: 'inside50s', short: 'I50', label: 'Inside 50s' },
@@ -31,24 +48,27 @@ export const PRACTICE_NINE_CATEGORIES = [
   { key: 'contestedPossessions', short: 'CP', label: 'Contested Poss.' },
   { key: 'effectiveDisposals', short: 'ED', label: 'Effective Disp.' },
   { key: 'scoreInvolvements', short: 'SI', label: 'Score Involv.' },
-] as const;
+];
 
-export type PracticeCategoryKey = (typeof PRACTICE_NINE_CATEGORIES)[number]['key'];
-
-export interface PracticeDraftPlayerStats {
-  disposals: number | null;
-  goals: number | null;
-  tackles: number | null;
-  marks: number | null;
-  hitouts: number | null;
-  inside50s: number | null;
-  intercepts: number | null;
-  contestedMarks: number | null;
-  rebound50s: number | null;
-  contestedPossessions: number | null;
-  effectiveDisposals: number | null;
-  scoreInvolvements: number | null;
+/** A league's own categories, named as the practice room names them. */
+export function toPracticeCategories(
+  keys: readonly FantasyCategoryKey[],
+  directions: Partial<Record<FantasyCategoryKey, CategoryDirection>>
+): readonly PracticeCategory[] {
+  if (keys.length === 0) return PRACTICE_NINE_CATEGORIES;
+  return keys.map((key) => {
+    const known = PRACTICE_NINE_CATEGORIES.find((category) => category.key === key);
+    const { label, abbrev } = FANTASY_CATEGORIES[key];
+    return {
+      key,
+      short: known?.short ?? abbrev ?? label,
+      label: known?.label ?? label,
+      ...(directions[key] === 'LOW_WINS' && { lowWins: true as const }),
+    };
+  });
 }
+
+export type PracticeDraftPlayerStats = Partial<Record<ScoringStatKey, number | null>>;
 
 export interface PracticeDraftPlayer {
   id: string;
@@ -56,16 +76,45 @@ export interface PracticeDraftPlayer {
   club: string;
   position: string;
   games: number;
-  /** 9-category Z-score sum from latest stats season, or null for unranked/rookie players. */
+  /** Z-score sum over the draft's categories, or null for unranked/rookie players. */
   overall: number | null;
   /** 1-based overall rank in the loaded pool. */
   rank: number;
   /** Per-game averages from the latest stats season for draft evaluation. */
   perGame?: PracticeDraftPlayerStats;
-  /** Per-category Z-scores from the 9-category rankings model. */
+  /**
+   * Z-scores by category. The loaded pool holds every category on offer, higher always better;
+   * `scorePracticePool` narrows it to one draft's categories and their directions.
+   */
   categoryZ?: Partial<Record<PracticeCategoryKey, number | null>>;
   /** Home-and-away AFL bye rounds for the player's club (e.g. [14] or [3, 14]). */
   byeRounds?: number[];
+}
+
+/** The pool as these categories value it: Z-scores, totals and ranks, best first. */
+export function scorePracticePool(
+  pool: readonly PracticeDraftPlayer[],
+  categories: readonly PracticeCategory[]
+): PracticeDraftPlayer[] {
+  return pool
+    .map((player) => {
+      if (!player.categoryZ) return player;
+      const categoryZ: NonNullable<PracticeDraftPlayer['categoryZ']> = {};
+      let overall: number | null = null;
+      for (const { key, lowWins } of categories) {
+        const z = player.categoryZ[key];
+        if (typeof z !== 'number' || !Number.isFinite(z)) continue;
+        categoryZ[key] = lowWins ? -z : z;
+        overall = (overall ?? 0) + (lowWins ? -z : z);
+      }
+      return { ...player, categoryZ, overall };
+    })
+    .sort(
+      (a, b) =>
+        (b.overall ?? Number.NEGATIVE_INFINITY) - (a.overall ?? Number.NEGATIVE_INFINITY) ||
+        a.rank - b.rank
+    )
+    .map((player, index) => ({ ...player, rank: index + 1 }));
 }
 
 export interface PracticeDraftPreset {
@@ -127,6 +176,12 @@ export interface PracticeDraftConfig {
   pickSeconds: number; // 0 = untimed
   botSpeed: PracticeBotSpeed;
   seed: number;
+  /** The league's categories; none means the usual nine, as does a draft saved before this. */
+  categories?: readonly PracticeCategory[];
+}
+
+export function practiceCategoriesOf(config: PracticeDraftConfig): readonly PracticeCategory[] {
+  return config.categories ?? PRACTICE_NINE_CATEGORIES;
 }
 
 export interface PracticeDraftTeam {
@@ -551,9 +606,10 @@ export function getPicksUntilUserTurn(state: PracticeDraftState): number | null 
 }
 
 export function computeTeamCategoryProfile(
-  team: PracticeDraftTeam | null
+  team: PracticeDraftTeam | null,
+  categories: readonly PracticeCategory[] = PRACTICE_NINE_CATEGORIES
 ): Record<PracticeCategoryKey, number> {
-  const totals = Object.fromEntries(PRACTICE_NINE_CATEGORIES.map((cat) => [cat.key, 0])) as Record<
+  const totals = Object.fromEntries(categories.map((cat) => [cat.key, 0])) as Record<
     PracticeCategoryKey,
     number
   >;
@@ -561,7 +617,7 @@ export function computeTeamCategoryProfile(
   for (const pick of team.picks) {
     const zMap = pick.player.categoryZ;
     if (!zMap) continue;
-    for (const cat of PRACTICE_NINE_CATEGORIES) {
+    for (const cat of categories) {
       const z = zMap[cat.key];
       if (typeof z === 'number' && Number.isFinite(z)) {
         totals[cat.key] += z;
@@ -586,10 +642,9 @@ export function computeRecommendedPicks(
   const legal = allPlayers.filter((p) => !draftedSet.has(p.id) && fits(p.position));
   if (legal.length === 0) return [];
 
-  const profile = computeTeamCategoryProfile(team);
-  const weakestCats = [...PRACTICE_NINE_CATEGORIES]
-    .sort((a, b) => profile[a.key] - profile[b.key])
-    .slice(0, 3);
+  const categories = practiceCategoriesOf(state.config);
+  const profile = computeTeamCategoryProfile(team, categories);
+  const weakestCats = [...categories].sort((a, b) => profile[a.key] - profile[b.key]).slice(0, 3);
   const lineCounts = countPrimaryLineCoverage(team);
 
   const scored = legal.slice(0, 40).map((player) => {
@@ -658,6 +713,7 @@ export interface PracticeLeaguePreset {
   positionLimits: DraftPositionLimits;
   format: PracticeDraftFormat;
   userDraftSlot?: number | null;
+  categories?: readonly PracticeCategory[];
 }
 
 export interface PracticePositionalCliff {
@@ -669,7 +725,7 @@ export interface PracticePositionalCliff {
 
 /**
  * Effective Z-score for a player after excluding any punted categories.
- * When `punted` is empty, returns the player's standard 9-cat `overall`.
+ * When `punted` is empty, returns the player's `overall`.
  */
 export function getEffectiveOverall(
   player: PracticeDraftPlayer,
@@ -681,9 +737,8 @@ export function getEffectiveOverall(
   if (!zMap) return player.overall;
   let total = 0;
   let counted = 0;
-  for (const cat of PRACTICE_NINE_CATEGORIES) {
-    if (punted.includes(cat.key)) continue;
-    const z = zMap[cat.key];
+  for (const [key, z] of Object.entries(zMap)) {
+    if (punted.includes(key as PracticeCategoryKey)) continue;
     if (typeof z === 'number' && Number.isFinite(z)) {
       total += z;
       counted += 1;
@@ -796,12 +851,13 @@ export function buildPracticeDraftReportCard(state: PracticeDraftState): Practic
   const userTeam = state.teams.find((t) => t.isUser);
   if (!userSummary || !userTeam) return null;
 
+  const categories = practiceCategoriesOf(state.config);
   const profiles = state.teams.map((team) => ({
     teamId: team.id,
-    profile: computeTeamCategoryProfile(team),
+    profile: computeTeamCategoryProfile(team, categories),
   }));
 
-  const categoryRanks: PracticeCategoryRank[] = PRACTICE_NINE_CATEGORIES.map((cat) => {
+  const categoryRanks: PracticeCategoryRank[] = categories.map((cat) => {
     const sorted = [...profiles].sort((a, b) => b.profile[cat.key] - a.profile[cat.key]);
     const rank = sorted.findIndex((entry) => entry.teamId === userTeam.id) + 1;
     const totalZ = profiles.find((entry) => entry.teamId === userTeam.id)?.profile[cat.key] ?? 0;

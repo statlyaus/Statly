@@ -4,7 +4,7 @@ import { PRIVATE_NO_STORE_HEADERS, successResponse, errorResponse } from '@/lib/
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
-import { LAST_LEAGUE_ID_COOKIE, parseLeaguePreference } from '@/lib/uiPreferences';
+import { LAST_LEAGUE_ID_COOKIE, parseLeagueScope } from '@/lib/uiPreferences';
 import {
   getDraftHistoryList,
   parseDraftHistoryLimit,
@@ -25,8 +25,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     userId = authenticatedUserId;
 
     const url = new URL(request.url);
-    const selectedLeagueId = parseLeaguePreference(
-      url.searchParams.get('leagueId') ?? request.cookies.get(LAST_LEAGUE_ID_COOKIE)?.value
+    const selectedLeagueId = parseLeagueScope(
+      url.searchParams.get('leagueId'),
+      request.cookies.get(LAST_LEAGUE_ID_COOKIE)?.value
     );
     const draftHistory = await getDraftHistoryList(prisma, userId, {
       limit: parseDraftHistoryLimit(url.searchParams.get('limit')),

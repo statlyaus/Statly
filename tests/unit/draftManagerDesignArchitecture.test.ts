@@ -46,9 +46,9 @@ describe('draft manager design architecture', () => {
   it('keeps the create-draft controls and behavior hooks intact', () => {
     const draftManagerSource = source();
 
-    expect(draftManagerSource).toContain('Prepare the league draft room');
+    expect(draftManagerSource).toContain('Set up the league draft');
     expect(draftManagerSource).toContain('Prepare draft settings');
-    expect(draftManagerSource).toContain('Join Draft Room');
+    expect(draftManagerSource).toContain('Enter draft room');
     expect(draftManagerSource).toContain('Draft start time');
     expect(draftManagerSource).toContain('Format and clock');
     expect(draftManagerSource).toContain('Draft order');

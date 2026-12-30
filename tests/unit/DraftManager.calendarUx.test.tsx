@@ -74,7 +74,7 @@ describe('DraftManager calendar UX', () => {
     });
     expect(apiMocks.fetchApi).toHaveBeenCalledWith('leagues/league-1/draft');
 
-    expect(screen.getByText('Prepare the league draft room')).toBeInTheDocument();
+    expect(screen.getByText('Set up the league draft')).toBeInTheDocument();
     expect(screen.getByText('Draft setup preview')).toBeInTheDocument();
     expect(screen.getByText('18 roster spots per team, 4 bench')).toBeInTheDocument();
 

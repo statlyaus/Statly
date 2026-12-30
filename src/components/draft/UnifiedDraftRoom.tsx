@@ -11,11 +11,12 @@ import PickFeed from '@/components/draft/PickFeed';
 import { PickAnnouncer } from '@/components/draft/PickAnnouncer';
 import { ResearchPhoneList } from '@/components/league/players/ResearchPhoneList';
 import { useLeagueSocialWidget } from '@/components/league/social/LeagueSocialWidgetProvider';
-import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
+import { buttonStyles, focusOutline, textLinkStyles } from '@/components/ui/controlStyles';
 import DraftErrorBoundary from '@/components/ui/ErrorBoundary';
 import { useDraft } from '@/contexts/DraftContext';
 import { useFocusTrap } from '@/hooks/useAccessibility';
 import { useIsPhone } from '@/hooks/useIsPhone';
+import { isDraftBeforeStart } from '@/lib/draftRoomSequencing';
 import { countDraftedByLine } from '@/lib/players/positionalVorp';
 import { isAvoidWatchlistNote } from '@/lib/players/watchlistNotes';
 import { cn } from '@/lib/utils';
@@ -229,12 +230,14 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   const feedParticipants = useMemo(() => toFeedParticipants(participants), [participants]);
   const userMemberId = me?.id || '';
   const draftState = draft.draft;
-  const draftStatus = draftState?.status ?? 'LOBBY';
+  const draftStatus = isDraftBeforeStart(draftState?.status)
+    ? 'SCHEDULED'
+    : (draftState?.status ?? 'LOBBY');
   const totalRounds =
     draftState && draftState.totalPicks > 0 && participants.length > 0
       ? Math.ceil(draftState.totalPicks / participants.length)
       : 0;
-  // Starters count per drafting team; drafted starters leave the pool, so they shift the baseline.
+  // Starters count per drafting team, never the league's maximum, as in the Players tab; drafted starters leave the pool, so they shift the baseline.
   const draftPositionLimits = draft.positionLimits;
   const vorpConfig = useMemo(
     () => ({
@@ -495,6 +498,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
     selectedCategories,
     categoryDirections,
     vorpConfig,
+    referenceYear: draft.seasonYear,
     selection: {
       canMakePick,
       hasSpot,
@@ -649,17 +653,17 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
           {/* Draft Status Banner */}
           {activeDraft.status !== 'LIVE' && (
             <DraftStatusBanner
-              status={activeDraft.status}
+              status={draftStatus}
               // Only a commissioner may start early; the server refuses everyone else.
               onStartDraft={isOwner ? draft.startDraft : undefined}
               isLoading={draft.isSaving}
-              startsAt={activeDraft.draftReadiness?.scheduledStartAt}
+              startsAt={draft.draftReadiness?.scheduledStartAt}
               timeZone={activeDraft.settings.timeZone}
             />
           )}
 
           {/* Bloodsucker leagues: the lobby draw (BR-04b); it renders nothing in other formats. */}
-          {activeDraft.status === 'SCHEDULED' && activeDraft.leagueId ? (
+          {draftStatus === 'SCHEDULED' && activeDraft.leagueId ? (
             <BloodsuckerDrawPanel
               leagueId={String(activeDraft.leagueId)}
               userId={userId}
@@ -695,9 +699,9 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                   </div>
                   <h1 className="heading-section mt-4 text-foreground">Draft complete</h1>
                   <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-                    {displayDraftTitle} is finalised with {displayCurrentPick} of{' '}
-                    {activeDraft.totalPicks} picks complete. Choose where to go next; the draft room
-                    remains below as a read-only reference.
+                    All {activeDraft.totalPicks} picks are in for{' '}
+                    {hasPlaceholderDraftName ? 'your league' : displayDraftTitle}. Choose where to
+                    go next. The draft room stays below for you to look back on.
                   </p>
                   <p className="mt-3 text-sm font-medium text-foreground">
                     Your roster: {filledRosterSlots} of {rosterSlots.length} slots filled.
@@ -748,9 +752,21 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
                     >
                       {draftStatus}
                     </span>
-                    <span className="text-sm font-semibold text-foreground">
-                      {displayDraftTitle}
-                    </span>
+                    {activeDraft.leagueId ? (
+                      <Link
+                        href={leagueHubHref}
+                        className={cn(
+                          textLinkStyles,
+                          'text-sm max-md:inline-flex max-md:min-h-11 max-md:items-center'
+                        )}
+                      >
+                        {hasPlaceholderDraftName ? 'Your league' : displayDraftTitle}
+                      </Link>
+                    ) : (
+                      <span className="text-sm font-semibold text-foreground">
+                        {displayDraftTitle}
+                      </span>
+                    )}
                   </div>
                   <p className="mt-2 text-sm text-muted-foreground max-md:hidden">
                     {displayDraftSubtitle}

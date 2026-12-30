@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject } 
 
 import { fetchApi } from '@/lib/api';
 import { PERSISTED_PICK_BACKFILL_INTERVAL_MS } from '@/lib/draftBoardFreshness';
+import { isDraftBeforeStart } from '@/lib/draftRoomSequencing';
 import type { DraftPick } from '@/types/draft';
 
 import {
@@ -346,7 +347,7 @@ export function useDraftSync({
 
   const forceRefresh = useCallback(() => refreshSnapshot(false), [refreshSnapshot]);
 
-  const isScheduled = String(state.draft?.status ?? '').toUpperCase() === 'SCHEDULED';
+  const isScheduled = isDraftBeforeStart(state.draft?.status);
   const socketConnected = state.connection.status === 'connected';
   useEffect(() => {
     if (!isScheduled || socketConnected) return;

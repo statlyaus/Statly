@@ -30,6 +30,7 @@ export function useResearchPhoneList({
 }: PlayerGridProps) {
   const { searchQuery, positionFilter, sortBy, statSeason, statSeasons = [] } = filters;
   const { onSearchChange, onPositionFilterChange, onSortChange, onStatSeasonChange } = filters;
+  const { ownershipFilter = 'ALL', onOwnershipFilterChange } = filters;
   const { queuedPlayerIds, watchedPlayerIds } = selection;
 
   const [club, setClub] = useState('ALL');
@@ -51,6 +52,7 @@ export function useResearchPhoneList({
     bye,
     minGames,
     shortlist,
+    ownershipFilter,
     sortBy,
     reversed,
     season,
@@ -126,6 +128,7 @@ export function useResearchPhoneList({
     bye !== 'ALL',
     minGames > 0,
     shortlist !== 'ALL',
+    ownershipFilter !== 'ALL',
     punted.length > 0,
     sortBy !== 'statlyZ' || reversed,
     statBasis !== 'perGame',
@@ -179,6 +182,7 @@ export function useResearchPhoneList({
       setBye('ALL');
       setMinGames(0);
       setShortlist('ALL');
+      onOwnershipFilterChange?.('ALL');
       setPunted([]);
       setReversed(false);
       setStatBasis('perGame');

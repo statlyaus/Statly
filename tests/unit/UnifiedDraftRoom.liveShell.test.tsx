@@ -247,7 +247,7 @@ vi.mock('@/contexts/DraftContext', () => ({
     draft: normalizeDraftCore({
       id: 'draft-1',
       leagueId: 'league-1',
-      name: 'Test AFL Champions League - LIVE',
+      name: 'Test AFL Champions League',
       leagueSize: 2,
       draftType: 'SNAKE',
       timePerPick: 60,
@@ -364,7 +364,10 @@ describe('UnifiedDraftRoom live shell composition', () => {
     render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
 
     expect(screen.getByRole('banner', { name: 'Live draft status' })).toBeInTheDocument();
-    expect(screen.getByText('Test AFL Champions League - LIVE')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Test AFL Champions League' })).toHaveAttribute(
+      'href',
+      '/leagues/league-1'
+    );
     // The route's room bar holds the way out (tests/unit/draftRoomWayOut.test.tsx); not twice.
     expect(screen.queryByRole('link', { name: 'Back to drafts' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'History' })).toHaveAttribute(
@@ -376,10 +379,7 @@ describe('UnifiedDraftRoom live shell composition', () => {
     expect(screen.getByRole('complementary', { name: 'Pick feed' })).toBeInTheDocument();
     expect(screen.getByText('Draft queue panel')).toBeInTheDocument();
     expect(screen.getByText('Watchlist panel')).toBeInTheDocument();
-    expect(setLeagueContextSpy).toHaveBeenCalledWith(
-      'league-1',
-      'Test AFL Champions League - LIVE'
-    );
+    expect(setLeagueContextSpy).toHaveBeenCalledWith('league-1', 'Test AFL Champions League');
     fireEvent.click(screen.getByRole('button', { name: 'League chat' }));
     expect(openLeagueSocialSpy).toHaveBeenCalledWith({ view: 'chat' });
     expect(screen.queryByText('Draft analytics panel')).not.toBeInTheDocument();
@@ -871,7 +871,7 @@ describe('UnifiedDraftRoom live shell composition', () => {
 
     const { rerender } = render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
 
-    const analyser = screen.getByRole('region', { name: '9-cat squad build analyser' });
+    const analyser = screen.getByRole('region', { name: 'Squad build analyser' });
     expect(analyser).toHaveTextContent('Drafted (0)');
     const details = analyser.querySelector('details');
     expect(details).not.toHaveAttribute('open');
@@ -975,7 +975,7 @@ describe('UnifiedDraftRoom live shell composition', () => {
 
     const { rerender } = render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
 
-    const analyser = screen.getByRole('region', { name: '9-cat squad build analyser' });
+    const analyser = screen.getByRole('region', { name: 'Squad build analyser' });
     // Viewer leads Tackles (1st of 2) and trails Goals (2nd of 2)
     expect(analyser).toHaveTextContent('1st of 2');
     expect(analyser).toHaveTextContent('2nd of 2');
@@ -992,7 +992,7 @@ describe('UnifiedDraftRoom live shell composition', () => {
     // Remains mounted, open, and outside the inert background on COMPLETED drafts
     draftContext.status = 'COMPLETED';
     rerender(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
-    const completedAnalyser = screen.getByRole('region', { name: '9-cat squad build analyser' });
+    const completedAnalyser = screen.getByRole('region', { name: 'Squad build analyser' });
     expect(completedAnalyser.querySelector('details')).toHaveAttribute('open');
     expect(completedAnalyser.closest('[inert]')).toBeNull();
   });

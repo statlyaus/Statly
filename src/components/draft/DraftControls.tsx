@@ -50,7 +50,9 @@ const DraftControls = memo(function DraftControls({
   lastPick = null,
   onStatusChange,
 }: DraftControlsProps) {
-  const [isLoading, setIsLoading] = useState(false);
+  // The live status can move before the request answers, so the button names the action asked for.
+  const [pendingAction, setPendingAction] = useState<string | null>(null);
+  const isLoading = pendingAction !== null;
   const [isUndoing, setIsUndoing] = useState(false);
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [result, setResult] = useState<ActionResult | null>(null);
@@ -64,7 +66,6 @@ const DraftControls = memo(function DraftControls({
   const abortControllerRef = useRef<AbortController | null>(null);
   const isPaused = draftStatus === 'PAUSED';
   const actionLabel = isPaused ? 'Resume draft' : 'Pause draft';
-  const actionVerb = isPaused ? 'Resuming…' : 'Pausing…';
   const statusLabel = isPaused ? 'Draft paused' : 'Owner controls';
   const statusDescription = isPaused
     ? 'The clock is stopped. Resume when you want picks and auto-picks to continue.'
@@ -96,7 +97,7 @@ const DraftControls = memo(function DraftControls({
     if (!confirmed) return;
 
     setResult(null);
-    setIsLoading(true);
+    setPendingAction('Pausing…');
     try {
       // Create new AbortController for this request
       abortControllerRef.current = new AbortController();
@@ -121,7 +122,7 @@ const DraftControls = memo(function DraftControls({
       setResult({ tone: 'error', text: failureText('pause', error), target: draftStatus });
     } finally {
       if (!abortControllerRef.current?.signal.aborted) {
-        setIsLoading(false);
+        setPendingAction(null);
       }
       // Clear the controller reference after completion
       abortControllerRef.current = null;
@@ -138,7 +139,7 @@ const DraftControls = memo(function DraftControls({
     if (!confirmed) return;
 
     setResult(null);
-    setIsLoading(true);
+    setPendingAction('Resuming…');
     try {
       // Create new AbortController for this request
       abortControllerRef.current = new AbortController();
@@ -163,7 +164,7 @@ const DraftControls = memo(function DraftControls({
       setResult({ tone: 'error', text: failureText('resume', error), target: draftStatus });
     } finally {
       if (!abortControllerRef.current?.signal.aborted) {
-        setIsLoading(false);
+        setPendingAction(null);
       }
     }
   }, [draftId, draftStatus, onStatusChange, confirm]);
@@ -264,7 +265,7 @@ const DraftControls = memo(function DraftControls({
                 {isLoading ? (
                   <>
                     <Spinner size="sm" inherit />
-                    {actionVerb}
+                    {pendingAction}
                   </>
                 ) : (
                   actionLabel

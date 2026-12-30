@@ -70,6 +70,7 @@ export function useDraftManager({
   league,
   members,
   currentUserId,
+  onOpenPlayersResearch,
   onDraftCreated,
   onJoinDraftRoom,
 }: DraftManagerProps) {
@@ -78,6 +79,8 @@ export function useDraftManager({
   const [savingDraft, setSavingDraft] = useState(false);
   const [isLoadingDraft, setIsLoadingDraft] = useState(true);
   const [existingDraft, setExistingDraft] = useState<ExistingDraft | null>(null);
+  // The league page's readiness, until this tab reads its own: a draft made here changes it.
+  const [draftReadiness, setDraftReadiness] = useState(league.draftReadiness ?? null);
   const [error, setError] = useState<string | null>(null);
   // Creating the draft saves whatever this page shows, so it waits for the league's own settings.
   const [savedSettingsStatus, setSavedSettingsStatus] = useState<'loading' | 'loaded' | 'failed'>(
@@ -116,6 +119,7 @@ export function useDraftManager({
     try {
       const response = await fetchApi(`leagues/${league.id}/draft`);
       const data = response.data as LeagueDraftReadModel | undefined;
+      if (response.success && data?.draftReadiness) setDraftReadiness(data.draftReadiness);
       if (response.success && data?.draft) {
         setExistingDraft(toExistingDraft(data.draft));
       } else if (response.success) {
@@ -329,6 +333,8 @@ export function useDraftManager({
         setError('Failed to create draft');
       }
       console.error('Draft creation error:', error);
+      // The draft may exist by now: a manager who joined while this form was open can have made it.
+      await refreshDraftState();
     } finally {
       setSavingDraft(false);
     }
@@ -377,6 +383,7 @@ export function useDraftManager({
     league,
     members,
     currentUserId,
+    onOpenPlayersResearch,
     onDraftCreated,
     onJoinDraftRoom,
     showDraftSettings,
@@ -386,6 +393,7 @@ export function useDraftManager({
     isLoadingDraft,
     existingDraft,
     setExistingDraft,
+    draftReadiness,
     error,
     savedSettingsStatus,
     retrySavedSettings,

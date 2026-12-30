@@ -224,7 +224,7 @@ export class DraftProjectionService {
       throughSequence: draft.eventSequence,
       serverNow,
       state: {
-        name: `${draft.league.name || 'Draft'} - ${draft.status}`,
+        name: draft.league.name || 'Draft',
         status,
         currentPick: draft.currentPick,
         totalPicks: draft.totalPicks,

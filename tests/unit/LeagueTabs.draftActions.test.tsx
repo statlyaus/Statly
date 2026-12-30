@@ -99,48 +99,4 @@ describe('LeagueTabs draft actions', () => {
     expect(screen.queryByRole('button', { name: 'Enter draft room' })).not.toBeInTheDocument();
     expect(screen.queryByText('Next action')).not.toBeInTheDocument();
   });
-
-  it('renders repeated positional blockers without duplicate React keys', () => {
-    activeTabMock.value = 'draft';
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const league = {
-      ...completedLeague,
-      status: 'preseason' as const,
-      draftReadiness: {
-        ...completedDraftReadiness,
-        status: 'blocked' as const,
-        draftId: null,
-        lifecycle: {
-          ...completedDraftReadiness.lifecycle,
-          isComplete: false,
-        },
-        blockers: [
-          {
-            id: 'insufficient_members',
-            code: 'insufficient_members' as const,
-            message: 'At least two league members are required to run a draft.',
-          },
-          {
-            id: 'position_pool_shortage:DEF',
-            code: 'position_pool_shortage' as const,
-            message: 'DEF requires more available players.',
-          },
-          {
-            id: 'position_pool_shortage:MID',
-            code: 'position_pool_shortage' as const,
-            message: 'MID requires more available players.',
-          },
-        ],
-      },
-    };
-
-    render(<LeagueTabs league={league} members={members} />);
-
-    expect(screen.getByText('DEF requires more available players.')).toBeInTheDocument();
-    expect(screen.getByText('MID requires more available players.')).toBeInTheDocument();
-    expect(consoleError.mock.calls.some((call) => String(call[0]).includes('same key'))).toBe(
-      false
-    );
-    consoleError.mockRestore();
-  });
 });

@@ -757,6 +757,8 @@ export type AvailablePlayersHydration = {
   categoryDirections: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
   /** The league's starter counts per line, for positional VORP. */
   positionLimits: DraftPositionLimits | null;
+  /** The season being drafted, which "this year" and "last year" count from. */
+  seasonYear: number | null;
   statSeason: number | null;
   statSeasons: number[];
   draftReadiness: DraftOperationalReadiness | null;
@@ -820,6 +822,7 @@ export async function loadAvailablePlayersHydration({
     positionLimits: res?.data?.positionLimits
       ? normalizeDraftPositionLimits(res.data.positionLimits)
       : null,
+    seasonYear: typeof res?.data?.seasonYear === 'number' ? res.data.seasonYear : null,
     statSeason:
       typeof res?.data?.statSeason === 'number' ? res.data.statSeason : (statSeason ?? null),
     statSeasons: toArray<number>(res?.data?.statSeasons),

@@ -81,6 +81,8 @@ export interface DraftState {
   categoryDirections: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
   /** The league's starter counts per line, from the player pool response; null until loaded. */
   positionLimits?: DraftPositionLimits | null;
+  /** The season being drafted, from the player pool response; null until loaded. */
+  seasonYear?: number | null;
   statSeason: number | null;
   statSeasons: number[];
   watchlistItems: DraftWatchlistItem[];

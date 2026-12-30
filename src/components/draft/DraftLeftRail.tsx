@@ -4,6 +4,7 @@ import type { KeyboardEvent, ReactElement, ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { chipStyles, focusInset } from '@/components/ui/controlStyles';
+import { isDraftBeforeStart } from '@/lib/draftRoomSequencing';
 import { cn } from '@/lib/utils';
 
 import { formatRosterSlotFillSummary } from './unifiedDraftRoomHelpers';
@@ -39,7 +40,6 @@ type TabConfig = {
   count?: number;
 };
 
-const PRE_DRAFT_STATUSES = new Set(['SCHEDULED', 'LOBBY', 'COUNTDOWN']);
 const VALID_MODES = new Set<DraftLeftRailMode>(['roster', 'queue', 'watchlist']);
 
 const tabs: TabConfig[] = [
@@ -49,7 +49,7 @@ const tabs: TabConfig[] = [
 ];
 
 function getDefaultMode(draftStatus: string): DraftLeftRailMode {
-  return PRE_DRAFT_STATUSES.has(draftStatus.toUpperCase()) ? 'queue' : 'roster';
+  return isDraftBeforeStart(draftStatus) ? 'queue' : 'roster';
 }
 
 function readStoredMode(storageKey: string): DraftLeftRailMode | null {

@@ -367,8 +367,9 @@ export async function POST(request: NextRequest) {
           leagueId: league.id,
           seasonId: activeSeasonIdOf(league),
           status: DraftStatus.SCHEDULED,
-          lobbyStatus: body.scheduledTime ? 'CLOSED' : 'COUNTDOWN',
-          lobbyOpenAt: body.scheduledTime ? undefined : new Date(),
+          // The room opens with the draft, as it does when a settings save makes it.
+          lobbyStatus: 'COUNTDOWN',
+          lobbyOpenAt: new Date(),
           currentPick: 1,
           totalPicks: capacity.totalPicks,
           round: 1,
@@ -392,22 +393,13 @@ export async function POST(request: NextRequest) {
 
     // Schedule draft start
     try {
-      if (body.scheduledTime) {
-        // User specified a time - schedule lobby to open 5 minutes before
-        await scheduleDraftStart(
-          { draftId: result.draft.id, leagueId: result.league.id },
-          scheduledStartTime,
-          body.timePerPick * 1000 // Convert seconds to milliseconds
-        );
-      } else {
-        // No time specified - lobby is already open, schedule draft to start in 5 minutes
-        await scheduleDraftStart(
-          { draftId: result.draft.id, leagueId: result.league.id },
-          scheduledStartTime, // This is already set to 5 minutes from now
-          body.timePerPick * 1000,
-          true // Flag to indicate this should start the draft immediately (no lobby delay)
-        );
-      }
+      // With no time given, scheduledStartTime is 5 minutes from now.
+      await scheduleDraftStart(
+        { draftId: result.draft.id, leagueId: result.league.id },
+        scheduledStartTime,
+        body.timePerPick * 1000,
+        true // The lobby is already open, so only the start needs a job.
+      );
 
       logger.info('Draft scheduled successfully', {
         draftId: result.draft.id,

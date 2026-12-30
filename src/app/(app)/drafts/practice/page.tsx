@@ -9,12 +9,13 @@ import { cn } from '@/lib/utils';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import {
   PRACTICE_NINE_CATEGORIES,
-  type PracticeCategoryKey,
+  toPracticeCategories,
   type PracticeDraftFormat,
   type PracticeDraftPlayer,
   type PracticeDraftPlayerStats,
   type PracticeLeaguePreset,
 } from '@/lib/draft/practiceDraftEngine';
+import { normalizeCategoryDirections } from '@/lib/leagues/categoryDirections';
 import { normalizeDraftPositionLimits } from '@/lib/draftSettings';
 import { MAX_LEAGUE_TEAMS, MIN_LEAGUE_TEAMS } from '@/lib/leagues/leagueCapacity';
 import { prisma } from '@/lib/prisma';
@@ -26,6 +27,8 @@ import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { resolveCurrentStatsSeason } from '@/server/players/currentStatsSeason';
 import { listPoolPlayers, listStatSeasons } from '@/server/players/playerPoolReadModel';
 import { getCategoryRankings } from '@/server/rankings/getCategoryRankings';
+import { parseSelectedCategories } from '@/server/draft/readModels/draftPlayerReadModel';
+import { categoryAggregation, type FantasyCategoryKey } from '@/types/fantasyCategories';
 
 export const metadata: Metadata = publicPageMetadata({
   title: 'Practice draft against bots',
@@ -103,8 +106,11 @@ async function loadUpcomingClubByeRounds(
   return loadClubByeRounds(statsSeason);
 }
 
+/** The arguments are part of the cache key, so the categories come sorted. */
 const loadPracticeDraftPool = unstable_cache(
-  async (): Promise<{ players: PracticeDraftPlayer[]; statsSeason: number | null }> => {
+  async (
+    categories: FantasyCategoryKey[]
+  ): Promise<{ players: PracticeDraftPlayer[]; statsSeason: number | null }> => {
     const [seasons, defaultSeason] = await Promise.all([
       listStatSeasons().catch(() => [] as number[]),
       resolveCurrentStatsSeason(),
@@ -116,7 +122,7 @@ const loadPracticeDraftPool = unstable_cache(
       statsSeason !== null
         ? getCategoryRankings({
             season: statsSeason,
-            categories: PRACTICE_NINE_CATEGORIES.map((cat) => cat.key),
+            categories,
           }).catch(() => ({ players: [] }))
         : Promise.resolve({ players: [] }),
       loadUpcomingClubByeRounds(statsSeason).catch(() => new Map<string, number[]>()),
@@ -133,41 +139,19 @@ const loadPracticeDraftPool = unstable_cache(
       const club = player.team ?? '';
       const perGame: PracticeDraftPlayerStats = {
         disposals: perGameFromPoolStats(stats, games, 'disposals'),
-        goals: ranked?.categories.goals?.perGame ?? perGameFromPoolStats(stats, games, 'goals'),
-        tackles:
-          ranked?.categories.tackles?.perGame ?? perGameFromPoolStats(stats, games, 'tackles'),
-        marks: perGameFromPoolStats(stats, games, 'marks'),
         hitouts: perGameFromPoolStats(stats, games, 'hitouts'),
-        inside50s:
-          ranked?.categories.inside50s?.perGame ?? perGameFromPoolStats(stats, games, 'inside50s'),
-        intercepts:
-          ranked?.categories.intercepts?.perGame ??
-          perGameFromPoolStats(stats, games, 'intercepts'),
-        contestedMarks:
-          ranked?.categories.contestedMarks?.perGame ??
-          perGameFromPoolStats(stats, games, 'contestedMarks'),
-        rebound50s:
-          ranked?.categories.rebound50s?.perGame ??
-          perGameFromPoolStats(stats, games, 'rebound50s'),
-        contestedPossessions:
-          ranked?.categories.contestedPossessions?.perGame ??
-          perGameFromPoolStats(stats, games, 'contestedPossessions'),
-        effectiveDisposals:
-          ranked?.categories.effectiveDisposals?.perGame ??
-          perGameFromPoolStats(stats, games, 'effectiveDisposals'),
-        scoreInvolvements:
-          ranked?.categories.scoreInvolvements?.perGame ??
-          perGameFromPoolStats(stats, games, 'scoreInvolvements'),
       };
-
-      const categoryZ: Partial<Record<PracticeCategoryKey, number | null>> = ranked
-        ? Object.fromEntries(
-            PRACTICE_NINE_CATEGORIES.map((cat) => [
-              cat.key,
-              ranked.categories[cat.key]?.zScore ?? null,
-            ])
-          )
-        : {};
+      const categoryZ: PracticeDraftPlayer['categoryZ'] = {};
+      for (const key of categories) {
+        const score = ranked?.categories[key];
+        // The pool holds season totals, which only say a per-game figure for a counted stat.
+        perGame[key] =
+          score?.perGame ??
+          (categoryAggregation(key).kind === 'sum'
+            ? perGameFromPoolStats(stats, games, key)
+            : null);
+        categoryZ[key] = score?.zScore ?? null;
+      }
 
       const byeRounds = byeRoundsByClub.get(normalizeClubKey(club)) ?? [];
 
@@ -202,7 +186,7 @@ const loadPracticeDraftPool = unstable_cache(
 
     return { players, statsSeason };
   },
-  ['practice-draft:pool:v4'],
+  ['practice-draft:pool:v5'],
   { revalidate: 300 }
 );
 
@@ -213,23 +197,22 @@ async function loadUserLeaguePresets(
   try {
     const memberships = await prisma.leagueMember.findMany({
       where: { userId },
-      select: { leagueId: true, isActive: true, status: true, draftSlot: true },
+      select: { leagueId: true, isActive: true, status: true },
     });
     const activeMemberships = memberships.filter(isActivePrismaMembership);
     const leagueIds = activeMemberships.map((m) => m.leagueId);
     if (leagueIds.length === 0) return [];
-    const draftSlotByLeagueId = new Map(
-      activeMemberships.map((m) => [m.leagueId, m.draftSlot ?? null] as const)
-    );
 
     const leagueSelect = {
       id: true,
       name: true,
+      categoriesJson: true,
       settings: {
         select: {
           maxTeams: true,
           draftType: true,
           positionLimitsJson: true,
+          categoryDirectionsJson: true,
         },
       },
       drafts: {
@@ -269,12 +252,10 @@ async function loadUserLeaguePresets(
       const format: PracticeDraftFormat =
         league.settings?.draftType === 'LINEAR' ? 'LINEAR' : 'SNAKE';
       const positionLimits = normalizeDraftPositionLimits(league.settings?.positionLimitsJson);
-      const rawSlot =
-        orders.find((order) => order.member.userId === userId)?.slot ??
-        draftSlotByLeagueId.get(league.id) ??
-        null;
+      const rawSlot = orders.find((order) => order.member.userId === userId)?.slot ?? null;
       const userDraftSlot =
         typeof rawSlot === 'number' && rawSlot >= 1 && rawSlot <= teamCount ? rawSlot : null;
+      const categoryKeys = parseSelectedCategories(league.categoriesJson);
       return {
         leagueId: league.id,
         leagueName: league.name,
@@ -282,6 +263,10 @@ async function loadUserLeaguePresets(
         positionLimits,
         format,
         userDraftSlot,
+        categories: toPracticeCategories(
+          categoryKeys,
+          normalizeCategoryDirections(categoryKeys, league.settings?.categoryDirectionsJson)
+        ),
       };
     });
   } catch {
@@ -337,10 +322,12 @@ export default async function PracticeDraftPage({ searchParams }: PracticeDraftP
         ? rawLeagueId[0]?.trim() || null
         : null;
 
-  const [{ players, statsSeason }, leaguePresets] = await Promise.all([
-    loadPracticeDraftPool(),
-    userId ? loadUserLeaguePresets(userId, initialLeagueId) : Promise.resolve([]),
-  ]);
+  const leaguePresets = userId ? await loadUserLeaguePresets(userId, initialLeagueId) : [];
+  // Every category on offer, so picking another league needs no second load.
+  const categories = [PRACTICE_NINE_CATEGORIES, ...leaguePresets.map((preset) => preset.categories)]
+    .flatMap((list) => list ?? [])
+    .map((category) => category.key);
+  const { players, statsSeason } = await loadPracticeDraftPool([...new Set(categories)].sort());
 
   return (
     <>

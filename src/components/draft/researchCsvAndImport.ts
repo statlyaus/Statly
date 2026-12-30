@@ -113,36 +113,49 @@ function normalizeLookupName(value: string): string {
     .trim();
 }
 
-function cleanPastedEntry(rawLine: string): string {
-  let cleaned = rawLine.trim();
-  // Strip spreadsheet tab/comma extra columns after the player name if rank is column 1
-  if (cleaned.includes('\t')) {
-    const parts = cleaned
-      .split('\t')
-      .map((part) => part.trim())
-      .filter(Boolean);
-    cleaned = /^\d+[.)]?$/.test(parts[0] ?? '') ? (parts[1] ?? '') : (parts[0] ?? '');
-  }
-  // Strip leading rank prefixes like "1.", "2)", "#3", "12 - "
-  cleaned = cleaned.replace(/^#?\d+\s*[.):-]?\s+/, '');
-  // Strip trailing club/position annotations like "(COL)", "(DEF/MID)", or " - Collingwood"
-  cleaned = cleaned.replace(/\s*\([^)]*\)\s*$/, '');
-  cleaned = cleaned.replace(/\s+[-–—]\s+.*$/, '');
-  return cleaned.trim();
+function cleanPastedEntry(cell: string): string {
+  return (
+    cell
+      .trim()
+      // Strip leading rank prefixes like "1.", "2)", "#3", "12 - "
+      .replace(/^#?\d+\s*[.):-]?\s+/, '')
+      // Strip trailing club/position annotations like "(COL)", "(DEF/MID)", or " - Collingwood"
+      .replace(/\s*\([^)]*\)\s*$/, '')
+      .replace(/\s+[-–—]\s+.*$/, '')
+      .trim()
+  );
 }
 
+/** One pasted spreadsheet row, by tab or as CSV with quoted cells. Ranks and blanks are left out. */
+function rowCells(line: string): string[] {
+  const cells = line.includes('\t')
+    ? line.split('\t')
+    : (line.match(/"(?:[^"]|"")*"|[^,]+/g) ?? []).map((cell) =>
+        cell
+          .trim()
+          .replace(/^"(.*)"$/, '$1')
+          .replace(/""/g, '"')
+      );
+  return cells.map(cleanPastedEntry).filter((cell) => cell && !/^#?\d+[.)]?$/.test(cell));
+}
+
+const isHeaderRow = (cells: readonly string[]): boolean =>
+  cells.some((cell) => /^(player|name|player name)$/.test(normalizeLookupName(cell)));
+
 /**
- * Matches a newline- or comma-separated pasted ranking list against `availablePlayers`.
+ * Matches a pasted ranking list against `availablePlayers`: one player a line, or names split by
+ * commas on a single line. A line may be a spreadsheet or CSV row, such as `buildResearchCsv`'s; its
+ * player is the first column holding a whole name, else what its first text column can only mean.
  * Prefers exact normalized name matches and never guesses an ambiguous surname.
  */
 export function parseBulkRankingNames(
   rawText: string,
   availablePlayers: readonly DraftPlayer[]
 ): BulkRankingParseResult {
-  const entries = rawText
-    .split(/[\r\n,]+/)
-    .map(cleanPastedEntry)
-    .filter((entry) => entry.length > 0);
+  const lines = rawText.split(/[\r\n]+/).filter((line) => line.trim());
+  const rows = (lines.length === 1 && !lines[0]!.includes('\t') ? lines[0]!.split(',') : lines)
+    .map(rowCells)
+    .filter((cells, index) => cells.length > 0 && !(index === 0 && isHeaderRow(cells)));
 
   const exactIndex = new Map<string, DraftPlayer[]>();
   const normalizedPool = availablePlayers.map((player) => {
@@ -159,7 +172,9 @@ export function parseBulkRankingNames(
   const ambiguous: string[] = [];
   const unmatched: string[] = [];
 
-  for (const rawEntry of entries) {
+  for (const cells of rows) {
+    const rawEntry =
+      cells.find((cell) => exactIndex.has(normalizeLookupName(cell))) ?? cells[0] ?? '';
     const needle = normalizeLookupName(rawEntry);
     if (!needle) continue;
 

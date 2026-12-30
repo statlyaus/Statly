@@ -153,6 +153,11 @@ function PlayerIdentityCell({
             {typeof player.rosteredPct === 'number' ? (
               <span className="bg-muted px-2 py-0.5 tabular-nums">{player.rosteredPct}% owned</span>
             ) : null}
+            {player.leagueStatus ? (
+              <span className={badgeStyles({ tone: 'neutral', size: 'xs', caps: false })}>
+                {player.leagueStatus.label}
+              </span>
+            ) : null}
             {isQueued && (
               <span className="border border-primary/30 bg-primary/15 px-2 py-0.5 font-medium text-primary">
                 Queued

@@ -18,6 +18,8 @@ import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCate
 import {
   formatSeasonChipSubtitle,
   formatSeasonOptionLabel,
+  OWNERSHIP_OPTIONS,
+  type OwnershipFilter,
   type ShortlistFilter,
   type StatDisplayBasis,
 } from './playerResearchModel';
@@ -75,6 +77,8 @@ interface PlayerGridControlsProps {
   onMinGamesChange?: (minGames: number) => void;
   shortlistFilter?: ShortlistFilter;
   onShortlistFilterChange?: (filter: ShortlistFilter) => void;
+  ownershipFilter?: OwnershipFilter;
+  onOwnershipFilterChange?: (ownership: OwnershipFilter) => void;
   statBasis?: StatDisplayBasis;
   onStatBasisChange?: (basis: StatDisplayBasis) => void;
   visibleCategories?: FantasyCategoryKey[];
@@ -115,6 +119,8 @@ export function PlayerGridControls({
   onMinGamesChange,
   shortlistFilter = 'ALL',
   onShortlistFilterChange,
+  ownershipFilter = 'ALL',
+  onOwnershipFilterChange,
   statBasis = 'perGame',
   onStatBasisChange,
   visibleCategories = [],
@@ -325,7 +331,12 @@ export function PlayerGridControls({
         </div>
       </div>
 
-      <div className="mt-3 grid gap-3 @xs:grid-cols-2 @lg:grid-cols-3 @3xl:grid-cols-5">
+      <div
+        className={cn(
+          'mt-3 grid gap-3 @xs:grid-cols-2 @lg:grid-cols-3',
+          onOwnershipFilterChange ? '@5xl:grid-cols-6' : '@3xl:grid-cols-5'
+        )}
+      >
         {onMovementFilterChange ? (
           <div>
             <label htmlFor="movement-filter" className={fieldLabelStyles}>
@@ -422,6 +433,26 @@ export function PlayerGridControls({
           </div>
         ) : null}
 
+        {onOwnershipFilterChange ? (
+          <div>
+            <label htmlFor="ownership-filter" className={fieldLabelStyles}>
+              Ownership
+            </label>
+            <select
+              id="ownership-filter"
+              value={ownershipFilter}
+              onChange={(event) => onOwnershipFilterChange(event.target.value as OwnershipFilter)}
+              className={cn(fieldStyles(), 'mt-1 block')}
+            >
+              {OWNERSHIP_OPTIONS.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
+
         {onShortlistFilterChange ? (
           <div>
             <label htmlFor="shortlist-filter" className={fieldLabelStyles}>
@@ -433,7 +464,9 @@ export function PlayerGridControls({
               onChange={(event) => onShortlistFilterChange(event.target.value as ShortlistFilter)}
               className={cn(fieldStyles(), 'mt-1 block')}
             >
-              <option value="ALL">All available players</option>
+              <option value="ALL">
+                {onOwnershipFilterChange ? 'All players' : 'All available players'}
+              </option>
               {canManageShortlist ? <option value="WATCHLIST">Watchlist only</option> : null}
               {canManageShortlist ? <option value="HIDE_AVOID">Hide Avoid / Fade</option> : null}
               {canManageShortlist ? <option value="AVOID">Avoid / Fade only</option> : null}

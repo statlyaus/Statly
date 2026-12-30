@@ -296,6 +296,28 @@ export function PlayerResearchDrawer({
                   </button>
                 )
               ) : null}
+              {player.leagueStatus ? (
+                <span className={badgeStyles({ size: 'md', caps: false })}>
+                  {player.leagueStatus.label}
+                </span>
+              ) : null}
+              {player.leagueStatus?.action ? (
+                <Link
+                  href={player.leagueStatus.action.href}
+                  aria-label={
+                    player.leagueStatus.kind === 'yours'
+                      ? undefined
+                      : `${player.leagueStatus.action.label}${player.leagueStatus.kind === 'owned' ? ' for' : ''} ${player.name}`
+                  }
+                  className={buttonStyles({
+                    variant: 'primary',
+                    size: 'sm',
+                    className: 'min-h-11',
+                  })}
+                >
+                  {player.leagueStatus.action.label}
+                </Link>
+              ) : null}
               <Link
                 href={`/players/${encodeURIComponent(player.id)}`}
                 className={buttonStyles({ size: 'sm', className: 'min-h-11' })}

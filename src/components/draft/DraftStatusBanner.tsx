@@ -6,15 +6,32 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
-import { formatLeagueTime } from '@/lib/leagueTime';
+import { formatLeagueDayAndTime } from '@/lib/leagueTime';
 
 interface DraftStatusBannerProps {
   status: string;
   onStartDraft?: () => void;
   isLoading?: boolean;
-  /** When the draft starts on its own, and the zone to say it in. */
+  /** When the draft starts on its own (null: it doesn't), and the zone to say it in. */
   startsAt?: string | null;
   timeZone?: string;
+}
+
+function howItStarts(startsAt: string | null | undefined, timeZone?: string, canStart = false) {
+  if (startsAt === null) {
+    return canStart ? 'It has no start time, so start it yourself.' : 'The commissioner starts it.';
+  }
+  if (startsAt && new Date(startsAt).getTime() <= Date.now()) {
+    return canStart
+      ? 'The start time has passed. Start it yourself or set a new time.'
+      : 'The start time has passed. The commissioner can start it or set a new time.';
+  }
+  const time = startsAt
+    ? `on ${formatLeagueDayAndTime(startsAt, timeZone)}`
+    : 'at the scheduled time';
+  return canStart
+    ? `Start it yourself, or it starts ${time}.`
+    : `The commissioner can start early, or it starts ${time}.`;
 }
 
 export default function DraftStatusBanner({
@@ -37,7 +54,6 @@ export default function DraftStatusBanner({
     }
   };
 
-  const startTime = startsAt ? formatLeagueTime(startsAt, timeZone) : null;
   const isActuallyLoading = isLoading || localLoading;
   const statusConfig: Record<
     string,
@@ -52,9 +68,7 @@ export default function DraftStatusBanner({
     SCHEDULED: {
       label: 'Scheduled',
       title: 'Draft room is ready',
-      description: onStartDraft
-        ? `Participants can join now. Start it yourself, or it starts ${startTime ?? 'at the scheduled time'}. While you wait, queue players for auto-pick or star targets to your watchlist.`
-        : `Participants can join now. The commissioner can start early, or it starts ${startTime ?? 'at the scheduled time'}. While you wait, queue players for auto-pick or star targets to your watchlist.`,
+      description: `Participants can join now. ${howItStarts(startsAt, timeZone, Boolean(onStartDraft))} While you wait, queue players for auto-pick or star targets to your watchlist.`,
       tone: 'border-warning bg-warning text-warning-foreground',
       icon: (
         <svg

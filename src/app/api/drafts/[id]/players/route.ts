@@ -222,7 +222,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const lastUpdated = new Date(Math.max(...timestamps));
 
     // Build weak ETag (v3) covering draft state, multi-year stats, ADP/byes, injuries, catalogue positions, and filters
-    const etagBase = `${id}|players:v3|${lastUpdated.toISOString()}|${catalogueDigest}|${draftReadiness.playerPool.availableCount}|${draftReadiness.status}|${selectedCategories.map((category) => `${category}:${categoryDirections[category]}`).join(',')}|${statSeasonOptions.selectedSeason}|${statSeasonOptions.availableSeasons.slice(0, 3).join(',')}|${JSON.stringify(draftMeta.league?.settings?.positionLimitsJson ?? null)}|${q || ''}|${position || ''}|${page}|${pageSize}`;
+    const etagBase = `${id}|players:v4|${lastUpdated.toISOString()}|${catalogueDigest}|${draftReadiness.playerPool.availableCount}|${draftReadiness.status}|${selectedCategories.map((category) => `${category}:${categoryDirections[category]}`).join(',')}|${statSeasonOptions.selectedSeason}|${statSeasonOptions.availableSeasons.slice(0, 3).join(',')}|${JSON.stringify(draftMeta.league?.settings?.positionLimitsJson ?? null)}|${q || ''}|${position || ''}|${page}|${pageSize}`;
     const etag = `W/"${createHash('sha1').update(etagBase).digest('hex')}"`;
 
     // Fast 304 on If-None-Match (supports comma-separated ETags and wildcard "*")
@@ -378,6 +378,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       selectedCategories,
       categoryDirections,
       positionLimits: normalizeDraftPositionLimits(draftMeta.league?.settings?.positionLimitsJson),
+      seasonYear: draftMeta.season?.year ?? null,
       statSeason: statSeasonOptions.selectedSeason,
       statSeasons: statSeasonOptions.availableSeasons,
       draftReadiness,

@@ -19,6 +19,16 @@ export function parseLeaguePreference(value: string | undefined): string | undef
   return value.trim() || undefined;
 }
 
+/** `?leagueId=all` asks for every league, where no league at all means the one last opened. */
+export const ALL_LEAGUES = 'all';
+
+export function parseLeagueScope(
+  requested: string | null,
+  lastLeagueId: string | undefined
+): string | undefined {
+  return requested === ALL_LEAGUES ? undefined : parseLeaguePreference(requested || lastLeagueId);
+}
+
 export function buildPreferenceCookie(
   key: string,
   value: string,

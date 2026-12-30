@@ -58,6 +58,9 @@ export interface WaiverWireSettings {
   waiverPeriodHours: number; // Hours before waivers process
 }
 
+/** Whether a new team can join, and why not. The join command refuses on the same rule. */
+export type LeagueJoinStatus = 'open' | 'full' | 'draft_started' | 'competition_published';
+
 // Main League Interface
 export interface League {
   id: string;
@@ -77,6 +80,8 @@ export interface League {
   draftType?: DraftTypeOption;
   pickOrder?: DraftPickOrder;
   waiverRule?: WaiverRuleOption;
+  /** Each team's season budget where waivers run on FAAB bids; null where they run in order. */
+  faabBudget?: number | null;
   scoringMode?: LeagueScoringMode;
   fixtureGenerationMode?: LeagueFixtureGenerationMode;
   leagueFormat?: LeagueFormat;
@@ -86,6 +91,9 @@ export interface League {
   currentTeams?: number; // Computed field for current member count
   unclaimedMigrationSlotCount?: number; // Imported teams nobody has claimed yet
   draftReadiness?: DraftOperationalReadiness;
+  joinStatus?: LeagueJoinStatus;
+  /** Whether the owner can still remove a team. The remove command enforces the same rule. */
+  memberRemovalOpen?: boolean;
 }
 
 // A type alias, not an interface: Prisma's JSON input type accepts it.

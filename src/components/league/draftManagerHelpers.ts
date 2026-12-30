@@ -8,6 +8,7 @@ import {
   type DraftPositionLimits,
 } from '@/lib/draftSettings';
 import type { DraftOrderTeam } from '@/server/draft/draftOrderCommands';
+import type { DraftOperationalReadiness } from '@/types/draftReadiness';
 import type { League, LeagueMember } from '@/types/leagues';
 
 export interface DraftParticipant {
@@ -22,6 +23,7 @@ export interface DraftManagerProps {
   league: League;
   members: LeagueMember[];
   currentUserId?: string;
+  onOpenPlayersResearch?: () => void;
   onDraftCreated?: (draftId: string) => void;
   onJoinDraftRoom?: (draftId: string) => void;
 }
@@ -68,6 +70,7 @@ export interface DraftResponseShape {
 
 export interface LeagueDraftReadModel {
   draft?: DraftResponseShape | null;
+  draftReadiness?: DraftOperationalReadiness | null;
 }
 
 export const DRAFT_START_OFFSET_MS = 10 * 60 * 1000;

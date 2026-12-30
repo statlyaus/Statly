@@ -160,13 +160,13 @@ export function SquadBuildAnalyzerPanel({
 
   return (
     <section
-      aria-label="9-cat squad build analyser"
+      aria-label="Squad build analyser"
       className={cn('border border-border bg-card px-4 py-2 text-card-foreground', className)}
     >
       <details open={isOpen} onToggle={(event) => setIsOpen(event.currentTarget.open)}>
         <summary className={cn(disclosureSummary, 'text-sm font-semibold text-foreground')}>
           <span>
-            9-cat squad build analyser · {activeSource.label} · Total Z{' '}
+            Squad build analyser · {activeSource.label} · Total Z{' '}
             {formatSignedZ(analysis.totalZ)}
             {analysis.candidate
               ? ` · + ${analysis.candidate.name} (${formatSignedZ(analysis.candidate.totalActiveZ)} Z)`
@@ -224,7 +224,7 @@ export function SquadBuildAnalyzerPanel({
 
           {analysis.playerCount === 0 ? (
             <div className={cn(alertStyles({ tone: 'info' }), 'p-3 text-xs')}>
-              <span className="font-semibold">9-category draft target:</span> Fill every starting
+              <span className="font-semibold">Draft target:</span> Fill every starting
               line ({analysis.positionFill.map((s) => `${s.line} ${s.target}`).join(', ')}) and
               balance your categories so you do not overload one stat type. Inspect or pin any
               player below to preview their category Z impact.
