@@ -3,36 +3,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   requireLeagueSocialAccess: vi.fn(),
   socialMessageFindMany: vi.fn(),
-  socialBoardCategoryFindMany: vi.fn(),
-  socialReadStateFindMany: vi.fn(),
-  socialOutboxAggregate: vi.fn(),
-  socialOutboxCount: vi.fn(),
-  leagueMemberFindFirst: vi.fn(),
-  leagueMemberFindMany: vi.fn(),
+  queryRaw: vi.fn(),
   loadMentionNames: vi.fn(),
-  socialConversationMemberFindMany: vi.fn(),
-  socialConversationFindUnique: vi.fn(),
 }));
 
 vi.mock('./socialAccess', () => ({
+  DEFAULT_BOARD_CATEGORY_SLUGS: ['announcements', 'general'],
   requireLeagueSocialAccess: mocks.requireLeagueSocialAccess,
 }));
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     socialMessage: { findMany: mocks.socialMessageFindMany },
-    socialBoardCategory: { findMany: mocks.socialBoardCategoryFindMany },
-    socialReadState: { findMany: mocks.socialReadStateFindMany },
-    socialOutboxEvent: {
-      aggregate: mocks.socialOutboxAggregate,
-      count: mocks.socialOutboxCount,
-    },
-    leagueMember: {
-      findFirst: mocks.leagueMemberFindFirst,
-      findMany: mocks.leagueMemberFindMany,
-    },
-    socialConversationMember: { findMany: mocks.socialConversationMemberFindMany },
-    socialConversation: { findUnique: mocks.socialConversationFindUnique },
+    $queryRaw: mocks.queryRaw,
     socialBlock: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }));
@@ -64,28 +47,7 @@ describe('league social activity queries', () => {
       mutedUntil: null,
     });
     mocks.socialMessageFindMany.mockResolvedValue([]);
-    mocks.socialBoardCategoryFindMany.mockResolvedValue([]);
-    mocks.socialReadStateFindMany.mockResolvedValue([]);
-    mocks.socialOutboxAggregate.mockImplementation(
-      ({ where }: { where: { channel: 'CHAT' | 'BOARD' | 'ACTIVITY' } }) =>
-        Promise.resolve({
-          _max: {
-            sequence: where.channel === 'CHAT' ? 10 : where.channel === 'BOARD' ? 20 : 30,
-          },
-        })
-    );
-    mocks.socialOutboxCount.mockImplementation(
-      ({ where }: { where: { channel: 'CHAT' | 'BOARD' | 'ACTIVITY' } }) =>
-        Promise.resolve(where.channel === 'CHAT' ? 1 : where.channel === 'BOARD' ? 2 : 3)
-    );
-    mocks.leagueMemberFindFirst.mockResolvedValue({ notificationSettingsJson: null });
-    mocks.leagueMemberFindMany.mockResolvedValue([
-      { id: 'member-2', teamName: 'Cats', isActive: true, status: 'ACTIVE' },
-      { id: 'member-3', teamName: 'Gone', isActive: true, status: 'REMOVED' },
-    ]);
     mocks.loadMentionNames.mockResolvedValue(new Map());
-    mocks.socialConversationMemberFindMany.mockResolvedValue([]);
-    mocks.socialConversationFindUnique.mockResolvedValue({ id: 'league-chat' });
   });
 
   it('keeps member chat and automated activity in separate league-season queries', async () => {
@@ -126,46 +88,58 @@ describe('league social activity queries', () => {
       'not a member'
     );
   });
+});
 
-  it('reports independent chat, board, and activity cursors and unread counts', async () => {
-    await expect(getLeagueSocialSummary('league-1', 'user-1')).resolves.toMatchObject({
-      leagueConversationId: 'league-chat',
-      unread: { chat: 1, conversations: 0, board: 2, activity: 3 },
-      latestSequence: { chat: 10, board: 20, activity: 30 },
-    });
+// What the statement itself returns is covered on PostgreSQL in tests/integration/socialSummary.test.ts.
+describe('league social summary access', () => {
+  const row = {
+    ownerId: 'user-1',
+    seasonId: 'season-1',
+    memberId: 'member-1',
+    isActive: true,
+    status: 'ACTIVE',
+    isCoCommissioner: false,
+    standardsAccepted: true,
+    notificationSettings: null,
+    defaultCategories: 2,
+    isMuted: false,
+    mutedUntil: null,
+    leagueConversationId: null,
+    categories: [],
+    otherMembers: [],
+  };
 
-    expect(mocks.socialOutboxAggregate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ channel: 'ACTIVITY' }),
-      })
-    );
-    expect(mocks.socialOutboxCount).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          channel: 'ACTIVITY',
-          sequence: { gt: 0 },
-          // Edits, removals and read receipts are not unread content.
-          eventType: {
-            in: ['social:message', 'social:activity', 'social:post', 'social:reply'],
-          },
-        }),
-      })
-    );
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.requireLeagueSocialAccess.mockRejectedValue(new Error('refused'));
   });
 
-  it('counts DMs and groups apart from league chat, and only reads the league conversation', async () => {
-    mocks.socialConversationMemberFindMany.mockResolvedValue([
-      { conversationId: 'dm-1', lastReadSequence: 0 },
-    ]);
-    mocks.socialConversationFindUnique.mockResolvedValue(null);
-
+  it('answers an active member of a set-up league from one statement', async () => {
+    mocks.queryRaw.mockResolvedValue([row]);
     await expect(getLeagueSocialSummary('league-1', 'user-1')).resolves.toMatchObject({
-      leagueConversationId: null,
-      unread: { chat: 1, conversations: 1 },
+      memberId: 'member-1',
+      canManage: true,
     });
-    expect(mocks.socialConversationFindUnique).toHaveBeenCalledWith({
-      where: { seasonId_uniqueKey: { seasonId: 'season-1', uniqueKey: 'league' } },
-      select: { id: true },
+    expect(mocks.queryRaw).toHaveBeenCalledTimes(1);
+    expect(mocks.requireLeagueSocialAccess).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no membership or no active season', []],
+    ['an inactive member', [{ ...row, isActive: false }]],
+    ['a removed member', [{ ...row, status: 'REMOVED' }]],
+    ['a missing default category', [{ ...row, defaultCategories: 1 }]],
+  ])('leaves %s to the shared access check', async (_case, rows) => {
+    mocks.queryRaw.mockResolvedValue(rows);
+    await expect(getLeagueSocialSummary('league-1', 'user-1')).rejects.toThrow('refused');
+    expect(mocks.requireLeagueSocialAccess).toHaveBeenCalledWith('league-1', 'user-1');
+  });
+
+  it('never answers from a row that still fails after the access check', async () => {
+    mocks.requireLeagueSocialAccess.mockResolvedValue({});
+    mocks.queryRaw.mockResolvedValue([{ ...row, status: 'REMOVED' }]);
+    await expect(getLeagueSocialSummary('league-1', 'user-1')).rejects.toMatchObject({
+      code: 'CONFLICT',
     });
   });
 });
