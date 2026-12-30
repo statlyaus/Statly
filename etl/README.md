@@ -77,8 +77,9 @@ fetch_fw_results.R → NDJSON stdout → fetchPipeline.ts → resultIngest.ts �
   `AflLiveScore`, and each change of score to `AflLiveScoreChange`, from [Squiggle's event stream](https://api.squiggle.com.au/). It is off unless
   `SQUIGGLE_CONTACT_EMAIL` is set, and a failure in it never stops the stats import. The scores are for
   display only: results, tips and fantasy points still come from Footywire.
-- `backfill.ts` loads each season's fixture, then uses the same shared pipeline for bounded historical
-  seasons/rounds, and fails the command if the fixture or any requested round fails.
+- `backfill.ts` loads each season's fixture, then uses the same shared pipeline for historical
+  seasons. With no rounds given it loads every round, the Opening Round (0) and finals included. It
+  fails the command if the fixture or any requested round fails.
 - `validateMatchData.ts` checks match and player-stat invariants.
 
 ## Requirements
@@ -118,7 +119,10 @@ Required for PostgreSQL access:
 Optional live selection:
 
 - `SEASON`: defaults to the current year.
-- `ROUND`: when omitted, the fetcher chooses its supported default/current behavior.
+- `ROUND`: when omitted, the fetcher keeps the season's latest round.
+
+`fetch_fw_round.R` uses these only when its own season or round argument is missing or empty, so they
+never override a backfill's seasons and rounds. An empty value counts as unset.
 
 Optional live scores:
 
@@ -140,7 +144,7 @@ npm run lint:r
 # Type-check without emitting build output
 npm run typecheck
 
-# Build and run deterministic tests that do not require R or database credentials
+# Build and run deterministic tests: they need R with jsonlite, but no database or website
 npm test
 
 # Compile TypeScript
@@ -158,8 +162,11 @@ npm run test-pipeline
 # Start the live-window guard
 npm start
 
-# Backfill a bounded range through the canonical pipeline
-npm run backfill -- 2024 2024 1 24
+# Backfill every round of a season, Opening Round and finals included
+npm run backfill -- 2024 2024
+
+# Backfill a bounded range of rounds (round 0 is the Opening Round)
+npm run backfill -- 2024 2024 0 24
 
 # Validate already-ingested match rows
 npm run validate -- 2025-R18-ADE-COL

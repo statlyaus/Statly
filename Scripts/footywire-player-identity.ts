@@ -2,8 +2,10 @@
  * Reviewed Footywire identity links (docs/runbooks/player-identity.md, "Footywire stats identity").
  *
  *   --propose --season <year>   print a proposal from PostgreSQL `PlayerMatchStat` and `Player`
- *   --manifest <file>           show what a reviewed manifest would create, keep and refuse
- *   --manifest <file> --apply   write the reviewed links (refused if anything conflicts)
+ *   --manifest <file>           show what a reviewed manifest would create, keep and refuse, and
+ *                               which stored stat rows it would link
+ *   --manifest <file> --apply   write the reviewed links and set `playerId` on those stat rows
+ *                               (refused if anything conflicts)
  *
  * Add --production to target production; without it the database must be a disposable
  * statly_verify_player_* database, as for player identity consolidation.

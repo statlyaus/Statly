@@ -1,6 +1,11 @@
 import 'dotenv/config';
 import { runFetchPipeline, runFixturePipeline } from './fetchPipeline';
 
+// Every round a season can have: the Opening Round is round 0 and the fetcher keeps only rounds that
+// exist. An empty round would mean the latest round, not all of them.
+const FIRST_ROUND = 0;
+const LAST_ROUND = 99;
+
 type BackfillOptions = {
   startSeason: number;
   endSeason: number;
@@ -10,7 +15,13 @@ type BackfillOptions = {
 };
 
 async function backfillData(options: BackfillOptions): Promise<void> {
-  const { startSeason, endSeason, startRound = 1, endRound = 24, delay = 2000 } = options;
+  const {
+    startSeason,
+    endSeason,
+    startRound = FIRST_ROUND,
+    endRound = LAST_ROUND,
+    delay = 2000,
+  } = options;
   const failures: string[] = [];
 
   console.log(`Starting backfill from ${startSeason} to ${endSeason}`);
@@ -59,15 +70,16 @@ if (require.main === module) {
     console.log(
       `Usage: node backfill.js <startSeason> <endSeason> [startRound] [endRound] [delay]`
     );
-    console.log(`Example: node backfill.js 2023 2025 1 24 3000`);
+    console.log(`Every round, Opening Round (0) and finals included: node backfill.js 2023 2025`);
+    console.log(`Rounds 0 to 28 only, 3000 ms apart: node backfill.js 2023 2025 0 28 3000`);
     process.exit(1);
   }
 
   const options: BackfillOptions = {
     startSeason: parseInt(args[0]),
     endSeason: parseInt(args[1]),
-    startRound: args[2] ? parseInt(args[2]) : 1,
-    endRound: args[3] ? parseInt(args[3]) : 24,
+    startRound: args[2] ? parseInt(args[2]) : FIRST_ROUND,
+    endRound: args[3] ? parseInt(args[3]) : LAST_ROUND,
     delay: args[4] ? parseInt(args[4]) : 2000,
   };
 

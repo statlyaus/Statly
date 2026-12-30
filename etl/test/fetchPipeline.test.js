@@ -3,6 +3,8 @@ const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const test = require('node:test');
 
+const { backfillData } = require('../dist/backfill');
+const fetchPipeline = require('../dist/fetchPipeline');
 const { resolveEtlRuntimePaths, resolveFetchPipelineTimeout } = require('../dist/fetchPipeline');
 const { normalizePlayerRow } = require('../dist/normalizePlayerRow');
 
@@ -269,7 +271,7 @@ test('fetcher exports a multi-round range in one pass and fails closed on invali
     ]
   );
 
-  for (const invalid of ['abc', '0', '10-5', '-1']) {
+  for (const invalid of ['abc', '10-5', '-1']) {
     const res = spawnSync(
       'Rscript',
       [
@@ -280,5 +282,93 @@ test('fetcher exports a multi-round range in one pass and fails closed on invali
       { encoding: 'utf8' }
     );
     assert.notEqual(res.status, 0, `expected ${invalid} to fail`);
+  }
+});
+
+// Runs the fetcher's own main() with fitzRoy replaced by the recorded rows, so nothing is fetched.
+function runFetcherMain({ args, env = {} }) {
+  const expression = [
+    `source(${JSON.stringify(FETCHER)});`,
+    `fixture <- read.csv(${JSON.stringify(FITZROY_FIXTURE)}, check.names = FALSE, stringsAsFactors = FALSE);`,
+    'library <- function(...) invisible(NULL);',
+    `commandArgs <- function(...) c(${args.map((arg) => JSON.stringify(arg)).join(', ')});`,
+    'fetch_player_stats <- function(season, source) { message("fetched season ", season); fixture };',
+    'main()',
+  ].join(' ');
+  const result = spawnSync('Rscript', ['--vanilla', '-e', expression], {
+    encoding: 'utf8',
+    env: { ...process.env, SEASON: '', ROUND: '', ...env },
+  });
+  if (result.error) throw result.error;
+  return {
+    status: result.status,
+    stderr: result.stderr,
+    season: /fetched season (\d+)/.exec(result.stderr)?.[1],
+    rows: result.stdout
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line))
+      .filter((row) => row.end_of_stats === undefined)
+      .map((row) => [String(row.round), row.player_name]),
+  };
+}
+
+test('fetcher exports the Opening Round on its own and as the start of a range', () => {
+  const openingRound = [
+    ['0', 'Nick Blakey'],
+    ['0', 'Matthew Roberts'],
+  ];
+  const wholeSeason = [
+    ...openingRound,
+    ['5', 'Matt Crouch'],
+    ['5', 'Mitchell Hinge'],
+    ['6', 'Dylan Moore'],
+  ];
+  for (const [round, expected] of [
+    ['0', openingRound],
+    ['0-99', wholeSeason],
+  ]) {
+    const result = runFetcherMain({ args: ['2025', round] });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.rows, expected, `round ${round}`);
+  }
+});
+
+test('backfill asks for every round from the Opening Round unless given a range', async (t) => {
+  t.mock.method(console, 'log', () => {});
+  t.mock.method(fetchPipeline, 'runFixturePipeline', async () => {});
+  const fetchStats = t.mock.method(fetchPipeline, 'runFetchPipeline', async () => {});
+
+  await backfillData({ startSeason: 2025, endSeason: 2025 });
+  await backfillData({ startSeason: 2025, endSeason: 2025, startRound: 3, endRound: 4 });
+
+  assert.deepEqual(
+    fetchStats.mock.calls.map(({ arguments: [options] }) => options.round),
+    ['0-99', '3-4']
+  );
+});
+
+test('fetcher arguments win over SEASON and ROUND, which fill in only for missing ones', () => {
+  const env = { SEASON: '2026', ROUND: '5' };
+  const roundFive = [
+    ['5', 'Matt Crouch'],
+    ['5', 'Mitchell Hinge'],
+  ];
+  const latest = [['6', 'Dylan Moore']];
+  for (const [name, options, season, rows] of [
+    ['arguments win', { args: ['2025', '6'], env }, '2025', latest],
+    ['no arguments', { args: [], env }, '2026', roundFive],
+    ['empty arguments', { args: ['', ' '], env }, '2026', roundFive],
+    [
+      'empty environment values are unset',
+      { args: [], env: { SEASON: '', ROUND: '' } },
+      String(new Date().getFullYear()),
+      latest,
+    ],
+  ]) {
+    const result = runFetcherMain(options);
+    assert.equal(result.status, 0, `${name}: ${result.stderr}`);
+    assert.equal(result.season, season, name);
+    assert.deepEqual(result.rows, rows, name);
   }
 });
