@@ -124,7 +124,6 @@ fi
 npx prisma migrate deploy
 npm run dev:seed:local
 npm run outcomes:prisma:migrate:deploy
-npm run dev:outcomes:seed
 
 WEB_COMMAND="npm:dev"
 if [[ "$STATLY_NEXT_DEV_BUNDLER" == "webpack" ]]; then

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -11,12 +12,6 @@ import {
   sha256AflTradeCanonicalJson,
 } from '@/server/aflTradeIntelligence/artifacts/contentAddress';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
-import { AflDraftTradeOutcomeReleaseRepositoryError } from '@/server/aflTradeIntelligence/outcomes/outcomeReleaseRepository';
-import { createAflTradeFactualProjectionItemSet } from '@/server/aflTradeIntelligence/outcomes/factualProjectionItemSetContracts';
-import {
-  createPostgresAflDraftTradeOutcomeReleaseRepository,
-  type AflOutcomeSqlClient,
-} from '@/server/aflTradeIntelligence/outcomes/postgresOutcomeReleaseRepository';
 import {
   AFL_TRADE_FITZROY_DECODED_TABLE_SCHEMA_VERSION,
   AFL_TRADE_FITZROY_FIELD_MAP_SCHEMA_VERSION,
@@ -36,13 +31,7 @@ import {
   aflTradeCanonicalTargetRegistrationSchema,
   type AflTradeProviderResolutionProposal,
 } from '@/server/aflTradeIntelligence/source/providerResolutionContracts';
-import { aflDraftTradeOutcomeListItemSchema } from '@/types/aflDraftTradeOutcomes';
-import {
-  aflDraftTradeOutcomeFixtureHash,
-  createAflDraftTradeOutcomeReleaseFixture,
-} from '../fixtures/aflDraftTradeOutcomeReleaseFixture';
 import { OUTCOMES_PRISMA_SCHEMA_PATH, runOutcomesPrismaTestCommand } from './outcomesPrismaTestCli';
-import { createOutcomesWorkspaceDatabase } from './outcomesWorkspaceDatabase';
 
 interface QueryResultLike<Row = Record<string, unknown>> {
   rows: readonly Row[];
@@ -81,19 +70,6 @@ function deployOutcomeMigrations(targetSchema: string, targetDatabaseUrl = datab
   runOutcomesPrismaTestCommand(['migrate', 'deploy'], {
     databaseUrl: scopedDatabaseUrl(targetSchema, targetDatabaseUrl),
   });
-}
-
-function createTwoPartyBarrier() {
-  let arrivals = 0;
-  let release!: () => void;
-  const opened = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  return async () => {
-    arrivals += 1;
-    if (arrivals === 2) release();
-    await opened;
-  };
 }
 
 const providerDigest = (character: string) => character.repeat(64);
@@ -740,34 +716,6 @@ async function waitForAdvisoryLockWait(processId: number) {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   throw new Error('Child insert did not reach the release advisory-lock barrier.');
-}
-
-function createBarrieredOutcomeSqlClient(
-  client: AflOutcomeSqlClient,
-  afterHeadLoad: () => Promise<void>,
-  beforeHeadLock: () => Promise<void>
-): AflOutcomeSqlClient {
-  return {
-    async query<Row>(sql: string, parameters?: readonly unknown[]) {
-      const result = await client.query<Row>(sql, parameters);
-      if (sql.includes('FROM outcome_registry_head') && !sql.includes('FOR UPDATE')) {
-        await afterHeadLoad();
-      }
-      return result;
-    },
-    transaction(work) {
-      return client.transaction((transaction) =>
-        work({
-          async query<Row>(sql: string, parameters?: readonly unknown[]) {
-            if (sql.includes('FROM outcome_registry_head') && sql.includes('FOR UPDATE')) {
-              await beforeHeadLock();
-            }
-            return transaction.query<Row>(sql, parameters);
-          },
-        })
-      );
-    },
-  };
 }
 
 const releaseId = `outcome-release:${'a'.repeat(64)}`;
@@ -1735,7 +1683,7 @@ describe('isolated AFL outcomes PostgreSQL migration', () => {
       reconciledAchievements: 0,
       spellMetrics: 0,
     };
-    const publicItem = aflDraftTradeOutcomeListItemSchema.parse({
+    const publicItem = {
       eventId: 'event:postgres-sealed-projection',
       tradeId: null,
       assetId: 'asset:postgres-sealed-projection',
@@ -1750,10 +1698,20 @@ describe('isolated AFL outcomes PostgreSQL migration', () => {
       },
       checks: [],
       achievements: [],
-    });
-    const publicItemSet = createAflTradeFactualProjectionItemSet([
-      { ordinal: 0, itemKey: 'postgres-sealed-item', item: publicItem },
-    ]);
+    };
+    // The digest the database recomputes from the stored rows when the item set is finalized.
+    const publicItemSetSha256 = createHash('sha256')
+      .update(
+        [
+          'afl-trade-factual-projection-item-set/v1',
+          'searchable_public_list_rows_no_exports_valuation_or_fantasy_ownership',
+          '1',
+          '0',
+          'postgres-sealed-item',
+          sha256AflTradeCanonicalJson(publicItem),
+        ].join('\n')
+      )
+      .digest('hex');
     const projectionManifest = {
       projectionId: factualProjectionId,
       content: {
@@ -1761,8 +1719,8 @@ describe('isolated AFL outcomes PostgreSQL migration', () => {
         releaseId: factualReleaseId,
         factualCandidateId: candidateId,
         sourceMemberSetSha256,
-        publicListItemSetSha256: publicItemSet.itemSetSha256,
-        documentCount: publicItemSet.itemCount,
+        publicListItemSetSha256: publicItemSetSha256,
+        documentCount: 1,
         createdAt: projectionCreatedAt,
       },
     };
@@ -1865,7 +1823,7 @@ describe('isolated AFL outcomes PostgreSQL migration', () => {
         `INSERT INTO outcome_factual_projection_item_set
           (projection_id,release_id,item_count,item_set_sha256,finalized_at)
          VALUES ($1,$2,1,$3,$4)`,
-        [factualProjectionId, factualReleaseId, publicItemSet.itemSetSha256, itemSetFinalizedAt]
+        [factualProjectionId, factualReleaseId, publicItemSetSha256, itemSetFinalizedAt]
       );
 
       await connection.query(
@@ -2891,18 +2849,6 @@ describe('isolated AFL outcomes PostgreSQL migration', () => {
     ).not.toThrow();
   });
 
-  it('loads the authenticated initial registry through the real repository boundary', async () => {
-    const sqlClient = createPgAflOutcomeSqlClient(outcomesPool);
-    const repository = createPostgresAflDraftTradeOutcomeReleaseRepository(sqlClient);
-
-    await expect(repository.loadRegistry()).resolves.toEqual({
-      revision: 0,
-      releases: {},
-      activeByScope: {},
-      events: [],
-    });
-  });
-
   it('accepts multiple immutable projection versions for one release', async () => {
     await query(
       `INSERT INTO outcome_release_manifest
@@ -3376,107 +3322,6 @@ describe('isolated AFL outcomes PostgreSQL migration', () => {
          WHERE singleton_id = 1 AND revision = 0`
       )
     ).rejects.toMatchObject({ code: '23514' });
-  });
-
-  it('admits one real repository registration and preserves exact head/event/manifest parity', async () => {
-    const raceSchemaName = `${schemaName}_repository_race`;
-    const raceDatabaseUrl = await createOutcomesWorkspaceDatabase();
-    const racePool = new Pool({
-      connectionString: raceDatabaseUrl,
-      options: `-c search_path=${raceSchemaName}`,
-    });
-    try {
-      deployOutcomeMigrations(raceSchemaName, raceDatabaseUrl);
-      const afterHeadLoad = createTwoPartyBarrier();
-      const beforeHeadLock = createTwoPartyBarrier();
-      const firstRepository = createPostgresAflDraftTradeOutcomeReleaseRepository(
-        createBarrieredOutcomeSqlClient(
-          createPgAflOutcomeSqlClient(racePool),
-          afterHeadLoad,
-          beforeHeadLock
-        )
-      );
-      const secondRepository = createPostgresAflDraftTradeOutcomeReleaseRepository(
-        createBarrieredOutcomeSqlClient(
-          createPgAflOutcomeSqlClient(racePool),
-          afterHeadLoad,
-          beforeHeadLock
-        )
-      );
-      const first = createAflDraftTradeOutcomeReleaseFixture('3');
-      const second = createAflDraftTradeOutcomeReleaseFixture('4');
-      const outcomes = await Promise.allSettled([
-        firstRepository.register({
-          expectedRevision: 0,
-          manifest: first.release,
-          actor: 'fixture-importer-a',
-          evidenceId: `artifact:${aflDraftTradeOutcomeFixtureHash('5')}`,
-        }),
-        secondRepository.register({
-          expectedRevision: 0,
-          manifest: second.release,
-          actor: 'fixture-importer-b',
-          evidenceId: `artifact:${aflDraftTradeOutcomeFixtureHash('6')}`,
-        }),
-      ]);
-
-      const fulfilled = outcomes.filter(
-        (
-          outcome
-        ): outcome is PromiseFulfilledResult<
-          Awaited<ReturnType<typeof firstRepository.register>>
-        > => outcome.status === 'fulfilled'
-      );
-      const rejected = outcomes.filter(
-        (outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected'
-      );
-      expect(fulfilled).toHaveLength(1);
-      expect(rejected).toHaveLength(1);
-      expect(rejected[0].reason).toBeInstanceOf(AflDraftTradeOutcomeReleaseRepositoryError);
-      expect(rejected[0].reason).toMatchObject({ code: 'STALE_REVISION' });
-
-      const winner = fulfilled[0].value;
-      const winnerRelease = Object.values(winner.releases)[0];
-      const head = await racePool.query<{
-        revision: number;
-        last_event_id: string;
-        registry_json: unknown;
-      }>(
-        `SELECT revision, last_event_id, registry_json
-         FROM outcome_registry_head WHERE singleton_id = 1`
-      );
-      expect(head.rows[0]).toEqual({
-        revision: winner.revision,
-        last_event_id: winner.events[0].eventId,
-        registry_json: winner,
-      });
-
-      const events = await racePool.query<{
-        revision: number;
-        event_id: string;
-        event_json: unknown;
-      }>('SELECT revision, event_id, event_json FROM outcome_registry_event ORDER BY revision');
-      expect(events.rows).toEqual([
-        {
-          revision: winner.revision,
-          event_id: winner.events[0].eventId,
-          event_json: winner.events[0],
-        },
-      ]);
-
-      const manifests = await racePool.query<{
-        release_id: string;
-        manifest_json: unknown;
-      }>('SELECT release_id, manifest_json FROM outcome_release_manifest');
-      expect(manifests.rows).toEqual([
-        {
-          release_id: winnerRelease.releaseId,
-          manifest_json: winnerRelease.releaseManifest,
-        },
-      ]);
-    } finally {
-      await racePool.end();
-    }
   });
 
   it('registers a source-derived canonical player only from an explicit retained creation review', async () => {

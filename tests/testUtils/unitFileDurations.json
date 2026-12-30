@@ -4,7 +4,6 @@
   "tests/unit/DraftContext.initialFetch.test.tsx": 6,
   "tests/unit/DraftContext.recovery.test.tsx": 12,
   "tests/unit/afl-trade-intelligence-local-file-capture-admission-store.test.ts": 5,
-  "tests/unit/afl-trade-intelligence-local-promotion-backed-authority.test.ts": 18,
   "tests/unit/afl-trade-intelligence-pick-pav-postgres-authority.test.ts": 8,
   "tests/unit/afl-trade-intelligence-postgres-hpn-projected-field-map.test.ts": 7,
   "tests/unit/authFormFailedSignIn.test.tsx": 6,

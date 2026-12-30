@@ -1,6 +1,5 @@
 import type { Pool } from 'pg';
 import { LOCAL_FITZROY_REHEARSAL_GATE_EVIDENCE } from '@/server/aflTradeIntelligence/development/localFitzRoyFactualRehearsalFixture';
-import { LOCAL_FITZROY_RELEASE_REHEARSAL_GATE_EVIDENCE } from '@/server/aflTradeIntelligence/development/localFitzRoyFactualReleaseRehearsal';
 import { LOCAL_OFFICIAL_AFL_2026_GATE_EVIDENCE } from '@/server/aflTradeIntelligence/development/localOfficialAfl2026Authority';
 import { LOCAL_FIVE_SEASON_AFL_TABLES_GATE_EVIDENCE } from '@/server/aflTradeIntelligence/development/localFiveSeasonAflTablesAuthority';
 import type {
@@ -22,7 +21,6 @@ export async function retainRehearsalGateEvidence(
   await retainTestGateEvidenceValues(target, [
     ...LOCAL_FITZROY_REHEARSAL_GATE_EVIDENCE,
     ...LOCAL_FIVE_SEASON_AFL_TABLES_GATE_EVIDENCE,
-    ...LOCAL_FITZROY_RELEASE_REHEARSAL_GATE_EVIDENCE,
     ...LOCAL_OFFICIAL_AFL_2026_GATE_EVIDENCE,
   ]);
 }

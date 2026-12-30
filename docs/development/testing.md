@@ -111,17 +111,6 @@ superseded historical evidence digest cannot migrate in place. Preserve that dat
 artifact roots read-only. Retained artifact bytes cannot authenticate corrected pre-capture Gate
 lineage and must not be relabeled as a new capture.
 
-The local AFL fixture is generated code rather than workbook-backed. It contains 783 deterministic
-archive trades across 1988–2025: one source-shaped 2025 GWS–Western Bulldogs pick exchange and 782
-records whose titles, clubs, players and source references explicitly identify them as synthetic local
-volume data. The source-shaped member includes nominal Pick 14 resolving through a typed draft
-selection to Harry Kyle and one unresolved 2026 future pick. Every fixture artifact remains
-`test_fixture`, `productionEligible: false`, and independent of Draftguru model-training rights.
-
-The generated evidence is persisted under provider `statly_local_fixture` with
-`fixture://statly/` source references. It never claims Draftguru, Footywire or official-AFL
-provenance, and the live provider-ingestion boundary rejects `statly_local_fixture` entirely.
-
 ### Waiver walk-through
 
 `tests/e2e/waivers-faab.test.ts` covers one FAAB run in the browser. For a fuller walk-through by
@@ -151,12 +140,8 @@ matched bid). Check each page at 390 pixels: the scarf scrolls sideways,
 nothing else does, and every lineage trade button opens its trade in the map. The route is not found in
 production, with either switch off, or for any other user.
 
-`npm run dev:full:local` seeds the local outcomes database. Run the seed again with
-`npm run dev:outcomes:seed` to prove an idempotent replay. Run the database or seed independently with `npm run dev:outcomes-db` and `npm run dev:outcomes:seed`; the
-standalone database command generates its own local identity nonce, while the full-stack launcher
-supplies the nonce it subsequently authenticates before writes. The seed always targets the fixed
-loopback URL on port `55432`; it rejects an absent or mismatched nonce and does not accept a
-caller-supplied database URL.
+`npm run dev:full:local` starts the local outcomes database and applies its migrations; it holds no
+sample data. `npm run dev:outcomes-db` starts it on its own, on the fixed loopback port `55432`.
 
 PGlite's PostgreSQL socket compatibility layer is for local development only and is serialized through one
 connection. Migration triggers and concurrent repository behavior remain
@@ -364,8 +349,7 @@ uniquely named `postgres:16-alpine` container with test-only credentials, binds 
 to `127.0.0.1`, stores `PGDATA` on `tmpfs`, and replaces both outcomes database URLs only for its
 child checks. It validates and generates the isolated Prisma schema, then runs the PostgreSQL suite.
 The suite creates unique temporary schemas, applies the complete ordered migration history, exercises
-native triggers, rollback, concurrency behavior, and the 783-trade idempotent local seed, and removes
-those schemas afterward. The harness attempts bounded force-removal by immutable container ID after
+native triggers, rollback and concurrency behavior, and removes those schemas afterward. The harness attempts bounded force-removal by immutable container ID after
 success, failure, `SIGINT`, or `SIGTERM`, and reports cleanup failure alongside any check failure.
 
 It also starts PostgreSQL with `max_locks_per_transaction=2048`. Each temporary schema holds the

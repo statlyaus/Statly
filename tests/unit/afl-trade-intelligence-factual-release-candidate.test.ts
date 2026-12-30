@@ -10,11 +10,6 @@ import {
   createAflTradeFactualReleaseCandidate,
 } from '@/server/aflTradeIntelligence/outcomes/factualReleaseCandidateContracts';
 import {
-  AFL_TRADE_FACTUAL_PROJECTION_PARITY_AUTHORITY_BOUNDARY,
-  AFL_TRADE_FACTUAL_PROJECTION_PARITY_SCHEMA_VERSION,
-  createAflTradeFactualProjectionParity,
-} from '@/server/aflTradeIntelligence/outcomes/factualProjectionParityContracts';
-import {
   AflTradeFactualReleaseCandidateWriteError,
   PostgresAflTradeFactualReleaseCandidateWriter,
 } from '@/server/aflTradeIntelligence/outcomes/postgresFactualReleaseCandidateRepository';
@@ -22,16 +17,7 @@ import type {
   AflOutcomeSqlClient,
   AflOutcomeSqlQueryResult,
 } from '@/server/aflTradeIntelligence/outcomes/postgresOutcomeReleaseRepository';
-import {
-  createAflDraftTradeOutcomeFactualProjectionManifest,
-  createAflDraftTradeOutcomeFactualReleaseManifest,
-  validateAflDraftTradeOutcomeReleaseProjectionPair,
-} from '@/server/aflTradeIntelligence/outcomes/outcomeReleaseContracts';
-import {
-  applyAflDraftTradeOutcomeReleaseCommand,
-  createAflDraftTradeOutcomeReleaseRegistry,
-  registerAflDraftTradeOutcomeRelease,
-} from '@/server/aflTradeIntelligence/outcomes/outcomeReleaseState';
+import { createAflDraftTradeOutcomeFactualReleaseManifest } from '@/server/aflTradeIntelligence/outcomes/outcomeReleaseContracts';
 import { aflTradeGate0AReceiptSchema } from '@/server/aflTradeIntelligence/source/gate0aReceipt';
 import { evaluateAflTradeGate0A } from '@/server/aflTradeIntelligence/source/gate0aEvaluation';
 import { aflTradeSourceRightsProposalSchema } from '@/server/aflTradeIntelligence/source/sourceRights';
@@ -227,37 +213,6 @@ function validContent() {
   };
 }
 
-function validProjection(candidate: ReturnType<typeof createAflTradeFactualReleaseCandidate>) {
-  const logicalDatasetSha256 = 'c'.repeat(64);
-  const publicListItemSetSha256 = 'd'.repeat(64);
-  return createAflDraftTradeOutcomeFactualProjectionManifest({
-    ...baseFixture.projection.content,
-    schemaVersion: 'afl-draft-trade-outcome-projection/v2',
-    createdAt: '2026-10-01T00:10:00.000Z',
-    releaseId: candidate.content.targetRelease.id,
-    archiveDatasetId: candidate.content.archiveDataset.id,
-    metricRegistryVersion: candidate.content.metricRegistryVersion,
-    effectiveThrough: candidate.content.effectiveThrough,
-    metricDefinitionIds: candidate.content.targetReleaseManifest.content.metricDefinitions
-      .map(({ metricDefinitionId }) => metricDefinitionId)
-      .sort(),
-    parityReport: {
-      ...baseFixture.projection.content.parityReport,
-      checkedOutcomeRecordCount: candidate.content.targetReleaseManifest.content.outcomeRecordCount,
-      logicalDatasetSha256,
-    },
-    factualCandidateId: candidate.candidateId,
-    sourceMemberSetSha256: candidate.content.memberSetSha256,
-    publicListItemSetSha256,
-    derivationSha256: sha256AflTradeCanonicalJson({
-      factualCandidateId: candidate.candidateId,
-      logicalDatasetSha256,
-      publicListItemSetSha256,
-      sourceMemberSetSha256: candidate.content.memberSetSha256,
-    }),
-  });
-}
-
 function fakeClient(replay = false) {
   const statements: string[] = [];
   const candidate = createAflTradeFactualReleaseCandidate(validContent());
@@ -420,28 +375,11 @@ describe('AFL trade factual release candidate v3', () => {
       members: privateMembers,
       memberSetSha256: privateMemberSetSha256,
     });
-    const projection = validProjection(candidate);
-    const registered = registerAflDraftTradeOutcomeRelease(
-      createAflDraftTradeOutcomeReleaseRegistry(),
-      {
-        expectedRevision: 0,
-        manifest: privateRelease,
-        actor: 'fixture-private-model-builder',
-        evidenceId: candidate.candidateId,
-      }
+    expect(candidate.content.targetReleaseManifest).toEqual(privateRelease);
+    expect(candidate.content.members.sourceCaptures[0]?.gate0aDecisionId).toBe(
+      privateGate.decisionId
     );
-    const validated = applyAflDraftTradeOutcomeReleaseCommand(registered, {
-      action: 'validate',
-      releaseId: privateRelease.releaseId,
-      expectedRevision: registered.revision,
-      occurredAt: '2026-10-01T00:12:00.000Z',
-      actor: 'fixture-private-model-reviewer',
-      evidenceId: projection.projectionId,
-      environment: 'test_fixture',
-      projectionManifest: projection,
-      gateDecisionLedger: privateGate.ledger,
-    });
-    expect(validated.releases[privateRelease.releaseId].state).toBe('validated');
+    expect(candidate.content.publicationEligible).toBe(false);
   });
 
   it('creates a deterministic typed private candidate', () => {
@@ -570,86 +508,5 @@ describe('AFL trade factual release candidate v3', () => {
       code: 'INVALID_CANDIDATE',
     });
     expect(database.statements).toHaveLength(0);
-  });
-
-  it('binds factual projection parity to the exact member-set root', () => {
-    const candidate = createAflTradeFactualReleaseCandidate(validContent());
-    const projection = validProjection(candidate);
-    const parity = createAflTradeFactualProjectionParity({
-      schemaVersion: AFL_TRADE_FACTUAL_PROJECTION_PARITY_SCHEMA_VERSION,
-      publicAssetBoundary: AFL_DRAFT_TRADE_OUTCOME_PUBLIC_ASSET_BOUNDARY,
-      authorityBoundary: AFL_TRADE_FACTUAL_PROJECTION_PARITY_AUTHORITY_BOUNDARY,
-      publicationEligible: false,
-      checkedAt: '2026-10-01T00:11:00.000Z',
-      candidate,
-      projection,
-      memberSetSha256: candidate.content.memberSetSha256,
-    });
-    expect(parity.content.projection.content.sourceMemberSetSha256).toBe(
-      candidate.content.memberSetSha256
-    );
-    expect(parity.content.projection.content.parityReport.logicalDatasetSha256).not.toBe(
-      candidate.content.memberSetSha256
-    );
-    expect(
-      validateAflDraftTradeOutcomeReleaseProjectionPair(
-        candidate.content.targetReleaseManifest,
-        projection
-      )
-    ).toBe(true);
-    expect(
-      validateAflDraftTradeOutcomeReleaseProjectionPair(
-        candidate.content.targetReleaseManifest,
-        baseFixture.projection
-      )
-    ).toBe(false);
-    expect(validateAflDraftTradeOutcomeReleaseProjectionPair(baseFixture.release, projection)).toBe(
-      false
-    );
-  });
-
-  it('rejects a changed public root without a new authenticated derivation', () => {
-    const candidate = createAflTradeFactualReleaseCandidate(validContent());
-    const projection = validProjection(candidate);
-    const changed = structuredClone(projection);
-    changed.content.parityReport.logicalDatasetSha256 = 'd'.repeat(64);
-    expect(() =>
-      createAflTradeFactualProjectionParity({
-        schemaVersion: AFL_TRADE_FACTUAL_PROJECTION_PARITY_SCHEMA_VERSION,
-        publicAssetBoundary: AFL_DRAFT_TRADE_OUTCOME_PUBLIC_ASSET_BOUNDARY,
-        authorityBoundary: AFL_TRADE_FACTUAL_PROJECTION_PARITY_AUTHORITY_BOUNDARY,
-        publicationEligible: false,
-        checkedAt: '2026-10-01T00:11:00.000Z',
-        candidate,
-        projection: changed,
-        memberSetSha256: candidate.content.memberSetSha256,
-      })
-    ).toThrow();
-  });
-
-  it('registers and validates the discriminated factual-v2 pair in memory', () => {
-    const candidate = createAflTradeFactualReleaseCandidate(validContent());
-    const projection = validProjection(candidate);
-    const registered = registerAflDraftTradeOutcomeRelease(
-      createAflDraftTradeOutcomeReleaseRegistry(),
-      {
-        expectedRevision: 0,
-        manifest: candidate.content.targetReleaseManifest,
-        actor: 'fixture-factual-builder',
-        evidenceId: candidate.candidateId,
-      }
-    );
-    const validated = applyAflDraftTradeOutcomeReleaseCommand(registered, {
-      action: 'validate',
-      releaseId: candidate.content.targetRelease.id,
-      expectedRevision: registered.revision,
-      occurredAt: '2026-10-01T00:12:00.000Z',
-      actor: 'fixture-factual-reviewer',
-      evidenceId: projection.projectionId,
-      environment: 'test_fixture',
-      projectionManifest: projection,
-      gateDecisionLedger: baseFixture.rights.ledger,
-    });
-    expect(validated.releases[candidate.content.targetRelease.id].state).toBe('validated');
   });
 });

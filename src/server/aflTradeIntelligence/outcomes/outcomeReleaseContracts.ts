@@ -12,33 +12,13 @@ import {
   aflTradeContentAddressedIdSchema,
   aflTradeSha256Schema,
   createAflTradeContentAddress,
-  sha256AflTradeCanonicalJson,
 } from '../artifacts/contentAddress';
 import { AFL_TRADE_DECISION_ENVIRONMENTS } from '../governance/gateDecisionTypes';
 import { aflTradeGate0AReceiptSchema } from '../source/gate0aReceipt';
 import { aflTradeSourceRightsProposalSchema } from '../source/sourceRights';
-import {
-  AFL_TRADE_PROMOTION_BACKED_FACTUAL_PROJECTION_SCHEMA_VERSION,
-  aflTradePromotionBackedFactualProjectionSchema,
-} from './promotionBackedFactualProjectionContracts';
-import { aflTradePromotionBackedFactualReleaseSchema } from './promotionBackedFactualReleaseContracts';
 
 const isoDateTimeSchema = z.iso.datetime({ offset: true });
 const boundedScopeTextSchema = z.string().trim().min(1).max(500);
-
-const exactUniqueSortedIdsSchema = <T extends z.ZodType<string>>(itemSchema: T, label: string) =>
-  z
-    .array(itemSchema)
-    .min(1)
-    .max(500)
-    .superRefine((values, context) => {
-      if (new Set(values).size !== values.length) {
-        context.addIssue({ code: 'custom', message: `${label} must be unique.` });
-      }
-      if (values.some((value, index) => index > 0 && values[index - 1] > value)) {
-        context.addIssue({ code: 'custom', message: `${label} must be sorted.` });
-      }
-    });
 
 const metricDefinitionsSchema = z
   .array(aflDraftTradeOutcomeMetricDefinitionSchema)
@@ -163,12 +143,8 @@ const sourceRightsBindingsSchema = z
 
 export const AFL_DRAFT_TRADE_OUTCOME_RELEASE_SCHEMA_VERSION =
   'afl-draft-trade-outcome-release/v1' as const;
-export const AFL_DRAFT_TRADE_OUTCOME_PROJECTION_SCHEMA_VERSION =
-  'afl-draft-trade-outcome-projection/v1' as const;
 export const AFL_DRAFT_TRADE_OUTCOME_FACTUAL_RELEASE_SCHEMA_VERSION =
   'afl-draft-trade-outcome-release/v2' as const;
-export const AFL_DRAFT_TRADE_OUTCOME_FACTUAL_PROJECTION_SCHEMA_VERSION =
-  'afl-draft-trade-outcome-projection/v2' as const;
 
 export const aflDraftTradeOutcomeReleaseManifestContentSchema = z
   .object({
@@ -312,259 +288,18 @@ export const aflDraftTradeOutcomeFactualReleaseManifestSchema = z
     ]);
   });
 
-export const aflDraftTradeOutcomeAnyReleaseManifestSchema = z.union([
-  aflDraftTradeOutcomeReleaseManifestSchema,
-  aflDraftTradeOutcomeFactualReleaseManifestSchema,
-  aflTradePromotionBackedFactualReleaseSchema,
-]);
-
-const projectionViewArtifactsSchema = z
-  .object({
-    list: aflTradeArtifactRefSchema,
-    tradeDetail: aflTradeArtifactRefSchema,
-    club: aflTradeArtifactRefSchema,
-    player: aflTradeArtifactRefSchema,
-    year: aflTradeArtifactRefSchema,
-    dashboard: aflTradeArtifactRefSchema,
-  })
-  .strict();
-
-const projectionExportArtifactsSchema = z
-  .object({
-    json: aflTradeArtifactRefSchema,
-    csv: aflTradeArtifactRefSchema,
-    xlsx: aflTradeArtifactRefSchema,
-  })
-  .strict();
-
-export const aflDraftTradeOutcomeProjectionManifestContentSchema = z
-  .object({
-    schemaVersion: z.literal(AFL_DRAFT_TRADE_OUTCOME_PROJECTION_SCHEMA_VERSION),
-    publicAssetBoundary: z.literal(AFL_DRAFT_TRADE_OUTCOME_PUBLIC_ASSET_BOUNDARY),
-    environment: z.enum(AFL_TRADE_DECISION_ENVIRONMENTS),
-    scopeKey: aflDraftTradeOutcomeSourceNativeIdSchema,
-    createdAt: isoDateTimeSchema,
-    releaseId: aflTradeContentAddressedIdSchema('outcome-release'),
-    archiveDatasetId: aflTradeContentAddressedIdSchema('archive-dataset'),
-    metricRegistryVersion: aflDraftTradeOutcomeSourceNativeIdSchema,
-    effectiveThrough: isoDateTimeSchema,
-    metricDefinitionIds: exactUniqueSortedIdsSchema(
-      aflTradeContentAddressedIdSchema('metric-definition'),
-      'Metric definition IDs'
-    ),
-    viewArtifacts: projectionViewArtifactsSchema,
-    exportArtifacts: projectionExportArtifactsSchema,
-    parityReport: z
-      .object({
-        artifact: aflTradeArtifactRefSchema,
-        status: z.literal('passed'),
-        checkCount: z.number().int().positive(),
-        failureCount: z.literal(0),
-        checkedOutcomeRecordCount: z.number().int().nonnegative(),
-        logicalDatasetSha256: z.string().regex(/^[a-f0-9]{64}$/),
-      })
-      .strict(),
-    documentCount: z.number().int().nonnegative(),
-  })
-  .strict()
-  .superRefine((content, context) => {
-    const artifactDates = [
-      ...Object.values(content.viewArtifacts),
-      ...Object.values(content.exportArtifacts),
-      content.parityReport.artifact,
-    ].map(({ createdAt }) => Date.parse(createdAt));
-    if (
-      Date.parse(content.effectiveThrough) > Date.parse(content.createdAt) ||
-      artifactDates.some((createdAt) => createdAt > Date.parse(content.createdAt))
-    ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['createdAt'],
-        message: 'A projection cannot predate its release cutoff or generated artifacts.',
-      });
-    }
-  });
-
-export const aflDraftTradeOutcomeProjectionManifestSchema = z
-  .object({
-    projectionId: aflTradeContentAddressedIdSchema('outcome-projection'),
-    content: aflDraftTradeOutcomeProjectionManifestContentSchema,
-  })
-  .strict()
-  .superRefine((projection, context) => {
-    addAflTradeContentAddressIssue(
-      'outcome-projection',
-      projection.projectionId,
-      projection.content,
-      context,
-      ['projectionId']
-    );
-  });
-
-export const aflDraftTradeOutcomeFactualProjectionManifestContentSchema = z
-  .object({
-    ...aflDraftTradeOutcomeProjectionManifestContentSchema.shape,
-    schemaVersion: z.literal(AFL_DRAFT_TRADE_OUTCOME_FACTUAL_PROJECTION_SCHEMA_VERSION),
-    factualCandidateId: aflTradeContentAddressedIdSchema('factual-release-candidate'),
-    sourceMemberSetSha256: aflTradeSha256Schema,
-    publicListItemSetSha256: aflTradeSha256Schema,
-    derivationSha256: aflTradeSha256Schema,
-  })
-  .strict()
-  .superRefine((projection, context) => {
-    const {
-      factualCandidateId: _factualCandidateId,
-      sourceMemberSetSha256: _sourceMemberSetSha256,
-      publicListItemSetSha256: _publicListItemSetSha256,
-      derivationSha256: _derivationSha256,
-      ...legacyFields
-    } = projection;
-    const legacyCompatible = aflDraftTradeOutcomeProjectionManifestContentSchema.safeParse({
-      ...legacyFields,
-      schemaVersion: AFL_DRAFT_TRADE_OUTCOME_PROJECTION_SCHEMA_VERSION,
-    });
-    if (!legacyCompatible.success) {
-      context.addIssue({
-        code: 'custom',
-        message: 'Factual projection must satisfy every legacy projection evidence invariant.',
-      });
-    }
-    const expected = sha256AflTradeCanonicalJson({
-      factualCandidateId: projection.factualCandidateId,
-      logicalDatasetSha256: projection.parityReport.logicalDatasetSha256,
-      publicListItemSetSha256: projection.publicListItemSetSha256,
-      sourceMemberSetSha256: projection.sourceMemberSetSha256,
-    });
-    if (projection.derivationSha256 !== expected) {
-      context.addIssue({
-        code: 'custom',
-        path: ['derivationSha256'],
-        message: 'Projection derivation must bind the private source root to the public root.',
-      });
-    }
-  });
-
-export const aflDraftTradeOutcomeFactualProjectionManifestSchema = z
-  .object({
-    projectionId: aflTradeContentAddressedIdSchema('outcome-projection'),
-    content: aflDraftTradeOutcomeFactualProjectionManifestContentSchema,
-  })
-  .strict()
-  .superRefine((projection, context) => {
-    addAflTradeContentAddressIssue(
-      'outcome-projection',
-      projection.projectionId,
-      projection.content,
-      context,
-      ['projectionId']
-    );
-  });
-
-export const aflDraftTradeOutcomeAnyProjectionManifestSchema = z.union([
-  aflDraftTradeOutcomeProjectionManifestSchema,
-  aflDraftTradeOutcomeFactualProjectionManifestSchema,
-  aflTradePromotionBackedFactualProjectionSchema,
-]);
-
-export const aflDraftTradeOutcomeActivationAuthorizationContentSchema = z
-  .object({
-    schemaVersion: z.literal('afl-draft-trade-outcome-activation-authorization/v1'),
-    environment: z.enum(AFL_TRADE_DECISION_ENVIRONMENTS),
-    scopeKey: aflDraftTradeOutcomeSourceNativeIdSchema,
-    releaseId: aflTradeContentAddressedIdSchema('outcome-release'),
-    projectionId: aflTradeContentAddressedIdSchema('outcome-projection'),
-    expectedRegistryRevision: z.number().int().nonnegative(),
-    authorizedAt: isoDateTimeSchema,
-    expiresAt: isoDateTimeSchema,
-    rollbackWindowEndsAt: isoDateTimeSchema,
-    writeBarrier: z.literal('engaged'),
-    parityReportArtifactId: aflTradeContentAddressedIdSchema('artifact'),
-    authorityKind: z.enum(['fixture', 'external_human_record']),
-    authorizedBy: aflDraftTradeOutcomeSourceNativeIdSchema,
-    authorityEvidenceIds: exactUniqueSortedIdsSchema(
-      z.string().regex(/^[a-z][a-z0-9-]*:[a-f0-9]{64}$/),
-      'Operational authority evidence IDs'
-    ),
-  })
-  .strict()
-  .superRefine((authorization, context) => {
-    if (Date.parse(authorization.expiresAt) <= Date.parse(authorization.authorizedAt)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['expiresAt'],
-        message: 'Operational authorization must expire after it is issued.',
-      });
-    }
-    if (Date.parse(authorization.rollbackWindowEndsAt) <= Date.parse(authorization.authorizedAt)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['rollbackWindowEndsAt'],
-        message: 'The rollback window must end after authorization.',
-      });
-    }
-    if (authorization.authorityKind === 'fixture' && authorization.environment !== 'test_fixture') {
-      context.addIssue({
-        code: 'custom',
-        path: ['authorityKind'],
-        message: 'Fixture authority is restricted to the test-fixture environment.',
-      });
-    }
-  });
-
-export const aflDraftTradeOutcomeActivationAuthorizationSchema = z
-  .object({
-    authorizationId: aflTradeContentAddressedIdSchema('outcome-activation-authorization'),
-    content: aflDraftTradeOutcomeActivationAuthorizationContentSchema,
-  })
-  .strict()
-  .superRefine((authorization, context) => {
-    addAflTradeContentAddressIssue(
-      'outcome-activation-authorization',
-      authorization.authorizationId,
-      authorization.content,
-      context,
-      ['authorizationId']
-    );
-  });
-
 export type AflDraftTradeOutcomeReleaseManifest = z.infer<
   typeof aflDraftTradeOutcomeReleaseManifestSchema
->;
-export type AflDraftTradeOutcomeProjectionManifest = z.infer<
-  typeof aflDraftTradeOutcomeProjectionManifestSchema
 >;
 export type AflDraftTradeOutcomeFactualReleaseManifest = z.infer<
   typeof aflDraftTradeOutcomeFactualReleaseManifestSchema
 >;
-export type AflDraftTradeOutcomeFactualProjectionManifest = z.infer<
-  typeof aflDraftTradeOutcomeFactualProjectionManifestSchema
->;
-export type AflDraftTradeOutcomeAnyReleaseManifest = z.infer<
-  typeof aflDraftTradeOutcomeAnyReleaseManifestSchema
->;
-export type AflDraftTradeOutcomeAnyProjectionManifest = z.infer<
-  typeof aflDraftTradeOutcomeAnyProjectionManifestSchema
->;
-export type AflDraftTradeOutcomeActivationAuthorization = z.infer<
-  typeof aflDraftTradeOutcomeActivationAuthorizationSchema
->;
-
 export function createAflDraftTradeOutcomeReleaseManifest(
   content: z.input<typeof aflDraftTradeOutcomeReleaseManifestContentSchema>
 ): AflDraftTradeOutcomeReleaseManifest {
   const parsedContent = aflDraftTradeOutcomeReleaseManifestContentSchema.parse(content);
   return aflDraftTradeOutcomeReleaseManifestSchema.parse({
     releaseId: createAflTradeContentAddress('outcome-release', parsedContent),
-    content: parsedContent,
-  });
-}
-
-export function createAflDraftTradeOutcomeProjectionManifest(
-  content: z.input<typeof aflDraftTradeOutcomeProjectionManifestContentSchema>
-): AflDraftTradeOutcomeProjectionManifest {
-  const parsedContent = aflDraftTradeOutcomeProjectionManifestContentSchema.parse(content);
-  return aflDraftTradeOutcomeProjectionManifestSchema.parse({
-    projectionId: createAflTradeContentAddress('outcome-projection', parsedContent),
     content: parsedContent,
   });
 }
@@ -577,99 +312,4 @@ export function createAflDraftTradeOutcomeFactualReleaseManifest(
     releaseId: createAflTradeContentAddress('outcome-release', parsedContent),
     content: parsedContent,
   });
-}
-
-export function createAflDraftTradeOutcomeFactualProjectionManifest(
-  content: z.input<typeof aflDraftTradeOutcomeFactualProjectionManifestContentSchema>
-): AflDraftTradeOutcomeFactualProjectionManifest {
-  const parsedContent = aflDraftTradeOutcomeFactualProjectionManifestContentSchema.parse(content);
-  return aflDraftTradeOutcomeFactualProjectionManifestSchema.parse({
-    projectionId: createAflTradeContentAddress('outcome-projection', parsedContent),
-    content: parsedContent,
-  });
-}
-
-export function createAflDraftTradeOutcomeActivationAuthorization(
-  content: z.input<typeof aflDraftTradeOutcomeActivationAuthorizationContentSchema>
-): AflDraftTradeOutcomeActivationAuthorization {
-  const parsedContent = aflDraftTradeOutcomeActivationAuthorizationContentSchema.parse(content);
-  return aflDraftTradeOutcomeActivationAuthorizationSchema.parse({
-    authorizationId: createAflTradeContentAddress(
-      'outcome-activation-authorization',
-      parsedContent
-    ),
-    content: parsedContent,
-  });
-}
-
-export function validateAflDraftTradeOutcomeReleaseProjectionPair(
-  release: AflDraftTradeOutcomeAnyReleaseManifest,
-  projection: AflDraftTradeOutcomeAnyProjectionManifest
-): boolean {
-  const parsedRelease = aflDraftTradeOutcomeAnyReleaseManifestSchema.safeParse(release);
-  const parsedProjection = aflDraftTradeOutcomeAnyProjectionManifestSchema.safeParse(projection);
-  if (!parsedRelease.success || !parsedProjection.success) return false;
-
-  const releaseContent = parsedRelease.data.content;
-  const projectionContent = parsedProjection.data.content;
-  if (releaseContent.schemaVersion === 'afl-draft-trade-factual-release/v3') {
-    if (
-      projectionContent.schemaVersion !==
-      AFL_TRADE_PROMOTION_BACKED_FACTUAL_PROJECTION_SCHEMA_VERSION
-    ) {
-      return false;
-    }
-    return (
-      projectionContent.releaseId === parsedRelease.data.releaseId &&
-      projectionContent.scopeKey === releaseContent.scopeKey &&
-      projectionContent.environment === releaseContent.environment &&
-      projectionContent.competition === releaseContent.competition &&
-      projectionContent.validFromSeason === releaseContent.validFromSeason &&
-      projectionContent.validThroughSeason === releaseContent.validThroughSeason &&
-      projectionContent.corpusId === releaseContent.corpusId &&
-      projectionContent.sourceMemberSetSha256 === releaseContent.sourceMemberSetSha256 &&
-      projectionContent.canonicalMemberSetSha256 === releaseContent.canonicalMemberSetSha256 &&
-      projectionContent.effectiveThrough === releaseContent.effectiveThrough &&
-      projectionContent.parityReport.checkedCanonicalRecordCount ===
-        releaseContent.canonicalMemberCount &&
-      Date.parse(projectionContent.createdAt) >= Date.parse(releaseContent.createdAt)
-    );
-  }
-  if (
-    projectionContent.schemaVersion === AFL_TRADE_PROMOTION_BACKED_FACTUAL_PROJECTION_SCHEMA_VERSION
-  ) {
-    return false;
-  }
-  if (
-    (releaseContent.schemaVersion === AFL_DRAFT_TRADE_OUTCOME_RELEASE_SCHEMA_VERSION) !==
-    (projectionContent.schemaVersion === AFL_DRAFT_TRADE_OUTCOME_PROJECTION_SCHEMA_VERSION)
-  ) {
-    return false;
-  }
-  const metricDefinitionIds = releaseContent.metricDefinitions
-    .map(({ metricDefinitionId }) => metricDefinitionId)
-    .sort();
-  const sharedParity =
-    projectionContent.releaseId === parsedRelease.data.releaseId &&
-    projectionContent.scopeKey === releaseContent.scopeKey &&
-    projectionContent.environment === releaseContent.environment &&
-    projectionContent.archiveDatasetId === releaseContent.archiveDatasetId &&
-    projectionContent.metricRegistryVersion === releaseContent.metricRegistryVersion &&
-    projectionContent.effectiveThrough === releaseContent.effectiveThrough &&
-    projectionContent.parityReport.checkedOutcomeRecordCount ===
-      releaseContent.outcomeRecordCount &&
-    Date.parse(projectionContent.createdAt) >= Date.parse(releaseContent.createdAt) &&
-    metricDefinitionIds.length === projectionContent.metricDefinitionIds.length &&
-    metricDefinitionIds.every(
-      (metricDefinitionId, index) =>
-        metricDefinitionId === projectionContent.metricDefinitionIds[index]
-    );
-  if (!sharedParity) return false;
-  if (
-    releaseContent.schemaVersion === AFL_DRAFT_TRADE_OUTCOME_FACTUAL_RELEASE_SCHEMA_VERSION &&
-    projectionContent.schemaVersion === AFL_DRAFT_TRADE_OUTCOME_FACTUAL_PROJECTION_SCHEMA_VERSION
-  ) {
-    return releaseContent.sourceMemberSetSha256 === projectionContent.sourceMemberSetSha256;
-  }
-  return true;
 }
