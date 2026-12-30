@@ -18,7 +18,6 @@ const claim = (overrides: Partial<WaiverClaim> = {}): WaiverClaim => ({
   playerName: 'Harris Andrews',
   playerPosition: 'DEF',
   playerTeam: 'BL',
-  action: 'add',
   bidAmount: 10,
   priority: 1,
   status: 'pending',

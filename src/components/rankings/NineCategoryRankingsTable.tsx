@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useMemo, useState, type ReactNode } from 'react';
+import React, { useMemo, useOptimistic, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Search } from 'lucide-react';
 
 import {
@@ -24,11 +25,12 @@ import {
 } from '@/types/fantasyCategories';
 
 import {
+  activePunts,
   buildRankingsHref,
   computeWorkbenchRows,
   formatRankDelta,
   formatZScore,
-  MIN_GAMES_OPTIONS,
+  minGamesOptionsFor,
   RANKINGS_WINDOW_OPTIONS,
   togglePuntedCategory,
   type RankingsDisplayMode,
@@ -57,6 +59,8 @@ interface Props {
   selectedLeagueId?: string | null;
 }
 
+const RANK_SORT = { key: 'rank', dir: 'asc' } as const;
+
 function NineCategoryRankingsTable({
   players,
   seasons = [],
@@ -67,14 +71,25 @@ function NineCategoryRankingsTable({
   leagueOptions = [],
   selectedLeagueId = null,
 }: Props): React.JSX.Element {
+  const router = useRouter();
+  const [isLoading, startNavigation] = useTransition();
+  // What the Window, Season and League selects show while the new rankings load.
+  const [view, setView] = useOptimistic({ season, period, leagueId: selectedLeagueId });
   const [query, setQuery] = useState('');
   const [positionFilter, setPositionFilter] = useState('ALL');
   const [dppOnly, setDppOnly] = useState(false);
-  const [minGames, setMinGames] = useState(0);
+  const [chosenMinGames, setMinGames] = useState(0);
   const [displayMode, setDisplayMode] = useState<RankingsDisplayMode>('perGame');
   const [puntedCategories, setPuntedCategories] = useState<FantasyCategoryKey[]>([]);
-  const [sortKey, setSortKey] = useState<RankingsSortKey>('rank');
-  const [sortDir, setSortDir] = useState<RankingsSortDir>('asc');
+  const [chosenSort, setSort] = useState<{ key: RankingsSortKey; dir: RankingsSortDir }>(RANK_SORT);
+
+  // These choices outlive a change of window or league, so use each only where it still fits.
+  const minGamesOptions = minGamesOptionsFor(period);
+  const minGames = Math.min(chosenMinGames, minGamesOptions[minGamesOptions.length - 1].value);
+  const sortFits =
+    !(chosenSort.key in FANTASY_CATEGORIES) ||
+    categories.includes(chosenSort.key as FantasyCategoryKey);
+  const { key: sortKey, dir: sortDir } = sortFits ? chosenSort : RANK_SORT;
 
   const categoryColumns = useMemo(
     () =>
@@ -88,7 +103,7 @@ function NineCategoryRankingsTable({
   );
 
   const puntedSet = useMemo(
-    () => new Set(puntedCategories.filter((cat) => categories.includes(cat))),
+    () => new Set(activePunts(puntedCategories, categories)),
     [categories, puntedCategories]
   );
 
@@ -129,8 +144,7 @@ function NineCategoryRankingsTable({
         : key === 'rank' || key === 'playerName'
           ? 'asc'
           : 'desc';
-    setSortKey(key);
-    setSortDir(nextDir);
+    setSort({ key, dir: nextDir });
   };
 
   const ariaSort = (key: RankingsSortKey) =>
@@ -148,18 +162,12 @@ function NineCategoryRankingsTable({
     </button>
   );
 
-  const navigateWith = (next: {
-    season?: number | null;
-    period?: RankingsWindow;
-    leagueId?: string | null;
-  }) => {
-    window.location.assign(
-      buildRankingsHref({
-        season: next.season !== undefined ? next.season : season,
-        period: next.period ?? period,
-        leagueId: next.leagueId !== undefined ? next.leagueId : selectedLeagueId,
-      })
-    );
+  const navigateWith = (change: Partial<typeof view>) => {
+    const next = { ...view, ...change };
+    startNavigation(() => {
+      setView(next);
+      router.push(buildRankingsHref(next), { scroll: false });
+    });
   };
 
   return (
@@ -206,7 +214,7 @@ function NineCategoryRankingsTable({
             onChange={(event) => setMinGames(Number(event.target.value))}
             className={fieldStyles()}
           >
-            {MIN_GAMES_OPTIONS.map((option) => (
+            {minGamesOptions.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
@@ -217,7 +225,7 @@ function NineCategoryRankingsTable({
         <label className={fieldLabelStyles}>
           <span>Window</span>
           <select
-            value={period}
+            value={view.period}
             onChange={(event) => navigateWith({ period: event.target.value as RankingsWindow })}
             className={fieldStyles()}
           >
@@ -233,7 +241,7 @@ function NineCategoryRankingsTable({
           <label className={fieldLabelStyles}>
             <span>Season</span>
             <select
-              value={season ?? seasons[0]}
+              value={view.season ?? seasons[0]}
               onChange={(event) => navigateWith({ season: Number(event.target.value) })}
               className={fieldStyles()}
             >
@@ -250,7 +258,7 @@ function NineCategoryRankingsTable({
           <label className={fieldLabelStyles}>
             <span>League categories</span>
             <select
-              value={selectedLeagueId ?? ''}
+              value={view.leagueId ?? ''}
               onChange={(event) => navigateWith({ leagueId: event.target.value || null })}
               className={fieldStyles()}
             >
@@ -351,11 +359,17 @@ function NineCategoryRankingsTable({
       </fieldset>
 
       <p className="text-sm font-medium text-muted-foreground" aria-live="polite">
-        Showing {filteredRows.length} of {players.length}{' '}
-        {players.length === 1 ? 'player' : 'players'}
-        {puntedSet.size > 0
-          ? ` (${activeCategoryCount} of ${categories.length} categories active)`
-          : ''}
+        {isLoading ? (
+          'Loading rankings…'
+        ) : (
+          <>
+            Showing {filteredRows.length} of {players.length}{' '}
+            {players.length === 1 ? 'player' : 'players'}
+            {puntedSet.size > 0
+              ? ` (${activeCategoryCount} of ${categories.length} categories active)`
+              : ''}
+          </>
+        )}
       </p>
 
       {filteredRows.length === 0 ? (
@@ -377,7 +391,7 @@ function NineCategoryRankingsTable({
             aria-label="Category player rankings"
             className="overflow-x-auto [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2 lg:max-h-[80vh] lg:overflow-auto print:max-h-none print:overflow-visible"
           >
-            <table className={cn(tableStyles.table, 'min-w-full')}>
+            <table aria-busy={isLoading} className={cn(tableStyles.table, 'min-w-full')}>
               <caption className="sr-only">Category player rankings table</caption>
               <thead className="sticky top-0 z-10 border-b-[1.5px] border-foreground bg-muted print:static">
                 <tr

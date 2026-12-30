@@ -9,12 +9,16 @@ import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { loadInjuryLookup } from '@/server/injuries/injuryListReadModel';
 import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
 import { normalizeCompetitionRules } from '@/server/leagues/competitionRules';
-import { buildDefaultLineup, type AutoFillSpot } from '@/lib/leagues/lineupAutoFill';
+import {
+  buildDefaultLineup,
+  scorePlayersByStats,
+  type AutoFillSpot,
+} from '@/lib/leagues/lineupAutoFill';
+import { sumOnFieldAverages } from '@/lib/leagues/lineupTotals';
 import {
   buildLineupSpots,
   ensureDefaultLineups,
   parseLeagueCategories,
-  scoreRosterPlayers,
   toAutoFillPlayers,
 } from '@/server/leagues/defaultLineups';
 import { normalizeLineupSlots } from '@/server/leagues/lineupSettings';
@@ -32,21 +36,29 @@ import {
   resolveRequestedLineupRound,
   saveMemberLineup,
   synchronizeLineupPlayerLocks,
+  type LineupRoundSummary,
 } from '@/server/leagues/lineupService';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
 import { activeSeasonIdOf, currentFixtureMatchupWhere } from '@/server/leagues/activeSeason';
-import { parseStoredCategoryRows } from '@/server/leagues/matchupReadModel';
+import {
+  loadLeagueMatchupReadModel,
+  parseStoredCategoryRows,
+} from '@/server/leagues/matchupReadModel';
 import { isCountedSlot } from '@/server/leagues/matchupScoringEngine';
-import { pooledRatio } from '@/lib/players/ratioStats';
-import { categoryAggregation, FANTASY_CATEGORIES } from '@/types/fantasyCategories';
+import { FANTASY_CATEGORIES } from '@/types/fantasyCategories';
 import { listLatestSeasonStatPlayers } from '@/server/players/playerPoolReadModel';
 import { buildLeaguePlayerStatDatasetForTargets } from '@/server/players/readModels/leaguePlayerStatReadModel';
 import { logoFramingFields, TEAM_SYMBOL_FRAMING_SELECT } from '@/lib/teamSymbol';
 
-async function resolveRoundNumber(leagueId: string, round: string): Promise<number | null> {
+async function resolveRoundNumber(
+  leagueId: string,
+  round: string,
+  now = new Date(),
+  roundSummaries?: readonly LineupRoundSummary[]
+): Promise<number | null> {
   const resolvedRound =
     round === 'next'
-      ? await resolveNextEditableRoundNumber(leagueId)
+      ? await resolveNextEditableRoundNumber(leagueId, now, roundSummaries)
       : round === 'current'
         ? await resolveCurrentCompetitionRoundNumber(leagueId)
         : null;
@@ -75,10 +87,12 @@ export async function GET(
     }
     const memberId = access.memberId;
 
-    const roundNumber = await resolveRoundNumber(id, round);
+    const now = new Date();
+    // "next" is picked from the same rounds the page lists, so they are read once for both.
+    const nextSummaries = round === 'next' ? await loadLineupRoundSummaries(id, now) : undefined;
+    const roundNumber = await resolveRoundNumber(id, round, now, nextSummaries);
     if (roundNumber === null) return NextResponse.json({ error: 'Invalid round' }, { status: 400 });
 
-    const now = new Date();
     const [initialLineup, league, rosterPlayers, context, roundSummaries] = await Promise.all([
       loadMemberLineup({ leagueId: id, memberId, round: roundNumber }),
       prisma.league.findUnique({
@@ -91,7 +105,7 @@ export async function GET(
         orderBy: { createdAt: 'asc' },
       }),
       loadMemberLineupRoundContext({ leagueId: id, memberId, round: roundNumber }),
-      loadLineupRoundSummaries(id, now),
+      nextSummaries ?? loadLineupRoundSummaries(id, now),
     ]);
     if (!league?.settings) return NextResponse.json({ error: 'League not found' }, { status: 404 });
     const setupRequired = league.settings.competitionStatus === 'SETUP';
@@ -117,23 +131,38 @@ export async function GET(
         lineup = await loadMemberLineup({ leagueId: id, memberId, round: roundNumber });
     }
 
-    const carriedLineup = lineup
-      ? null
-      : await prisma.leagueLineup.findFirst({
-          where: {
-            leagueId: id,
-            seasonId: activeSeasonIdOf(league),
-            memberId,
-            round: { lt: roundNumber },
-          },
-          include: {
-            players: {
-              include: { player: true },
-              orderBy: [{ slot: 'asc' }, { slotIndex: 'asc' }],
+    const seasonId = activeSeasonIdOf(league);
+    // Set while there is still an opponent's team to preview: before the round starts.
+    const previewOpponentId = roundHasStarted ? null : (effectiveContext?.opponent?.id ?? null);
+    const [carriedLineup, opponentRoster] = await Promise.all([
+      lineup
+        ? null
+        : prisma.leagueLineup.findFirst({
+            where: { leagueId: id, seasonId, memberId, round: { lt: roundNumber } },
+            include: {
+              players: {
+                include: { player: true },
+                orderBy: [{ slot: 'asc' }, { slotIndex: 'asc' }],
+              },
             },
-          },
-          orderBy: { round: 'desc' },
-        });
+            orderBy: { round: 'desc' },
+          }),
+      previewOpponentId
+        ? prisma.leagueRosterPlayer
+            .findMany({
+              where: { leagueId: id, memberId: previewOpponentId },
+              include: { player: true },
+            })
+            .catch((error: unknown) => {
+              logger.warn('Opponent squad unavailable', {
+                leagueId: id,
+                round: roundNumber,
+                error,
+              });
+              return [];
+            })
+        : [],
+    ]);
     const rules = normalizeCompetitionRules(league.settings.competitionRulesJson, 'goals');
     const selectedLineup = lineup ?? carriedLineup;
     const normalizedPlayers = normalizeLegacyBenchAssignments(selectedLineup?.players ?? []);
@@ -178,33 +207,26 @@ export async function GET(
     };
     // Two groups, not one: together they would ask for more connections than a server's pool holds.
     const opponentMemberId = effectiveContext?.opponent?.id ?? null;
-    const seasonId = activeSeasonIdOf(league);
-    const loadOpponentStarters = async () => {
-      if (!opponentMemberId || roundHasStarted) return [];
-      const oppLineup =
-        (await loadMemberLineup({
+    // The opponent's lineup for this round and the one before it. Read directly: `loadMemberLineup`
+    // rewrites old BENCH rows, and viewing your own team must never change someone else's.
+    const loadOpponentLineups = async () => {
+      if (!previewOpponentId) return [];
+      return prisma.leagueLineup.findMany({
+        where: {
           leagueId: id,
-          memberId: opponentMemberId,
-          round: roundNumber,
-        })) ??
-        (await prisma.leagueLineup.findFirst({
-          where: { leagueId: id, seasonId, memberId: opponentMemberId, round: { lt: roundNumber } },
-          include: {
-            players: {
-              include: { player: true },
-              orderBy: [{ slot: 'asc' }, { slotIndex: 'asc' }],
-            },
-          },
-          orderBy: { round: 'desc' },
-        }));
-      return normalizeLegacyBenchAssignments(oppLineup?.players ?? []).filter((player) =>
-        isCountedSlot(player.slot)
-      );
+          seasonId,
+          memberId: previewOpponentId,
+          round: { lte: roundNumber },
+        },
+        include: { players: { include: { player: true } } },
+        orderBy: { round: 'desc' },
+        take: 2,
+      });
     };
     const [
       { timingResult, gameStartsByPlayerId, effectiveLocksByPlayerId },
       fixtureResult,
-      opponentStarters,
+      opponentLineups,
     ] = await Promise.all([
       // The lock write follows the timing read alone, so no other failed read stops it.
       loadTimingAndLocks(),
@@ -212,7 +234,10 @@ export async function GET(
       loadRoundPlayerFixtures({
         aflRound: effectiveContext?.aflRound ?? null,
         season: effectiveContext?.seasonYear ?? undefined,
-        players: [...timingPlayers.values()],
+        players: [
+          ...timingPlayers.values(),
+          ...opponentRoster.map((row) => ({ playerId: row.playerId, club: row.player.club })),
+        ],
       }).catch((error: unknown) => {
         logger.warn('Lineup round fixtures unavailable', {
           leagueId: id,
@@ -221,19 +246,26 @@ export async function GET(
         });
         return { ok: false as const };
       }),
-      loadOpponentStarters().catch((error: unknown) => {
+      loadOpponentLineups().catch((error: unknown) => {
         logger.warn('Opponent starter comparison unavailable', {
           leagueId: id,
           round: roundNumber,
           error,
         });
-        return [];
+        return null;
       }),
     ]);
+    // A saved lineup with nobody in it counts as not saved, as it does when the round starts.
+    const opponentSavedStarters = opponentLineups
+      ?.find((row) => row.round === roundNumber && row.players.length > 0)
+      ?.players.filter((row) => isCountedSlot(row.slot as AutoFillSpot['slot']));
+    const opponentPrevious = opponentLineups?.find((row) => row.round < roundNumber);
+    // Who the opponent can field: the saved on-field players, or the squad a default is picked from.
+    const opponentPlayers = opponentLineups ? (opponentSavedStarters ?? opponentRoster) : [];
     const statPlayerIds = [
       ...new Set([
         ...rosterPlayers.map((row) => row.playerId),
-        ...opponentStarters.map((row) => row.playerId),
+        ...opponentPlayers.map((row) => row.playerId),
       ]),
     ];
     const [clubRecords, standingRows, activeMembers, sourcePlayers, injuryFor, liveMatchup] =
@@ -302,6 +334,37 @@ export async function GET(
               })
           : null,
       ]);
+    // Nothing is stored until every player in the league is accounted for, so an unfinished matchup
+    // takes the live score the Matchups page shows. It runs alone, because the loader's own reads
+    // already fill the connection pool.
+    const loadLiveCard = async () => {
+      const model = await loadLeagueMatchupReadModel({
+        leagueId: id,
+        userId,
+        round: roundNumber,
+        canManage: false,
+      });
+      // The loader answers with the current round when it does not know this one, or with a bye.
+      if (model?.round !== roundNumber) return null;
+      return (
+        model.matchups.find(
+          (card) =>
+            card.homeMember?.id === liveMatchup?.homeMemberId &&
+            card.awayMember?.id === liveMatchup?.awayMemberId
+        ) ?? null
+      );
+    };
+    const liveCard =
+      liveMatchup && liveMatchup.status !== 'FINAL'
+        ? await loadLiveCard().catch((error: unknown) => {
+            logger.warn('Live category scores unavailable', {
+              leagueId: id,
+              round: roundNumber,
+              error,
+            });
+            return null;
+          })
+        : null;
     const timingUnavailable = !timingResult.ok;
     const fixturesByPlayerId = fixtureResult.ok ? fixtureResult.fixturesByPlayerId : new Map();
 
@@ -351,6 +414,8 @@ export async function GET(
       categories,
       league.settings.categoryDirectionsJson
     );
+    const lineupSlots = normalizeLineupSlots(league.settings.lineupSlotsJson);
+    const lineupSpots = buildLineupSpots(lineupSlots, rules.interchangeSlots);
     let playerStats: ReturnType<typeof buildLeaguePlayerStatDatasetForTargets> | null = null;
     let scores = new Map<string, number>();
     let matchupComparison: {
@@ -369,16 +434,6 @@ export async function GET(
     } | null = null;
     if (sourcePlayers) {
       try {
-        scores = scoreRosterPlayers({
-          sourcePlayers,
-          roster: rosterPlayers.map((row) => ({
-            playerId: row.playerId,
-            name: row.player.name,
-            club: row.player.club,
-          })),
-          categoriesJson: league.categoriesJson,
-          categoryDirectionsJson: league.settings.categoryDirectionsJson,
-        });
         playerStats = buildLeaguePlayerStatDatasetForTargets(
           sourcePlayers,
           rosterPlayers.map((row) => ({
@@ -388,54 +443,60 @@ export async function GET(
           })),
           { categories, categoryDirections }
         );
-        if (!roundHasStarted && effectiveContext?.opponent && opponentStarters.length > 0) {
+        scores = scorePlayersByStats(playerStats.columns, playerStats.playersById);
+        if (effectiveContext?.opponent && opponentPlayers.length > 0) {
           const oppStats = buildLeaguePlayerStatDatasetForTargets(
             sourcePlayers,
-            opponentStarters.map((row) => ({
+            opponentPlayers.map((row) => ({
               id: row.playerId,
               name: row.player.name,
               club: row.player.club,
             })),
             { categories, categoryDirections }
           );
-          if (oppStats.columns.length > 0) {
+          // Not saved yet: a default team from their current squad. It is a preview: at the round
+          // start the server scores every unsaved squad together, so a close call can differ.
+          const opponentStarters =
+            opponentSavedStarters ??
+            buildDefaultLineup({
+              spots: lineupSpots,
+              players: toAutoFillPlayers({
+                roster: opponentRoster.map((row) => ({
+                  playerId: row.playerId,
+                  name: row.player.name,
+                  position: row.player.position,
+                })),
+                fixturesByPlayerId,
+                injuryFor,
+                scores: scorePlayersByStats(oppStats.columns, oppStats.playersById),
+                now,
+                ignoreGameStarts: true,
+              }),
+              previous: (opponentPrevious?.players ?? [])
+                .filter((player) => player.slot !== 'BENCH')
+                .map((player) => ({
+                  playerId: player.playerId,
+                  slot: player.slot as AutoFillSpot['slot'],
+                  slotIndex: player.slotIndex,
+                })),
+            }).assignments.filter((assignment) => isCountedSlot(assignment.slot));
+          if (oppStats.columns.length > 0 && opponentStarters.length > 0) {
+            const opponentTotals = sumOnFieldAverages(
+              oppStats.columns,
+              opponentStarters,
+              oppStats.playersById
+            );
             matchupComparison = {
               mode: 'open',
               opponentName: effectiveContext.opponent.teamName,
-              categories: oppStats.columns.map((column) => {
-                const aggregation = categoryAggregation(column.key);
-                let opponentValue: number | null = null;
-                if (aggregation.kind === 'ratio') {
-                  let numerator = 0;
-                  let denominator = 0;
-                  for (const starter of opponentStarters) {
-                    const input = oppStats.playersById[starter.playerId]?.ratioInputs?.[column.key];
-                    if (!input || input.denominator <= 0) continue;
-                    numerator += input.numerator;
-                    denominator += input.denominator;
-                  }
-                  opponentValue = pooledRatio({ numerator, denominator }, aggregation.scale);
-                } else if (column.format !== 'percentage') {
-                  let total = 0;
-                  let counted = 0;
-                  for (const starter of opponentStarters) {
-                    const value = oppStats.playersById[starter.playerId]?.values[column.key];
-                    if (typeof value === 'number' && Number.isFinite(value)) {
-                      total += value;
-                      counted += 1;
-                    }
-                  }
-                  opponentValue = counted > 0 ? total : null;
-                }
-                return {
-                  key: column.key,
-                  label: column.label,
-                  shortLabel: column.shortLabel,
-                  direction: column.direction,
-                  yourValue: null,
-                  opponentValue,
-                };
-              }),
+              categories: oppStats.columns.map((column, index) => ({
+                key: column.key,
+                label: column.label,
+                shortLabel: column.shortLabel,
+                direction: column.direction,
+                yourValue: null,
+                opponentValue: opponentTotals[index],
+              })),
             };
           }
         }
@@ -447,17 +508,23 @@ export async function GET(
       const scoreRow =
         liveMatchup.scores.find((score) => score.memberId === liveMatchup.homeMemberId) ??
         liveMatchup.scores[0];
-      const storedRows = parseStoredCategoryRows(scoreRow?.categoriesJson);
-      if (storedRows.length > 0) {
-        const storedByKey = new Map(storedRows.map((row) => [row.category, row]));
+      const notStarted = liveCard?.status === 'SCHEDULED';
+      // Only a provisional card has a live score; otherwise its rows are filled with zeros.
+      const scoreRows: ReturnType<typeof parseStoredCategoryRows> = notStarted
+        ? []
+        : liveCard?.provisional
+          ? liveCard.categoryRows
+          : parseStoredCategoryRows(scoreRow?.categoriesJson);
+      if (notStarted || scoreRows.length > 0) {
+        const rowByKey = new Map(scoreRows.map((row) => [row.category, row]));
         const isHome = liveMatchup.homeMemberId === memberId;
-        const bothForfeited = storedRows.some((row) => row.forfeit === 'both');
+        const bothForfeited = scoreRows.some((row) => row.forfeit === 'both');
         matchupComparison = {
           mode: 'live',
           opponentName: effectiveContext.opponent.teamName,
           ...(bothForfeited ? { bothForfeited: true } : {}),
           categories: categories.map((key) => {
-            const row = storedByKey.get(key);
+            const row = rowByKey.get(key);
             const meta = FANTASY_CATEGORIES[key];
             const result = !row
               ? ('pending' as const)
@@ -484,11 +551,10 @@ export async function GET(
 
     // No saved lineup: offer the default the team will get if the manager changes nothing, so
     // they only need to confirm changes. It is saved for real when the round starts.
-    const lineupSlots = normalizeLineupSlots(league.settings.lineupSlotsJson);
     const defaultLineup = lineup
       ? null
       : buildDefaultLineup({
-          spots: buildLineupSpots(lineupSlots, rules.interchangeSlots),
+          spots: lineupSpots,
           players: toAutoFillPlayers({
             roster: rosterPlayers.map((row) => ({
               playerId: row.playerId,

@@ -31,7 +31,7 @@ function makeSquadPlayer(
 }
 
 describe('buildSquadCategoryAnalysis', () => {
-  it('assigns DPP players to scarce open lines, evaluates 9-cat strengths/weaknesses respecting punts, and tracks mid-season byes', () => {
+  it('assigns DPP players to open lines, evaluates 9-cat strengths/weaknesses respecting punts, and tracks mid-season byes', () => {
     const squad: DraftPlayer[] = [
       makeSquadPlayer(
         'p1',
@@ -80,15 +80,15 @@ describe('buildSquadCategoryAnalysis', () => {
 
     expect(analysis.playerCount).toBe(3);
 
-    // Scarcity-first allocation puts DEF/MID into DEF and MID/FWD into FWD before MID
+    // Same spots as the roster beside it: DEF/MID holds DEF, MID/FWD holds MID
     const defFill = analysis.positionFill.find((p) => p.line === 'DEF')!;
     const fwdFill = analysis.positionFill.find((p) => p.line === 'FWD')!;
     const rucFill = analysis.positionFill.find((p) => p.line === 'RUC')!;
     const midFill = analysis.positionFill.find((p) => p.line === 'MID')!;
     expect(defFill).toEqual({ line: 'DEF', filled: 1, target: 2, remaining: 1 });
-    expect(fwdFill).toEqual({ line: 'FWD', filled: 1, target: 2, remaining: 1 });
+    expect(fwdFill).toEqual({ line: 'FWD', filled: 0, target: 2, remaining: 2 });
     expect(rucFill).toEqual({ line: 'RUC', filled: 0, target: 1, remaining: 1 });
-    expect(midFill).toEqual({ line: 'MID', filled: 1, target: 3, remaining: 2 });
+    expect(midFill).toEqual({ line: 'MID', filled: 2, target: 3, remaining: 1 });
 
     // Category stat shape: clearances & tackles Strong, goals Weak (-0.33? wait: (-0.6 -0.5 +0.1)/3 = -0.33 -> let's verify), turnovers Punted
     const clearances = analysis.categories.find((c) => c.category === 'clearances')!;
@@ -110,6 +110,43 @@ describe('buildSquadCategoryAnalysis', () => {
     // Priority needs highlight unfilled RUC first and weakest non-punted category (Goals)
     expect(analysis.priorityPositions[0]).toBe('RUC');
     expect(analysis.weakestCategories[0]?.category).toBe('goals');
+  });
+
+  it.each([
+    ['DEF/MID first', ['DEF/MID', 'DEF/FWD']],
+    ['DEF/FWD first', ['DEF/FWD', 'DEF/MID']],
+  ])('fills the same lines as the roster whatever the draft order: %s', (_label, lastPicks) => {
+    const positions = [...Array(4).fill('DEF'), ...Array(4).fill('FWD'), ...lastPicks] as string[];
+    const analysis = buildSquadCategoryAnalysis({
+      players: positions.map((position, index) =>
+        makeSquadPlayer(`p${index}`, `Player ${index}`, position, [])
+      ),
+      categories: ['goals'],
+      positionLimits: { DEF: 5, MID: 7, RUC: 2, FWD: 4, BENCH: 4 },
+    });
+
+    expect(analysis.positionFill.map(({ line, filled }) => [line, filled])).toEqual([
+      ['DEF', 5],
+      ['MID', 1],
+      ['RUC', 0],
+      ['FWD', 4],
+    ]);
+    expect(analysis.benchOrOverflow).toBe(0);
+  });
+
+  it('counts every player past the starting lines, even beyond the bench limit', () => {
+    const analysis = buildSquadCategoryAnalysis({
+      players: Array.from({ length: 6 }, (_, index) =>
+        makeSquadPlayer(`r${index}`, `Ruck ${index}`, 'RUC', [])
+      ),
+      categories: ['goals'],
+      positionLimits: { RUC: 1, BENCH: 2 },
+    });
+
+    expect(analysis.positionFill.find((slot) => slot.line === 'RUC')?.filled).toBe(1);
+    // A line the league did not set keeps its default target.
+    expect(analysis.positionFill.find((slot) => slot.line === 'MID')?.target).toBe(7);
+    expect(analysis.benchOrOverflow).toBe(5);
   });
 
   it('avoids overlapping strongest and weakest categories and ignores unscored categories', () => {

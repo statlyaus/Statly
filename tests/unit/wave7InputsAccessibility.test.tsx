@@ -7,6 +7,8 @@ import { TradeTreeKey } from '@/components/aflTradeStory/TradeTreeKey';
 import NineCategoryRankingsTable from '@/components/rankings/NineCategoryRankingsTable';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
 function ControlledPopover() {
   const [open, setOpen] = useState(false);
   return (

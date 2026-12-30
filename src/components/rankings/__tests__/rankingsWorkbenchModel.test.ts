@@ -78,6 +78,17 @@ describe('rankingsWorkbenchModel', () => {
     expect(unpunted).toEqual(['tackles']);
   });
 
+  it('keeps punts of categories another league uses while toggling this one', () => {
+    expect(togglePuntedCategory(['hitouts', 'goals'], 'tackles', ['goals', 'tackles'])).toEqual([
+      'hitouts',
+      'goals',
+    ]);
+    expect(togglePuntedCategory(['hitouts'], 'goals', ['goals', 'tackles'])).toEqual([
+      'hitouts',
+      'goals',
+    ]);
+  });
+
   it('recomputes overall Z, re-ranks 1..N, and reports signed rank movement when punting', () => {
     const categories: FantasyCategoryKey[] = ['goals', 'tackles', 'hitouts'];
     const players: RankingsWorkbenchPlayer[] = [

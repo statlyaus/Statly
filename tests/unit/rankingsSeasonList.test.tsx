@@ -14,6 +14,7 @@ vi.mock('next/cache', () => ({
     };
   },
 }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/server/players/playerPoolReadModel', () => ({
   listStatSeasons: mocks.listStatSeasons,
 }));

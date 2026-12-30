@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, Clock, AlertTriangle, X, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, X, XCircle } from 'lucide-react';
 
 import { clubRecordSrText, formatClubRecord } from '@/components/league/noLosers/noLosersDisplay';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -76,9 +76,6 @@ export function ClaimStatusIcon({ status }: { status: WaiverClaimStatus }): Reac
   }
   if (status === 'failed') {
     return <XCircle className="h-5 w-5 text-destructive-text" aria-hidden="true" />;
-  }
-  if (status === 'outbid') {
-    return <AlertTriangle className="h-5 w-5 text-muted-foreground" aria-hidden="true" />;
   }
   return <Clock className="h-5 w-5 text-muted-foreground" aria-hidden="true" />;
 }
@@ -258,7 +255,9 @@ export function WaiverToolbar({
             className={cn(fieldStyles(), 'mt-1 block max-md:px-2')}
           >
             <option value="statlyZ">{isPhone ? 'Statly Z' : 'Sort by Statly Z'}</option>
-            <option value="needFit">{isPhone ? 'Fit Z' : 'Sort by Fit Z'}</option>
+            {focusCategories.length > 0 ? (
+              <option value="needFit">{isPhone ? 'Fit Z' : 'Sort by Fit Z'}</option>
+            ) : null}
             <option value="games">{isPhone ? 'Games played' : 'Sort by games played'}</option>
             <option value="rosteredPct">{isPhone ? '% rostered' : 'Sort by % rostered'}</option>
             <option value="name">{isPhone ? 'Name' : 'Sort by name'}</option>

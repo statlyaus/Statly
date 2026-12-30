@@ -379,4 +379,44 @@ describe('WaiverFAABSystem table view', () => {
     expect(deltaRegion.textContent).not.toContain('—');
     expect(deltaRegion.innerHTML).not.toMatch(/text-success|text-destructive|green|red/);
   });
+
+  it('marks the Z column as sorted only when the rows are in the order it shows', async () => {
+    const user = userEvent.setup();
+    const player = (id: string, statlyZScore: number, tacklesZ: number) => ({
+      id,
+      name: id,
+      team: 'GEE',
+      position: 'MID',
+      statlyZScore,
+      stats: { goals: 1, tackles: 3 },
+      statlyZBreakdown: [
+        { category: 'goals' as const, value: 1, zScore: statlyZScore - tacklesZ },
+        { category: 'tackles' as const, value: 3, zScore: tacklesZ },
+      ],
+    });
+    render(
+      <WaiverFAABSystem
+        playerPool={{
+          availablePlayers: [player('Goal Kicker', 3, -1), player('Tackler', 2, 2)],
+          selectedCategories: ['goals', 'tackles'],
+        }}
+      />
+    );
+    const sortMenu = screen.getByLabelText('Sort by');
+    const zHeader = () => screen.getByRole('columnheader', { name: /Statly Z/ });
+
+    // Fit Z needs a focused category; without one it is Statly Z under another name.
+    expect(within(sortMenu).queryByRole('option', { name: 'Sort by Fit Z' })).toBeNull();
+    expect(zHeader()).toHaveAttribute('aria-sort', 'descending');
+
+    await user.click(screen.getByRole('button', { name: 'T, Tackles' }));
+    expect(sortMenu).toHaveDisplayValue('Sort by Fit Z');
+    expect(zHeader()).toHaveAttribute('aria-sort', 'descending');
+
+    // The column still shows Fit Z, but the rows are in Statly Z order.
+    await user.selectOptions(sortMenu, 'Sort by Statly Z');
+    expect(within(screen.getAllByRole('row')[2]).getByText('-1.00')).toBeInTheDocument();
+    expect(zHeader()).not.toHaveAttribute('aria-sort');
+    expect(zHeader()).not.toHaveTextContent('▼');
+  });
 });

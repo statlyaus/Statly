@@ -211,6 +211,19 @@ export function CategoryBoxScore({
   yourLabel?: React.ReactNode;
   opponentLabel?: React.ReactNode;
 }) {
+  // The columns share the width equally. Three characters fit on a phone; averages such as 131.7
+  // would run into each other, so a longer number widens the table and a phone scrolls it.
+  const longestValue = Math.max(
+    ...categories.flatMap((category) =>
+      [category.yourValue, category.opponentValue].map(
+        (value) => formatCategoryValue(value, category.key).length
+      )
+    )
+  );
+  const minWidth =
+    longestValue > 3
+      ? `max(20rem, calc(3rem + ${categories.length} * (${longestValue}ch + 0.75rem)))`
+      : '20rem';
   return (
     <div
       // A phone scrolls this sideways, so the keyboard has to reach it too.
@@ -220,7 +233,10 @@ export function CategoryBoxScore({
       aria-label={caption}
       className="relative overflow-x-auto focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2"
     >
-      <table className={cn(tableStyles.table, 'min-w-[20rem] table-fixed text-xs tabular-nums')}>
+      <table
+        className={cn(tableStyles.table, 'table-fixed text-xs tabular-nums')}
+        style={{ minWidth }}
+      >
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr className={tableStyles.headRow}>

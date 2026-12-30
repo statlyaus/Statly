@@ -332,7 +332,6 @@ export function useWaiverClaimForm({
         playerName: player.name,
         playerPosition: player.position || '',
         playerTeam: readPlayerTeam(player),
-        action: 'add',
         dropPlayerId: dropPlayerId || undefined,
         dropPlayerName,
         ...(isFaab ? { bidAmount } : {}),

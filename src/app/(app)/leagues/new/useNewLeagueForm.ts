@@ -195,6 +195,7 @@ export function useNewLeagueForm() {
     if (flushed?.status === 'invalid') {
       const details = formRef.current?.querySelector('details');
       if (details) details.open = true;
+      details?.querySelector('textarea')?.focus();
       return;
     }
     const effectiveTeamCount =

@@ -184,7 +184,6 @@ describe('Wave 2 modality, sheets, alerts, panels and undo regressions', () => {
             playerName: 'Nick Daicos',
             playerPosition: 'MID',
             playerTeam: 'COL',
-            action: 'add',
             bidAmount: 25,
             priority: 1,
             status: 'pending',

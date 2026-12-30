@@ -62,6 +62,7 @@ vi.mock('@/lib/prisma', () => ({
     },
   },
 }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('next/cache', () => ({
   unstable_cache: (fn: () => unknown) => fn,
 }));

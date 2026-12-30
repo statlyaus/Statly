@@ -222,7 +222,6 @@ describe('WaiverFAABSystem claim submission', () => {
             playerName: 'Darcy Cameron',
             playerPosition: 'RUC',
             playerTeam: 'COL',
-            action: 'add',
             bidAmount: 14,
             priority: 1,
             status: 'pending',
