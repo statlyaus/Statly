@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
 import { leavePage } from '@/components/ui/useLeaveGuard';
@@ -31,6 +31,30 @@ function extractLeagueContext(pathname: string): {
   return { base: '', leagueId: undefined, tail: '' };
 }
 
+/** Sent when a league's own details change, so the header reads the names again. */
+const LEAGUE_CHANGED_EVENT = 'statly:league-changed';
+
+export function announceLeagueChanged(): void {
+  window.dispatchEvent(new Event(LEAGUE_CHANGED_EVENT));
+}
+
+/**
+ * The same kind of page in another league. A team, post, player or trade belongs to the league being
+ * left, so only the tab or the social view goes along.
+ */
+function leaguePageFor(nextId: string, tail: string, search: URLSearchParams | null): string {
+  const [section, detail] = tail.split('/').filter(Boolean);
+  const kept = new URLSearchParams();
+  for (const key of ['tab', 'view']) {
+    const value = search?.get(key);
+    if (value) kept.set(key, value);
+  }
+  if (section === 'teams') kept.set('tab', 'teams');
+  const page = section && !detail && section !== 'teams' ? `/${section}` : '';
+  const query = kept.toString();
+  return `/leagues/${encodeURIComponent(nextId)}${page}${query ? `?${query}` : ''}`;
+}
+
 export function useLeagueSwitcher() {
   const { user } = useAuth();
   const pathname = usePathname();
@@ -53,7 +77,8 @@ export function useLeagueSwitcher() {
     setLastLeagueId((currentLeagueId) =>
       currentLeagueId === cookieLeagueId ? currentLeagueId : cookieLeagueId
     );
-  }, []);
+    // Read again on each move: the tool pages' own league menu writes this cookie too.
+  }, [pathname, search]);
 
   useEffect(() => {
     if (!leagueId || typeof document === 'undefined') return;
@@ -102,9 +127,28 @@ export function useLeagueSwitcher() {
     };
   }, [user, loadAttempt]);
 
-  const currentId =
-    (leagueId && leagues.some((l) => l.id === leagueId) ? leagueId : undefined) ||
-    (lastLeagueId && leagues.some((l) => l.id === lastLeagueId) ? lastLeagueId : undefined);
+  useEffect(() => {
+    const reload = () => setLoadAttempt((attempt) => attempt + 1);
+    window.addEventListener(LEAGUE_CHANGED_EVENT, reload);
+    return () => window.removeEventListener(LEAGUE_CHANGED_EVENT, reload);
+  }, []);
+
+  // A league made or joined since the list was read is not on it: read the list once more for it.
+  const missingLeagueRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!user || loading || loadFailed || !leagueId) return;
+    if (leagues.some((league) => league.id === leagueId)) return;
+    if (missingLeagueRef.current === leagueId) return;
+    missingLeagueRef.current = leagueId;
+    setLoadAttempt((attempt) => attempt + 1);
+  }, [leagueId, leagues, loadFailed, loading, user]);
+
+  // A tool page names its league in the address, and that wins over the league last opened.
+  const currentId = [
+    leagueId,
+    leagueId ? null : (search?.get('league') ?? search?.get('leagueId')),
+    lastLeagueId,
+  ].find((id) => id && leagues.some((league) => league.id === id));
 
   const selectLeague = (nextId: string) => {
     if (!nextId) return;
@@ -117,13 +161,7 @@ export function useLeagueSwitcher() {
       return;
     }
     if (pathname?.startsWith('/leagues')) {
-      const qs = search?.toString();
-      const suffix = qs && qs.length > 0 ? `?${qs}` : '';
-      if (tail != null && tail !== '') {
-        router.push(`/leagues/${nextId}${tail}${suffix}`);
-      } else {
-        router.push(`/leagues/${nextId}${suffix}`);
-      }
+      router.push(leaguePageFor(nextId, tail ?? '', search));
       return;
     }
 

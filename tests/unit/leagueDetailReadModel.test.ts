@@ -91,6 +91,45 @@ describe('league detail Prisma member projection', () => {
   });
 
   it.each([
+    ['open', true, { competitionStatus: 'SETUP' }],
+    ['full', true, { competitionStatus: 'SETUP', maxTeams: 1 }],
+    [
+      'competition_published',
+      false,
+      { competitionStatus: 'PENDING', competitionPublishedAt: new Date() },
+    ],
+  ] as const)(
+    'says joining is %s and removal open is %s, by the rules the commands use',
+    async (joinStatus, memberRemovalOpen, settings) => {
+      mocks.leagueFindUnique.mockResolvedValue({
+        id: 'test-league-id',
+        name: 'Test League',
+        inviteCode: 'TEST123',
+        ownerId: 'owner-user',
+        categoriesJson: null,
+        createdAt: new Date('2026-07-21T00:00:00.000Z'),
+        settings: { maxTeams: 4, ...settings },
+        drafts: [],
+        members: [
+          {
+            id: 'active-member',
+            leagueId: 'test-league-id',
+            userId: 'owner-user',
+            teamName: 'Active Team',
+            joinedAt: new Date('2026-07-01T00:00:00.000Z'),
+            isActive: true,
+            status: 'ACTIVE',
+          },
+        ],
+      } as never);
+
+      const result = await loadAuthorizedLeagueDetail('test-league-id', 'owner-user');
+
+      expect(result.ok && result.league).toMatchObject({ joinStatus, memberRemovalOpen });
+    }
+  );
+
+  it.each([
     ['SCHEDULED', 'preseason'],
     ['LIVE', 'active'],
     ['PAUSED', 'active'],
@@ -104,7 +143,7 @@ describe('league detail Prisma member projection', () => {
       categoriesJson: null,
       createdAt: new Date('2026-07-21T00:00:00.000Z'),
       settings: { maxTeams: 2 },
-      drafts: [{ id: 'draft-1', status: draftStatus }],
+      drafts: [{ id: 'draft-1', status: draftStatus, startedAt: null, _count: { picks: 0 } }],
       members: [
         {
           id: 'active-member',

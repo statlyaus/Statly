@@ -7,10 +7,14 @@ import { notFound } from 'next/navigation';
 
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { NotLeagueMember } from '@/components/league/NotLeagueMember';
+import { formatRecord, matchCentreHref } from '@/components/league/standings/standingsFormat';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles, tableStyles, textLinkStyles } from '@/components/ui/controlStyles';
+import { ordinal } from '@/lib/formatters';
+import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
 import { loadMemberLeagueOptions } from '@/server/leagues/memberLeagueOptions';
+import { loadLeagueStandingsHistory } from '@/server/leagues/standingsHistoryLoader';
 import { loadAuthorizedLeagueTeamRoster } from '@/server/leagues/teamRosterReadModel';
 
 export const dynamic = 'force-dynamic';
@@ -30,6 +34,15 @@ export default async function LeagueTeamRosterPage({
   if (!result.ok) notFound();
 
   const { roster } = result;
+  // The roster still shows when the ladder does not load.
+  const history = await loadLeagueStandingsHistory(leagueId).catch((error: unknown) => {
+    logger.warn('Standings unavailable for team page', { leagueId, error });
+    return null;
+  });
+  const standing = history?.teams.find((team) => team.memberId === roster.memberId);
+  const next = standing?.upcoming;
+  const opponent = history?.teams.find((team) => team.memberId === next?.opponentId);
+  const nextMatchupId = standing?.results.find((entry) => entry.round === next?.round)?.matchupId;
   const leagueHref = `/leagues/${encodeURIComponent(leagueId)}`;
   const standingsHref = `${leagueHref}?tab=standings`;
   const tradeHref = `${leagueHref}/trades?ownerMemberId=${encodeURIComponent(roster.memberId)}`;
@@ -50,14 +63,27 @@ export default async function LeagueTeamRosterPage({
           </p>
           <h1 className="heading-page mt-2 text-foreground break-words">{roster.teamName}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
+            {history && standing && standing.played > 0
+              ? `${ordinal(standing.rank)} of ${history.teams.length} · ${formatRecord(standing.wins, standing.losses, standing.draws)} · `
+              : ''}
             {roster.players.length} rostered {roster.players.length === 1 ? 'player' : 'players'}
           </p>
-          <Link
-            href={roster.isYours ? `${leagueHref}?tab=lineup` : tradeHref}
-            className={buttonStyles({ variant: 'primary', className: 'mt-4' })}
-          >
-            {roster.isYours ? 'Set your lineup' : 'Offer a trade'}
-          </Link>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Link
+              href={roster.isYours ? `${leagueHref}?tab=lineup` : tradeHref}
+              className={buttonStyles({ variant: 'primary' })}
+            >
+              {roster.isYours ? 'Set your lineup' : 'Offer a trade'}
+            </Link>
+            {next && opponent ? (
+              <Link
+                href={matchCentreHref(leagueId, next.round, nextMatchupId)}
+                className={cn(buttonStyles(), 'min-w-0 max-w-full whitespace-normal')}
+              >
+                Round {next.round} v {opponent.teamName}
+              </Link>
+            ) : null}
+          </div>
         </header>
 
         <section className={cn(tableStyles.frame, 'mt-6')}>

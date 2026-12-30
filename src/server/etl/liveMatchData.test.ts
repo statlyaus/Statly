@@ -45,6 +45,7 @@ describe('getLiveMatchDataResult', () => {
     prismaMock.playerMatchStat.findMany.mockResolvedValue([
       {
         footywirePlayerUid: 'ply_a',
+        playerId: 'player-1',
         matchUid: 'm1',
         playerName: 'A Player',
         team: 'Geelong',
@@ -73,6 +74,7 @@ describe('getLiveMatchDataResult', () => {
       stats: [
         {
           player_uid: 'ply_a',
+          player_id: 'player-1',
           match_uid: 'm1',
           player_name: 'A Player',
           team: 'Geelong',

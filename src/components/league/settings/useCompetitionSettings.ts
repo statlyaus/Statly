@@ -13,6 +13,7 @@ import {
   type CompetitionSnapshot,
   type FixtureDraft,
 } from './competitionSettingsModel';
+import { useReportUnsaved } from './useReportUnsaved';
 
 const LOAD_FAILED = 'Competition settings did not load. Try again in a few minutes.';
 /** A failure can come after the write, so it never says that nothing was saved. */
@@ -54,11 +55,13 @@ export function useCompetitionSettings({
   currentUserId,
   fixtureGenerationMode,
   onFixtureGenerationModeChange,
+  onUnsavedChange,
 }: CompetitionSettingsPanelProps) {
   const [loaded, setLoaded] = useState<{ leagueId: string; snapshot: CompetitionSnapshot } | null>(
     null
   );
   const [rules, setRules] = useState<CompetitionRules | null>(null);
+  const [savedRules, setSavedRules] = useState<CompetitionRules | null>(null);
   const [excludedRounds, setExcludedRounds] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [isFetching, setIsFetching] = useState(true);
@@ -86,6 +89,15 @@ export function useCompetitionSettings({
     () => (rules ? { ...rules, fixtureGenerationMode } : null),
     [fixtureGenerationMode, rules]
   );
+  // The fixture mode is left out: the settings form that owns it reports that one.
+  const rulesUnsaved =
+    JSON.stringify({ ...rules, excludedAflRounds: parseExcludedRounds(excludedRounds) }) !==
+    JSON.stringify(savedRules);
+  const fixturesUnsaved =
+    fallbackLockAt !== '' ||
+    JSON.stringify(fixtureDrafts) !== JSON.stringify(buildFixtureDrafts(snapshot, {}));
+  const hasUnsavedChanges = canManage && (isPublished ? fixturesUnsaved : rulesUnsaved);
+  useReportUnsaved(hasUnsavedChanges, onUnsavedChange);
   const preflightSummary = useMemo(() => {
     if (!snapshot || !effectiveRules) return null;
     return `${snapshot.teamCount} teams, ${effectiveRules.regularSeasonRounds} regular rounds, ${effectiveRules.finalsTeams || 'no'} finals teams, ${effectiveRules.interchangeSlots} interchange slots`;
@@ -116,7 +128,8 @@ export function useCompetitionSettings({
         const nextSnapshot = payload.data as CompetitionSnapshot;
         setLoaded({ leagueId, snapshot: nextSnapshot });
         setRules(nextSnapshot.rules);
-        onFixtureGenerationModeChangeRef.current(nextSnapshot.rules.fixtureGenerationMode);
+        setSavedRules(nextSnapshot.rules);
+        onFixtureGenerationModeChangeRef.current(nextSnapshot.rules.fixtureGenerationMode, true);
         setExcludedRounds(nextSnapshot.rules.excludedAflRounds.join(', '));
         if (!preserveMessage) setMessage(null);
         return true;
@@ -226,7 +239,8 @@ export function useCompetitionSettings({
       onSaved: (payload) => {
         const nextRules = payload.data.rules;
         setRules(nextRules);
-        onFixtureGenerationModeChange(nextRules.fixtureGenerationMode);
+        setSavedRules(nextRules);
+        onFixtureGenerationModeChange(nextRules.fixtureGenerationMode, true);
         setMessage('Competition rules saved. Publish when the preflight is complete.');
       },
     });

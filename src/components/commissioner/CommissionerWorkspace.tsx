@@ -13,7 +13,7 @@ import type {
 } from '@/server/leagues/commissionerReadModel';
 import { alertStyles, buttonStyles, fieldStyles, tableStyles } from '@/components/ui/controlStyles';
 import { ShareButton } from '@/components/ui/ShareButton';
-import { INVITE_ACCESS_SUMMARY } from '@/lib/leagues/inviteAccess';
+import { INVITE_ACCESS_SUMMARY, INVITE_CLOSED_REASONS } from '@/lib/leagues/inviteAccess';
 import { leagueJoinUrl } from '@/lib/statlyOrigins';
 import { cn } from '@/lib/utils';
 
@@ -45,7 +45,9 @@ export default function CommissionerWorkspace({
 
   const runMemberAction = async (
     member: CommissionerLeagueMember,
-    action: 'removeMember' | 'transferOwnership',
+    change:
+      | { action: 'removeMember' | 'transferOwnership' }
+      | { action: 'updateMember'; updates: { role: 'admin' | 'member' } },
     successMessage: string
   ) => {
     setFeedback(null);
@@ -53,7 +55,7 @@ export default function CommissionerWorkspace({
     try {
       const response = await fetchApi(`leagues/${league.id}/members`, {
         method: 'POST',
-        body: JSON.stringify({ action, targetUserId: member.userId }),
+        body: JSON.stringify({ ...change, targetUserId: member.userId }),
       });
       const inviteCode: unknown = response?.data?.inviteCode;
       setFeedback({
@@ -82,7 +84,8 @@ export default function CommissionerWorkspace({
       confirmLabel: 'Remove manager',
       tone: 'danger',
     });
-    if (confirmed) await runMemberAction(member, 'removeMember', `${member.teamName} was removed.`);
+    if (confirmed)
+      await runMemberAction(member, { action: 'removeMember' }, `${member.teamName} was removed.`);
   };
 
   const changeInviteCode = async () => {
@@ -115,10 +118,31 @@ export default function CommissionerWorkspace({
     if (confirmed) {
       await runMemberAction(
         member,
-        'transferOwnership',
+        { action: 'transferOwnership' },
         `${member.teamName} now owns ${league.name}.`
       );
     }
+  };
+
+  const toggleCoCommissioner = async (member: CommissionerLeagueMember) => {
+    const making = !member.isCoCommissioner;
+    const confirmed = await confirm({
+      title: making
+        ? `Make ${member.teamName} a co-commissioner?`
+        : `Remove ${member.teamName} as co-commissioner?`,
+      description: making
+        ? 'They can run the draft, set the competition rules and fixtures, fix rosters including yours, review trades, and remove chat messages and posts. Only you can remove managers, change the owner or start the next season.'
+        : 'They stay in the league as a manager and lose the commissioner tools. You can make them a co-commissioner again.',
+      confirmLabel: making ? 'Make co-commissioner' : 'Remove co-commissioner',
+    });
+    if (!confirmed) return;
+    await runMemberAction(
+      member,
+      { action: 'updateMember', updates: { role: making ? 'admin' : 'member' } },
+      making
+        ? `${member.teamName} is now a co-commissioner.`
+        : `${member.teamName} is no longer a co-commissioner.`
+    );
   };
 
   const startNextSeason = async (nextSeason: CommissionerNextSeason) => {
@@ -155,18 +179,29 @@ export default function CommissionerWorkspace({
           <p className="text-sm font-semibold text-muted-foreground">Commissioner</p>
           <h1 className="heading-page text-foreground break-words">{league.name}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {league.members.length} of {league.maxTeams} teams · Invite code{' '}
-            <span className="font-mono font-semibold text-foreground">{league.inviteCode}</span>
+            {league.members.length} of {league.maxTeams} teams
+            {league.joinStatus === 'open' ? (
+              <>
+                {' · '}Invite code{' '}
+                <span className="font-mono font-semibold text-foreground">{league.inviteCode}</span>
+              </>
+            ) : null}
           </p>
-          <p className="mt-1 text-sm text-muted-foreground">{INVITE_ACCESS_SUMMARY}</p>
-          <button
-            type="button"
-            disabled={isChangingCode || pendingUserId !== null}
-            onClick={() => void changeInviteCode()}
-            className={cn(buttonStyles({ size: 'sm' }), 'mt-2 min-h-11')}
-          >
-            {isChangingCode ? 'Changing code' : 'New invite code'}
-          </button>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {league.joinStatus === 'open'
+              ? INVITE_ACCESS_SUMMARY
+              : INVITE_CLOSED_REASONS[league.joinStatus]}
+          </p>
+          {league.joinStatus === 'open' ? (
+            <button
+              type="button"
+              disabled={isChangingCode || pendingUserId !== null}
+              onClick={() => void changeInviteCode()}
+              className={cn(buttonStyles({ size: 'sm' }), 'mt-2 min-h-11')}
+            >
+              {isChangingCode ? 'Changing code' : 'New invite code'}
+            </button>
+          ) : null}
         </div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           {leagues.length > 1 ? (
@@ -185,14 +220,16 @@ export default function CommissionerWorkspace({
               </select>
             </label>
           ) : null}
-          <ShareButton
-            title={`Join ${league.name} on Statly`}
-            text={`Join ${league.name} on Statly with invite code ${league.inviteCode}.`}
-            url={leagueJoinUrl(league.inviteCode)}
-            label="Share invite"
-            // Stacked on a phone, every action is full width (Apple, Lockups: same size in a group).
-            className="max-sm:items-stretch"
-          />
+          {league.joinStatus === 'open' ? (
+            <ShareButton
+              title={`Join ${league.name} on Statly`}
+              text={`Join ${league.name} on Statly with invite code ${league.inviteCode}.`}
+              url={leagueJoinUrl(league.inviteCode)}
+              label="Share invite"
+              // Stacked on a phone, every action is full width (Apple, Lockups: same size in a group).
+              className="max-sm:items-stretch"
+            />
+          ) : null}
           <Link
             href={`/leagues/${league.id}?tab=league-settings`}
             className={buttonStyles({ variant: 'primary' })}
@@ -289,6 +326,7 @@ export default function CommissionerWorkspace({
                     <span className="block text-muted-foreground">
                       {member.managerName ?? 'Manager'}
                       {member.isOwner ? ' · Owner' : null}
+                      {member.isCoCommissioner && !member.isOwner ? ' · Co-commissioner' : null}
                     </span>
                   </th>
                   <td className={cn(tableStyles.td, 'hidden text-muted-foreground sm:table-cell')}>
@@ -305,6 +343,21 @@ export default function CommissionerWorkspace({
                           className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 px-3 text-xs')}
                         >
                           Make owner
+                        </button>
+                        <button
+                          type="button"
+                          disabled={pendingUserId !== null}
+                          onClick={() => void toggleCoCommissioner(member)}
+                          aria-label={
+                            member.isCoCommissioner
+                              ? `Remove co-commissioner: ${member.teamName}`
+                              : `Make co-commissioner: ${member.teamName}`
+                          }
+                          className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 px-3 text-xs')}
+                        >
+                          {member.isCoCommissioner
+                            ? 'Remove co-commissioner'
+                            : 'Make co-commissioner'}
                         </button>
                         {league.memberRemovalOpen ? (
                           <button

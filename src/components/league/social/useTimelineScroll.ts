@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject, type UIEvent } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+  type UIEvent,
+} from 'react';
 
 import type { SocialMessage } from '@/types/social';
 
@@ -44,11 +52,16 @@ export function useTimelineScroll({
   const previousLastRef = useRef<SocialMessage | null>(null);
   const previousScrollHeightRef = useRef<number | null>(null);
   const [newCount, setNewCount] = useState(0);
+  // Callers pass a new function on every render. As a dependency it would run the effects below, and
+  // the state they set, after every render, which can loop until React gives up on the page.
+  const reportLatestVisible = useEffectEvent((latestVisible: boolean) =>
+    onLatestVisibleChange?.(latestVisible)
+  );
 
   useLayoutEffect(() => {
     const element = scrollRef.current;
-    onLatestVisibleChange?.(Boolean(visible && element && isNearBottom(element)));
-  }, [onLatestVisibleChange, visible]);
+    reportLatestVisible(Boolean(visible && element && isNearBottom(element)));
+  }, [visible]);
 
   // Before the effect below, which must judge "near the bottom" from the restored place.
   useLayoutEffect(() => {
@@ -83,11 +96,11 @@ export function useTimelineScroll({
     if (!previous || (followOwn && last.isOwn) || isNearBottom(element)) {
       element.scrollTop = element.scrollHeight;
       setNewCount(0);
-      onLatestVisibleChange?.(true);
+      reportLatestVisible(true);
     } else {
       setNewCount((count) => count + added);
     }
-  }, [followOwn, items, onLatestVisibleChange, visible]);
+  }, [followOwn, items, visible]);
 
   return {
     scrollRef,

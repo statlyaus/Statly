@@ -504,8 +504,11 @@ describe('PlayerGrid accessibility', () => {
     expect(source).toContain(
       'flex h-full min-h-0 flex-col overflow-hidden border border-border bg-card text-card-foreground'
     );
-    expect(source).toContain('className="relative min-h-0 flex-1"');
-    expect(source).toContain('className="h-full overflow-auto bg-card [scrollbar-gutter:stable]"');
+    // The list has its own height; tests/e2e/league-player-research.test.ts checks it stays visible.
+    expect(source).toContain('min-h-[max(24rem,65dvh)]');
+    expect(source).toContain(
+      'className="h-full scroll-pt-20 overflow-auto bg-card [scrollbar-gutter:stable]"'
+    );
     expect(source).toContain('sticky left-0 z-20 bg-muted');
     expect(source).toContain('sticky left-0 z-[1] bg-card');
     expect(source).toContain("onClick={() => onSortChange('statlyZ')}");

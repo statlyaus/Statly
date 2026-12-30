@@ -46,7 +46,13 @@ export default function AppLayout({
     >
       <SkipToContentLink href="#main-content">Skip to content</SkipToContentLink>
       <MainNavigation showBasketball={basketballVisible} />
-      <main id="main-content" tabIndex={-1} className="w-full min-w-0 outline-none">
+      {/* From md up the league chat button floats over the bottom corner, so the page's content ends
+          above it. The room is inside the page itself, which paints its own background. */}
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="w-full min-w-0 outline-none md:[&>:last-child]:pb-20 print:[&>:last-child]:pb-0"
+      >
         {children}
       </main>
     </div>

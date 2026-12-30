@@ -17,11 +17,12 @@ vi.mock('@/server/leagues/lineupService', () => ({
   findPlayersInOtherLineups: mocks.findPlayersInOtherLineups,
   loadLineupRoundSummaries: mocks.loadLineupRoundSummaries,
   loadRoundPlayerFixtures: mocks.loadRoundPlayerFixtures,
+  normalizeLegacyBenchAssignments: (players: unknown[]) => players,
 }));
 
 import type { InjuryListing } from '@/server/injuries/injuryListReadModel';
 
-import { ensureDefaultLineups, toAutoFillPlayers } from './defaultLineups';
+import { countDefaultStarters, ensureDefaultLineups, toAutoFillPlayers } from './defaultLineups';
 
 type RosterRow = {
   memberId: string;
@@ -442,5 +443,72 @@ describe('toAutoFillPlayers', () => {
       ['listed-id', false],
       ['namesake-id', true],
     ]);
+  });
+});
+
+describe('countDefaultStarters', () => {
+  const target = (memberId: string, aflRound = 22) => ({
+    leagueId: `league-of-${memberId}`,
+    seasonId: 'season-1',
+    seasonYear: 2026,
+    memberId,
+    round: 4,
+    aflRound,
+    categoriesJson: null,
+    settings: {
+      lineupSlotsJson: { DEF: 1, MID: 1, RUC: 1, FWD: 1, UTIL: 1 },
+      competitionRulesJson: { interchangeSlots: 1 },
+      categoryDirectionsJson: null,
+    },
+  });
+
+  it('counts the on-field spots of each default, from one read of every kind', async () => {
+    mocks.getPlayers.mockReset().mockResolvedValue([]);
+    mocks.loadRoundPlayerFixtures.mockReset().mockResolvedValue({
+      ok: true,
+      fixturesByPlayerId: new Map([
+        ['bye-ruc', { startsAt: null, opponent: null, isHome: null, bye: true, status: null }],
+      ]),
+    });
+    const client = buildClient({
+      roster: [
+        { memberId: 'full', playerId: 'def', position: 'DEF' },
+        { memberId: 'full', playerId: 'mid', position: 'MID' },
+        { memberId: 'full', playerId: 'ruc', position: 'RUC' },
+        { memberId: 'full', playerId: 'fwd', position: 'FWD' },
+        { memberId: 'full', playerId: 'util', position: 'FWD' },
+        { memberId: 'full', playerId: 'spare', position: 'FWD' },
+        { memberId: 'short', playerId: 'def-2', position: 'DEF' },
+        { memberId: 'short', playerId: 'mid-2', position: 'MID' },
+        { memberId: 'short', playerId: 'bye-ruc', position: 'RUC' },
+        { memberId: 'carried', playerId: 'bye-ruc', position: 'RUC' },
+      ],
+    });
+    client.leagueLineup.findMany.mockResolvedValue([
+      // Kept in his spot although he has a bye, as My Team shows it.
+      { memberId: 'carried', players: [{ playerId: 'bye-ruc', slot: 'RUC', slotIndex: 0 }] },
+    ] as never);
+
+    const counts = await countDefaultStarters(
+      [target('full'), target('short'), target('carried')],
+      NOW,
+      client as never
+    );
+
+    expect([...counts]).toEqual([
+      ['full', 5],
+      ['short', 2],
+      ['carried', 1],
+    ]);
+    for (const read of [
+      client.leagueRosterPlayer.findMany,
+      client.leagueLineup.findMany,
+      client.injuryListSnapshot.findFirst,
+      mocks.getPlayers,
+      mocks.loadRoundPlayerFixtures,
+    ]) {
+      expect(read).toHaveBeenCalledTimes(1);
+    }
+    expect(client.leagueLineup.create).not.toHaveBeenCalled();
   });
 });

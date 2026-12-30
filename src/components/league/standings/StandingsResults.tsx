@@ -18,7 +18,7 @@ import {
 
 const DEFAULT_READOUT = 'Hover over, tap or focus a result to see the match.';
 
-/** Every team's result in every round. Your own matches open in the Match Centre. */
+/** Every team's result in every round. Matches with a score open in the Match Centre. */
 export function StandingsResults({
   data,
   leagueId,
@@ -133,8 +133,6 @@ export function StandingsResults({
                   {data.rounds.map((round) => {
                     const result = byRound.get(round.round);
                     const opponent = result?.opponentId ? teamsById.get(result.opponentId) : null;
-                    const involvesYou =
-                      isYou || (result?.opponentId ?? null) === data.viewerMemberId;
                     return (
                       <td key={round.round} className={cn(tableStyles.td, 'px-1 py-0 text-center')}>
                         {result ? (
@@ -144,10 +142,8 @@ export function StandingsResults({
                             label={`Round ${round.round}: ${team.teamName} ${describeResult(result, opponent?.teamName ?? null)}`}
                             opponent={opponent ?? null}
                             href={
-                              involvesYou &&
-                              result.status !== 'BYE' &&
-                              result.status !== 'SCHEDULED'
-                                ? matchCentreHref(leagueId, round.round)
+                              result.status !== 'BYE' && result.status !== 'SCHEDULED'
+                                ? matchCentreHref(leagueId, round.round, result.matchupId)
                                 : null
                             }
                             onShow={setReadout}
@@ -166,8 +162,7 @@ export function StandingsResults({
         </table>
       </div>
       <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">
-        Scores are categories won–lost. Results in your row, and against you, open in the Match
-        Centre.
+        Scores are categories won–lost. Each result opens in the Match Centre.
       </p>
     </div>
   );

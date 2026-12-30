@@ -1,26 +1,41 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
-import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
+import { buttonStyles, fieldStyles, focusOutline } from '@/components/ui/controlStyles';
 
-/** Inline editor for the member's own message. Enter saves, Shift+Enter breaks, Escape cancels. */
+export type OwnContentNoun = 'message' | 'post' | 'reply';
+
+/**
+ * Inline editor for the member's own words. In chat, Enter saves and Shift+Enter breaks the line; a
+ * post or a reply is written with line breaks, so there Enter breaks too. Escape cancels.
+ */
 export function MessageEditForm({
+  noun = 'message',
+  initialTitle,
   initialContent,
   maxLength,
   onSave,
   onCancel,
 }: {
+  noun?: OwnContentNoun;
+  /** A post's title. Leave it out for words that have none. */
+  initialTitle?: string;
   initialContent: string;
   maxLength: number;
-  onSave: (content: string) => Promise<void>;
+  onSave: (content: string, title: string) => Promise<void>;
   onCancel: () => void;
 }): React.JSX.Element {
+  const [title, setTitle] = useState(initialTitle ?? '');
   const [content, setContent] = useState(initialContent);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const titleId = useId();
+  const inputId = useId();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const trimmed = content.trim();
+  const trimmedTitle = title.trim();
+  const complete = Boolean(trimmed) && (initialTitle === undefined || Boolean(trimmedTitle));
 
   useEffect(() => {
     const input = inputRef.current;
@@ -30,15 +45,15 @@ export function MessageEditForm({
   }, []);
 
   async function save(): Promise<void> {
-    if (saving || !trimmed) return;
-    if (trimmed === initialContent.trim()) {
+    if (saving || !complete) return;
+    if (trimmed === initialContent.trim() && trimmedTitle === (initialTitle ?? '').trim()) {
       onCancel();
       return;
     }
     setSaving(true);
     setError(null);
     try {
-      await onSave(trimmed);
+      await onSave(trimmed, trimmedTitle);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Could not save your edit.');
       setSaving(false);
@@ -53,16 +68,37 @@ export function MessageEditForm({
         void save();
       }}
     >
-      <label className="sr-only" htmlFor="edit-own-message">
-        Edit your message
+      {initialTitle !== undefined ? (
+        <>
+          <label className="text-sm font-medium text-foreground" htmlFor={titleId}>
+            Post title
+          </label>
+          <input
+            id={titleId}
+            value={title}
+            maxLength={150}
+            disabled={saving}
+            onChange={(event) => setTitle(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape') return;
+              event.preventDefault();
+              event.stopPropagation();
+              onCancel();
+            }}
+            className={fieldStyles({ className: 'mb-2 mt-1' })}
+          />
+        </>
+      ) : null}
+      <label className="sr-only" htmlFor={inputId}>
+        Edit your {noun}
       </label>
       <textarea
-        id="edit-own-message"
+        id={inputId}
         ref={inputRef}
-        enterKeyHint="done"
+        enterKeyHint={noun === 'message' ? 'done' : 'enter'}
         value={content}
         maxLength={maxLength}
-        rows={2}
+        rows={noun === 'message' ? 2 : 4}
         disabled={saving}
         onChange={(event) => setContent(event.target.value)}
         onKeyDown={(event) => {
@@ -70,7 +106,12 @@ export function MessageEditForm({
             event.preventDefault();
             event.stopPropagation();
             onCancel();
-          } else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+          } else if (
+            noun === 'message' &&
+            event.key === 'Enter' &&
+            !event.shiftKey &&
+            !event.nativeEvent.isComposing
+          ) {
             event.preventDefault();
             void save();
           }
@@ -93,7 +134,7 @@ export function MessageEditForm({
         </button>
         <button
           type="submit"
-          disabled={saving || !trimmed}
+          disabled={saving || !complete}
           className={buttonStyles({ variant: 'primary', size: 'sm' })}
         >
           {saving ? 'Saving…' : 'Save'}
@@ -103,11 +144,13 @@ export function MessageEditForm({
   );
 }
 
-/** Inline confirmation before the member deletes their own message. */
+/** Inline confirmation before the member deletes their own words. */
 export function MessageDeleteConfirm({
+  noun = 'message',
   onDelete,
   onCancel,
 }: {
+  noun?: OwnContentNoun;
   onDelete: () => Promise<void>;
   onCancel: () => void;
 }): React.JSX.Element {
@@ -133,7 +176,7 @@ export function MessageDeleteConfirm({
       await onDelete();
     } catch (deleteError) {
       setError(
-        deleteError instanceof Error ? deleteError.message : 'Could not delete your message.'
+        deleteError instanceof Error ? deleteError.message : `Could not delete your ${noun}.`
       );
       setDeleting(false);
     }
@@ -142,11 +185,12 @@ export function MessageDeleteConfirm({
   return (
     <div
       role="group"
-      aria-label="Delete your message"
+      aria-label={`Delete your ${noun}`}
       className="mt-2 border border-border bg-card p-2"
     >
       <p className="text-xs text-foreground">
-        Delete this message? The league will see “Message removed”.
+        Delete this {noun}? The league will see “{noun[0].toUpperCase() + noun.slice(1)} removed”.
+        {noun === 'post' ? ' Its replies stay.' : null}
       </p>
       {error ? (
         <p role="alert" className="mt-1 text-xs font-medium text-destructive-text">

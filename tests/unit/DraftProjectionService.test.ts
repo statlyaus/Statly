@@ -107,6 +107,7 @@ describe('DraftProjectionService', () => {
       schemaVersion: 1,
       revision: 7,
       state: {
+        name: 'Test AFL Champions League',
         status: 'LIVE',
         draftType: 'LINEAR',
         timeZone: 'Australia/Perth',

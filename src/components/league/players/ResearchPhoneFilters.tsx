@@ -4,6 +4,8 @@ import type { PlayerGridFilters } from '@/components/draft/PlayerGrid';
 import type { PlayerGridSortKey } from '@/components/draft/PlayerGridControls';
 import {
   formatSeasonOptionLabel,
+  OWNERSHIP_OPTIONS,
+  type OwnershipFilter,
   type ShortlistFilter,
 } from '@/components/draft/playerResearchModel';
 import { categoryOptionLabel, ReverseOrderChip } from '@/components/players/PhoneFilters';
@@ -198,13 +200,29 @@ export function ResearchPhoneFilters({
           ))}
         </Choice>
       ) : null}
+      {filters.onOwnershipFilterChange ? (
+        <Choice
+          label="Ownership"
+          value={filters.ownershipFilter ?? 'ALL'}
+          onChange={(value) => filters.onOwnershipFilterChange?.(value as OwnershipFilter)}
+          className={WIDE}
+        >
+          {OWNERSHIP_OPTIONS.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </Choice>
+      ) : null}
       <Choice
         label="Shortlist"
         value={list.shortlist}
         onChange={(value) => list.setShortlist(value as ShortlistFilter)}
         className={WIDE}
       >
-        <option value="ALL">All available players</option>
+        <option value="ALL">
+          {filters.onOwnershipFilterChange ? 'All players' : 'All available players'}
+        </option>
         {canManageShortlist ? <option value="WATCHLIST">Watchlist only</option> : null}
         {canManageQueue ? <option value="QUEUED">Pre-draft queue only</option> : null}
         <option value="HEALTHY">Healthy only</option>

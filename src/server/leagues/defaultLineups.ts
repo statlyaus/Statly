@@ -20,9 +20,11 @@ import {
   findPlayersInOtherLineups,
   loadLineupRoundSummaries,
   loadRoundPlayerFixtures,
+  normalizeLegacyBenchAssignments,
   type LineupRoundSummary,
   type RoundPlayerFixture,
 } from '@/server/leagues/lineupService';
+import { isCountedSlot } from '@/server/leagues/matchupScoringEngine';
 import { normalizeLineupSlots } from '@/server/leagues/lineupSettings';
 import type { LineupSlotSettings } from '@/server/leagues/scoringTypes';
 import { listLatestSeasonStatPlayers } from '@/server/players/playerPoolReadModel';
@@ -347,4 +349,114 @@ export async function ensureDefaultLineups({
     });
   }
   return created;
+}
+
+/** A team with no saved lineup for a round that has not started. */
+export interface UnsavedLineupTarget {
+  leagueId: string;
+  seasonId: string;
+  seasonYear: number | null;
+  memberId: string;
+  round: number;
+  aflRound: number | null;
+  categoriesJson: unknown;
+  settings: {
+    lineupSlotsJson: unknown;
+    competitionRulesJson: unknown;
+    categoryDirectionsJson: unknown;
+  };
+}
+
+/**
+ * How many on-field spots each team's default lineup fills, by member id: the team My Team shows a
+ * coach who has not saved one. Nothing is stored. Every read covers all the teams at once, so a
+ * coach in many leagues costs the same few queries.
+ */
+export async function countDefaultStarters(
+  targets: readonly UnsavedLineupTarget[],
+  now = new Date(),
+  client: DefaultLineupClient = prisma
+): Promise<Map<string, number>> {
+  const starters = new Map<string, number>();
+  if (targets.length === 0) return starters;
+
+  const [rosterRows, previousLineups, injuryFor] = await Promise.all([
+    client.leagueRosterPlayer.findMany({
+      where: { memberId: { in: targets.map((target) => target.memberId) } },
+      include: { player: true },
+    }),
+    client.leagueLineup.findMany({
+      where: {
+        OR: targets.map(({ leagueId, seasonId, memberId, round }) => ({
+          leagueId,
+          seasonId,
+          memberId,
+          round: { lt: round },
+        })),
+      },
+      orderBy: { round: 'desc' },
+      distinct: ['memberId'],
+      include: { players: true },
+    }),
+    loadInjuryLookup({ prisma: client, now, logContext: { scope: 'default lineup counts' } }),
+  ]);
+  const roster = rosterRows.map((row) => ({
+    memberId: row.memberId,
+    playerId: row.playerId,
+    name: row.player.name,
+    club: row.player.club,
+    position: row.player.position,
+  }));
+
+  // One read per AFL round; most leagues play the same one.
+  const aflRoundKey = (target: UnsavedLineupTarget) => `${target.seasonYear}:${target.aflRound}`;
+  const targetByAflRound = new Map(targets.map((target) => [aflRoundKey(target), target]));
+  const [sourcePlayers, fixtures] = await Promise.all([
+    listLatestSeasonStatPlayers([...new Set(roster.map((player) => player.playerId))]).catch(
+      (error: unknown): SourcePlayer[] => {
+        logger.warn('Default lineup counts: player stats unavailable', { error });
+        return [];
+      }
+    ),
+    Promise.all(
+      [...targetByAflRound].map(async ([key, target]) => {
+        const result = await loadRoundPlayerFixtures({
+          aflRound: target.aflRound,
+          season: target.seasonYear ?? undefined,
+          players: roster,
+        }).catch(() => ({ ok: false as const }));
+        return [key, result.ok ? result.fixturesByPlayerId : new Map()] as const;
+      })
+    ),
+  ]);
+  const fixturesByAflRound = new Map<string, Map<string, RoundPlayerFixture>>(fixtures);
+
+  for (const target of targets) {
+    const squad = roster.filter((player) => player.memberId === target.memberId);
+    const previous = previousLineups.find((lineup) => lineup.memberId === target.memberId);
+    const { assignments } = buildDefaultLineup({
+      spots: buildLineupSpots(
+        normalizeLineupSlots(target.settings.lineupSlotsJson),
+        normalizeCompetitionRules(target.settings.competitionRulesJson, 'goals').interchangeSlots
+      ),
+      players: toAutoFillPlayers({
+        roster: squad,
+        fixturesByPlayerId: fixturesByAflRound.get(aflRoundKey(target)) ?? new Map(),
+        injuryFor,
+        scores: scoreRosterPlayers({
+          sourcePlayers,
+          roster: squad,
+          categoriesJson: target.categoriesJson,
+          categoryDirectionsJson: target.settings.categoryDirectionsJson,
+        }),
+        now,
+      }),
+      previous: normalizeLegacyBenchAssignments(previous?.players ?? []),
+    });
+    starters.set(
+      target.memberId,
+      assignments.filter((assignment) => isCountedSlot(assignment.slot)).length
+    );
+  }
+  return starters;
 }

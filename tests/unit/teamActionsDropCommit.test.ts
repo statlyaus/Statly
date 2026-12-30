@@ -20,6 +20,10 @@ const tx = vi.hoisted(() => ({
   leagueSettings: { findFirst: vi.fn().mockResolvedValue(null) },
   leagueRosterPlayer: { deleteMany: vi.fn() },
   teamAction: { create: vi.fn() },
+  leagueMember: { findMany: vi.fn() },
+  player: { findMany: vi.fn() },
+  socialMessage: { create: vi.fn() },
+  socialOutboxEvent: { create: vi.fn() },
 }));
 
 const prismaMocks = vi.hoisted(() => ({
@@ -73,6 +77,13 @@ describe('team action drop commit', () => {
     tx.leagueRosterPlayer.deleteMany.mockResolvedValue({ count: 1 });
     tx.leagueBite.findFirst.mockResolvedValue(null);
     tx.teamAction.create.mockResolvedValue({ id: 'action-1' });
+    tx.leagueMember.findMany.mockResolvedValue([{ id: 'member-1', teamName: 'Robbo Rockers' }]);
+    tx.player.findMany.mockResolvedValue([{ id: 'player-1', name: 'Sam Walsh' }]);
+    tx.socialMessage.create.mockResolvedValue({
+      id: 'message-1',
+      reactions: [],
+      createdAt: new Date('2026-07-18T06:00:00.000Z'),
+    });
     moveLock.findPlayersLockedForMove.mockResolvedValue({
       ok: true,
       lockedPlayers: [],
@@ -231,6 +242,22 @@ describe('team action drop commit', () => {
     expect(prismaMocks.teamAction.create).not.toHaveBeenCalled();
   });
 
+  it('posts the drop to league Activity in the same transaction', async () => {
+    await drop();
+
+    expect(tx.socialMessage.create).toHaveBeenCalledTimes(1);
+    expect(tx.socialMessage.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          leagueId: 'league-1',
+          seasonId: 'season-1',
+          relatedEntityType: 'PLAYER_DROPPED',
+          content: 'Robbo Rockers dropped Sam Walsh.',
+        }),
+      })
+    );
+  });
+
   it('refuses with 409 when the player already left the roster, instead of reporting a drop', async () => {
     tx.leagueRosterPlayer.deleteMany.mockResolvedValue({ count: 0 });
 
@@ -238,6 +265,7 @@ describe('team action drop commit', () => {
 
     expect(response.status).toBe(409);
     expect(tx.teamAction.create).not.toHaveBeenCalled();
+    expect(tx.socialMessage.create).not.toHaveBeenCalled();
   });
 
   it('answers 500 when the drop transaction fails', async () => {

@@ -463,6 +463,11 @@ export async function resolveCurrentCompetitionRoundNumber(
   leagueId: string,
   now = new Date()
 ): Promise<number | null> {
+  return (await loadCurrentCompetitionRound(leagueId, now))?.round ?? null;
+}
+
+/** The league's current round, by the same definition as the matchups page. */
+export async function loadCurrentCompetitionRound(leagueId: string, now = new Date()) {
   const settings = await prisma.leagueSettings.findFirst({
     where: { league: { id: leagueId } },
     select: { competitionRulesVersion: true, league: { select: { activeSeasonId: true } } },
@@ -479,8 +484,7 @@ export async function resolveCurrentCompetitionRoundNumber(
     orderBy: { round: 'asc' },
     select: { round: true, status: true, startsAt: true, endsAt: true },
   });
-  // The same definition as the matchups page (currentCompetitionRound.ts).
-  return resolveCurrentCompetitionRound(rounds, now)?.round ?? null;
+  return resolveCurrentCompetitionRound(rounds, now);
 }
 
 /** One spelling per AFL club, the key of every club lookup in a round's matches. */

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import LeaderboardPage from '@/app/(app)/leaderboard/page';
+import RoundMatchesPage from '@/app/(app)/matches/[round]/page';
 import PlayerAnalysisPage from '@/app/(app)/player-analysis/page';
 import PlayerRankingsPage from '@/app/(app)/player-rankings/page';
 import RostersPage from '@/app/(app)/rosters/page';
@@ -9,7 +10,8 @@ import WaiversPage from '@/app/(app)/waivers/page';
 
 const mocks = vi.hoisted(() => ({
   userId: 'user-1' as string | null,
-  leagues: [] as Array<{ id: string; name: string }>,
+  leagues: [] as Array<{ id: string; name: string; inSeason?: boolean }>,
+  lastLeagueId: undefined as string | undefined,
 }));
 
 class RedirectSignal extends Error {
@@ -22,6 +24,15 @@ vi.mock('next/navigation', () => ({
   redirect: (url: string) => {
     throw new RedirectSignal(url);
   },
+}));
+
+vi.mock('next/headers', () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      name === 'statly_last_league_id' && mocks.lastLeagueId
+        ? { value: mocks.lastLeagueId }
+        : undefined,
+  }),
 }));
 
 vi.mock('@/lib/serverAuth', () => ({
@@ -57,6 +68,7 @@ function leaderboard(league?: string) {
 describe('retired routes redirect on the server', () => {
   beforeEach(() => {
     mocks.userId = 'user-1';
+    mocks.lastLeagueId = undefined;
     mocks.leagues = [
       { id: 'league-new', name: 'Newest' },
       { id: 'league-old', name: 'Oldest' },
@@ -75,6 +87,14 @@ describe('retired routes redirect on the server', () => {
     await expect(redirectTarget(() => PlayerRankingsPage())).resolves.toBe('/rankings');
   });
 
+  it('sends /matches/[round] to that round of the AFL fixture', async () => {
+    const matches = (round: string) => () =>
+      RoundMatchesPage({ params: Promise.resolve({ round }) });
+    await expect(redirectTarget(matches('24'))).resolves.toBe('/fixture?round=24');
+    await expect(redirectTarget(matches('0'))).resolves.toBe('/fixture?round=0');
+    await expect(redirectTarget(matches('next'))).resolves.toBe('/fixture');
+  });
+
   it('sends /leaderboard?league= to that league standings tab when the viewer is a member', async () => {
     await expect(redirectTarget(leaderboard('league-old'))).resolves.toBe(
       '/leagues/league-old?tab=standings'
@@ -86,6 +106,21 @@ describe('retired routes redirect on the server', () => {
     await expect(redirectTarget(leaderboard('someone-elses-league'))).resolves.toBe(
       '/leagues/league-new?tab=standings'
     );
+  });
+
+  it('prefers the last-visited league, then one being played, over the newest', async () => {
+    mocks.leagues[1].inSeason = true;
+    await expect(redirectTarget(leaderboard())).resolves.toBe('/leagues/league-old?tab=standings');
+
+    mocks.leagues = [{ id: 'league-newest', name: 'Third' }, ...mocks.leagues];
+    mocks.lastLeagueId = 'league-new';
+    await expect(redirectTarget(leaderboard())).resolves.toBe('/leagues/league-new?tab=standings');
+    await expect(redirectTarget(leaderboard('league-newest'))).resolves.toBe(
+      '/leagues/league-newest?tab=standings'
+    );
+
+    mocks.lastLeagueId = 'a-league-they-left';
+    await expect(redirectTarget(leaderboard())).resolves.toBe('/leagues/league-old?tab=standings');
   });
 
   it('sends a viewer with no league to the dashboard', async () => {

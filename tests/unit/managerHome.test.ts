@@ -40,6 +40,8 @@ function membership(overrides: Record<string, unknown> = {}) {
         timeZone: 'Australia/Melbourne',
         startAt: new Date('2026-10-03T09:30:00.000Z'),
         lineupSlotsJson: null,
+        rosterSize: 18,
+        benchSize: 4,
       },
       activeSeason: { label: '2026 Season' },
       drafts: [],
@@ -184,6 +186,44 @@ describe('loadManagerHome', () => {
     expect(client.leagueStanding.findMany).not.toHaveBeenCalled();
   });
 
+  it("shows pick numbers from the draft's order, and none before there is one", async () => {
+    const members = [
+      member('member-1', 'Ball Magnets', { draftSlot: 1 }),
+      member('member-2', 'Hard Ball Gets', { draftSlot: 2 }),
+    ];
+    const slots = async (drafts: unknown[]) => {
+      const client = buildClient({
+        memberships: [membership({ draftSlot: 1, league: { drafts, members } })],
+      });
+      const [league] = (await loadManagerHome({ userId: 'user-1', now }, client as never)).leagues;
+      return [league?.yourDraftSlot, league?.members?.map((item) => item.draftSlot)];
+    };
+
+    expect(await slots([])).toEqual([null, [null, null]]);
+    const orders = [
+      { memberId: 'member-1', slot: 2 },
+      { memberId: 'member-2', slot: 1 },
+    ];
+    expect(await slots([{ id: 'd', status: 'SCHEDULED', orders }])).toEqual([2, [2, 1]]);
+  });
+
+  it.each([
+    ['offers the invite code while teams can join', { competitionStatus: 'SETUP' }, 'STATLY27'],
+    ['drops it once the fixtures are set', { competitionStatus: 'PENDING' }, null],
+    ['drops it once the league is full', { competitionStatus: 'SETUP', maxTeams: 2 }, null],
+  ])('%s', async (_label, settings, inviteCode) => {
+    const league = { ...membership().league, inviteCode: 'STATLY27' };
+    const client = buildClient({
+      memberships: [
+        membership({ league: { ...league, settings: { ...league.settings, ...settings } } }),
+      ],
+    });
+
+    const home = await loadManagerHome({ userId: 'user-1', now }, client as never);
+
+    expect(home.leagues[0].inviteCode).toBe(inviteCode);
+  });
+
   it('loads season-scoped league activity and flags items involving your team', async () => {
     const client = buildClient({
       memberships: [membership()],
@@ -291,6 +331,52 @@ describe('loadManagerHome', () => {
       currentPick: 37,
       totalPicks: 220,
     });
+  });
+
+  it('counts the default lineup of every league with none saved, in one read', async () => {
+    const completed = { drafts: [{ id: 'd', status: 'COMPLETED', currentPick: 1, totalPicks: 1 }] };
+    const client = buildClient({
+      memberships: [
+        membership({ league: completed }),
+        membership({ id: 'member-9', league: { ...completed, id: 'league-9' } }),
+      ],
+    });
+    const loadSeasonState = vi
+      .fn()
+      .mockResolvedValue(seasonState({ schedule: [round('scheduled', 3)] }));
+    const lineupsWith = async (countUnsaved: () => Promise<ReadonlyMap<string, number>>) => {
+      const home = await loadManagerHome(
+        { userId: 'user-1', now },
+        client as never,
+        loadSeasonState,
+        undefined,
+        countUnsaved
+      );
+      return home.leagues.map((league) => league.lineup);
+    };
+
+    const count = vi.fn().mockResolvedValue(
+      new Map([
+        ['member-1', 19],
+        ['member-9', 17],
+      ])
+    );
+    // A full default leaves nothing to warn about; a gap in it does.
+    expect(await lineupsWith(count)).toMatchObject([
+      { round: 3, filled: 19, required: 19 },
+      { round: 3, filled: 17, required: 19 },
+    ]);
+    expect(count).toHaveBeenCalledTimes(1);
+    expect(count).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({ memberId: 'member-1', round: 3, aflRound: 3 }),
+        expect.objectContaining({ memberId: 'member-9', round: 3, aflRound: 3 }),
+      ],
+      now
+    );
+
+    // Unknown is not empty.
+    expect(await lineupsWith(() => Promise.reject(new Error('down')))).toEqual([null, null]);
   });
 
   it('only counts unexpired proposed offers sent to this user, and their pending claims', async () => {
@@ -452,6 +538,7 @@ describe('loadManagerHome', () => {
       categories: [{ result: 'pending', yourValue: null }, { result: 'pending' }],
     });
     expect(league.lineup).toEqual({
+      round: 3,
       roundLabel: 'Round 3',
       filled: 15,
       required: 19,

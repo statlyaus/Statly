@@ -259,6 +259,52 @@ describe('LeagueSocialShell', () => {
     controller.threads = {};
   });
 
+  it('opens the same linked post again after the reader went back and the address dropped it', async () => {
+    controller.posts = [
+      {
+        id: 'post-1',
+        leagueId: 'league-1',
+        seasonId: 'season-1',
+        category: { id: 'category-1', key: 'general', name: 'General', position: 1 },
+        author: null,
+        title: 'Linked discussion',
+        body: 'From the bell.',
+        isPinned: false,
+        isLocked: false,
+        isAnnouncement: false,
+        replyCount: 0,
+        latestActivityAt: '2026-07-19T10:00:00.000Z',
+        createdAt: '2026-07-19T09:00:00.000Z',
+        updatedAt: '2026-07-19T10:00:00.000Z',
+        moderationStatus: 'active',
+        isOwn: false,
+      },
+    ];
+    controller.threads = { 'post-1': { items: [], nextCursor: null, loading: false, error: null } };
+    const onClosePost = vi.fn();
+    const shell = (initialPostId?: string) => (
+      <LeagueSocialShell
+        leagueId="league-1"
+        currentUserId="user-1"
+        view="board"
+        initialPostId={initialPostId}
+        onClosePost={onClosePost}
+      />
+    );
+    const { rerender } = render(shell('post-1'));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Back to discussions' }));
+    expect(onClosePost).toHaveBeenCalledTimes(1);
+    rerender(shell());
+    expect(screen.queryByRole('button', { name: 'Back to discussions' })).not.toBeInTheDocument();
+
+    rerender(shell('post-1'));
+    expect(await screen.findByRole('button', { name: 'Back to discussions' })).toBeInTheDocument();
+
+    controller.posts = [];
+    controller.threads = {};
+  });
+
   it('deletes a direct message in its own thread, never through league chat', async () => {
     const user = userEvent.setup();
     const message: SocialMessage = {

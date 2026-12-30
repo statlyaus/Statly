@@ -68,8 +68,8 @@ export function getStatusCopy(
         detail: 'The lobby is open for final queue and roster checks.',
       },
       COUNTDOWN: {
-        title: 'Draft countdown',
-        detail: 'The draft is waiting for its scheduled launch.',
+        title: 'Draft scheduled',
+        detail: 'The room is open. The draft is waiting for its start time.',
       },
       LIVE: {
         title: current ? `Pick ${current.overall}` : `Pick ${currentPick}`,

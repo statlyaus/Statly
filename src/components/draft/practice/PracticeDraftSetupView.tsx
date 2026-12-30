@@ -99,7 +99,7 @@ export function PracticeDraftSetupView({
           </Link>
           <h1 className="heading-page mt-2">Practice draft vs bots</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Full 9-category AFL Fantasy mock draft room powered by the live {playerCount}
+            Full AFL Fantasy mock draft room powered by the live {playerCount}
             -player pool{statsSeason ? ` and ${statsSeason} rankings` : ''}. Includes punt-category
             re-ranking, snake pick train, tier-cliff alerts, live team balance, and report cards.
           </p>
@@ -160,8 +160,8 @@ export function PracticeDraftSetupView({
               <div>
                 <h2 className="text-sm font-semibold">Import from your league</h2>
                 <p className="text-xs text-muted-foreground">
-                  Practice with your real league&apos;s exact team count, draft order, and roster
-                  limits.
+                  Practise with your league&apos;s own team count, draft order, roster limits and
+                  scoring categories.
                 </p>
               </div>
               {selectedLeagueName && (
@@ -181,9 +181,9 @@ export function PracticeDraftSetupView({
                     onClick={() => onApplyLeaguePreset(league)}
                     className={chipStyles({ picked })}
                   >
-                    {league.leagueName} ({league.teamCount}T ·{' '}
-                    {getTotalRounds(league.positionLimits)}
-                    R)
+                    {league.leagueName} ({league.teamCount} teams ·{' '}
+                    {getTotalRounds(league.positionLimits)} rounds
+                    {league.categories ? ` · ${league.categories.length} categories` : ''})
                   </button>
                 );
               })}

@@ -51,12 +51,25 @@ function makeDb(
               league: { settings: { rosterSize: 2, benchSize: 1 } },
             }
       ),
+      findMany: vi.fn().mockResolvedValue([{ id: 'member-1', teamName: 'Robbo Rockers' }]),
     },
     player: {
       findUnique: vi
         .fn()
         .mockResolvedValue('player' in overrides ? overrides.player : { id: 'player-1' }),
+      findMany: vi.fn().mockResolvedValue([
+        { id: 'player-1', name: 'Sam Walsh' },
+        { id: 'player-9', name: 'Kane Yates' },
+      ]),
     },
+    socialMessage: {
+      create: vi.fn().mockResolvedValue({
+        id: 'message-1',
+        reactions: [],
+        createdAt: new Date('2026-07-18T06:00:00.000Z'),
+      }),
+    },
+    socialOutboxEvent: { create: vi.fn().mockResolvedValue({}) },
     leagueRosterPlayer: {
       findFirst: vi.fn().mockResolvedValue(overrides.owned ?? null),
       // The drop player's rows; the alias-held one by default.
@@ -167,6 +180,26 @@ describe('addFreeAgentToRoster', () => {
       },
       select: { id: true },
     });
+  });
+
+  it('posts the add to league Activity in the same transaction', async () => {
+    const { db, tx } = makeDb();
+
+    await addFreeAgentToRoster(db as never, INPUT);
+
+    expect(tx.socialMessage.create).toHaveBeenCalledTimes(1);
+    expect(tx.socialMessage.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          leagueId: 'league-1',
+          seasonId: 'season-1',
+          relatedEntityType: 'FREE_AGENT_ADDED',
+          relatedEntityId: 'roster-row-1',
+          content: 'Robbo Rockers added Sam Walsh from free agency.',
+        }),
+      })
+    );
+    expect(tx.socialOutboxEvent.create).toHaveBeenCalledTimes(1);
   });
 
   it('refuses with 409 until the league draft is complete', async () => {
@@ -338,6 +371,10 @@ describe('addFreeAgentToRoster', () => {
       expect(tx.leagueRosterPlayer.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(
         tx.leagueRosterPlayer.create.mock.invocationCallOrder[0]
       );
+      // One post for the move, not one for the drop and one for the add.
+      expect(tx.socialMessage.create.mock.calls.map(([call]) => call.data.content)).toEqual([
+        'Robbo Rockers added Sam Walsh from free agency, dropping Kane Yates.',
+      ]);
     });
 
     it('refuses a drop player who is not on the caller’s roster, and adds nothing', async () => {

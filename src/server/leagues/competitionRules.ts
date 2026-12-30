@@ -51,7 +51,8 @@ export interface CompetitionRulesValidationInput {
   teamCount: number;
   categories: readonly FantasyCategoryKey[];
   lineupSlots: LineupSlotSettings;
-  rosterSize: number;
+  /** Every spot on a roster, bench included (`getLeagueRosterCapacity`), not `rosterSize` alone. */
+  rosterCapacity: number;
 }
 
 export const DEFAULT_COMPETITION_RULES: CompetitionRules = {
@@ -164,7 +165,7 @@ export function validateCompetitionRules({
   teamCount,
   categories,
   lineupSlots,
-  rosterSize,
+  rosterCapacity,
 }: CompetitionRulesValidationInput): CompetitionRulesIssue[] {
   const issues: CompetitionRulesIssue[] = [];
 
@@ -245,10 +246,11 @@ export function validateCompetitionRules({
     });
   }
 
-  if (totalActiveLineupSlots(lineupSlots) + rules.interchangeSlots > rosterSize) {
+  const lineupTotal = totalActiveLineupSlots(lineupSlots) + rules.interchangeSlots;
+  if (lineupTotal > rosterCapacity) {
     issues.push({
       code: 'ROSTER_CAPACITY',
-      message: 'The active lineup plus interchange cannot exceed the configured roster size.',
+      message: `The lineup and interchange need ${lineupTotal} players, and a roster holds ${rosterCapacity}. Raise the roster limits or use fewer lineup or interchange spots.`,
     });
   }
 

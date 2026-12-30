@@ -31,6 +31,8 @@ export interface WaiverClaim {
   processedAt?: Date;
   /** The daily run that decides a pending claim. */
   settlesAt?: Date;
+  /** Why a failed claim was not awarded; claims settled before this was kept have none. */
+  reason?: string;
   userId: string;
   userName: string;
 }
@@ -126,6 +128,7 @@ export interface WaiverPlayerPool {
   categoryDirections?: Partial<Record<FantasyCategoryKey, FreeAgentCategoryDirection>>;
   teamCategoryProfile?: WaiverTeamCategoryProfile | null;
   initialPlayerId?: string | null;
+  initialPosition?: string | null;
   loadingMorePlayers?: boolean;
   hasMorePlayers?: boolean;
   onLoadMorePlayers?: () => void;

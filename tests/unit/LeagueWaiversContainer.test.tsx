@@ -613,4 +613,23 @@ describe('LeagueWaiversContainer', () => {
     // The claim form shows the reason beside the player, so the page does not repeat it.
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('offers a manual waiver run to the commissioner only', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () => new Response(JSON.stringify({ claims: [], activity: [], availablePlayers: [] }))
+      )
+    );
+    const { unmount } = render(<LeagueWaiversContainer leagueId="league-1" />);
+    await waitFor(() =>
+      expect(waiverSystemSpy.mock.lastCall?.[0].budget.balanceStatus).toBe('loaded')
+    );
+    expect(screen.queryByRole('button', { name: 'Process due claims' })).not.toBeInTheDocument();
+    unmount();
+
+    render(<LeagueWaiversContainer leagueId="league-1" isCommissioner />);
+    expect(await screen.findByRole('button', { name: 'Process due claims' })).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
 });

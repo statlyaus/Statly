@@ -9,7 +9,7 @@ import {
   BOT_PERSONALITY_LABELS,
   getEffectiveOverall,
   type getTeamRosterAllocation,
-  PRACTICE_NINE_CATEGORIES,
+  practiceCategoriesOf,
   type PracticeByeStackWarning,
   type PracticeCategoryKey,
   type PracticeDraftPlayer,
@@ -227,10 +227,10 @@ export function PracticeDraftRightRail({
               </div>
             )}
 
-            {/* Live 9-Category Team Strength Meter */}
+            {/* Live team strength meter, one bar a category */}
             <div className="rounded-xl border border-border bg-muted p-2.5">
               <div className="flex items-center justify-between text-xs font-semibold">
-                <span>9-Cat Team Balance</span>
+                <span>Team balance</span>
                 {inspectedPlayer && (
                   <span className="font-normal text-muted-foreground">
                     + {inspectedPlayer.name.split(' ')[0]}
@@ -238,7 +238,7 @@ export function PracticeDraftRightRail({
                 )}
               </div>
               <div className="mt-2 flex flex-col gap-1.5">
-                {PRACTICE_NINE_CATEGORIES.map((cat) => {
+                {practiceCategoriesOf(draftState.config).map((cat) => {
                   const isPunted = puntedCategories.includes(cat.key);
                   const currentZ = userCategoryProfile[cat.key];
                   const previewDelta = inspectedPlayer?.categoryZ?.[cat.key] ?? 0;
@@ -292,7 +292,7 @@ export function PracticeDraftRightRail({
 
             {(userTeam?.picks.length ?? 0) === 0 ? (
               <p className="py-4 text-center text-xs text-muted-foreground">
-                Draft players to watch your 9-category balance update live.
+                Draft players to watch your category balance update live.
               </p>
             ) : (
               <ul className="divide-y divide-border text-xs">

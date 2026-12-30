@@ -28,6 +28,7 @@ import {
   deleteSocialPost,
   deleteSocialReply,
   editSocialMessage,
+  reportSocialContent,
 } from '@/server/leagues/social/socialCommands';
 import { listLeagueNotifications } from '@/server/leagues/social/socialNotifications';
 import { getLeagueSocialSummary } from '@/server/leagues/social/socialQueries';
@@ -247,10 +248,42 @@ describe('league notifications', () => {
     ]);
   });
 
+  it('shows a manager the reports waiting for them in the top-bar bell, and nobody else', async () => {
+    const theirs = await createSocialMessage(LEAGUE, BEN, {
+      content: 'Reported words',
+      idempotencyKey: key(),
+    });
+    await reportSocialContent(LEAGUE, CAL, {
+      contentType: 'message',
+      contentId: theirs.id,
+      reason: 'other',
+    });
+
+    expect(await topBarBell(ANN)).toMatchObject({
+      unread: 0,
+      items: [],
+      toReview: 1,
+      reports: [
+        {
+          kind: 'REPORT',
+          title: 'One report to review',
+          leagueName: 'Notices',
+          href: `/leagues/${LEAGUE}/social/reports`,
+          read: false,
+        },
+      ],
+    });
+    expect(await topBarBell(CAL)).toMatchObject({ toReview: 0, reports: [] });
+
+    // An author deleting their own words leaves the report open; a manager removing them answers it.
+    await deleteSocialMessage(LEAGUE, ANN, theirs.id);
+    expect(await topBarBell(ANN)).toMatchObject({ toReview: 0, reports: [] });
+  });
+
   it("leaves an earlier season's notices out of the top-bar bell and its mark-read", async () => {
     await annPost('Last season');
     await activateLeagueSeason(prisma, LEAGUE, 2027);
-    expect(await topBarBell(BEN)).toEqual({ unread: 0, items: [] });
+    expect(await topBarBell(BEN)).toEqual({ unread: 0, items: [], toReview: 0, reports: [] });
 
     await annPost('This season');
     expect(await topBarBell(BEN)).toMatchObject({ unread: 1, items: [{ title: 'This season' }] });

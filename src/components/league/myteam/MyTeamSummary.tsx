@@ -2,7 +2,7 @@
 
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import {
   CategoryBoxScore,
@@ -23,6 +23,7 @@ import {
   type MyTeamData,
   type SaveState,
 } from './myTeamHelpers';
+import { FindPlayerLink } from './MyTeamTableParts';
 import type { summarizeLineup } from './myTeamLineup';
 
 /** The My Team header: this round's matchup, then the lineup's readiness, lock and save state. */
@@ -93,6 +94,7 @@ export function MatchupStrip({
 }
 
 export function ReadinessRow({
+  leagueId,
   data,
   summary,
   selectedIds,
@@ -103,10 +105,11 @@ export function ReadinessRow({
   firstEditableRound,
   onFill,
   canFill,
-  unfillableSlots,
+  noFitSlots,
   onGoToRound,
   timeZone,
 }: {
+  leagueId: string;
   data: MyTeamData;
   summary: ReturnType<typeof summarizeLineup>;
   selectedIds: ReadonlySet<string>;
@@ -115,7 +118,7 @@ export function ReadinessRow({
   dirty: boolean;
   outOfPosition: number;
   canFill: boolean;
-  unfillableSlots: readonly string[];
+  noFitSlots: readonly string[];
   firstEditableRound: number | null;
   onFill: () => void;
   onGoToRound: (round: number) => void;
@@ -170,8 +173,8 @@ export function ReadinessRow({
       'Default: picked by position from your fit players. Used automatically unless you change it.'
     );
   }
-  if (unfillableSlots.length > 0) {
-    notes.push(`No one fit in your squad can play ${unfillableSlots.join(' or ')}.`);
+  if (noFitSlots.length > 0) {
+    notes.push(`No one fit in your squad can play ${noFitSlots.join(' or ')}.`);
   }
   if (data.setupRequired) {
     notes.push(
@@ -243,6 +246,12 @@ export function ReadinessRow({
       {notes.length > 0 ? (
         <p className="border-t border-border px-4 py-2 text-sm text-muted-foreground">
           {notes.join(' ')}
+          {noFitSlots.map((slot) => (
+            <Fragment key={slot}>
+              {' '}
+              <FindPlayerLink leagueId={leagueId} slot={slot} />
+            </Fragment>
+          ))}
         </p>
       ) : null}
     </>

@@ -38,3 +38,16 @@ export async function findActiveSeasonDraft<S extends Prisma.DraftSelect>(
   const draft = await client.draft.findFirst({ where: activeSeasonDraftWhere(leagueId), select });
   return draft as Prisma.DraftGetPayload<{ select: S }> | null;
 }
+
+/** The active season's draft of each given league, in one read. A league with no draft has no row. */
+export async function findActiveSeasonDrafts<S extends Prisma.DraftSelect>(
+  client: { draft: Pick<Prisma.TransactionClient['draft'], 'findMany'> },
+  leagueIds: readonly string[],
+  select: S
+): Promise<Prisma.DraftGetPayload<{ select: S }>[]> {
+  const drafts = await client.draft.findMany({
+    where: { ...ACTIVE_SEASON_DRAFT.where, leagueId: { in: [...leagueIds] } },
+    select,
+  });
+  return drafts as Prisma.DraftGetPayload<{ select: S }>[];
+}

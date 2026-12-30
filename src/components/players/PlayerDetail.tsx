@@ -182,7 +182,7 @@ export const PlayerDetail = ({ player }: PlayerDetailProps): ReactElement => {
             </>
           )}
 
-          <PlayerDecisionDashboard player={player} matchLogs={matchLogs} />
+          <PlayerDecisionDashboard player={player} matchLogs={matchLogs} loading={loading} />
         </div>
 
         <aside className="flex min-w-0 flex-col xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:self-start xl:overflow-hidden">

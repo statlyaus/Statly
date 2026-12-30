@@ -21,7 +21,7 @@ import {
   clearSeasonBaselineCacheForTests,
   loadSeasonCategoryBaselines,
 } from '@/server/players/matchStatlyZ';
-import { getCategoryRankings } from '@/server/rankings/getCategoryRankings';
+import { getCategoryRankings, listRankedSeasons } from '@/server/rankings/getCategoryRankings';
 
 const SEASON = 1903;
 const PLAYER_ID = 'int-pg-reader-player-1';
@@ -176,6 +176,13 @@ describe('PostgreSQL app readers (Milestone 2.3)', () => {
       games: 1,
     });
     expect(rankings.players[0].categories.goals?.perGame).toBe(4);
+  });
+
+  it('lists a season for ranking only while it has match rows', async () => {
+    expect(await listRankedSeasons()).toContain(SEASON);
+
+    await prisma.playerMatchStat.deleteMany({ where: { season: SEASON } });
+    expect(await listRankedSeasons()).not.toContain(SEASON);
   });
 
   it('ranks only real numbers, whichever key a row stores them under', async () => {

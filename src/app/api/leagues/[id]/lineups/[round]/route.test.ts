@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   loadRoundPlayerGameStarts: vi.fn(),
   loadRoundPlayerFixtures: vi.fn(),
   standingFindMany: vi.fn(),
+  scoreFindMany: vi.fn(),
+  findPlayersLockedForMove: vi.fn(),
   memberFindMany: vi.fn(),
   matchupFindFirst: vi.fn(),
   normalizeLegacyBenchAssignments: vi.fn(),
@@ -43,6 +45,10 @@ vi.mock('@/server/leagues/matchupReadModel', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/server/leagues/matchupReadModel')>()),
   loadLeagueMatchupReadModel: mocks.loadLeagueMatchupReadModel,
 }));
+vi.mock('@/server/leagues/playerMoveLock', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/server/leagues/playerMoveLock')>()),
+  findPlayersLockedForMove: mocks.findPlayersLockedForMove,
+}));
 vi.mock('@/server/players/readModels/leaguePlayerStatReadModel', () => ({
   buildLeaguePlayerStatDatasetForTargets: mocks.buildLeaguePlayerStatDatasetForTargets,
 }));
@@ -61,6 +67,7 @@ vi.mock('@/lib/prisma', () => ({
     leagueRosterPlayer: { findMany: mocks.rosterFindMany },
     leagueLineup: { findFirst: mocks.lineupFindFirst, findMany: mocks.lineupFindMany },
     leagueStanding: { findMany: mocks.standingFindMany },
+    leagueMatchupScore: { findMany: mocks.scoreFindMany },
     leagueMember: { findMany: mocks.memberFindMany },
     leagueMatchup: { findFirst: mocks.matchupFindFirst },
     injuryListSnapshot: { findFirst: mocks.injurySnapshotFindFirst },
@@ -122,6 +129,8 @@ beforeEach(() => {
     lockState: 'OPEN',
     opponent: null,
   });
+  mocks.scoreFindMany.mockResolvedValue([]);
+  mocks.findPlayersLockedForMove.mockResolvedValue({ ok: true, lockedPlayers: [] });
   mocks.lineupFindFirst.mockResolvedValue(null);
   mocks.lineupFindMany.mockResolvedValue([]);
   mocks.normalizeLegacyBenchAssignments.mockImplementation(
@@ -325,6 +334,7 @@ describe('lineup round route timing failures', () => {
         isHome: null,
         bye: false,
         injury: null,
+        dropLockedReason: null,
       },
     ]);
     expect(mocks.synchronizeLineupPlayerLocks).not.toHaveBeenCalled();
@@ -675,6 +685,80 @@ describe('squad fixture context', () => {
       rank: 2,
     });
     expect(body.data.opponentTeam).toMatchObject({ teamName: 'Beta FC', rank: 1, teams: 2 });
+  });
+
+  it('splits level teams on the tie-break category, as the Standings tab does', async () => {
+    const level = {
+      wins: 2,
+      losses: 1,
+      draws: 0,
+      categoryWins: 14,
+      categoryLosses: 13,
+      categoryDraws: 0,
+      pointsFor: 0,
+      pointsAgainst: 0,
+    };
+    mocks.memberFindMany.mockResolvedValue([
+      { id: 'member-1', teamName: 'Alpha FC', teamLogoUrl: null, draftSlot: 1 },
+      { id: 'member-2', teamName: 'Beta FC', teamLogoUrl: null, draftSlot: 2 },
+    ]);
+    mocks.standingFindMany.mockResolvedValue([
+      { id: 's1', memberId: 'member-1', ...level },
+      { id: 's2', memberId: 'member-2', ...level },
+    ]);
+    const goals = (homeValue: number) => [
+      { category: 'goals', homeValue, awayValue: 0, winner: 'home' },
+    ];
+    mocks.scoreFindMany.mockResolvedValue([
+      { memberId: 'member-1', categoriesJson: goals(9) },
+      { memberId: 'member-2', categoriesJson: goals(30) },
+    ]);
+
+    const response = await GET(
+      new NextRequest('http://localhost/api/leagues/league-1/lineups/2'),
+      params
+    );
+
+    expect((await response.json()).data.team).toMatchObject({ teamName: 'Alpha FC', rank: 2 });
+  });
+
+  it('says who cannot be dropped while the round before is being played, and works without it', async () => {
+    mocks.loadMemberLineupRoundContext.mockResolvedValue({
+      source: 'PUBLISHED',
+      round: 2,
+      aflRound: 17,
+      phase: 'REGULAR',
+      roundStatus: 'SCHEDULED',
+      startsAt: new Date('2099-07-18T09:00:00.000Z'),
+      fallbackLockAt: null,
+      lockAt: null,
+      lockState: 'OPEN',
+      opponent: null,
+    });
+    mocks.rosterFindMany.mockResolvedValue([
+      { playerId: 'player-1', player: { name: 'Player One', club: 'GWS', position: 'MID' } },
+      { playerId: 'player-2', player: { name: 'Player Two', club: 'Sydney', position: 'FWD' } },
+    ]);
+    const reasons = async () => {
+      const response = await GET(
+        new NextRequest('http://localhost/api/leagues/league-1/lineups/2'),
+        params
+      );
+      return (await response.json()).data.rosterPlayers.map(
+        (row: { dropLockedReason: string | null }) => row.dropLockedReason
+      );
+    };
+    mocks.findPlayersLockedForMove.mockResolvedValue({
+      ok: true,
+      lockedPlayers: [{ playerId: 'player-1', name: 'Player One' }],
+    });
+    expect(await reasons()).toEqual([
+      "Player One's game has started; he can be dropped after the round ends.",
+      null,
+    ]);
+
+    mocks.findPlayersLockedForMove.mockRejectedValue(new Error('No match times'));
+    expect(await reasons()).toEqual([null, null]);
   });
 
   it('reads the injury list while the player feed is still loading', async () => {

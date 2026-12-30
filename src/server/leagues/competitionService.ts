@@ -5,6 +5,7 @@ import type { Prisma } from '@prisma/client';
 import { getRoundMatches } from '@/server/etl/etlRoundData';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
+import { getLeagueRosterCapacity } from '@/server/rosters/rosterCapacity';
 import { normalizeFantasyCategoryKeys } from '@/types/fantasyCategories';
 
 import {
@@ -192,7 +193,7 @@ export async function publishCompetition({
     teamCount: league.members.length,
     categories,
     lineupSlots: normalizeLineupSlots(league.settings.lineupSlotsJson),
-    rosterSize: league.settings.rosterSize,
+    rosterCapacity: getLeagueRosterCapacity(league.settings),
   });
   if (validationIssues.length) {
     return { ok: false, errors: validationIssues.map((issue) => issue.message) };

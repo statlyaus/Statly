@@ -18,7 +18,11 @@ import {
   type SocialNotificationPreferences,
 } from '@/types/social';
 
-import { isActivePrismaMembership } from '../activeMembership';
+import {
+  isActivePrismaMembership,
+  LEAGUE_MANAGER_MEMBER_SELECT,
+  leagueManagerUserIds,
+} from '../activeMembership';
 import { parseSocialPreferences } from '../notificationSettings';
 
 import { requireLeagueSocialAccess, type LeagueSocialAccess } from './socialAccess';
@@ -289,6 +293,61 @@ function unreadWhere(access: LeagueSocialAccess) {
   };
 }
 
+/** Counted from the open reports each time, so it is gone the moment the last one is handled. */
+function reportsToReviewItem(
+  leagueId: string,
+  review: { count: number; latestReportAt: Date | null }
+) {
+  if (!review.latestReportAt) return null;
+  return {
+    id: `reports-to-review:${leagueId}`,
+    kind: 'REPORT' as const,
+    title: review.count === 1 ? 'One report to review' : `${review.count} reports to review`,
+    href: reportsHref(leagueId),
+    createdAt: review.latestReportAt.toISOString(),
+    read: false,
+  };
+}
+
+/** The reports waiting for this user in every league they manage, one item a league, newest first. */
+export async function listReportsToReview(userId: string) {
+  const leagues = await prisma.league.findMany({
+    where: {
+      socialReports: { some: { status: 'OPEN' } },
+      members: { some: { userId, isActive: true } },
+    },
+    select: {
+      id: true,
+      name: true,
+      ownerId: true,
+      activeSeasonId: true,
+      members: { where: { userId }, select: LEAGUE_MANAGER_MEMBER_SELECT },
+    },
+  });
+  const reviews = await Promise.all(
+    leagues.map(async (league) => {
+      if (!league.activeSeasonId) return [];
+      const review = await countReviewableCases(prisma, {
+        leagueId: league.id,
+        seasonId: league.activeSeasonId,
+        userId,
+        canManage: leagueManagerUserIds(league).includes(userId),
+      });
+      const item = reportsToReviewItem(league.id, review);
+      return item
+        ? [{ count: review.count, item: { ...item, leagueId: league.id, leagueName: league.name } }]
+        : [];
+    })
+  );
+  const waiting = reviews
+    .flat()
+    .sort((left, right) => right.item.createdAt.localeCompare(left.item.createdAt));
+  return {
+    count: waiting.reduce((total, { count }) => total + count, 0),
+    items: waiting.map(({ item }) => item),
+  };
+}
+
 export async function listLeagueNotifications(
   leagueId: string,
   userId: string
@@ -323,19 +382,9 @@ export async function listLeagueNotifications(
     rows.flatMap((row) => (row.message ? [row.message.content] : []))
   );
 
-  // Counted from the open reports each time, so it is gone the moment the last one is handled.
-  const reviewItems: LeagueNotificationItem[] = review.latestReportAt
-    ? [
-        {
-          id: 'reports-to-review',
-          kind: 'REPORT',
-          title: review.count === 1 ? 'One report to review' : `${review.count} reports to review`,
-          actorTeamName: null,
-          href: reportsHref(leagueId),
-          createdAt: review.latestReportAt.toISOString(),
-          read: false,
-        },
-      ]
+  const reviewItem = reportsToReviewItem(leagueId, review);
+  const reviewItems: LeagueNotificationItem[] = reviewItem
+    ? [{ ...reviewItem, actorTeamName: null }]
     : [];
 
   const notices = rows.flatMap((row): LeagueNotificationItem[] => {

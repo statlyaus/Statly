@@ -4,7 +4,10 @@ import { NextResponse } from 'next/server';
 import { withJsonError } from '@/lib/apiResponse';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
-import { loadLeagueStandingsHistory } from '@/server/leagues/standingsHistoryLoader';
+import {
+  loadLeagueStandingsHistory,
+  withLiveScores,
+} from '@/server/leagues/standingsHistoryLoader';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -20,7 +23,13 @@ async function loadStandings(request: NextRequest, { params }: RouteContext) {
   if (!history) return NextResponse.json({ error: 'League not found' }, { status: 404 });
 
   return NextResponse.json(
-    { success: true, data: { ...history, viewerMemberId: access.memberId } },
+    {
+      success: true,
+      data: {
+        ...(await withLiveScores(history, { leagueId: id, userId })),
+        viewerMemberId: access.memberId,
+      },
+    },
     { headers: { 'Cache-Control': 'private, no-store' } }
   );
 }

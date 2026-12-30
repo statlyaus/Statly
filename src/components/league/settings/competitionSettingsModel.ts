@@ -4,6 +4,8 @@ import type { LeagueFixtureGenerationMode } from '@/types/leagues';
 
 import { formatLeagueTime } from '@/lib/leagueTime';
 
+import type { UnsavedChange } from './useReportUnsaved';
+
 export type CompetitionRules = {
   seasonStartAflRound: number;
   regularSeasonRounds: number;
@@ -18,6 +20,7 @@ export type CompetitionRules = {
 export type CompetitionSnapshot = {
   canManage: boolean;
   teamCount: number;
+  maxTeams: number;
   rosterSize: number;
   categories: FantasyCategoryKey[];
   status: string;
@@ -58,7 +61,9 @@ export interface CompetitionSettingsPanelProps {
   leagueId: string;
   currentUserId?: string;
   fixtureGenerationMode: LeagueFixtureGenerationMode;
-  onFixtureGenerationModeChange: (mode: LeagueFixtureGenerationMode) => void;
+  /** `saved` when the mode came from the server, not from the coach. */
+  onFixtureGenerationModeChange: (mode: LeagueFixtureGenerationMode, saved?: boolean) => void;
+  onUnsavedChange?: UnsavedChange;
 }
 
 /** Entries in the excluded-rounds box that are not an AFL round (1 to 24), as typed. */

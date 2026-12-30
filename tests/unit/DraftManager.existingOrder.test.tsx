@@ -56,7 +56,7 @@ afterEach(() => vi.clearAllMocks());
 
 async function renderFor(userId = 'user-1') {
   render(<DraftManager league={league} members={members} currentUserId={userId} />);
-  await screen.findByText('Draft created');
+  await screen.findByRole('button', { name: 'Enter draft room' });
 }
 
 const shownOrder = () =>

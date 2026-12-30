@@ -15,10 +15,20 @@ import {
 } from '@/lib/players/positionalVorp';
 import { isAvoidWatchlistNote } from '@/lib/players/watchlistNotes';
 import { getTeamName } from '@/lib/teamLogos';
-import type { DraftPlayer, DraftPlayerSeasonSummary } from '@/types/draft';
+import type { DraftPlayer, DraftPlayerSeasonSummary, ResearchLeagueStatus } from '@/types/draft';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 
 export type StatDisplayBasis = 'perGame' | 'totals';
+export type OwnershipFilter = 'ALL' | ResearchLeagueStatus['kind'];
+
+export const OWNERSHIP_OPTIONS: ReadonlyArray<{ value: OwnershipFilter; label: string }> = [
+  { value: 'ALL', label: 'Everyone' },
+  { value: 'free_agent', label: 'Free agents' },
+  { value: 'waivers', label: 'On waivers' },
+  { value: 'owned', label: 'Owned by other teams' },
+  { value: 'yours', label: 'Your roster' },
+];
+
 export type ShortlistFilter = 'ALL' | 'WATCHLIST' | 'QUEUED' | 'HEALTHY' | 'HIDE_AVOID' | 'AVOID';
 
 export interface ProjectedResearchPlayer extends DraftPlayer {

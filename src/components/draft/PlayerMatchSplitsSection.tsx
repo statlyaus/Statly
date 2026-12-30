@@ -259,7 +259,7 @@ export function PlayerMatchSplitsSection({
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <div className="border border-border bg-muted px-3 py-2.5">
                     <p className="text-xs font-medium text-muted-foreground">
-                      Positive 9-cat Z games ({analysis.season})
+                      Positive Z games ({analysis.season})
                     </p>
                     <p className="mt-1 font-display text-base font-bold tabular-nums text-foreground">
                       {analysis.consistency.scoredZGames > 0
@@ -268,9 +268,7 @@ export function PlayerMatchSplitsSection({
                     </p>
                   </div>
                   <div className="border border-border bg-muted px-3 py-2.5">
-                    <p className="text-xs font-medium text-muted-foreground">
-                      Median 9-cat match Z
-                    </p>
+                    <p className="text-xs font-medium text-muted-foreground">Median match Z</p>
                     <p className="mt-1 font-display text-base font-bold tabular-nums text-foreground">
                       {formatSignedZ(analysis.consistency.medianMatchZ)}
                     </p>
@@ -299,7 +297,7 @@ export function PlayerMatchSplitsSection({
                           TOG%
                         </th>
                         <th scope="col" className={cn(tableStyles.th, tableStyles.number)}>
-                          9-cat Z
+                          Match Z
                         </th>
                         {visibleCategories.map((category) => {
                           const cat = FANTASY_CATEGORIES[category];

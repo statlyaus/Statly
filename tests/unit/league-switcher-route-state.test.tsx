@@ -1,13 +1,15 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import LeagueSwitcher from '@/components/navigation/LeagueSwitcher';
+import { announceLeagueChanged } from '@/components/navigation/useLeagueSwitcher';
 import { LAST_LEAGUE_ID_COOKIE } from '@/lib/uiPreferences';
 
 const mocks = vi.hoisted(() => ({
   pathname: '/leagues/new',
+  search: '',
   push: vi.fn(),
   replace: vi.fn(),
   user: null as { uid: string } | null,
@@ -23,13 +25,14 @@ vi.mock('next/navigation', () => ({
     push: mocks.push,
     replace: mocks.replace,
   }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(mocks.search),
 }));
 
 describe('LeagueSwitcher route state', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.pathname = '/leagues/new';
+    mocks.search = '';
     mocks.user = null;
     document.cookie = `${LAST_LEAGUE_ID_COOKIE}=; Max-Age=0; path=/`;
     vi.stubGlobal('fetch', vi.fn());
@@ -75,6 +78,58 @@ describe('LeagueSwitcher route state', () => {
 
     expect(mocks.replace).not.toHaveBeenCalled();
     expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  const listLeagues = (...leagues: Array<{ id: string; name: string }>) =>
+    vi.mocked(fetch).mockImplementation(async () => Response.json({ data: { leagues } }));
+  const alpha = { id: 'alpha', name: 'Alpha League' };
+  const beta = { id: 'beta', name: 'Beta League' };
+
+  it.each([
+    ['/leagues/alpha', 'tab=lineup&round=7', '/leagues/beta?tab=lineup'],
+    ['/leagues/alpha', 'tab=players&player=p1&owner=m1', '/leagues/beta?tab=players'],
+    ['/leagues/alpha/social', 'view=board&post=post-1', '/leagues/beta/social?view=board'],
+    ['/leagues/alpha/teams/member-1', '', '/leagues/beta?tab=teams'],
+    ['/leagues/alpha/bites/bite-1', '', '/leagues/beta'],
+    ['/leagues/alpha', '', '/leagues/beta'],
+  ])('leaves what belongs to the old league behind (%s?%s)', async (pathname, search, expected) => {
+    mocks.pathname = pathname;
+    mocks.search = search;
+    mocks.user = { uid: 'user-1' };
+    listLeagues(alpha, beta);
+    render(<LeagueSwitcher />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Alpha League/ }));
+    fireEvent.click(await screen.findByText('Beta League'));
+    expect(mocks.push).toHaveBeenCalledWith(expected);
+  });
+
+  it.each(['league=beta', 'leagueId=beta'])(
+    'shows the league a tool page names in its address (?%s)',
+    async (search) => {
+      mocks.pathname = '/commissioner';
+      mocks.search = search;
+      mocks.user = { uid: 'user-1' };
+      document.cookie = `${LAST_LEAGUE_ID_COOKIE}=alpha; path=/`;
+      listLeagues(alpha, beta);
+      render(<LeagueSwitcher />);
+
+      expect(await screen.findByRole('button', { name: /Beta League/ })).toBeInTheDocument();
+    }
+  );
+
+  it('reads the names again when a league is renamed, and once for a league it does not know', async () => {
+    mocks.pathname = '/leagues/alpha';
+    mocks.user = { uid: 'user-1' };
+    listLeagues(beta);
+    const { rerender } = render(<LeagueSwitcher />);
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+
+    listLeagues({ ...alpha, name: 'Renamed League' });
+    act(() => announceLeagueChanged());
+    rerender(<LeagueSwitcher />);
+    expect(await screen.findByRole('button', { name: /Renamed League/ })).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
 
   it('keeps draft history in the selected league workflow', () => {

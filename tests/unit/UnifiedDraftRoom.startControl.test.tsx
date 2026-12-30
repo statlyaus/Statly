@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import UnifiedDraftRoom from '@/components/draft/UnifiedDraftRoom';
 
-const room = vi.hoisted(() => ({ viewerCanManage: false, viewerInOrder: true }));
+const room = vi.hoisted(() => ({
+  viewerCanManage: false,
+  viewerInOrder: true,
+  scheduledStartAt: undefined as string | undefined,
+  status: 'SCHEDULED',
+}));
 const startDraftSpy = vi.hoisted(() => vi.fn());
 
 vi.mock('next/link', () => ({
@@ -41,14 +46,14 @@ vi.mock('@/contexts/DraftContext', () => ({
       id: 'draft-1',
       name: 'Friendly League',
       leagueId: 'league-1',
-      status: 'SCHEDULED',
+      status: room.status,
       currentPick: 1,
       totalPicks: 88,
       round: 1,
       managerUserIds: room.viewerCanManage ? ['viewer'] : [],
       settings: { timePerPick: 60 },
     },
-    draftReadiness: { blockers: [] },
+    draftReadiness: { blockers: [], scheduledStartAt: room.scheduledStartAt },
     error: null,
     forceRefresh: vi.fn(),
     isLoading: false,
@@ -74,14 +79,19 @@ describe('UnifiedDraftRoom start control', () => {
   beforeEach(() => {
     room.viewerCanManage = false;
     room.viewerInOrder = true;
+    room.scheduledStartAt = undefined;
+    room.status = 'SCHEDULED';
     startDraftSpy.mockReset();
   });
 
-  it('offers the commissioner the early start', () => {
+  // The live server says COUNTDOWN for a scheduled draft whose room is open, as every new one is.
+  it.each(['SCHEDULED', 'COUNTDOWN', 'LOBBY'])('offers the early start while %s', (status) => {
+    room.status = status;
     room.viewerCanManage = true;
     render(<UnifiedDraftRoom draftId="draft-1" userId="viewer" />);
 
     expect(screen.getByRole('button', { name: 'Start draft now' })).toBeInTheDocument();
+    expect(screen.getByText('SCHEDULED')).toBeInTheDocument();
   });
 
   it('does not offer an ordinary manager a start the server would refuse', () => {
@@ -91,6 +101,22 @@ describe('UnifiedDraftRoom start control', () => {
     expect(
       screen.getByText(/The commissioner can start early, or it starts at the scheduled time\./)
     ).toBeInTheDocument();
+  });
+
+  it('names the start time that came with the player pool', () => {
+    room.scheduledStartAt = '2099-03-06T08:30:00.000Z';
+    render(<UnifiedDraftRoom draftId="draft-1" userId="viewer" />);
+
+    expect(screen.getByText(/it starts on Friday 6 March at/)).toBeInTheDocument();
+  });
+
+  it('links to the league while the draft is still to come', () => {
+    render(<UnifiedDraftRoom draftId="draft-1" userId="viewer" />);
+
+    expect(screen.getByRole('link', { name: 'Friendly League' })).toHaveAttribute(
+      'href',
+      '/leagues/league-1'
+    );
   });
 
   it('offers the start to a commissioner who is not in the draft order (the Bloodsucker)', () => {

@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 import {
   getEffectiveOverall,
   type getTeamRosterAllocation,
-  PRACTICE_NINE_CATEGORIES,
+  type PracticeCategory,
   type PracticeCategoryKey,
   type PracticeDraftPlayer,
 } from '@/lib/draft/practiceDraftEngine';
@@ -37,6 +37,7 @@ interface PracticeDraftPlayerPoolProps {
   clubFilter: string;
   hideUnranked: boolean;
   sortKey: SortKey;
+  categories: readonly PracticeCategory[];
   puntedCategories: PracticeCategoryKey[];
   queueIds: string[];
   cheatSheetIds: string[];
@@ -69,6 +70,7 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
   clubFilter,
   hideUnranked,
   sortKey,
+  categories,
   puntedCategories,
   queueIds,
   cheatSheetIds,
@@ -92,6 +94,26 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
   const [sortReversed, setSortReversed] = useState(false);
   const isCheatSheetOrder = useCheatSheetOrder && cheatSheetIds.length > 0 && sortKey === 'rank';
   const isReversed = sortReversed && !isCheatSheetOrder;
+
+  const totalLabel = `${categories.length}-Cat Z`;
+  // Hitouts get a column of their own unless the league scores them.
+  const showHitouts = !categories.some((cat) => cat.key === 'hitouts');
+  const columns: { key: SortKey; label: string; title: string; lowWins?: true }[] = [
+    {
+      key: 'rank',
+      label: puntedCategories.length > 0 ? 'Punt Z' : totalLabel,
+      title: 'Effective Z-score total',
+    },
+    { key: 'games', label: 'G', title: 'Games played' },
+    { key: 'disposals', label: 'DISP', title: 'Disposals / game' },
+    ...categories.map(({ key, short, label, lowWins }) => ({
+      key,
+      label: short,
+      title: `${label} / game${lowWins ? ' (lowest wins)' : ''}`,
+      lowWins,
+    })),
+    ...(showHitouts ? [{ key: 'hitouts' as const, label: 'HO', title: 'Hitouts / game' }] : []),
+  ];
 
   // The list arrives best first. Reversed, players with no value for the column still come last.
   const orderedPlayers = useMemo(() => {
@@ -117,7 +139,7 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
 
   return (
     <section className="flex min-w-0 flex-col rounded-cut border border-border bg-card p-3.5 lg:col-span-8 xl:col-span-9">
-      {/* Click-to-inspect Player 9-Cat Breakdown */}
+      {/* Click-to-inspect player category breakdown */}
       {inspectedPlayer && (
         <div className="mb-3 rounded-cut border border-foreground bg-muted p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -130,7 +152,8 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
                 {inspectedPlayer.position}
               </span>
               <span className="text-xs text-muted-foreground">
-                {inspectedPlayer.games || 0}G · {puntedCategories.length > 0 ? 'Punt Z' : '9-Cat Z'}{' '}
+                {inspectedPlayer.games || 0}G ·{' '}
+                {puntedCategories.length > 0 ? 'Punt Z' : totalLabel}{' '}
                 <strong className="text-foreground">
                   {formatOverall(getEffectiveOverall(inspectedPlayer, puntedCategories))}
                 </strong>
@@ -156,7 +179,7 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
             </div>
           </div>
           <div className="mt-2.5 grid grid-cols-3 gap-1.5 sm:grid-cols-9">
-            {PRACTICE_NINE_CATEGORIES.map((cat) => {
+            {categories.map((cat) => {
               const pg = inspectedPlayer.perGame?.[cat.key];
               const z = inspectedPlayer.categoryZ?.[cat.key];
               const isPunted = puntedCategories.includes(cat.key);
@@ -267,7 +290,7 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
         </button>
       </div>
 
-      {/* Full 9-Category Sortable Player Table */}
+      {/* Sortable player table, one column a category */}
       <div className="-mr-3 mt-3 max-h-[60vh] overflow-auto [scrollbar-gutter:stable]">
         <table className="w-full min-w-[840px] text-left text-xs">
           <thead className="sticky top-0 z-10 border-b border-border bg-card text-xs text-muted-foreground">
@@ -284,46 +307,16 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
               <th scope="col" className="py-2 pr-2">
                 Bye
               </th>
-              {(
-                [
-                  {
-                    key: 'rank',
-                    label: puntedCategories.length > 0 ? 'Punt Z' : '9-Cat Z',
-                    title: 'Effective Z-score total',
-                  },
-                  { key: 'games', label: 'G', title: 'Games played' },
-                  { key: 'disposals', label: 'DISP', title: 'Disposals / game' },
-                  { key: 'goals', label: 'GLS', title: 'Goals / game' },
-                  { key: 'tackles', label: 'TCK', title: 'Tackles / game' },
-                  { key: 'inside50s', label: 'I50', title: 'Inside 50s / game' },
-                  { key: 'intercepts', label: 'INT', title: 'Intercepts / game' },
-                  { key: 'contestedMarks', label: 'CM', title: 'Contested marks / game' },
-                  { key: 'rebound50s', label: 'R50', title: 'Rebound 50s / game' },
-                  {
-                    key: 'contestedPossessions',
-                    label: 'CP',
-                    title: 'Contested poss. / game',
-                  },
-                  {
-                    key: 'effectiveDisposals',
-                    label: 'ED',
-                    title: 'Effective disp. / game',
-                  },
-                  {
-                    key: 'scoreInvolvements',
-                    label: 'SI',
-                    title: 'Score involvements / game',
-                  },
-                  { key: 'hitouts', label: 'HO', title: 'Hitouts / game' },
-                ] as const
-              ).map((col) => {
+              {columns.map((col) => {
                 const isPuntedCol = puntedCategories.includes(col.key as PracticeCategoryKey);
                 const isSorted = sortKey === col.key && !isCheatSheetOrder;
+                // Best first is lowest first where the lowest wins.
+                const isAscending = isReversed !== Boolean(col.lowWins);
                 return (
                   <th
                     key={col.key}
                     scope="col"
-                    aria-sort={isSorted ? (isReversed ? 'ascending' : 'descending') : undefined}
+                    aria-sort={isSorted ? (isAscending ? 'ascending' : 'descending') : undefined}
                     className="py-2 pr-1.5 text-right"
                   >
                     <button
@@ -341,7 +334,7 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
                       })}
                     >
                       {col.label}
-                      {isSorted ? <span aria-hidden="true">{isReversed ? '▲' : '▼'}</span> : null}
+                      {isSorted ? <span aria-hidden="true">{isAscending ? '▲' : '▼'}</span> : null}
                     </button>
                   </th>
                 );
@@ -409,7 +402,7 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
                   <td className="py-2 pr-1.5 text-right font-medium tabular-nums">
                     {formatStat(player.perGame?.disposals)}
                   </td>
-                  {PRACTICE_NINE_CATEGORIES.map((cat) => {
+                  {categories.map((cat) => {
                     const isPunted = puntedCategories.includes(cat.key);
                     return (
                       <td key={cat.key} className="py-2 pr-1.5 text-right tabular-nums">
@@ -419,9 +412,11 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
                       </td>
                     );
                   })}
-                  <td className="py-2 pr-1.5 text-right tabular-nums text-muted-foreground">
-                    {formatStat(player.perGame?.hitouts)}
-                  </td>
+                  {showHitouts ? (
+                    <td className="py-2 pr-1.5 text-right tabular-nums text-muted-foreground">
+                      {formatStat(player.perGame?.hitouts)}
+                    </td>
+                  ) : null}
                   <td
                     className={`sticky right-0 z-[1] py-2 pl-2 pr-4 text-right shadow-[-1px_0_0_0_var(--border)] ${
                       isInspected ? 'bg-muted' : 'bg-card group-hover:bg-muted'

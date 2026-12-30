@@ -5,7 +5,7 @@ import { activeSeasonDraftWhere } from '@/server/draft/activeSeasonDraft';
 import { currentFixtureRoundWhere } from './activeSeason';
 import { computeBloodsuckerWindow } from './bloodsuckerWindow';
 import { transactionsClosedResponse } from './transactionsClosedResponse';
-import { getTransactionWindow } from './transactionWindow';
+import { getTransactionWindow, getTransactionWindows } from './transactionWindow';
 
 const HOUR = 60 * 60 * 1000;
 const DRAFTED_AT = new Date('2026-03-01T02:00:00.000Z');
@@ -311,5 +311,50 @@ describe('transactionsClosedResponse', () => {
       code: 'BLOODSUCKER_WINDOW_OPEN',
       closesAt: '2026-03-02T02:00:00.000Z',
     });
+  });
+});
+
+describe('getTransactionWindows', () => {
+  it('answers for each league as getTransactionWindow does, in one read of each table', async () => {
+    const rows = [
+      { ...bloodsuckerDraft({ competitionRulesVersion: 3 }), leagueId: 'open-window' },
+      { ...bloodsuckerDraft(), leagueId: 'filled', completedAt: after(-20) },
+      { ...bloodsuckerDraft(), leagueId: 'unfilled', completedAt: after(-20) },
+      { id: 'd', status: 'COMPLETED', seasonId: 's', leagueId: 'plain' },
+      { id: 'd', status: 'LIVE', seasonId: 's', leagueId: 'drafting' },
+    ];
+    const db = {
+      draft: { findMany: vi.fn().mockResolvedValue(rows) },
+      leagueCompetitionRound: {
+        findMany: vi
+          .fn()
+          .mockResolvedValue([
+            { leagueId: 'open-window', startsAt: after(10), fallbackLockAt: null },
+          ]),
+      },
+      leagueCompetitionAudit: { findMany: vi.fn().mockResolvedValue([{ leagueId: 'filled' }]) },
+    };
+    const leagueIds = [...rows.map((row) => row.leagueId), 'no-draft'];
+
+    const windows = await getTransactionWindows(
+      leagueIds.map((leagueId) => ({ leagueId, memberId: 'rival' })),
+      db as never,
+      after(4.5)
+    );
+
+    expect(leagueIds.map((id) => windows.get(id))).toEqual([
+      expect.objectContaining({
+        code: 'BLOODSUCKER_WINDOW_OPEN',
+        closesAt: after(8).toISOString(),
+      }),
+      { open: true },
+      expect.objectContaining({ code: 'BLOODSUCKER_AUTO_FILL_PENDING' }),
+      { open: true },
+      expect.objectContaining({ code: 'DRAFT_NOT_COMPLETE' }),
+      expect.objectContaining({ code: 'DRAFT_NOT_COMPLETE' }),
+    ]);
+    expect(db.draft.findMany).toHaveBeenCalledTimes(1);
+    expect(db.leagueCompetitionRound.findMany).toHaveBeenCalledTimes(1);
+    expect(db.leagueCompetitionAudit.findMany).toHaveBeenCalledTimes(1);
   });
 });

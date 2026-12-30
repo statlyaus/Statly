@@ -2,14 +2,21 @@
 
 import React, { useState, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
+import { FixtureRoundList } from '@/components/aflFixture/FixtureRoundList';
+import { roundName } from '@/components/aflFixture/roundNames';
+import { ZoneNote } from '@/components/aflFixture/ZoneNote';
 import {
   badgeStyles,
+  buttonStyles,
   chipStyles,
+  fieldStyles,
   focusOutline,
   tableStyles,
   textLinkStyles,
 } from '@/components/ui/controlStyles';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { useLiveData } from '@/hooks/useLiveData';
+import type { FixtureRoundView } from '@/lib/aflFixtureView';
 import { formatInTimezone, getBrowserTimeZone } from '@/lib/timezone';
 import type { LegacyPlayerStat } from '@/lib/etlIntegration';
 import { cn } from '@/lib/utils';
@@ -18,6 +25,7 @@ import { FANTASY_CATEGORIES, REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fant
 /** One live player row: the nine league categories (null when the provider did not report one). */
 interface LivePlayerRow {
   id: string;
+  playerId: string | null;
   name: string;
   team: string;
   position: string;
@@ -25,7 +33,12 @@ interface LivePlayerRow {
   hitouts: number | null;
 }
 
-export default function RealTimeMatchCenter() {
+export default function RealTimeMatchCenter({
+  round = null,
+}: {
+  /** The AFL round being played, or the next one; null when there is no fixture to show. */
+  round?: FixtureRoundView | null;
+}) {
   const [activeTab, setActiveTab] = useState<'matches' | 'live-players'>('matches');
 
   // Live data from ETL (polling)
@@ -39,7 +52,7 @@ export default function RealTimeMatchCenter() {
   const tabs = useMemo(
     () =>
       [
-        { id: 'matches', label: 'Live Matches', count: liveMatches.length },
+        { id: 'matches', label: 'Matches', count: liveMatches.length },
         { id: 'live-players', label: 'Players', count: playerStats.length },
       ] as const,
     [liveMatches.length, playerStats.length]
@@ -82,53 +95,40 @@ export default function RealTimeMatchCenter() {
   );
 
   const matchesSection = (
-    <div id="tabpanel-matches" role="tabpanel" aria-labelledby="tab-matches" className="space-y-6">
-      {liveMatches.length > 0 ? (
-        <div>
-          <h2 className="heading-card text-foreground mb-4">Live now</h2>
-          <div className="grid gap-4 md:grid-cols-2">
-            {liveMatches.map((m) => (
-              <div
-                key={`${m.home_team}-${m.away_team}-${m.start_time_utc}`}
-                className="bg-card rounded-lg border-2 p-4"
-              >
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    <span className={badgeStyles({ tone: 'live' })}>Live</span>
-                    <span className="text-sm text-muted-foreground">
-                      {formatInTimezone(new Date(m.start_time_utc), timeZone)}
-                    </span>
-                  </div>
-                </div>
-                <div className="grid grid-cols-3 items-center gap-4">
-                  <div className="text-right">
-                    <div className="font-semibold text-foreground">{m.home_team}</div>
-                  </div>
-                  <div className="text-center">
-                    <div className="text-muted-foreground text-sm">vs</div>
-                  </div>
-                  <div className="text-left">
-                    <div className="font-semibold text-foreground">{m.away_team}</div>
-                  </div>
-                </div>
-              </div>
-            ))}
+    <div id="tabpanel-matches" role="tabpanel" aria-labelledby="tab-matches">
+      {round ? (
+        <>
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+            <h2 className="heading-card text-foreground">{roundName(round)}</h2>
+            <Link href="/fixture" className={textLinkStyles}>
+              All rounds
+            </Link>
+            {round.timesSet ? (
+              <p className="w-full text-sm text-muted-foreground">
+                <ZoneNote />
+              </p>
+            ) : null}
           </div>
-        </div>
+          <FixtureRoundList round={round} />
+        </>
       ) : (
-        <div className="text-center py-12">
-          <div className="text-muted-foreground text-lg mb-2">No live matches</div>
-          <div className="text-muted-foreground">
-            Check back during the AFL season for live updates
-          </div>
-        </div>
+        <EmptyState
+          title="No matches to show"
+          headingLevel={2}
+          message="This season’s AFL fixture is not on Statly yet, or it did not load."
+          action={
+            <Link href="/fixture" className={buttonStyles()}>
+              Open the AFL fixture
+            </Link>
+          }
+        />
       )}
     </div>
   );
 
   const topPerformersSection = (
     <div id="tabpanel-live-players" role="tabpanel" aria-labelledby="tab-live-players">
-      <LivePlayersTable players={playerStats.slice(0, 12)} />
+      <LivePlayers players={playerStats} />
     </div>
   );
 
@@ -138,12 +138,9 @@ export default function RealTimeMatchCenter() {
   );
 
   return (
-    <div className="max-w-6xl mx-auto p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h2 className="heading-section text-foreground">Live Match Centre</h2>
-          <p className="text-muted-foreground mt-1">Real-time scores and fantasy updates</p>
-        </div>
+    <div>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+        <p className="text-muted-foreground">Live scores and player stats</p>
         <LiveStatusLine
           {...liveStatusCopy({ isLoading, error, isLive, isStale, updatedAt: formattedLastUpdate })}
           onRetry={error && !isLoading ? refresh : undefined}
@@ -255,8 +252,57 @@ function LiveStatusLine({
   );
 }
 
+/** Every player in the matches being played, by name, with a search to find one. */
+function LivePlayers({ players }: { players: readonly LivePlayerRow[] }) {
+  const [query, setQuery] = useState('');
+  const sorted = useMemo(
+    () => [...players].sort((a, b) => a.name.localeCompare(b.name, 'en-AU')),
+    [players]
+  );
+
+  if (players.length === 0) {
+    return (
+      <EmptyState
+        title="No live player stats"
+        headingLevel={2}
+        message="Player stats appear here while an AFL match is being played."
+        action={
+          <Link href="/players" className={buttonStyles()}>
+            Open the player list
+          </Link>
+        }
+      />
+    );
+  }
+
+  const term = query.trim().toLowerCase();
+  const shown = term
+    ? sorted.filter((player) => `${player.name} ${player.team}`.toLowerCase().includes(term))
+    : sorted;
+
+  return (
+    <div className="space-y-4">
+      <input
+        type="search"
+        enterKeyHint="search"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        aria-label="Search live players by name or club"
+        placeholder="Search by name or club"
+        className={cn(fieldStyles(), 'sm:max-w-sm')}
+      />
+      <p role="status" className={shown.length > 0 ? 'sr-only' : 'text-sm text-muted-foreground'}>
+        {shown.length > 0
+          ? `${shown.length} of ${players.length} players`
+          : 'No live player matches that search.'}
+      </p>
+      {shown.length > 0 ? <LivePlayersTable players={shown} /> : null}
+    </div>
+  );
+}
+
 /**
- * Twelve players by ten stats read best as one table (Apple HIG, Lists and tables): one heading per
+ * Players by ten stats read best as one table (Apple HIG, Lists and tables): one heading per
  * stat instead of a label under every number, and the player name pinned on sideways scroll.
  */
 function LivePlayersTable({ players }: { players: readonly LivePlayerRow[] }) {
@@ -299,9 +345,16 @@ function LivePlayersTable({ players }: { players: readonly LivePlayerRow[] }) {
                   'sticky left-0 z-[1] bg-card text-left font-normal shadow-[1px_0_0_0_var(--border)]'
                 )}
               >
-                <Link href={`/players/${encodeURIComponent(p.id)}`} className={textLinkStyles}>
-                  {p.name}
-                </Link>
+                {p.playerId ? (
+                  <Link
+                    href={`/players/${encodeURIComponent(p.playerId)}`}
+                    className={textLinkStyles}
+                  >
+                    {p.name}
+                  </Link>
+                ) : (
+                  <span className="font-medium text-foreground">{p.name}</span>
+                )}
                 <span className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
                   <span>{p.team}</span>
                   {p.position ? <span className={badgeStyles()}>{p.position}</span> : null}

@@ -176,6 +176,7 @@ export async function getLiveMatchDataResult(): Promise<ETLLiveMatchDataResult> 
       select: {
         matchUid: true,
         footywirePlayerUid: true,
+        playerId: true,
         playerName: true,
         team: true,
         teamAbbr: true,
@@ -186,7 +187,11 @@ export async function getLiveMatchDataResult(): Promise<ETLLiveMatchDataResult> 
         statsJson: true,
       },
     });
-    return { ok: true, matches, stats: statRows.map(toEtlPlayerStats) };
+    return {
+      ok: true,
+      matches,
+      stats: statRows.map((row) => ({ ...toEtlPlayerStats(row), player_id: row.playerId })),
+    };
   } catch (error) {
     logger.error('Error fetching live match data', { error });
     return { ok: false, error };

@@ -9,11 +9,13 @@
 import { PrismaClient } from '@prisma/client';
 
 import { buildDefaultLineup } from '../../src/lib/leagues/lineupAutoFill';
+import { getTeamAbbreviation } from '../../src/lib/teamLogos';
 
 const LEAGUE_ID = 'local-in-season-league';
 const SETTINGS_ID = 'local-in-season-settings';
 const SEASON_ID = 'local-in-season-2026';
-const DRAFT_ID = 'local-in-season-draft';
+// A cuid, as every draft id is: the draft results API refuses anything else.
+const DRAFT_ID = 'clocalinseasondraft000001';
 const FIXTURE_VERSION = 1;
 const ROUNDS = 6;
 const LIVE_ROUND = 4;
@@ -75,6 +77,7 @@ function roundRobin(teamCount: number, round: number): Array<[number, number]> {
   return pairs;
 }
 
+const DATA_SOURCE = 'local_in_season_seed';
 const GAME_SLOTS_HOURS = [0, 24.2, 42.25, 45.1, 48.1, 65.7, 67.8, 70.2, 72.8];
 
 async function seedAflFixtures({
@@ -90,10 +93,12 @@ async function seedAflFixtures({
 }) {
   const season = now.getFullYear();
   const clubs = [...new Set(players.map((player) => player.club))].sort();
-  const prefix = `local-in-season-${season}-`;
 
+  // The prefix is what this seed named its matches before it used real match ids.
   await prisma.aflMatch.deleteMany({
-    where: { matchUid: { startsWith: prefix } },
+    where: {
+      OR: [{ dataSource: DATA_SOURCE }, { matchUid: { startsWith: 'local-in-season-' } }],
+    },
   });
 
   const matches: Array<{
@@ -128,23 +133,25 @@ async function seedAflFixtures({
               : startsAt.getTime() < now.getTime()
                 ? 'in_progress'
                 : 'scheduled';
-      const id = `${prefix}r${aflRound}-${index + 1}`;
+      const homeTeam = order[index * 2];
+      const awayTeam = order[index * 2 + 1];
       matches.push({
-        matchUid: id,
+        // The ingest's own form, so each match has its page under /fixture.
+        matchUid: `${season}-R${aflRound}-${getTeamAbbreviation(homeTeam)}-${getTeamAbbreviation(awayTeam)}`,
         season,
         roundNumber: aflRound,
-        homeTeam: order[index * 2],
-        awayTeam: order[index * 2 + 1],
+        homeTeam,
+        awayTeam,
         venue: 'MCG',
         startTimeUtc: startsAt,
         status,
         confirmedByeTeamsJson: index === 0 ? byes : [],
-        dataSource: 'local_fixture',
+        dataSource: DATA_SOURCE,
       });
     }
   }
 
-  await prisma.aflMatch.createMany({ data: matches });
+  await prisma.aflMatch.createMany({ data: matches, skipDuplicates: true });
   console.log(
     `[local-in-season] Wrote ${matches.length} PostgreSQL AflMatch fixtures for rounds 21-${20 + ROUNDS} of ${season}.`
   );

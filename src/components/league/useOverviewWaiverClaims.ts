@@ -22,12 +22,15 @@ export function useOverviewWaiverClaims(
 ) {
   const [overviewWaiverClaims, setOverviewWaiverClaims] = useState<OverviewWaiverClaim[]>([]);
   const [overviewWaiversStatus, setOverviewWaiversStatus] = useState<OverviewWaiversStatus>('idle');
+  /** The member's balance in a FAAB league; undefined in any other, and until it is read. */
+  const [overviewFaabRemaining, setOverviewFaabRemaining] = useState<number>();
   const [attempt, setAttempt] = useState(0);
   const retryOverviewWaivers = useCallback(() => setAttempt((current) => current + 1), []);
 
   // Runs before the read below, so another league's or account's claims never stay up.
   useEffect(() => {
     setOverviewWaiverClaims([]);
+    setOverviewFaabRemaining(undefined);
     setOverviewWaiversStatus('idle');
   }, [currentUserId, leagueId]);
 
@@ -79,11 +82,15 @@ export function useOverviewWaiverClaims(
 
         if (!controller.signal.aborted) {
           setOverviewWaiverClaims(pendingClaims);
+          setOverviewFaabRemaining(
+            typeof payload.remainingFAAB === 'number' ? payload.remainingFAAB : undefined
+          );
           setOverviewWaiversStatus('ready');
         }
       } catch {
         if (!controller.signal.aborted) {
           setOverviewWaiverClaims([]);
+          setOverviewFaabRemaining(undefined);
           setOverviewWaiversStatus('error');
         }
       }
@@ -96,5 +103,10 @@ export function useOverviewWaiverClaims(
     };
   }, [attempt, currentUserId, enabled, leagueId]);
 
-  return { overviewWaiverClaims, overviewWaiversStatus, retryOverviewWaivers };
+  return {
+    overviewWaiverClaims,
+    overviewWaiversStatus,
+    overviewFaabRemaining,
+    retryOverviewWaivers,
+  };
 }

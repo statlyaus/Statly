@@ -240,7 +240,7 @@ export interface LeagueMatchupSummary {
 
 type LeagueMatchupSummaryTeam = Pick<
   LeagueMatchupTeamSummary,
-  'teamName' | 'teamLogoUrl' | 'teamLogoFraming'
+  'id' | 'teamName' | 'teamLogoUrl' | 'teamLogoFraming'
 > & { categoryWins: number };
 
 export interface LeagueMatchupReadModel {
@@ -1616,6 +1616,7 @@ function newestStatRead(rows: readonly NormalizedLiveStatRow[]): Date | null {
 function summarizeMatchup(card: LeagueMatchupCard, isViewer: boolean): LeagueMatchupSummary[] {
   if (!card.homeMember || !card.awayMember) return [];
   const team = (member: LeagueMatchupTeamSummary, categoryWins: number) => ({
+    id: member.id,
     teamName: member.teamName,
     teamLogoUrl: member.teamLogoUrl,
     ...(member.teamLogoFraming ? { teamLogoFraming: member.teamLogoFraming } : {}),

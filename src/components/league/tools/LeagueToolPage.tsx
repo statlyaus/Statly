@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
+import { chooseMemberLeague } from '@/server/leagues/chooseMemberLeague';
 import {
   loadMemberLeagueOptions,
   type MemberLeagueOption,
@@ -21,7 +22,7 @@ interface LeagueToolPageProps {
 
 /**
  * Shell for the Tools pages that show one league's data. It only offers leagues the viewer has an
- * active team in, and defaults to the most recently joined one; the league-scoped panels and APIs
+ * active team in, and opens on the one `chooseMemberLeague` picks; the league-scoped panels and APIs
  * rendered as children still authorize every read themselves.
  */
 export async function LeagueToolPage({
@@ -35,7 +36,7 @@ export async function LeagueToolPage({
   if (!userId) redirect(`/login?callbackUrl=${encodeURIComponent(path)}`);
 
   const leagues = await loadMemberLeagueOptions(userId);
-  const league = leagues.find((option) => option.id === requestedLeagueId) ?? leagues[0];
+  const league = await chooseMemberLeague(leagues, requestedLeagueId);
 
   return (
     <div className="mx-auto w-full max-w-[var(--app-shell-max-width)] space-y-6 px-4 py-6 sm:px-6 lg:px-8">

@@ -24,6 +24,10 @@ const mocks = vi.hoisted(() => {
       findFirst: vi.fn(),
       update: vi.fn(),
     },
+    socialReply: {
+      findFirst: vi.fn(),
+      update: vi.fn(),
+    },
     socialModerationRecord: {
       create: vi.fn(),
     },
@@ -99,6 +103,9 @@ import {
   createSocialMessage,
   deleteSocialMessage,
   deleteSocialPost,
+  deleteSocialReply,
+  editSocialPost,
+  editSocialReply,
   markSocialChannelRead,
   moderateSocialContent,
 } from './socialCommands';
@@ -216,6 +223,24 @@ describe('league social Activity commands', () => {
     expect(mocks.tx.leagueNotification.deleteMany).toHaveBeenCalledWith({
       where: { OR: [{ postId: 'post-1' }, { reply: { postId: 'post-1' } }] },
     });
+  });
+
+  it('refuses to edit or delete a post or reply for anyone but its author', async () => {
+    const theirs = { authorUserId: 'user-2', authorMemberId: 'member-2', deletedAt: null };
+    mocks.tx.socialPost.findFirst.mockResolvedValue({ id: 'post-1', ...theirs });
+    mocks.tx.socialReply.findFirst.mockResolvedValue({ id: 'reply-1', ...theirs });
+    mocks.tx.socialPost.update.mockClear();
+
+    for (const attempt of [
+      editSocialPost('league-1', 'user-1', 'post-1', { title: 'Mine', body: 'Now' }),
+      deleteSocialPost('league-1', 'user-1', 'post-1'),
+      editSocialReply('league-1', 'user-1', 'reply-1', { body: 'Now' }),
+      deleteSocialReply('league-1', 'user-1', 'reply-1'),
+    ]) {
+      await expect(attempt).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    }
+    expect(mocks.tx.socialPost.update).not.toHaveBeenCalled();
+    expect(mocks.tx.socialReply.update).not.toHaveBeenCalled();
   });
 
   it('persists validated discussion context with an idempotent member message', async () => {

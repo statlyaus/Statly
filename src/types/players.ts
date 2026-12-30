@@ -41,7 +41,8 @@ export interface Player extends Omit<PlayerBase, 'stats'> {
   averageScore?: number;
   projectedScore?: number;
   form?: number;
-  injury?: string;
+  /** What the current injury list says; null when he is not on it, absent when no current list was read. */
+  injury?: string | null;
   summary?: string;
 
   // Optional detailed stats

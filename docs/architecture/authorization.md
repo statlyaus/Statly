@@ -61,7 +61,8 @@ sets its own `Authorization` header is not retried.
 
 `LeagueRole` has two values: `OWNER` and `MANAGER`. `MANAGER` is the ordinary participant, the team
 manager. Delegated league administration is not a role value; it is the `LeagueMember.isCoCommissioner`
-flag. The canonical owner is `League.ownerId`, independent of membership rows.
+flag, which only the owner can set, on the commissioner page. The canonical owner is `League.ownerId`,
+independent of membership rows.
 
 Membership counts as active when `isActive` is true and `status` is not `declined`, `inactive`, or
 `removed`.

@@ -33,6 +33,7 @@ import {
   filterResearchPlayers,
   isSeasonCachedLocally,
   projectPlayersForResearch,
+  type OwnershipFilter,
   type ShortlistFilter,
   type StatDisplayBasis,
 } from './playerResearchModel';
@@ -64,6 +65,9 @@ export interface PlayerGridFilters {
   statSeason?: number | null;
   statSeasons?: number[];
   onStatSeasonChange?: (season: number) => void;
+  /** Who has each player; left out until the league's draft is over. */
+  ownershipFilter?: OwnershipFilter;
+  onOwnershipFilterChange?: (ownership: OwnershipFilter) => void;
 }
 
 export interface PlayerGridActions {
@@ -148,6 +152,8 @@ export default function PlayerGrid({
     statSeason,
     statSeasons,
     onStatSeasonChange,
+    ownershipFilter = 'ALL',
+    onOwnershipFilterChange,
   } = filters;
   const { onPlayerSelect, onAddToQueue, onToggleWatchlist, onSaveWatchlistNote } = actions;
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -439,6 +445,7 @@ export default function PlayerGrid({
     byeFilter !== 'ALL' ||
     minGames > 0 ||
     shortlistFilter !== 'ALL' ||
+    ownershipFilter !== 'ALL' ||
     puntedCategories.length > 0 ||
     sortBy !== 'statlyZ' ||
     sortReversed;
@@ -451,10 +458,11 @@ export default function PlayerGrid({
     setByeFilter('ALL');
     setMinGames(0);
     setShortlistFilter('ALL');
+    onOwnershipFilterChange?.('ALL');
     setPuntedCategories([]);
     setSortReversed(false);
     onSortChange('statlyZ');
-  }, [onPositionFilterChange, onSearchChange, onSortChange]);
+  }, [onOwnershipFilterChange, onPositionFilterChange, onSearchChange, onSortChange]);
 
   const statColumnCount = Math.max(visibleCategories.length, 1);
   const scrollingColumnsWidth =
@@ -500,6 +508,7 @@ export default function PlayerGrid({
     byeFilter,
     minGames,
     shortlistFilter,
+    ownershipFilter,
     statBasis,
     sortBy,
     sortReversed,
@@ -539,6 +548,8 @@ export default function PlayerGrid({
     <div
       className={cn(
         'flex h-full min-h-0 flex-col overflow-hidden border border-border bg-card text-card-foreground',
+        // The filters and the list take their width from here, so it has to come from the parent.
+        'w-full min-w-0',
         className
       )}
     >
@@ -561,6 +572,8 @@ export default function PlayerGrid({
         onMinGamesChange={setMinGames}
         shortlistFilter={shortlistFilter}
         onShortlistFilterChange={setShortlistFilter}
+        ownershipFilter={ownershipFilter}
+        onOwnershipFilterChange={onOwnershipFilterChange}
         statBasis={statBasis}
         onStatBasisChange={setStatBasis}
         visibleCategories={visibleCategories}

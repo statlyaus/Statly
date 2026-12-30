@@ -10,7 +10,7 @@ import {
   BOT_PERSONALITY_LABELS,
   buildPracticeDraftReportCard,
   buildPracticeDraftSummary,
-  PRACTICE_NINE_CATEGORIES,
+  practiceCategoriesOf,
   type PracticeCategoryKey,
   type PracticeDraftState,
   type PracticeDraftTeam,
@@ -43,6 +43,7 @@ export function PracticeDraftReportCard({
   const summaries = buildPracticeDraftSummary(draftState);
   const reportCard = buildPracticeDraftReportCard(draftState);
   const userSummary = summaries.find((item) => item.isUser);
+  const categories = practiceCategoriesOf(draftState.config);
 
   const handleCopyRecap = () => {
     const lines = [
@@ -51,7 +52,7 @@ export function PracticeDraftReportCard({
       ...(puntedCategories.length > 0
         ? [
             `Punted: ${puntedCategories
-              .map((k) => PRACTICE_NINE_CATEGORIES.find((c) => c.key === k)?.short ?? k)
+              .map((k) => categories.find((c) => c.key === k)?.short ?? k)
               .join(', ')}`,
           ]
         : []),
@@ -130,7 +131,7 @@ export function PracticeDraftReportCard({
 
         {reportCard && (
           <section className="rounded-cut border border-border bg-card p-5">
-            <h2 className="heading-card">Your 9-category league ranks</h2>
+            <h2 className="heading-card">Your league rank in each category</h2>
             <div className="mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-9">
               {reportCard.categoryRanks.map((cat) => {
                 const isTop = cat.rank <= Math.ceil(reportCard.teamCount / 3);

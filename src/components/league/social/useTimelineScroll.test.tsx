@@ -25,16 +25,19 @@ function Timeline({
   items,
   followOwn,
   loadingEarlier = false,
+  onLatestVisibleChange,
 }: {
   items: SocialMessage[];
   followOwn?: boolean;
   loadingEarlier?: boolean;
+  onLatestVisibleChange?: (visible: boolean) => void;
 }) {
   const { scrollRef, onScroll, newCount, beforeLoadEarlier } = useTimelineScroll({
     items,
     visible: true,
     loadingEarlier,
     followOwn,
+    onLatestVisibleChange,
   });
   return (
     <>
@@ -143,5 +146,17 @@ describe('useTimelineScroll', () => {
     expect(scroller.style.overflowAnchor).toBe('none');
     show(items, items.length === 0);
     expect(scroller.style.overflowAnchor).toBe('');
+  });
+
+  it('reports once, not again on every render of a caller that passes a new function', () => {
+    const reported = vi.fn();
+    const view = render(
+      <Timeline items={start} onLatestVisibleChange={(visible) => reported(visible)} />
+    );
+    const callsOnOpen = reported.mock.calls.length;
+    view.rerender(
+      <Timeline items={start} onLatestVisibleChange={(visible) => reported(visible)} />
+    );
+    expect(reported).toHaveBeenCalledTimes(callsOnOpen);
   });
 });

@@ -60,7 +60,7 @@ describe('buildNeedsYou', () => {
         league({
           leagueId: 'c',
           status: { kind: 'draft_live', draftId: 'draft-1', currentPick: 12, totalPicks: 220 },
-          lineup: { roundLabel: 'Round 5', filled: 15, required: 19, locksAt: null },
+          lineup: { round: 5, roundLabel: 'Round 5', filled: 15, required: 19, locksAt: null },
         }),
       ],
       now
@@ -75,7 +75,7 @@ describe('buildNeedsYou', () => {
     expect(items[0].detail).toBe('Pick 12 of 220 is on the clock.');
     expect(items[0].href).toBe('/drafts/draft-1');
     expect(items[1].href).toBe('/leagues/b?tab=trades');
-    expect(items[2].href).toBe('/leagues/c?tab=lineup');
+    expect(items[2].href).toBe('/leagues/c?tab=lineup&round=5');
     expect(items[3].href).toBe('/leagues/a?tab=waivers');
   });
 
@@ -367,6 +367,29 @@ describe('ModularDashboard', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
+  it.each([
+    ['commissioner', null, 'Set draft date'],
+    ['commissioner', '2026-09-01T00:00:00.000Z', 'Set draft date'],
+    ['commissioner', '2026-10-03T10:00:00.000Z', 'View draft details'],
+    ['manager', null, 'View draft details'],
+  ] as const)('sends a %s with no draft (start %s) to "%s"', async (role, startsAt, name) => {
+    fetchJsonMock.mockResolvedValue({
+      success: true,
+      data: {
+        generatedAt: now.toISOString(),
+        leagues: [league({ role, status: { kind: 'draft_scheduled', draftId: null, startsAt } })],
+      },
+    });
+    render(<ModularDashboard user={user} />);
+
+    const card = await screen.findByRole('article', { name: 'Ball Magnets' });
+    expect(within(card).getByRole('link', { name })).toHaveAttribute(
+      'href',
+      '/leagues/league-1?tab=draft'
+    );
+    expect(screen.queryByRole('link', { name: /Open (draft )?lobby/ })).toBeNull();
+  });
+
   it('shows pre-draft countdown, fill progress, invite action and categories for a scheduled draft', async () => {
     fetchJsonMock.mockResolvedValue({
       success: true,
@@ -519,6 +542,24 @@ describe('ModularDashboard', () => {
     expect(
       await within(card).findByText('Could not copy invite link. Open Teams to copy it manually.')
     ).toBeVisible();
+  });
+
+  it('offers no invite, and says so, once no more teams can join', () => {
+    render(
+      <TeamCard
+        league={league({
+          memberCount: 4,
+          maxTeams: 12,
+          inviteCode: null,
+          status: { kind: 'draft_scheduled', draftId: 'draft-1', startsAt: null },
+        })}
+        now={now}
+      />
+    );
+
+    expect(screen.getByText('No more teams can join')).toBeVisible();
+    expect(screen.queryByText(/left to fill/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /invite link/i })).not.toBeInTheDocument();
   });
 
   describe('copying the invite link', () => {

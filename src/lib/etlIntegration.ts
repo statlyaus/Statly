@@ -6,6 +6,8 @@ import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
 export interface ETLPlayerStats {
   match_uid: string;
   player_uid: string;
+  /** The Statly player, once a reviewed link exists; set on the live read only. */
+  player_id?: string | null;
   /** The name the ETL stored; older callers derive one from `player_uid`. */
   player_name?: string;
   team: string;
@@ -73,7 +75,9 @@ export type ETLRoundPlayerStatsResult =
 export type NineCategoryKey = (typeof REAL_DATA_NINE_CATEGORY_PRESET)[number];
 
 export interface LegacyPlayerStat {
+  /** The Footywire id, which has no page on Statly; `playerId` does. */
   id: string;
+  playerId: string | null;
   name: string;
   team: string;
   position: string;
@@ -123,6 +127,7 @@ export function transformToLegacyPlayerStats(
     const position = profile?.position ?? '';
     return {
       id: stat.player_uid,
+      playerId: stat.player_id ?? null,
       name: stat.player_name || stat.player_uid.replace('ply_', '').replace(/_/g, ' '),
       team: stat.team,
       position,

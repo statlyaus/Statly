@@ -50,7 +50,18 @@ const prismaMocks = vi.hoisted(() => ({
   },
 }));
 
+const ownershipMocks = vi.hoisted(() => ({
+  getTransactionWindow: vi.fn(),
+  loadLeaguePlayerStatuses: vi.fn(),
+}));
+
 vi.mock('@/lib/serverAuth', () => authMocks);
+vi.mock('@/server/leagues/transactionWindow', () => ({
+  getTransactionWindow: ownershipMocks.getTransactionWindow,
+}));
+vi.mock('@/server/players/leaguePlayers', () => ({
+  loadLeaguePlayerStatuses: ownershipMocks.loadLeaguePlayerStatuses,
+}));
 vi.mock('@/server/leagues/membership', () => membershipMocks);
 vi.mock('@/server/players/playerPoolReadModel', () => poolMocks);
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMocks }));
@@ -337,7 +348,7 @@ describe('GET /api/leagues/[id]/players', () => {
       id: 'league-1',
       categoriesJson: ['goals', 'tackles'],
       activeSeason: { id: 'season-2026', year: 2026, label: '2026' },
-      settings: { categoryDirectionsJson: null },
+      settings: { maxTeams: 10, categoryDirectionsJson: null },
       drafts: [
         {
           id: 'draft-2026',
@@ -358,6 +369,8 @@ describe('GET /api/leagues/[id]/players', () => {
       canWatchlist: true,
       canQueue: false,
     });
+    // The two teams that draft, not the ten the league can hold: the draft room counts the same.
+    expect(body.data.teamCount).toBe(2);
     expect(body.data.queuePlayerIds).toEqual([]);
     expect(prismaMocks.preDraftQueue.findMany).not.toHaveBeenCalled();
   });
@@ -447,5 +460,110 @@ describe('GET /api/leagues/[id]/players', () => {
       { playerId: 'p-houston', priority: 1, notes: '[Tier 1] Target at pick 20' },
       { playerId: 'p-daicos', priority: 2, notes: '[Avoid] Injury risk' },
     ]);
+  });
+
+  describe('once the draft is over', () => {
+    beforeEach(() => {
+      prismaMocks.league.findUnique.mockResolvedValue({
+        id: 'league-1',
+        categoriesJson: ['goals', 'tackles'],
+        activeSeason: { id: 'season-2026', year: 2026, label: '2026' },
+        settings: { categoryDirectionsJson: null },
+        drafts: [{ id: 'draft-2026', status: 'COMPLETED' }],
+      });
+      ownershipMocks.getTransactionWindow.mockResolvedValue({ open: true });
+      ownershipMocks.loadLeaguePlayerStatuses.mockResolvedValue(new Map());
+    });
+
+    it('keeps owned players listed, with who has them and the move a coach can make', async () => {
+      ownershipMocks.loadLeaguePlayerStatuses.mockResolvedValue(
+        new Map([
+          ['p-daicos', { kind: 'owned', memberId: 'member-2', teamName: 'Bay 13 Bruisers' }],
+        ])
+      );
+
+      const snapshot = await loadLeaguePlayerResearchSnapshot({
+        leagueId: 'league-1',
+        userId: 'user-1',
+      });
+
+      expect(
+        Object.fromEntries(snapshot!.players.map((player) => [player.id, player.leagueStatus]))
+      ).toEqual({
+        'p-daicos': {
+          kind: 'owned',
+          label: 'Owned by Bay 13 Bruisers',
+          action: {
+            label: 'Trade',
+            href: '/leagues/league-1/trades?playerId=p-daicos&ownerMemberId=member-2',
+          },
+        },
+        'p-houston': {
+          kind: 'free_agent',
+          label: 'Free agent',
+          action: {
+            label: 'Add',
+            href: '/leagues/league-1?tab=waivers&playerId=p-houston&action=claim',
+          },
+        },
+      });
+      expect(snapshot!.closedReason).toBeUndefined();
+    });
+
+    it('offers a claim for a player on waivers and the roster for your own', async () => {
+      ownershipMocks.loadLeaguePlayerStatuses.mockResolvedValue(
+        new Map<string, object>([
+          ['p-daicos', { kind: 'yours' }],
+          ['p-houston', { kind: 'waivers', decidedAt: '2026-06-02T20:00:00.000Z' }],
+        ])
+      );
+
+      const snapshot = await loadLeaguePlayerResearchSnapshot({
+        leagueId: 'league-1',
+        userId: 'user-1',
+      });
+
+      expect(snapshot!.players.map((player) => player.leagueStatus)).toEqual([
+        {
+          kind: 'yours',
+          label: 'On your roster',
+          action: { label: 'View roster', href: '/leagues/league-1?tab=roster&playerId=p-daicos' },
+        },
+        {
+          kind: 'waivers',
+          label: 'On waivers',
+          action: {
+            label: 'Claim',
+            href: '/leagues/league-1?tab=waivers&playerId=p-houston&action=claim',
+          },
+        },
+      ]);
+    });
+
+    it('offers no add, claim or trade while the league takes none, and says why', async () => {
+      ownershipMocks.getTransactionWindow.mockResolvedValue({
+        open: false,
+        code: 'SEASON_COMPLETE',
+        reason: 'The season is over.',
+      });
+
+      const snapshot = await loadLeaguePlayerResearchSnapshot({
+        leagueId: 'league-1',
+        userId: 'user-1',
+      });
+
+      expect(snapshot!.closedReason).toBe('The season is over.');
+      expect(snapshot!.players.every((player) => player.leagueStatus?.action === null)).toBe(true);
+    });
+  });
+
+  it('says nothing about ownership before the draft is over', async () => {
+    const snapshot = await loadLeaguePlayerResearchSnapshot({
+      leagueId: 'league-1',
+      userId: 'user-1',
+    });
+
+    expect(snapshot!.players.every((player) => !('leagueStatus' in player))).toBe(true);
+    expect(ownershipMocks.loadLeaguePlayerStatuses).not.toHaveBeenCalled();
   });
 });

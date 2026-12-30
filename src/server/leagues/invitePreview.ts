@@ -15,16 +15,14 @@ import {
   LEAGUE_CONSTRAINTS,
   type CategoryDirection,
   type LeagueFormat,
+  type LeagueJoinStatus,
   type LeagueScoringMode,
   type MigrationLegacyBadge,
   type MigrationSlotSummary,
 } from '@/types/leagues';
 
 import { isActivePrismaMembership } from './activeMembership';
-import { hasDraftStarted } from './draftStarted';
-import { isLeagueAtCapacity } from './leagueCapacity';
-
-export type InviteJoinStatus = 'open' | 'full' | 'draft_started' | 'competition_published';
+import { leagueJoinStatus, leagueMaxTeams } from './joinStatus';
 
 export interface PublicLeagueInvitePreview {
   leagueName: string;
@@ -33,7 +31,7 @@ export interface PublicLeagueInvitePreview {
   memberCount: number;
   /** Spots free for a new team; imported teams nobody has claimed hold theirs. */
   openSpots: number;
-  joinStatus: InviteJoinStatus;
+  joinStatus: LeagueJoinStatus;
   scoringMode: LeagueScoringMode;
   leagueFormat: LeagueFormat;
   categories: FantasyCategoryKey[];
@@ -112,20 +110,13 @@ export async function getLeagueInvitePreview(
   const unclaimedCount = league.migrationSlots.filter(
     ({ status }) => status === 'UNCLAIMED'
   ).length;
-  const maxTeams = league.settings?.maxTeams ?? 12;
-  const draft = activeSeasonDraftOf(league);
+  const maxTeams = leagueMaxTeams(league.settings);
 
-  let joinStatus: InviteJoinStatus = 'open';
-  if (hasDraftStarted(draft)) {
-    joinStatus = 'draft_started';
-  } else if (
-    league.settings &&
-    (league.settings.competitionPublishedAt || league.settings.competitionStatus !== 'SETUP')
-  ) {
-    joinStatus = 'competition_published';
-  } else if (isLeagueAtCapacity({ activeMemberCount: activeMembers.length, maxTeams })) {
-    joinStatus = 'full';
-  }
+  const joinStatus = leagueJoinStatus({
+    draft: activeSeasonDraftOf(league),
+    settings: league.settings,
+    activeMemberCount: activeMembers.length,
+  });
 
   const categories = normalizeFantasyCategoryKeys(
     league.categoriesJson,

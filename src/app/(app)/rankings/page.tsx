@@ -18,8 +18,7 @@ import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections
 import { isActivePrismaMembership } from '@/server/leagues/membership';
 import type { CategoryDirection } from '@/server/leagues/scoringTypes';
 import { resolveCurrentStatsSeason } from '@/server/players/currentStatsSeason';
-import { listStatSeasons } from '@/server/players/playerPoolReadModel';
-import { getCategoryRankings } from '@/server/rankings/getCategoryRankings';
+import { getCategoryRankings, listRankedSeasons } from '@/server/rankings/getCategoryRankings';
 import {
   isSelectableFantasyCategory,
   normalizeFantasyCategoryKeys,
@@ -37,8 +36,8 @@ interface MemberLeagueCategoryConfig {
 // Same five-minute freshness the rankings API advertises to the CDN.
 // The cached read rejects when it fails, and a rejection is never cached.
 const getCachedRankingsSeasons = unstable_cache(
-  async () => listStatSeasons(),
-  ['rankings:seasons'],
+  async () => listRankedSeasons(),
+  ['rankings:seasons:v2'],
   {
     revalidate: 300,
   }

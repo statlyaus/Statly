@@ -28,6 +28,7 @@ import {
   DetailRow,
   draftNeedsCommissioner,
   formatLeagueScoringModeLabel,
+  isJoinOpen,
   NineCategoryPrimerDisclosure,
   OverviewCard,
   OverviewLoadFailure,
@@ -58,6 +59,7 @@ export function LeagueOverviewPanel({
   retryingTrades,
   waiverClaims,
   waiversStatus,
+  faabRemaining,
   onRetryWaivers,
   onNavigate,
   initialOverview = null,
@@ -82,7 +84,7 @@ export function LeagueOverviewPanel({
   const showChecklist =
     isCommissioner &&
     !draftCompleted &&
-    (openTeamSlots > 0 || draftNeedsCommissioner(league, draftBlockers));
+    ((openTeamSlots > 0 && isJoinOpen(league)) || draftNeedsCommissioner(league, draftBlockers));
   const scheduledDraftLabel = league.draftDate
     ? formatLeagueDateTime(league.draftDate, league.timeZone)
     : null;
@@ -261,6 +263,8 @@ export function LeagueOverviewPanel({
       waiverPolicyLabel={waiverPolicyLabel}
       waiverClaims={waiverClaims}
       waiversStatus={waiversStatus}
+      faabBudget={league.faabBudget ?? null}
+      faabRemaining={faabRemaining}
       onRetryWaivers={onRetryWaivers}
       onNavigate={onNavigate}
     />
@@ -395,9 +399,13 @@ function LeagueDetailsCard({
         </DetailRow>
         <DetailRow label="Draft">{draftStatusLabel}</DetailRow>
         <DetailRow label="Scoring">{formatLeagueScoringModeLabel(league.scoringMode)}</DetailRow>
-        <DetailRow label="Waiver order">
-          <span className="capitalize">{waiverPolicyLabel}</span>
-        </DetailRow>
+        {league.faabBudget ? (
+          <DetailRow label="Waivers">FAAB bidding</DetailRow>
+        ) : (
+          <DetailRow label="Waiver order">
+            <span className="capitalize">{waiverPolicyLabel}</span>
+          </DetailRow>
+        )}
       </dl>
       <div className="border-t border-border px-4 py-3">
         <h3 className="text-xs font-semibold text-muted-foreground">Scoring categories</h3>

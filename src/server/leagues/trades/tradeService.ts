@@ -34,6 +34,7 @@ import {
   evaluateRosterExchangeCapacity,
   getLeagueRosterCapacity,
 } from '@/server/rosters/rosterCapacity';
+import { writeCompletedTrade } from '@/server/rosters/rosterMoveActivity';
 
 import {
   createTradeSchema,
@@ -1020,6 +1021,15 @@ async function finalizeTrade(
       nextStatus: 'COMPLETED',
     }
   );
+  await writeCompletedTrade(tx, {
+    leagueId: thread.leagueId,
+    seasonId: thread.seasonId,
+    threadId: thread.id,
+    memberOneId: thread.memberOneId,
+    memberTwoId: thread.memberTwoId,
+    fromMemberOne: firstPlayerIds,
+    fromMemberTwo: secondPlayerIds,
+  });
   return {
     threadId: thread.id,
     offerId: thread.currentOffer.id,

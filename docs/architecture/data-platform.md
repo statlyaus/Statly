@@ -145,7 +145,8 @@ initialization with IndexedDB persistence; it must not import the browser bounda
 `src/lib/etlIntegration.ts` holds only the ETL record types and the transform into the legacy
 player-stat format; it no longer reads Firestore. Server ETL reads go through PostgreSQL
 (`AflMatch`, `AflMatchResult`, and `PlayerMatchStat`) via `src/server/etl/etlRoundData.ts`, and the
-Match Centre (`/matches`) reads `GET /api/matches/live` over the same module.
+Match Centre (`/matches`) reads live player stats from `GET /api/matches/live` over the same module.
+Its matches and scores are the AFL fixture's (`src/server/aflFixture/loadFixture.ts`).
 
 Firestore is not the long-term authority for transactional fantasy state. Every remaining fallback or
 dual-write path needs an owner, parity check, removal condition, and failure policy. A projection
@@ -312,7 +313,8 @@ never guessed. Injuries are not league- or season-scoped data.
 Readers use `src/server/injuries/injuryListReadModel.ts`, which returns the latest snapshot only
 while it was confirmed within the last 48 hours; otherwise it reports `none` or `stale`. Default
 lineups and the lineup page then treat every player as available and log a warning. A `TEST` return
-estimate is shown but does not block selection; every other status does.
+estimate is shown but does not block selection; every other status does. The player page says "No injury
+listed" only when it read a current list; with none, it says there is no current injury list.
 
 ### NBA stats (fantasy basketball)
 

@@ -18,8 +18,15 @@ from the league's Draft tab (`/leagues/<id>?tab=draft`); `POST /api/drafts` refu
 without a `leagueId` (400), so no draft creates its own league. Only the development tool
 `/api/create-test-draft` does that. The tab offers the setup form only once the league's saved draft
 settings have loaded, because creating the draft saves what the form shows; if they fail to load it
-offers a retry instead. The `/drafts` hub lists the active season's draft of each league
-the viewer has an active team in
+offers a retry instead. One header on that tab (`summariseDraft`) says whether the draft is not set
+up, scheduled, live, paused or completed, and links to the room or, once it is done, the results.
+A start time saved before the league has two drafters makes no draft yet: each successful join runs
+setup convergence again (`convergeDraftSetupAfterJoin`), so the second team brings the draft with it.
+A join makes none once that time has passed, because the worker could start it within seconds of the
+league filling; the commissioner sets a new time. A failure there is logged and never fails the join.
+Both ways of making a draft open its room at once (`lobbyStatus: 'COUNTDOWN'`). The room treats that
+status as scheduled (`isDraftBeforeStart`), so the commissioner can still start early. The `/drafts`
+hub lists the active season's draft of each league the viewer has an active team in
 (`src/server/draft/readModels/memberLeagueDraftsReadModel.ts`, also behind `GET /api/drafts/list`),
 each linking to its league's Draft tab. `/drafts/create` and `/drafts/settings` redirect to `/drafts`.
 
@@ -95,7 +102,7 @@ ownership uses the canonical ID.
 
 `LeagueSettings.pickOrder` is `RANDOM` by default. A random order is drawn on the server with
 `crypto.randomInt` (`src/server/draft/domain/draftOrderPlacement.ts`) whichever path creates the
-draft: the first settings save or a Bloodsucker draw through setup convergence, or `POST /api/drafts`
+draft: the first settings save, a join or a Bloodsucker draw through setup convergence, or `POST /api/drafts`
 without a submitted order. The Draft tab's setup form does submit one, the order it shows or, when
 nobody pressed Randomise, one shuffled in the browser. A `MANUAL` league keeps its slot order. While the draft is `SCHEDULED`:
 
@@ -191,13 +198,18 @@ league or season column. `/api/cron/prune-lobby` runs it synchronously and retur
 once a day at 17:30 UTC (owner decision, 2026-11-20); like every cron it does nothing in trades-only
 mode. Picks live in `Pick` and are never pruned, so the draft history page is unaffected. By hand, `tsx Scripts/prune-lobby-activity.ts` only counts unless given `--apply`.
 
-### Pre-draft player research
+### Player research
 
 Coaches research players in both the league's `Players` tab (`/leagues/<id>?tab=players`, promoted into
 the primary pre-draft navigation alongside `Overview` and `Draft`) and the draft room (`PlayerGrid`).
 Both read league-scoped `Statly Z` scores (`src/server/draft/readModels/draftPlayerReadModel.ts` and
 `GET /api/leagues/[id]/players`), respecting the league's selected categories and `HIGH_WINS` or
-`LOW_WINS` directions. Each player carries up to three recent stored seasons (this year, last year, and
+`LOW_WINS` directions. Before the draft is complete the `Players` tab leaves out rostered players.
+Once it is `COMPLETED` the tab lists every active player with who owns them
+(`src/server/leagues/leaguePlayerResearchReadModel.ts`), an ownership filter that starts on everyone,
+and the matching Add, Claim, Trade or View roster link in the player's drawer; the links are the ones
+the player page's league availability uses. The draft room has its own route and still leaves out
+drafted players. Each player carries up to three recent stored seasons (this year, last year, and
 2 years ago) with per-game averages and season totals, year-over-year `Statly Z` change, club
 transfers from `PlayerSeasonStat.club`, and fantasy lineup position changes from
 `Player.previousPosition`. Both pool endpoints also enrich available players from `src/server/players/draftPoolIntelligence.ts`
@@ -221,6 +233,8 @@ ranked player list into `DraftQueue`, inspect a live 9-category squad build anal
 across their drafted squad, pre-draft queue, or watchlist (showing positional fill, category strength/weakness,
 mid-season bye distribution, and next-pick focus), and launch a league-matched practice mock draft
 (`/drafts/practice?leagueId=<id>`) directly from the league `Players` tab, `Draft` tab, or pre-draft lobby.
+That practice draft values players by the league's own categories, with a lowest-wins category counted in
+reverse (`scorePracticePool`); with no league it keeps `PRACTICE_NINE_CATEGORIES`.
 Before a commissioner creates the active season's draft, the league
 `Players` tab still serves the full multi-year research board; once the active season's draft exists
 and is not `COMPLETED`, its Watchlist and Queue actions write to the same authenticated
@@ -470,6 +484,15 @@ the viewer has no league. `/rosters` does the same for the league's Roster tab; 
 Firestore free agents or offers its own claim buttons.
 Processed claims (won or lost) are published as `WAIVER_SUCCESSFUL` and `WAIVER_FAILED` system messages
 in the league's social Activity channel; submitted and cancelled claims, and their bids, stay private.
+Free-agent adds, plain drops and completed trades are published there too (`FREE_AGENT_ADDED`,
+`PLAYER_DROPPED`, `TRADE_COMPLETED`, `src/server/rosters/rosterMoveActivity.ts`). Each post is written
+in the transaction that moves the players, so a retry that moves nobody posts nothing. A trade is
+published when it completes, never when it is offered, and without its note or votes.
+A failed claim keeps its reason (`TeamAction.details.failureReason`, written as it is rejected), which
+its owner reads in My claims; a claim rejected before this was stored shows none.
+The commissioner's Waivers tab has "Process due claims", which calls
+`POST /api/leagues/[id]/waivers/process`. It settles the claims due by now, and any other pending claim
+on the same players, as the daily run does; every other claim waits.
 
 Waiver state is season-scoped (2026-11-08). Claims and drops (`TeamAction`) and each member's priority
 and FAAB balance (`WaiverPriority`, one row per member per season) carry the season they were created
@@ -510,7 +533,8 @@ and "Unavailable" when the balance (or, after a failed first load, the league's 
 bids are refused while the balance is loading or unavailable, rather than standing in the league budget.
 In a rolling-priority league (no budget), the waiver wire hides the FAAB bid field and shows the
 member's current waiver priority (`WaiverPriority.priority`, or "Not set" before priority is seeded) and
-pending claim count.
+pending claim count. The league overview follows the same split: a FAAB league shows "FAAB bidding" and
+the viewer's own balance, never another team's.
 
 Waiver settings live in Prisma's `LeagueSettings`. A league uses FAAB when `faabBudget` is set (each
 member's budget); otherwise it uses rolling priority order. `waiverRule` has one value, `ROLLING`: the

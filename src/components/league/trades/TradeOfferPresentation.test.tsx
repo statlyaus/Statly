@@ -56,6 +56,10 @@ describe('persisted trade offer presentation', () => {
     });
     const item = within(packageRegion).getByRole('listitem');
     expect(item).toHaveTextContent('Alex Alpha');
+    expect(within(item).getByRole('link', { name: 'Alex Alpha' })).toHaveAttribute(
+      'href',
+      `/players/${players[0].id}`
+    );
     expect(item).toHaveTextContent('MID · ADL');
     // The stat the player stands out in, per game.
     expect(item.textContent).toMatch(/20(\.0)?Kicks/);

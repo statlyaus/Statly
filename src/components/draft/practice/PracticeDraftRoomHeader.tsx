@@ -22,7 +22,7 @@ import {
   getEffectiveOverall,
   getRoundAndPickInRound,
   getTotalRounds,
-  PRACTICE_NINE_CATEGORIES,
+  practiceCategoriesOf,
   type PracticeCategoryKey,
   type PracticeDraftPlayer,
   type PracticeDraftState,
@@ -237,7 +237,7 @@ export function PracticeDraftRoomHeader({
           <span className="mr-1 text-xs font-semibold text-muted-foreground">
             Punt strategy (click to punt):
           </span>
-          {PRACTICE_NINE_CATEGORIES.map((cat) => {
+          {practiceCategoriesOf(draftState.config).map((cat) => {
             const isPunted = puntedCategories.includes(cat.key);
             return (
               <button
@@ -284,7 +284,7 @@ export function PracticeDraftRoomHeader({
             <Sparkles className="size-3.5" aria-hidden="true" />
             Suggested picks
           </div>
-          <div className="grid flex-1 gap-2 sm:grid-cols-3">
+          <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-3">
             {recommendations.map((rec) => {
               const fit = checkUserRosterFit(rec.player.position);
               const effZ = getEffectiveOverall(rec.player, puntedCategories);

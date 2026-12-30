@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import type { TeamAction } from '@prisma/client';
+import type { Prisma, TeamAction } from '@prisma/client';
 
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
@@ -63,6 +63,8 @@ export interface WaiverClaim {
   processingAt?: Date;
   processedAt?: Date;
   bidAmount?: number;
+  /** Why the run did not award a failed claim. */
+  reason?: string;
 }
 
 export interface WaiverProcessingResult {
@@ -93,7 +95,12 @@ interface ClaimStore {
   loadPendingClaims(leagueId: string, dueBy?: Date): Promise<WaiverClaim[]>;
   // A claim settles in one transaction: these take the settling transaction and never commit alone.
   claimPending(tx: WaiverSettlementTransaction, claim: WaiverClaim): Promise<Date | null>;
-  rejectClaim(tx: WaiverSettlementTransaction, claim: WaiverClaim, isFAAB: boolean): Promise<void>;
+  rejectClaim(
+    tx: WaiverSettlementTransaction,
+    claim: WaiverClaim,
+    isFAAB: boolean,
+    reason: string
+  ): Promise<void>;
   debitFaabInTransaction(
     tx: WaiverSettlementTransaction,
     claim: WaiverClaim,
@@ -549,7 +556,7 @@ export class WaiverProcessingService {
       if (!(await this.claimStore.claimPending(tx, claim))) return { status: 'SKIPPED' };
 
       const reject = async (reason: string): Promise<ClaimSettlement> => {
-        await this.claimStore.rejectClaim(tx, claim, isFAAB);
+        await this.claimStore.rejectClaim(tx, claim, isFAAB, reason);
         await enqueueWaiverPush(tx, claim, 'WAIVER_FAILED');
         return { status: 'FAILED', reason };
       };
@@ -1105,13 +1112,29 @@ export class PrismaWaiverClaimStore implements ClaimStore {
     return count === 1 ? processedAt : null;
   }
 
+  // The reason is kept with the claim, so its owner still reads it when the Activity post, written
+  // after the commit, never arrives. `claimPending` holds the row, so nothing else changes details.
   async rejectClaim(
     tx: WaiverSettlementTransaction,
     claim: WaiverClaim,
-    isFAAB: boolean
+    isFAAB: boolean,
+    reason: string
   ): Promise<void> {
     if (isFAAB) await this.releasePendingBid(tx, claim);
-    await tx.teamAction.update({ where: { id: claim.id }, data: { status: 'REJECTED' } });
+    const stored = await tx.teamAction.findUniqueOrThrow({
+      where: { id: claim.id },
+      select: { details: true },
+    });
+    await tx.teamAction.update({
+      where: { id: claim.id },
+      data: {
+        status: 'REJECTED',
+        details: {
+          ...(parseActionDetails(stored.details) as Prisma.JsonObject),
+          failureReason: reason,
+        },
+      },
+    });
   }
 
   async completeClaim(
@@ -1283,6 +1306,9 @@ export class PrismaWaiverClaimStore implements ClaimStore {
             : {}),
           ...(typeof readOptionalNumber(details.bidAmount) === 'number'
             ? { bidAmount: readOptionalNumber(details.bidAmount) }
+            : {}),
+          ...(readOptionalString(details.failureReason)
+            ? { reason: readOptionalString(details.failureReason) }
             : {}),
         };
       })

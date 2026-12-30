@@ -140,6 +140,7 @@ describe('Wave 2 modality, sheets, alerts, panels and undo regressions', () => {
           updateNotificationSetting: vi.fn(),
           teamSettingsMessage: null,
           isSavingTeamSettings: false,
+          hasUnsavedTeamSettings: false,
           saveTeamSettings: vi.fn(),
           teamSymbolUrl: 'https://example.com/crest.png',
           setTeamSymbolUrl: vi.fn(),

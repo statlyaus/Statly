@@ -8,7 +8,10 @@ import PlayerGrid from '@/components/draft/PlayerGrid';
 import type { PlayerGridSortKey } from '@/components/draft/PlayerGridControls';
 import { SquadBuildAnalyzerPanel } from '@/components/draft/SquadBuildAnalyzerPanel';
 import { toggleComparisonPlayerId } from '@/components/draft/playerComparisonModel';
-import { isSeasonCachedLocally } from '@/components/draft/playerResearchModel';
+import {
+  isSeasonCachedLocally,
+  type OwnershipFilter,
+} from '@/components/draft/playerResearchModel';
 import { sortDraftPlayers, type CategoryDirections } from '@/components/draft/sortDraftPlayers';
 import { filterDraftPlayers } from '@/components/draft/unifiedDraftRoomHelpers';
 import { disclosureSummary } from '@/components/ui/Disclosure';
@@ -24,6 +27,7 @@ import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { League } from '@/types/leagues';
 
 import { ResearchPhoneList, type ResearchPhoneListProps } from './ResearchPhoneList';
+import { shortlistNotice } from './shortlistNotice';
 
 interface LeaguePlayersApiPayload {
   leagueId: string;
@@ -48,6 +52,7 @@ interface LeaguePlayersApiPayload {
     notes: string | null;
   }>;
   keptPlayerIds: string[];
+  closedReason?: string;
   players: DraftPlayer[];
 }
 
@@ -76,6 +81,7 @@ export function LeaguePlayersResearchPanel({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const deferredQuery = useDeferredValue(searchQuery);
   const [positionFilter, setPositionFilter] = useState<string>('ALL');
+  const [ownershipFilter, setOwnershipFilter] = useState<OwnershipFilter>('ALL');
   const [sortBy, setSortBy] = useState<PlayerGridSortKey>('statlyZ');
 
   const [queuePlayerIds, setQueuePlayerIds] = useState<string[]>([]);
@@ -415,11 +421,13 @@ export function LeaguePlayersResearchPanel({
   const filteredAndSortedPlayers = useMemo(
     () =>
       sortDraftPlayers(
-        filterDraftPlayers(listedPlayers, deferredQuery, positionFilter),
+        filterDraftPlayers(listedPlayers, deferredQuery, positionFilter).filter(
+          (player) => ownershipFilter === 'ALL' || player.leagueStatus?.kind === ownershipFilter
+        ),
         sortBy,
         categoryDirections
       ),
-    [categoryDirections, deferredQuery, listedPlayers, positionFilter, sortBy]
+    [categoryDirections, deferredQuery, listedPlayers, ownershipFilter, positionFilter, sortBy]
   );
 
   if (!currentUserId) {
@@ -458,10 +466,8 @@ export function LeaguePlayersResearchPanel({
     );
   }
 
-  const draftRoomHref =
-    draft && draft.status.toUpperCase() !== 'COMPLETED'
-      ? `/drafts/${encodeURIComponent(draft.id)}`
-      : null;
+  const draftOver = draft?.status.toUpperCase() === 'COMPLETED';
+  const draftRoomHref = draft && !draftOver ? `/drafts/${encodeURIComponent(draft.id)}` : null;
 
   const gridProps: ResearchPhoneListProps = {
     mode: 'research' as const,
@@ -494,6 +500,7 @@ export function LeaguePlayersResearchPanel({
       statSeason: snapshot?.statSeason ?? null,
       statSeasons: snapshot?.statSeasons ?? [],
       onStatSeasonChange: handleStatSeasonChange,
+      ...(draftOver ? { ownershipFilter, onOwnershipFilterChange: setOwnershipFilter } : {}),
     },
     actions: {
       onPlayerSelect: ignorePlayerSelect,
@@ -549,6 +556,13 @@ export function LeaguePlayersResearchPanel({
               >
                 Open draft lobby
               </Link>
+            ) : draft && draftOver ? (
+              <Link
+                href={`/drafts/history/${encodeURIComponent(draft.id)}`}
+                className={buttonStyles({ size: 'sm', className: 'max-md:min-h-11' })}
+              >
+                Draft results
+              </Link>
             ) : onOpenDraft ? (
               <button
                 type="button"
@@ -563,8 +577,8 @@ export function LeaguePlayersResearchPanel({
 
         {!draft ? (
           <p className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">
-            Watchlist and pre-draft queue unlock once your commissioner schedules the draft. Select
-            any player name or Compare to inspect multi-year stats and Z-score breakdowns now.
+            {shortlistNotice(league)} You can select a player&apos;s name or Compare to see their
+            stats now.
           </p>
         ) : null}
 
@@ -640,6 +654,10 @@ export function LeaguePlayersResearchPanel({
         </p>
       ) : null}
 
+      {snapshot?.closedReason ? (
+        <p className="text-sm text-muted-foreground">{snapshot.closedReason}</p>
+      ) : null}
+
       {/* The players arrive after the page is up, so choosing here never swaps a painted layout. */}
       {isPhone ? (
         <ResearchPhoneList {...gridProps} />
@@ -647,7 +665,7 @@ export function LeaguePlayersResearchPanel({
         <div className="min-h-[38rem]">
           <PlayerGrid
             {...gridProps}
-            className="ground-white h-[75vh] min-h-[36rem] border-border bg-card text-foreground"
+            className="ground-white h-auto border-border bg-card text-foreground"
           />
         </div>
       )}

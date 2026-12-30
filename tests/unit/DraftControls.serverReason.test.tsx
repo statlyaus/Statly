@@ -176,4 +176,17 @@ describe('DraftControls server reasons', () => {
     rerender(<DraftControls draftId="draft-1" draftStatus="LIVE" isLeagueOwner />);
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('still says it is resuming when the live status gets there first', async () => {
+    fetchMock.mockReturnValue(new Promise(() => {}));
+    const { rerender } = render(
+      <DraftControls draftId="draft-1" draftStatus="PAUSED" isLeagueOwner />
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Resume draft' }));
+    expect(await screen.findByText('Resuming…')).toBeInTheDocument();
+
+    rerender(<DraftControls draftId="draft-1" draftStatus="LIVE" isLeagueOwner />);
+    expect(screen.getByText('Resuming…')).toBeInTheDocument();
+    expect(screen.queryByText('Pausing…')).toBeNull();
+  });
 });

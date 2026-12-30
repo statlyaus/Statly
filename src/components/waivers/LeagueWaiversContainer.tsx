@@ -5,11 +5,13 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Spinner } from '@/components/ui/Spinner';
 import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import WaiverFAABSystem from '@/components/waivers/WaiverFAABSystem';
+import { ProcessDueClaims } from '@/components/waivers/ProcessDueClaims';
 import { useLeagueWaivers, type LeagueWaiversProps } from '@/components/waivers/useLeagueWaivers';
 
-export default function LeagueWaiversContainer(
-  props: LeagueWaiversProps
-): React.JSX.Element | null {
+export default function LeagueWaiversContainer({
+  isCommissioner = false,
+  ...props
+}: LeagueWaiversProps & { isCommissioner?: boolean }): React.JSX.Element | null {
   const { user, loading } = useAuth();
   const effectiveUserId = user?.uid ?? props.currentUserId ?? null;
   const waivers = useLeagueWaivers(props, effectiveUserId);
@@ -102,6 +104,7 @@ export default function LeagueWaiversContainer(
             loadingMorePlayers: waivers.loadingMorePlayers,
             hasMorePlayers: waivers.hasMorePlayers,
             initialPlayerId: props.initialPlayerId,
+            initialPosition: props.initialPosition,
             matchingTotal: waivers.playerPool?.total,
             poolSize: waivers.playerPool?.poolSize,
             positions: waivers.playerPool?.positions,
@@ -137,6 +140,14 @@ export default function LeagueWaiversContainer(
             {waivers.loadingMoreActivity ? 'Loading…' : 'Load older activity'}
           </button>
         </div>
+      )}
+
+      {isCommissioner && waivers.balanceStatus === 'loaded' && !waivers.closedReason && (
+        <ProcessDueClaims
+          leagueId={props.leagueId}
+          userId={effectiveUserId}
+          onProcessed={waivers.refreshAfterProcessing}
+        />
       )}
     </>
   );

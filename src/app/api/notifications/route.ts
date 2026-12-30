@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { loadMentionNames } from '@/server/leagues/social/socialDto';
-import { messageExcerpt } from '@/server/leagues/social/socialNotifications';
+import { listReportsToReview, messageExcerpt } from '@/server/leagues/social/socialNotifications';
 import type { LeagueNotificationKind } from '@/types/social';
 
 export const runtime = 'nodejs';
@@ -35,8 +35,13 @@ export interface GlobalNotificationItem {
 }
 
 export interface GlobalNotificationList {
+  /** Unread `items`, which marking all read clears. */
   unread: number;
   items: GlobalNotificationItem[];
+  /** Open reports the user must handle. Apart from `items`, so the phone app shows none it can't open. */
+  toReview: number;
+  /** One entry for each league with reports in `toReview`. */
+  reports: GlobalNotificationItem[];
 }
 
 function buildNotificationHref(row: {
@@ -80,7 +85,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
 
   const recipientWhere = currentNoticesOf(userId);
-  const [unread, rows] = await Promise.all([
+  const [unread, rows, review] = await Promise.all([
     prisma.leagueNotification.count({
       where: { ...recipientWhere, readAt: null },
     }),
@@ -102,6 +107,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         message: { select: { content: true } },
       },
     }),
+    listReportsToReview(userId),
   ]);
 
   // Names resolve within one league at a time, as they do in that league's chat.
@@ -129,7 +135,15 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }));
 
   return NextResponse.json(
-    { success: true, data: { unread, items } satisfies GlobalNotificationList },
+    {
+      success: true,
+      data: {
+        unread,
+        items,
+        toReview: review.count,
+        reports: review.items,
+      } satisfies GlobalNotificationList,
+    },
     { headers: NO_STORE }
   );
 }

@@ -37,6 +37,8 @@ export interface SquadPlayer extends MyTeamSquadPlayer {
   clubRecord?: ClubRecord | null;
   /** The injury list's entry, shown even when the player can still be picked (a Test listing). */
   injury: { label: string; blocksSelection: boolean } | null;
+  /** Why he cannot be dropped now: his game in the round being played has started. */
+  dropLockedReason?: string | null;
   /** Set for `departedPlayers`: he was locked in this round's lineup when he left the squad. */
   departed?: boolean;
 }

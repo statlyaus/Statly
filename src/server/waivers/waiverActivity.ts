@@ -46,7 +46,7 @@ export async function publishWaiverOutcome(input: {
     content:
       type === 'waiver-successful'
         ? `${team} claimed ${playerName} off waivers${bid}${drop}.`
-        : `Waiver claim by ${team} for ${playerName} failed${reason ? `: ${reason}` : ''}.`,
+        : `Waiver claim by ${team} for ${playerName} failed${reason ? `: ${reason.replace(/\.$/u, '')}` : ''}.`,
     context: {
       type,
       userId: claim.userId,

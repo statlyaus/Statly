@@ -56,7 +56,9 @@ export async function closeSeasonReports(
  * Open reports this commissioner may review: their league's active season, except reports about
  * something they wrote. A null author must be asked for by name, because SQL's `<>` skips nulls.
  */
-export function reviewableReportsWhere(access: LeagueSocialAccess): Prisma.SocialReportWhereInput {
+export function reviewableReportsWhere(
+  access: Pick<LeagueSocialAccess, 'leagueId' | 'seasonId' | 'userId'>
+): Prisma.SocialReportWhereInput {
   return {
     leagueId: access.leagueId,
     seasonId: access.seasonId,
@@ -68,7 +70,7 @@ export function reviewableReportsWhere(access: LeagueSocialAccess): Prisma.Socia
 /** How many cases wait for this commissioner, and when the newest report came in. Others get none. */
 export async function countReviewableCases(
   client: Pick<Prisma.TransactionClient, 'socialReport'>,
-  access: LeagueSocialAccess
+  access: Pick<LeagueSocialAccess, 'leagueId' | 'seasonId' | 'userId' | 'canManage'>
 ): Promise<{ count: number; latestReportAt: Date | null }> {
   if (!access.canManage) return { count: 0, latestReportAt: null };
   const reports = await client.socialReport.findMany({

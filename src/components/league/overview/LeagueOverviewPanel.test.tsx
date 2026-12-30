@@ -114,6 +114,20 @@ describe('LeagueOverviewPanel first-run checklist', () => {
     Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
   });
 
+  it.each(['competition_published', 'draft_started', 'full'] as const)(
+    'offers no invite while joining is closed (%s), and brings it back when it opens',
+    (joinStatus) => {
+      renderPanel({ league: { ...league, joinStatus } });
+      expect(within(checklist()).getByText('Draft')).toBeInTheDocument();
+      expect(screen.queryByText('Invite managers')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Share invite' })).not.toBeInTheDocument();
+      cleanup();
+
+      renderPanel({ league: { ...league, joinStatus: 'open' } });
+      expect(within(checklist()).getByText('Invite managers')).toBeInTheDocument();
+    }
+  );
+
   it('does not call a spot held for an imported team open', () => {
     renderPanel({ league: { ...league, unclaimedMigrationSlotCount: 11 } });
     expect(screen.getByText('1 of 12 · 11 to be claimed')).toBeInTheDocument();
@@ -293,7 +307,7 @@ describe('LeagueOverviewPanel first-run checklist', () => {
       '/drafts/practice?leagueId=league-1'
     );
     expect(
-      within(beforeDraft).getByText('New to 9-category AFL? How drafting and scoring work')
+      within(beforeDraft).getByText('New to category leagues? How drafting and scoring work')
     ).toBeInTheDocument();
     expect(
       within(beforeDraft).getByRole('link', { name: /read the full draft and scoring guide/i })
@@ -457,6 +471,31 @@ describe('LeagueOverviewPanel failed reads', () => {
     expect(screen.queryByText('No pending trade offers.')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again to load your trade offers' }));
     expect(onRetryTrades).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the balance and FAAB bidding where waivers run on bids, never a rolling order', () => {
+    renderPanel({
+      league: { ...league, faabBudget: 100 },
+      waiversStatus: 'ready',
+      waiverPriorityIndex: 2,
+      waiverPriorityLabel: 'Priority 3',
+      faabRemaining: 87,
+    });
+
+    const card = screen.getByRole('region', { name: 'FAAB balance' });
+    expect(within(card).getByText('$87 of $100 left')).toBeInTheDocument();
+    expect(
+      within(card).getByText('FAAB bidding. Priority 3 settles tied bids')
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('FAAB bidding')).toHaveLength(1);
+    expect(screen.queryByText(/rolling/iu)).not.toBeInTheDocument();
+  });
+
+  it('claims no balance before it loads', () => {
+    renderPanel({ league: { ...league, faabBudget: 100 }, waiversStatus: 'error' });
+
+    expect(screen.getByText('$100 season budget')).toBeInTheDocument();
+    expect(screen.queryByText(/left$/u)).not.toBeInTheDocument();
   });
 
   it('never says there are no waiver bids when they did not load', () => {

@@ -23,8 +23,11 @@ import {
   getTotalRounds,
   PRACTICE_DRAFT_PRESETS,
   PRACTICE_NINE_CATEGORIES,
+  practiceCategoriesOf,
+  scorePracticePool,
   undoToLastUserTurn,
   type PracticeBotSpeed,
+  type PracticeCategory,
   type PracticeCategoryKey,
   type PracticeDraftConfig,
   type PracticeDraftFormat,
@@ -61,7 +64,7 @@ export interface UsePracticeDraftStateOptions {
 }
 
 export function usePracticeDraftState(
-  players: PracticeDraftPlayer[],
+  pool: PracticeDraftPlayer[],
   options?: UsePracticeDraftStateOptions
 ) {
   // Setup state
@@ -71,6 +74,8 @@ export function usePracticeDraftState(
   const [presetId, setPresetId] = useState<PracticeDraftPresetId>('QUICK_10');
   const [customLimits, setCustomLimits] = useState<DraftPositionLimits | null>(null);
   const [selectedLeagueName, setSelectedLeagueName] = useState<string | null>(null);
+  const [setupCategories, setSetupCategories] =
+    useState<readonly PracticeCategory[]>(PRACTICE_NINE_CATEGORIES);
   const [pickSeconds, setPickSeconds] = useState<number>(60);
   const [botSpeed, setBotSpeed] = useState<PracticeBotSpeed>('FAST');
 
@@ -96,6 +101,10 @@ export function usePracticeDraftState(
   const [cheatSheetIds, setCheatSheetIds] = useState<string[]>([]);
   const [useCheatSheetOrder, setUseCheatSheetOrder] = useState(false);
   const savedCompletionRef = useRef<number | null>(null);
+
+  // A draft under way, or resumed, keeps the categories it started with.
+  const categories = draftState ? practiceCategoriesOf(draftState.config) : setupCategories;
+  const players = useMemo(() => scorePracticePool(pool, categories), [categories, pool]);
 
   useEffect(() => {
     setSavedHistory(loadSavedHistory());
@@ -135,6 +144,7 @@ export function usePracticeDraftState(
     setFormat(league.format);
     setCustomLimits({ ...league.positionLimits });
     setSelectedLeagueName(league.leagueName);
+    setSetupCategories(league.categories ?? PRACTICE_NINE_CATEGORIES);
     setPresetId('STANDARD_22');
     setUserSlotChoice(
       typeof league.userDraftSlot === 'number' &&
@@ -162,6 +172,7 @@ export function usePracticeDraftState(
     setPresetId(id);
     setCustomLimits(null);
     setSelectedLeagueName(null);
+    setSetupCategories(PRACTICE_NINE_CATEGORIES);
   }, []);
 
   const handleSelectTeamCount = useCallback((count: number) => {
@@ -213,6 +224,7 @@ export function usePracticeDraftState(
       pickSeconds,
       botSpeed,
       seed,
+      categories: setupCategories,
     };
     setDraftState(createPracticeDraftState(config, players.length));
     setPaused(false);
@@ -236,6 +248,7 @@ export function usePracticeDraftState(
     pickSeconds,
     players.length,
     presetId,
+    setupCategories,
     teamCount,
     userSlotChoice,
   ]);
@@ -392,15 +405,13 @@ export function usePracticeDraftState(
       rank: userSummary.rank,
       totalZ: Number(userSummary.totalOverall.toFixed(1)),
       topPicks: uTeam.picks.slice(0, 3).map((p) => p.player.name),
-      punts: puntedCategories.map(
-        (key) => PRACTICE_NINE_CATEGORIES.find((c) => c.key === key)?.short ?? key
-      ),
+      punts: puntedCategories.map((key) => categories.find((c) => c.key === key)?.short ?? key),
     };
 
     const next = [entry, ...loadSavedHistory().filter((item) => item.id !== entry.id)].slice(0, 5);
     saveHistoryEntries(next);
     setSavedHistory(next);
-  }, [draftState, puntedCategories]);
+  }, [categories, draftState, puntedCategories]);
 
   const draftedIdSet = useMemo(
     () => new Set(draftState?.draftedPlayerIds ?? []),
@@ -425,7 +436,10 @@ export function usePracticeDraftState(
     [draftState, userTeam]
   );
 
-  const userCategoryProfile = useMemo(() => computeTeamCategoryProfile(userTeam), [userTeam]);
+  const userCategoryProfile = useMemo(
+    () => computeTeamCategoryProfile(userTeam, categories),
+    [categories, userTeam]
+  );
 
   const recommendations = useMemo(
     () => (draftState ? computeRecommendedPicks(draftState, players, userTeam, 3) : []),
@@ -484,7 +498,8 @@ export function usePracticeDraftState(
       }
       if (sortKey === 'games') return player.games ?? -1;
       const val = player.perGame?.[sortKey];
-      return val !== null && val !== undefined && Number.isFinite(val) ? val : -1;
+      if (val === null || val === undefined || !Number.isFinite(val)) return -Infinity;
+      return categories.some((cat) => cat.key === sortKey && cat.lowWins) ? -val : val;
     };
 
     if (useCheatSheetOrder && cheatSheetIds.length > 0 && sortKey === 'rank') {
@@ -500,6 +515,7 @@ export function usePracticeDraftState(
     if (sortKey === 'rank' && puntedCategories.length === 0) return list;
     return [...list].sort((a, b) => sortMetric(b) - sortMetric(a) || a.rank - b.rank);
   }, [
+    categories,
     cheatSheetIds,
     clubFilter,
     draftedIdSet,
@@ -593,6 +609,7 @@ export function usePracticeDraftState(
 
     // Active draft state & actions
     draftState,
+    categories,
     paused,
     setPaused,
     soundEnabled,

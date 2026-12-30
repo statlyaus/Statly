@@ -21,6 +21,15 @@ export interface DraftPlayerSeasonSummary {
   statlyZMissingCategories: FantasyCategoryKey[];
 }
 
+/** Who has a player in the league being researched, once its draft is over. */
+export interface ResearchLeagueStatus {
+  kind: 'yours' | 'owned' | 'waivers' | 'free_agent';
+  /** Such as "Owned by Bay 13 Bruisers". */
+  label: string;
+  /** Null while the league takes no adds, claims or trades from this coach. */
+  action: { label: string; href: string } | null;
+}
+
 // Core draft entities
 export interface DraftPlayer {
   id: string;
@@ -54,6 +63,8 @@ export interface DraftPlayer {
   statlyZScore?: number;
   statlyZBreakdown?: Array<{ category: FantasyCategoryKey; value: number; zScore: number }>;
   statlyZMissingCategories?: FantasyCategoryKey[];
+  /** League research after the draft only; the draft room never sends it. */
+  leagueStatus?: ResearchLeagueStatus;
 }
 
 export interface DraftParticipant {

@@ -137,7 +137,7 @@ the local development phrase (`STATLY_LOCAL_AUTH_PHRASE`, or the default in `src
 
 1. As each manager, bid on Free Agent Alpha with different amounts.
 2. Run `npm run dev:seed:waivers -- --make-due`; claims otherwise become due only after 24 hours.
-3. As commissioner, process waivers. A second overlapping run is refused with 409.
+3. As commissioner, choose Process due claims on the Waivers tab. A second overlapping run is refused with 409.
 4. Expect the higher bid to own the player and be debited once, the lower claim to fail, both outcomes
    in the league's Activity tab, and neither bid visible to the other manager before processing.
 

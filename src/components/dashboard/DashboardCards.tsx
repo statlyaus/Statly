@@ -12,6 +12,7 @@ import {
   resultStyle,
   TeamMark,
 } from '@/components/scores/MatchupScore';
+import { lineupHref } from '@/components/league/roundChoice';
 import { DisclosureChevron } from '@/components/ui/Disclosure';
 import { badgeStyles, buttonStyles, focusInset, focusOutline } from '@/components/ui/controlStyles';
 import { copyText } from '@/lib/copyText';
@@ -208,12 +209,22 @@ export function DraftBody({ league, now }: { league: ManagerHomeLeague; now: Dat
       ? Math.min(100, Math.round((league.memberCount / league.maxTeams) * 100))
       : 0;
   const spotsOpen = Math.max(0, league.maxTeams - league.memberCount);
-  const lobbyHref =
-    status.kind === 'draft_scheduled' && status.draftId
-      ? `/drafts/${encodeURIComponent(status.draftId)}`
-      : status.kind === 'draft_paused'
-        ? `/drafts/${encodeURIComponent(status.draftId)}`
-        : `/leagues/${encodeURIComponent(league.leagueId)}`;
+  // Without a draft there is no room to open, so the button goes to where the draft is set up.
+  const draftId =
+    status.kind === 'draft_scheduled' || status.kind === 'draft_paused' ? status.draftId : null;
+  const needsDraftDate =
+    status.kind === 'draft_scheduled' &&
+    league.role === 'commissioner' &&
+    (!status.startsAt || new Date(status.startsAt) <= now);
+  const draftAction = draftId
+    ? {
+        href: `/drafts/${encodeURIComponent(draftId)}`,
+        label: status.kind === 'draft_paused' ? 'Open draft room' : 'Open draft lobby',
+      }
+    : {
+        href: `/leagues/${encodeURIComponent(league.leagueId)}?tab=draft`,
+        label: needsDraftDate ? 'Set draft date' : 'View draft details',
+      };
   const categories = league.categories ?? [];
   const members = league.members ?? [];
   const visibleMembers = members.slice(0, 6);
@@ -259,8 +270,8 @@ export function DraftBody({ league, now }: { league: ManagerHomeLeague; now: Dat
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link href={lobbyHref} className={buttonStyles({ variant: 'primary' })}>
-            {status.kind === 'draft_paused' ? 'Open draft room' : 'Open draft lobby'}
+          <Link href={draftAction.href} className={buttonStyles({ variant: 'primary' })}>
+            {draftAction.label}
           </Link>
           <Link
             href={`/drafts/practice?leagueId=${encodeURIComponent(league.leagueId)}`}
@@ -280,7 +291,9 @@ export function DraftBody({ league, now }: { league: ManagerHomeLeague; now: Dat
             </p>
             {spotsOpen > 0 ? (
               <p className="text-xs text-muted-foreground">
-                {plural(spotsOpen, 'spot', 'spots')} left to fill before draft night
+                {league.inviteCode
+                  ? `${plural(spotsOpen, 'spot', 'spots')} left to fill before draft night`
+                  : 'No more teams can join'}
               </p>
             ) : (
               <p className="text-xs text-muted-foreground">All spots filled and ready to draft</p>
@@ -397,7 +410,13 @@ export function TeamCard({ league, now }: { league: ManagerHomeLeague; now: Date
   const links = inSeason
     ? [
         { label: 'Match centre', href: `${base}?tab=matchups` },
-        { label: 'Lineup', href: `${base}?tab=lineup` },
+        {
+          label: 'Lineup',
+          // The spots counted on this link are the next round's, so it opens that round.
+          href: league.lineup
+            ? lineupHref(league.leagueId, league.lineup.round)
+            : `${base}?tab=lineup`,
+        },
         { label: 'Ladder', href: `${base}?tab=standings` },
         { label: 'Trades', href: `${base}?tab=trades` },
       ]

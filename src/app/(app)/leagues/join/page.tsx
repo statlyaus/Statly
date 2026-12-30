@@ -25,6 +25,7 @@ import {
   LEAGUE_CONSTRAINTS,
   type CategoryDirection,
   type LeagueFormat,
+  type LeagueJoinStatus,
   type LeagueScoringMode,
   type MigrationSlotSummary,
 } from '@/types/leagues';
@@ -35,7 +36,7 @@ interface InvitePreviewData {
   maxTeams: number;
   memberCount: number;
   openSpots: number;
-  joinStatus: 'open' | 'full' | 'draft_started' | 'competition_published';
+  joinStatus: LeagueJoinStatus;
   scoringMode: LeagueScoringMode;
   leagueFormat: LeagueFormat;
   categories: FantasyCategoryKey[];

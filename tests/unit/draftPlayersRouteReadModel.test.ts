@@ -96,6 +96,7 @@ describe('draft players read model route', () => {
       startedAt: null,
       completedAt: null,
       leagueId: 'league-1',
+      season: { year: 2027 },
       league: {
         categoriesJson: [...REAL_DATA_NINE_CATEGORY_PRESET],
       },
@@ -232,6 +233,8 @@ describe('draft players read model route', () => {
     const body = await response.json();
 
     expect(body.data.selectedCategories).toEqual([...REAL_DATA_NINE_CATEGORY_PRESET]);
+    // The season being drafted, so the room can say 2026 was last year.
+    expect(body.data.seasonYear).toBe(2027);
     expect(body.data.statSeason).toBe(2026);
     expect(body.data.statSeasons).toEqual([2026]);
     const [calebDaniel, unknownPlayer] = body.data.players;

@@ -73,6 +73,11 @@ export interface InjuryListing {
   blocksSelection: boolean;
 }
 
+/** An injury as the list words it, e.g. "Knee (6 weeks)". */
+export function formatInjuryLabel(injury: Pick<CurrentInjury, 'injuryRaw' | 'returnRaw'>): string {
+  return `${injury.injuryRaw} (${injury.returnRaw})`;
+}
+
 export type InjuryLookup = (player: { playerId: string }) => InjuryListing | null;
 
 /**
@@ -108,7 +113,7 @@ export async function loadInjuryLookup({
   const byPlayerId = new Map<string, InjuryListing>();
   for (const [playerId, injury] of injuries.byPlayerId) {
     byPlayerId.set(playerId, {
-      label: `${injury.injuryRaw} (${injury.returnRaw})`,
+      label: formatInjuryLabel(injury),
       blocksSelection: injuryBlocksSelection(injury.status),
     });
   }

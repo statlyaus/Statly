@@ -159,9 +159,10 @@ export function PlayerGridTable({
   const gamesSortOrder = resolveAriaSort(sortBy === 'games', false, sortReversed);
   const nameSortOrder = resolveAriaSort(sortBy === 'name', true, sortReversed);
 
+  // The list keeps its own height, so filters that wrap onto more rows never squeeze it out of view.
   return (
-    <div className="relative min-h-0 flex-1">
-      <div className="flex h-full min-h-0 flex-col">
+    <div className="relative min-h-[max(24rem,65dvh)] flex-1">
+      <div className="absolute inset-0 flex flex-col">
         {(isLoading || isQueueMutationPending) && (
           <div
             role="status"
@@ -175,7 +176,7 @@ export function PlayerGridTable({
         <div className="min-h-0 flex-1">
           <div
             ref={scrollContainerRef}
-            className="h-full overflow-auto bg-card [scrollbar-gutter:stable]"
+            className="h-full scroll-pt-20 overflow-auto bg-card [scrollbar-gutter:stable]"
             onScroll={(event) => {
               if (shouldWindowRows) {
                 setScrollTop(event.currentTarget.scrollTop);

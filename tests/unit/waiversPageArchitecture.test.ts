@@ -53,8 +53,8 @@ describe('league waivers page Firestore architecture', () => {
     expect(hookSource).toContain(
       "authenticatedFetch(url.toString(), { signal, cache: 'no-store' })"
     );
-    expect(faabSource).toContain('`${team} claimed ${player}`');
-    expect(faabSource).toContain('`${team} missed out on ${player}`');
+    expect(faabSource).toContain("return 'claimed'");
+    expect(faabSource).toContain("return 'missed out on'");
   });
 
   it('omits optional Firestore fields instead of writing undefined values', () => {

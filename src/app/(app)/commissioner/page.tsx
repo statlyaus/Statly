@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
@@ -7,7 +6,7 @@ import CommissionerWorkspace from '@/components/commissioner/CommissionerWorkspa
 import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
-import { LAST_LEAGUE_ID_COOKIE, parseLeaguePreference } from '@/lib/uiPreferences';
+import { chooseMemberLeague } from '@/server/leagues/chooseMemberLeague';
 import { loadCommissionerLeagues } from '@/server/leagues/commissionerReadModel';
 
 export const dynamic = 'force-dynamic';
@@ -21,12 +20,9 @@ export default async function CommissionerPage({
   const userId = await getAuthenticatedUserIdFromServerContext();
   if (!userId) redirect('/login?next=%2Fcommissioner');
 
-  const [leagues, query, cookieStore] = await Promise.all([
+  const [leagues, query] = await Promise.all([
     loadCommissionerLeagues(userId),
     searchParams ?? Promise.resolve({ league: undefined }),
-    Promise.resolve()
-      .then(() => cookies())
-      .catch(() => null),
   ]);
 
   if (leagues.length === 0) {
@@ -46,11 +42,7 @@ export default async function CommissionerPage({
     );
   }
 
-  const preferredLeagueId =
-    parseLeaguePreference(query.league) ??
-    parseLeaguePreference(cookieStore?.get(LAST_LEAGUE_ID_COOKIE)?.value);
-  const selectedLeagueId =
-    leagues.find((league) => league.id === preferredLeagueId)?.id ?? leagues[0].id;
+  const selected = (await chooseMemberLeague(leagues, query.league)) ?? leagues[0];
 
-  return <CommissionerWorkspace leagues={leagues} selectedLeagueId={selectedLeagueId} />;
+  return <CommissionerWorkspace leagues={leagues} selectedLeagueId={selected.id} />;
 }

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 
 import { fieldStyles } from '@/components/ui/controlStyles';
+import { buildPreferenceCookie, LAST_LEAGUE_ID_COOKIE } from '@/lib/uiPreferences';
 import { cn } from '@/lib/utils';
 import type { MemberLeagueOption } from '@/server/leagues/memberLeagueOptions';
 
@@ -22,9 +23,11 @@ export function LeagueToolSwitcher({
       League
       <select
         value={selectedLeagueId}
-        onChange={(event) =>
-          router.push(`${path}?league=${encodeURIComponent(event.target.value)}`)
-        }
+        onChange={(event) => {
+          // The other tool pages and the header's league menu open on the same league next.
+          document.cookie = buildPreferenceCookie(LAST_LEAGUE_ID_COOKIE, event.target.value);
+          router.push(`${path}?league=${encodeURIComponent(event.target.value)}`);
+        }}
         className={cn(fieldStyles(), 'mt-1 block sm:w-64')}
       >
         {leagues.map((league) => (

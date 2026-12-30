@@ -107,7 +107,15 @@ export function MyTeamBenchTable({
                     <td className={cn(tableStyles.td, 'whitespace-nowrap px-2 py-0 max-sm:px-1')}>
                       <span className="flex items-center gap-1">
                         {benchAction(player, locked)}
-                        {!selection && editable && !locked ? (
+                        {!selection && editable && !locked && player.dropLockedReason ? (
+                          <span
+                            title={player.dropLockedReason}
+                            className="w-[4.5rem] whitespace-normal px-2 text-xs leading-tight text-muted-foreground"
+                          >
+                            <span aria-hidden="true">Can’t drop yet</span>
+                            <span className="sr-only">{player.dropLockedReason}</span>
+                          </span>
+                        ) : !selection && editable && !locked ? (
                           <button
                             type="button"
                             onClick={() => void handleDrop(player)}

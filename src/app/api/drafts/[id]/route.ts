@@ -229,7 +229,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const draftData = {
       id: draft.id,
       leagueId: draft.leagueId,
-      name: `${draft.league?.name || 'Draft'} - ${draft.status}`,
+      name: draft.league?.name || 'Draft',
       leagueSize: draft.orders.length,
       draftType: draft.league?.settings?.draftType || 'SNAKE',
       timePerPick: draft.league?.settings?.pickSeconds || 120,

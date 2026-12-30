@@ -22,12 +22,15 @@ import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
 import type { CategoryDirection } from '@/server/leagues/scoringTypes';
+import { getTransactionWindow } from '@/server/leagues/transactionWindow';
 import {
   loadDraftPoolIntelligence,
   normalizeInjuryText,
   resolveClubByeRounds,
 } from '@/server/players/draftPoolIntelligence';
-import type { DraftPlayer } from '@/types/draft';
+import { loadLeaguePlayerStatuses, type LeaguePlayerStatus } from '@/server/players/leaguePlayers';
+import { getAvailabilityActionHref } from '@/server/players/playerAvailabilityReadModel';
+import type { DraftPlayer, ResearchLeagueStatus } from '@/types/draft';
 import { REAL_DATA_NINE_CATEGORY_PRESET, type FantasyCategoryKey } from '@/types/fantasyCategories';
 
 export class LeaguePlayerResearchAccessError extends Error {
@@ -67,6 +70,8 @@ export interface LeaguePlayerResearchSnapshot {
   watchlistItems: LeaguePlayerResearchWatchlistEntry[];
   /** Kept for a draft that has not started, so nobody can draft them. */
   keptPlayerIds: string[];
+  /** After the draft, why nobody can add, claim or trade right now. */
+  closedReason?: string;
   players: DraftPlayer[];
 }
 
@@ -189,6 +194,66 @@ async function loadResearchStatLookups(
   return { primaryLookup, ...recent };
 }
 
+/** After the draft every player stays listed, so each one says who has them and what a coach can do. */
+async function loadResearchOwnership(leagueId: string, memberId: string, playerIds: string[]) {
+  // The guard the add, claim and trade routes ask, so research never offers what they refuse.
+  const window = await getTransactionWindow(leagueId, prisma, { memberId });
+  const statuses = await loadLeaguePlayerStatuses(
+    {
+      leagueId,
+      memberId,
+      ignoresWaivers: window.open && window.bloodsuckerExclusive === true,
+    },
+    playerIds
+  );
+  return {
+    closedReason: window.open ? null : window.reason,
+    statusOf: (playerId: string) =>
+      describeLeagueStatus(
+        leagueId,
+        playerId,
+        statuses.get(playerId) ?? { kind: 'free_agent' },
+        window.open
+      ),
+  };
+}
+
+function describeLeagueStatus(
+  leagueId: string,
+  playerId: string,
+  status: LeaguePlayerStatus,
+  open: boolean
+): ResearchLeagueStatus {
+  const href = (type: 'trade' | 'waiver' | 'add' | 'roster', ownerMemberId?: string) =>
+    getAvailabilityActionHref(leagueId, playerId, type, ownerMemberId);
+  switch (status.kind) {
+    case 'yours':
+      return {
+        kind: 'yours',
+        label: 'On your roster',
+        action: { label: 'View roster', href: href('roster') },
+      };
+    case 'owned':
+      return {
+        kind: 'owned',
+        label: `Owned by ${status.teamName}`,
+        action: open ? { label: 'Trade', href: href('trade', status.memberId) } : null,
+      };
+    case 'waivers':
+      return {
+        kind: 'waivers',
+        label: 'On waivers',
+        action: open ? { label: 'Claim', href: href('waiver') } : null,
+      };
+    case 'free_agent':
+      return {
+        kind: 'free_agent',
+        label: 'Free agent',
+        action: open ? { label: 'Add', href: href('add') } : null,
+      };
+  }
+}
+
 export async function loadLeaguePlayerResearchSnapshot(input: {
   leagueId: string;
   userId: string;
@@ -221,9 +286,6 @@ export async function loadLeaguePlayerResearchSnapshot(input: {
             status: true,
             orders: { select: { memberId: true } },
           },
-        },
-        rosterPlayers: {
-          select: { playerId: true },
         },
       },
     }),
@@ -262,7 +324,6 @@ export async function loadLeaguePlayerResearchSnapshot(input: {
     activeDraft.orders.length === 0 ||
     Boolean(activeMember && activeDraft.orders.some((order) => order.memberId === activeMember.id));
   const canQueue = Boolean(canWatchlist && isInDraftOrder);
-  const rosteredPlayerIds = new Set(league.rosterPlayers.map((row) => row.playerId));
 
   const [
     rawPlayers,
@@ -321,34 +382,41 @@ export async function loadLeaguePlayerResearchSnapshot(input: {
     loadKeptPlayers(prisma, { leagueIds: [league.id] }),
   ]);
 
-  const availableSources: AvailableDraftPlayerSource[] = rawPlayers
-    .filter((player) => !(activeDraft?.status === 'COMPLETED' && rosteredPlayerIds.has(player.id)))
-    .map((player) => {
-      const injury = injuriesMeta.detailsByPlayerId.get(player.id);
-      const adpMetric = poolIntelligence.adpByPlayerId.get(player.id);
-      const rosteredPct = poolIntelligence.rosteredPctByPlayerId.get(player.id);
-      const byeRounds = resolveClubByeRounds(poolIntelligence.byeRoundsByClub, player.club);
+  const ownership =
+    activeMember && activeDraft?.status === 'COMPLETED'
+      ? await loadResearchOwnership(
+          league.id,
+          activeMember.id,
+          rawPlayers.map((player) => player.id)
+        )
+      : null;
 
-      return {
-        id: player.id,
-        name: player.name,
-        club: player.club,
-        position: player.position,
-        previousPosition: player.previousPosition ?? null,
-        ...(adpMetric ? { adp: adpMetric.adp, adpDraftCount: adpMetric.draftCount } : {}),
-        ...(rosteredPct !== undefined ? { rosteredPct } : {}),
-        ...(byeRounds.length > 0 ? { byeRounds } : {}),
-        ...(injury
-          ? {
-              injuryStatus: injury.status,
-              ...(injury.detail ? { injuryDetail: injury.detail } : {}),
-              ...(injury.returnLabel ? { injuryReturn: injury.returnLabel } : {}),
-            }
-          : {}),
-      };
-    });
+  const researchSources: AvailableDraftPlayerSource[] = rawPlayers.map((player) => {
+    const injury = injuriesMeta.detailsByPlayerId.get(player.id);
+    const adpMetric = poolIntelligence.adpByPlayerId.get(player.id);
+    const rosteredPct = poolIntelligence.rosteredPctByPlayerId.get(player.id);
+    const byeRounds = resolveClubByeRounds(poolIntelligence.byeRoundsByClub, player.club);
 
-  const cohortPlayers = availableSources.map((player) =>
+    return {
+      id: player.id,
+      name: player.name,
+      club: player.club,
+      position: player.position,
+      previousPosition: player.previousPosition ?? null,
+      ...(adpMetric ? { adp: adpMetric.adp, adpDraftCount: adpMetric.draftCount } : {}),
+      ...(rosteredPct !== undefined ? { rosteredPct } : {}),
+      ...(byeRounds.length > 0 ? { byeRounds } : {}),
+      ...(injury
+        ? {
+            injuryStatus: injury.status,
+            ...(injury.detail ? { injuryDetail: injury.detail } : {}),
+            ...(injury.returnLabel ? { injuryReturn: injury.returnLabel } : {}),
+          }
+        : {}),
+    };
+  });
+
+  const cohortPlayers = researchSources.map((player) =>
     buildAvailableDraftPlayer(player, primaryLookup)
   );
   const statlyZScores = calculateStatlyZScores(
@@ -357,7 +425,7 @@ export async function loadLeaguePlayerResearchSnapshot(input: {
     categoryDirections
   );
   const multiSeasonSummaries = buildMultiSeasonPlayerSummaries({
-    cohortPlayers: availableSources,
+    cohortPlayers: researchSources,
     recentSeasonYears,
     lookupsBySeason,
     selectedCategories,
@@ -373,10 +441,14 @@ export async function loadLeaguePlayerResearchSnapshot(input: {
       statlyZScore: statlyZ?.score ?? 0,
       statlyZBreakdown: statlyZ?.breakdown ?? [],
       statlyZMissingCategories: statlyZ?.missingCategories ?? selectedCategories,
+      ...(ownership ? { leagueStatus: ownership.statusOf(player.id) } : {}),
     };
   });
 
-  const teamCount = Math.min(18, Math.max(2, league.settings?.maxTeams ?? 8));
+  // Value over replacement counts the teams that draft, as the draft room does. Until a draft lists
+  // them, the league may still fill, so it counts the most teams it can hold.
+  const draftingTeams = activeDraft?.orders?.length || (league.settings?.maxTeams ?? 8);
+  const teamCount = Math.min(18, Math.max(2, draftingTeams));
   const positionLimits = normalizeDraftPositionLimits(league.settings?.positionLimitsJson);
 
   return {
@@ -404,6 +476,7 @@ export async function loadLeaguePlayerResearchSnapshot(input: {
       ...(row.notes ? { notes: row.notes } : {}),
     })),
     keptPlayerIds: keptPlayers.map((row) => row.playerId),
+    ...(ownership?.closedReason ? { closedReason: ownership.closedReason } : {}),
     players,
   };
 }

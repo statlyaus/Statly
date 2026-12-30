@@ -738,6 +738,60 @@ describe('useLeagueSocial', () => {
     expect(result.current.messages).toEqual([]);
   });
 
+  it('edits and deletes the member’s own reply, and shows another coach’s edit in the open thread', async () => {
+    const { result } = renderHook(() => useLeagueSocial('league-1', 'user-1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(mocks.authenticatedFetch).toHaveBeenCalledTimes(8));
+    const reply = {
+      id: 'reply-1',
+      postId: 'post-1',
+      leagueId: 'league-1',
+      seasonId: 'season-1',
+      author: { userId: 'user-1', displayName: 'Me' },
+      body: 'First',
+      createdAt: '2026-07-19T10:00:00.000Z',
+      updatedAt: '2026-07-19T10:00:00.000Z',
+      moderationStatus: 'active' as const,
+      isOwn: true,
+    };
+    mocks.authenticatedFetch.mockResolvedValueOnce(response({ items: [reply], nextCursor: null }));
+    await act(() => result.current.loadReplies('post-1'));
+
+    mocks.authenticatedFetch.mockResolvedValueOnce(response({ ...reply, body: 'Edited' }));
+    await act(() => result.current.editReply('reply-1', 'Edited'));
+    expect(mocks.authenticatedFetch).toHaveBeenLastCalledWith(
+      '/api/leagues/league-1/social/replies/reply-1',
+      expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ body: 'Edited' }) }),
+      'user-1'
+    );
+    expect(result.current.threads['post-1'].items[0].body).toBe('Edited');
+
+    mocks.authenticatedFetch.mockResolvedValueOnce(
+      response({ ...reply, moderationStatus: 'removed' })
+    );
+    await act(() => result.current.deleteReply('reply-1'));
+    expect(mocks.authenticatedFetch).toHaveBeenLastCalledWith(
+      '/api/leagues/league-1/social/replies/reply-1',
+      expect.objectContaining({ method: 'DELETE' }),
+      'user-1'
+    );
+    expect(result.current.threads['post-1'].items[0].moderationStatus).toBe('removed');
+
+    act(() => {
+      mocks.handlers.get('social:moderation')?.(
+        envelope('social:moderation', 'board', 12, {
+          ...reply,
+          author: { userId: 'user-2', displayName: 'Alex' },
+          body: 'Edited elsewhere',
+        } as unknown as SocialRealtimeEnvelope['payload'])
+      );
+    });
+    expect(result.current.threads['post-1'].items[0]).toMatchObject({
+      body: 'Edited elsewhere',
+      isOwn: false,
+    });
+  });
+
   it('applies another member’s edit in place without reloading the snapshot', async () => {
     const { result } = renderHook(() => useLeagueSocial('league-1', 'user-1'));
     await waitFor(() => expect(result.current.loading).toBe(false));

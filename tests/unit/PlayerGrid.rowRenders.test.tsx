@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import PlayerGrid, { type PlayerGridProps } from '@/components/draft/PlayerGrid';
 import type { DraftPlayer } from '@/types/draft';
@@ -112,5 +112,65 @@ describe('PlayerGrid row renders', () => {
     fireEvent.keyDown(from, { key: 'ArrowDown' });
 
     expect(document.activeElement).toBe(queueButton('Player 001'));
+  });
+
+  describe('scrolling', () => {
+    const frames: FrameRequestCallback[] = [];
+    const drawFrame = () => act(() => frames.splice(0).forEach((frame) => frame(0)));
+    const scrollTo = vi.fn(function (this: Element, options: ScrollToOptions) {
+      this.scrollTop = options.top ?? 0;
+      fireEvent.scroll(this);
+    });
+
+    beforeEach(() => {
+      scrollTo.mockClear();
+      Element.prototype.scrollTo = scrollTo as unknown as typeof Element.prototype.scrollTo;
+      frames.length = 0;
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) =>
+        frames.push(callback)
+      );
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+      Reflect.deleteProperty(Element.prototype, 'scrollTo');
+    });
+
+    // Moving the list between mouse down and mouse up puts another row under the pointer, so the
+    // browser never fires the click.
+    it('does not move the list when a press on a button focuses its row', () => {
+      render(<PlayerGrid {...gridProps} />);
+      scrollTo.mockClear();
+
+      act(() => queueButton('Player 010').focus());
+
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('scrolls to the row the arrow keys reach', () => {
+      render(<PlayerGrid {...gridProps} />);
+      const from = queueButton('Player 010');
+      act(() => from.focus());
+      scrollTo.mockClear();
+
+      fireEvent.keyDown(from, { key: 'ArrowDown' });
+
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(queueButton('Player 011'));
+    });
+
+    it('keeps focus on the same button when End and Home reach a row that was not drawn', () => {
+      render(<PlayerGrid {...gridProps} />);
+      const last = `Player ${String(gridProps.players.length - 1).padStart(3, '0')}`;
+      expect(screen.queryByRole('button', { name: `Select ${last}` })).toBeNull();
+      act(() => queueButton('Player 000').focus());
+
+      fireEvent.keyDown(document.activeElement!, { key: 'End' });
+      drawFrame();
+      expect(document.activeElement).toBe(queueButton(last));
+
+      fireEvent.keyDown(document.activeElement!, { key: 'Home' });
+      drawFrame();
+      expect(document.activeElement).toBe(queueButton('Player 000'));
+    });
   });
 });

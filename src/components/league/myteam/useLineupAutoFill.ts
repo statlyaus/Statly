@@ -37,7 +37,7 @@ export function useLineupAutoFill({
   }, [assignments, data, editable, now, spots]);
   const canFill = Boolean(filled && filled.length > assignments.length);
   // Position spots no fit bench player can fill (e.g. no ruck in the squad).
-  const unfillableSlots = [
+  const noFitSlots = [
     ...new Set(
       spots
         .filter((spot) => spot.slot !== 'UTIL' && spot.slot !== 'INTERCHANGE')
@@ -51,5 +51,5 @@ export function useLineupAutoFill({
     ),
   ];
 
-  return { filled, canFill, unfillableSlots };
+  return { filled, canFill, noFitSlots };
 }

@@ -16,7 +16,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 function applyRead(list: GlobalNotificationList, request: MarkReadRequest): GlobalNotificationList {
   const isRead = (id: string) => 'all' in request || request.ids.includes(id);
   const newlyRead = list.items.filter((item) => !item.read && isRead(item.id)).length;
+  // Reports to review are left alone: they stay unread until they are handled.
   return {
+    ...list,
     unread: 'all' in request ? 0 : Math.max(0, list.unread - newlyRead),
     items: list.items.map((item) => (isRead(item.id) ? { ...item, read: true } : item)),
   };
@@ -33,7 +35,8 @@ export function GlobalNotificationBell({
     cache: 'no-store',
     applyRead,
   });
-  const unread = list?.unread ?? 0;
+  const unread = list ? list.unread + list.toReview : 0;
+  const items = list ? [...list.reports, ...list.items] : [];
   const label = unread > 0 ? `All notifications, ${unread} unread` : 'All notifications';
 
   return (
@@ -63,7 +66,7 @@ export function GlobalNotificationBell({
       >
         <div className="flex items-center justify-between gap-2 pb-2">
           <h2 className="heading-card">Notifications</h2>
-          {unread > 0 ? (
+          {list && list.unread > 0 ? (
             <button
               type="button"
               className={buttonStyles({ variant: 'ghost', size: 'sm' })}
@@ -88,16 +91,16 @@ export function GlobalNotificationBell({
           <p role="status" className="py-4 text-sm text-muted-foreground">
             Loading notifications…
           </p>
-        ) : list.items.length === 0 ? (
+        ) : items.length === 0 ? (
           <p className="py-4 text-sm text-muted-foreground">You are all caught up.</p>
         ) : (
           <ul className="max-h-80 divide-y divide-border overflow-y-auto">
-            {list.items.map((item) => (
+            {items.map((item) => (
               <li key={item.id}>
                 <Link
                   href={item.href}
                   onClick={() => {
-                    if (!item.read) void markRead({ ids: [item.id] });
+                    if (!item.read && item.kind !== 'REPORT') void markRead({ ids: [item.id] });
                     onOpenChange(false);
                   }}
                   className={`block rounded-cut px-2 py-2.5 text-sm transition-colors hover:bg-secondary ${focusInset} ${

@@ -9,14 +9,15 @@ import { useAuth } from '@/contexts/AuthContext';
 import { fetchApi } from '@/lib/api';
 import { withSafeNext } from '@/lib/safeRedirect';
 import {
+  ALL_LEAGUES,
   buildPreferenceCookie,
   LAST_LEAGUE_ID_COOKIE,
-  parseLeaguePreference,
+  parseLeagueScope,
   readCookieValue,
 } from '@/lib/uiPreferences';
 import type { DraftHistoryListResult } from '@/server/draft/readModels/draftHistoryReadModel';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
 
 import { DraftHistoryCard, DraftHistorySummaryMetric } from './DraftHistoryCard';
@@ -54,7 +55,7 @@ export default function DraftHistoryPage() {
           typeof document === 'undefined'
             ? undefined
             : readCookieValue(document.cookie, LAST_LEAGUE_ID_COOKIE);
-        const scopedLeagueId = parseLeaguePreference(queryLeagueId || persistedLeagueId);
+        const scopedLeagueId = parseLeagueScope(queryLeagueId, persistedLeagueId);
         setSelectedLeagueId(scopedLeagueId ?? '');
 
         if (scopedLeagueId && queryLeagueId) {
@@ -63,7 +64,7 @@ export default function DraftHistoryPage() {
 
         const endpoint = scopedLeagueId
           ? `drafts/history?limit=50&leagueId=${encodeURIComponent(scopedLeagueId)}`
-          : 'drafts/history?limit=50';
+          : `drafts/history?limit=50&leagueId=${ALL_LEAGUES}`;
         const response = await fetchApi(endpoint);
 
         if (response.success) {
@@ -207,13 +208,23 @@ export default function DraftHistoryPage() {
             </p>
           </div>
           {selectedLeagueId ? (
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+              <p className="font-medium text-muted-foreground">
+                Drafts from{' '}
+                <span className="text-foreground">{history?.drafts[0]?.name ?? 'one league'}</span>
+              </p>
+              <Link
+                href={`/drafts/history?leagueId=${ALL_LEAGUES}`}
+                className={`${textLinkStyles} max-md:inline-flex max-md:min-h-11 max-md:items-center`}
+              >
+                All leagues
+              </Link>
+            </div>
+          ) : (
             <p className="mt-3 text-sm font-medium text-muted-foreground">
-              League scope:{' '}
-              <span className="text-foreground">
-                {history?.drafts[0]?.name ?? selectedLeagueId}
-              </span>
+              Drafts from <span className="text-foreground">all your leagues</span>
             </p>
-          ) : null}
+          )}
         </section>
 
         {isLoading && (

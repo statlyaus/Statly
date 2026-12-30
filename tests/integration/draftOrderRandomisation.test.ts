@@ -494,6 +494,8 @@ describe('POST /api/drafts after the membership changed', () => {
 
   it('answers 409 when a manager joined while the setup page was open', async () => {
     await seedLeague('MANUAL');
+    // With a start time saved, the join would make the draft itself.
+    await prisma.leagueSettings.update({ where: { id: SETTINGS }, data: { startAt: null } });
     await joinLeague({ leagueId: LEAGUE, userId: JOINER });
 
     const response = await create(teams);

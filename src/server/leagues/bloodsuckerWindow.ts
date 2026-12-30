@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
-import { findActiveSeasonDraft } from '@/server/draft/activeSeasonDraft';
+import { findActiveSeasonDraft, findActiveSeasonDrafts } from '@/server/draft/activeSeasonDraft';
 
 import { isActivePrismaMembership } from './activeMembership';
 import { currentFixtureRoundWhere } from './activeSeason';
@@ -69,14 +69,31 @@ export async function hasBloodsuckerAutoFillRun(
   window: Pick<BloodsuckerWindow, 'opensAt'>
 ): Promise<boolean> {
   const closed = await db.leagueCompetitionAudit.findFirst({
-    where: {
-      leagueId,
-      eventType: 'BLOODSUCKER_WINDOW_CLOSED',
-      createdAt: { gte: window.opensAt },
-    },
+    where: autoFillRunWhere(leagueId, window),
     select: { id: true },
   });
   return closed !== null;
+}
+
+function autoFillRunWhere(leagueId: string, window: Pick<BloodsuckerWindow, 'opensAt'>) {
+  return {
+    leagueId,
+    eventType: 'BLOODSUCKER_WINDOW_CLOSED',
+    createdAt: { gte: window.opensAt },
+  } satisfies Prisma.LeagueCompetitionAuditWhereInput;
+}
+
+/** Which of the given leagues' auto-fills have run, in one read. */
+export async function findBloodsuckerAutoFillRuns(
+  db: Pick<Prisma.TransactionClient, 'leagueCompetitionAudit'>,
+  windows: readonly { leagueId: string; window: Pick<BloodsuckerWindow, 'opensAt'> }[]
+): Promise<Set<string>> {
+  if (windows.length === 0) return new Set();
+  const closed = await db.leagueCompetitionAudit.findMany({
+    where: { OR: windows.map(({ leagueId, window }) => autoFillRunWhere(leagueId, window)) },
+    select: { leagueId: true },
+  });
+  return new Set(closed.map((row) => row.leagueId));
 }
 
 export interface LeagueDraftWindowState {
@@ -94,81 +111,127 @@ export interface LeagueDraftWindowState {
 
 const DEFAULT_LEAGUE_TIME_ZONE = 'Australia/Melbourne';
 
+const DRAFT_WINDOW_SELECT = {
+  id: true,
+  status: true,
+  completedAt: true,
+  seasonId: true,
+  league: {
+    select: {
+      settings: {
+        select: {
+          leagueFormat: true,
+          competitionRulesVersion: true,
+          competitionStatus: true,
+          timeZone: true,
+          bloodsuckerMember: { select: { id: true, isActive: true, status: true } },
+        },
+      },
+    },
+  },
+} satisfies Prisma.DraftSelect;
+
+type DraftWindowRow = Prisma.DraftGetPayload<{ select: typeof DRAFT_WINDOW_SELECT }>;
+
+const ROUND_ONE_SELECT = {
+  startsAt: true,
+  fallbackLockAt: true,
+} satisfies Prisma.LeagueCompetitionRoundSelect;
+
+type RoundOneRow = Prisma.LeagueCompetitionRoundGetPayload<{ select: typeof ROUND_ONE_SELECT }>;
+
+/** The completed draft's active Bloodsucker, with when it completed; null outside that format. */
+function bloodsuckerDraftOf(draft: DraftWindowRow): { memberId: string; completedAt: Date } | null {
+  const settings = draft.league?.settings;
+  const member = settings?.bloodsuckerMember;
+  if (
+    draft.status !== 'COMPLETED' ||
+    !draft.completedAt ||
+    settings?.leagueFormat !== 'BLOODSUCKER' ||
+    !member ||
+    !isActivePrismaMembership(member)
+  ) {
+    return null;
+  }
+  return { memberId: member.id, completedAt: draft.completedAt };
+}
+
+/**
+ * Where round 1 of the league's published fixture is, or null when its start does not matter or
+ * nothing is published yet, so the window runs its full 24 hours.
+ */
+function roundOneWhere(leagueId: string, draft: DraftWindowRow) {
+  const fixtureVersion = draft.league?.settings?.competitionRulesVersion ?? 0;
+  if (!bloodsuckerDraftOf(draft) || fixtureVersion <= 0) return null;
+  return {
+    ...currentFixtureRoundWhere({ leagueId, seasonId: draft.seasonId, fixtureVersion }),
+    round: 1,
+  };
+}
+
+function toDraftWindowState(
+  draft: DraftWindowRow,
+  roundOne: RoundOneRow | null
+): LeagueDraftWindowState {
+  const settings = draft.league?.settings;
+  const bloodsucker = bloodsuckerDraftOf(draft);
+  return {
+    draftId: draft.id,
+    seasonId: draft.seasonId,
+    draftStatus: draft.status,
+    seasonComplete: settings?.competitionStatus === 'COMPLETE',
+    timeZone: settings?.timeZone || DEFAULT_LEAGUE_TIME_ZONE,
+    bloodsucker: bloodsucker
+      ? {
+          memberId: bloodsucker.memberId,
+          // Round 1's first lock is its first AFL game start.
+          window: computeBloodsuckerWindow({
+            completedAt: bloodsucker.completedAt,
+            roundOneFirstLockAt: roundOne?.startsAt ?? roundOne?.fallbackLockAt ?? null,
+          }),
+        }
+      : null,
+  };
+}
+
 /** The league's draft status and, for a Bloodsucker league, its exclusive window. */
 export async function loadLeagueDraftWindowState(
   leagueId: string,
   db: WindowDb = prisma
 ): Promise<LeagueDraftWindowState | null> {
-  const draft = await findActiveSeasonDraft(db, leagueId, {
-    id: true,
-    status: true,
-    completedAt: true,
-    seasonId: true,
-    league: {
-      select: {
-        settings: {
-          select: {
-            leagueFormat: true,
-            competitionRulesVersion: true,
-            competitionStatus: true,
-            timeZone: true,
-            bloodsuckerMember: { select: { id: true, isActive: true, status: true } },
-          },
-        },
-      },
-    },
-  });
+  const draft = await findActiveSeasonDraft(db, leagueId, DRAFT_WINDOW_SELECT);
   if (!draft) return null;
 
-  const settings = draft.league?.settings;
-  const seasonComplete = settings?.competitionStatus === 'COMPLETE';
-  const timeZone = settings?.timeZone || DEFAULT_LEAGUE_TIME_ZONE;
-  const bloodsuckerMember = settings?.bloodsuckerMember;
-  if (
-    draft.status !== 'COMPLETED' ||
-    !draft.completedAt ||
-    settings?.leagueFormat !== 'BLOODSUCKER' ||
-    !bloodsuckerMember ||
-    !isActivePrismaMembership(bloodsuckerMember)
-  ) {
-    return {
-      draftId: draft.id,
-      seasonId: draft.seasonId,
-      draftStatus: draft.status,
-      seasonComplete,
-      timeZone,
-      bloodsucker: null,
-    };
-  }
+  const where = roundOneWhere(leagueId, draft);
+  const roundOne = where
+    ? await db.leagueCompetitionRound.findFirst({ where, select: ROUND_ONE_SELECT })
+    : null;
+  return toDraftWindowState(draft, roundOne);
+}
 
-  // Round 1's first lock is its first AFL game start. An unpublished competition has no round yet,
-  // so the window runs its full 24 hours.
-  const roundOne =
-    settings.competitionRulesVersion > 0
-      ? await db.leagueCompetitionRound.findFirst({
-          where: {
-            ...currentFixtureRoundWhere({
-              leagueId,
-              seasonId: draft.seasonId,
-              fixtureVersion: settings.competitionRulesVersion,
-            }),
-            round: 1,
-          },
-          select: { startsAt: true, fallbackLockAt: true },
+/** `loadLeagueDraftWindowState` for several leagues in at most two reads, by league id. */
+export async function loadLeagueDraftWindowStates(
+  leagueIds: readonly string[],
+  db: WindowDb = prisma
+): Promise<Map<string, LeagueDraftWindowState>> {
+  if (leagueIds.length === 0) return new Map();
+  const drafts = await findActiveSeasonDrafts(db, leagueIds, {
+    ...DRAFT_WINDOW_SELECT,
+    leagueId: true,
+  });
+  const roundOnes = drafts.flatMap((draft) => roundOneWhere(draft.leagueId, draft) ?? []);
+  const rounds =
+    roundOnes.length > 0
+      ? await db.leagueCompetitionRound.findMany({
+          where: { OR: roundOnes },
+          select: { ...ROUND_ONE_SELECT, leagueId: true },
         })
-      : null;
-  return {
-    draftId: draft.id,
-    seasonId: draft.seasonId,
-    draftStatus: draft.status,
-    seasonComplete,
-    timeZone,
-    bloodsucker: {
-      memberId: bloodsuckerMember.id,
-      window: computeBloodsuckerWindow({
-        completedAt: draft.completedAt,
-        roundOneFirstLockAt: roundOne?.startsAt ?? roundOne?.fallbackLockAt ?? null,
-      }),
-    },
-  };
+      : [];
+  const roundOneByLeagueId = new Map(rounds.map((round) => [round.leagueId, round]));
+  return new Map(
+    drafts.map((draft) => [
+      draft.leagueId,
+      toDraftWindowState(draft, roundOneByLeagueId.get(draft.leagueId) ?? null),
+    ])
+  );
 }

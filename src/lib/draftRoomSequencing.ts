@@ -6,6 +6,13 @@ import { isSlowDraftPickSeconds } from '@/lib/draftSettings';
 export type DraftRoomStatus =
   'SCHEDULED' | 'LOBBY' | 'COUNTDOWN' | 'LIVE' | 'PAUSED' | 'COMPLETED' | 'CANCELLED' | string;
 
+const BEFORE_START = new Set(['SCHEDULED', 'LOBBY', 'COUNTDOWN']);
+
+/** A scheduled draft reads as LOBBY or COUNTDOWN once its room is open; it still has not started. */
+export function isDraftBeforeStart(status: DraftRoomStatus | null | undefined): boolean {
+  return BEFORE_START.has(String(status ?? '').toUpperCase());
+}
+
 export type DraftRoomParticipant = {
   id?: string;
   userId?: string;

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { successResponse, errorResponse } from '@/lib/apiResponse';
 import { logger } from '@/lib/logger';
+import { requireActiveSeasonId } from '@/server/leagues/activeSeason';
 import {
   findBiteFreeze,
   holdsUnexecutedBite,
@@ -23,6 +24,7 @@ import { transactionsClosedResponse } from '@/server/leagues/transactionsClosedR
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import { resolveCanonicalPlayerIds } from '@/server/players/playerIdentityService';
 import { dropRosterPlayerInTransaction } from '@/server/rosters/rosterDrop';
+import { writeRosterDrop } from '@/server/rosters/rosterMoveActivity';
 
 // POST /api/leagues/[id]/actions/[userId] - Create new team action
 export async function POST(
@@ -81,7 +83,7 @@ export async function POST(
     const lock = await findPlayersLockedForMove({ leagueId, playerIds: [playerId], now });
     if (!lock.ok) return errorResponse(lock.error, 503);
     if (lock.lockedPlayers.length > 0) {
-      return errorResponse(describeLockedPlayers(lock.lockedPlayers), 409);
+      return errorResponse(describeLockedPlayers(lock.lockedPlayers), 409, 'PLAYER_LOCKED');
     }
 
     const dropped = await prisma.$transaction(async (tx) => {
@@ -104,7 +106,7 @@ export async function POST(
       ) {
         return 'LAST_PLAYER_BITE_HELD' as const;
       }
-      return dropRosterPlayerInTransaction(tx, {
+      const drop = await dropRosterPlayerInTransaction(tx, {
         leagueId,
         memberId,
         playerId,
@@ -112,6 +114,16 @@ export async function POST(
         earlierRounds: lock.earlierRounds,
         now,
       });
+      if (drop) {
+        await writeRosterDrop(tx, {
+          leagueId,
+          seasonId: await requireActiveSeasonId(tx, leagueId),
+          memberId,
+          playerId,
+          actionId: drop.actionId,
+        });
+      }
+      return drop;
     }, INTERACTIVE_LEAGUE_LOCK.transaction);
     if (dropped === 'MOVE_TIMING_EXPIRED') return errorResponse(MOVE_TIMING_EXPIRED_MESSAGE, 409);
     if (dropped === 'LAST_PLAYER_BITE_HELD') {

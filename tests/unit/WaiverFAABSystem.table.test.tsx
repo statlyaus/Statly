@@ -10,6 +10,29 @@ vi.mock('@/lib/timezone', () => ({
 }));
 
 describe('WaiverFAABSystem table view', () => {
+  it('opens on the position a My Team link asks for, and on every position for one it does not know', () => {
+    const onSearchPlayers = vi.fn();
+    const pool = (initialPosition: string) => ({
+      availablePlayers: [
+        { id: 'ruc', name: 'Darcy Cameron', team: 'COL', position: 'RUC' },
+        { id: 'mid', name: 'Nick Daicos', team: 'COL', position: 'MID/DEF' },
+      ],
+      initialPosition,
+      onSearchPlayers,
+    });
+    const { unmount } = render(<WaiverFAABSystem playerPool={pool('MID')} userClaims={[]} />);
+    expect(screen.getByRole('combobox', { name: /position/i })).toHaveValue('MID');
+    expect(screen.getByText('Nick Daicos')).toBeInTheDocument();
+    expect(screen.queryByText('Darcy Cameron')).not.toBeInTheDocument();
+    expect(onSearchPlayers).toHaveBeenLastCalledWith(
+      expect.stringContaining('playersPosition=MID')
+    );
+    unmount();
+
+    render(<WaiverFAABSystem playerPool={pool('goalie')} userClaims={[]} />);
+    expect(screen.getByRole('combobox', { name: /position/i })).toHaveValue('ALL');
+  });
+
   it('shows free agents in a draft-style table with league category averages and row claim actions', async () => {
     const user = userEvent.setup();
 

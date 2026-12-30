@@ -36,6 +36,8 @@ export interface LeagueOverviewPanelProps {
   retryingTrades?: boolean;
   waiverClaims: OverviewWaiverClaim[];
   waiversStatus: OverviewWaiversStatus;
+  /** What the coach has left to bid, in a FAAB league. Missing until it loads. */
+  faabRemaining?: number;
   onRetryWaivers: () => void;
   onNavigate: (target: OverviewTarget) => void;
   /** Read with the page. Missing when the page opened on another tab or could not read it. */

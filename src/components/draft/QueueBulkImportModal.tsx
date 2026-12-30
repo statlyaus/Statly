@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useId, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Upload, X } from 'lucide-react';
 
 import {
@@ -79,7 +80,8 @@ export function QueueBulkImportModal({
     }
   };
 
-  return (
+  // On the body: inside the draft room's side rail, the player table is drawn over the dialog.
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-0 sm:p-4"
       role="presentation"
@@ -107,8 +109,8 @@ export function QueueBulkImportModal({
               Import custom rankings to queue
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Paste one player per line (rank prefixes like &ldquo;1. Sam Taylor (GWS)&rdquo; are
-              stripped automatically).
+              Paste one player per line, or rows from a spreadsheet or an exported CSV. Rank numbers
+              and clubs are ignored.
             </p>
           </div>
           <button
@@ -222,6 +224,7 @@ export function QueueBulkImportModal({
           </button>
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

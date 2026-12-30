@@ -1,5 +1,6 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ClubResultStrip } from '@/components/league/noLosers/ClubResultStrip';
@@ -10,6 +11,12 @@ import {
   BloodsuckerMatchupWarning,
   shouldWarnOfBloodsucker,
 } from '@/components/league/bloodsucker/BloodsuckerMatchupWarning';
+import {
+  lineupHref,
+  readRoundChoice,
+  writeRoundChoice,
+  type RoundChoice,
+} from '@/components/league/roundChoice';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { cn } from '@/lib/utils';
@@ -56,14 +63,21 @@ export function LeagueMatchupsPanel({
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [viewerTeamName, setViewerTeamName] = useState<string>();
-  // Links such as Standings results open the Match Centre on a given round (?round=N).
-  // No round is the current one, and no matchup is the viewer's own. Each choice is a new object, so
-  // making the same choice again after a failure asks again.
-  const [wanted, setWanted] = useState<{ round?: number; matchupId?: string }>(() => {
-    if (typeof window === 'undefined') return {};
-    const requested = Number(new URLSearchParams(window.location.search).get('round'));
-    return Number.isInteger(requested) && requested > 0 ? { round: requested } : {};
-  });
+  // The address bar's round and matchup (?round=N&matchup=ID). Each choice is a new object, so making
+  // the same choice again after a failure asks again.
+  const [wanted, setWanted] = useState<RoundChoice>(readRoundChoice);
+  const choose = (choice: RoundChoice) => {
+    setWanted(choice);
+    writeRoundChoice(choice);
+  };
+  // A link or Back can change the address while the panel stays open.
+  const search = useSearchParams()?.toString();
+  useEffect(() => {
+    const next = readRoundChoice();
+    setWanted((current) =>
+      current.round === next.round && current.matchupId === next.matchupId ? current : next
+    );
+  }, [search]);
 
   // Only the latest request may update the page, so a slow refresh cannot overwrite a newer round.
   const latestRequestRef = useRef(0);
@@ -153,9 +167,14 @@ export function LeagueMatchupsPanel({
     };
   }, [anyMatchupLive, roundStartsAt, loadMatchups]);
 
+  const viewerSideOf = (matchup: MatchupReadModel['matchups'][number]): MatchupSide | null => {
+    if (!viewerMemberId) return null;
+    if (matchup.awayMember?.id === viewerMemberId) return 'away';
+    return matchup.homeMember?.id === viewerMemberId ? 'home' : null;
+  };
   // A phone puts the viewer's own team first, wherever the fixture has it.
   const firstSideOf = (matchup: MatchupReadModel['matchups'][number]): MatchupSide =>
-    viewerMemberId && matchup.awayMember?.id === viewerMemberId ? 'away' : 'home';
+    viewerSideOf(matchup) ?? 'home';
   // The scoreboard has team names only, so the viewer's is kept from his own matchup, which opens
   // first in every round.
   const shownViewerTeam = data?.matchups
@@ -205,7 +224,7 @@ export function LeagueMatchupsPanel({
               <span className="max-md:sr-only">Round</span>
               <select
                 value={status === 'loading' ? (wanted.round ?? data.round) : data.round}
-                onChange={(event) => setWanted({ round: Number(event.target.value) })}
+                onChange={(event) => choose({ round: Number(event.target.value) })}
                 className={cn(fieldStyles(), 'w-auto font-medium')}
               >
                 {data.availableRounds.map((round) => (
@@ -249,7 +268,7 @@ export function LeagueMatchupsPanel({
           viewerBye={data.viewerBye}
           viewerTeamName={viewerTeamName}
           shownId={data.matchups[0]?.id}
-          onPick={(matchupId) => setWanted({ round: data.round, matchupId })}
+          onPick={(matchupId) => choose({ round: data.round, matchupId })}
         />
       ) : null}
       {status === 'error' && !data ? null : data?.matchups.length ? (
@@ -298,11 +317,7 @@ export function LeagueMatchupsPanel({
                   <CategoryTotalsGrid
                     matchup={matchup}
                     firstSide={firstSideOf(matchup)}
-                    isViewer={Boolean(
-                      viewerMemberId &&
-                      (matchup.homeMember?.id === viewerMemberId ||
-                        matchup.awayMember?.id === viewerMemberId)
-                    )}
+                    isViewer={viewerSideOf(matchup) !== null}
                   />
                   <ProvisionalProjectionDisclosure matchup={matchup} />
                   <TeamBoxScores
@@ -310,6 +325,8 @@ export function LeagueMatchupsPanel({
                     isViewer={
                       data.leagueMatchups?.find(({ id }) => id === matchup.id)?.isViewer ?? true
                     }
+                    viewerSide={viewerSideOf(matchup)}
+                    lineupHref={lineupHref(leagueId, data.round)}
                     firstSide={firstSideOf(matchup)}
                     changed={changed}
                     timeZone={timeZone}

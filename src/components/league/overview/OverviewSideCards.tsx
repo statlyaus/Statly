@@ -46,7 +46,7 @@ export function TradeOffersCard({
   );
 }
 
-/** The coach's place in the waiver order and the claims they have waiting. */
+/** The coach's FAAB balance or place in the waiver order, and the claims they have waiting. */
 export function WaiverPositionCard({
   id = 'overview-waivers-heading',
   waiverPriorityIndex,
@@ -54,6 +54,8 @@ export function WaiverPositionCard({
   waiverPolicyLabel,
   waiverClaims,
   waiversStatus,
+  faabBudget,
+  faabRemaining,
   onRetryWaivers,
   onNavigate,
 }: Pick<
@@ -63,20 +65,36 @@ export function WaiverPositionCard({
   | 'waiverPolicyLabel'
   | 'waiverClaims'
   | 'waiversStatus'
+  | 'faabRemaining'
   | 'onRetryWaivers'
   | 'onNavigate'
-> & { id?: string }): React.JSX.Element {
+> & { id?: string; faabBudget: number | null }): React.JSX.Element {
   return (
     <OverviewCard
       id={id}
-      title="Waiver position"
+      title={faabBudget ? 'FAAB balance' : 'Waiver position'}
       action={{ label: 'Waivers', onClick: () => onNavigate('waivers') }}
     >
       <div className="px-4 py-3">
         <p className="font-display text-xl font-bold leading-tight text-foreground">
-          {waiverPriorityIndex >= 0 ? waiverPriorityLabel : 'Waiver order pending'}
+          {faabBudget
+            ? faabRemaining === undefined
+              ? `$${faabBudget} season budget`
+              : `$${faabRemaining} of $${faabBudget} left`
+            : waiverPriorityIndex >= 0
+              ? waiverPriorityLabel
+              : 'Waiver order pending'}
         </p>
-        <p className="text-xs capitalize text-muted-foreground">{waiverPolicyLabel} waiver order</p>
+        {faabBudget ? (
+          <p className="text-xs text-muted-foreground">
+            FAAB bidding
+            {waiverPriorityIndex >= 0 ? `. ${waiverPriorityLabel} settles tied bids` : ''}
+          </p>
+        ) : (
+          <p className="text-xs capitalize text-muted-foreground">
+            {waiverPolicyLabel} waiver order
+          </p>
+        )}
       </div>
       {waiversStatus === 'loading' ? (
         <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground">
@@ -101,7 +119,7 @@ export function WaiverPositionCard({
         </ul>
       ) : (
         <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground">
-          {waiverPriorityIndex >= 0
+          {faabBudget || waiverPriorityIndex >= 0
             ? 'No pending waiver bids.'
             : 'Your position will appear when the order is set.'}
         </p>

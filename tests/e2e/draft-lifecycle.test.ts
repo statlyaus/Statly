@@ -33,6 +33,9 @@ test('completes a representative draft and recovers history and roster state', a
   await expect(page.locator('body')).toContainText('Pick 1 of 4');
   await expectNoAppErrorBoundary(page);
 
+  // The player list fills the middle of the room beside the queue and the pick feed.
+  const playerList = page.getByRole('table', { name: 'Available draft players' }).locator('..');
+  await expect.poll(async () => (await playerList.boundingBox())?.width ?? 0).toBeGreaterThan(400);
   const playerRows = page
     .getByRole('table', { name: 'Available draft players' })
     .locator('tbody tr');

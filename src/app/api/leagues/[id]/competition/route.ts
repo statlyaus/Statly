@@ -163,6 +163,7 @@ async function loadCompetition(
       data: {
         canManage: authorization.canManage,
         teamCount: activeTeams.length,
+        maxTeams: authorization.league.settings.maxTeams,
         rosterSize: authorization.league.settings.rosterSize,
         categories,
         lineupSlots: authorization.league.settings.lineupSlotsJson,

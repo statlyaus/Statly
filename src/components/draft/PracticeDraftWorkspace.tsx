@@ -147,6 +147,7 @@ export default function PracticeDraftWorkspace({
             clubFilter={state.clubFilter}
             hideUnranked={state.hideUnranked}
             sortKey={state.sortKey}
+            categories={state.categories}
             puntedCategories={state.puntedCategories}
             queueIds={state.queueIds}
             cheatSheetIds={state.cheatSheetIds}

@@ -1,4 +1,4 @@
-import type { Player } from '@/types/players';
+import type { Player, PlayerSeasonStatSource } from '@/types/players';
 import type { MatchLog } from '@/types/matchLogs';
 import type { PlayerMatchRecord } from '@/server/players/playerMatchesReadModel';
 import {
@@ -164,6 +164,11 @@ export function averageMatchCategoryZ(matchLogs: MatchLog[], key: string): numbe
     .map((log) => readMatchCategoryZ(log, key))
     .filter((value): value is number => value !== null);
   return average(values);
+}
+
+/** The stored season the page shows, for a player whose matches were not returned. */
+export function readShownSeason(player: Player): PlayerSeasonStatSource | null {
+  return player.statsBySeason?.[String(player.statsSeason)] ?? null;
 }
 
 export function buildTrendLabel(

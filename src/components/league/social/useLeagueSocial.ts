@@ -278,7 +278,7 @@ export interface LeagueSocialController extends LeagueSocialState {
   createPost: (input: Omit<CreateSocialPostInput, 'idempotencyKey'>) => Promise<SocialPost>;
   updatePost: (
     postId: string,
-    input: { isPinned?: boolean; isLocked?: boolean }
+    input: { title?: string; body?: string; isPinned?: boolean; isLocked?: boolean }
   ) => Promise<SocialPost>;
   deletePost: (postId: string) => Promise<SocialPost>;
   updatePreferences: (
@@ -304,6 +304,8 @@ export interface LeagueSocialController extends LeagueSocialState {
   ) => Promise<void>;
   loadReplies: (postId: string, loadMore?: boolean) => Promise<void>;
   createReply: (postId: string, body: string, idempotencyKey: string) => Promise<void>;
+  editReply: (replyId: string, body: string) => Promise<void>;
+  deleteReply: (replyId: string) => Promise<void>;
   markRead: (channel: SocialChannel) => Promise<void>;
   postSort: SocialPostSort;
   setPostSort: (sort: SocialPostSort) => void;
@@ -616,7 +618,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
         };
       });
     };
-    const handleModeration = (value?: SocialMessage | SocialRealtimeEnvelope) => {
+    const handleModeration = (value?: SocialRealtimeEnvelope) => {
       // An edited or removed chat message arrives whole: apply it in place. Anything else (posts,
       // replies, restores, mutes) reloads the snapshot.
       const payload = value ? payloadOf<SocialMessage>(value) : null;
@@ -632,6 +634,16 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
             : current
         );
         return;
+      }
+      // An open discussion is not part of the snapshot, so its reply is changed here as well.
+      const reply = value ? payloadOf<SocialReply>(value) : null;
+      if (reply?.id && reply.postId) {
+        const isOwn = Boolean(currentUserId && reply.author?.userId === currentUserId);
+        setState((current) =>
+          current.threads[reply.postId]?.items.some((item) => item.id === reply.id)
+            ? withUpdatedReply(current, { ...reply, isOwn })
+            : current
+        );
       }
       void loadInitialRef.current();
     };
@@ -848,7 +860,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
   const updatePost = useCallback(
     async (
       postId: string,
-      input: { isPinned?: boolean; isLocked?: boolean }
+      input: { title?: string; body?: string; isPinned?: boolean; isLocked?: boolean }
     ): Promise<SocialPost> => {
       const post = await apiRequest<SocialPost>(`/posts/${encodeURIComponent(postId)}`, {
         method: 'PATCH',
@@ -1018,23 +1030,33 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
             posts: sortPosts(upsertById(current.posts, updated as SocialPost)),
           };
         }
-        const reply = updated as SocialReply;
-        const thread = current.threads[reply.postId];
-        return {
-          ...current,
-          threads: thread
-            ? {
-                ...current.threads,
-                [reply.postId]: {
-                  ...thread,
-                  items: upsertReplies(thread.items, [reply]),
-                },
-              }
-            : current.threads,
-        };
+        return withUpdatedReply(current, updated as SocialReply);
       });
     },
     [apiRequest]
+  );
+
+  const changeReply = useCallback(
+    async (replyId: string, init: RequestInit): Promise<void> => {
+      const reply = await apiRequest<SocialReply>(`/replies/${encodeURIComponent(replyId)}`, init);
+      setState((current) => withUpdatedReply(current, reply));
+    },
+    [apiRequest]
+  );
+
+  const editReply = useCallback(
+    (replyId: string, body: string): Promise<void> =>
+      changeReply(replyId, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body }),
+      }),
+    [changeReply]
+  );
+
+  const deleteReply = useCallback(
+    (replyId: string): Promise<void> => changeReply(replyId, { method: 'DELETE' }),
+    [changeReply]
   );
 
   const loadReplies = useCallback(
@@ -1214,9 +1236,24 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
     moderateContent,
     loadReplies,
     createReply,
+    editReply,
+    deleteReply,
     markRead,
     postSort,
     setPostSort,
+  };
+}
+
+/** An edited or removed reply, in the thread it belongs to if that thread is loaded. */
+function withUpdatedReply(current: LeagueSocialState, reply: SocialReply): LeagueSocialState {
+  const thread = current.threads[reply.postId];
+  if (!thread) return current;
+  return {
+    ...current,
+    threads: {
+      ...current.threads,
+      [reply.postId]: { ...thread, items: upsertReplies(thread.items, [reply]) },
+    },
   };
 }
 

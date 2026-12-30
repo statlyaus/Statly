@@ -85,8 +85,25 @@ describe('HIG Wave 9 regressions', () => {
         timeZone="Australia/Melbourne"
       />
     );
-    expect(screen.getByText(/it starts .*5 Mar.*7:30/)).toBeInTheDocument();
+    expect(screen.getByText(/it starts on Friday 5 March at 7:30/)).toBeInTheDocument();
   });
+
+  it.each([
+    [null, 'The commissioner starts it.', 'It has no start time, so start it yourself.'],
+    ['2026-01-01T08:30:00.000Z', /start time has passed\. The comm/, /passed\. Start it yourself/],
+  ])(
+    'promises no start of its own when the start time is %s',
+    (startsAt, manager, commissioner) => {
+      const banner = (onStartDraft?: () => void) => (
+        <DraftStatusBanner status="SCHEDULED" startsAt={startsAt} onStartDraft={onStartDraft} />
+      );
+      const { rerender } = render(banner());
+      expect(screen.getByText(manager, { exact: false })).toBeInTheDocument();
+      rerender(banner(vi.fn()));
+      expect(screen.getByText(commissioner, { exact: false })).toBeInTheDocument();
+      expect(screen.queryByText(/it starts/)).toBeNull();
+    }
+  );
 
   it('states deletion timeframe and discloses our own page speed measurements', () => {
     render(<DataDeletionPage />);

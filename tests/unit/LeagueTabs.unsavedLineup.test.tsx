@@ -1,17 +1,25 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const push = vi.hoisted(() => vi.fn());
+const openTab = vi.hoisted(() => ({ current: 'lineup' }));
 vi.mock('next/navigation', () => ({
   usePathname: () => '/leagues/league-1',
   useRouter: () => ({ push }),
-  useSearchParams: () => ({ get: (key: string) => (key === 'tab' ? 'lineup' : null) }),
+  useSearchParams: () => ({ get: (key: string) => (key === 'tab' ? openTab.current : null) }),
 }));
 vi.mock('@/lib/authenticatedFetch', () => ({
   authenticatedFetch: vi.fn().mockResolvedValue({ ok: false, json: async () => ({}) }),
 }));
+const { SettingsStub } = vi.hoisted(() => ({
+  SettingsStub({ onUnsavedChange }: { onUnsavedChange: (unsaved: boolean) => void }) {
+    return <button onClick={() => onUnsavedChange(true)}>Change a setting</button>;
+  },
+}));
 vi.mock('@/components/league/leagueTabPanels', async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  LeagueSettingsPanel: SettingsStub,
+  TeamSettingsPanel: SettingsStub,
   LeagueMyTeamPanel: ({ onUnsavedChange }: { onUnsavedChange: (changes: number) => void }) => (
     <>
       <button onClick={() => onUnsavedChange(2)}>Move two players</button>
@@ -67,6 +75,24 @@ describe('leaving My Team with unconfirmed changes', () => {
     );
   });
 
+  it('asks before the My Team tab drops the round being edited, and only then', async () => {
+    const openMyTeam = () =>
+      fireEvent.click(
+        within(screen.getByRole('navigation', { name: 'League sections' })).getByRole('button', {
+          name: 'My Team',
+        })
+      );
+    fireEvent.click(screen.getByRole('button', { name: 'Move two players' }));
+    openMyTeam();
+    expect(push).toHaveBeenCalledTimes(1);
+
+    window.history.replaceState(null, '', '/leagues/league-1?tab=lineup&round=5');
+    openMyTeam();
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(push).toHaveBeenCalledTimes(1);
+    window.history.replaceState(null, '', '/');
+  });
+
   it('does not ask once the changes are confirmed', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move two players' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm them' }));
@@ -86,5 +112,27 @@ describe('leaving My Team with unconfirmed changes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm them' }));
     leavePage(switchLeague);
     expect(switchLeague).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe.each(['league-settings', 'team-settings'])('leaving %s with unsaved changes', (tab) => {
+  afterEach(() => {
+    openTab.current = 'lineup';
+  });
+
+  it('asks with the same dialog as My Team', async () => {
+    push.mockClear();
+    openTab.current = tab;
+    render(<LeagueTabs league={league} members={members} currentUserId="user-1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Change a setting' }));
+    openMatchups();
+
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent(
+      'Your changes to these settings are not saved yet and will be lost.'
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(push).not.toHaveBeenCalled();
   });
 });

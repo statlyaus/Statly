@@ -5,6 +5,7 @@ import type { Player } from '@/types/players';
 import type { MatchLog } from '@/types/matchLogs';
 import { FANTASY_CATEGORIES } from '@/types/fantasyCategories';
 import { alertStyles, badgeStyles } from '@/components/ui/controlStyles';
+import { readPerGameValue } from '@/lib/players/readPerGameValue';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 import {
   average,
@@ -19,6 +20,7 @@ import {
   hasAggregateStats,
   readMatchStatlyValue,
   readPlayerStatlyValue,
+  readShownSeason,
 } from './playerDetailHelpers';
 
 function zToneClass(value: number | null): string {
@@ -43,9 +45,12 @@ function barFillPercent(zScore: number): number {
 export function PlayerDecisionDashboard({
   player,
   matchLogs,
+  loading = false,
 }: {
   player: Player;
   matchLogs: MatchLog[];
+  /** The match logs are still loading, so an empty list does not mean he has none. */
+  loading?: boolean;
 }): React.JSX.Element {
   const titleId = useId();
 
@@ -70,10 +75,13 @@ export function PlayerDecisionDashboard({
 
   const recentFormStrip = scoredLogs.slice(0, 5).reverse();
 
+  // With no match logs the stored season still gives per-game averages. It has no Z or form.
+  const season = !loading && matchLogs.length === 0 ? readShownSeason(player) : null;
   const categoryRows = categoryProfile.map((category) => ({
     ...category,
-    // Per game over match logs only: the player record mixes one match with season totals.
-    value: averageMatchCategory(matchLogs, category.key),
+    value: season
+      ? readPerGameValue(season, category.key)
+      : averageMatchCategory(matchLogs, category.key),
     avgZ: averageMatchCategoryZ(matchLogs, category.key),
   }));
   const hasCategoryZ = categoryRows.some((category) => category.avgZ !== null);
@@ -91,7 +99,9 @@ export function PlayerDecisionDashboard({
     .slice(0, 2);
 
   const injuryLabel = getInjuryLabel(player);
-  const riskLabel = injuryLabel ?? 'No injury flag on player record';
+  // Fit only on evidence: with no current injury list the page says so and shows no badge.
+  const injuryListRead = player.injury !== undefined;
+  const riskLabel = injuryLabel ?? (injuryListRead ? 'No injury listed' : 'No current injury list');
   const aggregateStatsAvailable = hasAggregateStats(player);
   const coverageLabel = buildCoverageLabel(player, matchLogs.length);
   const trendLabel =
@@ -122,14 +132,20 @@ export function PlayerDecisionDashboard({
             Decision hub
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Per-game Statly Z and category averages over the player&apos;s match logs.
+            {season
+              ? 'Season averages for each category. Statly Z and form need match logs.'
+              : 'Per-game Statly Z and category averages over the player\u2019s match logs.'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className={badgeStyles({ tone: trendBadgeTone, caps: false })}>{trendLabel}</span>
-          <span className={badgeStyles({ tone: injuryLabel ? 'warning' : 'neutral', caps: false })}>
-            {injuryLabel ? 'Injury flag' : 'Available'}
-          </span>
+          {injuryListRead ? (
+            <span
+              className={badgeStyles({ tone: injuryLabel ? 'warning' : 'neutral', caps: false })}
+            >
+              {injuryLabel ? 'Injury flag' : 'No injury listed'}
+            </span>
+          ) : null}
         </div>
       </div>
 
@@ -147,7 +163,7 @@ export function PlayerDecisionDashboard({
               detail={
                 statlyValues.length > 0
                   ? `${statlyValues.length} scored ${statlyValues.length === 1 ? 'game' : 'games'}`
-                  : aggregateStatsAvailable
+                  : seasonStatlyValue !== null && aggregateStatsAvailable
                     ? 'From player record'
                     : 'Pending Z-score'
               }
@@ -239,7 +255,11 @@ export function PlayerDecisionDashboard({
             Category profile
           </h3>
           <p className="mt-1 font-display text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-muted-foreground">
-            {hasCategoryZ ? 'Per-game averages and average Z-score' : 'Per-game averages'}
+            {season
+              ? `Season averages, ${player.statsSeason}`
+              : hasCategoryZ
+                ? 'Per-game averages and average Z-score'
+                : 'Per-game averages'}
           </p>
 
           <ul className="mt-3 divide-y divide-border">
@@ -355,7 +375,7 @@ export function PlayerDecisionDashboard({
             ))}
           </dl>
           <div
-            className={`mt-4 p-3 text-sm ${alertStyles({ tone: injuryLabel ? 'deadline' : 'success' })}`}
+            className={`mt-4 p-3 text-sm ${alertStyles({ tone: injuryLabel ? 'deadline' : injuryListRead ? 'success' : 'outage' })}`}
           >
             <span className="font-semibold">Availability:</span> {riskLabel}
           </div>

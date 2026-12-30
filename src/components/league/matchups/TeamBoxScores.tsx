@@ -2,7 +2,12 @@ import { ArrowDown } from 'lucide-react';
 import Link from 'next/link';
 
 import { NoLosersResultBadge } from '@/components/league/noLosers/NoLosersResultBadge';
-import { focusOutline, tableStyles, textLinkStyles } from '@/components/ui/controlStyles';
+import {
+  buttonStyles,
+  focusOutline,
+  tableStyles,
+  textLinkStyles,
+} from '@/components/ui/controlStyles';
 import { autosubLine } from '@/lib/leagues/matchupPlayers';
 import { cn } from '@/lib/utils';
 import { formatCategoryValue } from '@/types/fantasyCategories';
@@ -11,7 +16,7 @@ import { levelRows, PLAYING_GROUND, slotLabel, type BoxScoreRow } from './boxSco
 import { statKey } from './changedStats';
 import { PlayerCategoryCell } from './MatchupDetailCards';
 import type { MatchupCategoryRow, MatchupModel, MatchupSide } from './matchupTypes';
-import { PhonePlayerStats } from './PhonePlayerStats';
+import { NoLineupLine, PhonePlayerStats } from './PhonePlayerStats';
 import { PlayerGameLine } from './PlayerGameLine';
 
 /** Two tables of nine categories fit beside each other on a 1280px screen; more do not. */
@@ -24,6 +29,8 @@ const emptyBox =
 export function TeamBoxScores({
   matchup,
   isViewer,
+  viewerSide = null,
+  lineupHref,
   firstSide = 'home',
   changed,
   timeZone,
@@ -31,6 +38,10 @@ export function TeamBoxScores({
   matchup: MatchupModel;
   /** The viewer plays in it, so he can set a missing lineup. */
   isViewer: boolean;
+  /** Which of the two is the viewer's team, when he plays in it. */
+  viewerSide?: MatchupSide | null;
+  /** My Team on this round. */
+  lineupHref: string;
   /** The team a phone shows first. */
   firstSide?: MatchupSide;
   changed: ReadonlySet<string>;
@@ -52,12 +63,19 @@ export function TeamBoxScores({
       <div className={emptyBox}>
         <div className="font-semibold text-foreground">Set your lineup</div>
         <p className="mt-1">
-          No players are set for this matchup yet. Open the My Team tab to pick your lineup.
+          You haven’t confirmed a lineup for this round. If you don’t, Statly will use your last
+          team and fill any gaps from your squad.
         </p>
+        <Link href={lineupHref} className={buttonStyles({ variant: 'primary', className: 'mt-3' })}>
+          Open My Team
+        </Link>
       </div>
     );
   }
 
+  // Only the viewer's own team, and only while the round can still change.
+  const unsetHrefFor = (side: MatchupSide) =>
+    side === viewerSide && matchup.status !== 'FINAL' ? lineupHref : undefined;
   const sideBySide = (matchup.categoryRows?.length ?? 0) <= SIDE_BY_SIDE_CATEGORIES;
   return (
     <div className="@container space-y-3">
@@ -74,6 +92,7 @@ export function TeamBoxScores({
       <PhonePlayerStats
         matchup={matchup}
         firstSide={firstSide}
+        unsetHrefFor={unsetHrefFor}
         changed={changed}
         timeZone={timeZone}
       />
@@ -84,6 +103,7 @@ export function TeamBoxScores({
             matchup={matchup}
             side={side}
             sideBySide={sideBySide}
+            unsetHref={unsetHrefFor(side)}
             changed={changed}
             timeZone={timeZone}
           />
@@ -97,12 +117,14 @@ function TeamBoxScoreTable({
   matchup,
   side,
   sideBySide,
+  unsetHref,
   changed,
   timeZone,
 }: {
   matchup: MatchupModel;
   side: 'home' | 'away';
   sideBySide: boolean;
+  unsetHref?: string;
   changed: ReadonlySet<string>;
   timeZone?: string;
 }) {
@@ -233,7 +255,7 @@ function TeamBoxScoreTable({
                 colSpan={categories.length + 2}
                 className={cn(tableStyles.td, 'px-2 py-4 text-muted-foreground')}
               >
-                No lineup set for this round.
+                <NoLineupLine href={unsetHref} />
               </td>
             </tr>
           </tbody>

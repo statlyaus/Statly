@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 
 import { hasPrismaErrorCode } from '@/lib/prismaErrors';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
+import { requireActiveSeasonId } from '@/server/leagues/activeSeason';
 import { findBiteFreeze } from '@/server/leagues/bitePending';
 import { INTERACTIVE_LEAGUE_LOCK, lockLeagueRowOrBusy } from '@/server/leagues/leagueRowLock';
 import {
@@ -15,6 +16,7 @@ import {
   getLeagueRosterCapacity,
 } from '@/server/rosters/rosterCapacity';
 import { dropRosterPlayerInTransaction } from '@/server/rosters/rosterDrop';
+import { writeFreeAgentAdd } from '@/server/rosters/rosterMoveActivity';
 import { loadWaiverOnlyHolds } from '@/server/waivers/waiverOnlyPlayers';
 
 export type FreeAgentAddErrorCode =
@@ -266,6 +268,14 @@ export async function addFreeAgentToRoster(
       });
       if (!windowNow.open) throw new FreeAgentAddError(windowNow.code, windowNow.reason, 409);
     }
+    await writeFreeAgentAdd(tx, {
+      leagueId,
+      seasonId: await requireActiveSeasonId(tx, leagueId),
+      memberId: member.id,
+      rosterPlayerId: rosterPlayer.id,
+      playerId,
+      dropPlayerId: drop?.playerId,
+    });
     return {
       memberId: member.id,
       rosterPlayerId: rosterPlayer.id,

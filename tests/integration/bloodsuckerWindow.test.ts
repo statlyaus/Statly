@@ -297,8 +297,12 @@ describe.sequential('Bloodsucker exclusive window and auto-fill', () => {
     await expect(
       prisma.leagueLineup.count({ where: { leagueId: LEAGUE, memberId: BLOODSUCKER, round: 1 } })
     ).resolves.toBe(1);
-    const messages = await prisma.socialMessage.findMany({ where: { leagueId: LEAGUE } });
+    const messages = await prisma.socialMessage.findMany({
+      where: { leagueId: LEAGUE },
+      orderBy: { createdAt: 'asc' },
+    });
     expect(messages.map((message) => message.content)).toEqual([
+      expect.stringMatching(/ added .* from free agency\.$/),
       "The Bloodsucker's free-agency window has closed. 2 empty roster spots were filled with the best available players. Adds, drops, waiver claims and trades are open to everyone.",
     ]);
 
@@ -314,7 +318,7 @@ describe.sequential('Bloodsucker exclusive window and auto-fill', () => {
     expect(sweep.failedLeagueIds).toEqual([]);
     await expect(bloodsuckerRoster()).resolves.toEqual(filled.slice(1));
     await expect(closeAudits()).resolves.toHaveLength(1);
-    await expect(prisma.socialMessage.count({ where: { leagueId: LEAGUE } })).resolves.toBe(1);
+    await expect(prisma.socialMessage.count({ where: { leagueId: LEAGUE } })).resolves.toBe(2);
   });
 
   it('closes at once from the sweep when the draft finished too close to round 1 for a window (E6)', async () => {

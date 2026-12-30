@@ -313,6 +313,14 @@ export function useTradeCentre({
     setCounterTrade(null);
     setWorkspaceMode('offers');
     requestWorkspaceHeadingFocus();
+    // The link that opened the composer has done its job: left in the address, a reload or a shared
+    // link would open the composer again.
+    if (searchParams?.has('playerId') || searchParams?.has('ownerMemberId')) {
+      const next = new URLSearchParams(searchParams.toString());
+      next.delete('playerId');
+      next.delete('ownerMemberId');
+      window.history.replaceState(null, '', `${pathname}?${next.toString()}`);
+    }
   }
 
   function requestWorkspaceHeadingFocus(): void {

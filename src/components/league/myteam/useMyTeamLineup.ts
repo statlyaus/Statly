@@ -1,9 +1,11 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type { LineupAssignment } from '../matchups/lineupBuilderTypes';
+import { readRoundChoice, writeRoundChoice } from '../roundChoice';
 import {
   FIELD_COLLAPSED_KEY,
   type MyTeamData,
@@ -31,6 +33,8 @@ const toPlacement = ({ playerId, slot, slotIndex }: LineupAssignment) => ({
   slotIndex,
 });
 
+const roundInUrl = () => String(readRoundChoice().round ?? 'next');
+
 const isOpen = (data: MyTeamData | null): boolean =>
   data?.context?.lockState === 'OPEN' || data?.context?.lockState === 'PUBLISHED_PENDING';
 
@@ -47,7 +51,11 @@ export function useMyTeamLineup({
   /** Told how many changes are not confirmed, so the league page can ask before leaving. */
   onUnsavedChange?: (changes: number) => void;
 }) {
-  const [requestedRound, setRequestedRound] = useState<string>('next');
+  const [requestedRound, setRequestedRound] = useState<string>(roundInUrl);
+  // A link or Back can change the address while the panel stays open. The league page has already asked
+  // about unconfirmed changes by then.
+  const search = useSearchParams()?.toString();
+  useEffect(() => setRequestedRound(roundInUrl()), [search]);
   const [data, setData] = useState<MyTeamData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -290,10 +298,15 @@ export function useMyTeamLineup({
     setSaveState({ kind: 'idle' });
   }
 
+  function openRound(value: string) {
+    keepMovesRef.current = null;
+    setRequestedRound(value);
+    writeRoundChoice({ round: Number(value) });
+  }
+
   function goToRound(value: string) {
     if (!dirty) {
-      keepMovesRef.current = null;
-      setRequestedRound(value);
+      openRound(value);
       return;
     }
     void confirm({
@@ -303,13 +316,11 @@ export function useMyTeamLineup({
       cancelLabel: 'Keep editing',
       tone: 'danger',
     }).then((discard) => {
-      if (!discard) return;
-      keepMovesRef.current = null;
-      setRequestedRound(value);
+      if (discard) openRound(value);
     });
   }
 
-  const { filled, canFill, unfillableSlots } = useLineupAutoFill({
+  const { filled, canFill, noFitSlots } = useLineupAutoFill({
     data,
     editable,
     assignments,
@@ -396,7 +407,7 @@ export function useMyTeamLineup({
     handleDrop,
     filled,
     canFill,
-    unfillableSlots,
+    noFitSlots,
     save,
   };
 }

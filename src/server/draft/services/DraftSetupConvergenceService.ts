@@ -8,6 +8,7 @@ import {
 
 import { getDraftTotalRounds } from '@/lib/draftPickOwnership';
 import { normalizeDraftPositionLimits } from '@/lib/draftSettings';
+import { logger } from '@/lib/logger';
 import { prisma as defaultPrisma } from '@/lib/prisma';
 import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
 import { calculateDraftCapacity } from '@/server/draft/domain/draftCapacity';
@@ -52,7 +53,10 @@ export interface DraftSetupConvergenceInput {
   now?: Date;
 }
 
-async function ensureDraftRoomExists(client: ConvergenceClient, leagueId: string) {
+async function ensureDraftRoomExists(
+  client: Pick<ConvergenceClient, '$transaction'>,
+  leagueId: string
+) {
   return client.$transaction(async (tx: Prisma.TransactionClient) => {
     // The lock a draft start, a join and a leave take: the status and members read below stay true
     // until this commits, so a draft that has started never has its order rewritten.
@@ -204,4 +208,31 @@ export async function ensureLeagueDraftSetupConverged(
     ...readiness,
     recommendedAction: readiness.lifecycle.canStartClock ? 'AWAIT_EXPLICIT_START' : 'NONE',
   };
+}
+
+/**
+ * After a manager joins: makes the draft for a league whose start time was saved before it had two
+ * drafters, when setup convergence could not. The League row lock serialises simultaneous joins, so
+ * the second finds the first one's draft and keeps its order.
+ *
+ * A start time that has passed makes no draft. The worker starts any SCHEDULED draft for
+ * SCHEDULED_DRAFT_LATE_START_WINDOW_MS after its start time, so the join that filled the league would
+ * start it with no warning; the commissioner sets a new time instead, and that save makes the draft.
+ *
+ * Never throws: the join is already saved, and the next join or settings save converges again. The
+ * start job needs no sync here, because the worker's start pass queues one from Prisma.
+ */
+export async function convergeDraftSetupAfterJoin(input: {
+  client: Pick<ConvergenceClient, '$transaction'>;
+  leagueId: string;
+  startAt: Date | null;
+  now?: Date;
+}): Promise<void> {
+  const { client, leagueId, startAt } = input;
+  if (!startAt || startAt.getTime() <= (input.now ?? new Date()).getTime()) return;
+  try {
+    await ensureDraftRoomExists(client, leagueId);
+  } catch (error) {
+    logger.error('Failed to set up the draft after a join', error, { leagueId });
+  }
 }

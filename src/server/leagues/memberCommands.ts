@@ -6,11 +6,12 @@ import { generateDeterministicMemberId } from '@/lib/memberId';
 
 import { isActivePrismaMembership } from './activeMembership';
 import { rotateLeagueInviteCode } from './inviteCode';
-import { isLeagueAtCapacity } from './leagueCapacity';
 import { hasDraftStarted } from './draftStarted';
+import { leagueJoinStatus, leagueMaxTeams } from './joinStatus';
 import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
 import { placeNewDrafters } from '@/server/draft/domain/draftOrderPlacement';
 import { writeDraftOrder } from '@/server/draft/draftOrderWriter';
+import { convergeDraftSetupAfterJoin } from '@/server/draft/services/DraftSetupConvergenceService';
 import { containsObjectionableWord } from '@/server/moderation/objectionableWords';
 
 import { withdrawPublishedFixture } from './fixtureWithdrawal';
@@ -540,9 +541,6 @@ export async function removeDeletedAccountFromLeague(
   return departed;
 }
 
-/** Leagues created before settings were required fall back to the default league size. */
-const DEFAULT_MAX_TEAMS = 12;
-
 export interface JoinLeagueInput {
   leagueId: string;
   userId: string;
@@ -566,6 +564,7 @@ export interface JoinedLeagueMember {
 export interface JoinLeagueData {
   member: JoinedLeagueMember;
   memberCount: number;
+  /** The place taken at the join. A random draft made by this join then shuffles everyone. */
   draftSlot: number;
   league: { id: string; name: string; inviteCode: string; draftDate: string | null };
 }
@@ -592,6 +591,23 @@ function nextDefaultTeamName(
   return `${leagueName} Team ${number}`;
 }
 
+/** Adds a manager to a league (`addManager`), then makes its draft if a start time was waiting. */
+export async function joinLeague(
+  input: JoinLeagueInput,
+  client: CommandClient = defaultPrisma
+): Promise<MemberCommandResult<JoinLeagueData, JoinLeagueFailureCode>> {
+  const result = await addManager(input, client);
+  if (result.ok) {
+    const { id: leagueId, draftDate } = result.data.league;
+    await convergeDraftSetupAfterJoin({
+      client,
+      leagueId,
+      startAt: draftDate ? new Date(draftDate) : null,
+    });
+  }
+  return result;
+}
+
 /**
  * Adds a manager to a league that is still forming: before its draft starts and before its
  * competition is published (again, if a departure withdrew its fixture). The league row is locked
@@ -600,9 +616,9 @@ function nextDefaultTeamName(
  * anything else, since a closed league does not concern them. A league whose every coach has deleted
  * their account has nobody to run it, so the next to join becomes its owner.
  */
-export async function joinLeague(
+async function addManager(
   input: JoinLeagueInput,
-  client: CommandClient = defaultPrisma
+  client: CommandClient
 ): Promise<MemberCommandResult<JoinLeagueData, JoinLeagueFailureCode>> {
   return client.$transaction(async (tx) => {
     // A concurrent join, remove or transfer waits here and then sees this one.
@@ -674,30 +690,21 @@ export async function joinLeague(
     }
 
     const draft = activeSeasonDraftOf(league);
-    if (hasDraftStarted(draft)) {
+    const joinStatus = leagueJoinStatus({
+      draft,
+      settings: league.settings,
+      activeMemberCount: activeMembers.length,
+    });
+    if (joinStatus === 'draft_started') {
       return fail('draft-started', 'League is no longer accepting new members');
     }
-    // Publication built fixtures for the teams it had; a team joining later would never play. A
-    // departure before the draft withdraws the fixture, which opens joining again.
-    if (
-      league.settings &&
-      (league.settings.competitionPublishedAt || league.settings.competitionStatus !== 'SETUP')
-    ) {
+    if (joinStatus === 'competition_published') {
       return fail(
         'competition-published',
         "This league's fixtures are already set, so it isn't taking new teams."
       );
     }
-
-    const maxTeams = league.settings?.maxTeams ?? DEFAULT_MAX_TEAMS;
-    if (
-      isLeagueAtCapacity({
-        activeMemberCount: activeMembers.length,
-        maxTeams,
-      })
-    ) {
-      return fail('league-full', 'League is full');
-    }
+    if (joinStatus === 'full') return fail('league-full', 'League is full');
 
     const unclaimedSlots = league.migrationSlots.filter((slot) => slot.status === 'UNCLAIMED');
 
@@ -717,7 +724,10 @@ export async function joinLeague(
           unclaimedSlots.find((slot) => slot.teamName.trim().toLowerCase() === requestedClean) ??
           null;
       }
-      if (!targetSlot && activeMembers.length + unclaimedSlots.length >= maxTeams) {
+      if (
+        !targetSlot &&
+        activeMembers.length + unclaimedSlots.length >= leagueMaxTeams(league.settings)
+      ) {
         return fail(
           'slot-selection-required',
           'All remaining spots in this league are reserved for imported teams. Pick your team from the list.'

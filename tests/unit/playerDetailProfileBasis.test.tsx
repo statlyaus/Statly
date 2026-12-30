@@ -37,7 +37,38 @@ describe('PlayerDetail category profile', () => {
     fetchApi.mockReset();
   });
 
-  it('does not present the player record as a season profile when there are no match logs', async () => {
+  // Until 2026-12-30 this pinned dashes, because the player record's own fields mix one match with
+  // season totals. The stored season says which of its stats are totals, so it is safe to average.
+  it('shows season averages from the stored season, never the mixed player record or a Z, when there are no match logs', async () => {
+    fetchApi.mockResolvedValue({ success: true, data: [] });
+
+    render(
+      <PlayerDetail
+        player={{
+          ...player,
+          statsSeason: 2026,
+          statsBySeason: {
+            '2026': {
+              games: 20,
+              dataThrough: null,
+              stats: { goals: 30, disposalEfficiency: 72.5 },
+              basisByStat: { goals: 'TOTAL', disposalEfficiency: 'PER_GAME' },
+            },
+          },
+        }}
+      />
+    );
+
+    await waitFor(() => expect(screen.getAllByText('No match data')).toHaveLength(2));
+    expect(screen.getByText('Season averages, 2026')).toBeTruthy();
+    expect(within(categoryCell('Goals')).getByText('1.5')).toBeTruthy();
+    expect(within(categoryCell('Disposal Efficiency %')).getByText('72.5%')).toBeTruthy();
+    expect(within(categoryCell('Tackles')).getByText('-')).toBeTruthy();
+    expect(screen.queryByText('Category edge')).toBeNull();
+    expect(screen.getByText('Pending Z-score')).toBeTruthy();
+  });
+
+  it('shows no averages when there are no match logs and no stored season', async () => {
     fetchApi.mockResolvedValue({ success: true, data: [] });
 
     render(<PlayerDetail player={player} />);
@@ -90,6 +121,34 @@ describe('PlayerDetail category profile', () => {
     expect(within(categoryCell('Metres Gained')).getByText('400')).toBeTruthy();
     // 29 effective from 40 disposals, not the 65% the two games average to.
     expect(within(categoryCell('Disposal Efficiency %')).getByText('72.5%')).toBeTruthy();
+  });
+
+  it.each([
+    ['Knee (6 weeks)', 'Injury flag', 'Knee (6 weeks)'],
+    [null, 'No injury listed', 'No injury listed'],
+  ])('reports a current injury list: %s', async (injury, badge, detail) => {
+    fetchApi.mockResolvedValue({ success: true, data: [] });
+
+    render(<PlayerDetail player={{ ...player, injury }} />);
+
+    await waitFor(() => expect(screen.getAllByText('No match data')).toHaveLength(2));
+    expect(screen.getAllByText(badge).length).toBeGreaterThan(0);
+    expect(screen.getByText('Availability:').parentElement).toHaveTextContent(
+      `Availability: ${detail}`
+    );
+  });
+
+  it('calls nobody fit without a current injury list', async () => {
+    fetchApi.mockResolvedValue({ success: true, data: [] });
+
+    render(<PlayerDetail player={player} />);
+
+    await waitFor(() => expect(screen.getAllByText('No match data')).toHaveLength(2));
+    expect(screen.getByText('Availability:').parentElement).toHaveTextContent(
+      'Availability: No current injury list'
+    );
+    expect(screen.queryByText('No injury listed')).toBeNull();
+    expect(screen.queryByText('Available')).toBeNull();
   });
 
   it('profiles the nine league categories', async () => {
