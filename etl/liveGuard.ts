@@ -4,6 +4,11 @@ import { Pool } from 'pg';
 import type { RequestedMatch } from './fetchPipeline';
 import { runFetchPipeline, runFixturePipeline, runResultPipeline } from './fetchPipeline';
 import { FINAL_STATS_WINDOW_MS, statsWindowOpen } from './fixtureIngest';
+import {
+  FIXTURE_IDLE_REFRESH_MS,
+  fixtureMayChange,
+  RESULT_EXPECTED_WITHIN_MS,
+} from './fixtureRefresh';
 import { pgFixtureStore, type FixtureStore, type StartedMatch } from './fixtureStore';
 import { pgLiveScoreStore } from './liveScoreStore';
 import { startLiveScores } from './liveScores';
@@ -144,13 +149,30 @@ const NEXT_SEASON_FIXTURE_REFRESH_MS =
 let lastFixtureRefreshAt = 0;
 let lastNextSeasonFixtureRefreshAt = 0;
 
+/** Whether the stored fixture is old enough to read again (./fixtureRefresh.ts). */
+async function fixtureRefreshDue(now: number): Promise<boolean> {
+  const age = now - lastFixtureRefreshAt;
+  if (age < FIXTURE_REFRESH_MS) return false;
+  if (age >= FIXTURE_IDLE_REFRESH_MS) return true;
+  const matches = await getFixtureStore().readLiveWindowMatches(
+    new Date(now - RESULT_EXPECTED_WITHIN_MS).toISOString(),
+    new Date(now + FIXTURE_REFRESH_MS).toISOString()
+  );
+  return fixtureMayChange({
+    matches,
+    now,
+    lastRefreshAt: lastFixtureRefreshAt,
+    refreshMs: FIXTURE_REFRESH_MS,
+  });
+}
+
 /**
- * Refresh PostgreSQL `AflMatch` from the Footywire fixture when it is older than
- * FIXTURE_REFRESH_MS. Match status (scheduled, in_progress, final) comes from this refresh, so a
- * failure is thrown: the caller skips the stats cycle rather than gating on stale statuses.
+ * Refresh PostgreSQL `AflMatch` from the Footywire fixture when it is due. Match status (scheduled,
+ * in_progress, final) comes from this refresh, so a failure is thrown: the caller skips the stats
+ * cycle rather than gating on stale statuses.
  */
 async function refreshFixtureIfDue(now = Date.now()): Promise<void> {
-  if (now - lastFixtureRefreshAt < FIXTURE_REFRESH_MS) return;
+  if (!(await fixtureRefreshDue(now))) return;
   const currentYear = new Date(now).getFullYear();
   await runFixturePipeline({ season: process.env.SEASON || currentYear });
   // In the off-season (Oct–Dec), also probe for next year's published AFL fixture on a slower

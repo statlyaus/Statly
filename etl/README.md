@@ -16,7 +16,8 @@ fetch_fw_results.R → NDJSON stdout → fetchPipeline.ts → resultIngest.ts �
 ```
 
 - `fetch_fw_fixture.R` reads a season's Footywire fixture with `fetch_fixture(source = "footywire")`
-  and the count of games Footywire has posted match stats for. It emits one JSON row per game.
+  and counts the games Footywire has posted match stats for on that same page, so a refresh is one
+  request. It emits one JSON row per game.
 - `fixtureIngest.ts` turns those rows into `AflMatch` rows (`matchUid`
   `<season>-R<round>-<HOME>-<AWAY>`, `season`, `roundNumber`, `homeTeam`, `awayTeam`, `venue`,
   `startTimeUtc`, `status`, `confirmedByeTeamsJson`). Lineup locks, competition round timing, live
@@ -88,9 +89,12 @@ fetch_fw_results.R → NDJSON stdout → fetchPipeline.ts → resultIngest.ts �
   status. Backfill (`BACKFILL_MODE=true`) stores historical games whatever their status.
   When the live guard named the matches, the batch must hold exactly the posted ones, with both clubs
   and at least 22 players each; otherwise nothing is written.
-- `liveGuard.ts` refreshes the fixture every `FIXTURE_REFRESH_MS` (default 15 minutes), then fetches
-  stats and results for the matches that are due (`statsRefresh.ts`). The two are tracked separately.
-  A failed fixture refresh skips the cycle.
+- `liveGuard.ts` refreshes the fixture when it is due, then fetches stats and results for the matches
+  that are due (`statsRefresh.ts`). The two are tracked separately. A failed fixture refresh skips the
+  cycle.
+  - The fixture is refreshed every `FIXTURE_REFRESH_MS` (default 15 minutes) while a game is about to
+    start, has started since the last refresh, or has gone 2 to 12 hours without a posted result.
+    Otherwise it is refreshed hourly (`fixtureRefresh.ts`).
   - A match is due when it has no stored stats (or no current `AflMatchResult`) and the fixture marks it
     `final`, or it started more than 4 hours ago. Both therefore land up to about 15 minutes after
     Footywire posts them. A match

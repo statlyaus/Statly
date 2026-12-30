@@ -20,8 +20,9 @@ instruction on 2026-12-16 where a choice was needed.
   The command reports which tips landed and why the others did not (`locked`, `club-not-playing`,
   `not-in-round`), and works out those reasons before it commits. Once the tips are committed the
   save answers with them, even if re-reading the round afterwards fails (`round` is then `null`).
-  The fixture is refreshed every 15 minutes while the live guard runs, so a match
-  brought forward at short notice can take tips up to its stored start time.
+  While the live guard runs, the fixture is refreshed hourly, and within the 15 minutes before each
+  stored start (`etl/fixtureRefresh.ts`), so a match brought forward at short notice can take tips up
+  to its stored start time.
 - A match stays locked once its stored start has passed. If a later fixture refresh pushes the
   start back (a delayed bounce), the fixture ETL keeps the stored start and marks the match in
   progress (`holdStartedMatches` in `etl/fixtureIngest.ts`), so tipping does not reopen after other

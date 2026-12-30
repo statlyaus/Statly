@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# Requires: fitzRoy, jsonlite
+# Requires: fitzRoy (with the httr2 and rvest it installs), jsonlite
 #
 # Emits one NDJSON row per Footywire fixture game for a season, in the shape
 # etl/fixtureIngest.ts reads. Every fitzRoy failure stops the script with a
@@ -27,20 +27,17 @@ main <- function() {
   }
   if (nrow(fixture) == 0) stop("fitzRoy returned no Footywire fixture for ", season, call. = FALSE)
 
-  # Footywire links match stats only for completed games, in fixture order.
-  # fitzRoy does not export this reader; refuse to guess if it moves.
-  if (!exists("fetch_footywire_match_ids", envir = asNamespace("fitzRoy"))) {
-    stop("fitzRoy no longer provides fetch_footywire_match_ids", call. = FALSE)
+  # Footywire links match stats only for completed games, in fixture order, on the page
+  # fetch_fixture has just read. Counting them there saves a second request and takes both from
+  # the same copy of the page. The link selector is fitzRoy's (fetch_footywire_match_ids).
+  # Refuse to guess if fitzRoy reads the fixture some other way.
+  request <- httr2::last_request()
+  if (is.null(request) || !endsWith(request$url, paste0("/ft_match_list?year=", season))) {
+    stop("fitzRoy did not read Footywire's match list for ", season, call. = FALSE)
   }
-  dates <- suppressWarnings(as.Date(fixture$Date))
-  first_date <- if (any(!is.na(dates))) min(dates, na.rm = TRUE) else as.Date(NA)
-  completed <- tryCatch(
-    length(fitzRoy:::fetch_footywire_match_ids(season)),
-    error = function(err) {
-      if (!is.na(first_date) && first_date > Sys.Date() + 1) return(0L)
-      stop(err)
-    }
-  )
+  completed <- length(rvest::html_nodes(
+    httr2::resp_body_html(httr2::last_response()), ".data:nth-child(5) a"
+  ))
 
   for (i in seq_len(nrow(fixture))) {
     row <- list(
