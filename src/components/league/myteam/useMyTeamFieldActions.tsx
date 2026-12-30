@@ -32,7 +32,7 @@ export function useMyTeamFieldActions(lineup: MyTeamLineupState) {
     positionOf,
     isPlayerLocked,
     selectionName,
-    unfillableSlots,
+    noFitSlots,
     leagueId,
     update,
   } = lineup;
@@ -68,7 +68,7 @@ export function useMyTeamFieldActions(lineup: MyTeamLineupState) {
               ariaLabel={`Move ${selectionName ?? 'player'} to the bench`}
               onClick={() => update(removeFromSpot(assignments, spot))}
             />
-          ) : unfillableSlots.includes(spot.slot) ? (
+          ) : noFitSlots.includes(spot.slot) ? (
             <FindPlayerLink leagueId={leagueId} slot={spot.slot} />
           ) : null}
           <ActionButton label="Cancel" ariaLabel="Cancel" onClick={() => setSelection(null)} />

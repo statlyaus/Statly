@@ -105,7 +105,7 @@ export function ReadinessRow({
   firstEditableRound,
   onFill,
   canFill,
-  unfillableSlots,
+  noFitSlots,
   onGoToRound,
   timeZone,
 }: {
@@ -118,7 +118,7 @@ export function ReadinessRow({
   dirty: boolean;
   outOfPosition: number;
   canFill: boolean;
-  unfillableSlots: readonly string[];
+  noFitSlots: readonly string[];
   firstEditableRound: number | null;
   onFill: () => void;
   onGoToRound: (round: number) => void;
@@ -173,8 +173,8 @@ export function ReadinessRow({
       'Default: picked by position from your fit players. Used automatically unless you change it.'
     );
   }
-  if (unfillableSlots.length > 0) {
-    notes.push(`No one fit in your squad can play ${unfillableSlots.join(' or ')}.`);
+  if (noFitSlots.length > 0) {
+    notes.push(`No one fit in your squad can play ${noFitSlots.join(' or ')}.`);
   }
   if (data.setupRequired) {
     notes.push(
@@ -246,7 +246,7 @@ export function ReadinessRow({
       {notes.length > 0 ? (
         <p className="border-t border-border px-4 py-2 text-sm text-muted-foreground">
           {notes.join(' ')}
-          {unfillableSlots.map((slot) => (
+          {noFitSlots.map((slot) => (
             <Fragment key={slot}>
               {' '}
               <FindPlayerLink leagueId={leagueId} slot={slot} />

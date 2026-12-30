@@ -320,7 +320,7 @@ export function useMyTeamLineup({
     });
   }
 
-  const { filled, canFill, unfillableSlots } = useLineupAutoFill({
+  const { filled, canFill, noFitSlots } = useLineupAutoFill({
     data,
     editable,
     assignments,
@@ -407,7 +407,7 @@ export function useMyTeamLineup({
     handleDrop,
     filled,
     canFill,
-    unfillableSlots,
+    noFitSlots,
     save,
   };
 }
