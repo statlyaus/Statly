@@ -1,6 +1,7 @@
 'use client';
 
 import React, {
+  startTransition,
   useEffect,
   useMemo,
   useOptimistic,
@@ -64,8 +65,14 @@ interface Props {
   selectedLeagueId?: string | null;
 }
 
-/** As many as the players page shows at first. */
+/** Players drawn at first, and added each time the reader nears the end. */
 const RANKINGS_PAGE_SIZE = 50;
+
+/**
+ * How many players each list had reached. Going back to the page brings back the same list, and it
+ * must be as long as it was for the browser to return the reader to their place.
+ */
+const reachedCounts = new WeakMap<PlayerCategoryRanking[], number>();
 
 const RANK_SORT = { key: 'rank', dir: 'asc' } as const;
 
@@ -161,20 +168,34 @@ function NineCategoryRankingsTable({
   );
 
   // Belongs to one set of results, so a new search, filter, sort or season starts at the first page.
-  const [expanded, setExpanded] = useState({ rows: filteredRows, count: RANKINGS_PAGE_SIZE });
+  const [expanded, setExpanded] = useState(() => ({
+    rows: filteredRows,
+    count: reachedCounts.get(players) ?? RANKINGS_PAGE_SIZE,
+  }));
   const shownCount = expanded.rows === filteredRows ? expanded.count : RANKINGS_PAGE_SIZE;
   const isPrinting = useIsPrinting();
   const shownRows = isPrinting ? filteredRows : filteredRows.slice(0, shownCount);
-  const hiddenCount = filteredRows.length - shownRows.length;
-  const nextPageCount = Math.min(RANKINGS_PAGE_SIZE, hiddenCount);
-  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  useEffect(() => {
+    reachedCounts.set(players, shownCount);
+  }, [players, shownCount]);
 
-  const showMore = (count: number) => {
-    const firstNewRow = shownRows.length;
-    flushSync(() => setExpanded({ rows: filteredRows, count: firstNewRow + count }));
-    // The button pressed may be gone, and the new rows sit above it, so go to the first of them.
-    bodyRef.current?.rows[firstNewRow]?.querySelector('a')?.focus();
-  };
+  const hasMore = shownRows.length < filteredRows.length;
+  const nearEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const nearEnd = nearEndRef.current;
+    if (!nearEnd) return;
+    // Watching again after each batch reports at once if the reader is still near the end.
+    const observer = new IntersectionObserver((entries) => {
+      // A busy browser reports several at once, oldest first.
+      if (!entries.at(-1)?.isIntersecting) return;
+      startTransition(() =>
+        setExpanded({ rows: filteredRows, count: shownCount + RANKINGS_PAGE_SIZE })
+      );
+    });
+    observer.observe(nearEnd);
+    return () => observer.disconnect();
+  }, [filteredRows, hasMore, shownCount]);
 
   const sortBy = (key: RankingsSortKey) => {
     const nextDir: RankingsSortDir =
@@ -404,11 +425,8 @@ function NineCategoryRankingsTable({
           'Loading rankings…'
         ) : (
           <>
-            {hiddenCount > 0 && filteredRows.length < players.length
-              ? `Showing ${shownRows.length} of ${filteredRows.length} matching players`
-              : `Showing ${shownRows.length} of ${players.length} ${
-                  players.length === 1 ? 'player' : 'players'
-                }`}
+            Showing {filteredRows.length} of {players.length}{' '}
+            {players.length === 1 ? 'player' : 'players'}
             {puntedSet.size > 0
               ? ` (${activeCategoryCount} of ${categories.length} categories active)`
               : ''}
@@ -435,135 +453,131 @@ function NineCategoryRankingsTable({
             aria-label="Category player rankings"
             className="overflow-x-auto [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2 lg:max-h-[80vh] lg:overflow-auto print:max-h-none print:overflow-visible"
           >
-            <table aria-busy={isLoading} className={cn(tableStyles.table, 'min-w-full')}>
-              <caption className="sr-only">Category player rankings table</caption>
-              <thead className="sticky top-0 z-10 border-b-[1.5px] border-foreground bg-muted print:static">
-                <tr
-                  className={cn(tableStyles.headRow, 'border-b-[1.5px] border-foreground bg-muted')}
-                >
-                  <th
-                    scope="col"
-                    aria-sort={ariaSort('rank')}
+            <div className="relative w-max min-w-full print:w-auto">
+              <table
+                aria-busy={isLoading}
+                aria-rowcount={filteredRows.length + 1}
+                className={cn(tableStyles.table, 'min-w-full')}
+              >
+                <caption className="sr-only">Category player rankings table</caption>
+                <thead className="sticky top-0 z-10 border-b-[1.5px] border-foreground bg-muted print:static">
+                  <tr
                     className={cn(
-                      tableStyles.th,
-                      tableStyles.number,
-                      'bg-muted px-3 py-0 align-middle'
+                      tableStyles.headRow,
+                      'border-b-[1.5px] border-foreground bg-muted'
                     )}
                   >
-                    {sortButton('rank', 'Rank', 'Rank')}
-                  </th>
-                  {/* Player stays pinned on sideways scroll; Rank scrolls under it. */}
-                  <th
-                    scope="col"
-                    aria-sort={ariaSort('playerName')}
-                    className={cn(
-                      tableStyles.th,
-                      'sticky left-0 z-20 bg-muted px-3 py-0 align-middle shadow-[1px_0_0_0_var(--border)]'
-                    )}
-                  >
-                    {sortButton('playerName', 'Player', 'Player')}
-                  </th>
-                  <th scope="col" className={cn(tableStyles.th, 'bg-muted px-3')}>
-                    Team
-                  </th>
-                  <th scope="col" className={cn(tableStyles.th, 'bg-muted px-3')}>
-                    <abbr title="Position" className="no-underline">
-                      Pos
-                    </abbr>
-                  </th>
-                  <th
-                    scope="col"
-                    aria-sort={ariaSort('games')}
-                    className={cn(
-                      tableStyles.th,
-                      tableStyles.number,
-                      'bg-muted px-3 py-0 align-middle'
-                    )}
-                  >
-                    {sortButton('games', 'Games', 'Games')}
-                  </th>
-                  <th
-                    scope="col"
-                    aria-sort={ariaSort('overall')}
-                    className={cn(
-                      tableStyles.th,
-                      tableStyles.number,
-                      'bg-muted px-3 py-0 align-middle'
-                    )}
-                  >
-                    {sortButton('overall', 'Overall', 'Overall')}
-                  </th>
-                  {categoryColumns.map(({ key, label, shortLabel, isLowWins }) => {
-                    const isPunted = puntedSet.has(key);
-                    return (
-                      <th
-                        key={key}
-                        scope="col"
-                        aria-sort={ariaSort(key)}
-                        className={cn(
-                          tableStyles.th,
-                          tableStyles.number,
-                          'bg-muted px-2 py-0 align-middle'
-                        )}
-                      >
-                        {sortButton(
-                          key,
-                          `${shortLabel}, ${label}${isPunted ? ', punted' : ''}`,
-                          <abbr
-                            title={isLowWins ? `${label} (lower is better)` : label}
-                            className={cn(
-                              'no-underline',
-                              isPunted && 'line-through text-muted-foreground'
-                            )}
-                          >
-                            {shortLabel}
-                          </abbr>
-                        )}
-                      </th>
-                    );
-                  })}
-                </tr>
-              </thead>
+                    <th
+                      scope="col"
+                      aria-sort={ariaSort('rank')}
+                      className={cn(
+                        tableStyles.th,
+                        tableStyles.number,
+                        'bg-muted px-3 py-0 align-middle'
+                      )}
+                    >
+                      {sortButton('rank', 'Rank', 'Rank')}
+                    </th>
+                    {/* Player stays pinned on sideways scroll; Rank scrolls under it. */}
+                    <th
+                      scope="col"
+                      aria-sort={ariaSort('playerName')}
+                      className={cn(
+                        tableStyles.th,
+                        'sticky left-0 z-20 bg-muted px-3 py-0 align-middle shadow-[1px_0_0_0_var(--border)]'
+                      )}
+                    >
+                      {sortButton('playerName', 'Player', 'Player')}
+                    </th>
+                    <th scope="col" className={cn(tableStyles.th, 'bg-muted px-3')}>
+                      Team
+                    </th>
+                    <th scope="col" className={cn(tableStyles.th, 'bg-muted px-3')}>
+                      <abbr title="Position" className="no-underline">
+                        Pos
+                      </abbr>
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={ariaSort('games')}
+                      className={cn(
+                        tableStyles.th,
+                        tableStyles.number,
+                        'bg-muted px-3 py-0 align-middle'
+                      )}
+                    >
+                      {sortButton('games', 'Games', 'Games')}
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={ariaSort('overall')}
+                      className={cn(
+                        tableStyles.th,
+                        tableStyles.number,
+                        'bg-muted px-3 py-0 align-middle'
+                      )}
+                    >
+                      {sortButton('overall', 'Overall', 'Overall')}
+                    </th>
+                    {categoryColumns.map(({ key, label, shortLabel, isLowWins }) => {
+                      const isPunted = puntedSet.has(key);
+                      return (
+                        <th
+                          key={key}
+                          scope="col"
+                          aria-sort={ariaSort(key)}
+                          className={cn(
+                            tableStyles.th,
+                            tableStyles.number,
+                            'bg-muted px-2 py-0 align-middle'
+                          )}
+                        >
+                          {sortButton(
+                            key,
+                            `${shortLabel}, ${label}${isPunted ? ', punted' : ''}`,
+                            <abbr
+                              title={isLowWins ? `${label} (lower is better)` : label}
+                              className={cn(
+                                'no-underline',
+                                isPunted && 'line-through text-muted-foreground'
+                              )}
+                            >
+                              {shortLabel}
+                            </abbr>
+                          )}
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
 
-              <tbody ref={bodyRef} className="bg-card">
-                {shownRows.map((row) => (
-                  <RankingsTableRow
-                    key={row.player.playerId}
-                    player={row.player}
-                    effectiveRank={row.effectiveRank}
-                    effectiveOverall={row.effectiveOverall}
-                    rankDelta={row.rankDelta}
-                    categoryColumns={categoryColumns}
-                    puntedSet={puntedSet}
-                    displayMode={displayMode}
-                  />
-                ))}
-              </tbody>
-            </table>
+                <tbody className="bg-card">
+                  {shownRows.map((row) => (
+                    <RankingsTableRow
+                      key={row.player.playerId}
+                      player={row.player}
+                      effectiveRank={row.effectiveRank}
+                      effectiveOverall={row.effectiveOverall}
+                      rankDelta={row.rankDelta}
+                      categoryColumns={categoryColumns}
+                      puntedSet={puntedSet}
+                      displayMode={displayMode}
+                    />
+                  ))}
+                </tbody>
+              </table>
+              {/* Covers the last screen and a half, so more players load before the end is reached. */}
+              {hasMore ? (
+                <div
+                  ref={nearEndRef}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-[150vh]"
+                />
+              ) : null}
+            </div>
           </div>
         </div>
       )}
-
-      {hiddenCount > 0 ? (
-        <div className="flex flex-wrap justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => showMore(nextPageCount)}
-            className={buttonStyles({ className: 'max-sm:w-full' })}
-          >
-            Show {nextPageCount} more {nextPageCount === 1 ? 'player' : 'players'}
-          </button>
-          {hiddenCount > nextPageCount ? (
-            <button
-              type="button"
-              onClick={() => showMore(hiddenCount)}
-              className={buttonStyles({ variant: 'ghost', className: 'max-sm:w-full' })}
-            >
-              Show all {filteredRows.length} players
-            </button>
-          ) : null}
-        </div>
-      ) : null}
     </div>
   );
 }

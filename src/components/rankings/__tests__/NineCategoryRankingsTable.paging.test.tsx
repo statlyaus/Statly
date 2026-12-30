@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const rowRenders = vi.hoisted(() => ({ tiers: 0 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -45,42 +45,57 @@ const status = () => screen.getByText(/^Showing /u).textContent;
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const search = (value: string) =>
   fireEvent.change(screen.getByLabelText('Search rankings'), { target: { value } });
+// jsdom has no layout, so the tests say when the end of the list is near.
+const watching = new Set<(entries: { isIntersecting: boolean }[]) => void>();
+class FakeObserver {
+  constructor(private readonly report: (entries: { isIntersecting: boolean }[]) => void) {}
+  observe() {
+    watching.add(this.report);
+  }
+  disconnect() {
+    watching.delete(this.report);
+  }
+}
+const nearEnd = (...reports: boolean[]) =>
+  act(() => {
+    for (const report of [...watching])
+      report((reports.length ? reports : [true]).map((isIntersecting) => ({ isIntersecting })));
+  });
+beforeEach(() => vi.stubGlobal('IntersectionObserver', FakeObserver));
+afterEach(() => vi.unstubAllGlobals());
+
 describe('rankings past the first 50 players', () => {
-  it('shows 50 players, then 50 more, then the rest', () => {
+  it('adds 50 players each time the reader nears the end, then stops', () => {
     show(120);
     expect(names()).toHaveLength(50);
-    expect(status()).toBe('Showing 50 of 120 players');
-
-    fireEvent.click(button('Show 50 more players'));
+    nearEnd();
     expect(names()).toHaveLength(100);
-    expect(status()).toBe('Showing 100 of 120 players');
-    expect(screen.queryByRole('button', { name: /^Show all/u })).toBeNull();
-
-    fireEvent.click(button('Show 20 more players'));
+    nearEnd();
     expect(names()).toHaveLength(120);
-    expect(status()).toBe('Showing 120 of 120 players');
-    expect(screen.queryByRole('button', { name: /^Show \d/u })).toBeNull();
+    expect(watching.size).toBe(0);
   });
 
-  it('shows every player at once', () => {
+  it('adds nothing while the reader is away from the end', () => {
     show(120);
-    fireEvent.click(button('Show all 120 players'));
-    expect(names()).toHaveLength(120);
-    expect(status()).toBe('Showing 120 of 120 players');
+    nearEnd(false);
+    expect(names()).toHaveLength(50);
   });
 
-  it('offers nothing more when every player fits', () => {
+  it('goes by the latest report when a busy browser sends several at once', () => {
+    show(120);
+    nearEnd(false, true);
+    expect(names()).toHaveLength(100);
+  });
+
+  it('tells a screen reader how long the whole list is', () => {
+    show(120);
+    expect(screen.getByRole('table')).toHaveAttribute('aria-rowcount', '121');
+  });
+
+  it('watches for nothing when every player fits', () => {
     show(50);
     expect(names()).toHaveLength(50);
-    expect(screen.queryByRole('button', { name: /^Show /u })).toBeNull();
-  });
-
-  it('moves focus to the first player it adds', () => {
-    show(120);
-    fireEvent.click(button('Show 50 more players'));
-    expect(screen.getByRole('link', { name: 'Player 051' })).toHaveFocus();
-    fireEvent.click(button('Show 20 more players'));
-    expect(screen.getByRole('link', { name: 'Player 101' })).toHaveFocus();
+    expect(watching.size).toBe(0);
   });
 
   it('searches every player and keeps the rank', () => {
@@ -107,30 +122,40 @@ describe('rankings past the first 50 players', () => {
     expect(within(first).getByText('+119')).toBeInTheDocument();
   });
 
-  it('counts the matching players when a filter leaves more than 50', () => {
+  it('counts every matching player, and loads only those', () => {
     show(180);
     fireEvent.change(screen.getByLabelText('Filter by position'), { target: { value: 'MID' } });
     expect(names()).toHaveLength(50);
-    expect(status()).toBe('Showing 50 of 60 matching players');
-    fireEvent.click(button('Show 10 more players'));
     expect(status()).toBe('Showing 60 of 180 players');
+    nearEnd();
+    expect(names()).toHaveLength(60);
   });
 
   it('starts again at 50 when the search or sort changes', () => {
     show(120);
-    fireEvent.click(button('Show all 120 players'));
+    nearEnd();
     search('player');
     expect(names()).toHaveLength(50);
-    fireEvent.click(button('Show all 120 players'));
+    nearEnd();
     fireEvent.click(button('Player'));
     expect(names()).toHaveLength(50);
   });
 
   it('keeps the players shown when only the display changes', () => {
     show(120);
-    fireEvent.click(button('Show all 120 players'));
+    nearEnd();
     fireEvent.click(button('Z-score'));
-    expect(names()).toHaveLength(120);
+    expect(names()).toHaveLength(100);
+  });
+
+  it('is as long as it was when the reader comes back to the same list', () => {
+    const players = ranked(180);
+    const table = <NineCategoryRankingsTable players={players} categories={['goals', 'tackles']} />;
+    const { unmount } = render(table);
+    nearEnd();
+    unmount();
+    render(table);
+    expect(names()).toHaveLength(100);
   });
 
   it('prints every matching player, then returns to those shown', () => {
@@ -141,13 +166,11 @@ describe('rankings past the first 50 players', () => {
     window.dispatchEvent(new Event('beforeprint'));
     expect(names()).toHaveLength(60);
     expect(status()).toBe('Showing 60 of 180 players');
-    expect(screen.queryByRole('button', { name: /^Show \d/u })).toBeNull();
 
     act(() => {
       window.dispatchEvent(new Event('afterprint'));
     });
     expect(names()).toHaveLength(50);
-    expect(status()).toBe('Showing 50 of 60 matching players');
   });
 
   it('does not render a row again when a search leaves it unchanged', () => {
