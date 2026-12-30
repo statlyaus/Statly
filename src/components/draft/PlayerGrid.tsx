@@ -539,6 +539,8 @@ export default function PlayerGrid({
     <div
       className={cn(
         'flex h-full min-h-0 flex-col overflow-hidden border border-border bg-card text-card-foreground',
+        // The filters and the list take their width from here, so it has to come from the parent.
+        'w-full min-w-0',
         className
       )}
     >
