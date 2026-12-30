@@ -1,11 +1,11 @@
 # Public AFL Draft & Trade Outcomes
 
-- Status: exact approved AFL Tables/Footywire/Fryzigg policy factories,
-  persisted Gate and factual-release registries, factual read contracts, normalized outcomes
-  PostgreSQL migrations, and durable object adapters exist. No page or API serves the factual record:
-  the old `/draft` pages were removed on 2026-12-30. Disposable PostgreSQL rehearsals cover the
-  factual-release lifecycle. Hosted infrastructure, production-grade provider custody, reviewed real-data releases, deployment, and production
-  verification remain incomplete.
+- Status: exact approved AFL Tables/Footywire/Fryzigg policy factories, the persisted Gate registry,
+  private factual candidates, normalized outcomes PostgreSQL migrations, and durable object adapters
+  exist. No page or API serves the factual record: the old `/draft` pages and the [factual release
+  code](#factual-releases) were removed on 2026-12-30. Hosted infrastructure, production-grade
+  provider custody, reviewed real-data releases, deployment, and production verification remain
+  incomplete.
 - Last verified against source: 2026-08-14
 
 ## Purpose
@@ -122,30 +122,11 @@ must not claim objective fairness, causal certainty, or an unqualified winner or
 
 ## Current repository state
 
-One immutable release can be active in the isolated AFL-outcomes PostgreSQL database. The archive
-reader loads only approved transaction, party and asset versions that belong to that captured release,
-without a Firestore fallback, and returns nothing when no release is active. The outcomes integration
-tests use it to check what the release writer stored. No page or API reads it, and the migration
-workbook is never queried by a public request path.
-
-The previous versioned Firestore collections and mutable `draftMeta/currentVersion` pointer are legacy
-compatibility data, not an archive authority. Public archive reads no longer resolve that pointer or
-default collection names. PostgreSQL release registration, typed membership, validation and active
-pointer changes use the isolated factual release boundary. This keeps public AFL records anonymous and
-prevents fantasy User, League, roster or membership state from owning them.
-
-The outcome read service keeps a strict `afl-draft-trade-outcomes/v1` read contract for games, goals, coaches votes, Brownlow votes, and
-evidence-bearing achievements. The boundary preserves checked zero, missing, partial, differing,
-single-source, and unavailable states; requires exact release metadata, metric definitions, scope,
-effective-through dates, and source references; structurally rejects fantasy/user identifiers; and
-prevents unresolved player identities from carrying checked facts. An active read uses the metric
-definitions captured with that exact release, validates each evidence reference and fact cutoff
-against them, and rejects repository rows outside exact requested year and metric/status predicates.
-The repository owns governed alias, abbreviation, normalization, and text-index matching semantics.
-The read service never calls a workbook or Firestore fallback, and returns no rows when no release is
-active. The annual-workbook
-evaluator is a pure staging/evaluation boundary, not a request-time importer or permission to publish
-its values.
+The isolated AFL-outcomes PostgreSQL database holds the normalized facts. Nothing in the repository
+publishes from it: no page or API reads it, and the migration workbook is never queried by a public
+request path. The previous versioned Firestore collections and mutable `draftMeta/currentVersion`
+pointer are legacy compatibility data, not an archive authority. The annual-workbook evaluator is a
+pure staging/evaluation boundary, not a request-time importer or permission to publish its values.
 
 The migration-only workbook staging boundary treats the immutable `.xlsx` bytes as the raw evidence. A
 bounded OPC/OOXML evidence reader validates content types, relationship types, and well-formed XML;
@@ -188,33 +169,11 @@ canonical club identities and direction confirmation. Each command authenticates
 loopback runtime before reading private evidence or decisions. None auto-approves subjects, creates
 provider facts, grants model rights, prepares a release, publishes, or activates anything.
 
-The source-independent factual release boundary now defines content-addressed candidate, projection,
-and activation-authorization manifests. A candidate pins the archive dataset, source snapshot and
-evaluation sets, acquisition-spell rule, metric definitions, reconciliation and exception evidence,
-counts, scope, effective-through time, and the complete Gate 0A receipt for every source snapshot. Each
-receipt preserves the exact audience, access method, operations, field uses, retention, cache, rights
-artifact, and decision that were evaluated. Its projection pins the exact list, trade-detail, club,
-player, year, dashboard, and supporting API datasets plus a passed parity report. A separate
-deterministic registry requires expected-revision compare-and-swap for registration and every
-transition, rechecks current Gate 0A and Gate 4 decisions at activation, and requires Gate 4 and Gate 5
-decisions to pin the exact factual release/projection. Gate 5 remains the comprehension/accessibility
-decision; a distinct expiring operational authorization pins the environment, scope, release,
-projection, parity report, expected revision, rollback window, and engaged write barrier. Activation
-supersedes the prior release atomically; withdrawal removes the active pointer without silently
-selecting a predecessor; recovery requires fresh validation, review, and authorization. Strict command
-parsing and a content-addressed global event chain make malformed, accessor-bearing, forged, or
-tampered in-memory state fail closed. A registry-derived selector can produce the exact public read
-snapshot, but it is not mounted by the application because no durable approved registry exists.
-
-The activation-time Gate 0A check re-evaluates the complete bound source-rights proposal and original
-request at the activation timestamp. It therefore rechecks terms expiry, conditions, decision scope,
-audience and commercial/geographic restrictions, operations, retention, cache, and the exact sorted
-source fields consumed by each snapshot; every consumed field must have exactly one public-display use.
-The operational authorization must also remain inside both its expiry and rollback windows at
-activation. Selection is not permanently authorized by activation: every active capture loads the
-current Gate 0A ledger and re-evaluates the bound source terms at the serving timestamp, so an expired,
-withdrawn, superseded, or narrowed source decision fails closed even before an operator withdraws the
-release.
+A private factual candidate pins the archive dataset, source snapshot and evaluation sets,
+acquisition-spell rule, metric definitions, reconciliation and exception evidence, counts, scope,
+effective-through time, and the complete Gate 0A receipt for every source snapshot. Each receipt
+preserves the exact audience, access method, operations, field uses, retention, cache, rights
+artifact, and decision that were evaluated.
 
 The five-season provider rehearsal has reviewed player-match evidence that is not a member of the
 transaction-shaped factual release contract. Migration
@@ -250,28 +209,26 @@ PostgreSQL service, with separate credentials, connection budgets, migrations, b
 evidence. The public schema contains no `User`, fantasy `League`, membership, roster, or fantasy-trade
 ownership relation.
 
-The repository has a pure factual release selector over deterministic registry state. It also
-contains a separate, source-independent PostgreSQL schema and native migration history plus an
-injected-client registry adapter that persists the pure registry's emitted event chain and
-expected-revision pointer in one read-committed transaction with an explicit global-head row lock
-and revision compare-and-swap. The second migration adds immutable artifact custody, capture
-attempts and successful snapshots, idempotent imports and source rows, public clubs and players,
-reviewed identity assignments, matches and null-preserving metric observations, versioned AFL events
-and typed assets, every workbook acquisition mechanism, draft selections, pick lineage, corrections,
-acquisition-spell rules and versions, reconciliation, exceptions, and typed release membership. Raw
-provider identities remain immutable; review creates an append-only assignment rather than rewriting
-source evidence. Release and event-chain foreign keys prevent dangling evidence; native triggers
-bind the active pointer to its exact activation event, require gap-free version chains, reject
-mutation of analytical evidence, and admit only approved typed release members within the release
-cutoff. Shared transaction-scoped locks serialize child insertion, release membership, and registry
-publication. Event versions and their parties, assets, selections, observations, and lineage require
-same-release source-capture provenance; player-bearing facts also require the exact reviewed
-identity assignment in that release. Metric definitions are immutable versions, measured zero
-remains distinct from unavailable evidence, and spell evidence cannot extend beyond the release
-cutoff. Finalized import and reconciliation runs are append-only. Projection manifests remain
-append-only versions so a superseded release can complete a fresh validation cycle, and projection
-items carry an explicit non-null identity key within their exact projection. Reviewed acquisition
-registration uses the existing spell and rule tables. The
+The repository contains a separate, source-independent PostgreSQL schema and native migration
+history. The first migration holds the release registry tables. The private candidate writer still
+stores its manifest there; nothing registers or activates one. The second migration adds immutable
+artifact custody, capture attempts and successful snapshots, idempotent imports and source rows,
+public clubs and players, reviewed identity assignments, matches and null-preserving metric
+observations, versioned AFL events and typed assets, every workbook acquisition mechanism, draft
+selections, pick lineage, corrections, acquisition-spell rules and versions, reconciliation,
+exceptions, and typed release membership. Raw provider identities remain immutable; review creates
+an append-only assignment rather than rewriting source evidence. Release and event-chain foreign
+keys prevent dangling evidence; native triggers bind the active pointer to its exact activation
+event, require gap-free version chains, reject mutation of analytical evidence, and admit only
+approved typed release members within the release cutoff. Shared transaction-scoped locks serialize
+child insertion, release membership, and registry publication. Event versions and their parties,
+assets, selections, observations, and lineage require same-release source-capture provenance;
+player-bearing facts also require the exact reviewed identity assignment in that release. Metric
+definitions are immutable versions, measured zero remains distinct from unavailable evidence, and
+spell evidence cannot extend beyond the release cutoff. Finalized import and reconciliation runs are
+append-only. Projection manifests remain append-only versions so a superseded release can complete a
+fresh validation cycle, and projection items carry an explicit non-null identity key within their
+exact projection. Reviewed acquisition registration uses the existing spell and rule tables. The
 `PostgresAflTradeAcquisitionSpellRegistrationRepository` exposes `registerReviewedRule`,
 `registerReviewedSpell`, and `loadCurrentExact`; proposals are content addressed and scoped to
 competition and test/nonproduction environment. Migration 0142 retains their canonical content,
@@ -475,36 +432,19 @@ The injected `pg` pool adapter commits or rolls back as one unit and never disco
 This persistence slice remains inactive for production. The complete normalized migration history,
 disposable real-PostgreSQL rehearsal, supported repository verification, production build, cleanup,
 and review complete the engineering foundation only. Exact command results and execution identities
-belong in the delivery record. No provider credentials are configured, and application composition
-still selects no factual release. There is no provisioned durable object repository, hosted factual
-PostgreSQL target, production registry, or trusted external decision-evidence registry for this
-capability. These local contracts and rehearsals do not establish production durability, approve any
-fixture decision, or make a release active in the application. Do not describe the analytical
-PostgreSQL target, object storage, or factual release views as ready; do not
-apply the protected fantasy schema or its migration history to them or introduce the public schema
-into an unapproved target.
+belong in the delivery record. No provider credentials are configured. There is no provisioned
+durable object repository, hosted factual PostgreSQL target, production registry, or trusted
+external decision-evidence registry for this capability. These local contracts and rehearsals do not
+establish production durability, approve any fixture decision. Do not describe the analytical
+PostgreSQL target or object storage as ready; do not apply the protected fantasy schema or its
+migration history to them or introduce the public schema into an unapproved target.
 
-The source-independent Stage 2A rehearsal now exercises two explicit fitzRoy factual layers in the
-disposable real-PostgreSQL harness. First, a deterministic `non_production` provider envelope passes
-the Gate, attested capture, custody, decoder, field-map, normalization, governed player/club and match
-resolution, appearance/metric fact, and factual-reconciliation contracts. That layer conserves and
-exactly replays one private content-addressed candidate without publication. Second, the local release
-rehearsal promotes reviewed baseline and replacement generations into separate immutable captures,
-events, assets and gap-free acquisition-spell versions; seals their release candidates; and executes
-registration, validation, approval, activation, supersession, explicit rollback, no-fallback
-withdrawal, and freshly authorized recovery. The recovered replacement is verified across the
-PostgreSQL read service, local API adapter, archive-page response, persisted projection, all declared
-view artifacts, and release-pinned JSON, CSV and valid OOXML export bytes. This activation exists only
-inside the generated disposable schema. It uses no live provider access, cloud service, schedule,
-hosted deployment, production authority, or protected fantasy data.
-
-The same disposable harness now proves local database recovery for that exact release state. It uses
-the container's PostgreSQL 16 tools to create a custom-format dump, closes the scoped pool, destroys
-the generated schema, verifies the schema is absent, and restores it in one transaction. New
-connections must reproduce the sealed candidates, full 15-event lifecycle, recovered active pointer,
-projection, service, API, archive response, and authenticated JSON, CSV and OOXML exports byte for
-byte. This is disposable local recovery evidence only; it is not evidence for hosted retention,
-point-in-time recovery, cross-host recovery, disaster recovery, or production restore authority.
+The source-independent Stage 2A rehearsal exercises the fitzRoy factual path in the disposable
+real-PostgreSQL harness. A deterministic `non_production` provider envelope passes the Gate, attested
+capture, custody, decoder, field-map, normalization, governed player/club and match resolution,
+appearance/metric fact, and factual-reconciliation contracts. It conserves and exactly replays one
+private content-addressed candidate without publication. It uses no live provider access, cloud
+service, schedule, hosted deployment, production authority, or protected fantasy data.
 
 The development-only reviewed-evidence lane has exactly seven governed source captures in a
 caller-owned disposable `statly_outcomes_test` PostgreSQL database: five completed AFL Tables
@@ -526,17 +466,6 @@ local receipts per admitted row and one complete-set admission decision. Retaine
 become eligible only after one atomic exact-set review records current per-candidate identity,
 concluded-match and local reconciled player-match approvals. Finalized normalization alone is
 insufficient in either path.
-
-The interactive `test_fixture` archive uses a separate deterministic volume corpus so local archive
-behavior is not judged from a one-record page. It seals 783 transactions across 1988–2025: one
-source-shaped 2025 rehearsal transaction and 782 unmistakably synthetic generated transactions. All
-members traverse the same reviewed-identity, reconciliation, canonical-promotion, factual-release,
-public-archive and projection boundaries. The expanded source-rights artifact authorizes only this
-checked-in local fixture across its 1988–2026 evidence span; it grants no access to a provider,
-workbook, live source or production environment. The private migration workbook remains outside
-runtime composition and is not copied into this corpus. Generated evidence is labeled
-`statly_local_fixture` with `fixture://statly/` references throughout identity, capture and
-reconciliation state. The live provider-ingestion boundary does not accept that provider value.
 
 Local filesystem custody must never be selected for a hosted environment. The `test_fixture` adapter
 reports the distinct `fixture_filesystem` assurance with no custody profile and an
@@ -579,15 +508,13 @@ The archive program therefore adds these explicit acceptance criteria:
   canonical public-player assignment; duplicate or renamed people remain quarantined until resolved;
 - match identity uses a provider fixture identifier or a reviewed order-independent fallback over
   competition, season, round, home club, and away club; player perspective never forms the key;
-- every capture writes to an immutable run and staging scope, records a manifest and checkpoint, and
-  becomes visible only through one complete validated factual release; a failed run cannot mutate the
-  active release;
+- every capture writes to an immutable run and staging scope and records a manifest and checkpoint;
 - missing, unavailable, partial, quarantined, and measured zero remain distinct through capture,
   reconciliation, spell calculation, valuation, and public display;
 - the end-to-end golden corpus executes representative Draftguru, Footywire-draft, official-AFL,
-  fitzRoy, and migration-workbook fixtures through staging, identity review, release publication, and
-  public reads, including duplicate names, renamed players, missing fields, a DNP, a bye, a disputed
-  selection, and a corrected source row;
+  fitzRoy, and migration-workbook fixtures through staging and identity review, including duplicate
+  names, renamed players, missing fields, a DNP, a bye, a disputed selection, and a corrected source
+  row;
 - production scheduling must provide durable locks, retries, checkpoints, missed-period
   reconciliation, freshness/completeness SLOs, alerts, quarantine counts, and rollback evidence; and
 - every legacy writer is classified as supported, read-only diagnostic, historical migration, or
@@ -703,8 +630,10 @@ owned by another user, or not exactly mode `0600`; it does not silently repair i
 
 ## Proposed target architecture
 
-This is the proposed target, not evidence that its infrastructure is ready or authorized. An immutable
-gate decision is audit evidence, not a replayable runtime permission.
+This is the proposed target, not evidence that its infrastructure is ready or authorized. The
+promotion-backed corpus and every step after the factual candidate have no code in the repository
+([Factual releases](#factual-releases)). An immutable gate decision is audit evidence, not a
+replayable runtime permission.
 
 ```text
 source-rights proposal
@@ -752,17 +681,9 @@ records. AFL club custody is a public football fact, not Statly-user ownership. 
 link is an explicit read-model mapping with independent authorization, not a relational ownership
 edge.
 
-The public site reads only release-scoped PostgreSQL read models selected by one atomic factual-release
-pointer. A cache or rebuildable serving projection may accelerate those reads, but it does not become
-authority and cannot select a different release independently. `draftMeta/currentVersion` continues
-to select the legacy Firestore archive only during migration and is not the target release mechanism.
-The engine can join an archive trade or factual outcome only through stable
-public source identifiers and an exact archive dataset identity recorded by the corresponding
-release. A missing or mismatched join yields an honest unavailable state; it never falls back to a
-workbook lookup or legacy `Expected`/`Actual` field. When the archive selector serves no release, the
-public trade and club pages say why: no reviewed release is active, the release is withdrawn while a
-source permission is confirmed (`source_blocked`), or it is withheld until its factual review is
-current (`gate2_blocked`).
+The public site reads the trade story bundle, not this database ([Public trade
+pages](#public-trade-pages)). A missing or mismatched join yields an honest unavailable state; it
+never falls back to a workbook lookup or legacy `Expected`/`Actual` field.
 
 Redis may coordinate locks, queues, and caches but never owns durable analytical state. A projection
 failure must not cause Firestore, CSV, or a client fallback to become canonical.
@@ -978,14 +899,14 @@ Raw evidence items reference that receipt and list their captured source fields.
 
 Decision environments are isolated as `test_fixture`, `non_production`, and `production`. Fixture
 authority is valid only in `test_fixture` and can never authorize non-production or production use.
-Approved records expire at their revalidation time, can be superseded only by the next version in the
-same gate, key, and environment, and can be withdrawn with explicit downstream actions. Durable ledger
-persistence, deterministic provider-policy/Gate-record builders, atomic three-provider recording,
-durable authority resolution, signed egress verification, provider-keyed admission, separate
-raw/metadata custody, and the reviewed season-ingestion command are implemented. A deployed capture
-still requires exact current field manifests and condition evidence plus provisioned isolated
-PostgreSQL, Redis, KMS-backed object storage, the pinned R image, and the trusted signed egress
-endpoint; implementation alone does not create an active factual release.
+Approved records expire at their revalidation time, can be superseded only by the next version in
+the same gate, key, and environment, and can be withdrawn with explicit downstream actions. Durable
+ledger persistence, deterministic provider-policy/Gate-record builders, atomic three-provider
+recording, durable authority resolution, signed egress verification, provider-keyed admission,
+separate raw/metadata custody, and the reviewed season-ingestion command are implemented. A deployed
+capture still requires exact current field manifests and condition evidence plus provisioned
+isolated PostgreSQL, Redis, KMS-backed object storage, the pinned R image, and the trusted signed
+egress endpoint.
 
 AFL Tables, Footywire, and Fryzigg player-stat capabilities have standing approval for bounded
 capture, governed retention, internal evaluation, model training, derived features, public numerical
@@ -1110,9 +1031,11 @@ quarantined. Manual resolution requires evidence.
 
 ### Gate 2: corpus and factual lineage
 
-A corpus-to-factual-candidate lineage commitment proves that a factual candidate's facts belong to the
-promotion-backed corpus. Gate 2 approves that exact corpus, lineage commitment, factual candidate, and
-release. It does not require the public factual pointer to be active.
+A corpus-to-factual-candidate lineage commitment proves that a factual candidate's facts belong to
+the promotion-backed corpus. Gate 2 approves that exact corpus, lineage commitment, factual
+candidate, and release. It does not require the public factual pointer to be active. The Gate
+decision contract still accepts these decisions, but the code that built the corpus and applied them
+went with the [factual release code](#factual-releases).
 
 Synthetic or fixture data must never be represented as production evidence or used to approve a
 production gate.
@@ -1365,83 +1288,18 @@ operational gates.
 
 ### Factual releases
 
-A factual-outcome release binds an exact archive dataset, source snapshot set, metric registry,
-acquisition-spell rule version, effective-through time, exception disposition, review decision, and
-release identifier. The active factual pointer changes atomically only after reconciliation and review.
-Public outcome list, trade detail, club, player, year, dashboard, and supporting API views all resolve
-that same captured release.
+The factual release code was removed on 2026-12-30: the promotion-backed corpus, the release
+registry, its projections and archive reader, the publish and withdraw commands, and the local
+archive seeder. No reviewed real-data release was ever activated, and no page or API read one.
+Public trade results come from the [trade story bundle](#public-trade-pages).
 
-The implemented source-independent manifest makes those bindings content-addressed and requires the
-projection to name every public view and supporting API dataset plus passed parity evidence. The pure
-registry models expected-revision registration, validation, review, activation, supersession,
-rejection, withdrawal, and freshly authorized recovery. Every mutation extends a content-addressed
-global event chain and authenticates the complete registry before selection or mutation.
-Authentication validates every state transition, exact duplicated global/record metadata, stored
-authority identifiers, pointer envelope, replayed pointer history, and every historical affected-record
-snapshot and content address. Release-event histories must be continuous: each transition must begin
-at the preceding transition's state. Historical snapshots apply the same release/projection pairing,
-state-dependent projection, and Gate 4/Gate 5/activation-authority checks as the current record.
-Activation
-re-evaluates the exact Gate 0A source terms and request, rechecks Gate 4, separately requires the Gate 5
-product decision, and requires an expiring exact-revision operational authorization with an open
-rollback window and the write barrier engaged. The PostgreSQL adapter now persists this contract under
-one locked expected-revision chain and is exercised in generated disposable schemas. Those local
-`test_fixture` and `non_production` decisions and authorizations carry no external reviewer or
-production authority.
-
-The factual publication lane uses explicit compatibility versions. Existing archive-only records keep
-the release-v1/projection-v1 contract unchanged. A factual candidate uses
-`afl-trade-factual-release-candidate/v3` and must embed the exact
-`afl-draft-trade-outcome-release/v2` manifest it is building. Release v2 carries a required
-`sourceMemberSetSha256`; its typed members include finalized factual and achievement reconciliation
-runs, current reconciled metrics and achievements, acquisition-spell metric versions, source captures,
-archive event/lineage/spell records, and exact review evidence. The candidate is private and
-unpublishable while open.
-
-The PostgreSQL writer follows one fail-closed sequence under a release-membership advisory lock:
-
-1. stage or verify the exact release-v2 manifest;
-2. insert the complete, sorted typed membership and its private member-set root;
-3. finalize the candidate only after current-head, cutoff, count, source-rights, and legacy-lane checks;
-4. freeze every archive and factual membership table for that release;
-5. insert or verify the staged manifest and append the registry event; and
-6. admit only a projection-v2 that names the same candidate and source-member root.
-
-Registration therefore cannot race a late member, and an exact retry remains idempotent after
-registration. Candidate-backed releases cannot use release v1, release v2 cannot use legacy stat,
-identity-assignment, or reconciliation membership, and mixed v1/v2 release-projection pairs fail
-closed.
-
-Release v2 deliberately preserves three different integrity roots. `sourceMemberSetSha256` commits
-the private evidence and governed factual membership. `publicListItemSetSha256` commits the exact,
-canonically ordered searchable list rows and no other view bytes. The projection's
-`logicalDatasetSha256` commits the complete public website and supporting API dataset.
-Projection v2 carries a derivation digest over its candidate and all three roots, so neither a
-same-count list-row substitution nor a public-output substitution can pass parity. The roots must not
-be equated: private custody, searchable rows, and public datasets are different evidence domains.
-
-The searchable list rows are written before release validation through one atomic PostgreSQL boundary.
-Each row retains canonical JSON, its SHA-256, and denormalized indexed fields whose parity is enforced by
-the database. Finalization recomputes the versioned `publicListItemSetSha256` from the complete ordered
-row membership, records the count and root once, and rejects all later rows. Validate, approve, and
-activate events require that exact sealed set. Public reads authenticate the active projection and
-sealed set once, then use indexed SQL filters and signed, query-bound keyset cursors; each returned row
-is still checked against its retained canonical bytes and digest. This avoids re-reading and hashing the
-entire projection on every page request without weakening the publication boundary. A cursor bound to
-an earlier projection, query, or signing key is rejected.
-
-This is a source-independent, dormant publication boundary. The contracts, migration gates, and
-fixture repositories prove sequencing and integrity but do not provision hosted PostgreSQL or object
-storage, grant provider access, create a production Gate 0A approval, materialize real public output,
-or activate a production release.
-
-A reviewed factual release does not approve or publish a trade value, and a missing trade value does
-not hide an otherwise approved factual release.
-
-Version one publishes through the website and its supporting APIs only. It produces no public XLSX,
-workbook sheets, spreadsheet download, or spreadsheet export job. The private migration workbook
-cannot be resubmitted as a recurring update after sourced cutover and cannot mutate the active
-database or release.
+- The tables, functions and migrations stay in the outcomes database, because kept tables have foreign
+  keys to them. The database tests still cover some of their guards.
+- The private candidate stays (`factualReleaseCandidateContracts.ts` and
+  `postgresFactualReleaseCandidateRepository.ts`). Season PAV preparation tests build on it. A
+  candidate is `afl-trade-factual-release-candidate/v3` and embeds its exact
+  `afl-draft-trade-outcome-release/v2` manifest, whose `sourceMemberSetSha256` commits its evidence.
+- Commit ef1226f7 is the last one that holds the removed code.
 
 ## Public response contract
 
@@ -2544,15 +2402,15 @@ HPN. The public pages credit each and state which values are provisional or pend
 ## Remaining production delivery milestones
 
 The repository contains the governed engineering foundation for source custody, reconciliation,
-factual releases, player approximate value, pick-value observations, and value lines. That
+player approximate value, pick-value observations, and value lines. That
 foundation is not equivalent to a live factual dataset. Completion is reported by milestone, never
 as one blended percentage:
 
-| Milestone                 | Current state | Completion evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Engineering foundation    | Complete      | Normalized migrations and contracts, disposable real-PostgreSQL rehearsal, supported checks, build, cleanup, and review are complete.                                                                                                                                                                                                                                                                                                                                                                                        |
-| Non-production operations | Partial       | The source-independent fitzRoy private-candidate, full factual-release, and disposable dump/destroy/restore PostgreSQL rehearsals are complete, including local parity, rollback, no-fallback withdrawal, recovery, and restored parity. A separate governed local rehearsal retains, stages, and explicitly reviews five completed AFL Tables seasons plus the exact current official evidence set. A reviewed real-data factual release, hosted services, hosted restore, and alert burn-in still need execution evidence. |
-| Factual production        | Not complete  | No reviewed real-data factual release has been activated and verified across every public read/export surface.                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Milestone                 | Current state | Completion evidence                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Engineering foundation    | Complete      | Normalized migrations and contracts, disposable real-PostgreSQL rehearsal, supported checks, build, cleanup, and review are complete.                                                                                                                                                                                                                                  |
+| Non-production operations | Partial       | The source-independent fitzRoy private-candidate PostgreSQL rehearsal is complete. A separate governed local rehearsal retains, stages, and explicitly reviews five completed AFL Tables seasons plus the exact current official evidence set. A reviewed real-data factual release, hosted services, hosted restore, and alert burn-in still need execution evidence. |
+| Factual production        | Not complete  | No reviewed real-data factual release has been activated, and the release code was removed on 2026-12-30.                                                                                                                                                                                                                                                              |
 
 The remaining work proceeds through these independently verifiable gates:
 
@@ -2673,8 +2531,8 @@ The remaining work proceeds through these independently verifiable gates:
    own custody id as `promotedCustodyIds` (migration 0274: `outcome_current_canonical_pick_custody`,
    checked on insert and at promotion, ignored by the unusable-record count) and written as nothing,
    counted as `promotedCustodyCount`; writing it would collide with the canonical row. One whose facts
-   differ is not recorded and still refuses. A deferred-lineage promotion is excluded from the
-   promotion-backed corpus scope and refused as a member, so nothing deferred is ever published.
+   differ is not recorded and still refuses. The database refuses a deferred-lineage
+   promotion as a corpus member, so nothing deferred can be published.
    Reversal is later reviewed lineage or a new candidate without the deferral.
 
    **Provider-stated pick outcomes** (`pick_disposition`, Draftguru trade parser v2) are kept apart
@@ -3240,13 +3098,10 @@ reconciliation, and factual website/API release parity, migration and restore re
 contracts, responsive and accessibility evidence, operational alerts, rollback exercises, and
 representative production reads/jobs all pass.
 
-Passing the factual manifest and lifecycle fixture tests proves content integrity, transition rules,
-stale-revision rejection, exact selection, and no-fallback withdrawal behavior. The disposable
-fitzRoy factual-release rehearsal additionally proves the implemented PostgreSQL transactions and
-local API, projection, export, and archive-page parity against its deterministic candidate. Neither
-that fixture lifecycle nor the separate governed local capture proves complete human review, parity
-against a fully reconciled real corpus, hosted cache invalidation, hosted backup/restore, disaster
-recovery, or a production release.
+The disposable fitzRoy rehearsal proves the implemented PostgreSQL transactions against its
+deterministic candidate. Neither it nor the separate governed local capture proves complete human
+review, parity against a fully reconciled real corpus, hosted backup/restore, disaster recovery, or a
+production release.
 
 Selecting the isolated target in design does not mean it is provisioned, ready, authoritative, or
 approved. The current external blockers are exact machine-recorded source decisions and field uses,
@@ -3278,7 +3133,7 @@ development workbook grades. Trade grades come from the value lines ([Value line
 ### Special-entitlement factual dates and corrections
 
 Reviewed external promotion preserves year-only trade occurrences as a null day plus the retained
-season year. Factual archive readers retain that precision. The existing canonical event-version
+season year. The existing canonical event-version
 owner remains responsible for promotions and supersession.
 
 Migrations `0152` through `0159` add reviewed issuing awards, canonical custody, activation/exercise,
@@ -3302,12 +3157,6 @@ rejects canonical supersession that strands current custody or exercise. Depende
 and event insertion share the canonical event lock so concurrent admission cannot evade this check.
 Contended dependency authentication or recursive history readback raises SQLSTATE `40001`; the
 caller must roll back and retry the whole operation, never continue a partially failed transaction.
-
-Private factual release assembly retains historical snapshots and follows reviewed identity chains
-to current facts. Withdrawn current authority prevents fresh assembly; it cannot revive an old
-approval. Already sealed archives remain immutable. Public selected-archive reads select the latest
-version within that archive, rather than using mutable global currentness to rewrite an old archive.
-Private entitlement approvals and lifecycle details are not added to the public projection.
 
 These persistence and fixture checks do not establish genuine admission, public activation or
 scientific eligibility. Genuine data must still pass the existing target, provenance, source,
