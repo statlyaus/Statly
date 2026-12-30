@@ -209,6 +209,17 @@ export const DraftRealtimeStatePayloadSchema = z.object({
 
 export type DraftRealtimeStatePayload = z.infer<typeof DraftRealtimeStatePayloadSchema>;
 
+/**
+ * The state without the board, for broadcasts whose readers use only its status, turn and clock.
+ * The board's keys stay as empty arrays because servers on older code require them; an empty array
+ * here means "not sent", never "no picks".
+ */
+export function toDraftRealtimeStateWithoutBoard(
+  state: CanonicalLiveDraftState
+): DraftRealtimeStatePayload {
+  return toDraftRealtimeStatePayload({ ...state, picks: [], participants: [] });
+}
+
 /** Full draft state, including each participant's private queue. Shared room state omits the queue (see CanonicalLiveDraftState). */
 export interface LiveDraftState {
   leagueId: string;
