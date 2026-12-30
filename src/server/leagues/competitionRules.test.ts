@@ -40,7 +40,7 @@ describe('competition rules', () => {
       teamCount: 5,
       categories: [...categories],
       lineupSlots,
-      rosterSize: 20,
+      rosterCapacity: 20,
     });
 
     expect(issues).toContainEqual({
@@ -55,7 +55,7 @@ describe('competition rules', () => {
       teamCount: 5,
       categories: [...categories],
       lineupSlots,
-      rosterSize: 20,
+      rosterCapacity: 20,
     });
 
     expect(issues).toEqual([]);

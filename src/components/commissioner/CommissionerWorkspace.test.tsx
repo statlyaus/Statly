@@ -20,12 +20,27 @@ function league(overrides: Partial<CommissionerLeague> = {}): CommissionerLeague
     name: 'Keepers League',
     inviteCode: 'KEEP01',
     maxTeams: 8,
+    joinStatus: 'open',
     memberRemovalOpen: true,
     memberRemovalClosedReason: null,
     nextSeason: null,
     members: [
-      { userId: 'owner', teamName: 'Owner FC', managerName: 'Olive', isOwner: true, joinedAt },
-      { userId: 'alpha', teamName: 'Alpha FC', managerName: 'Alex', isOwner: false, joinedAt },
+      {
+        userId: 'owner',
+        teamName: 'Owner FC',
+        managerName: 'Olive',
+        isOwner: true,
+        isCoCommissioner: false,
+        joinedAt,
+      },
+      {
+        userId: 'alpha',
+        teamName: 'Alpha FC',
+        managerName: 'Alex',
+        isOwner: false,
+        isCoCommissioner: false,
+        joinedAt,
+      },
     ],
     ...overrides,
   };
@@ -61,6 +76,68 @@ describe('CommissionerWorkspace', () => {
       'href',
       '/leagues/league-1?tab=league-settings'
     );
+  });
+
+  it.each([
+    ['competition_published', 'The fixtures are set, so no one else can join.'],
+    ['draft_started', 'The draft has started, so no one else can join.'],
+    ['full', 'Every spot is taken, so no one else can join.'],
+  ] as const)('swaps the invite for the reason once joining closes (%s)', (joinStatus, reason) => {
+    render(
+      <CommissionerWorkspace leagues={[league({ joinStatus })]} selectedLeagueId="league-1" />
+    );
+
+    expect(screen.getByText(reason)).toBeInTheDocument();
+    expect(screen.queryByText('KEEP01')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Share invite' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New invite code' })).not.toBeInTheDocument();
+  });
+
+  it('makes a manager a co-commissioner and takes it back, each after a confirmation', async () => {
+    mocks.fetchApi.mockResolvedValue({ success: true, data: { role: 'admin' } });
+    const { rerender } = render(
+      <CommissionerWorkspace leagues={[league()]} selectedLeagueId="league-1" />
+    );
+    const row = () => within(memberRow('Alpha FC'));
+
+    fireEvent.click(row().getByRole('button', { name: 'Make co-commissioner: Alpha FC' }));
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('fix rosters including yours');
+    expect(mocks.fetchApi).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Make co-commissioner' }));
+
+    expect(await screen.findByText('Alpha FC is now a co-commissioner.')).toBeInTheDocument();
+    expect(mocks.fetchApi).toHaveBeenLastCalledWith('leagues/league-1/members', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'updateMember',
+        updates: { role: 'admin' },
+        targetUserId: 'alpha',
+      }),
+    });
+    expect(mocks.refresh).toHaveBeenCalled();
+
+    const base = league();
+    rerender(
+      <CommissionerWorkspace
+        leagues={[
+          league({ members: [base.members[0], { ...base.members[1], isCoCommissioner: true }] }),
+        ]}
+        selectedLeagueId="league-1"
+      />
+    );
+    expect(memberRow('Alpha FC')).toHaveTextContent('Alex · Co-commissioner');
+    fireEvent.click(row().getByRole('button', { name: 'Remove co-commissioner: Alpha FC' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove co-commissioner' }));
+
+    expect(await screen.findByText('Alpha FC is no longer a co-commissioner.')).toBeInTheDocument();
+    expect(mocks.fetchApi).toHaveBeenLastCalledWith('leagues/league-1/members', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'updateMember',
+        updates: { role: 'member' },
+        targetUserId: 'alpha',
+      }),
+    });
   });
 
   it('removes a manager after confirmation and refreshes the persisted list', async () => {

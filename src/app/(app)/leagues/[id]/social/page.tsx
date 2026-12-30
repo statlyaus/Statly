@@ -6,6 +6,7 @@ import { NotLeagueMember } from '@/components/league/NotLeagueMember';
 import { getLeagueSettingsAccess, isLeaguePreDraft } from '@/components/league/leagueTabModel';
 import { loadAuthorizedLeagueDetail } from '@/server/leagues/leagueDetail';
 import { loadMemberLeagueOptions } from '@/server/leagues/memberLeagueOptions';
+import { loadAuthorizedLeagueTradeDigest } from '@/server/leagues/trades/tradeReadModel';
 
 import SocialPageClient from './SocialPageClient';
 
@@ -46,6 +47,11 @@ export default async function LeagueSocialPage({
   if (!result.ok) throw new Error('League social could not be loaded.');
   if (!result.league) notFound();
 
+  // The badge is a hint, so the page opens without it when the count cannot be read.
+  const tradeDigest = await loadAuthorizedLeagueTradeDigest({ leagueId: id, userId }).catch(
+    () => null
+  );
+
   return (
     <SocialPageClient
       leagueId={id}
@@ -56,6 +62,7 @@ export default async function LeagueSocialPage({
         result.members.find((member) => member.userId === userId),
         userId
       )}
+      tradeBadgeCount={tradeDigest?.actionRequired}
       userId={userId}
       initialView={query.view === 'board' || query.view === 'activity' ? query.view : 'chat'}
       initialPostId={query.post}

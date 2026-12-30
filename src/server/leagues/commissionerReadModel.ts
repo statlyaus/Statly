@@ -3,8 +3,10 @@ import { LeagueRole } from '@prisma/client';
 
 import { prisma as defaultPrisma } from '@/lib/prisma';
 import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
+import type { LeagueJoinStatus } from '@/types/leagues';
 
 import { isActivePrismaMembership } from './activeMembership';
+import { leagueJoinStatus } from './joinStatus';
 import { memberRemovalBlock } from './memberCommands';
 import { loadSeasonRolloverState, seasonRolloverLeagueSelect } from './seasonRollover';
 
@@ -13,6 +15,7 @@ export interface CommissionerLeagueMember {
   teamName: string;
   managerName: string | null;
   isOwner: boolean;
+  isCoCommissioner: boolean;
   joinedAt: string;
 }
 
@@ -30,6 +33,8 @@ export interface CommissionerLeague {
   name: string;
   inviteCode: string;
   maxTeams: number;
+  /** Whether the invite code still lets anyone in. */
+  joinStatus: LeagueJoinStatus;
   /** Mirrors the removeLeagueMember rule so the page can explain it; the command still enforces it. */
   memberRemovalOpen: boolean;
   /** Why removal is closed (the command's own message), or null while it is open. */
@@ -67,6 +72,7 @@ const commissionerLeagueSelect = {
       role: true,
       isActive: true,
       status: true,
+      isCoCommissioner: true,
       joinedAt: true,
       user: { select: { displayName: true } },
     },
@@ -116,19 +122,29 @@ export async function loadCommissionerLeagues(
   const nextSeasons = await Promise.all(
     leagues.map((league) => loadNextSeason(client, league, now))
   );
-  return leagues.map((league, index) => ({
-    id: league.id,
-    name: league.name,
-    inviteCode: league.inviteCode,
-    maxTeams: league.settings.maxTeams,
-    ...memberRemovalState(activeSeasonDraftOf(league), league.settings.competitionPublishedAt),
-    nextSeason: nextSeasons[index],
-    members: league.members.filter(isActivePrismaMembership).map((member) => ({
-      userId: member.userId,
-      teamName: member.teamName,
-      managerName: member.user?.displayName ?? null,
-      isOwner: member.role === LeagueRole.OWNER || member.userId === userId,
-      joinedAt: member.joinedAt.toISOString(),
-    })),
-  }));
+  return leagues.map((league, index) => {
+    const draft = activeSeasonDraftOf(league);
+    const activeMembers = league.members.filter(isActivePrismaMembership);
+    return {
+      id: league.id,
+      name: league.name,
+      inviteCode: league.inviteCode,
+      maxTeams: league.settings.maxTeams,
+      joinStatus: leagueJoinStatus({
+        draft,
+        settings: league.settings,
+        activeMemberCount: activeMembers.length,
+      }),
+      ...memberRemovalState(draft, league.settings.competitionPublishedAt),
+      nextSeason: nextSeasons[index],
+      members: activeMembers.map((member) => ({
+        userId: member.userId,
+        teamName: member.teamName,
+        managerName: member.user?.displayName ?? null,
+        isOwner: member.role === LeagueRole.OWNER || member.userId === userId,
+        isCoCommissioner: member.isCoCommissioner,
+        joinedAt: member.joinedAt.toISOString(),
+      })),
+    };
+  });
 }

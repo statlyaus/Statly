@@ -12,6 +12,7 @@ function member(overrides: Record<string, unknown>) {
     role: LeagueRole.MANAGER,
     isActive: true,
     status: 'ACTIVE',
+    isCoCommissioner: false,
     draftSlot: 1,
     joinedAt,
     user: { displayName: 'Manager' },
@@ -40,7 +41,7 @@ describe('loadCommissionerLeagues', () => {
         id: 'league-open',
         name: 'Open League',
         inviteCode: 'OPEN1',
-        settings: { maxTeams: 8 },
+        settings: { maxTeams: 8, competitionStatus: 'SETUP' },
         drafts: [
           {
             status: DraftStatus.SCHEDULED,
@@ -52,7 +53,13 @@ describe('loadCommissionerLeagues', () => {
         members: [
           member({ userId: 'owner', teamName: 'Owner FC', role: LeagueRole.OWNER, draftSlot: 1 }),
           member({ userId: 'gone', teamName: 'Gone FC', isActive: false, status: 'removed' }),
-          member({ userId: 'alpha', teamName: 'Alpha FC', draftSlot: 2, user: null }),
+          member({
+            userId: 'alpha',
+            teamName: 'Alpha FC',
+            draftSlot: 2,
+            user: null,
+            isCoCommissioner: true,
+          }),
         ],
       },
       {
@@ -81,6 +88,7 @@ describe('loadCommissionerLeagues', () => {
         name: 'Open League',
         inviteCode: 'OPEN1',
         maxTeams: 8,
+        joinStatus: 'open',
         memberRemovalOpen: true,
         memberRemovalClosedReason: null,
         nextSeason: null,
@@ -90,6 +98,7 @@ describe('loadCommissionerLeagues', () => {
             teamName: 'Owner FC',
             managerName: 'Manager',
             isOwner: true,
+            isCoCommissioner: false,
             joinedAt: joinedAt.toISOString(),
           },
           {
@@ -97,6 +106,7 @@ describe('loadCommissionerLeagues', () => {
             teamName: 'Alpha FC',
             managerName: null,
             isOwner: false,
+            isCoCommissioner: true,
             joinedAt: joinedAt.toISOString(),
           },
         ],
@@ -106,6 +116,7 @@ describe('loadCommissionerLeagues', () => {
         name: 'Drafted League',
         inviteCode: 'DRAFT1',
         maxTeams: 4,
+        joinStatus: 'draft_started',
         memberRemovalOpen: false,
         memberRemovalClosedReason: 'Managers can only be removed before the draft starts.',
         nextSeason: null,
@@ -115,6 +126,7 @@ describe('loadCommissionerLeagues', () => {
             teamName: 'Team',
             managerName: 'Manager',
             isOwner: true,
+            isCoCommissioner: false,
             joinedAt: joinedAt.toISOString(),
           },
         ],
@@ -128,7 +140,7 @@ describe('loadCommissionerLeagues', () => {
         id: 'league-published',
         name: 'Published League',
         inviteCode: 'PUB1',
-        settings: { maxTeams: 8, competitionPublishedAt: joinedAt },
+        settings: { maxTeams: 8, competitionStatus: 'PENDING', competitionPublishedAt: joinedAt },
         drafts: [],
         members: [member({ userId: 'owner', role: LeagueRole.OWNER })],
       },
@@ -137,6 +149,7 @@ describe('loadCommissionerLeagues', () => {
     const [league] = await loadCommissionerLeagues('owner', client);
 
     expect(league).toMatchObject({
+      joinStatus: 'competition_published',
       memberRemovalOpen: false,
       memberRemovalClosedReason:
         'The season is published, so managers can no longer be removed or leave.',

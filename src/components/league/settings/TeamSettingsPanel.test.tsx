@@ -42,3 +42,29 @@ it.each([
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Something broke.');
 });
+
+it('reports an unsaved team name or social switch, and nothing once it is back as saved', () => {
+  const onUnsavedChange = vi.fn();
+  const { unmount } = render(
+    <TeamSettingsPanel
+      league={league}
+      currentUserId="user-2"
+      currentMember={currentMember}
+      onUnsavedChange={onUnsavedChange}
+    />
+  );
+  expect(onUnsavedChange).toHaveBeenLastCalledWith(false);
+
+  const name = screen.getByLabelText('Team name');
+  fireEvent.change(name, { target: { value: 'Third Team' } });
+  expect(onUnsavedChange).toHaveBeenLastCalledWith(true);
+  fireEvent.change(name, { target: { value: 'Second Team' } });
+  expect(onUnsavedChange).toHaveBeenLastCalledWith(false);
+
+  const mentions = screen.getByRole('checkbox', { name: /Mentions/ });
+  fireEvent.click(mentions);
+  expect(onUnsavedChange).toHaveBeenLastCalledWith(true);
+
+  unmount();
+  expect(onUnsavedChange).toHaveBeenLastCalledWith(false);
+});

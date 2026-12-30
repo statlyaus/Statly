@@ -28,6 +28,7 @@ import {
   deleteSocialPost,
   deleteSocialReply,
   editSocialMessage,
+  reportSocialContent,
 } from '@/server/leagues/social/socialCommands';
 import { listLeagueNotifications } from '@/server/leagues/social/socialNotifications';
 import { getLeagueSocialSummary } from '@/server/leagues/social/socialQueries';
@@ -247,10 +248,40 @@ describe('league notifications', () => {
     ]);
   });
 
+  it('shows a manager the reports waiting for them in the top-bar bell, and nobody else', async () => {
+    const theirs = await createSocialMessage(LEAGUE, BEN, {
+      content: 'Reported words',
+      idempotencyKey: key(),
+    });
+    await reportSocialContent(LEAGUE, CAL, {
+      contentType: 'message',
+      contentId: theirs.id,
+      reason: 'other',
+    });
+
+    expect(await topBarBell(ANN)).toMatchObject({
+      unread: 1,
+      toReview: 1,
+      items: [
+        {
+          kind: 'REPORT',
+          title: 'One report to review',
+          leagueName: 'Notices',
+          href: `/leagues/${LEAGUE}/social/reports`,
+          read: false,
+        },
+      ],
+    });
+    expect(await topBarBell(CAL)).toMatchObject({ unread: 0, items: [] });
+
+    await deleteSocialMessage(LEAGUE, BEN, theirs.id);
+    expect(await topBarBell(ANN)).toEqual({ unread: 0, toReview: 0, items: [] });
+  });
+
   it("leaves an earlier season's notices out of the top-bar bell and its mark-read", async () => {
     await annPost('Last season');
     await activateLeagueSeason(prisma, LEAGUE, 2027);
-    expect(await topBarBell(BEN)).toEqual({ unread: 0, items: [] });
+    expect(await topBarBell(BEN)).toEqual({ unread: 0, toReview: 0, items: [] });
 
     await annPost('This season');
     expect(await topBarBell(BEN)).toMatchObject({ unread: 1, items: [{ title: 'This season' }] });

@@ -14,6 +14,7 @@ import type {
 } from '@/types/social';
 
 import type { SocialMemberPermissions } from './LeagueChatPanel';
+import OwnThreadContent from './OwnThreadContent';
 import SafeSocialText from './SafeSocialText';
 import SocialAuthor from './SocialAuthor';
 import SocialBlockButton from './SocialBlockButton';
@@ -36,6 +37,11 @@ export interface PostThreadActions {
   onLoadMore: () => Promise<void> | void;
   onReply: (body: string, idempotencyKey: string) => Promise<void>;
   onUpdatePost: (input: { isPinned?: boolean; isLocked?: boolean }) => Promise<void>;
+  /** Both are for the coach who wrote it; the server refuses anyone else. */
+  onEditPost: (input: { title: string; body: string }) => Promise<void>;
+  onDeletePost: () => Promise<void>;
+  onEditReply: (replyId: string, body: string) => Promise<void>;
+  onDeleteReply: (replyId: string) => Promise<void>;
   onRemovePost: (reason: string) => Promise<void>;
   onRemoveReply: (replyId: string, reason: string) => Promise<void>;
   onReport: (
@@ -77,6 +83,10 @@ export default function PostThread({
     onLoadMore,
     onReply,
     onUpdatePost,
+    onEditPost,
+    onDeletePost,
+    onEditReply,
+    onDeleteReply,
     onRemovePost,
     onRemoveReply,
     onReport,
@@ -86,6 +96,8 @@ export default function PostThread({
   const [moderating, setModerating] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const muted = Boolean(mutedUntil && new Date(mutedUntil).getTime() > Date.now());
+
+  const canEditOwn = canPublish && !muted;
 
   async function handleReply(body: string, idempotencyKey: string): Promise<void> {
     setReplying(true);
@@ -189,7 +201,7 @@ export default function PostThread({
               >
                 {post.isLocked ? 'Unlock' : 'Lock'} discussion
               </button>
-              {!post.deletedAt ? (
+              {!post.deletedAt && !post.isOwn ? (
                 <SocialRemoveButton
                   label="discussion"
                   onRemove={(reason) => handleModeration(() => onRemovePost(reason))}
@@ -217,6 +229,18 @@ export default function PostThread({
           </div>
           {post.moderationStatus === 'removed' || post.deletedAt ? (
             <p className="mt-4 text-sm italic text-muted-foreground">Post removed</p>
+          ) : post.isOwn ? (
+            <OwnThreadContent
+              noun="post"
+              title={post.title}
+              body={post.body}
+              maxLength={10000}
+              canEdit={canEditOwn}
+              onEdit={(body, title) => onEditPost({ title, body })}
+              onDelete={onDeletePost}
+            >
+              <SafeSocialText value={post.body} className="mt-4" />
+            </OwnThreadContent>
           ) : (
             <SafeSocialText value={post.body} className="mt-4" />
           )}
@@ -274,20 +298,29 @@ export default function PostThread({
                     />
                     {reply.moderationStatus === 'removed' || reply.deletedAt ? (
                       <p className="mt-2 text-sm italic text-muted-foreground">Reply removed</p>
+                    ) : reply.isOwn ? (
+                      <OwnThreadContent
+                        noun="reply"
+                        body={reply.body}
+                        maxLength={10000}
+                        canEdit={canEditOwn}
+                        onEdit={(body) => onEditReply(reply.id, body)}
+                        onDelete={() => onDeleteReply(reply.id)}
+                      >
+                        <SafeSocialText value={reply.body} className="mt-2" />
+                      </OwnThreadContent>
                     ) : (
                       <>
                         <SafeSocialText value={reply.body} className="mt-2" />
-                        {!reply.isOwn ? (
-                          <div className="mt-2 flex justify-end">
-                            <SocialReportButton
-                              label="reply"
-                              onReport={(reason, details) =>
-                                onReport('reply', reply.id, reason, details)
-                              }
-                            />
-                            <SocialBlockButton coach={reply.author} onBlock={onBlock} />
-                          </div>
-                        ) : null}
+                        <div className="mt-2 flex justify-end">
+                          <SocialReportButton
+                            label="reply"
+                            onReport={(reason, details) =>
+                              onReport('reply', reply.id, reason, details)
+                            }
+                          />
+                          <SocialBlockButton coach={reply.author} onBlock={onBlock} />
+                        </div>
                         {canManage ? (
                           <div className="mt-2 flex justify-end">
                             <SocialRemoveButton

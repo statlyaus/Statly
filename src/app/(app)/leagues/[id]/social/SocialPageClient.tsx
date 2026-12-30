@@ -41,6 +41,7 @@ export default function SocialPageClient({
   initialPostId,
   preDraft,
   settingsAccess,
+  tradeBadgeCount,
 }: {
   leagueId: string;
   leagueName: string;
@@ -49,6 +50,8 @@ export default function SocialPageClient({
   initialPostId?: string;
   preDraft?: boolean;
   settingsAccess: LeagueSettingsAccess;
+  /** Trades waiting on this coach, counted as on the league page. */
+  tradeBadgeCount?: number;
 }): React.JSX.Element {
   const router = useRouter();
   const social = useLeagueSocialWidget();
@@ -60,10 +63,12 @@ export default function SocialPageClient({
       : `/leagues/${encodedLeagueId}?tab=${tabId}`;
 
   const tabGroups = groupLeagueTabs(
-    buildLeagueTabs({ leagueId, socialUnread, access: settingsAccess }).map((tab) => ({
-      ...tab,
-      href: tab.href ?? leagueTabHref(tab.id),
-    }))
+    buildLeagueTabs({ leagueId, socialUnread, access: settingsAccess, tradeBadgeCount }).map(
+      (tab) => ({
+        ...tab,
+        href: tab.href ?? leagueTabHref(tab.id),
+      })
+    )
   );
   const activeTab = VIEW_TO_TAB[initialView];
 
@@ -85,7 +90,12 @@ export default function SocialPageClient({
           <ArrowLeft className="size-4" aria-hidden="true" />
           Back to {leagueName}
         </Link>
-        <LeagueTabNav activeTab={activeTab} tabGroups={tabGroups} onTabChange={handleTabChange} />
+        <LeagueTabNav
+          activeTab={activeTab}
+          tabGroups={tabGroups}
+          onTabChange={handleTabChange}
+          preDraft={preDraft}
+        />
         <LeaguePhoneTabBar
           activeTab={activeTab}
           tabGroups={tabGroups}
@@ -97,6 +107,10 @@ export default function SocialPageClient({
           currentUserId={userId}
           view={initialView}
           initialPostId={initialPostId}
+          onClosePost={() => {
+            if (initialPostId)
+              router.replace(getSocialTabHref(leagueId, 'posts'), { scroll: false });
+          }}
           onDiscussActivity={(activity) =>
             social.open({ view: 'chat', context: activityDiscussionContext(activity) })
           }

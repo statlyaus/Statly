@@ -5,6 +5,8 @@ import { useId, useState } from 'react';
 import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import type { SocialNotificationPreferences } from '@/types/social';
 
+import { useReportUnsaved, type UnsavedChange } from '../settings/useReportUnsaved';
+
 const preferenceLabels: Array<{
   key: keyof SocialNotificationPreferences;
   label: string;
@@ -51,16 +53,22 @@ export default function SocialPreferencesPanel({
   preferences,
   onSave,
   onClose,
+  onUnsavedChange,
 }: {
   preferences: SocialNotificationPreferences;
   onSave: (preferences: SocialNotificationPreferences) => Promise<void>;
   onClose?: () => void;
+  onUnsavedChange?: UnsavedChange;
 }): React.JSX.Element {
   const [draft, setDraft] = useState(preferences);
   const fieldPrefix = useId();
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useReportUnsaved(
+    preferenceLabels.some(({ key }) => draft[key] !== preferences[key]),
+    onUnsavedChange
+  );
 
   async function save(): Promise<void> {
     setSaving(true);

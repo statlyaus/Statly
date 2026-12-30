@@ -46,6 +46,8 @@ const league: League = {
   },
   createdAt: '2026-06-01T00:00:00.000Z',
   status: 'preseason',
+  joinStatus: 'open',
+  memberRemovalOpen: true,
 };
 
 const ownerMember: LeagueMember = {
@@ -185,5 +187,20 @@ describe('LeagueTabs manage teams tab', () => {
     expect(
       await screen.findByRole('button', { name: 'Claim link copied for Bontempelli FC' })
     ).toBeInTheDocument();
+  });
+
+  it('offers no Remove once the server would refuse it, and names the co-commissioner', () => {
+    authenticatedFetchMock.mockResolvedValue({ ok: false });
+    render(
+      <LeagueTabs
+        league={{ ...league, memberRemovalOpen: false }}
+        members={[ownerMember, { ...removableMember, isCoCommissioner: true }]}
+        currentUserId={ownerMember.userId}
+      />
+    );
+
+    expect(screen.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument();
+    const table = screen.getByRole('region', { name: 'League teams' });
+    expect(within(table).getByText('Co-commissioner')).toBeInTheDocument();
   });
 });

@@ -15,10 +15,16 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 
 function applyRead(list: GlobalNotificationList, request: MarkReadRequest): GlobalNotificationList {
   const isRead = (id: string) => 'all' in request || request.ids.includes(id);
-  const newlyRead = list.items.filter((item) => !item.read && isRead(item.id)).length;
+  const newlyRead = list.items.filter(
+    (item) => item.kind !== 'REPORT' && !item.read && isRead(item.id)
+  ).length;
   return {
-    unread: 'all' in request ? 0 : Math.max(0, list.unread - newlyRead),
-    items: list.items.map((item) => (isRead(item.id) ? { ...item, read: true } : item)),
+    ...list,
+    unread: 'all' in request ? list.toReview : Math.max(0, list.unread - newlyRead),
+    // Reports to review stay unread until they are handled.
+    items: list.items.map((item) =>
+      item.kind !== 'REPORT' && isRead(item.id) ? { ...item, read: true } : item
+    ),
   };
 }
 
@@ -63,7 +69,7 @@ export function GlobalNotificationBell({
       >
         <div className="flex items-center justify-between gap-2 pb-2">
           <h2 className="heading-card">Notifications</h2>
-          {unread > 0 ? (
+          {unread > (list?.toReview ?? 0) ? (
             <button
               type="button"
               className={buttonStyles({ variant: 'ghost', size: 'sm' })}
@@ -97,7 +103,7 @@ export function GlobalNotificationBell({
                 <Link
                   href={item.href}
                   onClick={() => {
-                    if (!item.read) void markRead({ ids: [item.id] });
+                    if (!item.read && item.kind !== 'REPORT') void markRead({ ids: [item.id] });
                     onOpenChange(false);
                   }}
                   className={`block rounded-cut px-2 py-2.5 text-sm transition-colors hover:bg-secondary ${focusInset} ${

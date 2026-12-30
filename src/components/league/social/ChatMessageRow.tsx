@@ -14,16 +14,13 @@ import {
 
 import DiscussionContextCard from './DiscussionContextCard';
 import GiphyMessageMedia from './GiphyMessageMedia';
+import { destructiveQuietButton, quietButton } from './chatButtonStyles';
 import { MessageDeleteConfirm, MessageEditForm } from './OwnMessageControls';
 import SafeSocialText from './SafeSocialText';
 import { formatSocialTime, MemberTag } from './SocialAuthor';
 import SocialBlockButton from './SocialBlockButton';
 import SocialRemoveButton from './SocialRemoveButton';
 import SocialReportButton from './SocialReportButton';
-
-const quietButton = `inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent ${focusOutline}`;
-
-const destructiveQuietButton = `inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-destructive-text transition-colors hover:bg-destructive-soft active:bg-accent ${focusOutline}`;
 
 /** The report form, and the confirmations of a block or a removal, open above this row. */
 const DIALOG = '[role="dialog"], [role="alertdialog"]';
@@ -189,7 +186,9 @@ export default function ChatMessageRow({
                   Mentions you
                 </span>
               ) : null}
-              {message.context ? <DiscussionContextCard context={message.context} /> : null}
+              {message.context ? (
+                <DiscussionContextCard context={message.context} leagueId={message.leagueId} />
+              ) : null}
               {editing && onEdit ? (
                 <MessageEditForm
                   // Mentions edit as `@Team Name` and go back to tokens on save.

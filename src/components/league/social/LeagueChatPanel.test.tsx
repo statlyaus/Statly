@@ -233,8 +233,10 @@ describe('LeagueChatPanel', () => {
       idempotencyKey: expect.stringMatching(/^chat:/),
     });
     expect(onClearComposerContext).toHaveBeenCalledTimes(1);
+    // While it is being written the card is not a link, so a press cannot leave the message behind.
     expect(screen.getByText('Jordan Example')).toBeInTheDocument();
-    expect(screen.getByText('Available')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Jordan Example' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Available')).not.toBeInTheDocument();
   });
 
   it('shows a read-only explanation without composer affordances before standards acceptance', () => {

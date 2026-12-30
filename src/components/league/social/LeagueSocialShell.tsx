@@ -38,6 +38,8 @@ export interface LeagueSocialShellProps {
   /** The one view this screen shows: league chat, the message board (Posts) or Activity. */
   view?: LeagueSocialView;
   initialPostId?: string;
+  /** The reader went back to the list, so a page that names the post in its address can drop it. */
+  onClosePost?: () => void;
   className?: string;
   title?: string;
   showHeader?: boolean;
@@ -82,6 +84,7 @@ export default function LeagueSocialShell({
   currentUserId,
   view = 'chat',
   initialPostId,
+  onClosePost,
   className = '',
   title = 'League social',
   showHeader = true,
@@ -130,6 +133,8 @@ export default function LeagueSocialShell({
 
   const { loadReplies } = controller;
   useEffect(() => {
+    // Cleared with the address, so the same link opens the same post again.
+    if (!initialPostId) loadedInitialPostRef.current = null;
     if (!initialPostId || loadedInitialPostRef.current === initialPostId) return;
     loadedInitialPostRef.current = initialPostId;
     setSelectedPostId(initialPostId);
@@ -479,6 +484,7 @@ export default function LeagueSocialShell({
               onBack: () => {
                 handleLatestVisibleChange('board', false);
                 setSelectedPostId(null);
+                onClosePost?.();
               },
               onRetry: () => controller.loadReplies(selectedPost.id),
               onLoadMore: () => controller.loadReplies(selectedPost.id, true),
@@ -487,6 +493,14 @@ export default function LeagueSocialShell({
               onUpdatePost: async (input) => {
                 await controller.updatePost(selectedPost.id, input);
               },
+              onEditPost: async (input) => {
+                await controller.updatePost(selectedPost.id, input);
+              },
+              onDeletePost: async () => {
+                await controller.deletePost(selectedPost.id);
+              },
+              onEditReply: controller.editReply,
+              onDeleteReply: controller.deleteReply,
               onRemovePost: (reason) => controller.moderateContent('post', selectedPost.id, reason),
               onRemoveReply: (replyId, reason) =>
                 controller.moderateContent('reply', replyId, reason),

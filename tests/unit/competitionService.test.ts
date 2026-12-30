@@ -217,6 +217,36 @@ describe('publishCompetition', () => {
     expect(etlMocks.getRoundMatches).toHaveBeenCalledWith(2025, 1);
   });
 
+  it.each([
+    { benchSize: 4, published: true },
+    { benchSize: 3, published: false },
+  ])(
+    'counts the bench as roster room for the default lineup ($benchSize bench)',
+    async ({ benchSize, published }) => {
+      const league = await prismaMocks.league.findUnique();
+      // What createLeagueService gives every new league: 18 spots and a 4-player bench.
+      prismaMocks.league.findUnique.mockResolvedValue({
+        ...league,
+        settings: { ...league.settings, rosterSize: 18, benchSize },
+      });
+
+      const result = await publishCompetition({
+        leagueId: 'league-1',
+        actorMemberId: 'member-owner',
+        rules,
+      });
+
+      if (published) expect(result.ok).toBe(true);
+      else
+        expect(result).toEqual({
+          ok: false,
+          errors: [
+            'The lineup and interchange need 22 players, and a roster holds 21. Raise the roster limits or use fewer lineup or interchange spots.',
+          ],
+        });
+    }
+  );
+
   it('publishes editable manual round shells without generating round-robin matchups', async () => {
     const result = await publishCompetition({
       leagueId: 'league-1',

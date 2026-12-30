@@ -24,6 +24,7 @@ describe('GlobalNotificationBell', () => {
             success: true,
             data: {
               unread: 2,
+              toReview: 0,
               items: [
                 {
                   id: 'n-1',
@@ -187,5 +188,42 @@ describe('GlobalNotificationBell', () => {
       'Unread. AFL Legends · Reply'
     );
     expect(screen.getByRole('link', { name: /Notice b/ })).not.toHaveTextContent('Unread');
+  });
+
+  it('keeps reports to review counted until they are handled, and links to them', async () => {
+    const user = userEvent.setup();
+    authenticatedFetchMock.mockImplementation(async () =>
+      Response.json({
+        success: true,
+        data: {
+          unread: 2,
+          toReview: 2,
+          items: [
+            {
+              id: 'reports-to-review:league-1',
+              leagueId: 'league-1',
+              leagueName: 'AFL Legends',
+              kind: 'REPORT',
+              title: '2 reports to review',
+              href: '/leagues/league-1/social/reports',
+              createdAt: '2026-04-10T10:00:00.000Z',
+              read: false,
+            },
+          ],
+        },
+      })
+    );
+    render(<GlobalNotificationBell currentUserId="user-1" />);
+
+    await user.click(await screen.findByRole('button', { name: 'All notifications, 2 unread' }));
+    const link = await screen.findByRole('link', { name: /2 reports to review/ });
+    expect(link).toHaveAttribute('href', '/leagues/league-1/social/reports');
+    expect(screen.queryByRole('button', { name: 'Mark all read' })).not.toBeInTheDocument();
+
+    link.addEventListener('click', (event) => event.preventDefault());
+    await user.click(link);
+    expect(authenticatedFetchMock.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(
+      false
+    );
   });
 });

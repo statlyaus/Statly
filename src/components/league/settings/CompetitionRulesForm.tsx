@@ -51,13 +51,18 @@ export function CompetitionRulesForm({
 
   async function handlePublish(): Promise<void> {
     const unclaimed = await countUnclaimedTeams();
+    const openSpots = snapshot.maxTeams - snapshot.teamCount;
+    const joiningCloses =
+      openSpots > 0
+        ? ` No one can join after this, so your ${openSpots === 1 ? 'open spot stays' : `${openSpots} open spots stay`} empty.`
+        : '';
     const shutOut =
       unclaimed > 0
         ? ` ${unclaimed} imported ${unclaimed === 1 ? 'team has' : 'teams have'} not been claimed. Publish now and ${unclaimed === 1 ? 'its coach' : 'their coaches'} can no longer join, so send the invite link first if you still want ${unclaimed === 1 ? 'that team' : 'those teams'} in.`
         : '';
     const confirmed = await confirm({
       title: 'Publish competition?',
-      description: `Publishing generates the schedule and permanently locks competition and scoring rules. This cannot be undone.${shutOut}`,
+      description: `Publishing generates the schedule and permanently locks competition and scoring rules. This cannot be undone.${joiningCloses}${shutOut}`,
       confirmLabel: 'Publish competition',
     });
     if (!confirmed) return;

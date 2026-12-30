@@ -1,10 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 
 import LeagueSocialPage from '@/app/(app)/leagues/[id]/social/page';
 
-const mocks = vi.hoisted(() => ({ userId: 'owner-user' }));
+const mocks = vi.hoisted(() => ({ userId: 'owner-user', status: 'completed' }));
 
 vi.mock('next/navigation', () => ({
   notFound: vi.fn(),
@@ -22,13 +22,16 @@ vi.mock('@/server/leagues/memberLeagueOptions', () => ({ loadMemberLeagueOptions
 vi.mock('@/server/leagues/leagueDetail', () => ({
   loadAuthorizedLeagueDetail: async () => ({
     ok: true,
-    league: { id: 'league-1', name: 'Access League', ownerId: 'owner-user', status: 'completed' },
+    league: { id: 'league-1', name: 'Access League', ownerId: 'owner-user', status: mocks.status },
     members: [
       { id: 'm1', userId: 'owner-user', role: 'owner', isCoCommissioner: false },
       { id: 'm2', userId: 'co-user', role: 'member', isCoCommissioner: true },
       { id: 'm3', userId: 'member-user', role: 'member', isCoCommissioner: false },
     ],
   }),
+}));
+vi.mock('@/server/leagues/trades/tradeReadModel', () => ({
+  loadAuthorizedLeagueTradeDigest: async () => ({ actionRequired: 3, pending: 3, recent: [] }),
 }));
 vi.mock('@/components/league/social', () => ({ LeagueSocialShell: () => null }));
 vi.mock('@/components/league/social/LeagueSocialWidgetProvider', () => ({
@@ -68,4 +71,24 @@ it.each([
     'href',
     '/leagues/league-1/social?view=board'
   );
+});
+
+it.each([
+  ['completed', ['Overview', 'My Team', 'Matchups', 'Standings', 'Waivers', 'Trades 3 pending']],
+  ['preseason', ['Overview', 'Players', 'Draft', 'Teams', 'My Team', 'Waivers']],
+])('shows the tabs the league page shows (%s)', async (status, expected) => {
+  mocks.status = status;
+  render(
+    await LeagueSocialPage({
+      params: Promise.resolve({ id: 'league-1' }),
+      searchParams: Promise.resolve({ view: 'board' }),
+    })
+  );
+
+  const [bar] = screen.getAllByRole('navigation', { name: 'League sections' });
+  expect(within(bar).getAllByRole('link')).toHaveLength(expected.length);
+  for (const name of expected) {
+    expect(within(bar).getByRole('link', { name })).toBeInTheDocument();
+  }
+  mocks.status = 'completed';
 });

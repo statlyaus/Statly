@@ -34,14 +34,14 @@ describe('competition rule boundaries', () => {
       teamCount: 18,
       categories: [...categories],
       lineupSlots,
-      rosterSize: 20,
+      rosterCapacity: 20,
     });
     const invalidIssues = validateCompetitionRules({
       rules: { ...DEFAULT_COMPETITION_RULES, regularSeasonRounds: 19 },
       teamCount: 19,
       categories: [...categories],
       lineupSlots,
-      rosterSize: 20,
+      rosterCapacity: 20,
     });
 
     expect(validIssues.some((issue) => issue.code === 'TEAM_COUNT')).toBe(false);
@@ -63,7 +63,7 @@ describe('competition rule boundaries', () => {
       teamCount: 4,
       categories: [...categories],
       lineupSlots,
-      rosterSize: 20,
+      rosterCapacity: 20,
     });
 
     expect(issues).toContainEqual({

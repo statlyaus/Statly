@@ -7,6 +7,7 @@ import {
   type PositionLimitKey,
 } from '@/lib/draftSettings';
 import { MAX_KEEPER_COUNT } from '@/lib/keeperRules';
+import { announceLeagueChanged } from '@/components/navigation/useLeagueSwitcher';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type { useFieldErrors } from '@/components/ui/WholeNumberField';
@@ -226,6 +227,7 @@ export function useLeagueSettings({
       setSettings(saved);
       setLoadedSettings(saved);
       setSavedSettings(saved);
+      announceLeagueChanged();
       setMessage({ type: 'success', text: 'League settings saved.' });
     } catch (error) {
       if (
@@ -248,15 +250,28 @@ export function useLeagueSettings({
   const draftStructureLock = settings.locks.draftStructure;
   const teamFillPercent = Math.min(100, Math.round((memberCount / settings.league.maxTeams) * 100));
 
-  const updateFixtureGenerationMode = (fixtureGenerationMode: LeagueFixtureGenerationMode) => {
-    setSettings((current) => ({
+  // The competition rules below this form edit and save the same fixture mode, so a mode they read
+  // from the server is a saved value here too.
+  const updateFixtureGenerationMode = (
+    fixtureGenerationMode: LeagueFixtureGenerationMode,
+    saved = false
+  ) => {
+    const withMode = (current: LeagueSettingsResponse): LeagueSettingsResponse => ({
       ...current,
       scoring: { ...current.scoring, fixtureGenerationMode },
-    }));
+    });
+    setSettings(withMode);
+    if (saved) setLoadedSettings(withMode);
   };
+
+  // A co-commissioner edits only the fixture mode here, and their form never loads.
+  const hasUnsavedSettings =
+    settings.scoring.fixtureGenerationMode !== loadedSettings.scoring.fixtureGenerationMode ||
+    (settingsLoaded && JSON.stringify(settings) !== JSON.stringify(loadedSettings));
 
   return {
     settings,
+    hasUnsavedSettings,
     setSettings,
     isLoading,
     settingsLoadFailed,

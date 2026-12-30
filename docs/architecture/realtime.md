@@ -107,7 +107,12 @@ names nobody, which is how the muted member's open screens learn they can no lon
 A member can edit and delete their own chat message (`PATCH` and `DELETE` on
 `/social/messages/<id>`; the author check is in `socialCommands`). Both publish `social:moderation`
 carrying the whole message, which other browsers apply in place, recomputing whose message it is;
-any other moderation event (posts, replies, restores, mutes) reloads the snapshot.
+any other moderation event (posts, replies, restores, mutes) reloads the snapshot. A changed reply is
+also applied to its discussion if that is open, since the snapshot has no replies.
+
+A member can edit and delete their own posts and replies in the same way (`PATCH` and `DELETE` on
+`/social/posts/<id>` and `/social/replies/<id>`). A lock stops new replies only: what is already
+there can still be corrected or deleted by its author. A muted member can delete but not edit.
 
 Every path that finds a chat message by its id checks its conversation
 (`requireMessageConversationAccess` in `socialConversations`). A league chat message (or one with

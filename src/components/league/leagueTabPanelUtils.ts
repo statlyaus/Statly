@@ -33,6 +33,7 @@ export function normalizeFantasyCategoryList(
 
 export function getLeagueMemberRoleLabel(member: LeagueMember, league: League): string {
   if (member.userId === league.ownerId || member.role?.toLowerCase() === 'owner') return 'Owner';
+  if (member.isCoCommissioner) return 'Co-commissioner';
   if (member.role?.toLowerCase() === 'manager') return 'Manager';
   if (member.role?.toLowerCase() === 'commissioner') return 'Commissioner';
   return 'Member';

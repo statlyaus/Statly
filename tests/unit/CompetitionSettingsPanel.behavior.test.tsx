@@ -30,6 +30,7 @@ function competitionPayload(fixtureGenerationMode: LeagueFixtureGenerationMode) 
     data: {
       canManage: true,
       teamCount: 8,
+      maxTeams: 12,
       rosterSize: 22,
       categories: ['goals'],
       status: 'SETUP',
@@ -46,7 +47,13 @@ function response(payload: unknown, ok = true) {
   return { ok, status: ok ? 200 : 500, json: async () => payload };
 }
 
-function Harness({ leagueId }: { leagueId: string }) {
+function Harness({
+  leagueId,
+  onUnsavedChange,
+}: {
+  leagueId: string;
+  onUnsavedChange?: (unsaved: boolean) => void;
+}) {
   const [fixtureGenerationMode, setFixtureGenerationMode] =
     useState<LeagueFixtureGenerationMode>('AUTOMATIC');
 
@@ -56,6 +63,7 @@ function Harness({ leagueId }: { leagueId: string }) {
       currentUserId="user-1"
       fixtureGenerationMode={fixtureGenerationMode}
       onFixtureGenerationModeChange={setFixtureGenerationMode}
+      onUnsavedChange={onUnsavedChange}
     />
   );
 }
@@ -144,6 +152,29 @@ describe('CompetitionSettingsPanel fixture generation', () => {
     ).toBeInTheDocument();
     expect(await screen.findByText(/Fixture version 1 was published/)).toBeInTheDocument();
   });
+
+  it('reports changed rules as unsaved until they are saved', async () => {
+    authenticatedFetchMock.mockImplementation((_url: string, init?: RequestInit) =>
+      Promise.resolve(
+        response(
+          init?.method === 'PUT'
+            ? { success: true, data: { rules: JSON.parse(String(init.body)).rules } }
+            : competitionPayload('AUTOMATIC')
+        )
+      )
+    );
+    const onUnsavedChange = vi.fn();
+    render(<Harness leagueId="league-1" onUnsavedChange={onUnsavedChange} />);
+
+    const byes = await screen.findByLabelText(/AFL rounds to skip|Excluded/i);
+    expect(onUnsavedChange).toHaveBeenLastCalledWith(false);
+    fireEvent.change(byes, { target: { value: '12,13' } });
+    expect(onUnsavedChange).toHaveBeenLastCalledWith(true);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+    await waitFor(() => expect(onUnsavedChange).toHaveBeenLastCalledWith(false));
+  });
+
   it('warns before publishing shuts out imported teams nobody has claimed', async () => {
     authenticatedFetchMock.mockImplementation((url: string) =>
       Promise.resolve(
@@ -159,7 +190,7 @@ describe('CompetitionSettingsPanel fixture generation', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Publish competition' }));
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
-      '1 imported team has not been claimed.'
+      'No one can join after this, so your 4 open spots stay empty. 1 imported team has not been claimed.'
     );
   });
 

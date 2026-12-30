@@ -55,7 +55,7 @@ export function LeagueTeamsPanel({
 
   const canRemoveTeams = Boolean(currentUserId) && currentUserId === league.ownerId;
   const canRemoveMember = (member: LeagueMember) =>
-    canRemoveTeams && member.userId !== league.ownerId;
+    canRemoveTeams && league.memberRemovalOpen === true && member.userId !== league.ownerId;
   const isPreseason = !league.status || league.status === 'preseason';
 
   useEffect(() => {
@@ -429,7 +429,7 @@ export function LeagueTeamsPanel({
                       Wooden spoon
                     </span>
                   )}
-                  {league.code && (
+                  {league.code && league.joinStatus === 'open' && (
                     <button
                       type="button"
                       aria-label={

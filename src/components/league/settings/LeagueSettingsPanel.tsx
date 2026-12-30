@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import type { League } from '@/types/leagues';
 import { alertStyles, buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
@@ -15,6 +16,7 @@ import { LeagueAutoPickWaiverSection } from './LeagueAutoPickWaiverSection';
 import { RosterCorrectionPanel } from './RosterCorrectionPanel';
 import { SettingsSectionNav } from './SettingsSectionNav';
 import { useLeagueSettings } from './useLeagueSettings';
+import { useReportUnsaved, type UnsavedChange } from './useReportUnsaved';
 import { useSettingsSection, type SettingsSectionLink } from './useSettingsSection';
 
 const SECTIONS: readonly SettingsSectionLink[] = [
@@ -31,6 +33,7 @@ export function LeagueSettingsPanel({
   canAccessCompetitionRules,
   isActive,
   currentUserId,
+  onUnsavedChange,
 }: {
   league: League;
   memberCount: number;
@@ -38,6 +41,7 @@ export function LeagueSettingsPanel({
   canAccessCompetitionRules: boolean;
   isActive: boolean;
   currentUserId?: string;
+  onUnsavedChange?: UnsavedChange;
 }): React.JSX.Element {
   const form = useLeagueSettings({ league, memberCount, isAdmin, isActive, currentUserId });
   const {
@@ -64,6 +68,11 @@ export function LeagueSettingsPanel({
     scoringErrors.hasFieldErrors ? SECTIONS[1] : null,
     draftRosterErrors.hasFieldErrors ? SECTIONS[2] : null,
   ].filter((section) => section !== null);
+  const [competitionUnsaved, setCompetitionUnsaved] = useState(false);
+  useReportUnsaved(
+    form.hasUnsavedSettings || competitionUnsaved || sectionsWithErrors.length > 0,
+    onUnsavedChange
+  );
   const hiddenError = sectionsWithErrors.find(({ id }) => id !== current);
   const draftRosterForm = { ...form, reportFieldError: draftRosterErrors.reportFieldError };
 
@@ -79,6 +88,7 @@ export function LeagueSettingsPanel({
           currentUserId={currentUserId}
           fixtureGenerationMode={settings.scoring.fixtureGenerationMode}
           onFixtureGenerationModeChange={updateFixtureGenerationMode}
+          onUnsavedChange={setCompetitionUnsaved}
         />
         <RosterCorrectionPanel leagueId={league.id} />
       </div>
@@ -258,6 +268,7 @@ export function LeagueSettingsPanel({
           currentUserId={currentUserId}
           fixtureGenerationMode={settings.scoring.fixtureGenerationMode}
           onFixtureGenerationModeChange={updateFixtureGenerationMode}
+          onUnsavedChange={setCompetitionUnsaved}
         />
         {canAccessCompetitionRules ? <RosterCorrectionPanel leagueId={league.id} /> : null}
       </div>

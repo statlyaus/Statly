@@ -73,6 +73,11 @@ export function useTeamSettings({
     teamSymbolPositionY !== savedTeamSymbol.positionY ||
     teamSymbolZoom !== savedTeamSymbol.zoom;
 
+  const hasUnsavedTeamSettings =
+    teamName !== (currentMember?.teamName ?? '') ||
+    JSON.stringify(notificationSettings) !==
+      JSON.stringify(getMemberNotificationSettings(currentMember));
+
   const memberTeamName = currentMember?.teamName;
   const memberNotificationSettings = currentMember?.notificationSettings;
   useEffect(() => {
@@ -284,6 +289,7 @@ export function useTeamSettings({
     updateNotificationSetting,
     teamSettingsMessage,
     isSavingTeamSettings,
+    hasUnsavedTeamSettings,
     saveTeamSettings,
     teamSymbolUrl,
     setTeamSymbolUrl,

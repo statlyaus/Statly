@@ -62,10 +62,12 @@ function mockSave(response: { ok: boolean; status?: number; body: unknown }) {
   });
 }
 
+const league = { id: 'league-1', name: 'Premier', code: 'CODE', maxTeams: 8 } as League;
+
 async function renderAndSave() {
   render(
     <LeagueSettingsPanel
-      league={{ id: 'league-1', name: 'Premier', code: 'CODE', maxTeams: 8 } as League}
+      league={league}
       memberCount={8}
       isAdmin
       canAccessCompetitionRules
@@ -198,7 +200,7 @@ describe('league settings save result', () => {
       authenticatedFetchMock.mockResolvedValue({ ok: true, json: async () => keepers });
       render(
         <LeagueSettingsPanel
-          league={{ id: 'league-1', name: 'Premier', code: 'CODE', maxTeams: 8 } as League}
+          league={league}
           memberCount={8}
           isAdmin
           canAccessCompetitionRules
@@ -237,5 +239,36 @@ describe('league settings save result', () => {
       await waitFor(() => expect(saves()).toHaveLength(1));
       expect(JSON.parse(saves()[0][1].body).draft).toEqual({ keeperCount: 21 });
     });
+  });
+
+  it('reports a change as unsaved until it is saved or typed back', async () => {
+    const saved = structuredClone(settingsPayload);
+    saved.data.league.name = 'Premier Two';
+    mockSave({ ok: true, body: saved });
+    const onUnsavedChange = vi.fn();
+    render(
+      <LeagueSettingsPanel
+        league={league}
+        memberCount={8}
+        isAdmin
+        canAccessCompetitionRules
+        isActive
+        currentUserId="owner"
+        onUnsavedChange={onUnsavedChange}
+      />
+    );
+    const save = await screen.findByRole('button', { name: 'Save league settings' });
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(onUnsavedChange).toHaveBeenLastCalledWith(false);
+
+    const name = screen.getByLabelText('League name');
+    fireEvent.change(name, { target: { value: 'Premier Two' } });
+    expect(onUnsavedChange).toHaveBeenLastCalledWith(true);
+    fireEvent.change(name, { target: { value: 'Premier' } });
+    expect(onUnsavedChange).toHaveBeenLastCalledWith(false);
+
+    fireEvent.change(name, { target: { value: 'Premier Two' } });
+    fireEvent.click(save);
+    await waitFor(() => expect(onUnsavedChange).toHaveBeenLastCalledWith(false));
   });
 });

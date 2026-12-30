@@ -17,7 +17,11 @@ tests, and this document together.
   scores, standings, and lineups are never reset. There is no tool to change them after that.
 - Publication closes the league to new teams. Fixtures cover only the teams in the league at that
   moment, so a join after it is refused (409, `competition-published`). A team that joins or leaves
-  while publication is running makes it fail, and the commissioner publishes again.
+  while publication is running makes it fail, and the commissioner publishes again. The confirmation
+  says how many open spots will stay empty.
+- Publication needs the lineup and interchange spots to fit the whole roster, bench included
+  (`getLeagueRosterCapacity`), so the default 18 lineup and 4 interchange spots fit 18 roster spots
+  and 4 bench spots.
 - A coach who deletes their account after publication and before the draft starts leaves the league
   short of a team, so the fixture is withdrawn and joining opens again (owner decision 2026-12-23).
   The league goes back to setup: rules, scoring settings and the season year can be changed, managers
@@ -144,6 +148,10 @@ current value is accepted, so the commissioner can still save the rest of the fo
   own as a defence: no path should leave a `SCHEDULED` draft holding picks, but one that does still
   counts as started. The same test (`hasDraftStarted`, `src/server/leagues/draftStarted.ts`) closes
   member removal and joining.
+- One rule, `leagueJoinStatus` (`src/server/leagues/joinStatus.ts`), says whether a new team can join:
+  the league is not full, its competition is not published and its draft has not started. The join
+  command refuses by it, and every page that shows an invite (the dashboards, Overview, Teams and the
+  commissioner page) hides the code and link by it. They come back when the fixture is withdrawn.
   Code `DRAFT_STRUCTURE_LOCKED`.
 - Every member removal (or a manager leaving) and every ownership transfer is written to the league
   audit (`LeagueCompetitionAudit`, `MEMBER_REMOVED` / `OWNERSHIP_TRANSFERRED`) in the same transaction

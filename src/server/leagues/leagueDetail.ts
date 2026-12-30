@@ -16,8 +16,10 @@ import {
 import type { League, LeagueMember, LeagueMemberNotificationSettings } from '@/types/leagues';
 
 import { normalizeCategoryDirections } from './categoryDirections';
+import { leagueJoinStatus } from './joinStatus';
 import { normalizeLeagueFormat } from './leagueFormat';
 import { normalizeLineupSlots } from './lineupSettings';
+import { memberRemovalBlock } from './memberCommands';
 import {
   isSettingsObject,
   parseLeagueSwitches,
@@ -72,7 +74,7 @@ async function loadLeagueDetail(
               },
               orderBy: { joinedAt: 'asc' },
             },
-            drafts: ACTIVE_SEASON_DRAFT,
+            drafts: { ...ACTIVE_SEASON_DRAFT, include: { _count: { select: { picks: true } } } },
           },
         }),
         getLeagueDraftOperationalReadiness(prisma, { leagueId }),
@@ -86,6 +88,7 @@ async function loadLeagueDetail(
 
     if (prismaLeague) {
       const activeMembers = prismaLeague.members.filter(isActivePrismaMembership);
+      const draft = activeSeasonDraftOf(prismaLeague);
       const members = activeMembers.map((member) => ({
         id: member.id,
         leagueId: member.leagueId,
@@ -133,7 +136,7 @@ async function loadLeagueDetail(
           maxTeams: prismaLeague.settings?.maxTeams || 12,
           currentTeams: activeMembers.length,
           unclaimedMigrationSlotCount,
-          status: toLeagueStatus(activeSeasonDraftOf(prismaLeague)?.status),
+          status: toLeagueStatus(draft?.status),
           type: 'private',
           description: `${prismaLeague.name} Fantasy League`,
           categories,
@@ -142,6 +145,7 @@ async function loadLeagueDetail(
           draftType: prismaLeague.settings?.draftType?.toLowerCase() as League['draftType'],
           pickOrder: prismaLeague.settings?.pickOrder?.toLowerCase() as League['pickOrder'],
           waiverRule: 'rolling',
+          faabBudget: prismaLeague.settings?.faabBudget ?? null,
           scoringMode,
           fixtureGenerationMode,
           leagueFormat: normalizeLeagueFormat(prismaLeague.settings?.leagueFormat),
@@ -149,6 +153,13 @@ async function loadLeagueDetail(
           categoryDirections,
           scoringSettingsLockedAt: prismaLeague.settings?.scoringSettingsLockedAt?.toISOString(),
           draftReadiness,
+          joinStatus: leagueJoinStatus({
+            draft,
+            settings: prismaLeague.settings,
+            activeMemberCount: activeMembers.length,
+          }),
+          memberRemovalOpen:
+            memberRemovalBlock(draft, prismaLeague.settings?.competitionPublishedAt) === null,
           createdAt: prismaLeague.createdAt.toISOString(),
           tradeSettings: {
             tradeLimit: prismaLeague.settings?.tradeLimit ?? 10,

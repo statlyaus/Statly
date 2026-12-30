@@ -15,6 +15,7 @@ import SocialPreferencesPanel from '../social/SocialPreferencesPanel';
 import { TeamDetailsSection } from './TeamDetailsSection';
 import { SettingsSectionNav } from './SettingsSectionNav';
 import { TeamIdentitySection } from './TeamIdentitySection';
+import { useReportUnsaved, type UnsavedChange } from './useReportUnsaved';
 import { useSettingsSection, type SettingsSectionLink } from './useSettingsSection';
 import { useTeamSettings } from './useTeamSettings';
 
@@ -29,11 +30,13 @@ export function TeamSettingsPanel({
   currentUserId,
   currentMember,
   onMemberChange,
+  onUnsavedChange,
 }: {
   league: League;
   currentUserId?: string;
   currentMember?: LeagueMember;
   onMemberChange?: (member: LeagueMember) => void;
+  onUnsavedChange?: UnsavedChange;
 }): React.JSX.Element {
   const form = useTeamSettings({ league, currentUserId, currentMember, onMemberChange });
   const { teamSettingsMessage } = form;
@@ -47,6 +50,11 @@ export function TeamSettingsPanel({
   const [leaveError, setLeaveError] = useState<string | null>(null);
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const isOwner = Boolean(currentUserId && league.ownerId === currentUserId);
+  const [socialUnsaved, setSocialUnsaved] = useState(false);
+  useReportUnsaved(
+    form.hasUnsavedTeamSettings || form.hasUnsavedTeamSymbol || socialUnsaved,
+    onUnsavedChange
+  );
 
   useEffect(() => {
     setSocialPreferences({
@@ -181,6 +189,7 @@ export function TeamSettingsPanel({
           key={socialPrefsLoadedKey}
           preferences={socialPreferences}
           onSave={handleSaveSocialPreferences}
+          onUnsavedChange={setSocialUnsaved}
         />
       </div>
 
