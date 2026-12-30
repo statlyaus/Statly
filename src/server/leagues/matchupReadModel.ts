@@ -4,7 +4,7 @@ import type { Prisma } from '@prisma/client';
 
 import { ensureDefaultLineups } from '@/server/leagues/defaultLineups';
 import { resolveCurrentCompetitionRound } from '@/server/leagues/currentCompetitionRound';
-import { getRoundMatchesResult, getRoundPlayerStatsResult } from '@/server/etl/etlRoundData';
+import { loadReusedRoundEtlData } from './reusedRoundEtlData';
 import { readWithRoundEtlDataCache } from './roundEtlDataCache';
 import {
   mirrorForfeit,
@@ -17,7 +17,6 @@ import { logger } from '@/lib/logger';
 import { pooledRatio } from '@/lib/players/ratioStats';
 import { readPerGameValue, readSeasonRatioTotals } from '@/lib/players/readPerGameValue';
 import { prisma } from '@/lib/prisma';
-import { resolveFootywirePlayerIds } from '@/server/players/footywireIdentity';
 import { listLatestSeasonStatPlayers } from '@/server/players/playerPoolReadModel';
 import { getTeamName } from '@/lib/teamLogos';
 import {
@@ -1242,15 +1241,12 @@ export function resolveRoundPlayerAvailability({
  * that id into a Statly player id; unlinked rows keep the ETL id, so they reach no Statly player and
  * are reported for review (docs/runbooks/player-identity.md), never matched by name here.
  */
-async function linkEtlStatsToPlayers(
+function linkEtlStatsToPlayers(
   rows: readonly NormalizedLiveStatRow[],
+  playerIdByEtlId: ReadonlyMap<string, string>,
   season: number,
   round: number
-): Promise<NormalizedLiveStatRow[]> {
-  const playerIdByEtlId = await resolveFootywirePlayerIds(
-    rows.map((row) => row.playerId),
-    prisma
-  );
+): NormalizedLiveStatRow[] {
   const unlinked = rows.filter((row) => !playerIdByEtlId.has(row.playerId));
   if (unlinked.length > 0) {
     logger.warn('ETL player stats without a reviewed Footywire identity link', {
@@ -1284,23 +1280,18 @@ export async function loadLivePlayerTotalsForRound(
   /** The league's scoring categories: a row lacking a stat one is computed from counts as missing. */
   categories: readonly FantasyCategoryKey[] = []
 ): Promise<LivePlayerTotalsForRound> {
-  const { statsResult, matchesResult } = await readWithRoundEtlDataCache(
+  const { statsResult, matchesResult, playerIdByEtlId } = await readWithRoundEtlDataCache(
     season,
     round,
-    async () => {
-      const [stats, matches] = await Promise.all([
-        getRoundPlayerStatsResult(season, round),
-        getRoundMatchesResult(season, round),
-      ]);
-      return { statsResult: stats, matchesResult: matches };
-    }
+    () => loadReusedRoundEtlData(season, round)
   );
   const rawMatches = (matchesResult.ok ? matchesResult.matches : []) as unknown as RawRoundMatch[];
-  const normalizedStats = await linkEtlStatsToPlayers(
+  const normalizedStats = linkEtlStatsToPlayers(
     normalizeLiveStatRows(
       (statsResult.ok ? statsResult.stats : []) as unknown as RawLiveStatRow[],
       rawMatches
     ).filter((row) => row.round === round),
+    playerIdByEtlId,
     season,
     round
   );

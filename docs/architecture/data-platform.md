@@ -148,6 +148,12 @@ player-stat format; it no longer reads Firestore. Server ETL reads go through Po
 Match Centre (`/matches`) reads live player stats from `GET /api/matches/live` over the same module.
 Its matches and scores are the AFL fixture's (`src/server/aflFixture/loadFixture.ts`).
 
+League pages reuse an AFL round's stats, matches and player links between requests, in each web
+process (`src/server/leagues/reusedRoundEtlData.ts`). Every use first asks PostgreSQL whether those
+exact rows are still there, by each row's `xmin`, so any write to them, however it is made, is read by
+the next request. A new table or filter in that read must also go into its version query. After restoring
+the database to an earlier point, restart the web processes: `xmin` values can then repeat.
+
 Firestore is not the long-term authority for transactional fantasy state. Every remaining fallback or
 dual-write path needs an owner, parity check, removal condition, and failure policy. A projection
 failure must not cause the application to treat stale Firestore state as canonical.

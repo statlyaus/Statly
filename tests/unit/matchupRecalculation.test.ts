@@ -116,8 +116,16 @@ describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
     expect(prismaMocks.leagueMatchup.findMany).toHaveBeenCalledWith({
       where: { ...currentFixtureMatchupWhere(currentFixture), round: 4 },
     });
-    expect(etlMocks.getRoundMatchesResult).toHaveBeenCalledWith(new Date().getFullYear(), 12);
-    expect(etlMocks.getRoundPlayerStatsResult).toHaveBeenCalledWith(new Date().getFullYear(), 12);
+    expect(etlMocks.getRoundMatchesResult).toHaveBeenCalledWith(
+      new Date().getFullYear(),
+      12,
+      prismaMocks
+    );
+    expect(etlMocks.getRoundPlayerStatsResult).toHaveBeenCalledWith(
+      new Date().getFullYear(),
+      12,
+      prismaMocks
+    );
   });
 
   it('loads provider data for the season year of the round, not the calendar year', async () => {
@@ -148,8 +156,8 @@ describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
 
     await recalculateLeagueRoundMatchups({ leagueId: 'league-1', round: 4 });
 
-    expect(etlMocks.getRoundMatchesResult).toHaveBeenCalledWith(2025, 12);
-    expect(etlMocks.getRoundPlayerStatsResult).toHaveBeenCalledWith(2025, 12);
+    expect(etlMocks.getRoundMatchesResult).toHaveBeenCalledWith(2025, 12, prismaMocks);
+    expect(etlMocks.getRoundPlayerStatsResult).toHaveBeenCalledWith(2025, 12, prismaMocks);
   });
 
   it('refuses to recalculate a finalized round that still has an unscored matchup', async () => {
@@ -229,7 +237,11 @@ describe('recalculateLeagueRoundMatchups AFL round mapping', () => {
     await recalculateLeagueRoundMatchups({ leagueId: 'league-1', round: 4 });
 
     expect(prismaMocks.leagueCompetitionRound.findFirst).not.toHaveBeenCalled();
-    expect(etlMocks.getRoundMatchesResult).toHaveBeenCalledWith(new Date().getFullYear(), 4);
+    expect(etlMocks.getRoundMatchesResult).toHaveBeenCalledWith(
+      new Date().getFullYear(),
+      4,
+      prismaMocks
+    );
   });
 
   it('does not fetch or score a versioned round whose AFL mapping is unavailable', async () => {
