@@ -14,7 +14,7 @@ import { DRAFT_STARTED_SELECT } from '@/server/leagues/draftStarted';
 import { leagueJoinStatus } from '@/server/leagues/joinStatus';
 import { normalizeLineupSlots, totalActiveLineupSlots } from '@/server/leagues/lineupSettings';
 import {
-  aggregateFinalizedCategoryTotals,
+  loadFinalizedCategoryTotals,
   loadLeagueMatchupReadModel,
   parseStoredCategoryRows,
   type LeagueMatchupCard,
@@ -51,6 +51,7 @@ type ManagerHomeClient = Pick<
   | 'leagueMatchup'
   | 'leagueLineup'
   | 'leagueMatchupScore'
+  | '$queryRaw'
 > & {
   socialMessage?: Pick<PrismaClient['socialMessage'], 'findMany'>;
 };
@@ -217,6 +218,16 @@ function parseCategories(value: unknown): FantasyCategoryKey[] {
   return normalizeFantasyCategoryKeys(value, REAL_DATA_NINE_CATEGORY_PRESET);
 }
 
+function tieBreakCategoryOf(league: {
+  categoriesJson: unknown;
+  settings: { competitionRulesJson: unknown };
+}): FantasyCategoryKey {
+  return normalizeCompetitionRules(
+    league.settings.competitionRulesJson,
+    parseCategories(league.categoriesJson)[0] ?? 'goals'
+  ).standingsTieBreakCategory;
+}
+
 /** The round a manager cares about now: the live one, else the next, else the most recent. */
 function focusRound(schedule: LeagueSeasonStateRound[]): LeagueSeasonStateRound | null {
   return (
@@ -354,7 +365,7 @@ export async function loadManagerHome(
       seasonId: activeSeasonIdOf(membership.league),
     }));
 
-  const [offers, waiverClaims, allStandings, allFinalScores, seasonStateByLeagueId, allActivity] =
+  const [offers, waiverClaims, allStandings, ownScores, tieBreakTotals, seasonStates, allActivity] =
     await Promise.all([
       client.leagueTradeOffer.findMany({
         where: {
@@ -394,18 +405,27 @@ export async function loadManagerHome(
         : Promise.resolve([]),
       seasonPairs.length > 0
         ? client.leagueMatchupScore.findMany({
-            where: { OR: seasonPairs.map((pair) => ({ ...pair, status: 'FINAL' })) },
-            orderBy: { round: 'desc' },
-            select: {
-              leagueId: true,
-              memberId: true,
-              matchupWin: true,
-              matchupLoss: true,
-              categoriesJson: true,
-              matchup: { select: { fixtureVersion: true, phase: true } },
+            where: {
+              OR: completedMemberships.map((membership) => ({
+                leagueId: membership.league.id,
+                seasonId: activeSeasonIdOf(membership.league),
+                memberId: membership.id,
+                status: 'FINAL' as const,
+              })),
             },
+            orderBy: { round: 'desc' },
+            select: { memberId: true, matchupWin: true, matchupLoss: true },
           })
         : Promise.resolve([]),
+      loadFinalizedCategoryTotals(
+        client,
+        completedMemberships.map(({ league }) => ({
+          leagueId: league.id,
+          seasonId: activeSeasonIdOf(league),
+          fixtureVersion: league.settings.competitionRulesVersion,
+          category: tieBreakCategoryOf(league),
+        }))
+      ),
       (async () => {
         const map = new Map<string, LeagueSeasonState | null>();
         if (completedMemberships.length === 0) return map;
@@ -520,16 +540,6 @@ export async function loadManagerHome(
     else standingsByLeague.set(leagueId, [row]);
   }
 
-  type FinalScoreRow = (typeof allFinalScores)[number];
-  const finalScoresByLeague = new Map<string, FinalScoreRow[]>();
-  for (const row of allFinalScores) {
-    const leagueId = row.leagueId;
-    if (!leagueId) continue;
-    const list = finalScoresByLeague.get(leagueId);
-    if (list) list.push(row);
-    else finalScoresByLeague.set(leagueId, [row]);
-  }
-
   type ActivityRow = (typeof allActivity)[number];
   const activityByLeague = new Map<string, ActivityRow[]>();
   for (const event of allActivity) {
@@ -556,7 +566,7 @@ export async function loadManagerHome(
 
   for (const membership of completedMemberships) {
     const league = membership.league;
-    const state = seasonStateByLeagueId.get(league.id) ?? null;
+    const state = seasonStates.get(league.id) ?? null;
     const round = state ? focusRound(state.schedule) : null;
     if (round) {
       focusRoundByLeague.set(league.id, round);
@@ -703,39 +713,23 @@ export async function loadManagerHome(
         startsAt: league.settings.startAt?.toISOString() ?? null,
       };
     } else {
-      const seasonState = seasonStateByLeagueId.get(league.id) ?? null;
+      const seasonState = seasonStates.get(league.id) ?? null;
       status = deriveSeasonStatus(seasonState);
 
       const round = focusRoundByLeague.get(league.id) ?? null;
       const standingRows = standingsByLeague.get(league.id) ?? [];
-      const leagueFinalScores = finalScoresByLeague.get(league.id) ?? [];
 
       if (standingRows.length > 0) {
         const categories = parseCategories(league.categoriesJson);
-        const rules = normalizeCompetitionRules(
-          league.settings.competitionRulesJson,
-          categories[0] ?? 'goals'
-        );
         const categoryDirections = normalizeCategoryDirections(
           categories,
           league.settings.categoryDirectionsJson
         );
-        const fixtureVersion = league.settings.competitionRulesVersion;
-        const regularFinalScores = leagueFinalScores.filter(
-          (score) =>
-            score.categoriesJson != null &&
-            (!score.matchup ||
-              (score.matchup.phase === 'REGULAR' &&
-                (fixtureVersion === undefined || score.matchup.fixtureVersion === fixtureVersion)))
-        );
         const table = buildLeagueStandings({
           members: activeMembers,
           standings: standingRows,
-          tieBreakCategoryTotalByMemberId: aggregateFinalizedCategoryTotals(
-            regularFinalScores,
-            rules.standingsTieBreakCategory
-          ),
-          tieBreakDirection: categoryDirections[rules.standingsTieBreakCategory],
+          tieBreakCategoryTotalByMemberId: tieBreakTotals,
+          tieBreakDirection: categoryDirections[tieBreakCategoryOf(league)],
         });
         const index = table.findIndex((row) => row.memberId === membership.id);
         if (index >= 0) {
@@ -764,9 +758,7 @@ export async function loadManagerHome(
           .filter((row) => row.position <= 4 || row.isYou);
       }
 
-      const recent = leagueFinalScores
-        .filter((score) => !score.memberId || score.memberId === membership.id)
-        .slice(0, 5);
+      const recent = ownScores.filter((score) => score.memberId === membership.id).slice(0, 5);
       form = recent.map((score) => (score.matchupWin ? 'W' : score.matchupLoss ? 'L' : 'D'));
 
       if (round) {

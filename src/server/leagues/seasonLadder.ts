@@ -7,7 +7,7 @@ import { isActivePrismaMembership } from './activeMembership';
 import { normalizeCategoryDirections } from './categoryDirections';
 import { normalizeCompetitionRules } from './competitionRules';
 import { parseLeagueCategories } from './defaultLineups';
-import { aggregateFinalizedCategoryTotals } from './matchupReadModel';
+import { loadFinalizedCategoryTotals } from './matchupReadModel';
 import type { LeagueScoringMode } from './scoringTypes';
 import { buildLeagueStandings } from './standingsReadModel';
 import { calculateStandingsRows } from './standingsService';
@@ -67,7 +67,7 @@ export async function loadSeasonLadder(client: Prisma.TransactionClient, input: 
     status: 'FINAL',
     matchup: { fixtureVersion, phase: 'REGULAR' },
   } satisfies Prisma.LeagueMatchupScoreWhereInput;
-  const [memberRows, storedStandings, finalizedScores, matchups] = await Promise.all([
+  const [memberRows, storedStandings, tieBreakTotals, playedScores, matchups] = await Promise.all([
     client.leagueMember.findMany({
       // Removed managers keep their rows but no longer have a team on the live ladder.
       where:
@@ -91,22 +91,26 @@ export async function loadSeasonLadder(client: Prisma.TransactionClient, input: 
       },
     }),
     client.leagueStanding.findMany({ where: { leagueId, seasonId } }),
-    client.leagueMatchupScore.findMany({
-      where: regularScores,
-      select: {
-        matchupId: true,
-        memberId: true,
-        categoriesJson: true,
-        categoryWins: true,
-        categoryLosses: true,
-        categoryDraws: true,
-        pointsFor: true,
-        pointsAgainst: true,
-        matchupWin: true,
-        matchupLoss: true,
-        matchupDraw: true,
-      },
-    }),
+    loadFinalizedCategoryTotals(client, [
+      { leagueId, seasonId, fixtureVersion, category: standingsTieBreakCategory },
+    ]),
+    teams === 'ACTIVE'
+      ? []
+      : client.leagueMatchupScore.findMany({
+          where: regularScores,
+          select: {
+            matchupId: true,
+            memberId: true,
+            categoryWins: true,
+            categoryLosses: true,
+            categoryDraws: true,
+            pointsFor: true,
+            pointsAgainst: true,
+            matchupWin: true,
+            matchupLoss: true,
+            matchupDraw: true,
+          },
+        }),
     client.leagueMatchup.findMany({
       where: currentFixtureMatchupWhere({ leagueId, seasonId, fixtureVersion }),
       orderBy: [{ round: 'asc' }, { createdAt: 'asc' }],
@@ -135,17 +139,14 @@ export async function loadSeasonLadder(client: Prisma.TransactionClient, input: 
       : calculateStandingsRows({
           scoringMode: rules.scoringMode,
           memberIds: members.map((member) => member.id),
-          finalizedScores,
+          finalizedScores: playedScores,
         }).map((row) => ({ id: `calculated-${row.memberId}`, ...row }));
   return {
     members,
     ladder: buildLeagueStandings({
       members,
       standings,
-      tieBreakCategoryTotalByMemberId: aggregateFinalizedCategoryTotals(
-        finalizedScores,
-        standingsTieBreakCategory
-      ),
+      tieBreakCategoryTotalByMemberId: tieBreakTotals,
       tieBreakDirection: rules.categoryDirections[standingsTieBreakCategory],
     }),
     matchups,
