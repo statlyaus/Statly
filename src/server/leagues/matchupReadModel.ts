@@ -4,6 +4,7 @@ import type { Prisma } from '@prisma/client';
 
 import { ensureDefaultLineups } from '@/server/leagues/defaultLineups';
 import { resolveCurrentCompetitionRound } from '@/server/leagues/currentCompetitionRound';
+import { NO_LIVE_STATS, readLiveRoundStats, startedByLiveStats } from './liveRoundStats';
 import { loadReusedRoundEtlData } from './reusedRoundEtlData';
 import { readWithRoundEtlDataCache } from './roundEtlDataCache';
 import {
@@ -269,6 +270,8 @@ export interface LeagueMatchupReadModel {
   leagueMatchups: LeagueMatchupSummary[];
   /** When the newest player stats in these scores arrived. Null before any have. */
   statsUpdatedAt: string | null;
+  /** Whether some of these scores come from a game's in-play numbers, before the final ones. */
+  liveStats: boolean;
   /** The viewer's own bye this round, whichever matchup is open, so they can go back to it. */
   viewerBye?: Pick<LeagueMatchupTeamSummary, 'id' | 'teamName' | 'teamLogoUrl' | 'teamLogoFraming'>;
   /** No Losers leagues only: the round's games and stored results (BR-41). */
@@ -1237,9 +1240,10 @@ export function resolveRoundPlayerAvailability({
 }
 
 /**
- * The ETL keys stats by its Footywire player id. Only a reviewed `footywire` identity link turns
- * that id into a Statly player id; unlinked rows keep the ETL id, so they reach no Statly player and
- * are reported for review (docs/runbooks/player-identity.md), never matched by name here.
+ * The ETL keys stats by its Footywire player id, and live stats by the AFL's. Only a reviewed
+ * `footywire` or `afl` identity link turns that id into a Statly player id; unlinked rows keep the
+ * source's id, so they reach no Statly player and are reported for review
+ * (docs/runbooks/player-identity.md), never matched by name here.
  */
 function linkEtlStatsToPlayers(
   rows: readonly NormalizedLiveStatRow[],
@@ -1249,7 +1253,7 @@ function linkEtlStatsToPlayers(
 ): NormalizedLiveStatRow[] {
   const unlinked = rows.filter((row) => !playerIdByEtlId.has(row.playerId));
   if (unlinked.length > 0) {
-    logger.warn('ETL player stats without a reviewed Footywire identity link', {
+    logger.warn('ETL player stats without a reviewed identity link', {
       season,
       round,
       unlinkedCount: unlinked.length,
@@ -1278,20 +1282,25 @@ export async function loadLivePlayerTotalsForRound(
   round: number,
   expectedPlayers: readonly { playerId: string; club: string | null }[] = [],
   /** The league's scoring categories: a row lacking a stat one is computed from counts as missing. */
-  categories: readonly FantasyCategoryKey[] = []
+  categories: readonly FantasyCategoryKey[] = [],
+  /** Adds the AFL's in-play numbers. For pages only: nothing is scored from them. */
+  { includeLive = false }: { includeLive?: boolean } = {}
 ): Promise<LivePlayerTotalsForRound> {
   const { statsResult, matchesResult, playerIdByEtlId } = await readWithRoundEtlDataCache(
     season,
     round,
     () => loadReusedRoundEtlData(season, round)
   );
-  const rawMatches = (matchesResult.ok ? matchesResult.matches : []) as unknown as RawRoundMatch[];
+  const finalStats = statsResult.ok ? statsResult.stats : [];
+  const matches = matchesResult.ok ? matchesResult.matches : [];
+  const live = includeLive ? await readLiveRoundStats(matches, finalStats) : NO_LIVE_STATS;
+  const rawMatches = startedByLiveStats(matches as unknown as RawRoundMatch[], live);
   const normalizedStats = linkEtlStatsToPlayers(
     normalizeLiveStatRows(
-      (statsResult.ok ? statsResult.stats : []) as unknown as RawLiveStatRow[],
+      [...finalStats, ...live.stats] as unknown as RawLiveStatRow[],
       rawMatches
     ).filter((row) => row.round === round),
-    playerIdByEtlId,
+    new Map([...playerIdByEtlId, ...live.playerIdByAflId]),
     season,
     round
   );
@@ -1474,7 +1483,9 @@ export async function loadLeagueMatchupReadModel({
         draftSlot: true,
       },
     }),
-    aflRound ? loadLivePlayerTotalsForRound(roundSeason, aflRound) : NO_LIVE_TOTALS,
+    aflRound
+      ? loadLivePlayerTotalsForRound(roundSeason, aflRound, [], [], { includeLive: true })
+      : NO_LIVE_TOTALS,
     prisma.leagueLineup.findMany({
       where: { leagueId, seasonId: activeSeasonIdOf(settings.league), round: activeRound },
       include: {
@@ -1538,15 +1549,16 @@ export async function loadLeagueMatchupReadModel({
     buildNoLosersClubStrip({
       matches: liveTotals.rawMatches,
       results: roundAflResults,
-      // Footywire posts stats only after the siren, so a stat row proves its game is over.
+      // Footywire posts stats only after the siren, so its stat row proves the game is over.
       finishedMatchUids: new Set(
         liveTotals.statRows.flatMap((row: NormalizedLiveStatRow) =>
-          row.matchId ? [row.matchId] : []
+          row.matchId && !row.live ? [row.matchId] : []
         )
       ),
     }),
     liveTotals.rawMatches
   );
+  const liveStatRows = liveTotals.statRows.filter((row: NormalizedLiveStatRow) => row.live);
   const liveRoundStarted = liveTotals.roundStatus.matches.some(
     (match) => match.status === 'live' || match.status === 'final'
   );
@@ -1623,7 +1635,10 @@ export async function loadLeagueMatchupReadModel({
       ...nextLineupLock,
       at: nextLineupLock.at.toISOString(),
     },
-    statsUpdatedAt: toIsoString(newestStatRead(liveTotals.statRows)),
+    statsUpdatedAt: toIsoString(
+      newestStatRead(liveStatRows.length > 0 ? liveStatRows : liveTotals.statRows)
+    ),
+    liveStats: liveStatRows.length > 0,
     matchups: matchups.map((matchup) => cardOf(matchup, true)),
     leagueMatchups: roundMatchups
       .flatMap((matchup) => summarizeMatchup(cardOf(matchup), isViewerMatchup(matchup)))

@@ -18,6 +18,7 @@ workers, and ETL. Production, development, tests, and CI run on PostgreSQL 16; s
 | Live AFL stat evidence                                                            | Footywire/fitzRoy ETL into PostgreSQL       | Written to `AflMatch` and `PlayerMatchStat`; fails closed.                 |
 | AFL match results                                                                 | Prisma `AflMatchResult`, written by the ETL | Season-scoped shared data; supersede, never update; fails closed.          |
 | AFL live scores                                                                   | Prisma `AflLiveScore*`, written by the ETL  | Display only; a result, tip or fantasy point never reads it.               |
+| AFL live player stats                                                             | Prisma `AflLiveStats`, written by the ETL   | Signed-in league pages only; nothing scored ever reads it.                 |
 | Player season stat totals                                                         | Prisma `PlayerSeasonStat`, filled from ETL  | Canonical `Player.id` by reviewed Footywire link; unlinked rows reported.  |
 | AFL injury list                                                                   | Prisma snapshots of the Footywire list      | Append-only, 48-hour freshness, exact name-and-club identity match only.   |
 | NBA reference data for fantasy basketball                                         | Prisma `Nba*` tables, written by NBA ingest | Provider-ID identity only; bounded jobs fail closed; licensing guard.      |
@@ -301,6 +302,21 @@ names.
 
 A round of five or more matches listed on one day is shown without days or times: that is how a source
 lists a round the AFL has not timed yet.
+
+### AFL live player stats
+
+`etl/liveStats.ts` also runs inside the live guard, off unless `AFL_LIVE_STATS` is `on`. It stores each
+game's players in one `AflLiveStats` row, replaced whole each minute. `src/server/leagues/liveRoundStats.ts`
+reads the row for a league's matchup, and only while Footywire has no stats for that game and it was
+not abandoned. The numbers reach every page built on `loadLeagueMatchupReadModel`: matchups, lineups, the
+league overview, the ladder's live scores, the manager's home page and the companion. All of them need a
+signed-in league member, and no public page may show these numbers.
+
+`recalculateLeagueRoundMatchups` never asks for them, so a round is scored, and autosubs are made, from
+Footywire alone. If live stats cannot be read, pages show the final numbers they have. The AFL uses its own
+player ids, linked to `Player` through reviewed `afl` rows in `PlayerExternalIdentity`; a player without one
+shows no live stats. The [live stats runbook](../runbooks/afl-live-stats.md) covers linking players and
+turning it on.
 
 ### Injury list snapshots
 

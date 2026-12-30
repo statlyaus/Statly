@@ -106,6 +106,7 @@
     "outcomes:modeling:review-local-hpn-field-maps": "tsx Scripts/dev/review-local-afl-trade-hpn-field-maps.ts",
     "outcomes:modeling:review-local-hpn-season-universes": "tsx Scripts/dev/review-local-afl-trade-hpn-season-universes.ts",
     "outcomes:modeling:record-private-reviewed-evaluation-authority": "tsx Scripts/dev/record-local-afl-trade-private-reviewed-evaluation.ts",
+    "player-identity:afl": "tsx Scripts/afl-player-identity.ts",
     "player-identity:consolidate": "tsx Scripts/player-identity-consolidation.ts",
     "player-identity:footywire": "tsx Scripts/footywire-player-identity.ts",
     "player-season-stats:fill": "tsx Scripts/fill-player-season-stats.ts",

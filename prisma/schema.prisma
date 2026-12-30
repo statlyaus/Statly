@@ -884,6 +884,7 @@ model AflMatch {
   tippingGauntletPicks  TippingGauntletPick[]
   liveScore             AflLiveScore?
   liveScoreChanges      AflLiveScoreChange[]
+  liveStats             AflLiveStats?
 
   @@index([season, roundNumber])
   @@index([status, startTimeUtc])
@@ -918,6 +919,16 @@ model AflLiveScoreChange {
   match           AflMatch @relation(fields: [matchUid], references: [matchUid], onDelete: Cascade)
 
   @@id([matchUid, at])
+}
+
+/// Every player's stats in a match while it is played, from the AFL's own API (`etl/liveStats.ts`).
+/// For display in league pages only: scores, standings, rankings and season stats read
+/// `PlayerMatchStat`, and once a match has rows there this one is no longer shown.
+model AflLiveStats {
+  matchUid    String   @id
+  playersJson Json // PlayerLine[] from etl/liveStats.ts, written whole
+  checkedAt   DateTime // when the AFL gave these numbers
+  match       AflMatch @relation(fields: [matchUid], references: [matchUid], onDelete: Cascade)
 }
 
 /// Per-player match stat row ingested from Footywire (`etl/processFootywireData.ts`).

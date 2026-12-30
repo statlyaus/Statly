@@ -27,8 +27,8 @@ function statsOf(model: MatchupReadModel): Map<string, number | null> {
 }
 
 /**
- * The numbers a refresh changed, a first number included: Footywire posts a player's whole line
- * after the siren. A different round or matchup is a new page, not a change.
+ * The numbers a refresh changed, a first number included: without live stats, a player's whole line
+ * arrives after the siren. A different round or matchup is a new page, not a change.
  */
 export function changedStats(
   before: MatchupReadModel | null,

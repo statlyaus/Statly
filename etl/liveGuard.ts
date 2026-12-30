@@ -7,6 +7,8 @@ import { FINAL_STATS_WINDOW_MS, statsWindowOpen } from './fixtureIngest';
 import { pgFixtureStore, type FixtureStore, type StartedMatch } from './fixtureStore';
 import { pgLiveScoreStore } from './liveScoreStore';
 import { startLiveScores } from './liveScores';
+import { startLiveStats } from './liveStats';
+import { pgLiveStatsStore } from './liveStatsStore';
 import {
   isSweepDay,
   RESULTS_FULL_SWEEP_TIMEOUT_MS,
@@ -290,13 +292,16 @@ process.on('SIGTERM', () => {
 /** The guard loop, with live scores kept beside it for as long as it runs. */
 async function run(): Promise<void> {
   getFixtureStore();
-  const stopLiveScores = sharedPool
-    ? startLiveScores({ store: pgLiveScoreStore(sharedPool) })
-    : async () => undefined;
+  const stopLive = sharedPool
+    ? [
+        startLiveScores({ store: pgLiveScoreStore(sharedPool) }),
+        startLiveStats({ store: pgLiveStatsStore(sharedPool) }),
+      ]
+    : [];
   try {
     await runGuardLoop();
   } finally {
-    await stopLiveScores();
+    await Promise.all(stopLive.map((stop) => stop()));
   }
 }
 

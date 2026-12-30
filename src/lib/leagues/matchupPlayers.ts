@@ -126,6 +126,13 @@ export function playersLeftLine(players: readonly LineupPlayer[]): string | null
     .join(', ');
 }
 
+/** When a live matchup's stats were read, and whether some are a game's in-play numbers. */
+export function statsReadLine(time: string, live = false): string {
+  return live
+    ? `Live stats from ${time}, final numbers after each game`
+    : `Latest stats in ${time}`;
+}
+
 export interface CategoryMarginInput {
   category: string;
   label: string;

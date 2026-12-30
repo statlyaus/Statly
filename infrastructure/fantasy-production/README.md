@@ -78,7 +78,9 @@ turned off on 2026-12-24 to save money, and both default to off. While either is
 every apply or it turns off again. The draft worker job needs neither: it runs only during drafts. The ETL has to be on before 18:00 on 17 March 2027, or the opening game's stats are
 missed: add `-var enable_etl_schedule=true` to the variables above, and
 `-var squiggle_contact_email=<address>` for live scores. Those stay off while it is empty; apply the
-`AflLiveScore` and `AflLiveScoreChange` migrations first. The live resources and the open go-live evidence are in the [PostgreSQL Go-Live Checklist](../../docs/runbooks/postgresql-cutover.md).
+`AflLiveScore` and `AflLiveScoreChange` migrations first. Player stats during games stay off until the owner
+says so; [turning them on](../../docs/runbooks/afl-live-stats.md) needs `-var enable_afl_live_stats=true` on
+every apply. The live resources and the open go-live evidence are in the [PostgreSQL Go-Live Checklist](../../docs/runbooks/postgresql-cutover.md).
 
 ## Bring-up order (as planned)
 

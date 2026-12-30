@@ -594,6 +594,10 @@ resource "google_cloud_run_v2_job" "etl" {
           name  = "SQUIGGLE_CONTACT_EMAIL"
           value = var.squiggle_contact_email
         }
+        env {
+          name  = "AFL_LIVE_STATS"
+          value = var.enable_afl_live_stats ? "on" : "off"
+        }
 
         env {
           name = "DATABASE_URL"

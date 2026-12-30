@@ -98,20 +98,24 @@ function toRuleResult(result: StoredAflMatchResult): NoLosersMatchResult {
   };
 }
 
+type NoLosersStatRow = Pick<NormalizedLiveStatRow, 'playerId' | 'matchId' | 'teamAbbr' | 'live'>;
+
 export function buildNoLosersRoundContext({
   results,
   statRows,
   matches,
 }: {
   results: readonly StoredAflMatchResult[];
-  statRows: readonly Pick<NormalizedLiveStatRow, 'playerId' | 'matchId' | 'teamAbbr'>[];
+  statRows: readonly NoLosersStatRow[];
   matches: readonly RawRoundMatch[];
 }): NoLosersRoundContext {
   const statRowByPlayerId = new Map(
     statRows.map((row) => [row.playerId, { matchUid: row.matchId, teamAbbr: row.teamAbbr }])
   );
   const matchKeysWithStats = new Set(
-    statRows.flatMap((row) => (row.matchId ? [aflMatchJoinKey(row.matchId) ?? row.matchId] : []))
+    statRows.flatMap((row) =>
+      row.matchId && !row.live ? [aflMatchJoinKey(row.matchId) ?? row.matchId] : []
+    )
   );
   const games = matches.flatMap((match): NoLosersRoundGame[] => {
     const matchUid = typeof match.match_uid === 'string' ? match.match_uid : null;
@@ -149,7 +153,7 @@ export function buildNoLosersRoundContext({
 export async function loadNoLosersRoundContext(
   input: {
     season: number;
-    statRows: readonly Pick<NormalizedLiveStatRow, 'playerId' | 'matchId' | 'teamAbbr'>[];
+    statRows: readonly NoLosersStatRow[];
     matches: readonly RawRoundMatch[];
   },
   client: Pick<PrismaClient, 'aflMatchResult'> = prisma
@@ -229,7 +233,7 @@ export type NoLosersPlayerView =
       margin: number | null;
       multiplier: 1 | 0.5 | 0;
     }
-  /** BR-20: a finished game with no stored result yet; raw stats shown, nothing guessed. */
+  /** BR-20: a game with no stored result yet; raw stats shown, nothing guessed. */
   | { status: 'RESULT_PENDING' }
   /** The stat row cannot be joined to its result (a data fault); raw stats shown. */
   | { status: 'UNRESOLVED' };
@@ -252,7 +256,7 @@ export function noLosersPlayerView(player: NoLosersScoredPlayer): NoLosersPlayer
 /**
  * Why the round cannot be FINAL yet (BR-08), one line per game: every finished game without a
  * stored result, and every game a counted player's stat row cannot be joined to. Empty when the
- * round can be finalized.
+ * round can be finalized. A game still being played, known from live stats, has no result to wait on.
  */
 export function noLosersWaitingOn(
   context: NoLosersRoundContext,
@@ -261,15 +265,18 @@ export function noLosersWaitingOn(
   const labelOf = (matchUid: string) =>
     context.games.find((game) => game.matchUid === matchUid)?.label ?? matchUid;
   const waiting = new Set<string>();
+  const playing = new Set<string>();
   for (const game of context.games) {
-    if (game.finished && !noLosersResultFor(context, game.matchUid)) waiting.add(game.matchUid);
+    if (!game.finished) playing.add(game.matchUid);
+    else if (!noLosersResultFor(context, game.matchUid)) waiting.add(game.matchUid);
   }
   const unresolved = new Set<string>();
   for (const player of scoredPlayers) {
     if (player.outcome.kind !== 'UNAVAILABLE') continue;
     const matchUid = context.statRowByPlayerId.get(player.playerId)?.matchUid ?? null;
-    if (player.outcome.reason === 'RESULT_MISSING' && matchUid) waiting.add(matchUid);
-    else unresolved.add(matchUid ?? 'an unknown game');
+    if (player.outcome.reason === 'RESULT_MISSING' && matchUid) {
+      if (!playing.has(matchUid)) waiting.add(matchUid);
+    } else unresolved.add(matchUid ?? 'an unknown game');
   }
   return [
     ...[...waiting].map((matchUid) => `Waiting on the result of ${labelOf(matchUid)}`),

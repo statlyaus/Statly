@@ -19,6 +19,7 @@ import {
 } from '@/components/league/roundChoice';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { formatLeagueTime } from '@/lib/leagueTime';
+import { statsReadLine } from '@/lib/leagues/matchupPlayers';
 import { cn } from '@/lib/utils';
 
 import { changedStats, NO_CHANGES } from './changedStats';
@@ -215,7 +216,10 @@ export function LeagueMatchupsPanel({
             {status === 'loading'
               ? 'Loading…'
               : anyMatchupLive && data?.statsUpdatedAt
-                ? `Latest stats in ${formatLeagueTime(data.statsUpdatedAt, timeZone, 'day')}`
+                ? statsReadLine(
+                    formatLeagueTime(data.statsUpdatedAt, timeZone, 'day'),
+                    data.liveStats
+                  )
                 : null}
           </p>
           {data?.availableRounds?.length ? (
