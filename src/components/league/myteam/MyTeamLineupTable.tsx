@@ -40,12 +40,12 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
     autosubTagByPlayerId.set(sub.replacementPlayerId, {
       tone: 'warn',
       label: sub.outgoingPlayerName ? `Autosub for ${sub.outgoingPlayerName}` : 'Autosub',
-      title: `Stepped in from INT ${sub.interchangeSlotIndex} for ${sub.outgoingPlayerName ?? 'starter'}`,
+      title: `Stepped in from INT ${sub.interchangeSlotIndex + 1} for ${sub.outgoingPlayerName ?? 'starter'}`,
     });
     autosubTagByPlayerId.set(sub.outgoingPlayerId, {
       tone: 'bad',
       label: sub.replacementPlayerName ? `Subbed → ${sub.replacementPlayerName}` : 'Subbed off',
-      title: `Replaced by ${sub.replacementPlayerName ?? 'interchange'} (INT ${sub.interchangeSlotIndex})`,
+      title: `Replaced by ${sub.replacementPlayerName ?? 'interchange'} (INT ${sub.interchangeSlotIndex + 1})`,
     });
   }
 

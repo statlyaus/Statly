@@ -216,7 +216,7 @@ describe('LeagueStandingsPanel', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Results' }));
 
-    const cell = screen.getByRole('button', {
+    const cell = screen.getByRole('link', {
       name: 'Round 1: Gamma United won 5–4 v Delta Dogs',
     });
     fireEvent.focus(cell);

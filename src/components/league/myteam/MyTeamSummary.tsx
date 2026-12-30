@@ -2,7 +2,7 @@
 
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import {
   CategoryBoxScore,
@@ -23,6 +23,7 @@ import {
   type MyTeamData,
   type SaveState,
 } from './myTeamHelpers';
+import { FindPlayerLink } from './MyTeamTableParts';
 import type { summarizeLineup } from './myTeamLineup';
 
 /** The My Team header: this round's matchup, then the lineup's readiness, lock and save state. */
@@ -93,6 +94,7 @@ export function MatchupStrip({
 }
 
 export function ReadinessRow({
+  leagueId,
   data,
   summary,
   selectedIds,
@@ -107,6 +109,7 @@ export function ReadinessRow({
   onGoToRound,
   timeZone,
 }: {
+  leagueId: string;
   data: MyTeamData;
   summary: ReturnType<typeof summarizeLineup>;
   selectedIds: ReadonlySet<string>;
@@ -243,6 +246,12 @@ export function ReadinessRow({
       {notes.length > 0 ? (
         <p className="border-t border-border px-4 py-2 text-sm text-muted-foreground">
           {notes.join(' ')}
+          {unfillableSlots.map((slot) => (
+            <Fragment key={slot}>
+              {' '}
+              <FindPlayerLink leagueId={leagueId} slot={slot} />
+            </Fragment>
+          ))}
         </p>
       ) : null}
     </>

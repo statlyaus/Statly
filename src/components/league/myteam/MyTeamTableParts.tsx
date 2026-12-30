@@ -9,8 +9,9 @@ import {
   type ClubRecord,
 } from '@/components/league/noLosers/noLosersDisplay';
 import { ClubSquare } from '@/components/ui/ClubSquare';
-import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
+import { buttonStyles, focusOutline, textLinkStyles } from '@/components/ui/controlStyles';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
+import { cn } from '@/lib/utils';
 
 import type { LineupFieldSpot } from '../matchups/lineupBuilderTypes';
 import { formatGameTime, type SquadPlayer } from './myTeamHelpers';
@@ -54,7 +55,7 @@ export function SlotBadge({ spot }: { spot: LineupFieldSpot }): React.JSX.Elemen
         interchange ? 'border border-border text-foreground' : 'bg-foreground text-background'
       }`}
     >
-      {interchange ? `INT ${spot.slotIndex}` : spot.slot}
+      {interchange ? spot.label : spot.slot}
     </span>
   );
 }
@@ -221,6 +222,24 @@ export function OpponentCell({
         </span>
       ) : null}
     </span>
+  );
+}
+
+/** Free agents who can play a spot nobody in the squad can. */
+export function FindPlayerLink({
+  leagueId,
+  slot,
+}: {
+  leagueId: string;
+  slot: string;
+}): React.JSX.Element {
+  return (
+    <Link
+      href={`/leagues/${encodeURIComponent(leagueId)}?tab=waivers&position=${encodeURIComponent(slot)}`}
+      className={cn(textLinkStyles, 'inline-flex min-h-11 items-center decoration-current')}
+    >
+      Find a {slot}
+    </Link>
   );
 }
 

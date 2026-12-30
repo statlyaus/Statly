@@ -150,7 +150,6 @@ export function StandingsLadder({
                       <td colSpan={columnCount} className="p-0">
                         <StandingsTeamDetail
                           team={team}
-                          data={data}
                           leagueId={leagueId}
                           teamsById={teamsById}
                         />

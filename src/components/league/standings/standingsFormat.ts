@@ -44,8 +44,10 @@ export function streakValue(streak: StandingsTeam['streak']): number {
   return streak.result === 'W' ? streak.count : streak.result === 'L' ? -streak.count : 0;
 }
 
-export function matchCentreHref(leagueId: string, round: number): string {
-  return `/leagues/${encodeURIComponent(leagueId)}?tab=matchups&round=${round}`;
+/** The Match Centre on a round, and on one of its matchups when `matchupId` is given. */
+export function matchCentreHref(leagueId: string, round: number, matchupId?: string): string {
+  const matchup = matchupId ? `&matchup=${encodeURIComponent(matchupId)}` : '';
+  return `/leagues/${encodeURIComponent(leagueId)}?tab=matchups&round=${round}${matchup}`;
 }
 
 /** "won 6–3 v Hard Ball Gets", "live 3–2 v …", "bye". */

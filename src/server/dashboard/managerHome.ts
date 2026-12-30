@@ -9,6 +9,9 @@ import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeS
 import { activeSeasonIdOf, IN_ACTIVE_SEASON } from '@/server/leagues/activeSeason';
 import { normalizeCategoryDirections } from '@/server/leagues/categoryDirections';
 import { normalizeCompetitionRules } from '@/server/leagues/competitionRules';
+import { countDefaultStarters, type UnsavedLineupTarget } from '@/server/leagues/defaultLineups';
+import { DRAFT_STARTED_SELECT } from '@/server/leagues/draftStarted';
+import { leagueJoinStatus } from '@/server/leagues/joinStatus';
 import { normalizeLineupSlots, totalActiveLineupSlots } from '@/server/leagues/lineupSettings';
 import {
   aggregateFinalizedCategoryTotals,
@@ -24,6 +27,7 @@ import {
   type LeagueSeasonStateRound,
 } from '@/server/leagues/seasonState';
 import { buildLeagueStandings } from '@/server/leagues/standingsReadModel';
+import { getLeagueRosterCapacity } from '@/server/rosters/rosterCapacity';
 import {
   FANTASY_CATEGORIES,
   normalizeFantasyCategoryKeys,
@@ -124,6 +128,7 @@ export interface ManagerHomeCategory {
 export interface ManagerHomeDraftSettings {
   draftType: string;
   pickSeconds: number;
+  /** Every spot on a roster, bench included. */
   rosterSize: number;
   scoringMode: string;
 }
@@ -150,13 +155,24 @@ export interface ManagerHomeLeague {
   status: ManagerHomeLeagueStatus;
   record: { wins: number; losses: number; draws: number; rank: number; teams: number } | null;
   matchup: ManagerHomeMatchup | null;
-  lineup: { roundLabel: string; filled: number; required: number; locksAt: string | null } | null;
+  /**
+   * The next round's team. Until the coach saves one, `filled` counts the default he will get. Null
+   * when that could not be worked out.
+   */
+  lineup: {
+    round: number;
+    roundLabel: string;
+    filled: number;
+    required: number;
+    locksAt: string | null;
+  } | null;
   /** Most recent first, finalised matchups only. */
   form: FormResult[];
   /** Top four plus your row when you are outside it. */
   ladder: ManagerHomeLadderRow[] | null;
   tradeOffersAwaitingYou: { count: number; earliestExpiresAt: string | null };
   pendingWaiverClaims: number;
+  /** Null once no new team can join, so no page offers a code the join command would refuse. */
   inviteCode?: string | null;
   yourDraftSlot?: number | null;
   categories?: ManagerHomeCategory[];
@@ -233,7 +249,11 @@ export async function loadManagerHome(
   input: { userId: string; now?: Date },
   client: ManagerHomeClient = defaultPrisma,
   loadSeasonState?: SeasonStateLoader,
-  loadLiveMatchup: LiveMatchupLoader = loadLiveMatchupCard
+  loadLiveMatchup: LiveMatchupLoader = loadLiveMatchupCard,
+  countUnsavedStarters: (
+    targets: readonly UnsavedLineupTarget[],
+    now: Date
+  ) => Promise<ReadonlyMap<string, number>> = countDefaultStarters
 ): Promise<ManagerHome> {
   const now = input.now ?? new Date();
 
@@ -246,7 +266,6 @@ export async function loadManagerHome(
         role: true,
         teamName: true,
         teamLogoUrl: true,
-        draftSlot: true,
         ...TEAM_SYMBOL_FRAMING_SELECT,
         isActive: true,
         status: true,
@@ -265,9 +284,11 @@ export async function loadManagerHome(
                 draftType: true,
                 pickSeconds: true,
                 rosterSize: true,
+                benchSize: true,
                 scoringMode: true,
                 lineupSlotsJson: true,
                 competitionStatus: true,
+                competitionPublishedAt: true,
                 competitionRulesVersion: true,
                 competitionRulesJson: true,
                 categoryDirectionsJson: true,
@@ -278,7 +299,13 @@ export async function loadManagerHome(
             },
             drafts: {
               ...ACTIVE_SEASON_DRAFT,
-              select: { id: true, status: true, currentPick: true, totalPicks: true },
+              select: {
+                id: true,
+                currentPick: true,
+                totalPicks: true,
+                orders: { select: { memberId: true, slot: true } },
+                ...DRAFT_STARTED_SELECT,
+              },
             },
             members: {
               select: {
@@ -286,7 +313,6 @@ export async function loadManagerHome(
                 teamName: true,
                 teamLogoUrl: true,
                 ...TEAM_SYMBOL_FRAMING_SELECT,
-                draftSlot: true,
                 isActive: true,
                 status: true,
               },
@@ -623,6 +649,31 @@ export async function loadManagerHome(
   for (const saved of allLineups) {
     lineupByKey.set(`${saved.leagueId}:${saved.memberId}:${saved.round}`, saved);
   }
+  const unsavedTargets = completedMemberships.flatMap(
+    ({ id: memberId, league }): UnsavedLineupTarget[] => {
+      const next = nextRoundByLeague.get(league.id);
+      if (!next || lineupByKey.has(`${league.id}:${memberId}:${next.round}`)) return [];
+      return [
+        {
+          leagueId: league.id,
+          seasonId: activeSeasonIdOf(league),
+          seasonYear: league.activeSeason?.year ?? null,
+          memberId,
+          round: next.round,
+          aflRound: next.aflRound,
+          categoriesJson: league.categoriesJson,
+          settings: league.settings,
+        },
+      ];
+    }
+  );
+  const defaultStarters =
+    unsavedTargets.length > 0
+      ? await countUnsavedStarters(unsavedTargets, now).catch((error: unknown) => {
+          logger.error('Default lineups unavailable for manager home', { error });
+          return new Map<string, number>();
+        })
+      : new Map<string, number>();
 
   const leagues = memberships.map((membership): ManagerHomeLeague => {
     const league = membership.league;
@@ -796,13 +847,17 @@ export async function loadManagerHome(
 
       const nextRound = nextRoundByLeague.get(league.id);
       if (nextRound) {
-        const saved = lineupByKey.get(`${league.id}:${membership.id}:${nextRound.round}`) ?? null;
-        lineup = {
-          roundLabel: nextRound.roundLabel,
-          filled: saved?.players.length ?? 0,
-          required: totalActiveLineupSlots(normalizeLineupSlots(league.settings.lineupSlotsJson)),
-          locksAt: nextRound.startsAt,
-        };
+        const saved = lineupByKey.get(`${league.id}:${membership.id}:${nextRound.round}`);
+        const filled = saved?.players.length ?? defaultStarters.get(membership.id);
+        if (filled !== undefined) {
+          lineup = {
+            round: nextRound.round,
+            roundLabel: nextRound.roundLabel,
+            filled,
+            required: totalActiveLineupSlots(normalizeLineupSlots(league.settings.lineupSlotsJson)),
+            locksAt: nextRound.startsAt,
+          };
+        }
       }
     }
 
@@ -833,11 +888,15 @@ export async function loadManagerHome(
         involvesOpponent: opponentMatcher ? opponentMatcher.test(event.content) : false,
       })
     );
+    // The draft's own order. A member's `draftSlot` is set on joining, before any order exists.
+    const draftSlots = new Map(
+      (activeSeasonDraftOf(league)?.orders ?? []).map((order) => [order.memberId, order.slot])
+    );
     const members: ManagerHomeMember[] = activeMembers.map((member) => ({
       teamName: member.teamName,
       logoUrl: member.teamLogoUrl,
       ...logoFramingFields(member),
-      draftSlot: member.draftSlot ?? null,
+      draftSlot: draftSlots.get(member.id) ?? null,
       isYou: member.id === membership.id,
     }));
 
@@ -863,13 +922,20 @@ export async function loadManagerHome(
         earliestExpiresAt: offerEntry?.earliest?.toISOString() ?? null,
       },
       pendingWaiverClaims: claimsByLeague.get(league.id) ?? 0,
-      inviteCode: league.inviteCode ?? null,
-      yourDraftSlot: membership.draftSlot ?? null,
+      inviteCode:
+        leagueJoinStatus({
+          draft: activeSeasonDraftOf(league),
+          settings: league.settings,
+          activeMemberCount: activeMembers.length,
+        }) === 'open'
+          ? league.inviteCode
+          : null,
+      yourDraftSlot: draftSlots.get(membership.id) ?? null,
       categories,
       draftSettings: {
         draftType: league.settings.draftType ?? 'SNAKE',
         pickSeconds: league.settings.pickSeconds ?? 90,
-        rosterSize: league.settings.rosterSize ?? 22,
+        rosterSize: getLeagueRosterCapacity(league.settings),
         scoringMode: league.settings.scoringMode ?? 'H2H_EACH_CATEGORY',
       },
       members,

@@ -191,7 +191,7 @@ For the owner and co-commissioners the league header's bell also shows one item 
 waiting for them ("2 reports to review"), which opens the reports page. It is counted from the open
 `SocialReport` rows and has no `LeagueNotification` row, so marking everything read leaves it; it
 goes when the reports are handled. Reports about something the manager wrote are not counted. The
-top-bar bell does not show it.
+top-bar bell shows the same item for each league the coach manages.
 
 ## League creation defaults
 
@@ -379,7 +379,9 @@ a `PENDING` waiver claim in the league's active season (until a run settles it, 
 or was dropped since the last waiver run or is still inside a drop's waiver period.
 `src/server/waivers/waiverOnlyPlayers.ts` decides this for both the free-agent add, which refuses
 with HTTP 409 and code `PLAYER_ON_WAIVERS`, and the player availability panel, which offers Claim
-instead of Add.
+instead of Add. The panel asks the same transaction guard for all the viewer's leagues in one set of
+reads (`getTransactionWindows`). While a league is closed to the viewer, an unowned player reads
+`closed` there with the guard's own reason and is not counted as available.
 
 ## Data boundaries
 

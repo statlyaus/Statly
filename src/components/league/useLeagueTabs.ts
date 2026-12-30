@@ -55,6 +55,7 @@ export function useLeagueTabs({
 
   const selectedPlayerId = searchParams?.get('playerId') ?? null;
   const selectedPlayerOwnerMemberId = searchParams?.get('ownerMemberId') ?? null;
+  const selectedPosition = searchParams?.get('position') ?? null;
 
   useEffect(() => {
     if (!hasReconciledUrl.current && initialTab && requestedTab === null) {
@@ -118,6 +119,7 @@ export function useLeagueTabs({
     canAccessCompetitionRules,
     selectedPlayerId,
     selectedPlayerOwnerMemberId,
+    selectedPosition,
   };
 }
 

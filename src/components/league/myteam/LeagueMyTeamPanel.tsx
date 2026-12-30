@@ -97,6 +97,7 @@ export function LeagueMyTeamPanel(props: {
           >
             <MatchupStrip data={data} leagueId={leagueId} />
             <ReadinessRow
+              leagueId={leagueId}
               data={data}
               summary={summary}
               selectedIds={selectedIds}

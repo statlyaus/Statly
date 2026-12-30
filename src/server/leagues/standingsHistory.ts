@@ -14,6 +14,7 @@ export type ResultLetter = 'W' | 'L' | 'D';
 export type StandingsMatchupStatus = 'SCHEDULED' | 'LIVE' | 'FINAL';
 
 export interface StandingsMatchupInput {
+  id?: string;
   round: number;
   phase: 'REGULAR' | 'FINALS';
   status: StandingsMatchupStatus;
@@ -46,6 +47,8 @@ export interface TeamRoundResult {
   round: number;
   phase: 'REGULAR' | 'FINALS';
   status: StandingsMatchupStatus | 'BYE';
+  /** Its card in the Match Centre; none for a bye. */
+  matchupId?: string;
   opponentId: string | null;
   result: ResultLetter | null;
   categoriesFor: number;
@@ -104,6 +107,20 @@ function roundStatus(matchups: readonly StandingsMatchupInput[]): StandingsMatch
   if (played.length > 0 && played.every((matchup) => matchup.status === 'FINAL')) return 'FINAL';
   if (played.some((matchup) => matchup.status !== 'SCHEDULED')) return 'LIVE';
   return 'SCHEDULED';
+}
+
+/** The match a team is playing now, otherwise its next one. */
+function upcomingOf(results: readonly TeamRoundResult[]): StandingsTeam['upcoming'] {
+  const next =
+    results.find((result) => result.status === 'LIVE') ??
+    results.find((result) => result.status === 'SCHEDULED');
+  return next
+    ? {
+        round: next.round,
+        opponentId: next.opponentId,
+        status: next.status as StandingsMatchupStatus,
+      }
+    : null;
 }
 
 function pct(numerator: number, denominator: number): number | null {
@@ -168,6 +185,7 @@ export function buildStandingsHistory({
           round,
           phase,
           status: matchup.status,
+          ...(matchup.id ? { matchupId: matchup.id } : {}),
           opponentId: side === 'home' ? matchup.awayMemberId : matchup.homeMemberId,
           result: resultFor(matchup, memberId),
           categoriesFor: side === 'home' ? matchup.homeCategoryWins : matchup.awayCategoryWins,
@@ -241,9 +259,6 @@ export function buildStandingsHistory({
     const previous = history.length >= 2 ? history[history.length - 2].rank : null;
     const played = team.wins + team.losses + team.draws;
     const categoriesPlayed = team.categoryWins + team.categoryLosses + team.categoryDraws;
-    const upcomingResult =
-      results.find((result) => result.status === 'LIVE') ??
-      results.find((result) => result.status === 'SCHEDULED');
     return {
       ...team,
       rank: index + 1,
@@ -256,13 +271,7 @@ export function buildStandingsHistory({
       form: completed.slice(-5).map((result) => result.result),
       bestRank: history.length ? Math.min(...history.map((entry) => entry.rank)) : null,
       worstRank: history.length ? Math.max(...history.map((entry) => entry.rank)) : null,
-      upcoming: upcomingResult
-        ? {
-            round: upcomingResult.round,
-            opponentId: upcomingResult.opponentId,
-            status: upcomingResult.status as StandingsMatchupStatus,
-          }
-        : null,
+      upcoming: upcomingOf(results),
       results,
       rankHistory: history,
       finals: null,
@@ -283,5 +292,49 @@ export function buildStandingsHistory({
     completedRounds,
     liveRound,
     finalsTeams: clampedFinalsTeams,
+  };
+}
+
+/** One matchup being played, with the score the Match Centre shows. */
+export interface LiveMatchupScore {
+  id: string;
+  home: { id: string; categoryWins: number };
+  away: { id: string; categoryWins: number };
+}
+
+/**
+ * Puts the scores of matchups being played into a built history, for display. Nothing is stored for
+ * a matchup until it is final, so without this it still reads as not started. The ladder record,
+ * ranks and finals chances stay as they are: a live round does not count yet.
+ */
+export function overlayLiveMatchups<History extends StandingsHistory>(
+  history: History,
+  round: number,
+  live: readonly LiveMatchupScore[]
+): History {
+  if (live.length === 0) return history;
+  const scoreByMember = new Map(
+    live.flatMap(({ home, away }) => [
+      [home.id, { categoriesFor: home.categoryWins, categoriesAgainst: away.categoryWins }],
+      [away.id, { categoriesFor: away.categoryWins, categoriesAgainst: home.categoryWins }],
+    ])
+  );
+  const rounds = history.rounds.map((entry) =>
+    entry.round === round ? { ...entry, status: 'LIVE' as const } : entry
+  );
+  return {
+    ...history,
+    rounds,
+    liveRound: rounds.find((entry) => entry.status === 'LIVE')?.round ?? null,
+    teams: history.teams.map((team) => {
+      const score = scoreByMember.get(team.memberId);
+      if (!score) return team;
+      const results = team.results.map((result) =>
+        result.round === round && result.opponentId && !result.result
+          ? { ...result, ...score, status: 'LIVE' as const }
+          : result
+      );
+      return { ...team, results, upcoming: upcomingOf(results) };
+    }),
   };
 }

@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const authenticatedFetchMock = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/authenticatedFetch', () => ({ authenticatedFetch: authenticatedFetchMock }));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 
 import { LeagueMyTeamPanel } from './LeagueMyTeamPanel';
 
@@ -134,6 +137,30 @@ describe('LeagueMyTeamPanel', () => {
   beforeEach(() => {
     authenticatedFetchMock.mockReset();
     window.localStorage.clear();
+    window.history.replaceState(null, '', '/leagues/league-1?tab=lineup');
+  });
+
+  it('opens the round in the address and keeps the address on the round shown', async () => {
+    window.history.replaceState(null, '', '/leagues/league-1?tab=lineup&round=5');
+    authenticatedFetchMock.mockImplementation(() => respond(payload()));
+    const { rerender } = render(<LeagueMyTeamPanel leagueId="league-1" currentUserId="user-1" />);
+    await screen.findByText('Round 5 · AFL Round 19 · vs Hard Ball Gets');
+    const lastUrl = () => authenticatedFetchMock.mock.lastCall?.[0];
+    expect(lastUrl()).toBe('/api/leagues/league-1/lineups/5');
+
+    // Changes not confirmed hold both the round and the address until the coach agrees.
+    fireEvent.click(screen.getByRole('button', { name: 'Fill empty spots' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Previous round' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(window.location.search).toBe('?tab=lineup&round=5');
+    fireEvent.click(screen.getByRole('button', { name: 'Previous round' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(lastUrl()).toBe('/api/leagues/league-1/lineups/4'));
+    expect(window.location.search).toBe('?tab=lineup&round=4');
+
+    window.history.replaceState(null, '', '/leagues/league-1?tab=lineup');
+    rerender(<LeagueMyTeamPanel leagueId="league-1" currentUserId="user-1" />);
+    await waitFor(() => expect(lastUrl()).toBe('/api/leagues/league-1/lineups/next'));
   });
 
   it('opens on the next editable round with the matchup, records and fixture context', async () => {
@@ -416,6 +443,10 @@ describe('LeagueMyTeamPanel', () => {
       "Not dropped. The Bloodsucker's exclusive window is open (BLOODSUCKER_WINDOW_OPEN). Opens Thursday 7:00 pm.",
     ],
     [
+      { error: { message: "Back Pocket's game has started.", code: 'PLAYER_LOCKED' } },
+      "Not dropped. This player is locked (PLAYER_LOCKED). Back Pocket's game has started.",
+    ],
+    [
       { error: 'Keep one player.', code: 'A_CODE_FROM_LATER' },
       'Not dropped. The server refused this (A_CODE_FROM_LATER). Keep one player.',
     ],
@@ -432,6 +463,22 @@ describe('LeagueMyTeamPanel', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(shown);
     expect(screen.getByRole('row', { name: 'Bench: Back Pocket' })).toBeInTheDocument();
+  });
+
+  it('does not offer a drop the server will refuse, and says why', async () => {
+    const base = payload();
+    const reason = "Back Pocket's game has started; he can be dropped after the round ends.";
+    const rosterPlayers = base.data.rosterPlayers.map((player) =>
+      player.name === 'Back Pocket' ? { ...player, dropLockedReason: reason } : player
+    );
+    authenticatedFetchMock.mockImplementation(() => respond(payload({ rosterPlayers })));
+    render(<LeagueMyTeamPanel leagueId="league-1" currentUserId="user-1" />);
+
+    const row = await screen.findByRole('row', { name: 'Bench: Back Pocket' });
+    expect(within(row).getByText(reason)).toBeInTheDocument();
+    expect(within(row).queryByRole('button', { name: /^Drop/ })).not.toBeInTheDocument();
+    // The next round is open, so he can still be picked for it.
+    expect(within(row).getAllByRole('button').length).toBeGreaterThan(0);
   });
 
   it('fills with a player listed as Test, keeping his injury label', async () => {
@@ -479,6 +526,45 @@ describe('LeagueMyTeamPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
     expect(screen.getByRole('row', { name: 'DEF 1: Dee Fender' })).toBeInTheDocument();
     expect(screen.getByRole('row', { name: 'MID 1: empty' })).toBeInTheDocument();
+  });
+
+  it('leads to free agents for a position nobody in the squad can play', async () => {
+    authenticatedFetchMock.mockImplementation(() =>
+      respond(payload({ lineupSlots: { DEF: 1, MID: 0, RUC: 1, FWD: 0, UTIL: 0 } }))
+    );
+    render(<LeagueMyTeamPanel leagueId="league-1" currentUserId="user-1" />);
+
+    const href = '/leagues/league-1?tab=waivers&position=RUC';
+    expect(await screen.findByRole('link', { name: 'Find a RUC' })).toHaveAttribute('href', href);
+    fireEvent.click(screen.getByRole('button', { name: 'Add a player to RUC 1' }));
+    const row = screen.getByRole('row', { name: /^RUC 1/ });
+    expect(within(row).getByRole('link', { name: 'Find a RUC' })).toHaveAttribute('href', href);
+  });
+
+  it('numbers interchange spots from 1, in the table and in an autosub', async () => {
+    authenticatedFetchMock.mockImplementation(() =>
+      respond(
+        payload({
+          interchangeSlots: 1,
+          players: [{ playerId: 'def-1', slot: 'INTERCHANGE', slotIndex: 0, lockedAt: null }],
+          autosubs: [
+            {
+              id: 'sub-1',
+              outgoingPlayerId: 'def-3',
+              outgoingPlayerName: 'Half Back',
+              replacementPlayerId: 'def-1',
+              replacementPlayerName: 'Dee Fender',
+              interchangeSlotIndex: 0,
+            },
+          ],
+        })
+      )
+    );
+    render(<LeagueMyTeamPanel leagueId="league-1" currentUserId="user-1" />);
+
+    const row = await screen.findByRole('row', { name: 'INT 1: Dee Fender' });
+    expect(within(row).getByText('INT 1')).toBeInTheDocument();
+    expect(within(row).getByTitle('Stepped in from INT 1 for Half Back')).toBeInTheDocument();
   });
 
   it('shows the spot of a player who played and then left the squad as taken', async () => {

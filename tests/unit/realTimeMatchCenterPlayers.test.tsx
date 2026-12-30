@@ -110,7 +110,7 @@ describe('Match Centre matches tab', () => {
               awayTeam: 'Hawthorn',
               venue: 'M.C.G.',
               startTimeUtc: '2026-08-20T09:30:00.000Z',
-              score: { state: 'final', homePoints: 90, awayPoints: 71 },
+              score: { state: 'final', homePoints: 90, awayPoints: 71, clock: null },
             },
           ],
         }}

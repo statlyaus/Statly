@@ -12,7 +12,7 @@ import {
   positionSuitsSlot,
   removeFromSpot,
 } from './myTeamLineup';
-import { ActionButton } from './MyTeamTableParts';
+import { ActionButton, FindPlayerLink } from './MyTeamTableParts';
 import type { MyTeamLineupState } from './useMyTeamLineup';
 
 /** Field and table interactions: move, swap, drop and the per-row action cells. */
@@ -32,6 +32,8 @@ export function useMyTeamFieldActions(lineup: MyTeamLineupState) {
     positionOf,
     isPlayerLocked,
     selectionName,
+    unfillableSlots,
+    leagueId,
     update,
   } = lineup;
   const editable = roundIsOpen && !isSaving;
@@ -66,6 +68,8 @@ export function useMyTeamFieldActions(lineup: MyTeamLineupState) {
               ariaLabel={`Move ${selectionName ?? 'player'} to the bench`}
               onClick={() => update(removeFromSpot(assignments, spot))}
             />
+          ) : unfillableSlots.includes(spot.slot) ? (
+            <FindPlayerLink leagueId={leagueId} slot={spot.slot} />
           ) : null}
           <ActionButton label="Cancel" ariaLabel="Cancel" onClick={() => setSelection(null)} />
         </span>

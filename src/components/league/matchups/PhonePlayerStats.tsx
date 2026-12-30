@@ -27,15 +27,34 @@ function noStatsLine(status: MatchupModel['status'], game?: MatchupPlayerGame): 
   return game?.state === 'FINAL' || game?.state === 'RESULT_PENDING' ? 'No stats yet' : null;
 }
 
+/** A team with nobody in its lineup. `href` is where its own coach sets one. */
+export function NoLineupLine({ href }: { href?: string }) {
+  if (!href) return <>No lineup set for this round.</>;
+  return (
+    <>
+      You haven’t confirmed a lineup for this round.{' '}
+      <Link
+        href={href}
+        className={cn(textLinkStyles, 'inline-flex min-h-11 items-center decoration-current')}
+      >
+        Open My Team
+      </Link>
+    </>
+  );
+}
+
 /** Player stats on a phone: one team at a time, each player with every category under the name. */
 export function PhonePlayerStats({
   matchup,
   firstSide,
+  unsetHrefFor,
   changed,
   timeZone,
 }: {
   matchup: MatchupModel;
   firstSide: MatchupSide;
+  /** Where the viewer sets this side's lineup, when it is his and still open. */
+  unsetHrefFor: (side: MatchupSide) => string | undefined;
   changed: ReadonlySet<string>;
   timeZone?: string;
 }) {
@@ -96,7 +115,9 @@ export function PhonePlayerStats({
             ) : null}
           </>
         ) : (
-          <p className="px-4 pt-4 text-sm text-muted-foreground">No lineup set for this round.</p>
+          <p className="px-4 pt-4 text-sm text-muted-foreground">
+            <NoLineupLine href={unsetHrefFor(side)} />
+          </p>
         )}
       </div>
     </div>

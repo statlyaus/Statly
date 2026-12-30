@@ -73,7 +73,7 @@ describe('league matchups UI architecture', () => {
     expect(matchupsPanel).not.toContain('Recalculate');
     expect(matchupsPanel).toContain('No weekly matchups are available yet');
     expect(matchupsPanel).toContain('Set your lineup');
-    expect(matchupsPanel).toContain('Open the My Team tab');
+    expect(matchupsPanel).toContain('Open My Team');
     expect(lineupPanel).toContain('/lineups/${round}');
     expect(lineupPanel).toContain('/lineups/${requestedRound}');
     expect(lineupPanel).toContain('rosterPlayers');

@@ -98,12 +98,7 @@ export function StandingsPhoneLadder({
               {isOpen ? (
                 <div id={detailId} className="border-t border-border bg-muted">
                   <TeamFacts team={team} />
-                  <StandingsTeamDetail
-                    team={team}
-                    data={data}
-                    leagueId={leagueId}
-                    teamsById={teamsById}
-                  />
+                  <StandingsTeamDetail team={team} leagueId={leagueId} teamsById={teamsById} />
                 </div>
               ) : null}
               {data.finalsTeams > 0 && team.rank === data.finalsTeams ? (

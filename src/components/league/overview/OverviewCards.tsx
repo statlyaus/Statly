@@ -42,7 +42,7 @@ export function NineCategoryPrimerDisclosure({ categoryCount }: { categoryCount:
   return (
     <details className="border-t border-border px-4 py-1">
       <summary className={cn(disclosureSummary, 'text-sm font-semibold text-foreground')}>
-        New to 9-category AFL? How drafting and scoring work
+        New to category leagues? How drafting and scoring work
       </summary>
       <div className="space-y-2 pb-3 pt-1 text-sm leading-6 text-muted-foreground">
         <p>
@@ -153,6 +153,11 @@ export function draftNeedsDate(league: League, blockers: readonly DraftBlocker[]
   );
 }
 
+/** A league read before joining was reported counts as open. */
+export function isJoinOpen(league: League): boolean {
+  return (league.joinStatus ?? 'open') === 'open';
+}
+
 export function draftNeedsCommissioner(league: League, blockers: readonly DraftBlocker[]): boolean {
   return (
     draftNeedsDate(league, blockers) || blockers.some((b) => b.code === 'insufficient_members')
@@ -206,43 +211,47 @@ export function SetupChecklist({
         </h2>
       </header>
       <ul className="divide-y divide-border text-sm">
-        <li className={rowClass}>
-          <div>
-            <p className="font-semibold text-foreground">Invite managers</p>
-            <p className="text-muted-foreground">
-              {memberCount} of {league.maxTeams} teams · code{' '}
-              <code className="font-sans font-semibold text-foreground">{league.code}</code>
-            </p>
-            <p className="text-muted-foreground">{INVITE_ACCESS_SUMMARY}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void copyPitch()}
-              className={buttonStyles({ variant: 'outline' })}
-            >
-              {pitchOutcome === 'copied' ? 'Message copied' : 'Copy group chat message'}
-            </button>
-            <ShareButton
-              title={`Join ${league.name} on Statly`}
-              text={`Join ${league.name} on Statly with invite code ${league.code}.`}
-              url={leagueJoinUrl(league.code)}
-              label="Share invite"
-              variant="primary"
-            />
-          </div>
-          <p aria-live="polite" className="sr-only">
-            {pitchOutcome === 'copied' ? 'Message copied' : ''}
-          </p>
-          {pitchOutcome === 'failed' ? (
-            <div role="alert" className="w-full">
-              <p className="text-destructive-text">Copy failed. Select the message and copy it.</p>
-              <p className="mt-1 select-all whitespace-pre-line break-words rounded-cut bg-muted px-3 py-2 text-foreground">
-                {pitch}
+        {isJoinOpen(league) ? (
+          <li className={rowClass}>
+            <div>
+              <p className="font-semibold text-foreground">Invite managers</p>
+              <p className="text-muted-foreground">
+                {memberCount} of {league.maxTeams} teams · code{' '}
+                <code className="font-sans font-semibold text-foreground">{league.code}</code>
               </p>
+              <p className="text-muted-foreground">{INVITE_ACCESS_SUMMARY}</p>
             </div>
-          ) : null}
-        </li>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void copyPitch()}
+                className={buttonStyles({ variant: 'outline' })}
+              >
+                {pitchOutcome === 'copied' ? 'Message copied' : 'Copy group chat message'}
+              </button>
+              <ShareButton
+                title={`Join ${league.name} on Statly`}
+                text={`Join ${league.name} on Statly with invite code ${league.code}.`}
+                url={leagueJoinUrl(league.code)}
+                label="Share invite"
+                variant="primary"
+              />
+            </div>
+            <p aria-live="polite" className="sr-only">
+              {pitchOutcome === 'copied' ? 'Message copied' : ''}
+            </p>
+            {pitchOutcome === 'failed' ? (
+              <div role="alert" className="w-full">
+                <p className="text-destructive-text">
+                  Copy failed. Select the message and copy it.
+                </p>
+                <p className="mt-1 select-all whitespace-pre-line break-words rounded-cut bg-muted px-3 py-2 text-foreground">
+                  {pitch}
+                </p>
+              </div>
+            ) : null}
+          </li>
+        ) : null}
         <li className={rowClass}>
           <div>
             <p className="font-semibold text-foreground">Draft</p>

@@ -30,6 +30,7 @@ import { getDraftStatusLabel, isLeaguePreDraft, type TabType } from './leagueTab
 import { LeaguePhoneTabBar } from './LeaguePhoneTabBar';
 import { LeagueTabNav } from './LeagueTabNav';
 import { LeagueDraftTab } from './LeagueDraftTab';
+import { readRoundChoice } from './roundChoice';
 import { useLeagueOverviewFacts, useLeagueTabs } from './useLeagueTabs';
 import { useOverviewWaiverClaims } from './useOverviewWaiverClaims';
 
@@ -65,6 +66,7 @@ export default function LeagueTabs({
     canAccessCompetitionRules,
     selectedPlayerId,
     selectedPlayerOwnerMemberId,
+    selectedPosition,
   } = useLeagueTabs({
     league,
     members,
@@ -73,15 +75,19 @@ export default function LeagueTabs({
     initialTradeDigest,
     initialTab,
   });
-  // My Team unmounts when the tab changes, and its unconfirmed changes with it.
+  // My Team and the two settings tabs unmount when the tab changes, and what is not saved with them.
   const [unsavedMoves, setUnsavedMoves] = useState(0);
+  const [unsavedSettings, setUnsavedSettings] = useState(false);
   const { leave, dialog: leaveDialog } = useLeaveGuard({
-    active: unsavedMoves > 0,
-    description: `${unsavedMoves === 1 ? 'One lineup change is' : `${unsavedMoves} lineup changes are`} not confirmed yet and will be lost.`,
+    active: unsavedMoves > 0 || unsavedSettings,
+    description: unsavedSettings
+      ? 'Your changes to these settings are not saved yet and will be lost.'
+      : `${unsavedMoves === 1 ? 'One lineup change is' : `${unsavedMoves} lineup changes are`} not confirmed yet and will be lost.`,
     cancelLabel: 'Keep editing',
   });
   const openTab = (tab: TabType) => {
-    if (tab === activeTab) handleTabChange(tab);
+    // The open tab again drops a chosen round, which would lose that round's changes.
+    if (tab === activeTab && !readRoundChoice().round) handleTabChange(tab);
     else void leave(() => handleTabChange(tab));
   };
   const isBloodsuckerLeague = league.leagueFormat === 'BLOODSUCKER';
@@ -91,8 +97,12 @@ export default function LeagueTabs({
     currentUserId,
     activeTab
   );
-  const { overviewWaiverClaims, overviewWaiversStatus, retryOverviewWaivers } =
-    useOverviewWaiverClaims(league.id, currentUserId, activeTab === 'overview');
+  const {
+    overviewWaiverClaims,
+    overviewWaiversStatus,
+    overviewFaabRemaining,
+    retryOverviewWaivers,
+  } = useOverviewWaiverClaims(league.id, currentUserId, activeTab === 'overview');
   // The page reads the trade digest on the server, so a retry asks the server for the page again.
   const router = useRouter();
   const [retryingTrades, startTradesRetry] = useTransition();
@@ -168,6 +178,7 @@ export default function LeagueTabs({
                 retryingTrades={retryingTrades}
                 waiverClaims={overviewWaiverClaims}
                 waiversStatus={overviewWaiversStatus}
+                faabRemaining={overviewFaabRemaining}
                 onRetryWaivers={retryOverviewWaivers}
                 onNavigate={openTab}
                 initialOverview={initialOverview}
@@ -238,7 +249,9 @@ export default function LeagueTabs({
                 membersIndex={waiverMembersIndex}
                 selectedCategories={league.categories}
                 initialPlayerId={selectedPlayerId}
+                initialPosition={selectedPosition}
                 timeZone={league.timeZone}
+                isCommissioner={isAdmin}
               />
             )}
 
@@ -262,6 +275,7 @@ export default function LeagueTabs({
                   );
                   onMembersChange?.(nextMembers);
                 }}
+                onUnsavedChange={setUnsavedSettings}
               />
             )}
 
@@ -273,6 +287,7 @@ export default function LeagueTabs({
                 canAccessCompetitionRules={canAccessCompetitionRules}
                 isActive
                 currentUserId={currentUserId}
+                onUnsavedChange={setUnsavedSettings}
               />
             )}
           </SectionErrorBoundary>

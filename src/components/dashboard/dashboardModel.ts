@@ -1,3 +1,4 @@
+import { lineupHref } from '@/components/league/roundChoice';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { viewerForfeitLine } from '@/lib/leagues/forfeit';
 import type {
@@ -107,7 +108,7 @@ export function buildNeedsYou(leagues: ManagerHomeLeague[], now: Date): NeedsYou
           ? `Locks ${formatLeagueTime(league.lineup.locksAt, league.timeZone)}.`
           : '',
         leagueLabel,
-        href: `${base}?tab=lineup`,
+        href: lineupHref(league.leagueId, league.lineup.round),
         action: 'Set lineup',
       });
     }
@@ -124,8 +125,10 @@ export function buildNeedsYou(leagues: ManagerHomeLeague[], now: Date): NeedsYou
         title: 'Your draft has not started',
         detail: `It was set for ${formatLeagueTime(status.startsAt, league.timeZone)}.`,
         leagueLabel,
-        href: status.draftId ? `/drafts/${encodeURIComponent(status.draftId)}` : base,
-        action: 'Open lobby',
+        href: status.draftId
+          ? `/drafts/${encodeURIComponent(status.draftId)}`
+          : `${base}?tab=draft`,
+        action: status.draftId ? 'Open lobby' : 'Set draft date',
       });
     }
 
@@ -140,8 +143,10 @@ export function buildNeedsYou(leagues: ManagerHomeLeague[], now: Date): NeedsYou
         title: 'Prepare for your draft',
         detail: `Starts ${formatLeagueTime(status.startsAt, league.timeZone)}.`,
         leagueLabel,
-        href: status.draftId ? `/drafts/${encodeURIComponent(status.draftId)}` : base,
-        action: 'Open lobby',
+        href: status.draftId
+          ? `/drafts/${encodeURIComponent(status.draftId)}`
+          : `${base}?tab=draft`,
+        action: status.draftId ? 'Open lobby' : 'View draft details',
       });
     }
 

@@ -40,7 +40,9 @@ import {
 } from '@/server/leagues/lineupService';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
 import { activeSeasonIdOf, currentFixtureMatchupWhere } from '@/server/leagues/activeSeason';
+import { describeLockedPlayers, findPlayersLockedForMove } from '@/server/leagues/playerMoveLock';
 import {
+  aggregateFinalizedCategoryTotals,
   loadLeagueMatchupReadModel,
   parseStoredCategoryRows,
 } from '@/server/leagues/matchupReadModel';
@@ -163,7 +165,15 @@ export async function GET(
             })
         : [],
     ]);
-    const rules = normalizeCompetitionRules(league.settings.competitionRulesJson, 'goals');
+    const categories = parseLeagueCategories(league.categoriesJson);
+    const categoryDirections = normalizeCategoryDirections(
+      categories,
+      league.settings.categoryDirectionsJson
+    );
+    const rules = normalizeCompetitionRules(
+      league.settings.competitionRulesJson,
+      categories[0] ?? 'goals'
+    );
     const selectedLineup = lineup ?? carriedLineup;
     const normalizedPlayers = normalizeLegacyBenchAssignments(selectedLineup?.players ?? []);
 
@@ -268,72 +278,112 @@ export async function GET(
         ...opponentPlayers.map((row) => row.playerId),
       ]),
     ];
-    const [clubRecords, standingRows, activeMembers, sourcePlayers, injuryFor, liveMatchup] =
-      await Promise.all([
-        // BR-42: a No Losers squad row also shows its club's season W-L-D, from stored results.
-        league.settings.leagueFormat === 'NO_LOSERS'
-          ? loadClubSeasonRecords(effectiveContext?.seasonYear ?? now.getFullYear()).catch(
-              (error: unknown) => {
-                logger.warn('No Losers club records unavailable', { leagueId: id, error });
-                return null;
-              }
-            )
-          : null,
-        // Record and ladder position for this team and this round's opponent.
-        prisma.leagueStanding.findMany({
-          where: { leagueId: id, seasonId },
-        }),
-        prisma.leagueMember.findMany({
-          where: { leagueId: id, isActive: true },
-          select: {
-            id: true,
-            teamName: true,
-            teamLogoUrl: true,
-            ...TEAM_SYMBOL_FRAMING_SELECT,
-            draftSlot: true,
-          },
-        }),
-        listLatestSeasonStatPlayers(statPlayerIds).catch((error: unknown) => {
-          logger.warn('Lineup player stats unavailable', { leagueId: id, error });
-          return null;
-        }),
-        // The injury list is not league- or season-scoped: every league reads the same snapshot.
-        loadInjuryLookup({
-          prisma,
-          now,
-          logContext: { leagueId: id, round: roundNumber, scope: 'lineup page' },
-        }),
-        opponentMemberId && roundHasStarted
-          ? prisma.leagueMatchup
-              .findFirst({
-                where: {
-                  AND: [
-                    currentFixtureMatchupWhere({
-                      leagueId: id,
-                      seasonId,
-                      fixtureVersion: league.settings.competitionRulesVersion,
-                    }),
-                    {
-                      round: roundNumber,
-                      OR: [
-                        { homeMemberId: memberId, awayMemberId: opponentMemberId },
-                        { homeMemberId: opponentMemberId, awayMemberId: memberId },
-                      ],
-                    },
-                  ],
-                },
-                include: { scores: true },
-              })
-              .catch((error: unknown) => {
-                logger.warn('Lineup matchup comparison unavailable', {
-                  leagueId: id,
-                  round: roundNumber,
-                  error,
-                });
-                return null;
-              })
-          : null,
-      ]);
+    const loadDropLocks = async () => {
+      const lock = await findPlayersLockedForMove({
+        leagueId: id,
+        playerIds: rosterPlayers.map((row) => row.playerId),
+        now,
+      });
+      if (!lock.ok) throw new Error(lock.error);
+      return new Map(
+        lock.lockedPlayers.map((player) => [
+          player.playerId,
+          describeLockedPlayers([player], 'dropped'),
+        ])
+      );
+    };
+    const [
+      clubRecords,
+      standingRows,
+      finalizedScores,
+      activeMembers,
+      sourcePlayers,
+      injuryFor,
+      liveMatchup,
+      dropLockedReasons,
+    ] = await Promise.all([
+      // BR-42: a No Losers squad row also shows its club's season W-L-D, from stored results.
+      league.settings.leagueFormat === 'NO_LOSERS'
+        ? loadClubSeasonRecords(effectiveContext?.seasonYear ?? now.getFullYear()).catch(
+            (error: unknown) => {
+              logger.warn('No Losers club records unavailable', { leagueId: id, error });
+              return null;
+            }
+          )
+        : null,
+      // Record and ladder position for this team and this round's opponent.
+      prisma.leagueStanding.findMany({
+        where: { leagueId: id, seasonId },
+      }),
+      // Settles level teams, as on the Standings tab.
+      prisma.leagueMatchupScore.findMany({
+        where: {
+          leagueId: id,
+          seasonId,
+          status: 'FINAL',
+          matchup: { fixtureVersion: league.settings.competitionRulesVersion, phase: 'REGULAR' },
+        },
+        select: { memberId: true, categoriesJson: true },
+      }),
+      prisma.leagueMember.findMany({
+        where: { leagueId: id, isActive: true },
+        select: {
+          id: true,
+          teamName: true,
+          teamLogoUrl: true,
+          ...TEAM_SYMBOL_FRAMING_SELECT,
+          draftSlot: true,
+        },
+      }),
+      listLatestSeasonStatPlayers(statPlayerIds).catch((error: unknown) => {
+        logger.warn('Lineup player stats unavailable', { leagueId: id, error });
+        return null;
+      }),
+      // The injury list is not league- or season-scoped: every league reads the same snapshot.
+      loadInjuryLookup({
+        prisma,
+        now,
+        logContext: { leagueId: id, round: roundNumber, scope: 'lineup page' },
+      }),
+      opponentMemberId && roundHasStarted
+        ? prisma.leagueMatchup
+            .findFirst({
+              where: {
+                AND: [
+                  currentFixtureMatchupWhere({
+                    leagueId: id,
+                    seasonId,
+                    fixtureVersion: league.settings.competitionRulesVersion,
+                  }),
+                  {
+                    round: roundNumber,
+                    OR: [
+                      { homeMemberId: memberId, awayMemberId: opponentMemberId },
+                      { homeMemberId: opponentMemberId, awayMemberId: memberId },
+                    ],
+                  },
+                ],
+              },
+              include: { scores: true },
+            })
+            .catch((error: unknown) => {
+              logger.warn('Lineup matchup comparison unavailable', {
+                leagueId: id,
+                round: roundNumber,
+                error,
+              });
+              return null;
+            })
+        : null,
+      // A coach planning the next round can still have players in the round being played. Once
+      // this round has started, its own game times lock them.
+      roundHasStarted
+        ? null
+        : loadDropLocks().catch((error: unknown) => {
+            logger.warn('Lineup drop locks unavailable', { leagueId: id, error });
+            return null;
+          }),
+    ]);
     // Nothing is stored until every player in the league is accounted for, so an unfinished matchup
     // takes the live score the Matchups page shows. It runs alone, because the loader's own reads
     // already fill the connection pool.
@@ -390,7 +440,15 @@ export async function GET(
 
     const ladder =
       standingRows.length > 0
-        ? buildLeagueStandings({ members: activeMembers, standings: standingRows })
+        ? buildLeagueStandings({
+            members: activeMembers,
+            standings: standingRows,
+            tieBreakCategoryTotalByMemberId: aggregateFinalizedCategoryTotals(
+              finalizedScores,
+              rules.standingsTieBreakCategory
+            ),
+            tieBreakDirection: categoryDirections[rules.standingsTieBreakCategory],
+          })
         : [];
     const describeTeam = (teamMemberId: string | null | undefined) => {
       if (!teamMemberId) return null;
@@ -409,11 +467,6 @@ export async function GET(
       };
     };
 
-    const categories = parseLeagueCategories(league.categoriesJson);
-    const categoryDirections = normalizeCategoryDirections(
-      categories,
-      league.settings.categoryDirectionsJson
-    );
     const lineupSlots = normalizeLineupSlots(league.settings.lineupSlotsJson);
     const lineupSpots = buildLineupSpots(lineupSlots, rules.interchangeSlots);
     let playerStats: ReturnType<typeof buildLeaguePlayerStatDatasetForTargets> | null = null;
@@ -615,6 +668,7 @@ export async function GET(
       ...(clubRecords ? { clubRecord: clubRecordFor(clubRecords, row.player.club) } : {}),
       // Shown for every listed player, including a `TEST` listing that does not bench him.
       injury: injuryFor(row),
+      dropLockedReason: dropLockedReasons?.get(row.playerId) ?? null,
     });
     const rosterIds = new Set(rosterPlayers.map((row) => row.playerId));
 

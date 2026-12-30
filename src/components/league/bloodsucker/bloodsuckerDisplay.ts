@@ -58,6 +58,7 @@ const REFUSAL_HEADINGS = new Map<string, string>([
   ['BITE_NOT_EXECUTED', 'This bite has not been made'],
   ['LEAGUE_BUSY', 'The league is busy. Nothing changed, so try again'],
   ['ROSTER_CHANGED', 'A roster has changed'],
+  ['PLAYER_LOCKED', 'This player is locked'],
   ['BITE_PENDING', 'A bite is waiting on your team'],
   ['LAST_PLAYER_BITE_HELD', 'Your last player stays while you hold a bite'],
   ['BLOODSUCKER_RESULT_PENDING', 'Your matchup against the Bloodsucker is being scored'],

@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const authenticatedFetchMock = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/authenticatedFetch', () => ({ authenticatedFetch: authenticatedFetchMock }));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 
 import { LeagueMatchupsPanel, LIVE_SCORING_REFRESH_MS } from './LeagueMatchupsPanel';
 
@@ -65,6 +68,8 @@ async function livePollingStarted(setIntervalSpy: ReturnType<typeof vi.spyOn>) {
     expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), LIVE_SCORING_REFRESH_MS)
   );
 }
+
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('LeagueMatchupsPanel failed load', () => {
   it('says so in plain words when the reply has no body', async () => {
@@ -131,6 +136,10 @@ describe('LeagueMatchupsPanel category totals', () => {
     authenticatedFetchMock.mockImplementation(respond('SCHEDULED'));
     const { unmount } = render(<LeagueMatchupsPanel leagueId="l" currentUserId="u" />);
     expect(await screen.findByText('Set your lineup')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open My Team' })).toHaveAttribute(
+      'href',
+      '/leagues/l?tab=lineup&round=3'
+    );
     unmount();
 
     authenticatedFetchMock.mockImplementation(respond('FINAL'));
@@ -649,6 +658,30 @@ describe('LeagueMatchupsPanel player rows and the league scoreboard', () => {
     );
   });
 
+  it('keeps the chosen round and matchup in the address, and opens on them', async () => {
+    window.history.replaceState(null, '', '/leagues/l?tab=matchups&round=2&matchup=m9');
+    authenticatedFetchMock.mockImplementation(answer(payload({ availableRounds: [2, 3] })));
+    const { rerender } = render(<LeagueMatchupsPanel leagueId="l" currentUserId="u" />);
+    await screen.findByRole('button', { name: /Pie Night/ });
+    expect(authenticatedFetchMock).toHaveBeenLastCalledWith(
+      '/api/leagues/l/matchups?round=2&matchup=m9',
+      {},
+      'u'
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Pie Night/ }));
+    expect(window.location.search).toBe('?tab=matchups&round=3&matchup=m2');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Round' }), { target: { value: '2' } });
+    expect(window.location.search).toBe('?tab=matchups&round=2');
+
+    // The Matchups tab again, or Back, changes the address under the open panel.
+    window.history.replaceState(null, '', '/leagues/l?tab=matchups');
+    rerender(<LeagueMatchupsPanel leagueId="l" currentUserId="u" />);
+    await waitFor(() =>
+      expect(authenticatedFetchMock).toHaveBeenLastCalledWith('/api/leagues/l/matchups', {}, 'u')
+    );
+  });
+
   it('lets a manager with no matchup follow another one', async () => {
     authenticatedFetchMock.mockImplementation(answer(payload({ matchups: [] })));
     render(<LeagueMatchupsPanel leagueId="l" currentUserId="u" />);
@@ -791,6 +824,24 @@ describe('LeagueMatchupsPanel player rows and the league scoreboard', () => {
     const calls = authenticatedFetchMock.mock.calls.length;
     fireEvent(document, new Event('visibilitychange'));
     await waitFor(() => expect(authenticatedFetchMock).toHaveBeenCalledTimes(calls + 1));
+  });
+
+  it('sends a coach to My Team when only the other team has a lineup, and never for that team', async () => {
+    const data = payload();
+    data.matchups[0]!.status = 'SCHEDULED';
+    authenticatedFetchMock.mockImplementation(answer(data));
+    const { unmount } = render(
+      <LeagueMatchupsPanel leagueId="l" currentUserId="u" viewerMemberId="h" />
+    );
+    // One in the table for wide screens, one in the phone list; CSS shows one of them.
+    const links = await screen.findAllByRole('link', { name: 'Open My Team' });
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAttribute('href', '/leagues/l?tab=lineup&round=3');
+    unmount();
+
+    render(<LeagueMatchupsPanel leagueId="l" currentUserId="u" viewerMemberId="a" />);
+    expect(await screen.findByText('No lineup set for this round.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open My Team' })).not.toBeInTheDocument();
   });
 
   it("does not ask a manager to set someone else's lineup", async () => {

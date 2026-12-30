@@ -1,3 +1,4 @@
+import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { activeSeasonIdOf } from '@/server/leagues/activeSeason';
 import type { LeagueScoringMode } from '@/server/leagues/scoringTypes';
@@ -10,8 +11,14 @@ import {
   resolveGrandFinalChampion,
   type SeasonChampion,
 } from './seasonChampion';
+import { loadCurrentCompetitionRound } from './lineupService';
+import { loadLeagueMatchupReadModel } from './matchupReadModel';
 import { loadSeasonLadder, seasonRulesOf } from './seasonLadder';
-import { buildStandingsHistory, type StandingsHistory } from './standingsHistory';
+import {
+  buildStandingsHistory,
+  overlayLiveMatchups,
+  type StandingsHistory,
+} from './standingsHistory';
 
 export interface StandingsFinalsMatchup {
   id: string;
@@ -117,4 +124,48 @@ export async function loadLeagueStandingsHistory(
     champion,
     hasPastSeasons: league._count.seasons > 1,
   };
+}
+
+/**
+ * The history with the current round's live scores, from the read model the Match Centre uses. The
+ * scores are display only (see `overlayLiveMatchups`), so when they cannot be read the ladder still
+ * loads without them.
+ */
+export async function withLiveScores(
+  history: LeagueStandingsHistory,
+  { leagueId, userId, now = new Date() }: { leagueId: string; userId: string; now?: Date }
+): Promise<LeagueStandingsHistory> {
+  try {
+    const current = await loadCurrentCompetitionRound(leagueId, now);
+    if (!current?.startsAt || current.startsAt > now) return history;
+    const stored = history.rounds.find((entry) => entry.round === current.round);
+    if (!stored || stored.status === 'FINAL') return history;
+
+    const model = await loadLeagueMatchupReadModel({
+      leagueId,
+      userId,
+      round: current.round,
+      canManage: false,
+    });
+    if (model?.round !== current.round) return history;
+    const live = model.leagueMatchups.filter((matchup) => matchup.status === 'LIVE');
+    const liveById = new Map(live.map((matchup) => [matchup.id, matchup]));
+    return {
+      ...overlayLiveMatchups(history, current.round, live),
+      finalsMatchups: history.finalsMatchups?.map((matchup) => {
+        const score = liveById.get(matchup.id);
+        return score
+          ? {
+              ...matchup,
+              status: score.status,
+              homeCategoryWins: score.home.categoryWins,
+              awayCategoryWins: score.away.categoryWins,
+            }
+          : matchup;
+      }),
+    };
+  } catch (error) {
+    logger.warn('Live scores unavailable for standings', { leagueId, error });
+    return history;
+  }
 }
