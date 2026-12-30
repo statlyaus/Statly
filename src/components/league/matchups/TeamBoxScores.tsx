@@ -86,7 +86,7 @@ export function TeamBoxScores({
             ? 'Shaded numbers changed in the last update.'
             : matchup.status === 'FINAL'
               ? null
-              : 'A player’s stats arrive after his game ends.'}
+              : 'A player’s final stats arrive after his game ends.'}
         </p>
       </div>
       <PhonePlayerStats

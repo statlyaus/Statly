@@ -183,10 +183,8 @@ describe('category margins and closest categories', () => {
 });
 
 describe('statsReadLine', () => {
-  it('says when the numbers are live, and that final ones follow', () => {
-    expect(statsReadLine('Thu 8:05 pm', true)).toBe(
-      'Live stats from Thu 8:05 pm, final numbers after each game'
-    );
+  it('says when the numbers are live', () => {
+    expect(statsReadLine('Thu 8:05 pm', true)).toBe('Live stats from Thu 8:05 pm');
     expect(statsReadLine('Thu 8:05 pm')).toBe('Latest stats in Thu 8:05 pm');
   });
 });

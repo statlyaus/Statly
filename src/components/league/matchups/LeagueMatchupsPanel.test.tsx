@@ -278,7 +278,7 @@ describe('LeagueMatchupsPanel live refresh', () => {
     expect(screen.getByRole('table', { name: /totals by scoring category/i })).toBeInTheDocument();
   });
 
-  it('says the numbers are live, and that final ones follow', async () => {
+  it('says the numbers are live', async () => {
     authenticatedFetchMock.mockImplementation(async () => {
       const response = await respond('LIVE')();
       const { data } = await response.json();
@@ -292,9 +292,7 @@ describe('LeagueMatchupsPanel live refresh', () => {
         timeZone="Australia/Melbourne"
       />
     );
-    expect(
-      await screen.findByText(/^Live stats from .*8:05\s?pm.*, final numbers after each game$/)
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/^Live stats from .*8:05\s?pm.*$/)).toBeInTheDocument();
   });
 
   it('says how old the scores are when a refresh fails, and clears it once one works', async () => {
