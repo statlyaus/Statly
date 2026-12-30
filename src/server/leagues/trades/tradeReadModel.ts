@@ -89,17 +89,22 @@ export async function loadAuthorizedLeagueTradeCentre({
   leagueId,
   userId,
   view = 'inbox',
+  tradeId,
   cursor,
   pageSize = PAGE_SIZE,
 }: {
   leagueId: string;
   userId: string | null;
   view?: TradeView;
+  /** Answers this one trade in place of the view, or none when it is in none of the viewer's views. */
+  tradeId?: string;
   cursor?: string | null;
   pageSize?: number;
 }): Promise<LeagueTradeCentreSnapshot> {
   const access = await requireReadAccess(leagueId, userId);
-  const where = buildViewFilter(access, view);
+  const where: Prisma.LeagueTradeThreadWhereInput = tradeId
+    ? { AND: [buildVisibleFilter(access), { id: tradeId }] }
+    : buildViewFilter(access, view);
   const decodedCursor = decodeCursor(cursor);
   const take = Math.min(Math.max(pageSize, 1), 50);
   // Before the snapshot reads: see LeagueTradeCentreSnapshot.revision.
@@ -229,11 +234,7 @@ export async function loadAuthorizedLeagueTradeRevision({
  * thread entering or leaving the viewer's views changes the thread count.
  */
 async function loadTradeRevision(access: ReadAccess): Promise<string> {
-  const visibleThreads: Prisma.LeagueTradeThreadWhereInput = {
-    OR: (['inbox', 'sent', 'history', 'review'] as const).map((view) =>
-      buildViewFilter(access, view)
-    ),
-  };
+  const visibleThreads = buildVisibleFilter(access);
   const [threads, events] = await Promise.all([
     prisma.leagueTradeThread.count({ where: visibleThreads }),
     prisma.leagueTradeEvent.aggregate({
@@ -385,6 +386,15 @@ function buildViewFilter(access: ReadAccess, view: TradeView): Prisma.LeagueTrad
           },
       { status: 'PENDING_VETO_REVIEW' },
     ],
+  };
+}
+
+/** Every trade the viewer may see: the ones in any of their four views. */
+function buildVisibleFilter(access: ReadAccess): Prisma.LeagueTradeThreadWhereInput {
+  return {
+    OR: (['inbox', 'sent', 'history', 'review'] as const).map((view) =>
+      buildViewFilter(access, view)
+    ),
   };
 }
 

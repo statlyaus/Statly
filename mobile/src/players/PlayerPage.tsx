@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -6,30 +6,23 @@ import { StyleSheet, View } from 'react-native';
 import { formatLeagueTime } from '@/lib/leagueTime';
 
 import type { HomeLeague } from '~/api/types';
-import { useAuth } from '~/auth/AuthProvider';
 import { LeagueGate } from '~/league/LeagueGate';
 import { plural } from '~/lib/words';
 import { colors, maxDenseFontScale, space } from '~/theme';
 import { Badge } from '~/ui/Badge';
-import { Button, confirmHaptic } from '~/ui/Button';
+import { Button } from '~/ui/Button';
 import { ClubTag } from '~/ui/ClubTag';
-import { confirm } from '~/ui/confirm';
 import { Section } from '~/ui/List';
 import { Notice } from '~/ui/Notice';
 import { Screen } from '~/ui/Screen';
-import { errorMessage, QueryView } from '~/ui/States';
+import { QueryView } from '~/ui/States';
 import { Text } from '~/ui/Text';
 
 import { ClubAndPosition, spokenPlayer } from './PlayerFacts';
-import {
-  dropPlayer,
-  fetchPlayer,
-  fetchPlayerMatches,
-  playerKeys,
-  useInvalidateLeague,
-} from './playersApi';
+import { fetchPlayer, fetchPlayerMatches, playerKeys } from './playersApi';
 import { formatMatchStat, formatStat, matchStat, playerMove, statName } from './playersModel';
 import type { LeaguePlayerDetail, PlayerMatch, StatColumn } from './playersTypes';
+import { useDropPlayer } from './useDropPlayer';
 
 const FIRST_MATCHES = 5;
 const SEASONS_SHOWN = 3;
@@ -77,32 +70,13 @@ function LeaguePlayer({ league, playerId }: { league: HomeLeague; playerId: stri
 
 function Heading({ player, league }: { player: LeaguePlayerDetail; league: HomeLeague }) {
   const router = useRouter();
-  const { user } = useAuth();
-  const refreshLeague = useInvalidateLeague(league.leagueId);
   const move = playerMove(player, league.timeZone);
-  const drop = useMutation({
-    mutationFn: (userId: string) => dropPlayer(league.leagueId, userId, player.id),
-    onSuccess: () => {
-      confirmHaptic();
-      return refreshLeague();
-    },
-  });
-
-  async function askToDrop() {
-    if (!user) return;
-    const agreed = await confirm({
-      title: `Drop ${player.name}?`,
-      message:
-        'They leave your team straight away and go on waivers, where any team can claim them.',
-      action: 'Drop player',
-      destructive: true,
-    });
-    if (agreed) drop.mutate(user.uid);
-  }
+  const drop = useDropPlayer(league.leagueId);
 
   const openClaim = () =>
     router.push({ pathname: '/claim/[playerId]', params: { playerId: player.id } });
   const { status } = player;
+  const { dropped, problem } = drop.outcome(status.kind === 'yours');
 
   return (
     <View style={styles.heading}>
@@ -134,20 +108,17 @@ function Heading({ player, league }: { player: LeaguePlayerDetail; league: HomeL
           title="Drop player"
           variant="outline"
           busy={drop.isPending}
-          onPress={() => void askToDrop()}
+          onPress={() => void drop.ask(player)}
         />
       ) : null}
-      {drop.isSuccess && status.kind !== 'yours' ? (
+      {dropped && status.kind !== 'yours' ? (
         <Text tone="success" accessibilityLiveRegion="polite">
           {`${player.name} was dropped from your team.`}
         </Text>
       ) : null}
-      {drop.isError ? (
+      {problem ? (
         <View style={styles.bleed}>
-          <Notice
-            tone="error"
-            message={`${player.name} was not dropped. ${errorMessage(drop.error)}`}
-          />
+          <Notice tone="error" message={problem} />
         </View>
       ) : null}
     </View>

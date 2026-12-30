@@ -24,6 +24,8 @@ jest.mock('~/league/LeagueGate', () => ({
 const send = jest.mocked(api);
 const user = userEvent.setup();
 let refusal: Error | null;
+/** What the server saved before `refusal` reached the app. */
+let saved: LeaguePlayerDetail['status'] | null;
 
 async function open(
   status: LeaguePlayerDetail['status'],
@@ -57,7 +59,8 @@ async function open(
     playersIndex: { ann: { id: 'ann', name: 'Ann Able' } },
   };
   send.mockImplementation(async (path, options) => {
-    if (options?.method !== 'POST') return path.includes('/waivers') ? waivers : player;
+    if (options?.method !== 'POST') return path.includes('/waivers') ? waivers : { ...player };
+    if (saved) player.status = saved;
     if (refusal) throw refusal;
     return path.endsWith('/submit')
       ? { id: 'c2', playerId: 'target', settlesAt: '2026-06-16T20:00:00.000Z' }
@@ -83,6 +86,7 @@ const press = (name: string | RegExp) => user.press(screen.getByRole('button', {
 beforeEach(() => {
   jest.clearAllMocks();
   refusal = null;
+  saved = null;
 });
 
 it('will not add to a full team until someone is chosen to drop', async () => {
@@ -129,4 +133,39 @@ it('asks for a drop when the server says the team is full after all', async () =
   expect(await screen.findByText('Choose who to drop')).toBeOnTheScreen();
   expect(screen.getByText('Tom Target was not added. Your roster is full.')).toBeOnTheScreen();
   expect(screen.queryByText('Tom Target is on your team')).toBeNull();
+});
+
+const LOST = new ApiError('Statly could not be reached. Check your connection and try again.', 0);
+
+it('shows the player on your team when only the answer was lost', async () => {
+  await open({ kind: 'free_agent' }, { count: 3, capacity: 4 });
+  refusal = LOST;
+  saved = { kind: 'yours' };
+  await press('Add player');
+
+  expect(await screen.findByText('Tom Target is on your team')).toBeOnTheScreen();
+  expect(screen.queryByText(/was not added|is taken/)).toBeNull();
+});
+
+it.each([
+  [
+    { kind: 'free_agent' } as const,
+    'Add player',
+    'No answer came back, so Tom Target may or may not have been added. Check your team before you try again.',
+  ],
+  [
+    { kind: 'waivers', decidedAt: '2026-06-16T20:00:00.000Z' } as const,
+    'Send claim',
+    'No answer came back, so your claim may or may not have been sent. Check your waivers page before you try again.',
+  ],
+])('does not call a lost answer a failure: %j', async (status, button, words) => {
+  await open(status, { count: 3, capacity: 4 });
+  if (status.kind === 'waivers') await user.type(screen.getByLabelText('Your bid'), '10');
+  const reads = send.mock.calls.length;
+  refusal = LOST;
+  await press(button);
+
+  expect(await screen.findByText(words)).toBeOnTheScreen();
+  // The send, then both of the form's reads again.
+  expect(send.mock.calls.length).toBe(reads + 3);
 });

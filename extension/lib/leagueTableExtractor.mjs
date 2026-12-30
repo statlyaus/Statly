@@ -123,6 +123,7 @@ function extractStructuredTeamCell(cellEl) {
 function extractFromTables(doc) {
   const tables = Array.from(doc.querySelectorAll('table'));
   let bestTeams = [];
+  let bestScore = -Infinity;
 
   for (const table of tables) {
     const rows = Array.from(table.querySelectorAll('tr'));
@@ -229,8 +230,22 @@ function extractFromTables(doc) {
       });
     }
 
-    if (extracted.length > bestTeams.length) {
+    // A ladder names a team column, and usually a rank or coach. Under 4 rows its headings count for
+    // nothing, because a matchup table has them too. Row count settles a tie.
+    let score = 0;
+    if (extracted.length >= 4) {
+      score = (teamCol >= 0 ? 2 : 0) + (rankCol >= 0 || coachCol >= 0 ? 1 : 0);
+    }
+    // A player list comes last. A ladder can name a player too, but after the team, and it then beats
+    // only a table with no headings, because some player lists put the team first.
+    const playerAt = firstCells.findIndex((label) => /^players?(?: name)?$/.test(label));
+    const teamAt = firstCells.findIndex((label) => /^(?:team(?: name)?|squad)$/.test(label));
+    if (playerAt >= 0) score = teamAt < 0 || playerAt < teamAt ? -1 : Math.min(score, 0.5);
+    if (extracted.length < 2) score = -2;
+
+    if (score > bestScore || (score === bestScore && extracted.length > bestTeams.length)) {
       bestTeams = extracted;
+      bestScore = score;
     }
   }
 

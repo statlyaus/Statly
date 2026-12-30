@@ -1,4 +1,4 @@
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { useQuery, type UseQueryOptions, type UseQueryResult } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router';
 
 import { api } from '~/api/client';
@@ -22,7 +22,7 @@ export interface MatchupChoice {
 export function useMatchup(
   leagueId: string,
   { round, matchupId }: MatchupChoice,
-  enabled = true
+  enabled: UseQueryOptions<MatchupAnswer>['enabled'] = true
 ): UseQueryResult<MatchupAnswer> {
   const focused = useIsFocused();
   const search = new URLSearchParams();

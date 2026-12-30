@@ -29,7 +29,7 @@ interface Outbox {
  */
 export function useOutbox(
   leagueId: string,
-  /** The conversation, or the coach when there is none yet. */
+  /** League chat, or the coach the messages are to. */
   target: string,
   post: (
     content: string,

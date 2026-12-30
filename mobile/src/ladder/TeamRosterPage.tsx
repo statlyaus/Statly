@@ -5,17 +5,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { HomeLeague } from '~/api/types';
 import { LeagueGate } from '~/league/LeagueGate';
 import { plural } from '~/lib/words';
+import { useDropPlayer } from '~/players/useDropPlayer';
 import { PlayerLine } from '~/team/PlayerLine';
 import { space } from '~/theme';
 import { Button } from '~/ui/Button';
-import { confirm } from '~/ui/confirm';
 import { Row, Section } from '~/ui/List';
 import { Notice } from '~/ui/Notice';
 import { Screen } from '~/ui/Screen';
-import { errorMessage, QueryView } from '~/ui/States';
+import { QueryView } from '~/ui/States';
 import { TeamBadge } from '~/ui/TeamBadge';
 
-import { useDropPlayer, useTeamRoster } from './ladderApi';
+import { useTeamRoster } from './ladderApi';
 import { groupByPosition } from './ladderModel';
 import type { TeamRosterAnswer } from './ladderTypes';
 
@@ -34,6 +34,9 @@ function TeamRoster({ league, memberId }: { league: HomeLeague; memberId: string
   const roster = useTeamRoster(league.leagueId, memberId);
   const drop = useDropPlayer(league.leagueId);
   const insets = useSafeAreaInsets();
+  const { dropped, problem } = drop.outcome(
+    roster.data?.players.some(({ id }) => id === drop.player?.id) ?? true
+  );
   return (
     <>
       <Stack.Screen options={{ title: roster.data?.teamName ?? 'Team' }} />
@@ -41,15 +44,12 @@ function TeamRoster({ league, memberId }: { league: HomeLeague; memberId: string
         onRefresh={roster.refetch}
         footer={
           // Pinned, because the player dropped can be far down the list.
-          drop.isError || drop.isSuccess ? (
+          problem || dropped ? (
             <View style={[styles.outcome, { paddingBottom: insets.bottom + space.md }]}>
-              {drop.isError ? (
-                <Notice
-                  tone="error"
-                  message={`${drop.variables.name} was not dropped. ${errorMessage(drop.error)}`}
-                />
+              {problem ? (
+                <Notice tone="error" message={problem} />
               ) : (
-                <Notice message={`${drop.variables.name} dropped. They are on waivers now.`} />
+                <Notice message={`${drop.player?.name} dropped. They are on waivers now.`} />
               )}
             </View>
           ) : null
@@ -70,17 +70,6 @@ function Roster({
 }) {
   const router = useRouter();
   const { memberId, isYours, players } = team;
-
-  const ask = async (player: TeamRosterAnswer['players'][number]) => {
-    const agreed = await confirm({
-      title: `Drop ${player.name}?`,
-      message:
-        'They leave your squad and lineup now and go on waivers, where another team can claim them. Any trade offer with them in it is called off. You cannot undo this.',
-      action: 'Drop player',
-      destructive: true,
-    });
-    if (agreed) drop.mutate({ playerId: player.id, name: player.name });
-  };
 
   return (
     <>
@@ -146,9 +135,9 @@ function Roster({
                   title="Drop"
                   variant="plain"
                   accessibilityLabel={`Drop ${player.name}`}
-                  busy={drop.isPending && drop.variables.playerId === player.id}
+                  busy={drop.isPending && drop.player?.id === player.id}
                   disabled={drop.isPending}
-                  onPress={() => void ask(player)}
+                  onPress={() => void drop.ask(player)}
                 />
               </View>
             );

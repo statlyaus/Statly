@@ -97,16 +97,28 @@ function Conversation({ league, conversationId: routeId, memberId }: Conversatio
   const router = useRouter();
   const queryClient = useQueryClient();
   const summary = useChatSummary(leagueId);
-  const conversations = useConversations(leagueId);
+  // Only the list says who a chat opened by its id is with.
+  const conversations = useConversations(leagueId, !memberId && routeId !== LEAGUE_CHAT);
+  const listed = conversations.data?.conversations.find((item) => item.id === routeId);
   // A link may carry league chat's own id.
   const conversationId =
-    routeId !== null && routeId === summary.data?.leagueConversationId ? LEAGUE_CHAT : routeId;
+    routeId !== null &&
+    (routeId === summary.data?.leagueConversationId || listed?.kind === 'league')
+      ? LEAGUE_CHAT
+      : routeId;
   const isLeague = conversationId === LEAGUE_CHAT;
-  const dm = conversations.data?.conversations.find(
-    (item) => item.kind === 'dm' && item.id === conversationId
-  );
-  const coach = dm?.kind === 'dm' ? dm.otherCoach : undefined;
+  const dm = listed?.kind === 'dm' ? listed : undefined;
+  const coach = dm?.otherCoach;
   const coachId = memberId ?? coach?.memberId;
+  // What has not been sent is kept by coach, because a conversation has no id until its first message
+  // is saved. The id stands in for a chat that a list loaded since the page opened does not have.
+  const [unsentTarget, setUnsentTarget] = useState<string | null>(null);
+  const notListed =
+    conversations.isSuccess && conversations.isFetchedAfterMount && !conversations.isFetching;
+  if (unsentTarget === null && (isLeague || coachId || notListed)) {
+    // Kept for the visit: the chat can join or leave the list while the page is open.
+    setUnsentTarget(!isLeague && coachId ? `to:${coachId}` : conversationId);
+  }
   const members = summary.data?.mentionableMembers ?? NOBODY;
   const title = isLeague
     ? 'League chat'
@@ -126,7 +138,7 @@ function Conversation({ league, conversationId: routeId, memberId }: Conversatio
   ]);
   useMarkRead(leagueId, conversationId, lines.find((line) => !line.message.isOwn)?.message.id);
 
-  const outbox = useOutbox(leagueId, conversationId ?? `to:${memberId}`, async (content, key) => {
+  const outbox = useOutbox(leagueId, unsentTarget ?? '', async (content, key) => {
     if (conversationId) {
       return {
         conversationId,
@@ -165,6 +177,14 @@ function Conversation({ league, conversationId: routeId, memberId }: Conversatio
     },
   });
   const menuError = blocking.error ?? hide.error;
+
+  // Without either there is no message box, so the page says why.
+  const noBox =
+    summary.isError && !summary.data
+      ? errorMessage(summary.error)
+      : unsentTarget === null && conversations.isFetchedAfterMount && !conversations.isSuccess
+        ? 'Your chats did not load, so you cannot write here yet. This page keeps trying to load them.'
+        : null;
 
   const canPublish = summary.data?.canPublish ?? false;
   const { mutate: saveEdit, reset: resetEdit } = edit;
@@ -262,12 +282,12 @@ function Conversation({ league, conversationId: routeId, memberId }: Conversatio
             summary={summary.data}
             timeZone={timeZone}
             closed={
-              dm?.kind === 'dm' && dm.isFormerMember
+              dm?.isFormerMember
                 ? 'This coach has left the league. You can still read your messages.'
                 : null
             }
           >
-            {editing ? (
+            {unsentTarget === null ? null : editing ? (
               <Composer
                 key={editing.id}
                 label="Edit message"
@@ -281,7 +301,7 @@ function Conversation({ league, conversationId: routeId, memberId }: Conversatio
             ) : (
               <Composer
                 key="new"
-                unsentKey={`${leagueId}:${conversationId ?? `to:${memberId}`}`}
+                unsentKey={`${leagueId}:${unsentTarget}`}
                 label={label}
                 maxLength={MESSAGE_LENGTH}
                 mentionable={isLeague ? members : NOBODY}
@@ -293,9 +313,7 @@ function Conversation({ league, conversationId: routeId, memberId }: Conversatio
       >
         {extras}
         {menuError ? <Notice tone="error" message={errorMessage(menuError)} /> : null}
-        {summary.isError && !summary.data ? (
-          <Notice tone="error" message={errorMessage(summary.error)} />
-        ) : null}
+        {noBox ? <Notice tone="error" message={noBox} /> : null}
         {conversationId === null ? list : <QueryView query={messages}>{() => list}</QueryView>}
       </KeyboardPage>
     </>

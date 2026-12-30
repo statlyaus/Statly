@@ -41,6 +41,107 @@ describe('companion extension manifest host coverage', () => {
 });
 
 describe('companion extension leagueTableExtractor', () => {
+  const table = (headers: string[], rows: string[][]) =>
+    `<table>${headers.length ? `<tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr>` : ''}${rows
+      .map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join('')}</tr>`)
+      .join('')}</table>`;
+  const list = (count: number, row: (n: number) => string[]) =>
+    Array.from({ length: count }, (_, index) => row(index + 1));
+  const teamsOn = (html: string) => {
+    const doc = document.implementation.createHTMLDocument('League');
+    doc.body.innerHTML = html;
+    return extractLeagueFromDocument(doc).teams.map((team) => team.teamName);
+  };
+  const ladder = table(
+    ['Pos', 'Team', 'Coach', 'W'],
+    list(10, (n) => [`${n}`, `Side ${n}`, `Boss ${n}`, `${20 - n}`])
+  );
+  const ladderTeams = list(10, (n) => [`Side ${n}`]).flat();
+
+  it.each([
+    ['Player, Club, Avg', ['Player', 'Club', 'Avg']],
+    ['Rank, Player, Club', ['Rank', 'Player', 'Club']],
+  ])('imports the ladder when a longer table headed %s is on the page', (_name, headers) => {
+    const players = table(
+      headers,
+      list(12, (n) =>
+        headers.map((h) => (h === 'Rank' ? `${n}` : h === 'Avg' ? '90' : `${h} name ${n}`))
+      )
+    );
+    expect(teamsOn(ladder + players)).toEqual(ladderTeams);
+    expect(teamsOn(players + ladder)).toEqual(ladderTeams);
+  });
+
+  it('imports the ladder over a longer team table with no rank or coach column', () => {
+    const fixtures = table(
+      ['Team', 'Pts'],
+      list(14, (n) => [`Fixture ${n}`, '4'])
+    );
+    expect(teamsOn(fixtures + ladder)).toEqual(ladderTeams);
+  });
+
+  it.each([
+    ['headed Team, W, L, D', ['Team', 'W', 'L', 'D'], (n: number) => [`Side ${n}`, '9', '1', '0']],
+    ['with no header', [], (n: number) => [`${n}`, `Side ${n}`, `Boss ${n}`]],
+  ])('imports a ladder %s over a two-row matchup table', (_name, headers, row) => {
+    const matchup = table(
+      ['Pos', 'Team', 'Coach'],
+      list(2, (n) => [`${n}`, `Match side ${n}`, `You ${n}`])
+    );
+    const full = table(headers, list(10, row));
+    expect(teamsOn(matchup + full)).toEqual(ladderTeams);
+    expect(teamsOn(full + matchup)).toEqual(ladderTeams);
+    // A league that small still imports when it is all the page has.
+    expect(teamsOn(matchup)).toEqual(['Match side 1', 'Match side 2']);
+  });
+
+  it('imports a ladder that names each team’s player, but not a player list with a team column', () => {
+    const named = table(
+      ['Pos', 'Team', 'Player', 'W'],
+      list(10, (n) => [`${n}`, `Side ${n}`, `Boss ${n}`, '9'])
+    );
+    const plain = table(
+      [],
+      list(14, (n) => [`Fixture ${n}`, `Ground ${n}`])
+    );
+    expect(teamsOn(plain + named)).toEqual(ladderTeams);
+    const players = table(
+      ['Rank', 'Player', 'Team', 'Avg'],
+      list(12, (n) => [`${n}`, `Player ${n}`, `Club ${n}`, '90'])
+    );
+    expect(teamsOn(players + ladder)).toEqual(ladderTeams);
+  });
+
+  it.each([
+    ['Pos, Team, Player, Pts', ['Pos', 'Team', 'Player', 'Pts'], ladder],
+    [
+      'Team, Player, Pts',
+      ['Team', 'Player', 'Pts'],
+      table(
+        ['Team', 'W', 'L', 'D'],
+        list(10, (n) => [`Side ${n}`, '9', '1', '0'])
+      ),
+    ],
+  ])('imports the ladder over a longer player list headed %s', (_name, headers, realLadder) => {
+    const players = table(
+      headers,
+      list(14, (n) =>
+        headers.map((h) => (h === 'Pos' ? `${n}` : h === 'Pts' ? '90' : `${h} name ${n}`))
+      )
+    );
+    expect(teamsOn(players + realLadder)).toEqual(ladderTeams);
+    expect(teamsOn(realLadder + players)).toEqual(ladderTeams);
+  });
+
+  it('keeps a ladder with no header row over a one-row table headed Team', () => {
+    const summary = table(['Pos', 'Team', 'Coach'], [['1', 'Your side', 'You']]);
+    const plain = table(
+      [],
+      list(8, (n) => [`${n}`, `Side ${n}`, `Boss ${n}`])
+    );
+    expect(teamsOn(summary + plain)).toEqual(ladderTeams.slice(0, 8));
+  });
+
   it('extracts league name, ranks, team names, and coach names from HTML ladder tables and round-trips #import hash URLs', () => {
     const doc = document.implementation.createHTMLDocument('Bayside Keeper League - Ladder');
     doc.body.innerHTML = `
@@ -208,6 +309,14 @@ describe('companion extension leagueTableExtractor', () => {
     });
   });
 });
+
+/** Each badge's player id with the text or link it stands beside. */
+function badgesWithNames(root: HTMLElement): [string | null | undefined, string | null][] {
+  return Array.from(root.querySelectorAll('[data-statly-companion-badge]')).map((badge) => [
+    badge.previousSibling?.textContent,
+    badge.getAttribute('data-statly-companion-badge'),
+  ]);
+}
 
 describe('companion extension playerBadgeScanner', () => {
   const SAMPLE_PLAYERS = [
@@ -385,6 +494,103 @@ describe('companion extension playerBadgeScanner', () => {
     removePlayerBadgesFromRoot(doc.body);
     expect(doc.body.querySelectorAll('[data-statly-companion-badge]')).toHaveLength(0);
   });
+
+  it('leaves the open hover card alone when the page is scanned again', () => {
+    const doc = document.implementation.createHTMLDocument('Players');
+    doc.body.innerHTML = '<p>Max King</p>';
+    annotatePlayerBadgesInRoot(doc.body, SAMPLE_PLAYERS);
+    doc.body
+      .querySelector('[data-statly-companion-badge]')!
+      .dispatchEvent(new MouseEvent('mouseenter'));
+    const card = doc.body.querySelector<HTMLElement>('[data-statly-companion-card]')!;
+    const before = card.textContent;
+
+    expect(annotatePlayerBadgesInRoot(doc.body, SAMPLE_PLAYERS)).toBe(0);
+    expect(card.textContent).toBe(before);
+    expect(card.hidden).toBe(false);
+  });
+
+  it('badges every player named in one paragraph, and adds nothing on a second scan', () => {
+    const doc = document.implementation.createHTMLDocument('Team changes');
+    doc.body.innerHTML =
+      '<p>In: Nick Daicos, Sam Taylor, Max King. Out: <b>Reilly O’Brien</b> (hamstring), Nick Daicos</p>';
+    const text = doc.body.textContent;
+
+    expect(annotatePlayerBadgesInRoot(doc.body, SAMPLE_PLAYERS)).toBe(5);
+    const badged = badgesWithNames(doc.body);
+    expect(badged).toEqual([
+      ['In: Nick Daicos', 'p-daicos'],
+      [', Sam Taylor', 'p-taylor'],
+      [', Max King', 'p-king'],
+      ['Reilly O’Brien', 'p-obrien'],
+      [' (hamstring), Nick Daicos', 'p-daicos'],
+    ]);
+
+    expect(annotatePlayerBadgesInRoot(doc.body, SAMPLE_PLAYERS)).toBe(0);
+    removePlayerBadgesFromRoot(doc.body);
+    expect(doc.body.textContent).toBe(text);
+    expect(annotatePlayerBadgesInRoot(doc.body, SAMPLE_PLAYERS)).toBe(5);
+  });
+
+  it('gives a link one badge, and still badges a name written after the link', () => {
+    const doc = document.implementation.createHTMLDocument('Players');
+    doc.body.innerHTML = '<p><a href="/x">Nick Daicos and Max King</a> beat Sam Taylor</p>';
+
+    expect(annotatePlayerBadgesInRoot(doc.body, SAMPLE_PLAYERS)).toBe(2);
+    expect(badgesWithNames(doc.body)).toEqual([
+      ['Nick Daicos and Max King', 'p-daicos'],
+      [' beat Sam Taylor', 'p-taylor'],
+    ]);
+    expect(annotatePlayerBadgesInRoot(doc.body, SAMPLE_PLAYERS)).toBe(0);
+  });
+
+  it('keeps a page to the badge cap however often it is scanned', () => {
+    const doc = document.implementation.createHTMLDocument('Players');
+    doc.body.innerHTML = `<p>${'Nick Daicos, '.repeat(200)}</p>${'<p>Max King</p>'.repeat(850)}`;
+
+    expect(annotatePlayerBadgesInRoot(doc.body, SAMPLE_PLAYERS)).toBe(1000);
+    expect(annotatePlayerBadgesInRoot(doc.body, SAMPLE_PLAYERS)).toBe(0);
+    const ids = badgesWithNames(doc.body).map(([, id]) => id);
+    expect(ids.filter((id) => id === 'p-daicos')).toHaveLength(200);
+    expect(ids.filter((id) => id === 'p-king')).toHaveLength(800);
+  });
+
+  it('does not badge a longer hyphenated surname as the shorter one', () => {
+    const doc = document.implementation.createHTMLDocument('Players');
+    doc.body.innerHTML = '<p>Sam Taylor-Walker, Sam Taylor - GWS, Sam Taylor-</p>';
+    expect(annotatePlayerBadgesInRoot(doc.body, SAMPLE_PLAYERS)).toBe(2);
+    expect(badgesWithNames(doc.body).map(([text]) => text)).toEqual([
+      'Sam Taylor-Walker, Sam Taylor',
+      ' - GWS, Sam Taylor',
+    ]);
+    expect(annotatePlayerBadgesInRoot(doc.body, SAMPLE_PLAYERS)).toBe(0);
+  });
+
+  it('moves the badge on when the page puts another name in the same place', () => {
+    const doc = document.implementation.createHTMLDocument('Players');
+    doc.body.innerHTML =
+      '<table><tr><td>Sam Taylor</td><td><a href="/x">Sam Taylor</a></td><td>Sam Taylor</td><td>Sam Taylor</td></tr></table>';
+    annotatePlayerBadgesInRoot(doc.body, SAMPLE_PLAYERS);
+    const [plain, linked, replaced, emptied] = Array.from(doc.body.querySelectorAll('td'));
+    plain!.querySelector('a')!.dispatchEvent(new MouseEvent('mouseenter'));
+    const card = doc.body.querySelector<HTMLElement>('[data-statly-companion-card]')!;
+    expect(card.hidden).toBe(false);
+
+    plain!.firstChild!.nodeValue = 'Max King';
+    linked!.querySelector('a')!.firstChild!.nodeValue = 'Max King';
+    replaced!.textContent = 'Max King';
+    emptied!.firstChild!.nodeValue = '-';
+
+    expect(annotatePlayerBadgesInRoot(doc.body, SAMPLE_PLAYERS)).toBe(3);
+    expect(badgesWithNames(doc.body)).toEqual([
+      ['Max King', 'p-king'],
+      ['Max King', 'p-king'],
+      ['Max King', 'p-king'],
+    ]);
+    // The card that was open belonged to the badge that has gone.
+    expect(card.hidden).toBe(true);
+    expect(annotatePlayerBadgesInRoot(doc.body, SAMPLE_PLAYERS)).toBe(0);
+  });
 });
 
 describe('companion extension popup control hub', () => {
@@ -534,5 +740,54 @@ describe('companion extension popup control hub', () => {
       expect(document.querySelector('.score-numbers')?.textContent).toBe('6–2–1');
       expect(document.getElementById('syncStatus')?.textContent).toBe('Updated just now');
     });
+  });
+
+  const popupWith = async (context: Record<string, unknown>) => {
+    const html = readFileSync(resolve(__dirname, '../../extension/popup.html'), 'utf8');
+    document.body.innerHTML = new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
+    const state = {
+      ok: true,
+      connected: true,
+      problem: null,
+      cachedAt: 1,
+      prefs: { statlyOrigin: 'https://fantasy.statly.com.au', badgesEnabled: true },
+      context: { activeLeagueId: 'league-1', matchup: null, ...context },
+    };
+    await initCompanionPopup(
+      document,
+      {
+        runtime: {
+          lastError: null,
+          sendMessage: (_msg: unknown, cb: (s: unknown) => void) => cb(state),
+        },
+      },
+      () => 1
+    );
+    return {
+      badge: document.getElementById('matchupBadge')?.textContent,
+      body: document.getElementById('matchupBody')?.textContent,
+    };
+  };
+  const leagues = [{ id: 'league-1', name: 'Bayside', presetName: null, categories: ['goals'] }];
+
+  it('tells a connected manager with no league that there is no league yet', async () => {
+    const shown = await popupWith({ leagues: [], activeLeagueId: null });
+    expect(shown.badge).toBe('No league');
+    expect(shown.body).toBe(
+      'You are not in a league yet. Create or join one on Statly, then press Refresh. Until then, player badges use the Statly Standard 9-Cat categories.'
+    );
+  });
+
+  it.each([
+    ['bye', 'R5 · Bye', 'You have a bye in round 5.'],
+    ['not-playing', 'R5 · No matchup', 'You have no opponent in round 5.'],
+    ['pre-season', 'Pre-season', 'No active H2H round yet.'],
+    // Statly before this change sends no reason.
+    [undefined, 'Pre-season', 'No active H2H round yet.'],
+  ])('says why there is no matchup: %s', async (matchupState, badge, body) => {
+    const shown = await popupWith({ leagues, matchupState, matchupRound: matchupState && 5 });
+    expect(shown.badge).toBe(badge);
+    expect(shown.body).toContain(body);
+    expect(shown.body).toContain('using your league’s categories');
   });
 });

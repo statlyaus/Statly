@@ -400,4 +400,40 @@ describe('GET /api/companion/context', () => {
     expect(json.data.matchup.status).toBe('SCHEDULED');
     expect(json.data.matchup.swingCategories).toEqual([]);
   });
+
+  it.each([
+    ['a bye', { viewerBye: { id: 'bye-1' } }, 'bye', 7],
+    ['a round without them', {}, 'not-playing', 7],
+    ['a finished season', { competitionStatus: 'COMPLETE' }, 'not-playing', 7],
+    ['a published season', { competitionStatus: 'PUBLISHED' }, 'pre-season', null],
+    ['no fixture', { competitionStatus: 'SETUP', roundContext: null }, 'pre-season', null],
+  ])('says why there is no matchup: %s', async (_name, model, matchupState, matchupRound) => {
+    mockGetAuthenticatedUserId.mockResolvedValueOnce('user-1');
+    mockPrisma.leagueMember.findMany.mockResolvedValueOnce([
+      {
+        id: 'm1',
+        teamName: 'Daicos & Chill',
+        league: {
+          id: 'league-1',
+          name: 'Bayside 9-Cat',
+          categoriesJson: [...REAL_DATA_NINE_CATEGORY_PRESET],
+          settings: { categoryDirectionsJson: null },
+        },
+      },
+    ]);
+    mockGetCategoryRankings.mockResolvedValueOnce({ players: [] });
+    mockPrisma.player.findMany.mockResolvedValueOnce([]);
+    mockLoadLeagueMatchupReadModel.mockResolvedValueOnce({
+      round: 7,
+      competitionStatus: 'ACTIVE',
+      roundContext: { round: 7 },
+      // A bye card has no home or away side.
+      matchups: 'viewerBye' in model ? [{ id: 'bye-1', homeMember: null, awayMember: null }] : [],
+      ...model,
+    });
+
+    const res = await GET(new NextRequest('http://localhost/api/companion/context'));
+    const json = await res.json();
+    expect(json.data).toMatchObject({ matchup: null, matchupState, matchupRound });
+  });
 });

@@ -81,11 +81,11 @@ reviewed link keeps the ETL id, reaches no Statly player, and is logged as unlin
 never matches by name.
 
 Links are written only by this reviewed operation. It never merges, edits or deletes `Player` rows,
-and it never moves an existing link.
+and it never moves an existing link. It also sets `playerId` on the player's `PlayerMatchStat` rows
+stored before the link existed, so rankings do not show one player twice.
 
-1. Generate a proposal from one season's ETL stats. This reads Firestore and the database; it
-   writes nothing. `STATLY_PLAYER_IDENTITY_FIRESTORE_PROJECT` must name the Firebase project paired
-   with the database:
+1. Generate a proposal from one season's ETL stats. This reads the database and writes
+   nothing:
 
    ```sh
    npm run player-identity:footywire -- --production --propose --season 2026 > footywire-identity.json
@@ -98,7 +98,10 @@ and it never moves an existing link.
 2. Review every mapping and every unmatched player. Remove wrong mappings and add reviewed ones as
    `{ "externalId": ..., "playerId": ... }`. Then set `reviewed` to `true` and fill in `reviewedBy`
    and `reviewedAt` (ISO time).
-3. Check the plan. It writes nothing, and it exits non-zero when anything is blocked:
+3. Check the plan. It writes nothing, and it exits non-zero when anything is blocked.
+   `statRowsToLink` is how many stored stat rows the apply would give a `playerId`, in every season.
+   `sharedExternalIds` lists mapped ETL ids seen at more than one club in a season: their stat rows
+   are left alone, and the mapping itself needs another look before you apply:
 
    ```sh
    npm run player-identity:footywire -- --production --manifest footywire-identity.json
@@ -112,16 +115,66 @@ and it never moves an existing link.
 
    Fix the manifest. Do not bypass a blocker.
 
-4. Apply. One serializable transaction writes every new link with `verifiedAt` = `reviewedAt`, or
-   none:
+   Then read `statRowsByPlayer`. It lists the rows behind `statRowsToLink` for each ETL id by season
+   and club, for example `"ply_josh_smith": "2012 SYD: 21, 2026 WBD: 9"`. Look for a season or club
+   that is not this player's: a season before their debut, or a club they never played for. That is
+   an older player with the same name. A change of club between seasons can also be a trade, so it
+   is not a blocker; check the player's career before deciding.
+
+   When the mapping points to the wrong player, remove it and check the plan again. If its id is
+   listed under `unchanged` it is already linked, and removing the mapping does not undo that, so
+   report the existing link for review.
+
+   When the mapping is right for the current player and only the older seasons belong to someone else,
+   keep it. A current player without a link has no live stats, and a round with that player in a lineup
+   stays unscored. Apply, then straight away take the older player's seasons off the current player:
+
+   ```sql
+   UPDATE "PlayerMatchStat"
+      SET "playerId" = NULL
+    WHERE "footywirePlayerUid" = '<ETL id>'
+      AND "playerId" = '<player id>'
+      AND "season" IN (<the older player's seasons>);
+   ```
+
+   Applying the manifest again, or importing those seasons again, fills the rows again, so repeat the
+   SQL after either. The current player's match log still shows the older games, because it follows the
+   ETL id.
+
+4. Apply. One serializable transaction writes every new link with `verifiedAt` = `reviewedAt` and
+   sets `playerId` on the stored stat rows of every mapping, new or unchanged, that have none; or it
+   writes nothing. A stat row's `lastUpdatedAt` does not move. Applying a manifest again therefore
+   repairs the rows of links made earlier. The output reports `statRowsLinked`:
 
    ```sh
    npm run player-identity:footywire -- --production --manifest footywire-identity.json --apply
    ```
 
 Without `--production`, the command needs the disposable `statly_verify_player_*` database
-described above. To undo an apply, delete the `footywire` rows carrying that manifest's `verifiedAt`.
-Nothing else was changed.
+described above.
+
+To undo an apply, clear `playerId` on the stat rows of the links it created, then delete those links,
+in one transaction. The links are the `footywire` rows carrying that manifest's `reviewedAt` as their
+`verifiedAt`, in UTC. Clear the stat rows first: once the links are gone nothing says which rows they
+filled. Use SQL, not Prisma, so `lastUpdatedAt` does not move:
+
+```sql
+BEGIN;
+UPDATE "PlayerMatchStat" AS s
+   SET "playerId" = NULL
+  FROM "PlayerExternalIdentity" AS i
+ WHERE i."provider" = 'footywire'
+   AND i."verifiedAt" = '<reviewedAt in UTC>'
+   AND s."footywirePlayerUid" = i."externalId"
+   AND s."playerId" = i."playerId";
+DELETE FROM "PlayerExternalIdentity"
+ WHERE "provider" = 'footywire'
+   AND "verifiedAt" = '<reviewedAt in UTC>';
+COMMIT;
+```
+
+Stat rows filled for `unchanged` mappings keep their `playerId`, because their link stays. If season
+totals were filled after the apply, fill each affected season again (below).
 
 The ETL id is the slugged player name, so two AFL players with the same name share one id. The
 proposal reads every club each id was seen at in the season and reports an id seen at more than one
@@ -140,9 +193,9 @@ out, linked or not. Nothing is matched by name.
 Fill only after the round's games are final: the ETL also stores live games, and a run with row
 errors still stores the rows it could read.
 
-1. Check what the fill would write. It reads Firestore and the database and writes nothing. It
-   prints how many linked players it would write and how many stored rows they would replace,
-   and lists every unlinked or ambiguous ETL player:
+1. Check what the fill would write. It reads the database and writes nothing. It prints how many
+   linked players it would write and how many stored rows they would replace, and lists every
+   unlinked or ambiguous ETL player:
 
    ```sh
    npm run player-season-stats:fill -- --production --season 2026

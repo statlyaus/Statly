@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
+  applyFootywireIdentityManifest,
   FOOTYWIRE_STATS_PROVIDER,
+  planFootywireIdentityManifest,
   planFootywireIdentityMappings,
   proposeFootywireIdentityManifest,
   validateReviewedFootywireIdentityManifest,
@@ -155,5 +157,93 @@ describe('planFootywireIdentityMappings', () => {
       'ply_missing_player names player p-gone, which does not exist',
       'ply_new is mapped more than once in the manifest',
     ]);
+  });
+});
+
+describe('stat rows already stored for a linked player', () => {
+  const manifest = {
+    schemaVersion: 1,
+    provider: 'footywire',
+    reviewed: true,
+    reviewedBy: 'owner',
+    reviewedAt: '2026-11-08T00:00:00.000Z',
+    mappings: [
+      { externalId: 'ply_new', playerId: 'p-bont' },
+      { externalId: 'ply_same', playerId: 'p-daicos' },
+      { externalId: 'ply_shared', playerId: 'p-king-stk' },
+    ],
+  };
+
+  function fakeClient() {
+    const tx = {
+      player: { findMany: vi.fn().mockResolvedValue(players.map(({ id }) => ({ id }))) },
+      playerExternalIdentity: {
+        findMany: vi.fn().mockResolvedValue([{ externalId: 'ply_same', playerId: 'p-daicos' }]),
+        createMany: vi.fn().mockResolvedValue({ count: 2 }),
+      },
+      // First the ids seen at two clubs in one season, then the dry run's unlinked rows.
+      $queryRaw: vi
+        .fn()
+        .mockResolvedValueOnce([{ externalId: 'ply_shared' }])
+        .mockResolvedValueOnce([
+          { externalId: 'ply_new', season: 2012, club: 'SYD', rows: 1 },
+          { externalId: 'ply_new', season: 2026, club: 'WBD', rows: 3 },
+          { externalId: 'ply_same', season: 2026, club: 'COL', rows: 1 },
+        ]),
+      $executeRaw: vi.fn().mockResolvedValue(5),
+    };
+    const client = { ...tx, $transaction: vi.fn((run: (t: typeof tx) => unknown) => run(tx)) };
+    return {
+      tx,
+      client: client as unknown as Parameters<typeof applyFootywireIdentityManifest>[0],
+    };
+  }
+
+  it('fills them for new and unchanged links, skipping an id two namesakes share', async () => {
+    const { tx, client } = fakeClient();
+
+    await expect(applyFootywireIdentityManifest(client, manifest)).resolves.toEqual({
+      created: 2,
+      unchanged: 1,
+      statRowsLinked: 5,
+      sharedExternalIds: ['ply_shared'],
+    });
+
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+    const [strings, ...values] = tx.$executeRaw.mock.calls[0] as [string[], ...unknown[]];
+    expect(values).toEqual([
+      ['ply_new', 'ply_same'],
+      ['p-bont', 'p-daicos'],
+    ]);
+    expect(strings.join('?')).toContain('"playerId" IS NULL');
+    expect(strings.join('?')).not.toContain('lastUpdatedAt');
+    // A bulk update can outlast Prisma's default 5 second limit.
+    expect(client.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: 'Serializable',
+      maxWait: 10_000,
+      timeout: 300_000,
+    });
+  });
+
+  it('lists them by season and club in the dry run and writes nothing', async () => {
+    const { tx, client } = fakeClient();
+
+    await expect(
+      planFootywireIdentityManifest(
+        client as unknown as Parameters<typeof planFootywireIdentityManifest>[0],
+        manifest
+      )
+    ).resolves.toMatchObject({
+      statRowsToLink: 5,
+      statRowsByPlayer: {
+        ply_new: '2012 SYD: 1, 2026 WBD: 3',
+        ply_same: '2026 COL: 1',
+      },
+      sharedExternalIds: ['ply_shared'],
+      blockers: [],
+    });
+
+    expect(tx.$executeRaw).not.toHaveBeenCalled();
+    expect(tx.playerExternalIdentity.createMany).not.toHaveBeenCalled();
   });
 });

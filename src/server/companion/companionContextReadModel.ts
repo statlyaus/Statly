@@ -7,6 +7,7 @@ import {
   loadLeagueMatchupReadModel,
   type LeagueMatchupCard,
   type LeagueMatchupCategoryRow,
+  type LeagueMatchupReadModel,
 } from '@/server/leagues/matchupReadModel';
 import { getTransactionWindow } from '@/server/leagues/transactionWindow';
 import { resolveCurrentStatsSeason } from '@/server/players/currentStatsSeason';
@@ -89,7 +90,12 @@ export interface CompanionContextPayload {
   activeLeagueId: string | null;
   players: CompanionPlayerBadgeEntry[];
   matchup: CompanionMatchupSummary | null;
+  /** Why `matchup` is null for the active league, with the round when there is one to name. */
+  matchupState: CompanionMatchupState | null;
+  matchupRound: number | null;
 }
+
+export type CompanionMatchupState = 'bye' | 'not-playing' | 'pre-season';
 
 const TOP_CATEGORY_Z_THRESHOLD = 0.35;
 
@@ -170,6 +176,17 @@ function mapViewerMatchup(
   };
 }
 
+function describeMissingMatchup(
+  model: LeagueMatchupReadModel | null
+): Pick<CompanionContextPayload, 'matchupState' | 'matchupRound'> {
+  if (model?.viewerBye) return { matchupState: 'bye', matchupRound: model.round };
+  const hasStarted =
+    model?.competitionStatus === 'ACTIVE' || model?.competitionStatus === 'COMPLETE';
+  return hasStarted && model.roundContext
+    ? { matchupState: 'not-playing', matchupRound: model.round }
+    : { matchupState: 'pre-season', matchupRound: null };
+}
+
 export async function loadCompanionContext(input: {
   userId: string;
   requestedLeagueId?: string | null;
@@ -205,6 +222,8 @@ export async function loadCompanionContext(input: {
       activeLeagueId: null,
       players: [],
       matchup: null,
+      matchupState: null,
+      matchupRound: null,
     };
   }
 
@@ -378,5 +397,8 @@ export async function loadCompanionContext(input: {
     activeLeagueId: activeLeagueSummary.id,
     players,
     matchup,
+    ...(matchup
+      ? { matchupState: null, matchupRound: null }
+      : describeMissingMatchup(matchupModel)),
   };
 }

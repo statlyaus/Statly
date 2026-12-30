@@ -127,17 +127,24 @@ parse_round_selector <- function(raw) {
   }
   if (grepl("^[0-9]+$", trimmed)) {
     val <- as.integer(trimmed)
-    if (is.na(val) || val < 1L) stop("Invalid round selector: ", trimmed, call. = FALSE)
+    if (is.na(val)) stop("Invalid round selector: ", trimmed, call. = FALSE)
     return(list(round = val, range = NULL))
   }
   if (grepl("^[0-9]+-[0-9]+$", trimmed)) {
     bounds <- as.integer(strsplit(trimmed, "-", fixed = TRUE)[[1]])
-    if (any(is.na(bounds)) || bounds[[1]] < 1L || bounds[[2]] < bounds[[1]]) {
+    if (any(is.na(bounds)) || bounds[[2]] < bounds[[1]]) {
       stop("Invalid round range: ", trimmed, call. = FALSE)
     }
     return(list(round = NA_integer_, range = bounds))
   }
   stop("Invalid round selector: ", trimmed, call. = FALSE)
+}
+
+# A command-line argument wins; the environment fills in only for a missing or empty
+# one, so SEASON or ROUND in etl/.env never overrides what a backfill asks for.
+arg_or_env <- function(args, index, name) {
+  arg <- if (length(args) >= index) trimws(args[[index]]) else ""
+  if (nzchar(arg)) arg else trimws(Sys.getenv(name))
 }
 
 main <- function() {
@@ -150,18 +157,14 @@ main <- function() {
   })
 
   args <- commandArgs(trailingOnly = TRUE)
-  raw_season <- Sys.getenv("SEASON",
-    unset = ifelse(length(args) >= 1 && nzchar(trimws(args[[1]])), args[[1]],
-      format(Sys.Date(), "%Y")
-    )
-  )
-  season <- suppressWarnings(as.integer(trimws(raw_season)))
+  raw_season <- arg_or_env(args, 1, "SEASON")
+  if (!nzchar(raw_season)) raw_season <- format(Sys.Date(), "%Y")
+  season <- suppressWarnings(as.integer(raw_season))
   if (is.na(season) || season < 1897L) {
     stop("Season must be a valid year, got: ", raw_season, call. = FALSE)
   }
 
-  raw_round <- Sys.getenv("ROUND", unset = ifelse(length(args) >= 2, args[[2]], ""))
-  selector <- parse_round_selector(raw_round)
+  selector <- parse_round_selector(arg_or_env(args, 2, "ROUND"))
 
   df <- fetch_player_stats(
     season = season,

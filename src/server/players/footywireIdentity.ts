@@ -10,7 +10,8 @@ import { normalizeClub, normalizePlayerName } from './footywirePositions';
  * Links are made only by a reviewed manifest (docs/runbooks/player-identity.md). A proposal offers
  * exact normalized name AND club matches as candidates and reports every other ETL player for
  * review. Applying never merges or edits `Player` rows and never moves an existing link: any
- * conflict blocks the whole manifest. Read paths only follow links whose review time is recorded.
+ * conflict blocks the whole manifest. It also sets `playerId` on the stat rows stored before the
+ * link existed. Read paths only follow links whose review time is recorded.
  */
 
 export const FOOTYWIRE_STATS_PROVIDER = 'footywire';
@@ -246,18 +247,86 @@ async function planWithClient(client: IdentityClient, manifest: ReviewedFootywir
   });
 }
 
-/** Dry run: what applying the manifest would create, keep and refuse. Writes nothing. */
-export function planFootywireIdentityManifest(
-  client: IdentityClient,
+/**
+ * The plan's links whose stored stat rows may take the link's `playerId`. The manifest names no
+ * season and the ETL id is only a slugged name, so an id ever seen at two clubs in one season is two
+ * namesakes: none of its rows are touched, and it is reported in `sharedExternalIds`.
+ */
+async function planStatRowLinks(
+  client: Pick<Prisma.TransactionClient, '$queryRaw'>,
+  plan: FootywireIdentityMappingPlan
+) {
+  const mappings = [...plan.create, ...plan.unchanged];
+  const shared = await client.$queryRaw<{ externalId: string }[]>`
+    SELECT DISTINCT seasons."externalId"
+      FROM (SELECT "footywirePlayerUid" AS "externalId"
+              FROM "PlayerMatchStat"
+             WHERE "footywirePlayerUid" = ANY(${mappings.map((m) => m.externalId)}::text[])
+             GROUP BY "footywirePlayerUid", "season"
+            HAVING COUNT(DISTINCT "teamAbbr") > 1) AS seasons
+     ORDER BY seasons."externalId"`;
+  const sharedExternalIds = shared.map((row) => row.externalId);
+  const linkable = mappings.filter((mapping) => !sharedExternalIds.includes(mapping.externalId));
+  return {
+    externalIds: linkable.map((mapping) => mapping.externalId),
+    playerIds: linkable.map((mapping) => mapping.playerId),
+    sharedExternalIds,
+  };
+}
+
+/**
+ * Dry run: what applying the manifest would create, keep and refuse, and which stored stat rows it
+ * would link. `statRowsByPlayer` gives the seasons and clubs behind `statRowsToLink`, for example
+ * `2012 SYD: 21, 2026 WBD: 9`: a namesake from another season looks the same as a traded player, so
+ * only the reviewer can tell them apart. Writes nothing.
+ */
+export async function planFootywireIdentityManifest(
+  client: IdentityClient & Pick<Prisma.TransactionClient, '$queryRaw'>,
   manifestValue: unknown
-): Promise<FootywireIdentityMappingPlan> {
-  return planWithClient(client, validateReviewedFootywireIdentityManifest(manifestValue));
+): Promise<
+  FootywireIdentityMappingPlan & {
+    statRowsToLink: number;
+    statRowsByPlayer: Record<string, string>;
+    sharedExternalIds: string[];
+  }
+> {
+  const plan = await planWithClient(
+    client,
+    validateReviewedFootywireIdentityManifest(manifestValue)
+  );
+  const { externalIds, sharedExternalIds } = await planStatRowLinks(client, plan);
+  const unlinked = await client.$queryRaw<
+    { externalId: string; season: number; club: string; rows: number }[]
+  >`
+    SELECT "footywirePlayerUid" AS "externalId", "season", "teamAbbr" AS "club",
+           COUNT(*)::int AS "rows"
+      FROM "PlayerMatchStat"
+     WHERE "footywirePlayerUid" = ANY(${externalIds}::text[])
+       AND "playerId" IS NULL
+     GROUP BY "footywirePlayerUid", "season", "teamAbbr"
+     ORDER BY "footywirePlayerUid", "season", "teamAbbr"`;
+  const statRowsByPlayer: Record<string, string> = {};
+  for (const { externalId, season, club, rows } of unlinked) {
+    const earlier = statRowsByPlayer[externalId];
+    statRowsByPlayer[externalId] = `${earlier ? `${earlier}, ` : ''}${season} ${club}: ${rows}`;
+  }
+  return {
+    ...plan,
+    statRowsToLink: unlinked.reduce((total, { rows }) => total + rows, 0),
+    statRowsByPlayer,
+    sharedExternalIds,
+  };
 }
 
 export function applyFootywireIdentityManifest(
   client: Pick<PrismaClient, '$transaction'>,
   manifestValue: unknown
-): Promise<{ created: number; unchanged: number }> {
+): Promise<{
+  created: number;
+  unchanged: number;
+  statRowsLinked: number;
+  sharedExternalIds: string[];
+}> {
   const manifest = validateReviewedFootywireIdentityManifest(manifestValue);
   return client.$transaction(
     async (tx) => {
@@ -273,9 +342,25 @@ export function applyFootywireIdentityManifest(
           })),
         });
       }
-      return { created: plan.create.length, unchanged: plan.unchanged.length };
+      const { externalIds, playerIds, sharedExternalIds } = await planStatRowLinks(tx, plan);
+      // Raw SQL: Prisma would move the rows' `@updatedAt` time, and final-round corrections and the
+      // rankings' `since=` period read that as a change to the stats.
+      const statRowsLinked = await tx.$executeRaw`
+        UPDATE "PlayerMatchStat" AS s
+           SET "playerId" = m."playerId"
+          FROM (SELECT unnest(${externalIds}::text[]) AS "externalId",
+                       unnest(${playerIds}::text[]) AS "playerId") AS m
+         WHERE s."footywirePlayerUid" = m."externalId"
+           AND s."playerId" IS NULL`;
+      return {
+        created: plan.create.length,
+        unchanged: plan.unchanged.length,
+        statRowsLinked,
+        sharedExternalIds,
+      };
     },
-    { isolationLevel: 'Serializable' }
+    // The stat row update can outlast Prisma's default 5 second limit.
+    { isolationLevel: 'Serializable', maxWait: 10_000, timeout: 300_000 }
   );
 }
 
