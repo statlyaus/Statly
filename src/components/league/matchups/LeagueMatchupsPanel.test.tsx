@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const authenticatedFetchMock = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/authenticatedFetch', () => ({ authenticatedFetch: authenticatedFetchMock }));
@@ -253,11 +253,6 @@ describe('LeagueMatchupsPanel live refresh', () => {
     visibility = 'visible';
     vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
     vi.useFakeTimers({ shouldAdvanceTime: true });
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.restoreAllMocks();
   });
 
   it('refreshes the scores while a matchup is live, without blanking the page', async () => {
@@ -576,10 +571,6 @@ describe('LeagueMatchupsPanel player rows and the league scoreboard', () => {
 
   beforeEach(() => {
     authenticatedFetchMock.mockReset();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
   });
 
   it("shows each player's club, opponent and game, and keeps both teams' rows level", async () => {
