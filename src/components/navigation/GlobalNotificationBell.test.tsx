@@ -25,6 +25,7 @@ describe('GlobalNotificationBell', () => {
             data: {
               unread: 2,
               toReview: 0,
+              reports: [],
               items: [
                 {
                   id: 'n-1',
@@ -82,7 +83,10 @@ describe('GlobalNotificationBell', () => {
     read,
   });
   const listed = (unread: number, items: unknown[]) =>
-    new Response(JSON.stringify({ success: true, data: { unread, items } }), { status: 200 });
+    new Response(
+      JSON.stringify({ success: true, data: { unread, items, toReview: 0, reports: [] } }),
+      { status: 200 }
+    );
   const refused = () => new Response('{}', { status: 503 });
 
   it('counts an opened notice as read, never below zero, and asks past the cache', async () => {
@@ -196,9 +200,10 @@ describe('GlobalNotificationBell', () => {
       Response.json({
         success: true,
         data: {
-          unread: 2,
+          unread: 0,
+          items: [],
           toReview: 2,
-          items: [
+          reports: [
             {
               id: 'reports-to-review:league-1',
               leagueId: 'league-1',

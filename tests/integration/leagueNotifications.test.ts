@@ -260,9 +260,10 @@ describe('league notifications', () => {
     });
 
     expect(await topBarBell(ANN)).toMatchObject({
-      unread: 1,
+      unread: 0,
+      items: [],
       toReview: 1,
-      items: [
+      reports: [
         {
           kind: 'REPORT',
           title: 'One report to review',
@@ -272,16 +273,17 @@ describe('league notifications', () => {
         },
       ],
     });
-    expect(await topBarBell(CAL)).toMatchObject({ unread: 0, items: [] });
+    expect(await topBarBell(CAL)).toMatchObject({ toReview: 0, reports: [] });
 
-    await deleteSocialMessage(LEAGUE, BEN, theirs.id);
-    expect(await topBarBell(ANN)).toEqual({ unread: 0, toReview: 0, items: [] });
+    // An author deleting their own words leaves the report open; a manager removing them answers it.
+    await deleteSocialMessage(LEAGUE, ANN, theirs.id);
+    expect(await topBarBell(ANN)).toMatchObject({ toReview: 0, reports: [] });
   });
 
   it("leaves an earlier season's notices out of the top-bar bell and its mark-read", async () => {
     await annPost('Last season');
     await activateLeagueSeason(prisma, LEAGUE, 2027);
-    expect(await topBarBell(BEN)).toEqual({ unread: 0, toReview: 0, items: [] });
+    expect(await topBarBell(BEN)).toEqual({ unread: 0, items: [], toReview: 0, reports: [] });
 
     await annPost('This season');
     expect(await topBarBell(BEN)).toMatchObject({ unread: 1, items: [{ title: 'This season' }] });

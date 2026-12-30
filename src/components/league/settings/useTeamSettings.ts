@@ -74,7 +74,7 @@ export function useTeamSettings({
     teamSymbolZoom !== savedTeamSymbol.zoom;
 
   const hasUnsavedTeamSettings =
-    teamName !== (currentMember?.teamName ?? '') ||
+    teamName.trim() !== (currentMember?.teamName ?? '') ||
     JSON.stringify(notificationSettings) !==
       JSON.stringify(getMemberNotificationSettings(currentMember));
 

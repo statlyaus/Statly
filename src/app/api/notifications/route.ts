@@ -35,10 +35,13 @@ export interface GlobalNotificationItem {
 }
 
 export interface GlobalNotificationList {
+  /** Unread `items`, which marking all read clears. */
   unread: number;
-  /** Part of `unread`: open reports the user must handle, which marking all read does not clear. */
-  toReview: number;
   items: GlobalNotificationItem[];
+  /** Open reports the user must handle. Apart from `items`, so the phone app shows none it can't open. */
+  toReview: number;
+  /** One entry for each league with reports in `toReview`. */
+  reports: GlobalNotificationItem[];
 }
 
 function buildNotificationHref(row: {
@@ -135,9 +138,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     {
       success: true,
       data: {
-        unread: unread + review.count,
+        unread,
+        items,
         toReview: review.count,
-        items: [...review.items, ...items],
+        reports: review.items,
       } satisfies GlobalNotificationList,
     },
     { headers: NO_STORE }

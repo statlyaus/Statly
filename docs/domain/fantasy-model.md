@@ -191,7 +191,7 @@ For the owner and co-commissioners the league header's bell also shows one item 
 waiting for them ("2 reports to review"), which opens the reports page. It is counted from the open
 `SocialReport` rows and has no `LeagueNotification` row, so marking everything read leaves it; it
 goes when the reports are handled. Reports about something the manager wrote are not counted. The
-top-bar bell shows the same item for each league the coach manages.
+top-bar bell shows the same item for each league the coach manages. The phone app does not list them.
 
 ## League creation defaults
 

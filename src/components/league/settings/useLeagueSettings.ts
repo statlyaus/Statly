@@ -77,7 +77,9 @@ export function useLeagueSettings({
   const saveAbortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    setSettings(createFallbackLeagueSettings(league));
+    const fallback = createFallbackLeagueSettings(league);
+    setSettings(fallback);
+    setLoadedSettings(fallback);
   }, [league]);
 
   useEffect(() => {
