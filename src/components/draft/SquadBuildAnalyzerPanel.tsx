@@ -166,8 +166,7 @@ export function SquadBuildAnalyzerPanel({
       <details open={isOpen} onToggle={(event) => setIsOpen(event.currentTarget.open)}>
         <summary className={cn(disclosureSummary, 'text-sm font-semibold text-foreground')}>
           <span>
-            Squad build analyser · {activeSource.label} · Total Z{' '}
-            {formatSignedZ(analysis.totalZ)}
+            Squad build analyser · {activeSource.label} · Total Z {formatSignedZ(analysis.totalZ)}
             {analysis.candidate
               ? ` · + ${analysis.candidate.name} (${formatSignedZ(analysis.candidate.totalActiveZ)} Z)`
               : ''}
@@ -224,10 +223,10 @@ export function SquadBuildAnalyzerPanel({
 
           {analysis.playerCount === 0 ? (
             <div className={cn(alertStyles({ tone: 'info' }), 'p-3 text-xs')}>
-              <span className="font-semibold">Draft target:</span> Fill every starting
-              line ({analysis.positionFill.map((s) => `${s.line} ${s.target}`).join(', ')}) and
-              balance your categories so you do not overload one stat type. Inspect or pin any
-              player below to preview their category Z impact.
+              <span className="font-semibold">Draft target:</span> Fill every starting line (
+              {analysis.positionFill.map((s) => `${s.line} ${s.target}`).join(', ')}) and balance
+              your categories so you do not overload one stat type. Inspect or pin any player below
+              to preview their category Z impact.
             </div>
           ) : analysis.priorityPositions.length > 0 || analysis.weakestCategories.length > 0 ? (
             <div className={cn(alertStyles({ tone: 'info' }), 'p-3 text-xs')}>

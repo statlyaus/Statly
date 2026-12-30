@@ -268,9 +268,7 @@ export function PlayerMatchSplitsSection({
                     </p>
                   </div>
                   <div className="border border-border bg-muted px-3 py-2.5">
-                    <p className="text-xs font-medium text-muted-foreground">
-                      Median match Z
-                    </p>
+                    <p className="text-xs font-medium text-muted-foreground">Median match Z</p>
                     <p className="mt-1 font-display text-base font-bold tabular-nums text-foreground">
                       {formatSignedZ(analysis.consistency.medianMatchZ)}
                     </p>
