@@ -59,7 +59,11 @@ beforeAll(() => {
   });
 });
 
+// Mocks first. A spy on a timer made under fake timers restores the fake one, so restoring it after
+// useRealTimers() leaves every later test in the file with a timer that never fires. A file that
+// spies on a timer calls useFakeTimers() before the spy and leaves useRealTimers() to this hook:
+// its own afterEach would run first, and spy.mockRestore() does not stop the second restore here.
 afterEach(() => {
-  vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
