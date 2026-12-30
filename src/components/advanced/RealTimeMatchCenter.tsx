@@ -284,6 +284,7 @@ function LivePlayers({ players }: { players: readonly LivePlayerRow[] }) {
     <div className="space-y-4">
       <input
         type="search"
+        enterKeyHint="search"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         aria-label="Search live players by name or club"

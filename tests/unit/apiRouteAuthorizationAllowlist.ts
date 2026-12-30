@@ -58,7 +58,6 @@ export const PUBLIC_API_ROUTES: readonly PublicRouteEntry[] = [
   // Public AFL statistics and match read models.
   { route: '/players/search', reason: 'Public AFL player search.' },
   { route: '/players/[id]/matches', reason: 'Public AFL player match history.' },
-  { route: '/matches', reason: 'Public AFL match read model.' },
   { route: '/rankings', reason: 'Public ranking reads.' },
 
   // Telemetry.
