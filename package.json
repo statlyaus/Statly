@@ -56,6 +56,7 @@
     "pr:sync": "node Scripts/ci/pr-sync.mjs",
     "brand:audit": "tsx Scripts/design/brand-audit.ts",
     "ontology:check": "node Scripts/check-ontology.mjs",
+    "extension:package": "node Scripts/package-extension.mjs",
     "skills:check": "node Scripts/check-agent-skills.mjs",
     "test": "npm run test:unit",
     "prisma:migrate": "prisma migrate dev",

@@ -791,3 +791,23 @@ describe('companion extension popup control hub', () => {
     expect(shown.body).toContain('using your league’s categories');
   });
 });
+
+describe('popup styles', () => {
+  it('keeps the screenshot button out of sight until an ordinary import fails', () => {
+    const extensionFile = (name: string) =>
+      readFileSync(resolve(__dirname, '../../extension', name), 'utf8');
+    const popup = new DOMParser().parseFromString(extensionFile('popup.html'), 'text/html');
+    const styles = document.createElement('style');
+    styles.textContent = extensionFile('popup.css');
+    document.head.append(styles);
+    document.body.innerHTML = popup.body.innerHTML;
+
+    const displayOf = (id: string) => getComputedStyle(document.getElementById(id)!).display;
+    expect(displayOf('importScreenshotBtn')).toBe('none');
+    document.getElementById('importScreenshotBtn')!.hidden = false;
+    expect(displayOf('importScreenshotBtn')).not.toBe('none');
+
+    styles.remove();
+    document.body.innerHTML = '';
+  });
+});

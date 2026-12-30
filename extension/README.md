@@ -12,3 +12,6 @@ Year-round browser companion for **Statly AFL 9-Cat Fantasy**:
 2. Turn on **Developer mode** (top right).
 3. Click **Load unpacked** and select this `extension/` directory (no build step required).
 4. Click the **Statly Companion** toolbar icon and click **Connect** to link your browser session at `/companion/connect`.
+
+To build the package for the Chrome Web Store, follow
+[the release runbook](../docs/runbooks/extension-release.md).

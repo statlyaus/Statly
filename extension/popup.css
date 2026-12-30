@@ -45,16 +45,8 @@ body {
 }
 
 .brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: 6px;
-  background: var(--sun);
-  color: var(--ink);
-  font-weight: 900;
-  font-size: 15px;
 }
 
 .brand-title {
@@ -333,4 +325,9 @@ body {
   display: block;
   color: var(--muted);
   font-size: 11px;
+}
+
+/* Last, so that a class that sets `display` does not show an element marked hidden. */
+[hidden] {
+  display: none;
 }
