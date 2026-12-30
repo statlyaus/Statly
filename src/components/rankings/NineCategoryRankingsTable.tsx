@@ -1,9 +1,17 @@
 'use client';
 
-import React, { useMemo, useOptimistic, useState, useTransition, type ReactNode } from 'react';
-import Link from 'next/link';
+import React, {
+  useEffect,
+  useMemo,
+  useOptimistic,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from 'react';
 import { useRouter } from 'next/navigation';
 import { Search } from 'lucide-react';
+import { flushSync } from 'react-dom';
 
 import {
   buttonStyles,
@@ -19,7 +27,6 @@ import { cn } from '@/lib/utils';
 import type { CategoryDirection } from '@/server/leagues/scoringTypes';
 import {
   FANTASY_CATEGORIES,
-  formatStatValue,
   REAL_DATA_NINE_CATEGORY_PRESET,
   type FantasyCategoryKey,
 } from '@/types/fantasyCategories';
@@ -28,8 +35,6 @@ import {
   activePunts,
   buildRankingsHref,
   computeWorkbenchRows,
-  formatRankDelta,
-  formatZScore,
   minGamesOptionsFor,
   RANKINGS_WINDOW_OPTIONS,
   togglePuntedCategory,
@@ -39,7 +44,7 @@ import {
   type RankingsWindow,
   type RankingsWorkbenchPlayer,
 } from './rankingsWorkbenchModel';
-import { statTierFor } from './statTiers';
+import { RankingsTableRow } from './RankingsTableRow';
 
 export type PlayerCategoryRanking = RankingsWorkbenchPlayer;
 
@@ -59,7 +64,27 @@ interface Props {
   selectedLeagueId?: string | null;
 }
 
+/** As many as the players page shows at first. */
+const RANKINGS_PAGE_SIZE = 50;
+
 const RANK_SORT = { key: 'rank', dir: 'asc' } as const;
+
+/** True while the browser prepares a print, so the paper gets the rows the screen leaves out. */
+function useIsPrinting(): boolean {
+  const [isPrinting, setIsPrinting] = useState(false);
+  useEffect(() => {
+    // The browser takes its copy as soon as `beforeprint` returns, so the rows must be there by then.
+    const start = () => flushSync(() => setIsPrinting(true));
+    const end = () => setIsPrinting(false);
+    window.addEventListener('beforeprint', start);
+    window.addEventListener('afterprint', end);
+    return () => {
+      window.removeEventListener('beforeprint', start);
+      window.removeEventListener('afterprint', end);
+    };
+  }, []);
+  return isPrinting;
+}
 
 function NineCategoryRankingsTable({
   players,
@@ -134,6 +159,22 @@ function NineCategoryRankingsTable({
       sortKey,
     ]
   );
+
+  // Belongs to one set of results, so a new search, filter, sort or season starts at the first page.
+  const [expanded, setExpanded] = useState({ rows: filteredRows, count: RANKINGS_PAGE_SIZE });
+  const shownCount = expanded.rows === filteredRows ? expanded.count : RANKINGS_PAGE_SIZE;
+  const isPrinting = useIsPrinting();
+  const shownRows = isPrinting ? filteredRows : filteredRows.slice(0, shownCount);
+  const hiddenCount = filteredRows.length - shownRows.length;
+  const nextPageCount = Math.min(RANKINGS_PAGE_SIZE, hiddenCount);
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+
+  const showMore = (count: number) => {
+    const firstNewRow = shownRows.length;
+    flushSync(() => setExpanded({ rows: filteredRows, count: firstNewRow + count }));
+    // The button pressed may be gone, and the new rows sit above it, so go to the first of them.
+    bodyRef.current?.rows[firstNewRow]?.querySelector('a')?.focus();
+  };
 
   const sortBy = (key: RankingsSortKey) => {
     const nextDir: RankingsSortDir =
@@ -363,8 +404,11 @@ function NineCategoryRankingsTable({
           'Loading rankings…'
         ) : (
           <>
-            Showing {filteredRows.length} of {players.length}{' '}
-            {players.length === 1 ? 'player' : 'players'}
+            {hiddenCount > 0 && filteredRows.length < players.length
+              ? `Showing ${shownRows.length} of ${filteredRows.length} matching players`
+              : `Showing ${shownRows.length} of ${players.length} ${
+                  players.length === 1 ? 'player' : 'players'
+                }`}
             {puntedSet.size > 0
               ? ` (${activeCategoryCount} of ${categories.length} categories active)`
               : ''}
@@ -481,137 +525,45 @@ function NineCategoryRankingsTable({
                 </tr>
               </thead>
 
-              <tbody className="bg-card">
-                {filteredRows.map((row) => {
-                  const { player, effectiveRank, effectiveOverall, rankDelta } = row;
-                  const deltaText = formatRankDelta(rankDelta);
-                  return (
-                    <tr key={player.playerId} className={cn(tableStyles.row, 'hover:bg-muted')}>
-                      <td
-                        className={cn(tableStyles.td, tableStyles.number, 'whitespace-nowrap px-3')}
-                      >
-                        <span className="text-sm font-bold text-foreground">{effectiveRank}</span>
-                        {deltaText ? (
-                          <span
-                            className={cn(
-                              'ml-1.5 text-xs font-semibold tabular-nums',
-                              rankDelta > 0 ? 'text-success' : 'text-destructive-text'
-                            )}
-                          >
-                            <span aria-hidden="true">{deltaText}</span>
-                            <span className="sr-only">
-                              {rankDelta > 0 ? ` up ${rankDelta}` : ` down ${Math.abs(rankDelta)}`}
-                            </span>
-                          </span>
-                        ) : null}
-                      </td>
-                      <td
-                        className={cn(
-                          tableStyles.td,
-                          'sticky left-0 z-[1] whitespace-nowrap bg-card shadow-[1px_0_0_0_var(--border)]'
-                        )}
-                      >
-                        <Link
-                          href={`/players/${encodeURIComponent(player.playerId)}`}
-                          className="text-sm font-medium text-foreground underline-offset-2 hover:underline"
-                        >
-                          {player.playerName}
-                        </Link>
-                      </td>
-                      <td className={cn(tableStyles.td, 'whitespace-nowrap px-3')}>
-                        <span className="text-sm text-muted-foreground">{player.team}</span>
-                      </td>
-                      <td className={cn(tableStyles.td, 'whitespace-nowrap px-3')}>
-                        <span className="text-sm text-muted-foreground">{player.position}</span>
-                      </td>
-                      <td
-                        className={cn(tableStyles.td, tableStyles.number, 'whitespace-nowrap px-3')}
-                      >
-                        <span className="text-sm font-medium text-foreground">{player.games}</span>
-                      </td>
-                      <td
-                        className={cn(tableStyles.td, tableStyles.number, 'whitespace-nowrap px-3')}
-                      >
-                        <span className="text-sm font-bold text-foreground">
-                          {Number.isFinite(effectiveOverall) ? effectiveOverall.toFixed(1) : '0.0'}
-                        </span>
-                      </td>
-
-                      {categoryColumns.map(({ key: cat, label }) => {
-                        const perGame = player.categories?.[cat]?.perGame ?? null;
-                        const z = player.categories?.[cat]?.zScore ?? null;
-                        const isPunted = puntedSet.has(cat);
-
-                        if (perGame === null || z === null) {
-                          // A stat the player never reported is missing, not zero.
-                          return (
-                            <td
-                              key={cat}
-                              className={cn(
-                                tableStyles.td,
-                                tableStyles.number,
-                                'whitespace-nowrap px-2'
-                              )}
-                            >
-                              <span className="text-xs text-muted-foreground" aria-hidden="true">
-                                –
-                              </span>
-                              <span className="sr-only">{label} not reported</span>
-                            </td>
-                          );
-                        }
-
-                        const formattedValue =
-                          displayMode === 'zScore'
-                            ? formatZScore(z)
-                            : formatStatValue(perGame, FANTASY_CATEGORIES[cat]);
-
-                        if (isPunted) {
-                          return (
-                            <td
-                              key={cat}
-                              className={cn(
-                                tableStyles.td,
-                                tableStyles.number,
-                                'whitespace-nowrap px-2'
-                              )}
-                            >
-                              <div className="rounded bg-muted px-1 py-1 text-xs text-muted-foreground">
-                                <div className="font-semibold line-through">{formattedValue}</div>
-                                <span className="sr-only">Punted</span>
-                              </div>
-                            </td>
-                          );
-                        }
-
-                        const tier = statTierFor(z);
-                        return (
-                          <td
-                            key={cat}
-                            className={cn(
-                              tableStyles.td,
-                              tableStyles.number,
-                              'whitespace-nowrap px-2'
-                            )}
-                          >
-                            <div className={`rounded px-1 py-1 text-xs ${tier.className}`}>
-                              <div className="font-bold">{formattedValue}</div>
-                              <div className="mt-0.5">
-                                <tier.Icon aria-hidden="true" className="mx-auto size-3.5" />
-                                <span className="sr-only"> {tier.label}</span>
-                              </div>
-                            </div>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  );
-                })}
+              <tbody ref={bodyRef} className="bg-card">
+                {shownRows.map((row) => (
+                  <RankingsTableRow
+                    key={row.player.playerId}
+                    player={row.player}
+                    effectiveRank={row.effectiveRank}
+                    effectiveOverall={row.effectiveOverall}
+                    rankDelta={row.rankDelta}
+                    categoryColumns={categoryColumns}
+                    puntedSet={puntedSet}
+                    displayMode={displayMode}
+                  />
+                ))}
               </tbody>
             </table>
           </div>
         </div>
       )}
+
+      {hiddenCount > 0 ? (
+        <div className="flex flex-wrap justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => showMore(nextPageCount)}
+            className={buttonStyles({ className: 'max-sm:w-full' })}
+          >
+            Show {nextPageCount} more {nextPageCount === 1 ? 'player' : 'players'}
+          </button>
+          {hiddenCount > nextPageCount ? (
+            <button
+              type="button"
+              onClick={() => showMore(hiddenCount)}
+              className={buttonStyles({ variant: 'ghost', className: 'max-sm:w-full' })}
+            >
+              Show all {filteredRows.length} players
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
