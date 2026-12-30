@@ -56,6 +56,7 @@ describe('lists and tables', () => {
   it.each([
     'src/components/matchLogs/MatchLogGrid.tsx',
     'src/components/rankings/NineCategoryRankingsTable.tsx',
+    'src/components/rankings/RankingsTableRow.tsx',
     'src/app/(app)/drafts/history/[id]/DraftHistoryDetailViews.tsx',
     'src/components/waivers/WaiverPlayerTable.tsx',
     'src/components/league/matchups/MatchupDetailCards.tsx',
