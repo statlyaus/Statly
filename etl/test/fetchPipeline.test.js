@@ -291,11 +291,10 @@ function runFetcherMain({ args, env = {} }) {
     `source(${JSON.stringify(FETCHER)});`,
     `fixture <- read.csv(${JSON.stringify(FITZROY_FIXTURE)}, check.names = FALSE, stringsAsFactors = FALSE);`,
     'library <- function(...) invisible(NULL);',
-    `commandArgs <- function(...) c(${args.map((arg) => JSON.stringify(arg)).join(', ')});`,
     'fetch_player_stats <- function(season, source) { message("fetched season ", season); fixture };',
     'main()',
   ].join(' ');
-  const result = spawnSync('Rscript', ['--vanilla', '-e', expression], {
+  const result = spawnSync('Rscript', ['--vanilla', '-e', expression, ...args], {
     encoding: 'utf8',
     env: { ...process.env, SEASON: '', ROUND: '', ...env },
   });
