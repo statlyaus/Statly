@@ -6,21 +6,6 @@ import { describe, expect, it } from 'vitest';
 // DaisyUI is not registered as a Tailwind plugin, so its component classes produce no CSS and
 // controls built from them render unstyled. Live surfaces use src/components/ui/controlStyles.
 const migratedFiles = [
-  'src/components/draft/DraftTradesExplorer.tsx',
-  'src/components/draft/DraftTradesExplorerHero.tsx',
-  'src/components/draft/DraftTradesExplorerFilters.tsx',
-  'src/components/draft/DraftTradesClubFilter.tsx',
-  'src/components/draft/DraftTradesClubFilterFace.tsx',
-  'src/components/draft/DraftTradesMobileList.tsx',
-  'src/components/draft/DraftTradesDesktopList.tsx',
-  'src/components/draft/DraftTradesDetailRail.tsx',
-  'src/components/draft/DraftTradesReceiveSummary.tsx',
-  'src/components/draft/DraftTradeDetail.tsx',
-  'src/components/draft/DraftTradeDetailParts.tsx',
-  'src/components/draft/DraftTradePartiesSection.tsx',
-  'src/components/draft/DraftTradeReceivesSection.tsx',
-  'src/components/draft/DraftClubTradeHistory.tsx',
-  'src/components/draft/DraftClubsDirectory.tsx',
   'src/components/matchLogs/MatchLogTable.tsx',
   'src/components/matchLogs/MatchLogDetailModal.tsx',
   'src/components/matchLogs/MatchLogFilters.tsx',

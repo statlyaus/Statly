@@ -11,7 +11,6 @@ const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
 
 describe('lockups: room to grow', () => {
   it.each([
-    'src/components/draft/DraftHubNav.tsx',
     'src/components/draft/DraftLeftRail.tsx',
     'src/app/(app)/drafts/history/[id]/page.tsx',
     'src/components/league/matchups/LeagueStandingsPanel.tsx',
@@ -74,7 +73,6 @@ describe('lockups: room to grow', () => {
     ['src/components/auth/AuthSocialButtons.tsx', 3],
     ['src/components/auth/AuthForm.tsx', 1],
     ['src/app/(auth)/forgot-password/ForgotPasswordForm.tsx', 1],
-    ['src/components/draft/DraftTradesExplorerFilters.tsx', 1],
     ['src/components/waivers/WaiverPlayerTable.tsx', 1],
   ])('%s full-width buttons do not tilt onto their neighbour', (path, count) => {
     const source = read(path);
@@ -140,22 +138,9 @@ describe('lockups: one unit', () => {
       "'hover:bg-muted'"
     );
   });
-
-  it('a draft trade card only lights up on hover when the whole card opens something', () => {
-    expect(read('src/components/draft/DraftTradesDesktopList.tsx')).not.toContain(
-      'hover:bg-muted/60'
-    );
-  });
 });
 
 describe('lockups: same size in a row', () => {
-  it('every control in the draft trades filter row is 44px tall', () => {
-    const source = read('src/components/draft/DraftTradesExplorerFilters.tsx');
-    const row = source.slice(source.indexOf('md:grid-cols-6'));
-    expect(row).not.toContain("size: 'sm'");
-    expect(row).not.toContain('size="sm"');
-  });
-
   it('team cards side by side stretch to one height, so their shortcut bars line up', () => {
     expect(read('src/components/dashboard/ModularDashboard.tsx')).not.toContain(
       'grid items-start gap-5 xl:grid-cols-2'

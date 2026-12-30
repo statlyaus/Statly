@@ -75,9 +75,14 @@ const nextConfig = {
         destination: '/afl/trades/method',
         permanent: true,
       },
-      // The trade archive is empty until a reviewed factual release is active. Delete this rule when one
-      // is (docs/runbooks/afl-trade-intelligence-operations.md, "Publishing the draft record").
-      { source: '/draft/trades', destination: '/afl/trades/method', permanent: false },
+      // The old draft and trade record. Only its own sections: `/draft/<id>` is a draft room address in
+      // the phone app's notifications.
+      { source: '/draft', destination: '/afl/trades', permanent: true },
+      {
+        source: '/draft/(trades|drafts|clubs|outcomes)/:path*',
+        destination: '/afl/trades',
+        permanent: true,
+      },
     ];
   },
 

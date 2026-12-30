@@ -62,15 +62,4 @@ describe('PublicNavigation', () => {
       expect(link).not.toHaveAttribute('aria-current');
     }
   });
-
-  it('hides the draft record until a reviewed factual release is published', () => {
-    navigation.pathname = '/draft/trades';
-    render(<PublicNavigation />);
-    expect(screen.queryByRole('link', { name: 'Draft record' })).toBeNull();
-    for (const link of screen.getAllByRole('link')) {
-      expect(link.getAttribute('href')).not.toMatch(/^\/draft(\/|$)/);
-      // A /draft page still resolves, but no tab claims it.
-      expect(link).not.toHaveAttribute('aria-current');
-    }
-  });
 });

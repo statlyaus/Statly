@@ -1,32 +1,7 @@
-import type { ReactElement } from 'react';
-
-import { NextRequest } from 'next/server';
-import { afterAll, describe, expect, it, vi } from 'vitest';
-
-// These tests call the public trade routes many times from one address; the rate limit is tested in
-// tests/unit/publicTradeRateLimit.test.ts.
-vi.mock('@/server/aflTradeIntelligence/runtime/publicTradeRateLimit', () => ({
-  limitPublicTradeRequest: async () => null,
-}));
-
-const { publicRuntime } = vi.hoisted(() => ({
-  publicRuntime: {
-    outcomeReadService: null as { list(request: unknown): Promise<unknown> } | null,
-  },
-}));
+import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
-vi.mock('@/server/aflTradeIntelligence/runtime/publicReadRuntime', () => ({
-  getPublicAflTradeReadRuntime: async () => {
-    if (publicRuntime.outcomeReadService === null) {
-      throw new Error('The local factual-release read service has not been installed.');
-    }
-    return { outcomeReadService: publicRuntime.outcomeReadService };
-  },
-}));
 
-import AflDraftTradeOutcomesPage from '../../src/app/(public)/draft/outcomes/page';
-import { GET as getOutcomes } from '../../src/app/api/draft-trades/outcomes/route';
 import { runLocalAflTradeFactualReleaseRehearsal } from '@/server/aflTradeIntelligence/development/localFitzRoyFactualReleaseRehearsal';
 import { createPostgresAflTradeGateDecisionLedgerRepository } from '@/server/aflTradeIntelligence/governance/postgresGateDecisionLedgerRepository';
 import { doesAflTradeArtifactRefMatchBytes } from '@/server/aflTradeIntelligence/artifacts/artifactReference';
@@ -40,12 +15,8 @@ import { registerOutcomesSchema } from './outcomesSchemaHarness';
 
 const { pool: outcomesPool } = registerOutcomesSchema('afl_fitzroy_factual_rehearsal', { max: 4 });
 
-afterAll(async () => {
-  publicRuntime.outcomeReadService = null;
-});
-
 describe('local fitzRoy factual-release lifecycle', () => {
-  it('serves one active replacement release through the service, API, projection exports, and archive page', async () => {
+  it('serves one active replacement release through the read service and projection exports', async () => {
     const client = createPgAflOutcomeSqlClient(outcomesPool);
     // The rehearsal's Gate records cite only retained evidence (migration 0253).
     await retainRehearsalGateEvidence(client);
@@ -142,7 +113,6 @@ describe('local fitzRoy factual-release lifecycle', () => {
       loadSourceRightsDecisionLedger: async () => (await gateRepository.load()).ledger,
       now: () => '2026-08-12T00:10:00.000Z',
     });
-    publicRuntime.outcomeReadService = outcomeReadService;
     const query = {
       scopeKey: AFL_DRAFT_TRADE_PUBLIC_OUTCOME_SCOPE,
       year: 2026,
@@ -154,20 +124,12 @@ describe('local fitzRoy factual-release lifecycle', () => {
       cursor: null,
     } as const;
     const direct = await outcomeReadService.list(query);
-    const apiResponse = await getOutcomes(
-      new NextRequest('http://localhost/api/draft-trades/outcomes?year=2026&limit=25')
-    );
-    const apiBody = await apiResponse.json();
-    const page = (await AflDraftTradeOutcomesPage({
-      searchParams: Promise.resolve({ year: '2026' }),
-    })) as ReactElement<{ response: typeof direct }>;
     const storedProjection = await outcomesPool.query<{ manifest_json: any }>(
       `SELECT manifest_json FROM outcome_projection_manifest WHERE projection_id=$1`,
       [rehearsal.replacement.projectionId]
     );
     const projection = storedProjection.rows[0]?.manifest_json;
 
-    expect(apiResponse.status).toBe(200);
     expect(direct.items).toEqual([
       expect.objectContaining({
         year: 2026,
@@ -185,15 +147,11 @@ describe('local fitzRoy factual-release lifecycle', () => {
     const resolvedReleaseIds = [
       rehearsal.activeSelection.releaseId,
       direct.consistency.release?.releaseId,
-      apiBody.data.consistency.release?.releaseId,
-      page.props.response.consistency.release?.releaseId,
       projection?.content.releaseId,
     ];
     const resolvedProjectionIds = [
       rehearsal.activeSelection.projectionId,
       direct.consistency.release?.projectionId,
-      apiBody.data.consistency.release?.projectionId,
-      page.props.response.consistency.release?.projectionId,
       projection?.projectionId,
     ];
     expect(new Set(resolvedReleaseIds)).toEqual(new Set([rehearsal.replacement.releaseId]));

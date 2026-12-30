@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as ts from 'typescript';
 
-import { draftHubHeaderTitleClass } from '@/components/draft/draftHubChrome';
 import { heading as gauntletHeading } from '@/components/tipping/gauntlet/gauntletStyles';
 
 // The four heading sizes (docs/product/style-guide.md, "Type"). A heading never sets its own size at
@@ -75,11 +74,9 @@ describe('heading sizes', () => {
     expect(problems.map(({ at }) => at)).toEqual([]);
   });
 
-  it('keeps the shared title classes on a set size', () => {
-    for (const classes of [draftHubHeaderTitleClass, gauntletHeading]) {
-      expect(SIZES.some((size) => classes.includes(size))).toBe(true);
-      expect(OWN_SIZE.test(classes)).toBe(false);
-    }
+  it('keeps the shared title class on a set size', () => {
+    expect(SIZES.some((size) => gauntletHeading.includes(size))).toBe(true);
+    expect(OWN_SIZE.test(gauntletHeading)).toBe(false);
   });
 
   it('gives every page title a set size', () => {
@@ -88,7 +85,7 @@ describe('heading sizes', () => {
       .filter(
         ({ classes }) =>
           !SIZES.some((size) => classes.includes(size)) &&
-          !/\bts-(?:net|head)\b|\bsc-|\bmh-|sr-only|draftHubHeaderTitleClass/.test(classes)
+          !/\bts-(?:net|head)\b|\bsc-|\bmh-|sr-only/.test(classes)
       )
       .map(({ at }) => at);
 
