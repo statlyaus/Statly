@@ -125,6 +125,35 @@ describe('live guard run length', () => {
     expect(await hoursUntilStopped()).toBeGreaterThanOrEqual(8.5);
   });
 
+  it('refreshes the fixture often only around a start and while a result is awaited', async () => {
+    const startsIn = 3; // 21:00, posted 3 hours 15 minutes later.
+    const startTime = new Date(START.getTime() + startsIn * HOUR).toISOString();
+    gameStartsAt(startsIn);
+    const refreshes: number[] = [];
+    let status = 'scheduled';
+    pipelines.fixture.mockImplementation(async () => {
+      const sinceStart = hoursIn() - startsIn;
+      status = sinceStart >= 3.25 ? 'final' : sinceStart >= 0 ? 'in_progress' : 'scheduled';
+      refreshes.push(sinceStart);
+    });
+    store.readLiveWindowMatches.mockImplementation(async (since: string, until: string) =>
+      status === 'in_progress' || (startTime >= since && startTime <= until)
+        ? [{ status, start_time_utc: startTime }]
+        : []
+    );
+    await hoursUntilStopped();
+
+    const between = (from: number, to: number) =>
+      refreshes.filter((hour) => hour >= from && hour < to);
+    expect(between(-3, -0.25)).toHaveLength(3); // Hourly.
+    expect(between(-0.25, 0).length).toBeGreaterThanOrEqual(1); // Fresh when tips lock.
+    expect(between(0, 0.3)).toHaveLength(1); // Marks the game in progress.
+    expect(between(0.3, 2).length).toBeLessThanOrEqual(2);
+    expect(between(3.25, 3.55)).toHaveLength(1); // Finds the posted result.
+    expect(between(3.55, 6).length).toBeLessThanOrEqual(3);
+    expect(refreshes.length).toBeLessThan(18); // 36 at one every 15 minutes.
+  });
+
   it('sweeps the season on Monday and Thursday evenings only, once a run', async () => {
     store.hasGameStartingBetween.mockImplementation(
       async (_from: string, to: string) => Date.parse(to) <= Date.now() // Played, none to come.

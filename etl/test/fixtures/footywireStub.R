@@ -91,7 +91,13 @@ local({
   replace_binding("httr2", "req_perform", function(req, ...) {
     page <- list_page()
     log_request("page", req$url, nchar(page, "bytes"))
-    httr2::response(headers = "content-type: text/html", body = charToRaw(page), url = req$url)
+    # As httr2 does, so that last_request() and last_response() return this page.
+    httr2_state <- get("the", envir = asNamespace("httr2"))
+    httr2_state$last_request <- req
+    httr2_state$last_response <- httr2::response(
+      headers = "content-type: text/html", body = charToRaw(page), url = req$url
+    )
+    httr2_state$last_response
   })
   replace_binding("utils", "download.file", function(url, destfile, ...) {
     rda <- Sys.getenv("STUB_RDA")

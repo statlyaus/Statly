@@ -227,3 +227,17 @@ test('results: writes nothing when the match list changes during the fetch, or a
   assert.notEqual(failed.status, 0);
   assert.deepEqual(failed.lines, []);
 });
+
+test('a fixture refresh reads the season list once, for the games and the posted count', () => {
+  const before = (count) => (_game, index) => index < count;
+  for (const count of [0, 100, 108]) {
+    const result = runFetcher('fetch_fw_fixture.R', [], {
+      games: season({ posted: before(count) }),
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.listPages, 1);
+    assert.equal(result.matchPages, 0);
+    assert.equal(result.rows.length, 108);
+    assert.deepEqual([...new Set(result.rows.map((row) => row.completed_match_count))], [count]);
+  }
+});
