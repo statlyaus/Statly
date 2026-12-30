@@ -647,7 +647,7 @@ export function LeaguePlayersResearchPanel({
         <div className="min-h-[38rem]">
           <PlayerGrid
             {...gridProps}
-            className="ground-white h-[75vh] min-h-[36rem] border-border bg-card text-foreground"
+            className="ground-white h-auto border-border bg-card text-foreground"
           />
         </div>
       )}
