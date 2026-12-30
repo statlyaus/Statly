@@ -66,7 +66,9 @@ room. League chat reads, its latest sequence and its read position ignore DM and
 summary's `unread.chat` is league chat only; `unread.conversations` counts each unmuted DM's and
 group's new messages after the member's own read position, and the chat badges show the sum. The
 summary also carries `leagueConversationId`, read and never created (the first league message
-creates it). The hook ignores a `social:message`, `social:moderation` or `social:read-state`
+creates it). It is one SQL statement (`getLeagueSocialSummary`), access rules included, because every
+open tab asks for it again on every event; a caller it cannot answer goes to
+`requireLeagueSocialAccess`, which refuses them or sets up the season. The hook ignores a `social:message`, `social:moderation` or `social:read-state`
 envelope whose `conversationId` names another conversation; while `leagueConversationId` is still
 null, an envelope that names one triggers a resync instead of being applied.
 
