@@ -33,27 +33,15 @@ export interface TradeThread {
   league: TradesSnapshot;
 }
 
-/** No route answers one trade, so it is looked up in the lists: the open ones first, then history. */
+/** An older server ignores `tradeId` and answers with a list, so the trade is matched by its id. */
 export async function fetchTrade(
   leagueId: string,
   tradeId: string,
   signal: AbortSignal
 ): Promise<TradeThread> {
-  const find = (page: TradesSnapshot) => page.trades.find((trade) => trade.id === tradeId);
-  const open = await Promise.all(
-    (['inbox', 'sent', 'review'] as const).map((view) => fetchTrades(leagueId, view, null, signal))
-  );
-  for (const page of open) {
-    const trade = find(page);
-    if (trade) return { trade, league: page };
-  }
-  let cursor: string | null = null;
-  for (;;) {
-    const page: TradesSnapshot = await fetchTrades(leagueId, 'history', cursor, signal);
-    const trade = find(page);
-    if (trade || !page.nextCursor) return { trade: trade ?? null, league: page };
-    cursor = page.nextCursor;
-  }
+  const query = new URLSearchParams({ tradeId });
+  const league = await api<TradesSnapshot>(`${trades(leagueId)}?${query}`, { signal });
+  return { trade: league.trades.find((trade) => trade.id === tradeId) ?? null, league };
 }
 
 export interface OfferPlayers {

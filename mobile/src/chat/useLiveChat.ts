@@ -12,12 +12,13 @@ import { chatKeys } from './chatApi';
 const POLL_MS = 10_000;
 const JOIN_TIMEOUT_MS = 5_000;
 const SEASON_STARTED = 'social:season-started';
+const READ = 'social:read-state';
 const EVENTS: SocialRealtimeEnvelope['event'][] = [
   'social:message',
   'social:post',
   'social:reply',
   'social:moderation',
-  'social:read-state',
+  READ,
   SEASON_STARTED,
 ];
 
@@ -51,6 +52,10 @@ export function useLiveChat(leagueId: string, queries: QueryKey[]): void {
   const reloadAll = useEffectEvent(() => {
     void queryClient.invalidateQueries({ queryKey: chatKeys.all(leagueId) });
   });
+  const reloadCounts = useEffectEvent(() => {
+    void queryClient.invalidateQueries({ queryKey: chatKeys.summary(leagueId) });
+    void queryClient.invalidateQueries({ queryKey: chatKeys.conversations(leagueId) });
+  });
   const poll = useEffectEvent(() => {
     if (!focusManager.isFocused()) return;
     for (const queryKey of queries) void queryClient.invalidateQueries({ queryKey });
@@ -72,7 +77,9 @@ export function useLiveChat(leagueId: string, queries: QueryKey[]): void {
         joinedOn.delete(leagueId);
         void join(socket, leagueId).then(arrive);
       }
-      reloadAll();
+      // Someone read something, often this coach just now. That changes the counts, not the messages.
+      if (envelope.event === READ) reloadCounts();
+      else reloadAll();
     };
     EVENTS.forEach((event) => socket.on(event, onEvent));
     void join(socket, leagueId).then(arrive);

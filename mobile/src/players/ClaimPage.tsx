@@ -136,8 +136,9 @@ function ClaimForm({ league, player, waivers, onDone }: ClaimFormProps) {
     },
     onError: (error) => {
       if (error instanceof ApiError && error.code === 'ROSTER_FULL') setServerSaysFull(true);
-      // The player, your roster or your budget has moved since this form loaded.
-      if (error instanceof ApiError && !error.offline) void refreshLeague();
+      // The player, your roster or your budget has moved since this form loaded, or the answer was lost
+      // and this went through.
+      void refreshLeague();
     },
   });
 
@@ -156,8 +157,8 @@ function ClaimForm({ league, player, waivers, onDone }: ClaimFormProps) {
     return (
       <Screen>
         <Empty
-          title={`${player.name} is taken`}
-          message={`${statusLine(status, league.timeZone)}.`}
+          title={`${player.name} is ${status.kind === 'yours' ? 'on your team' : 'taken'}`}
+          message={status.kind === 'yours' ? undefined : `${statusLine(status, league.timeZone)}.`}
           action={{ title: 'Close', onPress: () => router.back() }}
         />
       </Screen>
@@ -171,6 +172,13 @@ function ClaimForm({ league, player, waivers, onDone }: ClaimFormProps) {
     send.mutate();
   }
 
+  const lost = send.error instanceof ApiError && send.error.offline;
+  const problem = lost
+    ? claiming
+      ? 'No answer came back, so your claim may or may not have been sent. Check your waivers page before you try again.'
+      : `No answer came back, so ${player.name} may or may not have been added. Check your team before you try again.`
+    : `${claiming ? 'Claim not sent' : `${player.name} was not added`}. ${errorMessage(send.error)}`;
+
   const typedBid = /^\d+$/.test(bid.trim()) ? Number(bid) : 0;
   return (
     <Screen
@@ -178,7 +186,7 @@ function ClaimForm({ league, player, waivers, onDone }: ClaimFormProps) {
         <View style={[styles.footer, { paddingBottom: space.lg + insets.bottom }]}>
           {send.isError ? (
             <Text tone="danger" accessibilityRole="alert">
-              {`${claiming ? 'Claim not sent' : `${player.name} was not added`}. ${errorMessage(send.error)}`}
+              {problem}
             </Text>
           ) : tried && needsDrop ? (
             <Text tone="danger" accessibilityRole="alert">

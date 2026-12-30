@@ -91,6 +91,29 @@ describe('league Trade Centre API routes', () => {
     });
   });
 
+  it('passes a named trade to the read model, which decides who may see it', async () => {
+    const response = await getTrades(
+      new NextRequest('http://localhost/api/leagues/league-1/trades?tradeId=trade-1'),
+      params
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.loadAuthorizedLeagueTradeCentre).toHaveBeenCalledWith(
+      expect.objectContaining({ leagueId: 'league-1', userId: 'user-1', tradeId: 'trade-1' })
+    );
+  });
+
+  it.each([['a%20b'], ['x'.repeat(129)]])('rejects the trade id %s', async (tradeId) => {
+    const response = await getTrades(
+      new NextRequest(`http://localhost/api/leagues/league-1/trades?tradeId=${tradeId}`),
+      params
+    );
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ code: 'INVALID_INPUT' });
+    expect(mocks.loadAuthorizedLeagueTradeCentre).not.toHaveBeenCalled();
+  });
+
   it('rejects unauthenticated and invalid GET requests before loading trade data', async () => {
     mocks.getAuthenticatedUserId.mockResolvedValueOnce(null);
     const unauthorized = await getTrades(

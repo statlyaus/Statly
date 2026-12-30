@@ -259,6 +259,34 @@ describe.sequential('league trade service transactions', () => {
     ).rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
   });
 
+  it('answers one named trade only to managers who can see it', async () => {
+    const seen = async (userId: string, tradeId: string) => {
+      const { trades } = await readModel.loadAuthorizedLeagueTradeCentre({
+        leagueId: ids.league,
+        userId,
+        tradeId,
+      });
+      return trades.map(({ id }) => id);
+    };
+    const outside = await addTeam('outside');
+    await setReviewMode('ADMIN');
+    const { threadId, version } = await createTrade();
+    expect(await seen(ids.firstUser, threadId)).toEqual([threadId]);
+    expect(await seen(ids.secondUser, threadId)).toEqual([threadId]);
+    // A private offer between two other managers.
+    expect(await seen(ids.commissionerUser, threadId)).toEqual([]);
+    expect(await seen(outside.userId, threadId)).toEqual([]);
+
+    await act(ids.secondUser, threadId, 'accept', version, 'accept-named-0001');
+    expect(await seen(ids.commissionerUser, threadId)).toEqual([threadId]);
+    expect(await seen(outside.userId, threadId)).toEqual([]);
+    await prisma.leagueTradeThread.update({
+      where: { id: threadId },
+      data: { status: 'PENDING_VETO_REVIEW' },
+    });
+    expect(await seen(outside.userId, threadId)).toEqual([threadId]);
+  });
+
   it('changes the trade revision only for managers who can see the trade', async () => {
     const revisions = async () => {
       const [commissioner, first, second] = await Promise.all(

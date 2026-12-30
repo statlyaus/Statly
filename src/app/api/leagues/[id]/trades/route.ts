@@ -30,6 +30,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       leagueId,
       userId,
       view,
+      tradeId: parseTradeId(searchParams.get('tradeId')),
       cursor: searchParams.get('cursor'),
       pageSize,
     });
@@ -73,6 +74,12 @@ function parseView(value: string | null): TradeView {
   if (!value) return 'inbox';
   if ((TRADE_VIEWS as readonly string[]).includes(value)) return value as TradeView;
   throw new TradeServiceError('INVALID_INPUT', 'Unknown trade view.');
+}
+
+function parseTradeId(value: string | null): string | undefined {
+  if (!value) return undefined;
+  if (/^[\w-]{1,128}$/.test(value)) return value;
+  throw new TradeServiceError('INVALID_INPUT', 'Unknown trade id.');
 }
 
 function parsePageSize(value: string | null): number {

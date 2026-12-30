@@ -55,7 +55,13 @@ function LeagueMatchup({ league }: { league: HomeLeague }) {
   const [choice, setChoice] = useState<MatchupChoice>(YOURS_NOW);
   const [listing, setListing] = useState(false);
   const atStart = choice.round === null && choice.matchupId === null;
-  const current = useMatchup(league.leagueId, YOURS_NOW);
+  // Off screen it only lists the rounds, so it is not kept up to date. A long time away clears it from
+  // memory, and then the list is asked for again.
+  const current = useMatchup(
+    league.leagueId,
+    YOURS_NOW,
+    atStart || (({ state }) => state.data === undefined)
+  );
   const chosen = useMatchup(league.leagueId, choice, !atStart);
   const query = atStart ? current : chosen;
   const round = choice.round ?? query.data?.round ?? null;

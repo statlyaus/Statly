@@ -106,7 +106,7 @@ beforeEach(async () => {
         playersById: {},
       },
       teams: [],
-      trades: listed && path.includes('view=inbox') ? [trade] : [],
+      trades: listed && path.includes('tradeId=t1') ? [trade] : [],
       counts: { inbox: 1, sent: 0, history: 0, review: 0 },
       activeView: 'inbox',
       nextCursor: null,
