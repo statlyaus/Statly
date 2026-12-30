@@ -38,7 +38,6 @@ describe('lists and tables', () => {
     ['src/components/draft/PickFeed.tsx', '<h4 className="truncate'],
     ['src/components/draft/PlayerGridRow.tsx', 'truncate text-base font-semibold'],
     ['src/components/draft/DraftPickTrain.tsx', 'truncate text-base font-semibold'],
-    ['src/components/draft/DraftClubsDirectory.tsx', 'truncate group-hover:text-primary'],
     ['src/components/waivers/WaiverPlayerTable.tsx', 'truncate text-base font-semibold'],
     ['src/components/waivers/WaiverPanels.tsx', 'truncate text-sm font-semibold'],
     ['src/components/league/LeagueTeamsPanel.tsx', 'truncate text-sm font-semibold'],
@@ -62,7 +61,6 @@ describe('lists and tables', () => {
     'src/components/waivers/WaiverPlayerTable.tsx',
     'src/components/league/matchups/MatchupDetailCards.tsx',
     'src/components/league/matchups/TeamBoxScores.tsx',
-    'src/components/draft/DraftClubsDirectory.tsx',
     'src/components/advanced/RealTimeMatchCenter.tsx',
     'src/components/league/LeagueTeamsPanel.tsx',
   ])('%s pins the row identity on sideways scroll', (path) => {
@@ -81,9 +79,6 @@ describe('lists and tables', () => {
 
   it('keeps text people read in turn in lists and tables, not card grids', () => {
     expect(read('src/components/draft/PickFeed.tsx')).toContain('<ol aria-label="Picks');
-    expect(read('src/components/draft/AflDraftTradeOutcomesExplorer.tsx')).toContain(
-      '<dl className="mt-5 divide-y'
-    );
     expect(read('src/components/players/PlayerDecisionDashboard.tsx')).not.toContain(
       'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4'
     );

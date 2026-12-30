@@ -22,3 +22,15 @@ describe('DraftRepository.toEventPick', () => {
     expect(event.timestamp).toBe(madeAt.toISOString());
   });
 });
+
+describe('DraftRepository.getDraftAggregate', () => {
+  it('reads each team without its logo, which every draft command would otherwise load', async () => {
+    const findUnique = vi.fn().mockResolvedValue(null);
+
+    await draftRepository.getDraftAggregate({ draft: { findUnique } } as never, 'draft-1');
+
+    const { member } = findUnique.mock.calls[0]![0].include.orders.select;
+    expect(member).toHaveProperty('select');
+    expect(member.select).not.toHaveProperty('teamLogoUrl');
+  });
+});

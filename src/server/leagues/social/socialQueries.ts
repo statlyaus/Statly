@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { Prisma, type SocialChannel } from '@prisma/client';
+
 import { prisma } from '@/lib/prisma';
 import type {
   LeagueSocialSummary,
@@ -10,9 +12,13 @@ import type {
   SocialReply,
 } from '@/types/social';
 
-import { requireLeagueSocialAccess, type LeagueSocialAccess } from './socialAccess';
+import {
+  DEFAULT_BOARD_CATEGORY_SLUGS,
+  requireLeagueSocialAccess,
+  type LeagueSocialAccess,
+} from './socialAccess';
 import { listBlockedUserIds, chatNotWrittenBy } from './socialBlocks';
-import { isActivePrismaMembership } from '../activeMembership';
+import { isActivePrismaMembership, leagueManagerUserIds } from '../activeMembership';
 import { parseSocialPreferences } from '../notificationSettings';
 
 import {
@@ -52,143 +58,168 @@ export async function getLeagueSocialSummary(
   leagueId: string,
   userId: string
 ): Promise<LeagueSocialSummary> {
-  const access = await requireLeagueSocialAccess(leagueId, userId);
-  const [
-    categories,
-    readStates,
-    latestChat,
-    latestBoard,
-    latestActivity,
-    member,
-    leagueConversation,
-    leagueMembers,
-  ] = await Promise.all([
-    prisma.socialBoardCategory.findMany({
-      where: {
-        leagueId,
-        seasonId: access.seasonId,
-        archivedAt: null,
-      },
-      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-    }),
-    prisma.socialReadState.findMany({
-      where: {
-        leagueId,
-        seasonId: access.seasonId,
-        userId,
-      },
-      select: { channel: true, lastReadSequence: true },
-    }),
-    prisma.socialOutboxEvent.aggregate({
-      where: {
-        leagueId,
-        seasonId: access.seasonId,
-        channel: 'CHAT',
-        eventType: { not: 'social:read-state' },
-        ...LEAGUE_CHAT_EVENTS,
-      },
-      _max: { sequence: true },
-    }),
-    prisma.socialOutboxEvent.aggregate({
-      where: {
-        leagueId,
-        seasonId: access.seasonId,
-        channel: 'BOARD',
-        eventType: { not: 'social:read-state' },
-      },
-      _max: { sequence: true },
-    }),
-    prisma.socialOutboxEvent.aggregate({
-      where: {
-        leagueId,
-        seasonId: access.seasonId,
-        channel: 'ACTIVITY',
-        eventType: { not: 'social:read-state' },
-      },
-      _max: { sequence: true },
-    }),
-    prisma.leagueMember.findFirst({
-      where: { id: access.memberId, leagueId, isActive: true },
-      select: { notificationSettingsJson: true },
-    }),
-    // A read: the league conversation is created by the first league message, never here.
-    prisma.socialConversation.findUnique({
-      where: {
-        seasonId_uniqueKey: { seasonId: access.seasonId, uniqueKey: LEAGUE_CONVERSATION_KEY },
-      },
-      select: { id: true },
-    }),
-    // Who the coach can mention in league chat.
-    prisma.leagueMember.findMany({
-      where: { leagueId, isActive: true, id: { not: access.memberId } },
-      select: { id: true, teamName: true, isActive: true, status: true },
-      orderBy: [{ teamName: 'asc' }, { id: 'asc' }],
-    }),
-  ]);
+  let row = await readSummaryRow(leagueId, userId);
+  if (!row) {
+    // Not a member, or the season or its default categories are not set up yet. The shared access
+    // check decides which: it throws the refusal, or creates what is missing.
+    await requireLeagueSocialAccess(leagueId, userId);
+    row = await readSummaryRow(leagueId, userId);
+  }
+  if (!row) throw new SocialError('CONFLICT', 'League chat changed while loading. Try again.');
 
-  const readSequence = new Map(readStates.map((state) => [state.channel, state.lastReadSequence]));
-  const blockedUserIds = await listBlockedUserIds(userId);
-  const [unreadChat, unreadPrivate, unreadBoard, unreadActivity] = await Promise.all([
-    countUnreadEvents({
-      leagueId,
-      seasonId: access.seasonId,
-      userId,
-      blockedUserIds,
-      channel: 'CHAT',
-      lastReadSequence: readSequence.get('CHAT') ?? 0,
-    }),
-    countUnreadPrivateConversationEvents({
-      leagueId,
-      seasonId: access.seasonId,
-      userId,
-      blockedUserIds,
-    }),
-    countUnreadEvents({
-      leagueId,
-      seasonId: access.seasonId,
-      userId,
-      blockedUserIds,
-      channel: 'BOARD',
-      lastReadSequence: readSequence.get('BOARD') ?? 0,
-    }),
-    countUnreadEvents({
-      leagueId,
-      seasonId: access.seasonId,
-      userId,
-      blockedUserIds,
-      channel: 'ACTIVITY',
-      lastReadSequence: readSequence.get('ACTIVITY') ?? 0,
-    }),
-  ]);
-
-  const preferences = parseSocialPreferences(member?.notificationSettingsJson);
-
+  const preferences = parseSocialPreferences(row.notificationSettings);
   return {
     leagueId,
-    seasonId: access.seasonId,
-    canManage: access.canManage,
-    canPublish: access.canPublish,
-    standardsAccepted: access.standardsAccepted,
-    mutedUntil: access.mutedUntil?.toISOString() ?? null,
-    leagueConversationId: leagueConversation?.id ?? null,
+    seasonId: row.seasonId,
+    canManage: leagueManagerUserIds({
+      ownerId: row.ownerId,
+      members: [{ ...row, userId }],
+    }).includes(userId),
+    canPublish: !row.isMuted && row.standardsAccepted,
+    standardsAccepted: row.standardsAccepted,
+    mutedUntil: row.mutedUntil?.toISOString() ?? null,
+    leagueConversationId: row.leagueConversationId,
     unread: {
-      chat: preferences.chatInApp ? unreadChat : 0,
-      conversations: preferences.chatInApp ? unreadPrivate : 0,
-      board: unreadBoard,
-      activity: preferences.systemActivityInApp ? unreadActivity : 0,
+      chat: preferences.chatInApp ? row.unreadChat : 0,
+      conversations: preferences.chatInApp ? row.unreadPrivate : 0,
+      board: row.unreadBoard,
+      activity: preferences.systemActivityInApp ? row.unreadActivity : 0,
     },
     latestSequence: {
-      chat: latestChat._max.sequence ?? 0,
-      board: latestBoard._max.sequence ?? 0,
-      activity: latestActivity._max.sequence ?? 0,
+      chat: row.latestChat,
+      board: row.latestBoard,
+      activity: row.latestActivity,
     },
     preferences,
-    categories: categories.map(toSocialCategory),
-    memberId: access.memberId,
-    mentionableMembers: leagueMembers
-      .filter((leagueMember) => isActivePrismaMembership(leagueMember))
-      .map((leagueMember) => ({ memberId: leagueMember.id, teamName: leagueMember.teamName })),
+    categories: row.categories.map(toSocialCategory),
+    memberId: row.memberId,
+    mentionableMembers: row.otherMembers
+      .filter((member) => isActivePrismaMembership(member))
+      .map((member) => ({ memberId: member.id, teamName: member.teamName })),
   };
+}
+
+interface SummaryRow {
+  ownerId: string;
+  seasonId: string;
+  memberId: string;
+  isActive: boolean;
+  status: string;
+  isCoCommissioner: boolean;
+  standardsAccepted: boolean;
+  notificationSettings: Prisma.JsonValue;
+  defaultCategories: number;
+  isMuted: boolean;
+  mutedUntil: Date | null;
+  leagueConversationId: string | null;
+  categories: Parameters<typeof toSocialCategory>[0][];
+  otherMembers: { id: string; teamName: string; isActive: boolean; status: string }[];
+  latestChat: number;
+  latestBoard: number;
+  latestActivity: number;
+  unreadChat: number;
+  unreadPrivate: number;
+  unreadBoard: number;
+  unreadActivity: number;
+}
+
+/**
+ * Everything the summary needs, in one statement: every open league page asks for it again on every
+ * chat event, so each extra round trip is paid once per open tab. Null unless the user is an active
+ * member of a league whose active season and default categories exist, the same conditions
+ * `requireLeagueSocialAccess` puts on every other social read.
+ */
+async function readSummaryRow(leagueId: string, userId: string): Promise<SummaryRow | null> {
+  // Prisma sends a Date with a time zone and these columns have none, so convert it explicitly:
+  // left alone, the comparison would use the database server's own zone.
+  const now = Prisma.sql`(${new Date()}::timestamptz AT TIME ZONE 'UTC')`;
+  // Only a CHAT event can belong to a DM or group; those are counted from their own positions.
+  const events = (channel: SocialChannel) => Prisma.sql`
+    FROM "SocialOutboxEvent" e
+    WHERE e."leagueId" = ${leagueId} AND e."seasonId" = me."seasonId"
+      AND e."channel" = ${channel}::"SocialChannel"
+      ${channel === 'CHAT' ? Prisma.sql`AND (e."conversationId" IS NULL OR e."conversationId" = ANY (me."leagueChatIds"))` : Prisma.empty}`;
+  // Highest first on the (league, season, channel, sequence) index: MAX() would read every row.
+  const latest = (channel: SocialChannel) => Prisma.sql`COALESCE((
+    SELECT e."sequence" ${events(channel)} AND e."eventType" <> 'social:read-state'
+    ORDER BY e."sequence" DESC LIMIT 1), 0)`;
+  const isUnreadContent = Prisma.sql`
+    e."eventType" IN (${Prisma.join([...SOCIAL_UNREAD_EVENT_TYPES])})
+    AND (e."actorUserId" IS NULL
+      OR (e."actorUserId" <> ${userId} AND e."actorUserId" <> ALL (me."blockedUserIds")))`;
+  const unread = (channel: SocialChannel) => Prisma.sql`(
+    SELECT COUNT(*)::int ${events(channel)} AND ${isUnreadContent}
+      AND e."sequence" > COALESCE((
+        SELECT r."lastReadSequence" FROM "SocialReadState" r
+        WHERE r."leagueId" = ${leagueId} AND r."seasonId" = me."seasonId"
+          AND r."userId" = ${userId} AND r."channel" = ${channel}::"SocialChannel"), 0))`;
+
+  const [row] = await prisma.$queryRaw<SummaryRow[]>`
+    WITH "me" AS MATERIALIZED (
+      SELECT l."ownerId", s."id" AS "seasonId", m."id" AS "memberId", m."isActive",
+        m."status"::text AS "status", m."isCoCommissioner",
+        m."socialStandardsAcceptedAt" IS NOT NULL AS "standardsAccepted",
+        m."notificationSettingsJson" AS "notificationSettings",
+        ARRAY(SELECT b."blockedUserId" FROM "SocialBlock" b WHERE b."blockerUserId" = ${userId})
+          AS "blockedUserIds",
+        -- Read once: joined to the events, a cached plan looks the conversation up for every row.
+        ARRAY(SELECT c."id" FROM "SocialConversation" c
+          WHERE c."leagueId" = ${leagueId} AND c."kind" = 'LEAGUE') AS "leagueChatIds"
+      FROM "League" l
+      JOIN "LeagueSeason" s ON s."id" = l."activeSeasonId" AND s."leagueId" = l."id"
+      JOIN "LeagueMember" m ON m."leagueId" = l."id" AND m."userId" = ${userId}
+      WHERE l."id" = ${leagueId}
+      ORDER BY m."id" LIMIT 1
+    ), "mute" AS (
+      SELECT x."id", x."expiresAt"
+      FROM "SocialMute" x
+      JOIN "me" ON x."seasonId" = me."seasonId"
+      WHERE x."leagueId" = ${leagueId} AND x."mutedUserId" = ${userId}
+        AND x."revokedAt" IS NULL AND x."startsAt" <= ${now}
+        AND (x."expiresAt" IS NULL OR x."expiresAt" > ${now})
+      ORDER BY x."createdAt" DESC LIMIT 1
+    )
+    SELECT me."ownerId", me."seasonId", me."memberId", me."isActive", me."status",
+      me."isCoCommissioner", me."standardsAccepted", me."notificationSettings",
+      (SELECT COUNT(*)::int FROM "SocialBoardCategory" b WHERE b."seasonId" = me."seasonId"
+        AND b."slug" IN (${Prisma.join(DEFAULT_BOARD_CATEGORY_SLUGS)})) AS "defaultCategories",
+      mute."id" IS NOT NULL AS "isMuted", mute."expiresAt" AS "mutedUntil",
+      (SELECT c."id" FROM "SocialConversation" c WHERE c."seasonId" = me."seasonId"
+        AND c."uniqueKey" = ${LEAGUE_CONVERSATION_KEY}) AS "leagueConversationId",
+      (SELECT COALESCE(json_agg(json_build_object(
+          'id', b."id", 'slug', b."slug", 'name', b."name", 'sortOrder', b."sortOrder")
+          ORDER BY b."sortOrder", b."id"), '[]')
+        FROM "SocialBoardCategory" b WHERE b."leagueId" = ${leagueId}
+          AND b."seasonId" = me."seasonId" AND b."archivedAt" IS NULL) AS "categories",
+      (SELECT COALESCE(json_agg(json_build_object(
+          'id', o."id", 'teamName', o."teamName", 'isActive', o."isActive", 'status', o."status")
+          ORDER BY o."teamName", o."id"), '[]')
+        FROM "LeagueMember" o WHERE o."leagueId" = ${leagueId}
+          AND o."isActive" AND o."id" <> me."memberId") AS "otherMembers",
+      ${latest('CHAT')} AS "latestChat",
+      ${latest('BOARD')} AS "latestBoard",
+      ${latest('ACTIVITY')} AS "latestActivity",
+      ${unread('CHAT')} AS "unreadChat",
+      ${unread('BOARD')} AS "unreadBoard",
+      ${unread('ACTIVITY')} AS "unreadActivity",
+      -- DMs and groups the member is in now, each after its own read position; muted ones add nothing.
+      -- The membership sets the league and season: repeated on the events, they cost a season scan.
+      (SELECT COUNT(*)::int
+        FROM "SocialConversationMember" cm
+        JOIN "SocialConversation" c ON c."id" = cm."conversationId" AND c."kind" IN ('DM', 'GROUP')
+        JOIN "SocialOutboxEvent" e
+          ON e."conversationId" = c."id" AND e."sequence" > cm."lastReadSequence"
+        WHERE cm."leagueId" = ${leagueId} AND cm."seasonId" = me."seasonId"
+          AND cm."userId" = ${userId} AND cm."leftAt" IS NULL AND cm."mutedAt" IS NULL
+          AND e."channel" = 'CHAT' AND ${isUnreadContent}) AS "unreadPrivate"
+    FROM "me"
+    LEFT JOIN "mute" ON TRUE`;
+
+  return row &&
+    isActivePrismaMembership(row) &&
+    row.defaultCategories === DEFAULT_BOARD_CATEGORY_SLUGS.length
+    ? row
+    : null;
 }
 
 /**
@@ -228,52 +259,6 @@ export async function countUnreadEvents({
         { OR: [{ actorUserId: null }, { actorUserId: { notIn: [userId, ...blockedUserIds] } }] },
         // The CHAT read position is league chat's; DMs and groups are counted from their own.
         ...(channel === 'CHAT' ? [LEAGUE_CHAT_EVENTS] : []),
-      ],
-    },
-  });
-}
-
-/**
- * New messages in the DMs and groups the member is in now, each counted from that conversation's
- * own read position. A muted conversation adds nothing to the chat badge.
- */
-async function countUnreadPrivateConversationEvents({
-  leagueId,
-  seasonId,
-  userId,
-  blockedUserIds,
-}: {
-  leagueId: string;
-  seasonId: string;
-  userId: string;
-  blockedUserIds: readonly string[];
-}): Promise<number> {
-  const memberships = await prisma.socialConversationMember.findMany({
-    where: {
-      leagueId,
-      seasonId,
-      userId,
-      leftAt: null,
-      mutedAt: null,
-      conversation: { is: { kind: { in: ['DM', 'GROUP'] } } },
-    },
-    select: { conversationId: true, lastReadSequence: true },
-  });
-  if (memberships.length === 0) return 0;
-  return prisma.socialOutboxEvent.count({
-    where: {
-      leagueId,
-      seasonId,
-      channel: 'CHAT',
-      eventType: { in: [...SOCIAL_UNREAD_EVENT_TYPES] },
-      AND: [
-        { OR: [{ actorUserId: null }, { actorUserId: { notIn: [userId, ...blockedUserIds] } }] },
-        {
-          OR: memberships.map((membership) => ({
-            conversationId: membership.conversationId,
-            sequence: { gt: membership.lastReadSequence },
-          })),
-        },
       ],
     },
   });

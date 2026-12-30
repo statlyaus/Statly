@@ -7,7 +7,7 @@ import {
 } from '@/services/realtime/pubsub';
 import type { DraftRealtimeV2EventEnvelope } from '@/services/realtime/draftRealtimeV2';
 import {
-  toDraftRealtimeStatePayload,
+  toDraftRealtimeStateWithoutBoard,
   type CanonicalLiveDraftState,
   type DraftRealtimeStatePayload,
 } from '@/services/realtime/draftStateWire';
@@ -74,7 +74,7 @@ export class DraftRealtimeDispatcher {
   }
 
   async publishState(state: CanonicalLiveDraftState): Promise<void> {
-    const payload = toDraftRealtimeStatePayload(state);
+    const payload = toDraftRealtimeStateWithoutBoard(state);
     this.dispatchToLocal(state.draftId, 'draft:state', payload);
     await draftPubSub.publish(state.draftId, 'draft:state', payload);
   }

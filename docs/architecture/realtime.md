@@ -66,7 +66,9 @@ room. League chat reads, its latest sequence and its read position ignore DM and
 summary's `unread.chat` is league chat only; `unread.conversations` counts each unmuted DM's and
 group's new messages after the member's own read position, and the chat badges show the sum. The
 summary also carries `leagueConversationId`, read and never created (the first league message
-creates it). The hook ignores a `social:message`, `social:moderation` or `social:read-state`
+creates it). It is one SQL statement (`getLeagueSocialSummary`), access rules included, because every
+open tab asks for it again on every event; a caller it cannot answer goes to
+`requireLeagueSocialAccess`, which refuses them or sets up the season. The hook ignores a `social:message`, `social:moderation` or `social:read-state`
 envelope whose `conversationId` names another conversation; while `leagueConversationId` is still
 null, an envelope that names one triggers a resync instead of being applied.
 
@@ -305,6 +307,13 @@ the entire snapshot, replay, and buffered live suffix before applying one reduce
 duplicates, rejects conflicting duplicates or gaps, and advances its cursor only after every event in
 the commit is valid. Any malformed envelope, sequence gap, buffer overflow, or incomplete baseline
 abandons that generation and starts a fresh snapshot cycle.
+
+Only a live `draft:started` carries the whole board (`data.state`), which the web client reads to find kept
+players. Every other event is sent without it, live as in replay: the event already says what changed,
+and repeating every pick after each pick grows with the draft. The server still builds the
+authoritative state for each state intent and refuses to publish an event that disagrees with it. The
+v1 `draft:state` Pub/Sub message keeps its shape with empty `picks` and `participants`, because
+servers on older code require both arrays and none reads them.
 
 One generation owns shared draft state at a time. After a v2 acknowledgement wins, v1 snapshots and
 shared v1 deltas cannot mutate the draft. Private queue/watchlist updates remain actor-scoped and are

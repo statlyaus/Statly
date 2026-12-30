@@ -19,13 +19,6 @@ const DYNAMIC_PUBLIC_PAGE_SOURCES = [
   '/afl/trades',
   '/afl/trades/general-managers',
   '/afl/stories/jeremy-cameron',
-  '/draft/trades',
-  '/draft/trades/:tradeId',
-  '/draft/drafts',
-  '/draft/drafts/:year',
-  '/draft/clubs',
-  '/draft/clubs/:clubSlug',
-  '/draft/outcomes',
   '/sitemap.xml',
 ];
 

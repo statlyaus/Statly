@@ -23,7 +23,6 @@ function listClasses(source: string): string[] {
 /** Lists of text items: names, results, awards and fixtures. */
 const TEXT_LISTS = [
   'components/aflTradeStory/TradePlayerCards.tsx',
-  'components/draft/OutcomeAcquisitionCard.tsx',
   'components/league/standings/StandingsTeamDetail.tsx',
 ];
 

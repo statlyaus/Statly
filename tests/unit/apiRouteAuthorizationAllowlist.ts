@@ -66,14 +66,4 @@ export const PUBLIC_API_ROUTES: readonly PublicRouteEntry[] = [
     reason:
       'Web-vitals beacon, gated by a first-party origin allowlist rather than a caller identity.',
   },
-
-  // Public draft and trade research surface (docs/architecture/afl-trade-intelligence.md).
-  { route: '/draft-trades', reason: 'Public AFL draft and trade research surface.' },
-  { route: '/draft-trades/search', reason: 'Public AFL draft and trade research surface.' },
-  { route: '/draft-trades/outcomes', reason: 'Public AFL draft and trade research surface.' },
-  { route: '/draft-trades/methodology', reason: 'Public methodology description.' },
-  { route: '/draft-trades/export', reason: 'CSV export of the public research surface.' },
-  { route: '/draft-trades/[tradeId]', reason: 'Public AFL draft and trade research surface.' },
-  { route: '/draft-trades/[tradeId]/export', reason: 'CSV export of a public research record.' },
-  { route: '/draft-trades/club/[clubSlug]', reason: 'Public club draft and trade history.' },
 ];

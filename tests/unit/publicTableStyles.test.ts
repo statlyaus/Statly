@@ -3,13 +3,9 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-// The public draft hub's tables use the shared table recipe (style guide, "Tables"; ticket 14a), so
+// The public tables use the shared table recipe (style guide, "Tables"; ticket 14a), so
 // their rows, rules and number columns cannot drift apart again.
 const publicTables = [
-  'src/components/draft/AflDraftHistoryExplorer.tsx',
-  'src/components/draft/DraftClubTradeHistory.tsx',
-  'src/components/draft/DraftClubsDirectory.tsx',
-  'src/components/draft/DraftTradePartiesSection.tsx',
   // The trades site's compact tables (ticket 14a, chart slice) use the compact recipe.
   'src/components/aflGeneralManagers/GeneralManagersTable.tsx',
   'src/components/aflTradeStory/BidMatchShareCard.tsx',

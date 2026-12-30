@@ -33,8 +33,6 @@ const footerGroups = [
       { href: '/afl/trades/general-managers', label: 'General managers' },
       { href: '/afl/stories/jeremy-cameron', label: 'The Jeremy Cameron story' },
       { href: '/afl/trades/method', label: 'How trades are valued' },
-      // "Outcomes methodology" (/draft/outcomes/methodology) is hidden with the rest of the draft
-      // record until a reviewed factual release is published (runbook, "Publishing the draft record").
     ],
   },
   {

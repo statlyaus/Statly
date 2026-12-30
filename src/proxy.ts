@@ -35,7 +35,7 @@ const PUBLIC_HOSTS = new Set(['statly.com.au']);
 const FANTASY_HOSTS = new Set(['fantasy.statly.com.au', 'statly-fantasy.web.app']);
 const TIPPING_HOSTS = new Set(['tipping.statly.com.au']);
 
-const PUBLIC_TRADES_PREFIXES = ['/afl', '/draft', '/fixture'] as const;
+const PUBLIC_TRADES_PREFIXES = ['/afl', '/fixture'] as const;
 /** Served on statly.com.au from the fantasy database, so not in trades-only mode, which has none. */
 const PUBLIC_FIXTURE_PREFIXES = ['/fixture', '/api/afl-scores'] as const;
 const FANTASY_ONLY_PREFIXES = [

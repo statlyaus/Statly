@@ -134,9 +134,9 @@ describe('draft realtime dispatcher production readiness', () => {
     expect(wirePayload.revision).toBe(7);
     expect(wirePayload.serverNow).toBe('2026-07-28T12:00:05.000Z');
     expect(wirePayload.clock).toEqual(buildLiveDraftState().clock);
-    expect(wirePayload.picks[0]?.timestamp).toBe('2026-07-28T12:00:00.000Z');
-    expect(wirePayload.participants[0]?.lastActivity).toBe('2026-07-28T12:00:00.000Z');
-    expect(wirePayload.participants[0]).not.toHaveProperty('queue');
+    // The board stays off the wire, but both keys stay: servers on older code require the arrays.
+    expect(wirePayload.picks).toEqual([]);
+    expect(wirePayload.participants).toEqual([]);
     expect(wirePayload.timerSettings.pausedAt).toBe('2026-07-28T12:00:00.000Z');
     expect(parsedEnvelope.payload).toEqual(jsonPayload);
     expect(emit).toHaveBeenCalledTimes(1);
@@ -150,6 +150,14 @@ describe('draft realtime dispatcher production readiness', () => {
         }),
       })
     );
+  });
+
+  it('writes the board as ISO timestamps without private queues when a state carries it', () => {
+    const payload = toDraftRealtimeStatePayload(buildLiveDraftState());
+
+    expect(payload.picks[0]?.timestamp).toBe('2026-07-28T12:00:00.000Z');
+    expect(payload.participants[0]?.lastActivity).toBe('2026-07-28T12:00:00.000Z');
+    expect(payload.participants[0]).not.toHaveProperty('queue');
   });
 
   it('keeps private queue updates outside the shared draft event protocol', () => {

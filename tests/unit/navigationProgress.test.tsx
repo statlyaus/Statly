@@ -105,7 +105,7 @@ describe('navigation progress bar', () => {
     ['the same page', { href: '/afl/trades' }, {}],
     ['a place on this page', { href: '#results' }, {}],
     ['another site', { href: 'https://example.com/' }, {}],
-    ['a download', { href: '/api/draft-trades/export?year=2024' }, {}],
+    ['a download', { href: '/api/players?season=2024' }, {}],
     ['a new tab', { href: '/afl/trades/method', target: '_blank' }, {}],
     ['a modified click', { href: '/afl/trades/method' }, { metaKey: true }],
   ])('stays hidden for a link to %s', (_label, link, modifiers) => {

@@ -30,6 +30,8 @@ const DEFAULT_BOARD_CATEGORIES = [
   },
 ] as const;
 
+export const DEFAULT_BOARD_CATEGORY_SLUGS = DEFAULT_BOARD_CATEGORIES.map(({ slug }) => slug);
+
 export interface LeagueSocialAccess {
   leagueId: string;
   seasonId: string;
@@ -153,7 +155,7 @@ async function ensureKnownSeason(leagueId: string, knownSeasonId: string | null)
       prisma.socialBoardCategory.count({
         where: {
           seasonId: knownSeasonId,
-          slug: { in: DEFAULT_BOARD_CATEGORIES.map(({ slug }) => slug) },
+          slug: { in: DEFAULT_BOARD_CATEGORY_SLUGS },
         },
       }),
     ]);

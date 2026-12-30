@@ -25,6 +25,9 @@ export interface DraftHistoryMember {
   slot: number | null;
 }
 
+/** Who made a pick. The team's symbol is on its participant only: it can be a large uploaded image. */
+export type DraftHistoryPickMember = Omit<DraftHistoryMember, 'teamLogoUrl' | 'teamLogoFraming'>;
+
 export interface DraftHistoryPick {
   id: string;
   overall: number;
@@ -33,7 +36,7 @@ export interface DraftHistoryPick {
   auto: boolean;
   madeAt: string;
   player: DraftHistoryPlayer;
-  member: DraftHistoryMember;
+  member: DraftHistoryPickMember;
 }
 
 export interface DraftHistoryParticipant extends DraftHistoryMember {
@@ -151,8 +154,6 @@ function mapPick(
       userId: pick.member.userId,
       displayName: buildMemberDisplayName(pick.member),
       teamName: pick.member.teamName,
-      teamLogoUrl: pick.member.teamLogoUrl ?? null,
-      ...teamLogoFramingFields(pick.member),
       role: pick.member.role,
       slot: slotByMemberId.get(pick.memberId) ?? pick.slot ?? null,
     },
@@ -362,15 +363,14 @@ function historyDraftInclude() {
             club: true,
           },
         },
+        // Narrow on purpose: this row repeats for every pick, and it can hold a large uploaded logo.
         member: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                displayName: true,
-                email: true,
-              },
-            },
+          select: {
+            id: true,
+            userId: true,
+            teamName: true,
+            role: true,
+            user: { select: { displayName: true, email: true } },
           },
         },
       },

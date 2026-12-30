@@ -25,7 +25,7 @@ stay within the **US$40/month Google AI Ultra 5x** developer credit alongside `$
     ([how](../../docs/runbooks/postgresql-cutover.md#turn-the-draft-worker-on-and-off))
   - `statly-fantasy-draft-worker` worker pool: the same image, always on when its manual instance count
     is `1`. Kept at `0` as the switch to use by hand if the job fails
-  - `statly-etl` Cloud Run Job (`etl/Dockerfile`, `1Gi` RAM, stops itself after 6 to 11 hours,
+  - `statly-etl` Cloud Run Job (`etl/Dockerfile`, `1Gi` RAM, stops itself within 11 hours,
     12h timeout, runs only on AFL match days)
   - `statly-fantasy-migration-gate` Cloud Run Job: not in OpenTofu. `deploy-fantasy-gcp.yml` creates
     and updates it on every deploy to check the live migrations with the draft worker's service

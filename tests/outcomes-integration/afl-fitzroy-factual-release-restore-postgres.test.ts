@@ -1,35 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import type { ReactElement } from 'react';
 
-import { NextRequest } from 'next/server';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-// These tests call the public trade routes many times from one address; the rate limit is tested in
-// tests/unit/publicTradeRateLimit.test.ts.
-vi.mock('@/server/aflTradeIntelligence/runtime/publicTradeRateLimit', () => ({
-  limitPublicTradeRequest: async () => null,
-}));
-
-const { publicRuntime } = vi.hoisted(() => ({
-  publicRuntime: {
-    outcomeReadService: null as { list(request: unknown): Promise<unknown> } | null,
-  },
-}));
-
 vi.mock('server-only', () => ({}));
-vi.mock('@/server/aflTradeIntelligence/runtime/publicReadRuntime', () => ({
-  getPublicAflTradeReadRuntime: async () => {
-    if (publicRuntime.outcomeReadService === null) {
-      throw new Error('The restored local factual-release read service has not been installed.');
-    }
-    return { outcomeReadService: publicRuntime.outcomeReadService };
-  },
-}));
 
-import AflDraftTradeOutcomesPage from '../../src/app/(public)/draft/outcomes/page';
-import { GET as getOutcomes } from '../../src/app/api/draft-trades/outcomes/route';
 import {
   createLocalAflTradeFactualReleaseExportBytes,
   runLocalAflTradeFactualReleaseRehearsal,
@@ -115,7 +91,6 @@ async function readReleaseSurfaceSnapshot(): Promise<unknown> {
     loadSourceRightsDecisionLedger: async () => sourceRightsDecisionLedger,
     now: () => '2026-08-12T00:10:00.000Z',
   });
-  publicRuntime.outcomeReadService = outcomeReadService;
   const query = {
     scopeKey: AFL_DRAFT_TRADE_PUBLIC_OUTCOME_SCOPE,
     year: 2026,
@@ -127,13 +102,6 @@ async function readReleaseSurfaceSnapshot(): Promise<unknown> {
     cursor: null,
   } as const;
   const direct = await outcomeReadService.list(query);
-  const apiResponse = await getOutcomes(
-    new NextRequest('http://localhost/api/draft-trades/outcomes?year=2026&limit=25')
-  );
-  const apiBody = await apiResponse.json();
-  const page = (await AflDraftTradeOutcomesPage({
-    searchParams: Promise.resolve({ year: '2026' }),
-  })) as ReactElement<{ response: typeof direct }>;
   const registry = await pool.query<
     Record<string, unknown> & { action: string; release_id: string; revision: number }
   >(`SELECT * FROM outcome_registry_event ORDER BY revision`);
@@ -191,16 +159,12 @@ async function readReleaseSurfaceSnapshot(): Promise<unknown> {
     authenticatedSelection.selection?.release.releaseId,
     active.rows[0].release_id,
     direct.consistency.release?.releaseId,
-    apiBody.data.consistency.release?.releaseId,
-    page.props.response.consistency.release?.releaseId,
     projection.content.releaseId,
     xlsx.sheets[0]?.rows[0]?.cells[1]?.inlineText,
   ];
   const resolvedProjectionIds = [
     authenticatedSelection.selection?.release.projectionId,
     direct.consistency.release?.projectionId,
-    apiBody.data.consistency.release?.projectionId,
-    page.props.response.consistency.release?.projectionId,
     projection.projectionId,
   ];
   expect(authenticatedRegistry.revision).toBe(15);
@@ -221,7 +185,6 @@ async function readReleaseSurfaceSnapshot(): Promise<unknown> {
     active: active.rows,
     authenticatedRegistry,
     authenticatedSelection,
-    api: { data: apiBody.data, status: apiResponse.status, success: apiBody.success },
     candidateAuthentication,
     candidates: candidates.rows,
     direct,
@@ -248,7 +211,6 @@ async function readReleaseSurfaceSnapshot(): Promise<unknown> {
       json: Buffer.from(exportBytes.json),
       xlsx: Buffer.from(exportBytes.xlsx),
     },
-    page: page.props.response,
     projection,
     registry: registry.rows,
   };
@@ -261,7 +223,6 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  publicRuntime.outcomeReadService = null;
   await outcomesPool?.end();
   try {
     execFileSync('docker', ['exec', containerId, 'rm', '-f', '--', archivePath], {
@@ -278,7 +239,7 @@ afterAll(async () => {
 });
 
 describe('local fitzRoy factual-release backup and restore', () => {
-  it('restores the exact release authority and every local public surface after schema destruction', async () => {
+  it('restores the exact release authority and the read service result and exports after schema destruction', async () => {
     // The rehearsal's Gate records cite only retained evidence (migration 0253).
     await retainRehearsalGateEvidence(createPgAflOutcomeSqlClient(currentOutcomesPool()));
     await runLocalAflTradeFactualReleaseRehearsal(
@@ -308,7 +269,6 @@ describe('local fitzRoy factual-release backup and restore', () => {
     ]);
     await currentOutcomesPool().end();
     outcomesPool = undefined;
-    publicRuntime.outcomeReadService = null;
     await adminPool.query(`DROP SCHEMA "${schemaName}" CASCADE`);
     const destroyed = await adminPool.query<{ absent: boolean }>(
       `SELECT to_regnamespace($1) IS NULL AS absent`,

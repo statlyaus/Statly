@@ -87,11 +87,6 @@ describe('public page CDN and browser caching', () => {
     '/afl/trades',
     '/afl/trades/general-managers',
     '/afl/stories/jeremy-cameron',
-    '/draft/trades',
-    '/draft/trades/4512',
-    '/draft/drafts/2019',
-    '/draft/clubs/geelong',
-    '/draft/outcomes',
     '/sitemap.xml',
   ])('sets CDN + browser Cache-Control on dynamic public route %s', (pathname) => {
     expect(cacheControlFor(pathname)).toEqual([PUBLIC_PAGE_CACHE_CONTROL]);
@@ -99,7 +94,6 @@ describe('public page CDN and browser caching', () => {
 
   it.each([
     '/afl/trades/method',
-    '/draft/outcomes/methodology',
     '/afl/trades/external-transaction:40cb6950/share-card',
     // Built on first visit and kept until the next deploy: Next.js supplies s-maxage=31536000.
     '/afl/trades/external-transaction:40cb6950',
@@ -117,7 +111,6 @@ describe('public page CDN and browser caching', () => {
     '/fixture/2027-r1-syd-gee',
     '/fixture/clubs/geelong/calendar.ics',
     '/api/afl-scores',
-    '/api/draft-trades',
     '/api/admin/afl-trade-story-bundle',
     '/api/cron/trades',
     '/dashboard',

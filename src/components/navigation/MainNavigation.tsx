@@ -21,7 +21,6 @@ import { MobileAccountCard } from './MobileAccountCard';
 import { StatlyProductBar, StatlyProductList } from './StatlyProductNav';
 import { TabText } from './TabText';
 import {
-  isDraftHubPath,
   isNavActive,
   primaryNavigationItems,
   publicNavigationItems,
@@ -120,9 +119,6 @@ export default function MainNavigation({
     ? primaryNavigationItems
     : primaryNavigationItems.filter((item) => item.href !== '/basketball');
   const desktopNavigationItems = isAuthenticated ? signedInNavigationItems : publicNavigationItems;
-  if (isDraftHubPath(pathname)) {
-    return null;
-  }
 
   return (
     <>

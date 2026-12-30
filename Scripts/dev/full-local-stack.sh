@@ -29,8 +29,6 @@ export SOCKETIO_PORT="3002"
 export SOCKET_IO_PORT="3002"
 export NEXT_PUBLIC_SOCKET_URL="http://localhost:3002"
 export STATLY_ENABLE_DEV_TOOLS="true"
-export AFL_TRADE_PUBLIC_READ_MODE="postgres"
-export AFL_TRADE_PUBLIC_READ_ENVIRONMENT="${AFL_TRADE_PUBLIC_READ_ENVIRONMENT:-test_fixture}"
 STATLY_NEXT_DEV_BUNDLER="${STATLY_NEXT_DEV_BUNDLER:-turbopack}"
 if [[ "$STATLY_NEXT_DEV_BUNDLER" != "turbopack" && "$STATLY_NEXT_DEV_BUNDLER" != "webpack" ]]; then
   echo "local stack: STATLY_NEXT_DEV_BUNDLER must be turbopack or webpack" >&2
@@ -40,10 +38,6 @@ export AFL_OUTCOMES_DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:55432
 OUTCOMES_NONCE_PATH="$ROOT_DIR/.statly-local/afl-trade-outcomes-runtime-nonce"
 STATLY_LOCAL_OUTCOMES_RUNTIME_NONCE="$(node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))")"
 export STATLY_LOCAL_OUTCOMES_RUNTIME_NONCE
-if [[ -z "${AFL_OUTCOMES_CURSOR_HMAC_SECRET_B64:-}" ]]; then
-  AFL_OUTCOMES_CURSOR_HMAC_SECRET_B64="$(node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('base64'))")"
-fi
-export AFL_OUTCOMES_CURSOR_HMAC_SECRET_B64
 
 FIREBASE_PID=""
 OUTCOMES_PID=""

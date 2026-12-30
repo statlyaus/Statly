@@ -141,7 +141,7 @@ the local development phrase (`STATLY_LOCAL_AUTH_PHRASE`, or the default in `src
 4. Expect the higher bid to own the player and be debited once, the lower claim to fail, both outcomes
    in the league's Activity tab, and neither bid visible to the other manager before processing.
 
-### Private trade page and public archive
+### Private trade page and local outcomes database
 
 The private trade page (statlyaus/Statly#789) has its own switch. Set `STATLY_ENABLE_DEV_TOOLS=true`
 and `AFL_TRADE_STORY_READER_ENABLED=true` for the web process, sign in through the Firebase Auth
@@ -151,24 +151,15 @@ matched bid). Check each page at 390 pixels: the scarf scrolls sideways,
 nothing else does, and every lineage trade button opens its trade in the map. The route is not found in
 production, with either switch off, or for any other user.
 
-`/draft/trades` redirects to `/afl/trades/method` while no factual release is active in production.
-To check the archive locally, first comment out that rule in `next.config.mjs`, and don't commit the
-change. After `npm run dev:full:local` reports that the web process is ready, open
-`http://localhost:3000/draft/trades`. Verify the 38 year filters, the 783-trade archive, the 21 trades
-in 2025, and the 20 trades in 1988. Then compare the governed 2025 trade detail page with:
-
-- `GET /api/draft-trades/<tradeId>/export`; and
-- `GET /api/draft-trades/export?year=2025`.
-
-Both CSV routes must retain the same factual trade identity. Run the seed again with
+`npm run dev:full:local` seeds the local outcomes database. Run the seed again with
 `npm run dev:outcomes:seed` to prove an idempotent replay. Run the database or seed independently with `npm run dev:outcomes-db` and `npm run dev:outcomes:seed`; the
 standalone database command generates its own local identity nonce, while the full-stack launcher
 supplies the nonce it subsequently authenticates before writes. The seed always targets the fixed
 loopback URL on port `55432`; it rejects an absent or mismatched nonce and does not accept a
 caller-supplied database URL.
 
-PGlite's PostgreSQL socket compatibility layer is for local development only and is serialized through
-a one-connection `test_fixture` read pool. Migration triggers and concurrent repository behavior remain
+PGlite's PostgreSQL socket compatibility layer is for local development only and is serialized through one
+connection. Migration triggers and concurrent repository behavior remain
 owned by the disposable real-PostgreSQL outcomes integration job described below.
 
 ## Secured endpoint testing
@@ -326,7 +317,9 @@ image's compiled output, Node and R. The public `npm test` command remains self-
 building before it runs the same compiled tests.
 
 The nested tests load compiled artifacts but remain credential-free and network-free. ETL's nested
-Node tests run R only on local fixtures, without loading fitzRoy, and never write to Firestore. CI separately builds the pinned
+Node tests run R only on local fixtures and never write to Firestore. `requestedStats.test.js` loads fitzRoy
+with every web request replaced by generated pages (`etl/test/fixtures/footywireStub.R`), so `npm test` in
+`etl/` needs fitzRoy installed. CI separately builds the pinned
 `etl/afl-trade-intelligence` image and runs `test_decode_contract.R` against its locked R, fitzRoy,
 `jsonlite`, and `digest` versions. That test creates only local fixture RDS bytes and makes no provider
 request; external capture commands retain their separate authorization and environment requirements.

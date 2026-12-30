@@ -13,6 +13,12 @@ import {
   RESULTS_LAST_MATCHES,
   RESULTS_SWEEP_WINDOW_MS,
 } from './resultRefresh';
+import {
+  dueStatsMatches,
+  recordStatsAttempt,
+  requestedMatch,
+  type StatsAttempts,
+} from './statsRefresh';
 
 let sharedPool: Pool | null = null;
 let sharedFixtureStore: FixtureStore | null = null;
@@ -43,9 +49,9 @@ async function closePool(): Promise<void> {
 }
 
 /**
- * Whether the stats pipeline should run: a game is in progress, or a game that started recently has
- * just turned final (see statsWindowOpen). Games that started before the window are not read. Throws
- * when PostgreSQL cannot be read: "unknown" must not look like "no game", which can end the run.
+ * Whether results are still arriving: a game is in progress, or a game that started recently has just
+ * turned final (see statsWindowOpen). Games that started before the window are not read. Throws when
+ * PostgreSQL cannot be read: "unknown" must not look like "no game", which can end the run.
  */
 async function isLiveWindow(now = new Date()): Promise<boolean> {
   const since = new Date(now.getTime() - FINAL_STATS_WINDOW_MS).toISOString();
@@ -58,17 +64,38 @@ async function isLiveWindow(now = new Date()): Promise<boolean> {
 }
 
 /**
- * Run one fetch/upsert cycle using R script + Node processor
+ * Fetch and store player stats for the matches due in this pass (./statsRefresh.ts), and say whether
+ * there were any. A failed fetch writes nothing and is recorded in `attempts`, so it is retried and
+ * fails the run if it never succeeds. Throws when PostgreSQL cannot be read, which is not "none due".
  */
-async function runFetchCycle(): Promise<void> {
-  console.log('🔄 Starting fetch cycle...');
-
-  await runFetchPipeline({
-    season: process.env.SEASON || new Date().getFullYear(),
-    round: process.env.ROUND || undefined,
+async function refreshStatsIfDue(attempts: StatsAttempts, recheck: boolean): Promise<boolean> {
+  const now = Date.now();
+  const season = Number(process.env.SEASON) || new Date(now).getFullYear();
+  const round = process.env.ROUND?.trim();
+  const started = await getFixtureStore().readStatsMatches(
+    season,
+    new Date(now - RESULTS_SWEEP_WINDOW_MS).toISOString(),
+    new Date(now).toISOString()
+  );
+  const matches = dueStatsMatches({
+    matches: round ? started.filter((match) => match.roundNumber === Number(round)) : started,
+    now,
+    attempts,
+    recheck,
   });
+  if (matches.length === 0) return false;
 
-  console.log('✅ Fetch cycle completed successfully');
+  const names = matches.map((match) => match.matchUid).join(', ');
+  console.log(`🔄 Fetching player stats for ${names}`);
+  let failed = false;
+  try {
+    await runFetchPipeline({ season, matches: matches.map(requestedMatch) });
+  } catch (error) {
+    failed = true;
+    console.error(`Player stats fetch failed for ${names}; nothing was written:`, error);
+  }
+  recordStatsAttempt(attempts, matches, { now: Date.now(), failed });
+  return true;
 }
 
 // Results are posted once a game ends; NFR-3 (#1290) wants them within 2 hours. In a live window the
@@ -98,7 +125,7 @@ async function refreshResultsIfDue({
     gameStartedWithinWindow:
       live ||
       (fullSweepTimerDue({ now, lastFullSweepAt: lastResultsFullSweepAt }) &&
-        (await gameStartedSince(now - RESULTS_SWEEP_WINDOW_MS, now))),
+        (await gameStartsBetween(now - RESULTS_SWEEP_WINDOW_MS, now))),
   });
   if (!due) return;
   lastResultsRefreshAt = now;
@@ -114,11 +141,10 @@ async function refreshResultsIfDue({
   });
 }
 
-/** Whether any fixture game started between `sinceMs` and `nowMs`. */
-async function gameStartedSince(sinceMs: number, nowMs: number): Promise<boolean> {
-  return getFixtureStore().hasGameStartedSince(
-    new Date(sinceMs).toISOString(),
-    new Date(nowMs).toISOString()
+async function gameStartsBetween(fromMs: number, toMs: number): Promise<boolean> {
+  return getFixtureStore().hasGameStartingBetween(
+    new Date(fromMs).toISOString(),
+    new Date(toMs).toISOString()
   );
 }
 
@@ -165,11 +191,13 @@ async function refreshFixtureIfDue(now = Date.now()): Promise<void> {
 
 /**
  * How long one run lasts. Cloud Scheduler starts runs at 12:00 and 18:00 Melbourne time on match
- * days. The noon run ends after 6 hours, when the evening run takes over. The evening run is the
- * day's last, so it stays while a stats window is open: a night game's stats can arrive after
- * midnight. LAST_RUN_MAX_MS ends it whatever is open. It leaves an hour for the pass in progress (at
- * most two fixture reads and a season sweep, 40 minutes) before the job's 12-hour task timeout,
- * which would kill the run, retry it and mark it failed.
+ * days. A run ends as soon as it has nothing to wait for: no game starts in its first 6 hours, no
+ * stats window is open and nothing it fetched failed. Otherwise the noon run ends after 6 hours, when
+ * the evening run takes over. The evening run is the day's last, so it stays while a stats window is
+ * open: a night game's stats can arrive after midnight. LAST_RUN_MAX_MS ends it whatever is open. It
+ * leaves an hour for the pass in progress (at most two fixture reads, a stats fetch and a season
+ * sweep, 45 minutes) before the job's 12-hour task timeout, which would kill the run, retry it and
+ * mark it failed.
  */
 const RUN_MS = 6 * 60 * 60 * 1000;
 const LAST_RUN_MAX_MS = 11 * 60 * 60 * 1000;
@@ -185,17 +213,19 @@ function isLastRunOfDay(startedAt: number): boolean {
 }
 
 /**
- * Main guard loop. Returns when the run is over, and throws if no pass of it could read both the
- * fixture and the stats window, so that a run which did nothing is not reported as a success.
+ * Main guard loop. Returns when the run is over. Throws if no pass of it could read the fixture, the
+ * stats window and the matches without stats, or if a match it tried to fetch never succeeded, so
+ * that a run which did nothing, or lost a match's stats, is not reported as a success.
  */
 async function runGuardLoop(): Promise<void> {
   console.log('🚀 Starting Live Guard (PostgreSQL)...');
   getFixtureStore();
   const startedAt = Date.now();
-  const maxRunMs = isLastRunOfDay(startedAt) ? LAST_RUN_MAX_MS : RUN_MS;
+  const lastRun = isLastRunOfDay(startedAt);
+  const maxRunMs = lastRun ? LAST_RUN_MAX_MS : RUN_MS;
+  const attempts: StatsAttempts = { nextAttemptAt: new Map(), failed: new Set() };
   let everChecked = false;
-  let liveFetchAttempts = 0;
-  let liveFetchSuccesses = 0;
+  let sweepFailed = false;
 
   while (Date.now() - startedAt < maxRunMs) {
     try {
@@ -208,45 +238,34 @@ async function runGuardLoop(): Promise<void> {
       }
 
       const isLive = await isLiveWindow();
+      const fetched = await refreshStatsIfDue(attempts, lastRun);
       everChecked = true;
 
-      if (!isLive) {
+      if (isLive) {
         try {
-          await refreshResultsIfDue({ live: false });
+          await refreshResultsIfDue({ live: true });
         } catch (error) {
-          console.error('AFL results sweep failed; nothing was written:', error);
+          console.error('AFL results ingest failed; nothing was written:', error);
         }
-        if (Date.now() - startedAt >= RUN_MS) {
-          if (liveFetchAttempts > 0 && liveFetchSuccesses === 0) {
-            throw new Error(
-              `All ${liveFetchAttempts} live stats fetch cycles failed during this run`
-            );
-          }
-          console.log('🏁 Run finished: no game needs stats.');
-          return;
-        }
-        // No live matches - longer sleep
-        await sleep(60000, 30000); // 60-90s
+        await sleep(30000, 15000); // 30-45s with jitter
         continue;
       }
 
-      // Live matches found - run fetch cycle
-      liveFetchAttempts += 1;
       try {
-        await runFetchCycle();
-        liveFetchSuccesses += 1;
+        await refreshResultsIfDue({ live: false });
       } catch (error) {
-        console.error('Fetch cycle failed:', error);
+        sweepFailed = true;
+        console.error('AFL results sweep failed; nothing was written:', error);
       }
-
-      try {
-        await refreshResultsIfDue({ live: true });
-      } catch (error) {
-        console.error('AFL results ingest failed; nothing was written:', error);
-      }
-
-      // Sleep between live cycles
-      await sleep(30000, 15000); // 30-45s with jitter
+      // A failure keeps the run alive for its retry, and a fetch may have left more matches due. A
+      // game that started after the last fixture refresh still reads as scheduled, not live.
+      const waiting =
+        fetched ||
+        sweepFailed ||
+        attempts.failed.size > 0 ||
+        (await gameStartsBetween(lastFixtureRefreshAt, startedAt + RUN_MS));
+      if (!waiting || Date.now() - startedAt >= RUN_MS) break;
+      await sleep(60000, 30000); // 60-90s
     } catch (error) {
       console.error('Guard loop error:', error);
       await sleep(30000, 15000); // Sleep on error
@@ -255,10 +274,10 @@ async function runGuardLoop(): Promise<void> {
   if (!everChecked) {
     throw new Error('The run ended without one successful fixture refresh and window check');
   }
-  if (liveFetchAttempts > 0 && liveFetchSuccesses === 0) {
-    throw new Error(`All ${liveFetchAttempts} live stats fetch cycles failed during this run`);
+  if (attempts.failed.size > 0) {
+    throw new Error(`Player stats could not be stored for ${[...attempts.failed].join(', ')}`);
   }
-  console.log('🏁 Run finished: time limit reached.');
+  console.log('🏁 Run finished.');
 }
 
 // Handle graceful shutdown
@@ -295,4 +314,4 @@ if (require.main === module) {
   );
 }
 
-export { isLiveWindow, refreshFixtureIfDue, refreshResultsIfDue, runFetchCycle, runGuardLoop };
+export { isLiveWindow, refreshFixtureIfDue, refreshResultsIfDue, refreshStatsIfDue, runGuardLoop };

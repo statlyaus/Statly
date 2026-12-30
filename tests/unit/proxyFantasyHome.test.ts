@@ -128,13 +128,9 @@ describe('proxy fantasy hostname root routing', () => {
     );
   });
 
-  it('allows public trade/bundle APIs and /api/ping on statly.com.au while returning 404 for fantasy APIs', () => {
+  it('allows the trade bundle API and /api/ping on statly.com.au while returning 404 for fantasy APIs', () => {
     delete process.env.STATLY_TRADES_ONLY;
-    for (const allowedPath of [
-      '/api/ping',
-      '/api/draft-trades?year=2024',
-      '/api/admin/afl-trade-story-bundle',
-    ]) {
+    for (const allowedPath of ['/api/ping', '/api/admin/afl-trade-story-bundle']) {
       const res = proxy(
         new NextRequest(`https://statly.com.au${allowedPath}`, {
           headers: { 'x-forwarded-host': 'statly.com.au' },

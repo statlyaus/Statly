@@ -4,8 +4,10 @@ const test = require('node:test');
 const {
   completePlayerStatRows,
   computeCanonicalRowChecksum,
+  postedMatchUids,
   resolveFootywireClub,
 } = require('../dist/statsIngest');
+const { ingestPlayerStatRows } = require('../dist/processFootywireData');
 
 const sampleRawRow = {
   season: 2026,
@@ -50,6 +52,76 @@ test('completePlayerStatRows fails closed on missing sentinel, count mismatch, o
     () => completePlayerStatRows([{ ...sampleRawRow, kicks: 'bad' }, { end_of_stats: 1 }]),
     /kicks must be a finite number/
   );
+});
+
+test('a fetch of named matches may be empty only when none of them is posted', () => {
+  const requested = ['2026-R5-ADE-GWS', '2026-R5-GEE-HAW'];
+  const end = (rows, notPosted) => ({ end_of_stats: rows, not_posted: notPosted });
+
+  assert.deepEqual(postedMatchUids([end(0, requested)], requested), []);
+  assert.deepEqual(completePlayerStatRows([end(0, requested)], []), []);
+  assert.deepEqual(postedMatchUids([sampleRawRow, end(1, ['2026-R5-GEE-HAW'])], requested), [
+    '2026-R5-ADE-GWS',
+  ]);
+
+  assert.throws(() => completePlayerStatRows([end(0, [])], requested), /no player rows/);
+  assert.throws(() => postedMatchUids([{ end_of_stats: 0 }], requested), /did not say which/);
+  assert.throws(
+    () => postedMatchUids([end(0, ['2026-R9-SYD-RIC'])], requested),
+    /did not say which/
+  );
+});
+
+test('writes nothing unless the rows are full sides in exactly the posted matches', async () => {
+  const writes = [];
+  const store = {
+    readRoundFixture: async () => [
+      { match_uid: '2026-R5-ADE-GWS', home_team: 'Adelaide', away_team: 'GWS', status: 'final' },
+      {
+        match_uid: '2026-R5-GEE-HAW',
+        home_team: 'Geelong',
+        away_team: 'Hawthorn',
+        status: 'final',
+      },
+    ],
+    upsertStats: async (rows) => {
+      writes.push(rows.map((row) => row.matchUid));
+      return { staged: rows.length, written: rows.length, skippedUnchanged: 0 };
+    },
+  };
+  const side = (team, opposition, players = 22) =>
+    Array.from({ length: players }, (_, n) => ({
+      ...sampleRawRow,
+      metres_gained: 300,
+      clearances: 3,
+      team,
+      opposition,
+      player_name: `${team} ${n}`,
+    }));
+  const adelaide = side('Adelaide', 'GWS');
+  const gws = side('GWS', 'Adelaide');
+  const ingest = (rows, matchUids) => ingestPlayerStatRows(rows, { store, matchUids });
+
+  const both = ['2026-R5-ADE-GWS', '2026-R5-GEE-HAW'];
+  await assert.rejects(
+    ingest([...adelaide, ...gws], both),
+    /2026-R5-GEE-HAW are incomplete: no pl/
+  );
+  await assert.rejects(
+    ingest([...adelaide, ...gws], ['2026-R5-GEE-HAW']),
+    /unrequested 2026-R5-ADE/
+  );
+  // A page posted with one side, or part of one, would otherwise count as fetched.
+  await assert.rejects(ingest(adelaide, ['2026-R5-ADE-GWS']), /incomplete: ADE 22$/);
+  await assert.rejects(
+    ingest([...adelaide, ...gws.slice(1)], ['2026-R5-ADE-GWS']),
+    /incomplete: ADE 22, GWS 21/
+  );
+  assert.deepEqual(writes, []);
+
+  await ingest([...adelaide, ...gws], ['2026-R5-ADE-GWS']);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].length, 44);
 });
 
 test('resolveFootywireClub resolves canonical clubs and aliases, and fails closed on unknown clubs', () => {

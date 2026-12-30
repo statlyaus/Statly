@@ -25,8 +25,6 @@ const publicLinks = [
     label: 'Tipping',
     section: '/tipping',
   },
-  // "Draft record" (/draft/trades, section /draft) is hidden while no reviewed factual release is
-  // active: its pages are empty. It returns when one is published (runbook, "Publishing the draft record").
 ] as const;
 
 function inSection(pathname: string, section: string): boolean {

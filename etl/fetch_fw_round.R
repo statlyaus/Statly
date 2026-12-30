@@ -42,6 +42,8 @@ FOOTYWIRE_COLUMNS <- c(
 # week is numbered on from the season's last home-and-away round (2025's Round 24
 # is followed by finals rounds 25 to 28), the same rule etl/fixtureIngest.ts uses,
 # so a final's stats carry the fixture's match_uid. An unknown label fails closed.
+# A fetch of single matches passes that last round from the fixture, as
+# fetch_fw_results.R does; a whole season's rows name it themselves.
 FOOTYWIRE_FINALS_WEEK <- c(
   "Wildcard Final" = 1L,
   "Qualifying Final" = 1L,
@@ -51,7 +53,7 @@ FOOTYWIRE_FINALS_WEEK <- c(
   "Grand Final" = 4L
 )
 
-footywire_round_number <- function(label) {
+footywire_round_number <- function(label, last_home_and_away_round = NULL) {
   label <- trimws(as.character(label))
   numbered <- grepl("^Round [0-9]+$", label)
   out <- rep(NA_integer_, length(label))
@@ -63,10 +65,13 @@ footywire_round_number <- function(label) {
     stop("Unknown Footywire round: ", paste(unknown, collapse = ", "), call. = FALSE)
   }
   if (any(finals)) {
-    if (!any(numbered)) {
-      stop("Footywire stats have finals but no numbered home-and-away round", call. = FALSE)
+    if (is.null(last_home_and_away_round)) {
+      if (!any(numbered)) {
+        stop("Footywire stats have finals but no numbered home-and-away round", call. = FALSE)
+      }
+      last_home_and_away_round <- max(out[numbered])
     }
-    out[finals] <- max(out[numbered]) + unname(FOOTYWIRE_FINALS_WEEK[label[finals]])
+    out[finals] <- last_home_and_away_round + unname(FOOTYWIRE_FINALS_WEEK[label[finals]])
   }
   out
 }
@@ -74,7 +79,8 @@ footywire_round_number <- function(label) {
 # fitzRoy returns every round of the season (it ignores round_number for
 # Footywire), so keep the requested round, a round range (used by backfill to
 # avoid scraping the same season 24 times), or the latest round (finals included).
-footywire_export_rows <- function(df, round_number = NA_integer_, round_range = NULL) {
+footywire_export_rows <- function(df, round_number = NA_integer_, round_range = NULL,
+                                  last_home_and_away_round = NULL) {
   df <- as.data.frame(df, stringsAsFactors = FALSE)
   missing <- setdiff(names(FOOTYWIRE_COLUMNS), names(df))
   if (length(missing) > 0) {
@@ -87,7 +93,7 @@ footywire_export_rows <- function(df, round_number = NA_integer_, round_range = 
 
   out <- df[, names(FOOTYWIRE_COLUMNS), drop = FALSE]
   names(out) <- unname(FOOTYWIRE_COLUMNS)
-  out$round <- footywire_round_number(out$round)
+  out$round <- footywire_round_number(out$round, last_home_and_away_round)
 
   if (!is.null(round_range)) {
     out <- out[!is.na(out$round) & out$round >= round_range[[1]] & out$round <= round_range[[2]], , drop = FALSE]
@@ -140,6 +146,103 @@ parse_round_selector <- function(raw) {
   stop("Invalid round selector: ", trimmed, call. = FALSE)
 }
 
+# The matches Footywire's season list links stats for. Each id is read with the
+# clubs and round of its own table row: a postponed game leaves a gap in the list,
+# so an id's position does not say which match it is. The link selector and the
+# round rule are fitzRoy's (fetch_footywire_match_ids and fetch_fixture_footywire).
+footywire_posted_matches <- function(page) {
+  link_selector <- ".data:nth-child(5) a"
+  links <- rvest::html_nodes(page, link_selector)
+  if (length(links) == 0) {
+    return(data.frame(
+      id = character(), round_label = character(), home = character(), away = character()
+    ))
+  }
+  rows <- xml2::xml_find_all(xml2::xml_find_all(links, "ancestor::table[1]"), ".//tr")
+  first_cell <- trimws(xml2::xml_text(xml2::xml_find_first(rows, "./td[1]|./th[1]")))
+  heading <- which(grepl("Round|Final", first_cell))
+  id <- stringr::str_extract(rvest::html_attr(rvest::html_node(rows, link_selector), "href"), "[0-9]+")
+  posted <- which(!is.na(id))
+  if (length(posted) != length(links)) {
+    stop("Footywire's season list has match links outside its match rows", call. = FALSE)
+  }
+  section <- findInterval(posted, heading)
+  if (any(section == 0)) stop("Footywire lists a match before any round", call. = FALSE)
+  teams <- strsplit(
+    trimws(xml2::xml_text(xml2::xml_find_first(rows[posted], "./td[2]"))),
+    "\\s+v\\s+"
+  )
+  if (any(lengths(teams) != 2)) stop("Footywire lists a match without two clubs", call. = FALSE)
+  data.frame(
+    id = id[posted],
+    round_label = first_cell[heading[section]],
+    home = vapply(teams, `[[`, character(1), 1L),
+    away = vapply(teams, `[[`, character(1), 2L)
+  )
+}
+
+# Reads only the requested matches (a data frame of matchUid, round, home and away)
+# from their own Footywire pages, with fitzRoy's parser. fetch_player_stats cannot do
+# this: it downloads fitzRoy's file of every season, then reads every match that file
+# lacks. Returns the export rows and the requested matches that are not posted yet.
+fetch_requested_matches <- function(season, requested) {
+  # fitzRoy does not export these; refuse to guess if they move.
+  fitzroy <- asNamespace("fitzRoy")
+  for (name in c("fetch_footywire_stats", "replace_teams")) {
+    if (!exists(name, envir = fitzroy)) stop("fitzRoy no longer provides ", name, call. = FALSE)
+  }
+  replace_teams <- get("replace_teams", envir = fitzroy)
+  match_key <- function(round, home, away) {
+    paste(round, replace_teams(trimws(home)), replace_teams(trimws(away)), sep = "|")
+  }
+
+  posted <- footywire_posted_matches(
+    xml2::read_html(paste0("https://www.footywire.com/afl/footy/ft_match_list?year=", season))
+  )
+  fixture <- as.data.frame(fetch_fixture(season = season, source = "footywire"))
+  missing <- setdiff(c("Round.Name", "Home.Team", "Away.Team"), names(fixture))
+  if (length(missing) > 0) {
+    stop("fitzRoy Footywire fixture is missing columns: ", paste(missing, collapse = ", "),
+      call. = FALSE
+    )
+  }
+  round_label <- trimws(fixture$Round.Name)
+  numbered <- grepl("^Round [0-9]+$", round_label)
+  if (!any(numbered)) stop("Footywire fixture has no numbered round for ", season, call. = FALSE)
+  last_round <- max(as.integer(sub("^Round ", "", round_label[numbered])))
+
+  fixture_keys <- match_key(
+    footywire_round_number(round_label, last_round), fixture$Home.Team, fixture$Away.Team
+  )
+  posted_keys <- match_key(
+    footywire_round_number(posted$round_label, last_round), posted$home, posted$away
+  )
+  requested_keys <- match_key(requested$round, requested$home, requested$away)
+  # A match read or named differently from the fixture must stop the run: skipped, it would look
+  # like one that is not posted yet, and its stats would never arrive.
+  if (!all(posted_keys %in% fixture_keys) || anyDuplicated(posted_keys)) {
+    stop("Footywire's posted matches do not agree with its fixture", call. = FALSE)
+  }
+  unlisted <- !(requested_keys %in% fixture_keys)
+  if (any(unlisted)) {
+    stop("Footywire's fixture does not list ", paste(requested$matchUid[unlisted], collapse = ", "),
+      call. = FALSE
+    )
+  }
+
+  not_posted <- requested$matchUid[!(requested_keys %in% posted_keys)]
+  ids <- posted$id[posted_keys %in% requested_keys]
+  if (length(ids) == 0) return(list(rows = NULL, not_posted = not_posted))
+  stats <- get("fetch_footywire_stats", envir = fitzroy)(as.numeric(ids))
+  list(
+    rows = footywire_export_rows(
+      stats,
+      round_range = range(requested$round), last_home_and_away_round = last_round
+    ),
+    not_posted = not_posted
+  )
+}
+
 # A command-line argument wins; the environment fills in only for a missing or empty
 # one, so SEASON or ROUND in etl/.env never overrides what a backfill asks for.
 arg_or_env <- function(args, index, name) {
@@ -164,24 +267,37 @@ main <- function() {
     stop("Season must be a valid year, got: ", raw_season, call. = FALSE)
   }
 
-  selector <- parse_round_selector(arg_or_env(args, 2, "ROUND"))
+  # The live guard names its matches in a third argument; a round is for backfill and manual runs.
+  end_line <- list()
+  if (length(args) >= 3 && nzchar(args[[3]])) {
+    requested <- jsonlite::fromJSON(args[[3]])
+    if (!is.data.frame(requested) || !all(c("matchUid", "round", "home", "away") %in% names(requested))) {
+      stop("Requested matches must be a list of matchUid, round, home and away", call. = FALSE)
+    }
+    fetched <- fetch_requested_matches(season, requested)
+    df <- fetched$rows
+    end_line$not_posted <- I(fetched$not_posted)
+  } else {
+    selector <- parse_round_selector(arg_or_env(args, 2, "ROUND"))
 
-  df <- fetch_player_stats(
-    season = season,
-    source = "footywire"
-  )
-  df <- footywire_export_rows(df, round_number = selector$round, round_range = selector$range)
+    df <- fetch_player_stats(
+      season = season,
+      source = "footywire"
+    )
+    df <- footywire_export_rows(df, round_number = selector$round, round_range = selector$range)
+  }
 
   # Write newline-delimited JSON to STDOUT (not file).
   # Subset the data frame one row at a time so mixed columns retain their native
   # numeric/character types; matrix-style row application coerces mixed columns.
-  for (row_index in seq_len(nrow(df))) {
+  row_count <- if (is.null(df)) 0L else nrow(df)
+  for (row_index in seq_len(row_count)) {
     row <- as.list(df[row_index, , drop = FALSE])
     json_line <- jsonlite::toJSON(row, auto_unbox = TRUE, na = "null")
     cat(json_line, "\n", sep = "")
   }
   # The reader writes nothing without this trailing sentinel, so an aborted R run never commits.
-  cat(jsonlite::toJSON(list(end_of_stats = nrow(df)), auto_unbox = TRUE), "\n", sep = "")
+  cat(jsonlite::toJSON(c(list(end_of_stats = row_count), end_line), auto_unbox = TRUE), "\n", sep = "")
 }
 
 # Run only as a script, so tests can source the column mapping without fetching.

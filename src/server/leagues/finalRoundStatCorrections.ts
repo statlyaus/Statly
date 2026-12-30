@@ -2,9 +2,8 @@ import { prisma } from '@/lib/prisma';
 
 /**
  * Days after a round starts that a FINAL regular-season round is still re-scored for an AFL stat
- * correction. The stats ETL re-reads only the season's latest round, so a correction reaches
- * `PlayerMatchStat` while the round is the latest one, about a week; 14 days covers long rounds and
- * byes with room to spare, and an older round (or season) is never touched.
+ * correction. The stats ETL re-reads a match for 7 days after it starts (`etl/statsRefresh.ts`), so
+ * 14 days covers a long round with room to spare, and an older round (or season) is never touched.
  */
 export const FINAL_ROUND_STAT_CORRECTION_WINDOW_DAYS = 14;
 

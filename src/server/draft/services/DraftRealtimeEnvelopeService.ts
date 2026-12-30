@@ -4,6 +4,7 @@ import {
 } from '@/services/realtime/draftRealtimeV2';
 import {
   toDraftRealtimeStatePayload,
+  toDraftRealtimeStateWithoutBoard,
   type CanonicalLiveDraftState,
 } from '@/services/realtime/draftStateWire';
 
@@ -23,6 +24,9 @@ function readPersistedStateRevision(payload: unknown): number | null {
 /**
  * Maps one durable public outbox row to exactly one sequenced v2 envelope. Legacy rows without a
  * sequence predate the v2 stream and intentionally have no representation in it.
+ *
+ * The state always has to agree with the event, but only a start carries it: clients read it there to
+ * find kept players, and every other event already says what changed.
  */
 export function buildDraftRealtimeV2Envelope(
   record: DraftOutboxEventRecord,
@@ -53,7 +57,9 @@ export function buildDraftRealtimeV2Envelope(
     throw new Error(`Sequenced draft event has conflicting state revisions: ${record.id}`);
   }
 
-  return DraftRealtimeV2EventEnvelopeSchema.parse({
+  const carriesBoard = record.event === 'draft:started';
+  const toWireState = carriesBoard ? toDraftRealtimeStatePayload : toDraftRealtimeStateWithoutBoard;
+  const envelope = DraftRealtimeV2EventEnvelopeSchema.parse({
     v: 2,
     kind: 'event',
     eventId: record.id,
@@ -65,7 +71,9 @@ export function buildDraftRealtimeV2Envelope(
     occurredAt: record.createdAt.toISOString(),
     data: {
       event: record.payload,
-      ...(state ? { state: toDraftRealtimeStatePayload(state) } : {}),
+      ...(state ? { state: toWireState(state) } : {}),
     },
   });
+  if (!carriesBoard) delete envelope.data.state;
+  return envelope;
 }

@@ -1,10 +1,10 @@
 # Public AFL Draft & Trade Outcomes
 
-- Status: the public archive, exact approved AFL Tables/Footywire/Fryzigg policy factories,
+- Status: exact approved AFL Tables/Footywire/Fryzigg policy factories,
   persisted Gate and factual-release registries, factual read contracts, normalized outcomes
-  PostgreSQL migrations, durable object adapters, and the server-only public runtime composition
-  exist. Disposable PostgreSQL rehearsals cover the factual-release lifecycle. Hosted infrastructure,
-  production-grade provider custody, reviewed real-data releases, deployment, and production
+  PostgreSQL migrations, and durable object adapters exist. No page or API serves the factual record:
+  the old `/draft` pages were removed on 2026-12-30. Disposable PostgreSQL rehearsals cover the
+  factual-release lifecycle. Hosted infrastructure, production-grade provider custody, reviewed real-data releases, deployment, and production
   verification remain incomplete.
 - Last verified against source: 2026-08-14
 
@@ -104,9 +104,8 @@ outcomes describe recorded contribution and coverage; they do not by themselves 
 impact, objective fairness, or a trade winner. Each public response must identify the reviewed factual
 release and its effective-through date.
 
-The archive pages under `/draft` show the factual record only and carry no trade value. The public
-trade values are the value lines on the `/afl/trades` pages ([Value lines](#value-lines)). A published
-valuation methodology would have to explain four distinct views:
+The public trade values are the value lines on the `/afl/trades` pages
+([Value lines](#value-lines)). A published valuation methodology would have to explain four distinct views:
 
 1. **At-trade decision value:** the distribution of future contribution knowable at the transaction
    date.
@@ -123,10 +122,10 @@ must not claim objective fairness, causal certainty, or an unqualified winner or
 
 ## Current repository state
 
-The public archive now resolves one immutable active release from the isolated AFL-outcomes
-PostgreSQL database. Server-only read helpers load only approved transaction, party and asset
-versions that belong to that captured release, then project the public trade, detail and club views
-without a Firestore fallback. No active release produces an honest empty archive. The migration
+One immutable release can be active in the isolated AFL-outcomes PostgreSQL database. The archive
+reader loads only approved transaction, party and asset versions that belong to that captured release,
+without a Firestore fallback, and returns nothing when no release is active. The outcomes integration
+tests use it to check what the release writer stored. No page or API reads it, and the migration
 workbook is never queried by a public request path.
 
 The previous versioned Firestore collections and mutable `draftMeta/currentVersion` pointer are legacy
@@ -135,8 +134,7 @@ default collection names. PostgreSQL release registration, typed membership, val
 pointer changes use the isolated factual release boundary. This keeps public AFL records anonymous and
 prevents fantasy User, League, roster or membership state from owning them.
 
-The public `/draft/outcomes` page and `/api/draft-trades/outcomes` route now expose a strict
-`afl-draft-trade-outcomes/v1` read contract for games, goals, coaches votes, Brownlow votes, and
+The outcome read service keeps a strict `afl-draft-trade-outcomes/v1` read contract for games, goals, coaches votes, Brownlow votes, and
 evidence-bearing achievements. The boundary preserves checked zero, missing, partial, differing,
 single-source, and unavailable states; requires exact release metadata, metric definitions, scope,
 effective-through dates, and source references; structurally rejects fantasy/user identifiers; and
@@ -144,8 +142,8 @@ prevents unresolved player identities from carrying checked facts. An active rea
 definitions captured with that exact release, validates each evidence reference and fact cutoff
 against them, and rejects repository rows outside exact requested year and metric/status predicates.
 The repository owns governed alias, abbreviation, normalization, and text-index matching semantics.
-The production-shaped composition reads an active factual release when one exists, never calls a
-workbook or Firestore fallback, and returns no rows when no release is active. The annual-workbook
+The read service never calls a workbook or Firestore fallback, and returns no rows when no release is
+active. The annual-workbook
 evaluator is a pure staging/evaluation boundary, not a request-time importer or permission to publish
 its values.
 
@@ -1430,8 +1428,7 @@ activate events require that exact sealed set. Public reads authenticate the act
 sealed set once, then use indexed SQL filters and signed, query-bound keyset cursors; each returned row
 is still checked against its retained canonical bytes and digest. This avoids re-reading and hashing the
 entire projection on every page request without weakening the publication boundary. A cursor bound to
-an earlier projection, query, or signing key is rejected; the public `/draft/outcomes` page then shows
-the first page of the current results with a notice instead of failing.
+an earlier projection, query, or signing key is rejected.
 
 This is a source-independent, dormant publication boundary. The contracts, migration gates, and
 fixture repositories prove sequencing and integrity but do not provision hosted PostgreSQL or object
@@ -1457,26 +1454,13 @@ selection references only a published publication, and a withdrawn publication m
 withdrawn freshness. The retired v1 single-model metadata shape is rejected rather than silently interpreted.
 Serving, publication, calculation, and knowledge-cutoff times must be chronologically consistent.
 
-### Governed public delivery boundary
-
-The public explorer and trade-detail pages read the factual archive through the runtime and request no
-valuation. The archive is anonymous and separate from the fantasy domain: public AFL trades and assets
-have no user, league, roster, or membership owner.
-
-Public pages and APIs call the server-only runtime getter. `disabled` returns honest no-release and
-no-publication services. `postgres` requires the read environment, the isolated database URL and the
-signed-cursor key; it checks that the URL points at this application's outcomes database and fails
-startup rather than falling back. Neither mode reads object storage or a local artifact root. Read
-failures never fall back to legacy archive numbers.
-
 Imported archive fields labelled `Expected` and `Actual` remain retained only in staging, audit, and
 source-compatible export records. They are not rendered as public trade grades and never feed Statly
 value, fairness, or winner calculations. Methodology links open `/afl/trades/method`, which explains the live trade
-values. The old `/draft/trades/methodology` address redirects there.
+values. The old `/draft/trades/methodology` address redirects there, and the rest of the old `/draft`
+record redirects to `/afl/trades`.
 
-The current UI has local desktop and 390-pixel evidence for the no-publication archive and detail
-states, including keyboard focus, no horizontal overflow, and no observed console or hydration error.
-That evidence does not cover a numerical publication. The three named statistics providers are
+The three named statistics providers are
 policy-approved, but this work does not establish real capture completion or deployment readiness.
 
 ## Pick observations and the HPN pick benchmark
@@ -2365,7 +2349,7 @@ retried on the next request. The publication-boundary unit test names this modul
 public importer of the private story modules.
 
 **Site front door (owner, 2026-11-15).** Trades go live before the fantasy app, so the public home
-page (`/`), header and footer are about AFL trades and the draft record only. Nothing public links to
+page (`/`), header and footer are about AFL trades only. Nothing public links to
 the fantasy app (`/login`, `/dashboard`, leagues); those routes still exist and are reached by address.
 Putting fantasy back in the public navigation is an owner decision at fantasy go-live.
 
@@ -2556,22 +2540,6 @@ already in view, and reduced motion, keep the drawn final state.
 season; Footywire (or Official AFL) only corroborates it. Trades, drafts and pick custody come from
 Draftguru and Official AFL, draft boards from Footyinfo, and the PAV method and published values from
 HPN. The public pages credit each and state which values are provisional or pending.
-
-## Public methodology API
-
-The runtime mounts no valuation publication, so this route returns an unavailable result. The contract
-below still fixes what a published response must contain.
-
-`GET /api/draft-trades/methodology` is the stable public model-metadata boundary. A published
-response must identify the exact valuation bundle and value unit, both governed model components,
-the primary outcome definition, training period, calculation time, all four valuation views,
-supported data coverage, known limitations and material changes from the previous release. Those
-fields must match the captured publication and projection metadata. The endpoint returns
-`methodology: null` and `no-active-publication`; it does not invent a model version, training period, calculation date or outcome definition.
-
-The read service reserves `source_blocked` for a publication with ineffective source authority.
-Repository failure, revision drift, mismatched publication, projection or scope, and invalid
-chronology fail closed as typed serving errors.
 
 ## Remaining production delivery milestones
 
