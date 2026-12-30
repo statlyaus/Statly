@@ -33,7 +33,7 @@ vi.mock('@/server/players/playerIdentityService', () => ({
   resolveCanonicalPlayerId: vi.fn(async (id: string) => (id === 'nobody' ? null : id)),
 }));
 
-import { loadLeaguePlayer, loadLeaguePlayers } from './leaguePlayers';
+import { loadLeagueOwnership, loadLeaguePlayer, loadLeaguePlayers } from './leaguePlayers';
 
 const season = (goals: number, clangers: number, year = 2026) => ({
   season: year,
@@ -131,6 +131,30 @@ describe('league players', () => {
       leagueId: { in: ['league-1'] },
       season: { activeForLeague: { isNot: null } },
     });
+  });
+
+  it('lists only the players somebody has or who are on waivers, to members only', async () => {
+    const all = POOL.map((player) => player.id);
+    await expect(loadLeagueOwnership('league-1', 'user-1', all)).resolves.toEqual({
+      open: true,
+      statuses: {
+        held: { kind: 'waivers', decidedAt: '2099-10-03T19:00:00.000Z' },
+        mine: { kind: 'yours' },
+        theirs: { kind: 'owned', memberId: 'member-2', teamName: 'Rivals' },
+      },
+    });
+
+    mocks.transactionWindow.mockResolvedValue({ open: false, reason: 'Draft first.' });
+    await expect(loadLeagueOwnership('league-1', 'user-1', all)).resolves.toMatchObject({
+      open: false,
+    });
+
+    mocks.rosterFindMany.mockClear();
+    mocks.membership.mockResolvedValue({ isMember: false });
+    await expect(loadLeagueOwnership('league-1', 'stranger', all)).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(mocks.rosterFindMany).not.toHaveBeenCalled();
   });
 
   it('counts a pick as owned while the draft runs, and not after it', async () => {

@@ -14,6 +14,7 @@ import {
 import { inActiveSeason, requireActiveSeasonId } from '@/server/leagues/activeSeason';
 import { activeSeasonDraftWhere } from '@/server/draft/activeSeasonDraft';
 import { hasMoveTimingExpired } from '@/server/leagues/moveTimingGuard';
+import { writeWaiverNotice } from '@/server/leagues/moveNotices';
 import { invalidatePendingTradesForPlayers } from '@/server/leagues/pendingTradeInvalidation';
 import {
   describeLockedPlayers,
@@ -557,6 +558,7 @@ export class WaiverProcessingService {
 
       const reject = async (reason: string): Promise<ClaimSettlement> => {
         await this.claimStore.rejectClaim(tx, claim, isFAAB, reason);
+        await writeWaiverNotice(tx, claim.id);
         await enqueueWaiverPush(tx, claim, 'WAIVER_FAILED');
         return { status: 'FAILED', reason };
       };
@@ -575,6 +577,7 @@ export class WaiverProcessingService {
 
       await this.applyCanonicalRosterPlan(tx, leagueId, claim, plan, waiverSettings, timing);
       await this.claimStore.completeClaim(tx, claim, isFAAB);
+      await writeWaiverNotice(tx, claim.id);
       await enqueueWaiverPush(tx, claim, 'WAIVER_SUCCESSFUL');
       return { status: 'SUCCESSFUL' };
     }, SCHEDULED_LEAGUE_LOCK.transaction);

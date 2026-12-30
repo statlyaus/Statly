@@ -23,6 +23,7 @@ import {
   sendConversationMessage,
   sendDirectMessage,
 } from '@/server/leagues/social/socialConversationCommands';
+import { listLeagueNotifications } from '@/server/leagues/social/socialNotifications';
 import { getLeagueSocialSummary } from '@/server/leagues/social/socialQueries';
 import { notifyTradeProposal } from '@/server/notifications/fantasyEmailEvents';
 import { DraftApplicationService } from '@/server/draft/services/DraftApplicationService';
@@ -750,6 +751,18 @@ describe('phone notifications', () => {
     expect(pushed.map((row) => row.textBody).sort()).toEqual([
       `You won ${PLAYERS[0]} on waivers in Thursday Footy.`,
       `Your waiver claim for ${PLAYERS[0]} in Thursday Footy did not go through.`,
+    ]);
+
+    // The bell says the same, each coach seeing only their own claim, and the loser is told why.
+    const bells = await Promise.all(
+      USERS.map(async (userId) =>
+        (await listLeagueNotifications(LEAGUE, userId)).items.map((item) => [item.title, item.href])
+      )
+    );
+    const link = `/leagues/${LEAGUE}?tab=waivers`;
+    expect(bells.sort()).toEqual([
+      [[`You won ${PLAYERS[0]} on waivers`, link]],
+      [[`Your waiver claim for ${PLAYERS[0]} missed: Player already owned`, link]],
     ]);
   });
 

@@ -12,7 +12,11 @@ vi.mock('next/navigation', () => ({
 }));
 
 import PlayersPageClient from './PlayersPageClient';
-import { toPlayersPageRow, type PlayersPageRow } from './playersPageHelpers';
+import {
+  toPlayersPageRow,
+  type PlayersPageLeague,
+  type PlayersPageRow,
+} from './playersPageHelpers';
 
 function makePlayer(index: number, overrides: Partial<Player> = {}): PlayersPageRow {
   return toPlayersPageRow({
@@ -264,5 +268,97 @@ describe('PlayersPageClient', () => {
     rerender(page('Player 02'));
     expect(box).toHaveValue('Player 02');
     expect(bodyRows()).toHaveLength(1);
+  });
+
+  describe('who has each player', () => {
+    const league: PlayersPageLeague = {
+      id: 'league-1',
+      name: 'Footy',
+      options: [{ id: 'league-1', name: 'Footy' }],
+      open: true,
+      statuses: {
+        'player-1': { kind: 'yours' },
+        'player-2': { kind: 'owned', memberId: 'member-2', teamName: 'Pies' },
+        'player-3': { kind: 'waivers', decidedAt: '2026-04-01T00:00:00.000Z' },
+      },
+    };
+    const view = (overrides: Partial<PlayersPageLeague> = {}) =>
+      render(
+        <PlayersPageClient
+          players={makePlayers(4)}
+          seasons={[2025]}
+          season={2025}
+          league={{ ...league, ...overrides }}
+        />
+      );
+    const names = () =>
+      bodyRows()
+        .map((row) => within(row).getByRole('link', { name: /^Player/ }).textContent)
+        .sort();
+    const filter = (value: string) =>
+      fireEvent.change(screen.getByLabelText('Filter by owner'), { target: { value } });
+
+    it('names the team, your team, waivers or a free agent', () => {
+      view();
+      const owner = (name: string) => {
+        const row = screen.getByRole('link', { name }).closest('tr') as HTMLElement;
+        return within(row).getAllByRole('cell')[0];
+      };
+      expect(owner('Player 01')).toHaveTextContent('Your team');
+      expect(within(owner('Player 02')).getByRole('link', { name: 'Pies' })).toHaveAttribute(
+        'href',
+        '/leagues/league-1/teams/member-2'
+      );
+      expect(owner('Player 03')).toHaveTextContent('Waivers');
+      expect(owner('Player 04')).toHaveTextContent('Free agent');
+    });
+
+    it('calls nobody a free agent while the league takes no moves', () => {
+      view({ open: false });
+      expect(screen.queryByText('Free agent')).not.toBeInTheDocument();
+      expect(screen.getByRole('option', { name: 'No owner' })).toBeInTheDocument();
+    });
+
+    it('filters by owner and keeps the filter and the league in the address', () => {
+      searchParamsMock.current = new URLSearchParams('league=league-1');
+      view();
+      filter('free');
+      expect(names()).toEqual(['Player 04']);
+      expect(String(replaceState.mock.lastCall?.[2])).toBe('/players?owner=free&league=league-1');
+      filter('owned');
+      expect(names()).toEqual(['Player 01', 'Player 02']);
+      filter('yours');
+      expect(names()).toEqual(['Player 01']);
+      filter('waivers');
+      expect(names()).toEqual(['Player 03']);
+    });
+
+    it('opens with the owner filter in the address', () => {
+      searchParamsMock.current = new URLSearchParams('owner=yours');
+      view();
+      expect(names()).toEqual(['Player 01']);
+    });
+
+    it('switches league and keeps the search and filters', () => {
+      searchParamsMock.current = new URLSearchParams('owner=free&league=league-1');
+      view({ options: [...league.options, { id: 'league-2', name: 'Other' }] });
+      fireEvent.change(screen.getByLabelText('League'), { target: { value: 'league-2' } });
+      expect(push).toHaveBeenLastCalledWith('/players?owner=free&league=league-2');
+    });
+
+    it('says when it could not load, and shows no owners', () => {
+      render(
+        <PlayersPageClient
+          players={makePlayers(1)}
+          seasons={[2025]}
+          season={2025}
+          league="failed"
+        />
+      );
+      expect(screen.getByRole('alert')).toHaveTextContent('does not show who has each player');
+      expect(screen.queryByText('Free agent')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Filter by owner')).not.toBeInTheDocument();
+      expect(bodyRows()).toHaveLength(1);
+    });
   });
 });

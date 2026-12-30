@@ -234,13 +234,20 @@ export type SocialNotificationPreferences = {
   systemActivityInApp: boolean;
 };
 
-/** What a league notice is about; each stored kind has its own switch in chat settings. */
+/**
+ * What a league notice is about. Each stored kind has its own switch: trades and waivers in the
+ * team's alerts, the rest in chat settings.
+ */
 export type LeagueNotificationKind =
   | 'ANNOUNCEMENT'
   | 'TRADE_TALK'
   | 'BOARD_POST'
   | 'REPLY'
   | 'MENTION'
+  /** A step in one of the coach's own trades. */
+  | 'TRADE'
+  /** How one of the coach's own waiver claims ended. */
+  | 'WAIVER'
   /** Reports waiting for a commissioner. Counted when the bell loads, never a stored notice. */
   | 'REPORT';
 
@@ -249,10 +256,13 @@ export interface LeagueNotificationItem {
   kind: LeagueNotificationKind;
   /**
    * The post's title (for a reply, the title of the post replied to; for a mention, the start of
-   * the message).
+   * the message; for a trade or a waiver claim, what happened).
    */
   title: string;
-  /** The team that posted, replied or mentioned, or null once that member is gone. */
+  /**
+   * The team that posted, replied or mentioned, or null once that member is gone. Null for a trade
+   * or a waiver claim.
+   */
   actorTeamName: string | null;
   /** The view the notice opens. */
   href: string;

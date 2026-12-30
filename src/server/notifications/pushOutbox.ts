@@ -78,7 +78,7 @@ export function parseDraftTurnPushKey(
     : { draftId, schedulingVersion: Number(number) };
 }
 
-function isPushEnabledForSettings(settings: unknown, key: LeaguePushPreferenceKey): boolean {
+export function isPushEnabledForSettings(settings: unknown, key: LeaguePushPreferenceKey): boolean {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return true;
   return (settings as Record<string, unknown>)[key] !== false;
 }
@@ -147,24 +147,38 @@ export async function enqueuePush(client: PushClient, notice: PushNotice): Promi
 }
 
 /**
- * `enqueuePush` for a transaction that must go through whatever happens here, such as a draft pick.
- * PostgreSQL ends a transaction at its first error, so a savepoint is what keeps the pick.
+ * Tells somebody about a change in the transaction that makes it, which must go through whether or
+ * not the telling works. PostgreSQL ends a transaction at its first error, so a savepoint is what
+ * keeps the change.
  */
+export async function notifyOrSkip(
+  tx: Pick<Prisma.TransactionClient, '$executeRaw'>,
+  write: () => Promise<void>,
+  failure: { message: string; [detail: string]: unknown }
+): Promise<void> {
+  let hasSavepoint = false;
+  try {
+    await tx.$executeRaw`SAVEPOINT notify`;
+    hasSavepoint = true;
+    await write();
+  } catch (error) {
+    if (hasSavepoint) await tx.$executeRaw`ROLLBACK TO SAVEPOINT notify`;
+    const { message, ...details } = failure;
+    logger.warn(message, {
+      ...details,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+/** `enqueuePush` for a transaction that must go through whatever happens here, such as a draft pick. */
 export async function enqueuePushOrSkip(
   tx: PushClient & Pick<Prisma.TransactionClient, '$executeRaw'>,
   notice: PushNotice
 ): Promise<void> {
-  let hasSavepoint = false;
-  try {
-    await tx.$executeRaw`SAVEPOINT enqueue_push`;
-    hasSavepoint = true;
-    await enqueuePush(tx, notice);
-  } catch (error) {
-    if (hasSavepoint) await tx.$executeRaw`ROLLBACK TO SAVEPOINT enqueue_push`;
-    logger.warn('Failed to queue a phone notification', {
-      leagueId: notice.leagueId,
-      eventKey: notice.eventKey,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
+  await notifyOrSkip(tx, () => enqueuePush(tx, notice), {
+    message: 'Failed to queue a phone notification',
+    leagueId: notice.leagueId,
+    eventKey: notice.eventKey,
+  });
 }

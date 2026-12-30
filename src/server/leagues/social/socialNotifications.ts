@@ -23,6 +23,7 @@ import {
   LEAGUE_MANAGER_MEMBER_SELECT,
   leagueManagerUserIds,
 } from '../activeMembership';
+import { describeMoveNotices, MOVE_NOTICE_SELECT } from '../moveNotices';
 import { parseSocialPreferences } from '../notificationSettings';
 
 import { requireLeagueSocialAccess, type LeagueSocialAccess } from './socialAccess';
@@ -36,7 +37,10 @@ const NOTIFICATION_LIST_SIZE = 30;
 /** How much of a mentioning message the notice shows. */
 const MENTION_EXCERPT_LENGTH = 80;
 
-type PostNotificationKind = Exclude<LeagueNotificationKind, 'REPLY' | 'MENTION' | 'REPORT'>;
+type PostNotificationKind = Extract<
+  LeagueNotificationKind,
+  'ANNOUNCEMENT' | 'TRADE_TALK' | 'BOARD_POST'
+>;
 
 /** The chat settings switch that turns each kind of post notice on. */
 const KIND_SWITCH: Record<PostNotificationKind, keyof SocialNotificationPreferences> = {
@@ -371,16 +375,20 @@ export async function listLeagueNotifications(
           },
         },
         message: { select: { content: true, authorMember: { select: { teamName: true } } } },
+        ...MOVE_NOTICE_SELECT,
       },
     }),
     prisma.leagueNotification.count({ where: unreadWhere(access) }),
     countReviewableCases(prisma, access),
   ]);
-  const mentionNames = await loadMentionNames(
-    prisma,
-    leagueId,
-    rows.flatMap((row) => (row.message ? [row.message.content] : []))
-  );
+  const [mentionNames, moves] = await Promise.all([
+    loadMentionNames(
+      prisma,
+      leagueId,
+      rows.flatMap((row) => (row.message ? [row.message.content] : []))
+    ),
+    describeMoveNotices(rows.map((row) => ({ ...row, leagueId }))),
+  ]);
 
   const reviewItem = reportsToReviewItem(leagueId, review);
   const reviewItems: LeagueNotificationItem[] = reviewItem
@@ -396,6 +404,20 @@ export async function listLeagueNotifications(
           title: messageExcerpt(row.message.content, mentionNames),
           actorTeamName: row.message.authorMember?.teamName ?? null,
           href: leagueChatHref(leagueId),
+          createdAt: row.createdAt.toISOString(),
+          read: row.readAt !== null,
+        },
+      ];
+    }
+    const move = moves.get(row.id);
+    if (move) {
+      return [
+        {
+          id: row.id,
+          kind: row.kind,
+          ...move,
+          // The title already names the other team.
+          actorTeamName: null,
           createdAt: row.createdAt.toISOString(),
           read: row.readAt !== null,
         },

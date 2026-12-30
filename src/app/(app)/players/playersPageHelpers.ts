@@ -1,6 +1,7 @@
 import { REAL_DATA_NINE_CATEGORY_PRESET, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import { matchesPositionFilter, PLAYERS_CATEGORY_COLUMNS } from '@/lib/players/nineCategoryTable';
 import { readPerGameValue } from '@/lib/players/readPerGameValue';
+import type { LeagueOwnership } from '@/server/players/leaguePlayers';
 import type { Player, PlayerSeasonStatSource } from '@/types/players';
 
 export { PLAYER_POSITION_OPTIONS, PLAYERS_CATEGORY_COLUMNS } from '@/lib/players/nineCategoryTable';
@@ -37,6 +38,37 @@ export interface PlayersPageRow {
   games: number;
   /** Per-game values in the order of `PLAYERS_CATEGORY_COLUMNS`. */
   averages: (number | null)[];
+}
+
+/** The viewer's league whose teams the list names, and who has each player in it. */
+export interface PlayersPageLeague extends LeagueOwnership {
+  id: string;
+  name: string;
+  /** Every league the viewer has a team in. */
+  options: Array<{ id: string; name: string }>;
+}
+
+export const OWNER_FILTERS = ['ALL', 'free', 'waivers', 'owned', 'yours'] as const;
+export type OwnerFilter = (typeof OWNER_FILTERS)[number];
+
+export function parseOwnerFilter(value: string | null): OwnerFilter {
+  return OWNER_FILTERS.find((filter) => filter === value) ?? 'ALL';
+}
+
+/** Before the draft and after the season nobody can be added, so an unowned player is no free agent. */
+export const unownedLabel = (league: Pick<PlayersPageLeague, 'open'>) =>
+  league.open ? 'Free agent' : 'No owner';
+
+export function matchesOwnerFilter(
+  league: PlayersPageLeague,
+  playerId: string,
+  filter: OwnerFilter
+): boolean {
+  const kind = league.statuses[playerId]?.kind;
+  if (filter === 'ALL') return true;
+  if (filter === 'free') return !kind;
+  if (filter === 'owned') return kind === 'owned' || kind === 'yours';
+  return kind === filter;
 }
 
 /** The season source the stats came from; older records without one are season totals. */

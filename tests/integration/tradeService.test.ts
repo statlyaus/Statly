@@ -1,4 +1,4 @@
-import type { PrismaClient, TradeReviewMode } from '@prisma/client';
+import { Prisma, type PrismaClient, type TradeReviewMode } from '@prisma/client';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteLeagueFixtures } from './helpers/deleteLeagueFixtures';
 
@@ -546,6 +546,87 @@ describe.sequential('league trade service transactions', () => {
         where: { threadId: created.threadId, eventType: 'trade:invalidated' },
       })
     ).resolves.toBe(1);
+  });
+
+  it('tells the other coach about each step of a trade in the bell, and never a third coach', async () => {
+    const { threadId, version } = await createTrade();
+    const link = (view: string) =>
+      `/leagues/${ids.league}?tab=trades&tradeView=${view}&tradeId=${threadId}`;
+
+    expect(await bellOf(ids.secondUser)).toEqual([
+      ['First Team sent you a trade offer', link('inbox'), 'unread'],
+    ]);
+    expect(await bellOf(ids.firstUser)).toEqual([]);
+
+    await service.executeLeagueTradeAction(
+      ids.league,
+      ids.secondUser,
+      threadId,
+      {
+        action: 'counter',
+        expectedVersion: version,
+        sendingPlayerIds: [ids.secondPlayer],
+        receivingPlayerIds: [ids.firstPlayer],
+        idempotencyKey: 'counter-notices-0001',
+      },
+      now
+    );
+    expect(await bellOf(ids.firstUser)).toEqual([
+      ['Second Team sent you a counter-offer', link('inbox'), 'unread'],
+    ]);
+    // Answering an offer reads its notice, and the link follows the trade to where it is now.
+    expect(await bellOf(ids.secondUser)).toEqual([
+      ['First Team sent you a trade offer', link('sent'), 'read'],
+    ]);
+
+    await act(ids.firstUser, threadId, 'accept', version + 1, 'accept-notices-0001');
+    expect((await bellOf(ids.secondUser))[0]).toEqual([
+      'First Team accepted your trade. The players have swapped teams',
+      link('history'),
+      'unread',
+    ]);
+    expect(await bellOf(ids.commissionerUser)).toEqual([]);
+  });
+
+  it('tells both coaches when their trade can no longer go ahead, unless trade alerts are off', async () => {
+    await createTrade();
+    await prisma.leagueMember.update({
+      where: { id: ids.secondMember },
+      data: { notificationSettingsJson: { tradePush: false } },
+    });
+    const { dropRosterPlayerInTransaction } = await import('@/server/rosters/rosterDrop');
+    await prisma.$transaction((tx) =>
+      dropRosterPlayerInTransaction(tx, {
+        leagueId: ids.league,
+        memberId: ids.firstMember,
+        playerId: ids.firstPlayer,
+        earlierRounds: [],
+        now,
+      })
+    );
+
+    expect((await bellOf(ids.firstUser)).map(([title]) => title)).toEqual([
+      'Your trade with Second Team can no longer go ahead',
+    ]);
+    expect((await bellOf(ids.secondUser)).map(([title]) => title)).toEqual([
+      'First Team sent you a trade offer',
+    ]);
+  });
+
+  it('tells both coaches what the commissioner decided', async () => {
+    await setReviewMode('ADMIN');
+    const { threadId, version } = await createTrade();
+    await act(ids.secondUser, threadId, 'accept', version, 'accept-review-notice-01');
+    await act(ids.commissionerUser, threadId, 'approve', version + 1, 'approve-review-notice');
+
+    expect((await bellOf(ids.firstUser)).map(([title]) => title)).toEqual([
+      'The commissioner approved your trade with Second Team. The players have swapped teams',
+      'Second Team accepted your trade. The commissioner has to approve it',
+    ]);
+    expect((await bellOf(ids.secondUser)).map(([title]) => title)).toEqual([
+      'The commissioner approved your trade with First Team. The players have swapped teams',
+      'First Team sent you a trade offer',
+    ]);
   });
 
   it('invalidates instead of starting a review when a VETO trade can no longer complete', async () => {
@@ -1610,7 +1691,7 @@ async function resetTradeState(): Promise<void> {
   });
   await prisma.leagueMember.updateMany({
     where: { leagueId: ids.league },
-    data: { isActive: true, status: 'ACTIVE' },
+    data: { isActive: true, status: 'ACTIVE', notificationSettingsJson: Prisma.DbNull },
   });
   await prisma.leagueSettings.update({
     where: { id: ids.settings },
@@ -1689,6 +1770,13 @@ async function act(
     { action, expectedVersion, idempotencyKey },
     now
   );
+}
+
+/** A coach's league bell, newest first: what each notice says, where it opens and if it is read. */
+async function bellOf(userId: string): Promise<Array<[string, string, 'read' | 'unread']>> {
+  const { listLeagueNotifications } = await import('@/server/leagues/social/socialNotifications');
+  const { items } = await listLeagueNotifications(ids.league, userId);
+  return items.map((item) => [item.title, item.href, item.read ? 'read' : 'unread']);
 }
 
 async function statusOf(threadId: string): Promise<string> {

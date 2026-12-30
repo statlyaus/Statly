@@ -10,6 +10,8 @@ export const KIND_LABELS: Record<LeagueNotificationKind, string> = {
   BOARD_POST: 'New post',
   REPLY: 'Reply to your post',
   MENTION: 'Mentioned you',
+  TRADE: 'Trade',
+  WAIVER: 'Waivers',
   REPORT: 'Report to review',
 };
 
@@ -26,5 +28,8 @@ export function noticeHref({ href }: Pick<NotificationItem, 'href'>): Href {
   if (query.get('view') === 'chat') {
     return { pathname: '/chat/[conversationId]', params: { conversationId: 'league' } };
   }
+  const tradeId = query.get('tradeId');
+  if (tradeId) return { pathname: '/trades/[tradeId]', params: { tradeId } };
+  if (query.get('tab') === 'waivers') return '/waivers';
   return '/home';
 }

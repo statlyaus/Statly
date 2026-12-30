@@ -12,8 +12,9 @@ export function LeagueToolSwitcher({
   leagues,
   selectedLeagueId,
 }: {
+  /** The page to open the chosen league on. It may carry a query, but no league. */
   path: string;
-  leagues: MemberLeagueOption[];
+  leagues: Array<Pick<MemberLeagueOption, 'id' | 'name'>>;
   selectedLeagueId: string;
 }) {
   const router = useRouter();
@@ -26,7 +27,9 @@ export function LeagueToolSwitcher({
         onChange={(event) => {
           // The other tool pages and the header's league menu open on the same league next.
           document.cookie = buildPreferenceCookie(LAST_LEAGUE_ID_COOKIE, event.target.value);
-          router.push(`${path}?league=${encodeURIComponent(event.target.value)}`);
+          router.push(
+            `${path}${path.includes('?') ? '&' : '?'}league=${encodeURIComponent(event.target.value)}`
+          );
         }}
         className={cn(fieldStyles(), 'mt-1 block sm:w-64')}
       >

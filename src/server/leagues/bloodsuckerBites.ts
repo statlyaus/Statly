@@ -15,6 +15,7 @@ import {
 import { isCommissioner } from './competitionRules';
 import { resolveBloodsuckerMemberId } from './leagueFormat';
 import { INTERACTIVE_LEAGUE_LOCK, LeagueBusyError, lockLeagueRowOrBusy } from './leagueRowLock';
+import { writeWaiverNotice } from './moveNotices';
 import { hasMoveTimingExpired, MOVE_TIMING_EXPIRED_MESSAGE } from './moveTimingGuard';
 import {
   findRoundInProgress,
@@ -199,8 +200,8 @@ interface SwapResult {
  * the other way (BR-21, E2: any player for any player). Inside the caller's transaction, after the
  * League row lock. The incoming player takes the outgoing player's slot in each side's unlocked
  * lineups (BR-25), but in an earlier round still open for a postponed match players only come out,
- * nobody goes in; pending trades with either player are invalidated and pending waiver claims that
- * drop either player fail, both with `PLAYER_BITTEN` (BR-26).
+ * nobody goes in; pending trades with either player are invalidated with `PLAYER_BITTEN` and pending
+ * waiver claims that drop either player fail (BR-26).
  */
 export async function swapBitePlayers(
   tx: Transaction,
@@ -286,14 +287,16 @@ async function failWaiverClaimsDropping(
       claim.details && typeof claim.details === 'object' && !Array.isArray(claim.details)
         ? claim.details
         : {};
-    await tx.teamAction.updateMany({
+    const { count } = await tx.teamAction.updateMany({
       where: { id: claim.id, status: 'PENDING' },
       data: {
         status: 'REJECTED',
         processedAt: new Date(),
-        details: { ...details, failureReason: PLAYER_BITTEN },
+        // The claim's coach reads this, so it is words, not the code.
+        details: { ...details, failureReason: 'The player to drop changed teams in a bite' },
       },
     });
+    if (count === 1) await writeWaiverNotice(tx, claim.id);
   }
 }
 
