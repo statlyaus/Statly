@@ -444,14 +444,17 @@ export class DraftRepository {
         league: {
           include: { settings: true, members: { select: LEAGUE_MANAGER_MEMBER_SELECT } },
         },
+        // Narrow on purpose: every draft command reads this, and a member row can hold a large logo.
         orders: {
           orderBy: { slot: 'asc' },
-          include: {
+          select: {
+            slot: true,
+            memberId: true,
             member: {
-              include: {
-                user: {
-                  select: { displayName: true, email: true },
-                },
+              select: {
+                role: true,
+                userId: true,
+                user: { select: { displayName: true, email: true } },
               },
             },
           },

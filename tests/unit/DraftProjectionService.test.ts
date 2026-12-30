@@ -126,6 +126,12 @@ describe('DraftProjectionService', () => {
     expect(prismaMock.draft.findFirst.mock.calls[0]?.[0]?.include).not.toHaveProperty(
       'preDraftQueues'
     );
+    // A member row can hold a large uploaded logo, so neither the picks nor the order load it.
+    const { picks, orders } = prismaMock.draft.findFirst.mock.calls[0]![0].include;
+    for (const member of [picks.include.member, orders.select.member]) {
+      expect(member).toHaveProperty('select');
+      expect(member.select).not.toHaveProperty('teamLogoUrl');
+    }
     expect(snapshot?.state.participants[0]).not.toHaveProperty('queue');
     // The draft always auto-picks on expiry, so the room no longer gets a league switch for it.
     expect(snapshot?.state).not.toHaveProperty('autoPickAllowed');

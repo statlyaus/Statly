@@ -306,6 +306,13 @@ duplicates, rejects conflicting duplicates or gaps, and advances its cursor only
 the commit is valid. Any malformed envelope, sequence gap, buffer overflow, or incomplete baseline
 abandons that generation and starts a fresh snapshot cycle.
 
+Only a live `draft:started` carries the whole board (`data.state`), which the web client reads to find kept
+players. Every other event is sent without it, live as in replay: the event already says what changed,
+and repeating every pick after each pick grows with the draft. The server still builds the
+authoritative state for each state intent and refuses to publish an event that disagrees with it. The
+v1 `draft:state` Pub/Sub message keeps its shape with empty `picks` and `participants`, because
+servers on older code require both arrays and none reads them.
+
 One generation owns shared draft state at a time. After a v2 acknowledgement wins, v1 snapshots and
 shared v1 deltas cannot mutate the draft. Private queue/watchlist updates remain actor-scoped and are
 hydrated only after the winning shared baseline. A client may fall back to v1 only before v2 ownership

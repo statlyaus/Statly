@@ -27,7 +27,6 @@ const basePick = {
     userId: 'user-1',
     displayName: 'Statly Dev Tester',
     teamName: 'Statly Dev Tester',
-    teamLogoUrl: null,
     role: 'OWNER',
     slot: 1,
   },
@@ -234,6 +233,73 @@ describe('draft history read model helpers', () => {
     });
     expect(detail?.participants[1]?.teamLogoUrl).toBeNull();
     expect(detail?.participants[1]).not.toHaveProperty('teamLogoFraming');
+  });
+
+  it('keeps logos on the teams and off every pick, in the answer and in the query', async () => {
+    const logo = `data:image/webp;base64,${'A'.repeat(200)}`;
+    const member = {
+      id: 'member-1',
+      userId: 'user-1',
+      teamName: 'Team One',
+      teamLogoUrl: logo,
+      teamLogoPositionX: 30,
+      teamLogoPositionY: 50,
+      teamLogoZoom: 1,
+      role: 'MANAGER',
+      draftSlot: 1,
+      user: { id: 'user-1', displayName: 'One', email: null },
+    };
+    const pick = (overall: number) => ({
+      id: `pick-${overall}`,
+      overall,
+      round: overall,
+      slot: 1,
+      auto: false,
+      madeAt: new Date('2026-06-01T00:00:00.000Z'),
+      memberId: 'member-1',
+      member,
+      player: { id: `player-${overall}`, name: 'Player', position: 'MID', club: 'Carlton' },
+    });
+    const record = {
+      id: 'draft-1',
+      leagueId: 'league-1',
+      status: 'COMPLETED',
+      totalPicks: 2,
+      createdAt: new Date('2026-06-01T00:00:00.000Z'),
+      startedAt: null,
+      completedAt: null,
+      league: {
+        name: 'AFL Legends',
+        categoriesJson: [],
+        settings: { rosterSize: 2, benchSize: 0 },
+        members: [member],
+      },
+      orders: [{ memberId: 'member-1', slot: 1 }],
+      picks: [pick(1), pick(2)],
+    };
+    const findFirst = vi.fn().mockResolvedValue(record);
+    const findMany = vi.fn().mockResolvedValue([record]);
+    const db = { draft: { findFirst, findMany } };
+
+    const detail = await getDraftHistoryDetail(db as never, 'user-1', 'draft-1');
+    const list = await getDraftHistoryList(db as never, 'user-1');
+
+    expect(detail?.timeline[0]?.member).toEqual({
+      id: 'member-1',
+      userId: 'user-1',
+      displayName: 'One',
+      teamName: 'Team One',
+      role: 'MANAGER',
+      slot: 1,
+    });
+    // Once per team, however many picks the team made.
+    expect(JSON.stringify(detail).split(logo)).toHaveLength(2);
+    expect(JSON.stringify(list).split(logo)).toHaveLength(2);
+    for (const query of [findFirst, findMany]) {
+      const pickMember = query.mock.calls[0]?.[0].include.picks.include.member;
+      expect(pickMember).toHaveProperty('select');
+      expect(pickMember.select).not.toHaveProperty('teamLogoUrl');
+    }
   });
 
   it('supports selected-league scoping at the Prisma read boundary', () => {

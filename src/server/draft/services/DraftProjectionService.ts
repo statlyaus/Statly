@@ -120,18 +120,18 @@ export class DraftProjectionService {
               members: { select: LEAGUE_MANAGER_MEMBER_SELECT },
             },
           },
+          // Narrow on purpose, here and on each pick: a member row can hold a large uploaded logo.
           orders: {
             orderBy: { slot: 'asc' },
-            include: {
+            select: {
+              memberId: true,
+              slot: true,
               member: {
-                include: {
-                  user: {
-                    select: {
-                      id: true,
-                      displayName: true,
-                      email: true,
-                    },
-                  },
+                select: {
+                  userId: true,
+                  role: true,
+                  teamName: true,
+                  user: { select: { displayName: true, email: true } },
                 },
               },
             },
@@ -148,14 +148,10 @@ export class DraftProjectionService {
                 },
               },
               member: {
-                include: {
-                  user: {
-                    select: {
-                      id: true,
-                      displayName: true,
-                      email: true,
-                    },
-                  },
+                select: {
+                  userId: true,
+                  teamName: true,
+                  user: { select: { displayName: true, email: true } },
                 },
               },
             },
