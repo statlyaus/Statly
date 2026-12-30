@@ -108,9 +108,9 @@ resource "google_cloud_scheduler_job" "cron" {
 }
 
 # Launch the statly-etl Cloud Run Job during AFL match windows (Thu-Mon Melbourne) instead of
-# running a container 24/7. Each execution stops itself after 6 hours; the
-# evening one stays until the last night game's stats window closes (11 hours at most). Monday is in
-# the list for public-holiday games (Easter Monday, King's Birthday). Round 1 of 2027 opens on a
+# running a container 24/7. Each execution stops itself early when no game is on, else after 6 hours;
+# the evening one stays until the last night game's stats window closes (11 hours at most). Monday is
+# in the list for public-holiday games (Easter Monday, King's Birthday). Round 1 of 2027 opens on a
 # Wednesday, the only one in the published rounds, so it gets one dated run rather than a weekly one.
 locals {
   etl_schedules = {
