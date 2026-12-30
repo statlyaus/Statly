@@ -145,7 +145,8 @@ initialization with IndexedDB persistence; it must not import the browser bounda
 `src/lib/etlIntegration.ts` holds only the ETL record types and the transform into the legacy
 player-stat format; it no longer reads Firestore. Server ETL reads go through PostgreSQL
 (`AflMatch`, `AflMatchResult`, and `PlayerMatchStat`) via `src/server/etl/etlRoundData.ts`, and the
-Match Centre (`/matches`) reads `GET /api/matches/live` over the same module.
+Match Centre (`/matches`) reads live player stats from `GET /api/matches/live` over the same module.
+Its matches and scores are the AFL fixture's (`src/server/aflFixture/loadFixture.ts`).
 
 Firestore is not the long-term authority for transactional fantasy state. Every remaining fallback or
 dual-write path needs an owner, parity check, removal condition, and failure policy. A projection

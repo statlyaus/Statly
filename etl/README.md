@@ -20,8 +20,8 @@ fetch_fw_results.R → NDJSON stdout → fetchPipeline.ts → resultIngest.ts �
 - `fixtureIngest.ts` turns those rows into `AflMatch` rows (`matchUid`
   `<season>-R<round>-<HOME>-<AWAY>`, `season`, `roundNumber`, `homeTeam`, `awayTeam`, `venue`,
   `startTimeUtc`, `status`, `confirmedByeTeamsJson`). Lineup locks, competition round timing, live
-  matchup totals, the `/matches/[round]` page and `GET /api/matches`, `liveGuard.ts` and the stats
-  processor's live gate all read this table.
+  matchup totals, the AFL fixture (`/fixture`) and Match Centre (`/matches`), `liveGuard.ts` and the
+  stats processor's live gate all read this table.
   - Footywire prints start times in the venue's local time (fitzRoy labels them UTC). Each venue maps
     to its time zone; an unknown venue fails the run.
   - `status` is `final` for the first N games of the season, where N is Footywire's posted-stats count

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import LeaderboardPage from '@/app/(app)/leaderboard/page';
+import RoundMatchesPage from '@/app/(app)/matches/[round]/page';
 import PlayerAnalysisPage from '@/app/(app)/player-analysis/page';
 import PlayerRankingsPage from '@/app/(app)/player-rankings/page';
 import RostersPage from '@/app/(app)/rosters/page';
@@ -84,6 +85,14 @@ describe('retired routes redirect on the server', () => {
 
   it('sends /player-rankings to the nine-category rankings', async () => {
     await expect(redirectTarget(() => PlayerRankingsPage())).resolves.toBe('/rankings');
+  });
+
+  it('sends /matches/[round] to that round of the AFL fixture', async () => {
+    const matches = (round: string) => () =>
+      RoundMatchesPage({ params: Promise.resolve({ round }) });
+    await expect(redirectTarget(matches('24'))).resolves.toBe('/fixture?round=24');
+    await expect(redirectTarget(matches('0'))).resolves.toBe('/fixture?round=0');
+    await expect(redirectTarget(matches('next'))).resolves.toBe('/fixture');
   });
 
   it('sends /leaderboard?league= to that league standings tab when the viewer is a member', async () => {

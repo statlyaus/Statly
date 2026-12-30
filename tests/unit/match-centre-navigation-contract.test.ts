@@ -33,14 +33,12 @@ describe('live scoring and AFL match route ownership', () => {
     expect(liveScoringPage).not.toContain('LiveScoringMatchup');
   });
 
-  it('keeps one page title above the reusable live match section', () => {
+  it('titles the page once', () => {
     const matchesPage = readRepoFile('src/app/(app)/matches/page.tsx');
     const realTimeMatchCenter = readRepoFile('src/components/advanced/RealTimeMatchCenter.tsx');
 
     expect(matchesPage).toContain('<h1 className="heading-page">Match Centre</h1>');
-    expect(realTimeMatchCenter).toContain(
-      '<h2 className="heading-section text-foreground">Live Match Centre</h2>'
-    );
+    expect(realTimeMatchCenter).not.toContain('Match Centre</h2>');
     expect(realTimeMatchCenter).not.toContain('<h1');
   });
 

@@ -24,7 +24,6 @@ function listClasses(source: string): string[] {
 const TEXT_LISTS = [
   'components/aflTradeStory/TradePlayerCards.tsx',
   'components/draft/OutcomeAcquisitionCard.tsx',
-  'components/RoundMatches.tsx',
   'components/league/standings/StandingsTeamDetail.tsx',
 ];
 

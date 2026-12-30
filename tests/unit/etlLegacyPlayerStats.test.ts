@@ -45,6 +45,13 @@ describe('Match Centre player stats', () => {
     expect(player.hitouts).toBe(9);
   });
 
+  it('carries the Statly player when the stat row is linked to one', () => {
+    expect(transformToLegacyPlayerStats([row({})])[0].playerId).toBeNull();
+    expect(transformToLegacyPlayerStats([{ ...row({}), player_id: 'player-1' }])[0].playerId).toBe(
+      'player-1'
+    );
+  });
+
   it('keeps an unreported stat as null, not 0, and computes no points score', () => {
     const [player] = transformToLegacyPlayerStats([row({ goals: 0, tackles: null })]);
 
