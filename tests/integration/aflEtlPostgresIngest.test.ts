@@ -21,7 +21,11 @@ import {
 import { pgFixtureStore } from '../../etl/fixtureStore';
 import type { PlayerRow } from '../../etl/normalizePlayerRow';
 import { ingestPlayerStatRows } from '../../etl/processFootywireData';
-import { recordAbandonedResult } from '../../etl/resultIngest';
+import {
+  ingestResultRows,
+  recordAbandonedResult,
+  type ResultSourceRow,
+} from '../../etl/resultIngest';
 import { pgResultStore } from '../../etl/resultStore';
 import { pgStatsStore } from '../../etl/statsStore';
 import { validateMatch } from '../../etl/validateMatchData';
@@ -187,6 +191,49 @@ describe('AFL ETL PostgreSQL fixture & player stat ingest', () => {
     expect(windowMatches.some((match) => match.status === 'final')).toBe(true);
   });
 
+  it('names the started matches with no current result, and recent stored ones to re-read', async () => {
+    await ingestFixtureRows(FIXTURE_ROWS, {
+      now: new Date('1902-03-26T00:00:00Z'),
+      readStored: (season) => fixtureStore.readStored(season),
+      write: (matches) => fixtureStore.write(matches),
+    });
+    const deps = { store: pgResultStore(pool), fetchedAt: new Date('1902-03-26T00:00:00Z') };
+    const result = (overrides: Partial<ResultSourceRow> = {}): ResultSourceRow => ({
+      season: SEASON,
+      match_id: '90201',
+      round_label: 'Round 1',
+      home_team: 'Collingwood', // Footywire has the clubs the other way round.
+      away_team: 'Carlton',
+      home_points: 80,
+      away_points: 90,
+      date: '1902-03-20',
+      last_home_and_away_round: 24,
+      ...overrides,
+    });
+    const named = async (recheckSince = '1902-03-19T00:00:00Z') =>
+      (await fixtureStore.readResultMatches(SEASON, recheckSince, '1902-03-26T00:00:00Z'))
+        .map((match) => `${match.matchUid} ${match.stored}`)
+        .sort();
+    const [carlton, geelong] = [`${SEASON}-R1-CAR-COL`, `${SEASON}-R1-GEE-HAW`];
+    expect(await named()).toEqual([`${carlton} false`, `${geelong} false`]);
+
+    // The same clubs in another round do not count.
+    await ingestResultRows([result({ round_label: 'Round 2', match_id: '90202' })], deps);
+    expect(await named()).toEqual([`${carlton} false`, `${geelong} false`]);
+
+    // Stored once, then corrected: one current row, listed once, and only inside the recheck window.
+    await ingestResultRows([result()], deps);
+    await ingestResultRows([result({ home_points: 81 })], deps);
+    expect(await named()).toEqual([`${carlton} true`, `${geelong} false`]);
+    expect(await named('1902-03-22T00:00:00Z')).toEqual([`${geelong} false`]);
+
+    await recordAbandonedResult(
+      { season: SEASON, round: 1, homeTeam: 'Geelong', awayTeam: 'Hawthorn' },
+      deps
+    );
+    expect(await named()).toEqual([`${carlton} true`]);
+  });
+
   it('ingests PlayerMatchStat atomically, links only verified identities, and validates matches', async () => {
     await ingestFixtureRows(FIXTURE_ROWS, {
       now: new Date('1902-03-21T00:00:00Z'),
@@ -244,7 +291,7 @@ describe('AFL ETL PostgreSQL fixture & player stat ingest', () => {
     // The live guard asks for started matches without stats, and recent ones to re-read.
     const uids = async (recheckSince: string, now = '1902-03-26T00:00:00Z') =>
       (await fixtureStore.readStatsMatches(SEASON, recheckSince, now))
-        .map((match) => `${match.matchUid} ${match.hasStats}`)
+        .map((match) => `${match.matchUid} ${match.stored}`)
         .sort();
     const [stats, missing] = [`${SEASON}-R1-CAR-COL true`, `${SEASON}-R1-GEE-HAW false`];
     expect(await uids('1902-03-19T00:00:00Z')).toEqual([stats, missing]);
@@ -262,7 +309,7 @@ describe('AFL ETL PostgreSQL fixture & player stat ingest', () => {
       awayTeam: 'Collingwood',
       startsAt: expect.any(Date),
       status: 'final',
-      hasStats: true,
+      stored: true,
     });
     const storedMatch = await prisma.aflMatch.findUniqueOrThrow({
       where: { matchUid: `${SEASON}-R1-CAR-COL` },

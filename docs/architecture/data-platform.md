@@ -228,18 +228,22 @@ The No Losers format (epic #1290) scores a player by his club's official result,
 every AFL match result in the fantasy PostgreSQL table `AflMatchResult`. Results are season-scoped
 shared data: one row serves every league, and no league id is on it.
 
-`etl/fetch_fw_results.R` reads them with fitzRoy `fetch_results(source = "footywire")`, at the same
-pin as the stats fetch. fitzRoy does not return Footywire's match id, so the script reads Footywire's
-season match list before and after the fetch and refuses the run if it changed (a match posted
-mid-run could misalign ids and rows). Finals are numbered on from the season's last home-and-away
+`etl/fetch_fw_results.R` reads them through fitzRoy's Footywire results reader, at the same pin as the
+stats fetch: the matches the live guard names, one page each, or the whole season. fitzRoy does not
+return Footywire's match id, so the script takes the ids from Footywire's season match list, reads that
+list before and after the fetch, and refuses the run if it changed. Finals are numbered on from the
+season's last home-and-away
 round, as the fixture and stats are. `etl/resultIngest.ts` validates the batch, and
 `etl/resultStore.ts` writes it in one transaction under a per-season advisory lock. The ETL image has
 no Prisma client, so the store writes SQL through `pg`; the schema is Prisma's, and an integration
-test runs the store against the migrated database. The live guard (`etl/liveGuard.ts`) runs the
-ingest for Footywire's last 18 matches every 10 minutes while a stats window is open, and for the
-whole season every 6 hours outside one while a game started in the last 7 days, so a correction to
-an older game is ingested too (`etl/resultRefresh.ts`, #1315). In the off-season and other breaks of
-more than 7 days the season sweep does not run (owner decision 2026-11-15); it needs `DATABASE_URL`.
+test runs the store against the migrated database. The live guard (`etl/liveGuard.ts`) runs
+the ingest on the same schedule as player stats (`etl/statsRefresh.ts`): for a match with no current
+result once the fixture marks it final, or 4 hours after its start, and again in each evening run for 7
+days to pick up corrections. Results land within about 15 minutes of Footywire posting them.
+
+A correction to an older game comes with the season sweep (#1315), which re-reads every match in the
+Monday and Thursday evening runs (`etl/resultRefresh.ts`). In the off-season and other breaks of more
+than 7 days it does not run (owner decision 2026-11-15).
 
 Each row records season, round, Footywire match id (`matchId`), the fixture's `matchUid` (the id
 player stat rows carry, so a stat row resolves to its own game's result; the join is by season,
@@ -256,8 +260,9 @@ an earlier version (A, then B, then A) supersedes B with a third row; the old ro
 scoring job ([league competition rules](../product/league-competition-rules.md#standings-and-finals)).
 
 Ingestion fails closed. A fitzRoy failure, a missing column, an unknown club or round, a score that
-is not a whole number, a duplicate match, or output that ends before the script's end-of-results line
-rejects the whole batch and writes nothing. There is no mock or fallback source. Footywire posts a
+is not a whole number, a duplicate match, a result for a match that was not asked for, one missing that
+was posted, or output that ends before the script's end-of-results line rejects the whole batch and
+writes nothing. There is no mock or fallback source. Footywire posts a
 match page only for a played match, so every ingested row is `FINAL`; an abandoned game is recorded
 by an operator with `npm run record-abandoned` in `etl/`, under a match id of its own. A score that
 Footywire posts for the game later is matched to that row by season, round and clubs, and supersedes it.

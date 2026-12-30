@@ -4,7 +4,7 @@ import { pipeline } from 'stream/promises';
 
 const DEFAULT_TIMEOUT_MS = 5 * 60 * 1000;
 
-/** One match for `fetch_fw_round.R` to read, named as `AflMatch` names it. */
+/** One match for `fetch_fw_round.R` or `fetch_fw_results.R` to read, named as `AflMatch` names it. */
 type RequestedMatch = { matchUid: string; round: number; home: string; away: string };
 
 type FetchPipelineOptions = {
@@ -161,12 +161,19 @@ async function runRPipeline(spec: RPipelineSpec): Promise<void> {
   }
 }
 
+/** An empty list must not reach a fetcher, which would read the whole season. */
+function assertSomeRequested(matches: readonly RequestedMatch[] | undefined): void {
+  if (matches?.length === 0) throw new Error('No matches were requested');
+}
+
+const matchUidList = (matches: readonly RequestedMatch[] | undefined): string =>
+  matches ? JSON.stringify(matches.map((match) => match.matchUid)) : '';
+
 async function runFetchPipeline(options: FetchPipelineOptions): Promise<void> {
   const { etlRoot, fetcher, processor } = resolveEtlRuntimePaths();
   const round = options.round === undefined ? '' : String(options.round);
   const { matches } = options;
-  // An empty list must not reach the fetcher, which would read the whole season.
-  if (matches?.length === 0) throw new Error('No matches were requested');
+  assertSomeRequested(matches);
 
   await runRPipeline({
     etlRoot,
@@ -175,7 +182,7 @@ async function runFetchPipeline(options: FetchPipelineOptions): Promise<void> {
     processor,
     env: {
       BACKFILL_MODE: options.backfillMode ? 'true' : 'false',
-      STATS_MATCHES: matches ? JSON.stringify(matches.map((match) => match.matchUid)) : '',
+      STATS_MATCHES: matchUidList(matches),
     },
     label: 'Footywire',
     timeoutMs: resolveFetchPipelineTimeout(options),
@@ -223,25 +230,24 @@ function resolveResultRuntimePaths(runtimeDirectory: string = __dirname) {
 }
 
 /**
- * Store a season's AFL match results (optionally only Footywire's last N matches) in the fantasy
- * PostgreSQL `AflMatchResult` table. Fails closed: any fetch, parse or write failure writes nothing.
+ * Store a season's AFL match results, or only the named matches', in the fantasy PostgreSQL
+ * `AflMatchResult` table. Fails closed: any fetch, parse or write failure writes nothing.
  */
 async function runResultPipeline(options: {
   season: number | string;
-  lastMatches?: number;
+  matches?: readonly RequestedMatch[];
   timeoutMs?: number | null;
 }): Promise<void> {
   const { etlRoot, fetcher, processor } = resolveResultRuntimePaths();
+  const { matches } = options;
+  assertSomeRequested(matches);
 
   await runRPipeline({
     etlRoot,
     fetcher,
-    fetcherArgs: [
-      String(options.season),
-      options.lastMatches === undefined ? '' : String(options.lastMatches),
-    ],
+    fetcherArgs: [String(options.season), ...(matches ? ['', JSON.stringify(matches)] : [])],
     processor,
-    env: {},
+    env: { RESULT_MATCHES: matchUidList(matches) },
     label: 'Footywire results',
     timeoutMs: resolveFetchPipelineTimeout({
       season: options.season,

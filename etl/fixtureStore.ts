@@ -25,15 +25,16 @@ export type StoredAflMatchRow = {
   dataSource: string;
 };
 
-/** A started match whose player stats may need fetching (`etl/statsRefresh.ts`). */
-export type StatsMatch = {
+/** A started match whose player stats or result may need fetching (`etl/statsRefresh.ts`). */
+export type StartedMatch = {
   matchUid: string;
   roundNumber: number;
   homeTeam: string;
   awayTeam: string;
   startsAt: Date;
   status: FixtureMatchStatus;
-  hasStats: boolean;
+  /** Whether the database already has what is being fetched. */
+  stored: boolean;
 };
 
 export interface FixtureStore {
@@ -49,7 +50,20 @@ export interface FixtureStore {
    * The season's started matches that have no player stats, and those with stats that started since
    * `recheckSinceIso`. A game recorded as abandoned (`recordAbandonedResult.ts`) never gets stats.
    */
-  readStatsMatches(season: number, recheckSinceIso: string, nowIso: string): Promise<StatsMatch[]>;
+  readStatsMatches(
+    season: number,
+    recheckSinceIso: string,
+    nowIso: string
+  ): Promise<StartedMatch[]>;
+  /**
+   * The same for results: `stored` means a current `AflMatchResult`. An abandoned game is left to the
+   * season sweep, which supersedes its record if Footywire posts a score.
+   */
+  readResultMatches(
+    season: number,
+    recheckSinceIso: string,
+    nowIso: string
+  ): Promise<StartedMatch[]>;
 }
 
 function toStoredRecord(row: StoredAflMatchRow): Record<string, unknown> {
@@ -68,25 +82,55 @@ function toStoredRecord(row: StoredAflMatchRow): Record<string, unknown> {
   };
 }
 
+/** `r` is the current result of match `m`, whichever club it names first. */
+const CURRENT_RESULT_OF_MATCH = `r."season" = m."season" AND r."round" = m."roundNumber"
+  AND r."supersededById" IS NULL
+  AND r."homeClub" IN (m."homeTeam", m."awayTeam")
+  AND r."awayClub" IN (m."homeTeam", m."awayTeam")`;
+
+const STORED = {
+  stats: `SELECT 1 FROM "PlayerMatchStat" s WHERE s."matchUid" = m."matchUid"`,
+  result: `SELECT 1 FROM "AflMatchResult" r WHERE ${CURRENT_RESULT_OF_MATCH}`,
+};
+
 /** The matches among these that have a current result or any player stats, so were played or called off. */
 async function matchesWithRecords(client: PoolClient, matchUids: string[]): Promise<Set<string>> {
   const { rows } = await client.query<{ matchUid: string }>(
     `SELECT m."matchUid"
        FROM "AflMatch" m
       WHERE m."matchUid" = ANY($1::text[])
-        AND (EXISTS (SELECT 1 FROM "PlayerMatchStat" s WHERE s."matchUid" = m."matchUid")
-             OR EXISTS (SELECT 1 FROM "AflMatchResult" r
-                         WHERE r."season" = m."season" AND r."round" = m."roundNumber"
-                           AND r."supersededById" IS NULL
-                           AND r."homeClub" IN (m."homeTeam", m."awayTeam")
-                           AND r."awayClub" IN (m."homeTeam", m."awayTeam")))`,
+        AND (EXISTS (${STORED.stats})
+             OR EXISTS (${STORED.result}))`,
     [matchUids]
   );
   return new Set(rows.map((row) => row.matchUid));
 }
 
 export function pgFixtureStore(pool: Pool): FixtureStore {
+  const startedMatches =
+    (stored: string) => async (season: number, recheckSinceIso: string, nowIso: string) => {
+      const { rows } = await pool.query<StartedMatch>(
+        `SELECT * FROM (
+           SELECT m."matchUid", m."roundNumber", m."homeTeam", m."awayTeam", m."status",
+                  (m."startTimeUtc" AT TIME ZONE 'UTC') AS "startsAt",
+                  EXISTS (${stored}) AS "stored"
+             FROM "AflMatch" m
+            WHERE m."season" = $1
+              AND m."dataSource" <> $4
+              AND m."startTimeUtc" <= ($3::timestamptz AT TIME ZONE 'UTC')
+              AND NOT EXISTS (SELECT 1 FROM "AflMatchResult" r
+                               WHERE ${CURRENT_RESULT_OF_MATCH} AND r."status" = 'ABANDONED')
+         ) started
+         WHERE NOT "stored" OR "startsAt" >= $2::timestamptz`,
+        [season, recheckSinceIso, nowIso, UNLISTED_DATA_SOURCE]
+      );
+      return rows;
+    };
+
   return {
+    readStatsMatches: startedMatches(STORED.stats),
+    readResultMatches: startedMatches(STORED.result),
+
     async readStored(season: number) {
       const { rows } = await pool.query<StoredAflMatchRow>(
         `SELECT "matchUid", "season", "roundNumber", "homeTeam", "awayTeam", "venue",
@@ -239,29 +283,6 @@ export function pgFixtureStore(pool: Pool): FixtureStore {
         [fromIso, toIso]
       );
       return rows.length > 0;
-    },
-
-    async readStatsMatches(season: number, recheckSinceIso: string, nowIso: string) {
-      const { rows } = await pool.query<StatsMatch>(
-        `SELECT * FROM (
-           SELECT m."matchUid", m."roundNumber", m."homeTeam", m."awayTeam", m."status",
-                  (m."startTimeUtc" AT TIME ZONE 'UTC') AS "startsAt",
-                  EXISTS (SELECT 1 FROM "PlayerMatchStat" s
-                           WHERE s."matchUid" = m."matchUid") AS "hasStats"
-             FROM "AflMatch" m
-            WHERE m."season" = $1
-              AND m."dataSource" <> $4
-              AND m."startTimeUtc" <= ($3::timestamptz AT TIME ZONE 'UTC')
-              AND NOT EXISTS (SELECT 1 FROM "AflMatchResult" r
-                               WHERE r."season" = m."season" AND r."round" = m."roundNumber"
-                                 AND r."supersededById" IS NULL AND r."status" = 'ABANDONED'
-                                 AND r."homeClub" IN (m."homeTeam", m."awayTeam")
-                                 AND r."awayClub" IN (m."homeTeam", m."awayTeam"))
-         ) started
-         WHERE NOT "hasStats" OR "startsAt" >= $2::timestamptz`,
-        [season, recheckSinceIso, nowIso, UNLISTED_DATA_SOURCE]
-      );
-      return rows;
     },
   };
 }

@@ -5,9 +5,10 @@ const { tmpdir } = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
+const { buildMatchResults, completeResultRows } = require('../dist/resultIngest');
 const { completePlayerStatRows } = require('../dist/statsIngest');
 
-const FETCHER = path.join(__dirname, '..', 'fetch_fw_round.R');
+const ETL = path.join(__dirname, '..');
 const STUB = path.join(__dirname, 'fixtures', 'footywireStub.R');
 
 // fitzRoy reads the season page's biggest table only, at 100 rows or more.
@@ -44,8 +45,8 @@ const request = (round, home, away) => ({
   away,
 });
 
-/** Runs the fetcher's main() on fitzRoy's own code, with only its network calls replaced. */
-function fetchRequested(requested, { games = season(), broken = '' } = {}) {
+/** Runs a fetcher's main() on fitzRoy's own code, with only its network calls replaced. */
+function runFetcher(fetcher, args, { games = season(), broken = '', postsDuring = '' } = {}) {
   const folder = mkdtempSync(path.join(tmpdir(), 'statly-footywire-'));
   try {
     const log = path.join(folder, 'requests.log');
@@ -56,12 +57,12 @@ function fetchRequested(requested, { games = season(), broken = '' } = {}) {
       [
         '--vanilla',
         '-e',
-        `.libPaths("~/R/library"); source(${JSON.stringify(STUB)}); source(${JSON.stringify(FETCHER)}); main()`,
+        `.libPaths("~/R/library"); source(${JSON.stringify(STUB)}); source('${fetcher}'); main()`,
         '2026',
-        '',
-        JSON.stringify(requested),
+        ...args,
       ],
       {
+        cwd: ETL,
         encoding: 'utf8',
         env: {
           ...process.env,
@@ -70,6 +71,7 @@ function fetchRequested(requested, { games = season(), broken = '' } = {}) {
           STUB_SEASON: path.join(folder, 'season.json'),
           STUB_LOG: log,
           STUB_BROKEN: broken,
+          STUB_POSTS: postsDuring,
         },
       }
     );
@@ -90,6 +92,11 @@ function fetchRequested(requested, { games = season(), broken = '' } = {}) {
     rmSync(folder, { recursive: true, force: true });
   }
 }
+
+const fetchRequested = (requested, options) =>
+  runFetcher('fetch_fw_round.R', ['', JSON.stringify(requested)], options);
+const fetchResults = (requested, options) =>
+  runFetcher('fetch_fw_results.R', ['', JSON.stringify(requested)], options);
 
 const matchesIn = (rows) =>
   [...new Set(rows.map((row) => `${row.round} ${[row.team, row.opposition].sort().join(' v ')}`))]
@@ -160,4 +167,63 @@ test('every canonical club name finds its Footywire match', () => {
   const result = fetchRequested(requested, { games: season({ posted: () => false }) });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.end.not_posted.length, 9);
+});
+
+test('results: reads one page for each requested match, and the same rows as a season read', () => {
+  const requested = [
+    request(12, 'Geelong', 'Adelaide'),
+    request(11, 'West Coast', 'Western Bulldogs'),
+  ];
+  const result = fetchResults(requested);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.lines.at(-1), { end_of_results: 2, not_posted: [] });
+  assert.deepEqual(
+    [result.listPages, result.matchPages],
+    [3, 2],
+    '108 matches are posted; only the two requested ones may be read'
+  );
+  const rows = completeResultRows(result.lines);
+  assert.deepEqual(
+    buildMatchResults(rows).map((match) => match.matchUid),
+    ['2026-R11-WCE-WBD', '2026-R12-GEE-ADE']
+  );
+
+  const season = completeResultRows(runFetcher('fetch_fw_results.R', []).lines);
+  assert.equal(season.length, 108);
+  const ids = rows.map((row) => row.match_id);
+  assert.deepEqual(
+    rows,
+    season.filter((row) => ids.includes(row.match_id))
+  );
+});
+
+test('results: reports a match that is not posted, and reads only the match list for it', () => {
+  const games = season({ posted: (_game, index) => index < 106 });
+  const result = fetchResults([request(12, 'Footscray', 'West Coast')], { games });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.lines, [
+    { end_of_results: 0, not_posted: ['2026-R12-Footscray-West Coast'] },
+  ]);
+  assert.deepEqual([result.listPages, result.matchPages], [2, 0]);
+});
+
+test('results: numbers a final from the fixture', () => {
+  const games = season({ finals: [['Grand Final', 'Adelaide', 'Geelong']] });
+  const result = fetchResults([request(16, 'Adelaide', 'Geelong')], { games });
+  assert.equal(result.status, 0, result.stderr);
+  const [final] = buildMatchResults(completeResultRows(result.lines));
+  assert.deepEqual([final.round, final.matchUid], [16, '2026-R16-ADE-GEE']);
+});
+
+test('results: writes nothing when the match list changes during the fetch, or a page fails', () => {
+  const games = season({ posted: (_game, index) => index < 107 });
+  const requested = [request(12, 'Geelong', 'Adelaide')];
+  const changed = fetchResults(requested, { games, postsDuring: '11107' });
+  assert.notEqual(changed.status, 0);
+  assert.match(changed.stderr, /match list changed during the fetch/);
+  assert.deepEqual(changed.lines, []);
+
+  const failed = fetchResults(requested, { games, broken: '11099' });
+  assert.notEqual(failed.status, 0);
+  assert.deepEqual(failed.lines, []);
 });
