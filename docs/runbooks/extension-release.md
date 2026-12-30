@@ -54,11 +54,6 @@ Description:
 > You do not need an account to see ranks. The extension is free and has no ads. Statly is independent and is
 > not connected with the AFL, its clubs or the sites listed here.
 
-Do not advertise import from a screenshot until it has been checked on the live site. It needs
-`GEMINI_API_KEY` on the server, and the key must belong to a Google Cloud project with billing on. Google
-may use images sent with an unpaid key to improve its own products, which would break the Limited Use
-promise in the privacy policy.
-
 ## Privacy answers
 
 **Single purpose:** Show an AFL fantasy coach their Statly league and its player ranks while they use other
@@ -67,21 +62,21 @@ footy sites, and bring a league from one of those sites into Statly.
 | Permission                                 | Why                                                                                                                                                                          |
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `storage`                                  | Remembers the chosen league and whether ranks are on. Holds the sign-in token and a copy of the leagues, matchup and ranks until the coach disconnects or closes the browser |
-| `activeTab`                                | Reads the ladder on the current tab, or takes a picture of it, only after the coach opens the extension and chooses that import                                              |
+| `activeTab`                                | Reads the ladder on the current tab only after the coach opens the extension and chooses the import                                                                          |
 | `scripting`                                | Runs that one read of the ladder                                                                                                                                             |
-| `https://fantasy.statly.com.au/*`          | Loads the coach's league and player ranks, connects the extension when they press Connect on Statly, and receives the picture for a screenshot import                        |
+| `https://fantasy.statly.com.au/*`          | Loads the coach's league and player ranks, and connects the extension when they press Connect on Statly                                                                      |
 | The seven footy sites in `content_scripts` | Finds player names on the page and puts a rank beside each. Names are matched in the browser, and Statly is not told the page                                                |
 
 **Remote code:** no. Every script is in the package.
 
 Data collected, all of it only for the features above:
 
-| Dashboard data type                 | Answer | What it is                                                                                                  |
-| ----------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------- |
-| Personally identifiable information | Yes    | Coach names on a ladder the coach imports                                                                   |
-| Authentication information          | Yes    | A Statly sign-in token that lasts about an hour                                                             |
-| Website content                     | Yes    | League, team and coach names and ladder positions from an imported ladder, or a picture of it when they ask |
-| Everything else                     | No     | No browsing history, activity, location, messages, health or payment details                                |
+| Dashboard data type                 | Answer | What it is                                                                        |
+| ----------------------------------- | ------ | --------------------------------------------------------------------------------- |
+| Personally identifiable information | Yes    | Coach names on a ladder the coach imports                                         |
+| Authentication information          | Yes    | A Statly sign-in token that lasts about an hour                                   |
+| Website content                     | Yes    | League, team and coach names and ladder positions from a ladder the coach imports |
+| Everything else                     | No     | No browsing history, activity, location, messages, health or payment details      |
 
 Tick all three statements: data is not sold, not used for anything unrelated, and not used for credit
 decisions. Privacy policy: `https://statly.com.au/privacy`, which also carries the Limited Use statement.

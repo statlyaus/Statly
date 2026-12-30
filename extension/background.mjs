@@ -1,5 +1,3 @@
-import { buildStatlyImportUrl } from './lib/leagueTableExtractor.mjs';
-
 const DEFAULT_STATLY_ORIGIN = 'https://fantasy.statly.com.au';
 const ALLOWED_STATLY_ORIGINS = new Set(['https://fantasy.statly.com.au', 'http://localhost:3000']);
 const CACHE_TTL_MS = 3 * 60 * 1000;
@@ -240,46 +238,6 @@ async function requestContextData({ prefs, session, loadKey }) {
   return { connected, problem, cachedAt: now, prefs, context };
 }
 
-async function runScreenshotFallbackImport() {
-  const prefs = await getPrefs();
-  const session = await getSessionAuth();
-  if (!session.authHeader) {
-    throw new Error('Connect your Statly account first to use AI screenshot import.');
-  }
-
-  const imageDataUrl = await chrome.tabs.captureVisibleTab({ format: 'jpeg', quality: 85 });
-  const response = await fetch(`${prefs.statlyOrigin}/api/leagues/migration-screenshot`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: session.authHeader,
-    },
-    body: JSON.stringify({ imageDataUrl }),
-  });
-
-  const payload = await response.json().catch(() => null);
-  if (!response.ok || !payload?.success || !payload?.data) {
-    throw new Error(
-      payload?.error || 'Could not extract teams from that screenshot. Try copying the ladder text.'
-    );
-  }
-
-  const teams = Array.isArray(payload.data.slots)
-    ? payload.data.slots.map((slot) => ({
-        rank: slot.prevFinishRank ?? null,
-        teamName: slot.teamName,
-        coachName: slot.placeholderCoach ?? null,
-      }))
-    : [];
-
-  const targetUrl = buildStatlyImportUrl(prefs.statlyOrigin, {
-    leagueName: payload.data.leagueName ?? null,
-    teams,
-  });
-  await chrome.tabs.create({ url: targetUrl });
-  return { teamCount: teams.length };
-}
-
 function getVerifiedSenderStatlyOrigin(sender) {
   if (!sender?.tab) return null;
   const rawUrl = sender.url || sender.tab.url || '';
@@ -392,16 +350,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           matchup: state.context.matchup || null,
           players: state.context.players || [],
         });
-        return;
-      }
-
-      case 'SCREENSHOT_FALLBACK_IMPORT': {
-        if (sender?.tab) {
-          sendResponse({ ok: false, error: 'Forbidden sender.' });
-          return;
-        }
-        const result = await runScreenshotFallbackImport();
-        sendResponse({ ok: true, ...result });
         return;
       }
 

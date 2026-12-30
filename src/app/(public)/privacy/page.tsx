@@ -141,11 +141,6 @@ export default function PrivacyPolicyPage() {
             for the league, team and coach names and the ladder positions. They stay in your browser
             until you create the league on Statly.
           </li>
-          <li>
-            If you choose to import from a screenshot instead, the extension sends us a picture of
-            the part of the page you can see. Google&apos;s Gemini service reads it, as described
-            above.
-          </li>
         </ul>
         <p>
           We use what the extension handles only for these features. We do not sell it or use it for

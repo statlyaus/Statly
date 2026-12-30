@@ -326,8 +326,3 @@ body {
   color: var(--muted);
   font-size: 11px;
 }
-
-/* Last, so that a class that sets `display` does not show an element marked hidden. */
-[hidden] {
-  display: none;
-}
