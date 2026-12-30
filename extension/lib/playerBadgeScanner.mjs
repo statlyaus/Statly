@@ -12,7 +12,6 @@ const FORBIDDEN_ANCESTOR_TAGS = new Set([
 ]);
 
 const BADGE_ATTR = 'data-statly-companion-badge';
-const SCANNED_PARENT_ATTR = 'data-statly-companion-annotated';
 const CARD_ATTR = 'data-statly-companion-card';
 const CARD_ID = 'statly-companion-hover-card';
 
@@ -313,7 +312,7 @@ function isInsideForbiddenAncestor(node, stopRoot) {
   let current = node.parentElement;
   while (current && current !== stopRoot.parentElement) {
     if (FORBIDDEN_ANCESTOR_TAGS.has(current.tagName)) return true;
-    if (current.hasAttribute(BADGE_ATTR) || current.hasAttribute(SCANNED_PARENT_ATTR)) return true;
+    if (current.hasAttribute(BADGE_ATTR) || current.hasAttribute(CARD_ATTR)) return true;
     if (current.isContentEditable) return true;
     current = current.parentElement;
   }
@@ -334,7 +333,8 @@ function findSharedNames(players) {
 
 /**
  * Scans `root` for full "First Last" AFL player names (requiring >= 2 tokens to avoid bare-surname
- * false positives) and appends idempotent, XSS-safe 9-Cat + league availability pills.
+ * false positives) and appends idempotent, XSS-safe 9-Cat + league availability pills. A pill whose
+ * name the page has since changed is removed first. `maxBadges` counts the pills already there.
  */
 export function annotatePlayerBadgesInRoot(root, players, options = {}) {
   if (!root || !Array.isArray(players) || players.length === 0) return 0;
@@ -357,81 +357,95 @@ export function annotatePlayerBadgesInRoot(root, players, options = {}) {
   if (patternEntries.length === 0) return 0;
 
   patternEntries.sort((a, b) => b.length - a.length);
-  const matcher = new RegExp(`\\b(${patternEntries.map((p) => p.source).join('|')})\\b`, 'i');
+  // Not before a hyphen and a letter: "Sam Taylor-Walker" is not Sam Taylor.
+  const matcher = new RegExp(
+    `\\b(${patternEntries.map((p) => p.source).join('|')})\\b(?![-‐‑]\\p{L})`,
+    'giu'
+  );
 
-  const maxBadges = options.maxBadges ?? 250;
-  const walker = doc.createTreeWalker(root, 4 /* NodeFilter.SHOW_TEXT */);
-  const candidates = [];
-
-  let current = walker.nextNode();
-  while (current) {
-    const text = current.nodeValue || '';
-    if (text.trim().length >= 5 && !isInsideForbiddenAncestor(current, root)) {
-      const match = matcher.exec(text);
-      if (match) {
-        const matchedPlayer = playerByLowerName.get(normalizeFullName(match[1]).toLowerCase());
-        if (matchedPlayer) {
-          candidates.push({
-            textNode: current,
-            matchIndex: match.index,
-            matchText: match[1],
-            player: matchedPlayer,
-          });
-        }
+  const maxBadges = options.maxBadges ?? 1000;
+  const textNodesIn = (within) => {
+    const walker = doc.createTreeWalker(within, 4 /* NodeFilter.SHOW_TEXT */);
+    const nodes = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node.nodeValue.trim().length >= 5 && !isInsideForbiddenAncestor(node, root)) {
+        nodes.push(node);
       }
     }
-    current = walker.nextNode();
-  }
+    return nodes;
+  };
+  // Not matchAll: it copies this very long pattern for every text node, which made scans 30 times slower.
+  const findNames = (text) => {
+    const names = [];
+    matcher.lastIndex = 0;
+    for (let match = matcher.exec(text); match; match = matcher.exec(text)) {
+      const player = playerByLowerName.get(normalizeFullName(match[1]).toLowerCase());
+      if (player) names.push({ player, end: matcher.lastIndex });
+    }
+    return names;
+  };
+  /** The player a badge stands beside: the first in the link before it, or the name the text ends on. */
+  const playerBefore = (badge) => {
+    const before = badge.previousSibling;
+    if (before?.nodeType === 3 /* Node.TEXT_NODE */) {
+      const last = findNames(before.nodeValue).at(-1);
+      return last?.end === before.nodeValue.length ? last.player : null;
+    }
+    if (before?.nodeType !== 1 || !before.matches('a')) return null;
+    return textNodesIn(before).flatMap((node) => findNames(node.nodeValue))[0]?.player ?? null;
+  };
 
-  let injected = 0;
-  for (const item of candidates) {
-    if (injected >= maxBadges) break;
-    const parent = item.textNode.parentElement;
-    if (!parent || parent.hasAttribute(SCANNED_PARENT_ATTR)) continue;
-
-    const badge = createBadgeElement(doc, item.player, options);
-
-    const enclosingLink = parent.closest('a');
-    if (enclosingLink && root.contains(enclosingLink)) {
-      if (
-        enclosingLink.nextElementSibling &&
-        enclosingLink.nextElementSibling.hasAttribute(BADGE_ATTR)
-      ) {
-        continue;
-      }
-      enclosingLink.setAttribute(SCANNED_PARENT_ATTR, '1');
-      enclosingLink.insertAdjacentElement('afterend', badge);
-      injected += 1;
+  let badgeCount = 0;
+  for (const badge of Array.from(root.querySelectorAll(`[${BADGE_ATTR}]`))) {
+    if (String(playerBefore(badge)?.id) === badge.getAttribute(BADGE_ATTR)) {
+      badgeCount += 1;
       continue;
     }
-
-    const fullText = item.textNode.nodeValue || '';
-    const splitAt = item.matchIndex + item.matchText.length;
-    const afterText = fullText.slice(splitAt);
-    item.textNode.nodeValue = fullText.slice(0, splitAt);
-    parent.setAttribute(SCANNED_PARENT_ATTR, '1');
-
-    const afterNode = afterText ? doc.createTextNode(afterText) : null;
-    if (item.textNode.nextSibling) {
-      parent.insertBefore(badge, item.textNode.nextSibling);
-      if (afterNode) parent.insertBefore(afterNode, badge.nextSibling);
-    } else {
-      parent.appendChild(badge);
-      if (afterNode) parent.appendChild(afterNode);
-    }
-    injected += 1;
+    // Its hover card would otherwise stay open: a removed badge gets no mouseleave.
+    if (badge.hasAttribute('aria-describedby')) hideHoverCard(doc, badge);
+    badge.remove();
   }
 
-  return injected;
+  const isBadge = (node) => node?.nodeType === 1 && node.hasAttribute(BADGE_ATTR);
+  const seenLinks = new Set();
+  const additions = [];
+  for (const textNode of textNodesIn(root)) {
+    const names = findNames(textNode.nodeValue);
+    if (names.length === 0) continue;
+
+    const link = textNode.parentElement.closest('a');
+    if (link && root.contains(link)) {
+      if (!seenLinks.has(link) && !isBadge(link.nextSibling)) {
+        additions.push({ link, player: names[0].player });
+      }
+      seenLinks.add(link);
+      continue;
+    }
+    for (const { player, end } of names) {
+      if (end === textNode.nodeValue.length && isBadge(textNode.nextSibling)) continue;
+      additions.push({ textNode, end, player });
+    }
+  }
+
+  const added = additions.slice(0, Math.max(0, maxBadges - badgeCount));
+  // Last first, so splitting a text node leaves the earlier names in it where they were found.
+  for (const { link, textNode, end, player } of added.reverse()) {
+    const badge = createBadgeElement(doc, player, options);
+    if (link) {
+      link.after(badge);
+      continue;
+    }
+    if (end < textNode.nodeValue.length) textNode.splitText(end);
+    textNode.after(badge);
+  }
+  return added.length;
 }
 
 export function removePlayerBadgesFromRoot(root) {
   if (!root || !root.querySelectorAll) return;
   for (const badge of Array.from(root.querySelectorAll(`[${BADGE_ATTR}]`))) {
     badge.remove();
-  }
-  for (const annotated of Array.from(root.querySelectorAll(`[${SCANNED_PARENT_ATTR}]`))) {
-    annotated.removeAttribute(SCANNED_PARENT_ATTR);
   }
   for (const card of Array.from(root.querySelectorAll(`[${CARD_ATTR}]`))) {
     card.remove();

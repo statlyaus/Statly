@@ -120,6 +120,21 @@ export async function initCompanionPopup(
       return;
     }
 
+    if (!currentState.context.leagues?.length) {
+      matchupBadge.textContent = 'No league';
+      matchupBody.textContent =
+        'You are not in a league yet. Create or join one on Statly, then press Refresh. Until then, player badges use the Statly Standard 9-Cat categories.';
+      return;
+    }
+
+    const { matchupState, matchupRound } = currentState.context;
+    if (!matchup && (matchupState === 'bye' || matchupState === 'not-playing')) {
+      const isBye = matchupState === 'bye';
+      matchupBadge.textContent = `R${matchupRound} · ${isBye ? 'Bye' : 'No matchup'}`;
+      matchupBody.textContent = `You have ${isBye ? 'a bye' : 'no opponent'} in round ${matchupRound}. Player badges are still using your league’s categories.`;
+      return;
+    }
+
     if (!matchup) {
       matchupBadge.textContent = 'Pre-season';
       matchupBody.textContent =

@@ -3,6 +3,8 @@ import { buildStatlyImportUrl } from './lib/leagueTableExtractor.mjs';
 const DEFAULT_STATLY_ORIGIN = 'https://fantasy.statly.com.au';
 const ALLOWED_STATLY_ORIGINS = new Set(['https://fantasy.statly.com.au', 'http://localhost:3000']);
 const CACHE_TTL_MS = 3 * 60 * 1000;
+// Open tabs and Refresh share a request, so one that never ended would hold them all up.
+const REQUEST_TIMEOUT_MS = 20_000;
 
 const CATEGORY_SHORT_LABELS = {
   goals: 'G',
@@ -57,17 +59,20 @@ async function getSessionAuth() {
   });
 }
 
+/** Null when Statly gave no usable answer. */
 async function fetchPublicRankingsFallback(statlyOrigin) {
   const response = await fetch(`${statlyOrigin}/api/rankings?limit=0`, {
     headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
-  if (!response.ok) return [];
+  if (!response.ok) return null;
   const payload = await response.json().catch(() => null);
   const rows = Array.isArray(payload?.data?.players)
     ? payload.data.players
     : Array.isArray(payload?.players)
       ? payload.players
-      : [];
+      : null;
+  if (!rows) return null;
 
   return rows.map((row) => {
     const categoriesObj =
@@ -103,11 +108,31 @@ async function fetchPublicRankingsFallback(statlyOrigin) {
   });
 }
 
-async function loadContextData({ forceRefresh = false } = {}) {
+// Counts pairings and disconnects, so a request begun before one is never used after it.
+let pairing = 0;
+const loadsInFlight = new Map();
+
+function contextCacheKey(prefs, session) {
+  const leagueKey = session.authHeader ? prefs.activeLeagueId || '' : '';
+  return `${prefs.statlyOrigin}::${session.authHeader ? 'auth' : 'anon'}::${leagueKey}`;
+}
+
+async function readLoadInputs() {
   const prefs = await getPrefs();
   const session = await getSessionAuth();
-  const leagueKey = session.authHeader ? prefs.activeLeagueId || '' : '';
-  const cacheKey = `${prefs.statlyOrigin}::${session.authHeader ? 'auth' : 'anon'}::${leagueKey}`;
+  const cacheKey = contextCacheKey(prefs, session);
+  return {
+    prefs,
+    session,
+    cacheKey,
+    loadKey: `${pairing}::${session.authHeader || ''}::${cacheKey}`,
+  };
+}
+
+/** The saved answer while it is fresh, else one request to Statly that every caller shares. */
+async function loadContextData({ forceRefresh = false } = {}) {
+  const inputs = await readLoadInputs();
+  const { prefs, session, cacheKey, loadKey } = inputs;
 
   if (
     !forceRefresh &&
@@ -124,9 +149,22 @@ async function loadContextData({ forceRefresh = false } = {}) {
     };
   }
 
-  let problem = session.signInExpired ? 'expired' : null;
+  let load = loadsInFlight.get(loadKey);
+  if (!load) {
+    load = requestContextData(inputs).finally(() => loadsInFlight.delete(loadKey));
+    loadsInFlight.set(loadKey, load);
+  }
+  // Every caller looks again for itself: a load that waited on another load could end up waiting on
+  // itself when the league is switched away and back.
+  return (await load) ?? loadContextData();
+}
+
+/** One request to Statly, or null when the account or league is no longer the one it asked about. */
+async function requestContextData({ prefs, session, loadKey }) {
+  const isOutdated = async () => (await readLoadInputs()).loadKey !== loadKey;
+  let context = null;
+
   if (session.authHeader) {
-    problem = 'unavailable';
     const leagueQuery = prefs.activeLeagueId
       ? `?leagueId=${encodeURIComponent(prefs.activeLeagueId)}`
       : '';
@@ -135,71 +173,71 @@ async function loadContextData({ forceRefresh = false } = {}) {
         Accept: 'application/json',
         Authorization: session.authHeader,
       },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     }).catch(() => null);
 
-    if (response && response.status === 401) {
-      problem = 'expired';
-      await chrome.storage.session.set({ signInExpired: true });
-      await chrome.storage.session.remove([
-        'authHeader',
-        'cachedContext',
-        'cachedAt',
-        'cachedLeagueKey',
-      ]);
-      await chrome.storage.local.set({ contextRevision: Date.now() });
-    } else if (response && response.status === 403 && prefs.activeLeagueId) {
-      await chrome.storage.local.set({ activeLeagueId: null });
-      return loadContextData({ forceRefresh: true });
-    } else if (response && response.ok) {
-      const json = await response.json().catch(() => null);
-      if (json?.success && json.data) {
-        if (json.data.activeLeagueId && json.data.activeLeagueId !== prefs.activeLeagueId) {
-          await chrome.storage.local.set({ activeLeagueId: json.data.activeLeagueId });
-          prefs.activeLeagueId = json.data.activeLeagueId;
-        }
-        const now = Date.now();
-        const refreshedKey = `${prefs.statlyOrigin}::auth::${prefs.activeLeagueId || ''}`;
+    const isExpired = response?.status === 401;
+    const isLeagueRefused = response?.status === 403 && prefs.activeLeagueId;
+    if (isExpired || isLeagueRefused) {
+      if (await isOutdated()) return null;
+      if (isExpired) {
+        // In one write, so a pairing that lands next is not wiped by a second one.
         await chrome.storage.session.set({
-          cachedContext: json.data,
-          cachedAt: now,
-          cachedLeagueKey: refreshedKey,
+          authHeader: null,
+          signInExpired: true,
+          cachedContext: null,
+          cachedAt: 0,
+          cachedLeagueKey: null,
         });
-        await chrome.storage.local.set({ contextRevision: now });
-        return {
-          connected: true,
-          problem: null,
-          cachedAt: now,
-          prefs,
-          context: json.data,
-        };
+        // Open tabs drop the league's badges on this change, whether or not the next load works.
+        await chrome.storage.local.set({ contextRevision: Date.now() });
+      } else {
+        await chrome.storage.local.set({ activeLeagueId: null });
       }
+      return null;
     }
+
+    const json = response?.ok ? await response.json().catch(() => null) : null;
+    if (json?.success && json.data) context = json.data;
   }
 
-  const publicPlayers = await fetchPublicRankingsFallback(prefs.statlyOrigin).catch(() => []);
-  const fallbackContext = {
-    leagues: [],
-    activeLeagueId: null,
-    players: publicPlayers,
-    matchup: null,
-  };
-  const now = problem !== 'unavailable' ? Date.now() : 0;
-  // An outage is not kept, so the next look asks Statly again.
-  if (problem !== 'unavailable') {
-    await chrome.storage.session.set({
-      cachedContext: fallbackContext,
-      cachedAt: now,
-      cachedLeagueKey: `${prefs.statlyOrigin}::anon::`,
-    });
+  let problem = session.signInExpired ? 'expired' : null;
+  if (session.authHeader && !context) problem = 'unavailable';
+  let isComplete = problem !== 'unavailable';
+  // With no league there are no league rankings to show, so badges use the public ones.
+  if (!context?.leagues?.length) {
+    const players = await fetchPublicRankingsFallback(prefs.statlyOrigin).catch(() => null);
+    if (!players) isComplete = false;
+    context = {
+      leagues: [],
+      activeLeagueId: null,
+      matchup: null,
+      ...context,
+      players: players ?? [],
+    };
   }
+  if (await isOutdated()) return null;
 
-  return {
-    connected: problem === 'unavailable',
-    problem,
+  const connected = Boolean(session.authHeader);
+  // An outage is not kept, so the next look asks Statly again. Open tabs are not told of it either:
+  // with nothing saved, each would ask again and they would never stop.
+  if (!isComplete) return { connected, problem, cachedAt: 0, prefs, context };
+
+  const now = Date.now();
+  const localChanges = { contextRevision: now };
+  if (context.activeLeagueId && context.activeLeagueId !== prefs.activeLeagueId) {
+    prefs.activeLeagueId = context.activeLeagueId;
+    localChanges.activeLeagueId = context.activeLeagueId;
+  }
+  await chrome.storage.session.set({
+    cachedContext: context,
     cachedAt: now,
-    prefs,
-    context: fallbackContext,
-  };
+    cachedLeagueKey: contextCacheKey(prefs, session),
+  });
+  // Open tabs ask again as soon as this is written, so the answer has to be saved first.
+  await chrome.storage.local.set(localChanges);
+
+  return { connected, problem, cachedAt: now, prefs, context };
 }
 
 async function runScreenshotFallbackImport() {
@@ -272,6 +310,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sendResponse({ ok: false, error: 'Invalid credential format.' });
           return;
         }
+        pairing += 1;
         await chrome.storage.session.set({
           authHeader,
           signInExpired: false,
@@ -279,6 +318,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           cachedAt: 0,
           cachedLeagueKey: null,
         });
+        // Open tabs drop the last account's badges on this change, then share the load below.
         await chrome.storage.local.set({
           statlyOrigin: verifiedOrigin,
           contextRevision: Date.now(),
@@ -305,10 +345,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           return;
         }
         const leagueId = typeof message.leagueId === 'string' ? message.leagueId : null;
-        await chrome.storage.local.set({
-          activeLeagueId: leagueId,
-          contextRevision: Date.now(),
-        });
+        // Open tabs drop the old league's badges on this change, then share the load below.
+        await chrome.storage.local.set({ activeLeagueId: leagueId });
         const state = await loadContextData({ forceRefresh: true });
         sendResponse({ ok: true, ...state });
         return;
@@ -330,23 +368,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sendResponse({ ok: false, error: 'Forbidden sender.' });
           return;
         }
+        pairing += 1;
         await chrome.storage.session.clear();
-        await chrome.storage.local.set({
-          activeLeagueId: null,
-          contextRevision: Date.now(),
-        });
+        await chrome.storage.local.set({ activeLeagueId: null });
         const state = await loadContextData({ forceRefresh: true });
         sendResponse({ ok: true, ...state });
         return;
       }
 
       case 'GET_BADGE_PLAYERS': {
-        const prefs = await getPrefs();
-        if (!prefs.badgesEnabled) {
+        const isOn = async () => (await getPrefs()).badgesEnabled;
+        const state = (await isOn()) ? await loadContextData() : null;
+        // Asked again, because badges can be turned off while Statly is answering.
+        if (!state || !(await isOn())) {
           sendResponse({ ok: true, enabled: false, players: [] });
           return;
         }
-        const state = await loadContextData();
         sendResponse({
           ok: true,
           enabled: true,
