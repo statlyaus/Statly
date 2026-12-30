@@ -359,4 +359,52 @@ describe('WaiverFAABSystem claim submission', () => {
       expect(claimFor('Nick Daicos')).toBeInTheDocument();
     });
   });
+
+  it('gives the reason a claim was not awarded, and links each player to their page', () => {
+    render(
+      <WaiverFAABSystem
+        userClaims={[
+          {
+            id: 'claim-1',
+            playerId: 'player-1',
+            playerName: 'Darcy Cameron',
+            playerPosition: 'RUC',
+            playerTeam: 'COL',
+            priority: 1,
+            status: 'failed',
+            reason: 'Player already owned',
+            submittedAt: new Date('2026-07-01T00:00:00Z'),
+            userId: 'user-1',
+            userName: 'You',
+          },
+        ]}
+        activityItems={[
+          {
+            id: 'activity-1',
+            leagueId: 'league-1',
+            type: 'waiver-successful',
+            playerId: 'player-1',
+            playerName: 'Darcy Cameron',
+            teamName: 'Beta FC',
+            timestamp: new Date('2026-07-01T00:00:00Z'),
+          },
+        ]}
+      />
+    );
+
+    const claims = screen.getByRole('region', { name: 'My claims' });
+    expect(within(claims).getByText('Not awarded: Player already owned')).toBeInTheDocument();
+    expect(within(claims).getByRole('link', { name: 'Darcy Cameron' })).toHaveAttribute(
+      'href',
+      '/players/player-1'
+    );
+    const activity = screen.getByRole('region', { name: 'League activity' });
+    expect(within(activity).getByRole('listitem')).toHaveTextContent(
+      'Beta FC claimed Darcy Cameron'
+    );
+    expect(within(activity).getByRole('link', { name: 'Darcy Cameron' })).toHaveAttribute(
+      'href',
+      '/players/player-1'
+    );
+  });
 });

@@ -117,7 +117,10 @@ describe('waivers page read model', () => {
       data: [
         claimAction('read-pending', LEAGUE, member, 'PENDING', '2026-10-04T03:00:00Z'),
         claimAction('read-won', LEAGUE, member, 'PROCESSED', '2026-10-04T02:00:00Z'),
-        claimAction('read-lost', LEAGUE, member, 'REJECTED', '2026-10-04T01:00:00Z'),
+        {
+          ...claimAction('read-lost', LEAGUE, member, 'REJECTED', '2026-10-04T01:00:00Z'),
+          details: { playerId: 'read-lost-player', failureReason: 'Player already owned' },
+        },
         claimAction('read-cancelled', LEAGUE, member, 'CANCELLED', '2026-10-04T00:00:00Z'),
         claimAction('read-rival', LEAGUE, rival, 'PENDING', '2026-10-04T04:00:00Z'),
         claimAction(
@@ -143,6 +146,8 @@ describe('waivers page read model', () => {
       bidAmount: 5,
       userId: users[0],
     });
+    expect(claims[2].reason).toBe('Player already owned');
+    expect(claims[1].reason).toBeUndefined();
     expect(claims[0].processedAt).toBeUndefined();
     expect(claims[1].processedAt).toEqual(new Date('2026-10-04T02:00:00Z'));
   });

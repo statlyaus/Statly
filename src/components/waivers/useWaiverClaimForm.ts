@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { formatLeagueTime } from '@/lib/leagueTime';
+import { parseAflPositions } from '@/lib/players/positionChange';
 import {
   compareFreeAgents,
   defaultFreeAgentSortDir,
@@ -36,6 +37,7 @@ type UseWaiverClaimFormOptions = Required<Pick<WaiverFAABSystemProps, 'userClaim
   Pick<
     WaiverPlayerPool,
     | 'initialPlayerId'
+    | 'initialPosition'
     | 'positions'
     | 'onSearchPlayers'
     | 'categoryDirections'
@@ -66,12 +68,15 @@ export function useWaiverClaimForm({
   waiverPriority,
   balanceStatus = 'loaded',
   initialPlayerId,
+  initialPosition,
   positions,
   onSearchPlayers,
   timeZone,
 }: UseWaiverClaimFormOptions) {
   const [searchTerm, setSearchTerm] = useState('');
-  const [positionFilter, setPositionFilter] = useState('ALL');
+  const [positionFilter, setPositionFilter] = useState<string>(
+    () => parseAflPositions(initialPosition)[0] ?? 'ALL'
+  );
   const [availabilityFilter, setAvailabilityFilter] = useState<FreeAgentAvailability>('ALL');
   const [minGames, setMinGames] = useState(0);
   const [sortBy, setSortByState] = useState<WaiverSortKey>('statlyZ');

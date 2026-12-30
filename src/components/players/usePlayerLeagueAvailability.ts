@@ -5,8 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 
-export type AvailabilityStatus = 'owned' | 'your-roster' | 'waiver' | 'free-agent';
-export type AvailabilityActionType = 'trade' | 'waiver' | 'add' | 'roster';
+export type AvailabilityStatus = 'owned' | 'your-roster' | 'waiver' | 'free-agent' | 'closed';
+export type AvailabilityActionType = 'trade' | 'waiver' | 'add' | 'roster' | 'league';
 
 export interface PlayerLeagueAvailability {
   leagueId: string;
@@ -211,8 +211,9 @@ export function usePlayerLeagueAvailability(playerId: string) {
   const summary = useMemo(() => {
     const addable = rows.filter((row) => row.status === 'free-agent').length;
     const waiver = rows.filter((row) => row.status === 'waiver').length;
-    const owned = rows.length - addable - waiver;
-    return { addable, waiver, owned, total: rows.length };
+    const closed = rows.filter((row) => row.status === 'closed').length;
+    const owned = rows.length - addable - waiver - closed;
+    return { addable, waiver, owned, closed, total: rows.length };
   }, [rows]);
 
   return {

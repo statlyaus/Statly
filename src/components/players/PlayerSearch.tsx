@@ -113,13 +113,15 @@ export default function PlayerSearch({
         setSelectedIndex((prev) => (prev <= 0 ? players.length - 1 : prev - 1));
         break;
       case 'Enter':
-        if (!showListbox || players.length === 0) return;
+        if (!showListbox || e.nativeEvent.isComposing) return;
         e.preventDefault();
         {
-          const player = players[selectedIndex >= 0 ? selectedIndex : 0];
-          if (player) {
-            handlePlayerSelect(player);
-          }
+          // Only a player picked with the arrows, or the first answer to what is typed now. Before
+          // that answer arrives, the list still shows the players of an earlier search.
+          const answered = outcome.query === trimmedQuery;
+          const player = players[selectedIndex >= 0 ? selectedIndex : answered ? 0 : -1];
+          if (player) handlePlayerSelect(player);
+          else showInPlayersList();
         }
         break;
       case 'Escape':
@@ -140,6 +142,13 @@ export default function PlayerSearch({
     setSelectedIndex(-1);
     setIsOpen(false);
     inputRef.current?.focus();
+  };
+
+  /** The Players page filters the whole list by the same words. */
+  const showInPlayersList = () => {
+    setIsOpen(false);
+    setSelectedIndex(-1);
+    router.push(`/players?q=${encodeURIComponent(trimmedQuery)}`);
   };
 
   const handlePlayerSelect = (player: PlayerSearchResult) => {

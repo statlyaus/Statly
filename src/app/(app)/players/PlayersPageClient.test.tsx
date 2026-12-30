@@ -245,4 +245,24 @@ describe('PlayersPageClient', () => {
     });
     expect(push).toHaveBeenCalledWith('/players?season=2025&q=Play&club=Geelong');
   });
+
+  it('follows a new search from the header, and leaves typing here alone', () => {
+    const players = makePlayers(3);
+    searchParamsMock.current = new URLSearchParams('q=Player 01');
+    const page = (search: string) => (
+      <PlayersPageClient players={players} seasons={[2025]} season={2025} search={search} />
+    );
+    const { rerender } = render(page('Player 01'));
+    expect(bodyRows()).toHaveLength(1);
+
+    const box = screen.getByRole('searchbox', { name: 'Search players' });
+    fireEvent.change(box, { target: { value: 'Player' } });
+    rerender(page('Player 01'));
+    expect(box).toHaveValue('Player');
+    expect(bodyRows()).toHaveLength(3);
+
+    rerender(page('Player 02'));
+    expect(box).toHaveValue('Player 02');
+    expect(bodyRows()).toHaveLength(1);
+  });
 });

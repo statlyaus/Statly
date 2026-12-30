@@ -43,9 +43,16 @@ interface PlayersPageClientProps {
   seasons: number[];
   /** The season the stats are from; null before any season is filled. */
   season: number | null;
+  /** The words in the address the server answered. A search from the header changes them. */
+  search?: string;
 }
 
-export default function PlayersPageClient({ players, seasons, season }: PlayersPageClientProps) {
+export default function PlayersPageClient({
+  players,
+  seasons,
+  season,
+  search = '',
+}: PlayersPageClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialQuery = searchParams?.get('q') ?? '';
@@ -55,6 +62,13 @@ export default function PlayersPageClient({ players, seasons, season }: PlayersP
   const initialSortDir = parsePlayersSortDir(searchParams?.get('dir') ?? null, initialSortKey);
 
   const [query, setQuery] = useState(initialQuery);
+  // Typing here changes the address without asking the server, so `search` only changes when a
+  // link or the header's search opens this page again.
+  const [answeredSearch, setAnsweredSearch] = useState(search);
+  if (search !== answeredSearch) {
+    setAnsweredSearch(search);
+    setQuery(search);
+  }
   const [teamFilter, setTeamFilter] = useState(initialTeamFilter);
   const [positionFilter, setPositionFilter] = useState(initialPositionFilter);
   const [sortKey, setSortKey] = useState<PlayersSortKey>(initialSortKey);

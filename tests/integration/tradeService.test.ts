@@ -451,6 +451,34 @@ describe.sequential('league trade service transactions', () => {
     await expect(ownerOf(ids.secondPlayer)).resolves.toBe(ids.firstMember);
   });
 
+  it('posts a completed trade to league Activity once, and an offer never', async () => {
+    const posts = () =>
+      prisma.socialMessage.findMany({
+        where: { leagueId: ids.league, relatedEntityType: 'TRADE_COMPLETED' },
+        select: { content: true, relatedEntityId: true },
+      });
+    const created = await createTrade();
+    await expect(posts()).resolves.toEqual([]);
+
+    const accept = () =>
+      service.executeLeagueTradeAction(
+        ids.league,
+        ids.secondUser,
+        created.threadId,
+        { action: 'accept', expectedVersion: created.version, idempotencyKey: 'accept-post-0001' },
+        now
+      );
+    await accept();
+    await accept();
+
+    await expect(posts()).resolves.toEqual([
+      {
+        content: expect.stringMatching(/^.+ traded .+ to .+ for .+\.$/u),
+        relatedEntityId: created.threadId,
+      },
+    ]);
+  });
+
   it('moves the players only when a due VETO trade completes', async () => {
     await setReviewMode('VETO', 3);
     const created = await createTrade();
@@ -1570,6 +1598,7 @@ async function resetTradeState(): Promise<void> {
   await prisma.leagueBite.deleteMany({ where: { leagueId: ids.league } });
   await prisma.leagueTradeCommand.deleteMany({ where: { leagueId: ids.league } });
   await prisma.leagueTradeThread.deleteMany({ where: { leagueId: ids.league } });
+  await prisma.socialMessage.deleteMany({ where: { leagueId: ids.league } });
   await deleteExtras();
   await prisma.player.update({
     where: { id: ids.firstPlayer },

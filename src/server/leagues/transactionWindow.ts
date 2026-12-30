@@ -4,8 +4,12 @@ import { prisma } from '@/lib/prisma';
 
 import {
   BLOODSUCKER_AUTO_FILL_GRACE_MINUTES,
+  findBloodsuckerAutoFillRuns,
   hasBloodsuckerAutoFillRun,
   loadLeagueDraftWindowState,
+  loadLeagueDraftWindowStates,
+  type BloodsuckerWindow,
+  type LeagueDraftWindowState,
 } from './bloodsuckerWindow';
 
 /**
@@ -75,43 +79,83 @@ function formatCloseTime(closesAt: Date, timeZone: string): string {
   }
 }
 
+const AUTO_FILL_PENDING: TransactionWindow = {
+  open: false,
+  code: 'BLOODSUCKER_AUTO_FILL_PENDING',
+  reason: BLOODSUCKER_AUTO_FILL_PENDING_MESSAGE,
+};
+
+/** The window for one caller, or the Bloodsucker window whose auto-fill still has to be looked up. */
+function resolveWindow(
+  state: LeagueDraftWindowState | null | undefined,
+  memberId: string | null | undefined,
+  now: Date
+): TransactionWindow | { autoFillOf: BloodsuckerWindow } {
+  if (state?.draftStatus !== 'COMPLETED') return DRAFT_NOT_COMPLETE;
+  if (state.seasonComplete) return SEASON_COMPLETE;
+  if (!state.bloodsucker) return { open: true };
+
+  const { window } = state.bloodsucker;
+  const isBloodsucker = memberId === state.bloodsucker.memberId;
+  if (now >= window.closesAt) {
+    // E13: closed to every other team between the close time and the auto-fill. Bounded, so a
+    // fill that keeps failing cannot lock the league: the sweep reports the failure.
+    const graceEndsAt = window.closesAt.getTime() + BLOODSUCKER_AUTO_FILL_GRACE_MINUTES * 60 * 1000;
+    return isBloodsucker || now.getTime() >= graceEndsAt ? { open: true } : { autoFillOf: window };
+  }
+  if (isBloodsucker) return { open: true, bloodsuckerExclusive: true };
+  return {
+    open: false,
+    code: 'BLOODSUCKER_WINDOW_OPEN',
+    reason: `The Bloodsucker has first pick of free agents until ${formatCloseTime(window.closesAt, state.timeZone)}. Adds, drops, waiver claims and trades open then.`,
+    closesAt: window.closesAt.toISOString(),
+  };
+}
+
+type WindowDb = Parameters<typeof loadLeagueDraftWindowState>[1];
+
 export async function getTransactionWindow(
   leagueId: string,
-  db: Parameters<typeof loadLeagueDraftWindowState>[1] = prisma,
+  db: WindowDb = prisma,
   /** Who is asking. With no member, a Bloodsucker window is closed to the caller. */
   actor: { memberId?: string | null; now?: Date } = {}
 ): Promise<TransactionWindow> {
   const state = await loadLeagueDraftWindowState(leagueId, db);
-  if (state?.draftStatus !== 'COMPLETED') return DRAFT_NOT_COMPLETE;
-  if (state.seasonComplete) return SEASON_COMPLETE;
+  const window = resolveWindow(state, actor.memberId, actor.now ?? new Date());
+  if (!('autoFillOf' in window)) return window;
+  return (await hasBloodsuckerAutoFillRun(db, leagueId, window.autoFillOf))
+    ? { open: true }
+    : AUTO_FILL_PENDING;
+}
 
-  const now = actor.now ?? new Date();
-  if (!state.bloodsucker) return { open: true };
-  const { closesAt } = state.bloodsucker.window;
-  if (now >= closesAt) {
-    // E13: closed to every other team between the close time and the auto-fill. Bounded, so a
-    // fill that keeps failing cannot lock the league: the sweep reports the failure.
-    const graceEndsAt = closesAt.getTime() + BLOODSUCKER_AUTO_FILL_GRACE_MINUTES * 60 * 1000;
-    if (
-      actor.memberId === state.bloodsucker.memberId ||
-      now.getTime() >= graceEndsAt ||
-      (await hasBloodsuckerAutoFillRun(db, leagueId, state.bloodsucker.window))
-    ) {
-      return { open: true };
-    }
-    return {
-      open: false,
-      code: 'BLOODSUCKER_AUTO_FILL_PENDING',
-      reason: BLOODSUCKER_AUTO_FILL_PENDING_MESSAGE,
-    };
-  }
-  if (actor.memberId === state.bloodsucker.memberId) {
-    return { open: true, bloodsuckerExclusive: true };
-  }
-  return {
-    open: false,
-    code: 'BLOODSUCKER_WINDOW_OPEN',
-    reason: `The Bloodsucker has first pick of free agents until ${formatCloseTime(closesAt, state.timeZone)}. Adds, drops, waiver claims and trades open then.`,
-    closesAt: closesAt.toISOString(),
-  };
+/** `getTransactionWindow` for several leagues at once, by league id, without a read per league. */
+export async function getTransactionWindows(
+  callers: readonly { leagueId: string; memberId: string }[],
+  db: WindowDb = prisma,
+  now: Date = new Date()
+): Promise<Map<string, TransactionWindow>> {
+  const states = await loadLeagueDraftWindowStates(
+    callers.map(({ leagueId }) => leagueId),
+    db
+  );
+  const resolved = callers.map(({ leagueId, memberId }) => ({
+    leagueId,
+    window: resolveWindow(states.get(leagueId), memberId, now),
+  }));
+  const filledLeagueIds = await findBloodsuckerAutoFillRuns(
+    db,
+    resolved.flatMap(({ leagueId, window }) =>
+      'autoFillOf' in window ? [{ leagueId, window: window.autoFillOf }] : []
+    )
+  );
+  return new Map(
+    resolved.map(({ leagueId, window }) => [
+      leagueId,
+      !('autoFillOf' in window)
+        ? window
+        : filledLeagueIds.has(leagueId)
+          ? { open: true }
+          : AUTO_FILL_PENDING,
+    ])
+  );
 }

@@ -400,6 +400,15 @@ export function EmptyWaiverTable({
   );
 }
 
+/** A player's name in the claim and activity lists, linked to the player's page. */
+function PlayerNameLink({ id, name }: { id: string; name: string }): React.JSX.Element {
+  return (
+    <Link href={`/players/${encodeURIComponent(id)}`} className={textLinkStyles}>
+      {name}
+    </Link>
+  );
+}
+
 export function MyClaimsPanel({
   claims,
   timeZone,
@@ -438,7 +447,7 @@ export function MyClaimsPanel({
                   <ClaimStatusIcon status={claim.status} />
                   <div className="min-w-0">
                     <div className="break-words text-sm font-semibold text-foreground">
-                      Add {claim.playerName}
+                      Add <PlayerNameLink id={claim.playerId} name={claim.playerName} />
                     </div>
                     <div className="mt-1 text-xs text-muted-foreground">
                       {claim.playerPosition || 'Position pending'} -{' '}
@@ -452,6 +461,11 @@ export function MyClaimsPanel({
                     {claim.status === 'pending' && claim.settlesAt ? (
                       <div className="mt-1 text-xs text-muted-foreground">
                         Decision due {formatLeagueTime(claim.settlesAt, timeZone)}
+                      </div>
+                    ) : null}
+                    {claim.status === 'failed' && claim.reason ? (
+                      <div className="mt-1 break-words text-xs text-foreground">
+                        Not awarded: {claim.reason}
                       </div>
                     ) : null}
                   </div>
@@ -486,10 +500,10 @@ export function MyClaimsPanel({
   );
 }
 
-export function describeActivity(type: string, team: string, player: string): string {
-  if (type === 'waiver-successful') return `${team} claimed ${player}`;
-  if (type === 'waiver-failed') return `${team} missed out on ${player}`;
-  return `${team} updated ${player}`;
+function describeActivity(type: string): string {
+  if (type === 'waiver-successful') return 'claimed';
+  if (type === 'waiver-failed') return 'missed out on';
+  return 'updated';
 }
 
 export function ActivityPanel({
@@ -517,13 +531,17 @@ export function ActivityPanel({
       ) : (
         <ul className="mt-4 divide-y divide-border">
           {activityItems.map((item) => {
-            const playerText = item.playerName || item.playerId || 'a player';
             const teamText = item.teamName || item.userId || 'Team';
 
             return (
               <li key={item.id} className="py-3 text-sm">
                 <div className="font-medium text-foreground">
-                  {describeActivity(item.type, teamText, playerText)}
+                  {teamText} {describeActivity(item.type)}{' '}
+                  {item.playerId ? (
+                    <PlayerNameLink id={item.playerId} name={item.playerName || item.playerId} />
+                  ) : (
+                    item.playerName || 'a player'
+                  )}
                 </div>
                 <div className="mt-1 text-xs text-muted-foreground">
                   {formatLeagueTime(item.timestamp, timeZone)}

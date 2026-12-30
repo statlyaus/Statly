@@ -313,7 +313,8 @@ never guessed. Injuries are not league- or season-scoped data.
 Readers use `src/server/injuries/injuryListReadModel.ts`, which returns the latest snapshot only
 while it was confirmed within the last 48 hours; otherwise it reports `none` or `stale`. Default
 lineups and the lineup page then treat every player as available and log a warning. A `TEST` return
-estimate is shown but does not block selection; every other status does.
+estimate is shown but does not block selection; every other status does. The player page says "No injury
+listed" only when it read a current list; with none, it says there is no current injury list.
 
 ### NBA stats (fantasy basketball)
 

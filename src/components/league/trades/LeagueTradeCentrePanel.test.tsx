@@ -411,6 +411,18 @@ describe('LeagueTradeCentrePanel', () => {
     );
   });
 
+  it('takes the link that opened the composer out of the address, so a reload shows the offers', async () => {
+    const user = userEvent.setup();
+    const replaceState = vi.spyOn(window.history, 'replaceState');
+    renderPanel();
+
+    await user.click(screen.getByRole('button', { name: 'Back to offers' }));
+
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/leagues/league-1?tab=trades');
+    expect(screen.getByRole('heading', { name: 'Offers' })).toBeInTheDocument();
+    replaceState.mockRestore();
+  });
+
   it('keeps a local partner change when the deep-link preference has not changed', async () => {
     const user = userEvent.setup();
     const snapshotWithThirdTeam: LeagueTradeCentreSnapshot = {

@@ -20,6 +20,8 @@ export interface LeagueWaiversProps {
   membersIndex?: Record<string, { userId: string; teamId?: string; teamName?: string }>;
   selectedCategories?: FantasyCategoryKey[];
   initialPlayerId?: string | null;
+  /** The position the list opens on. */
+  initialPosition?: string | null;
   timeZone?: string;
 }
 
@@ -48,6 +50,7 @@ interface SerializedWaiverClaim {
   processingAt?: string;
   settlesAt?: string;
   bidAmount?: number;
+  reason?: string;
 }
 
 interface WaiverBootstrapResponse {
@@ -100,6 +103,7 @@ function mapClaim(leagueId: string, claim: SerializedWaiverClaim): LeagueWaiverC
     settlesAt: claim.settlesAt ? parseDate(claim.settlesAt) : undefined,
     createdAt: parseDate(claim.createdAt),
     bidAmount: claim.bidAmount,
+    reason: claim.reason,
   };
 }
 
@@ -577,6 +581,7 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
       submittedAt: c.createdAt,
       processedAt: c.processedAt,
       settlesAt: c.settlesAt,
+      reason: c.reason,
       userId: c.userId,
       userName: 'You',
     }));
@@ -751,6 +756,21 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
     [effectiveUserId, leagueId, loadWaiverSnapshot, markSaved]
   );
 
+  // Settled claims move players on and off rosters, so the free agents are read again too.
+  const refreshAfterProcessing = useCallback(async () => {
+    markSaved();
+    await loadWaiverSnapshot({
+      includePlayers: true,
+      playersQuery: wantedPlayersQuery.current,
+    }).catch((error: unknown) => {
+      console.error('Waiver refresh after processing failed', error);
+      setWaiverLoadErrors((prev) => ({
+        ...prev,
+        list: 'The claims were processed, but this page did not refresh.',
+      }));
+    });
+  }, [loadWaiverSnapshot, markSaved]);
+
   const handleAddFreeAgent = useCallback(
     async ({
       playerId,
@@ -879,6 +899,7 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
     handleSubmitClaim,
     handleAddFreeAgent,
     handleCancelClaim,
+    refreshAfterProcessing,
     handleLoadMorePlayers,
     handleLoadMoreActivity,
   };

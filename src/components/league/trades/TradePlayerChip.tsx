@@ -1,7 +1,8 @@
 import { X } from 'lucide-react';
+import Link from 'next/link';
 
 import { GuernseyIcon } from '@/components/league/myteam/FieldArt';
-import { focusOutline } from '@/components/ui/controlStyles';
+import { focusOutline, textLinkStyles } from '@/components/ui/controlStyles';
 import { guernseyFor } from '@/lib/clubGuernseys';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 import type { TradePlayerDto } from '@/server/leagues/trades/tradeContracts';
@@ -11,7 +12,8 @@ import { standoutStat } from './tradeVerdict';
 
 /**
  * A player in a trade: club guernsey, name, position and club, and the stat they stand out in.
- * The compact form (trays) drops the stat and can offer a remove button.
+ * The compact form (trays) drops the stat and can offer a remove button. In an offer's own lists
+ * (`bare`) the name opens the player's page.
  */
 export function TradePlayerChip({
   player,
@@ -43,7 +45,15 @@ export function TradePlayerChip({
       />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold text-foreground max-md:whitespace-normal max-md:break-words">
-          {compact ? (player.name.trim().split(/\s+/).at(-1) ?? player.name) : player.name}
+          {bare ? (
+            <Link href={`/players/${encodeURIComponent(player.id)}`} className={textLinkStyles}>
+              {player.name}
+            </Link>
+          ) : compact ? (
+            (player.name.trim().split(/\s+/).at(-1) ?? player.name)
+          ) : (
+            player.name
+          )}
         </span>
         <span className="block truncate text-xs text-muted-foreground max-md:whitespace-normal max-md:break-words">
           {[player.position, club].filter(Boolean).join(' · ')}

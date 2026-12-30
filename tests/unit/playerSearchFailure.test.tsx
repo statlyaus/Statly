@@ -2,9 +2,9 @@ import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { fetchApi } = vi.hoisted(() => ({ fetchApi: vi.fn() }));
+const { fetchApi, push } = vi.hoisted(() => ({ fetchApi: vi.fn(), push: vi.fn() }));
 vi.mock('@/lib/api', () => ({ fetchApi }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
 import PlayerSearch from '@/components/players/PlayerSearch';
 
@@ -79,5 +79,49 @@ describe('PlayerSearch when the search fails', () => {
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Searching...');
+  });
+});
+
+describe('PlayerSearch when Enter is pressed', () => {
+  const box = () => screen.getByRole('combobox', { name: 'Search players' });
+
+  beforeEach(() => {
+    fetchApi.mockReset();
+    push.mockReset();
+  });
+
+  it('opens the Players page on the same words while the answer is still coming', () => {
+    fetchApi.mockReturnValue(new Promise(() => undefined));
+    render(<PlayerSearch />);
+    searchFor("O'Brien ");
+    fireEvent.keyDown(box(), { key: 'Enter' });
+
+    expect(push).toHaveBeenCalledExactlyOnceWith("/players?q=O'Brien");
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it('opens the first player once the answer to these words is in', async () => {
+    fetchApi.mockResolvedValue({
+      players: [{ id: 'p1', name: 'Nick Daicos', team: 'Collingwood', position: 'MID' }],
+    });
+    render(<PlayerSearch />);
+    searchFor('dai');
+    await screen.findByRole('option', { name: /Nick Daicos/ });
+    fireEvent.keyDown(box(), { key: 'Enter' });
+
+    expect(push).toHaveBeenCalledExactlyOnceWith('/players/p1');
+  });
+
+  it('never opens a player left over from an earlier search', async () => {
+    fetchApi.mockResolvedValue({
+      players: [{ id: 'p1', name: 'Nick Daicos', team: 'Collingwood', position: 'MID' }],
+    });
+    render(<PlayerSearch />);
+    searchFor('dai');
+    await screen.findByRole('option', { name: /Nick Daicos/ });
+    searchFor('petracca');
+    fireEvent.keyDown(box(), { key: 'Enter' });
+
+    expect(push).toHaveBeenCalledExactlyOnceWith('/players?q=petracca');
   });
 });

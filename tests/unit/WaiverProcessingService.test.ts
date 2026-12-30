@@ -343,7 +343,8 @@ describe('WaiverProcessingService', () => {
     expect(claimStore.rejectClaim).toHaveBeenCalledWith(
       tx,
       expect.objectContaining({ id: 'claim-1' }),
-      false
+      false,
+      'Roster limit reached'
     );
     expect(claimStore.recordActivity).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ type: 'waiver-failed', reason: 'Roster limit reached' })
@@ -469,7 +470,8 @@ describe('WaiverProcessingService', () => {
     expect(claimStore.rejectClaim).toHaveBeenCalledWith(
       tx,
       expect.objectContaining({ id: 'claim-1', bidAmount: 12 }),
-      true
+      true,
+      expect.any(String)
     );
   });
 
@@ -491,7 +493,8 @@ describe('WaiverProcessingService', () => {
     expect(claimStore.rejectClaim).toHaveBeenCalledWith(
       tx,
       expect.objectContaining({ id: 'claim-1', bidAmount: 12 }),
-      true
+      true,
+      expect.any(String)
     );
   });
 
@@ -513,7 +516,8 @@ describe('WaiverProcessingService', () => {
     expect(claimStore.rejectClaim).toHaveBeenCalledWith(
       tx,
       expect.objectContaining({ id: 'claim-1' }),
-      true
+      true,
+      expect.any(String)
     );
     expect(tx.leagueRosterPlayer.create).not.toHaveBeenCalled();
     expect(tx.leagueRosterPlayer.deleteMany).not.toHaveBeenCalled();
@@ -754,7 +758,8 @@ describe('WaiverProcessingService', () => {
     expect(claimStore.rejectClaim).toHaveBeenCalledWith(
       tx,
       expect.objectContaining({ id: 'claim-1' }),
-      true
+      true,
+      expect.any(String)
     );
     expect(claimStore.debitFaabInTransaction).not.toHaveBeenCalled();
     expect(tx.leagueRosterPlayer.deleteMany).not.toHaveBeenCalled();
@@ -1405,6 +1410,9 @@ describe('PrismaWaiverClaimStore', () => {
     const tx = {
       teamAction: {
         updateMany: vi.fn().mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 }),
+        findUniqueOrThrow: vi.fn().mockResolvedValue({
+          details: { playerId: 'player-1', bidAmount: 7, submittedByUserId: 'user-1' },
+        }),
         update: vi.fn().mockResolvedValue({ id: 'action-1' }),
       },
       waiverPriority: {
@@ -1421,7 +1429,7 @@ describe('PrismaWaiverClaimStore', () => {
       data: { status: 'PROCESSED', processedAt: expect.any(Date) },
     });
 
-    await store.rejectClaim(tx as never, pending, true);
+    await store.rejectClaim(tx as never, pending, true, 'Player already owned');
 
     expect(tx.waiverPriority.updateMany).toHaveBeenCalledWith({
       where: {
@@ -1434,7 +1442,15 @@ describe('PrismaWaiverClaimStore', () => {
     });
     expect(tx.teamAction.update).toHaveBeenCalledWith({
       where: { id: 'action-1' },
-      data: { status: 'REJECTED' },
+      data: {
+        status: 'REJECTED',
+        details: {
+          playerId: 'player-1',
+          bidAmount: 7,
+          submittedByUserId: 'user-1',
+          failureReason: 'Player already owned',
+        },
+      },
     });
   });
 

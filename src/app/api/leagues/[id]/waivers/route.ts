@@ -507,6 +507,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         : {}),
       processedAt: claim.processedAt?.toISOString(),
       ...(typeof claim.bidAmount === 'number' ? { bidAmount: claim.bidAmount } : {}),
+      ...(claim.reason ? { reason: claim.reason } : {}),
     }));
 
     const responsePlayerIds = [

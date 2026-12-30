@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   leagueKeeperFindMany: vi.fn(),
   playerFindMany: vi.fn(),
   teamActionFindMany: vi.fn(),
+  draftFindMany: vi.fn(),
 }));
 
 // Firestore must never decide availability: any use of it fails the test.
@@ -29,6 +30,7 @@ vi.mock('@/lib/prisma', () => ({
     leagueKeeper: { findMany: mocks.leagueKeeperFindMany },
     player: { findMany: mocks.playerFindMany },
     teamAction: { findMany: mocks.teamActionFindMany },
+    draft: { findMany: mocks.draftFindMany },
   },
 }));
 vi.mock('@/lib/serverAuth', () => ({
@@ -60,6 +62,77 @@ describe('GET /api/players/[id]/availability', () => {
     mocks.pickFindMany.mockResolvedValue([]);
     mocks.leagueKeeperFindMany.mockResolvedValue([]);
     mocks.teamActionFindMany.mockResolvedValue([]);
+    mocks.draftFindMany.mockResolvedValue([
+      { id: 'draft-1', leagueId: 'league-1', status: 'COMPLETED', seasonId: 'season-1' },
+    ]);
+  });
+
+  it.each([
+    ['has no draft', []],
+    ['has not drafted', [{ id: 'd', leagueId: 'league-1', status: 'SCHEDULED', seasonId: 's' }]],
+  ])('sends the coach to the draft, and offers no add, when the league %s', async (_, drafts) => {
+    mocks.draftFindMany.mockResolvedValue(drafts);
+
+    const body = await (await request()).json();
+
+    expect(body.data.leagues[0]).toMatchObject({
+      status: 'closed',
+      statusLabel: 'Before the draft',
+      statusDetail: 'Adds, waiver claims and trades open once the league draft is complete.',
+      action: { type: 'league', label: 'View draft', href: '/leagues/league-1?tab=draft' },
+    });
+  });
+
+  it('offers no add or trade once the season is over', async () => {
+    mocks.draftFindMany.mockResolvedValue([
+      {
+        id: 'draft-1',
+        leagueId: 'league-1',
+        status: 'COMPLETED',
+        seasonId: 'season-1',
+        league: { settings: { competitionStatus: 'COMPLETE' } },
+      },
+    ]);
+    const action = { type: 'league', label: 'View league', href: '/leagues/league-1' };
+
+    expect((await (await request()).json()).data.leagues[0]).toMatchObject({
+      status: 'closed',
+      statusLabel: 'Season over',
+      action,
+    });
+
+    mocks.leagueRosterPlayerFindMany.mockResolvedValue([
+      {
+        leagueId: 'league-1',
+        memberId: 'member-2',
+        member: { userId: 'user-2', teamName: 'Rival' },
+      },
+    ]);
+    expect((await (await request()).json()).data.leagues[0]).toMatchObject({
+      status: 'owned',
+      statusDetail: 'Owned by Rival',
+      action,
+    });
+  });
+
+  it('reads the draft state of every league at once', async () => {
+    mocks.leagueMemberFindMany.mockResolvedValue(
+      ['league-1', 'league-2', 'league-3'].map((id) => ({
+        id: `member-${id}`,
+        leagueId: id,
+        teamName: 'Test Team',
+        league: { id, name: id },
+      }))
+    );
+
+    const body = await (await request()).json();
+
+    expect(mocks.draftFindMany).toHaveBeenCalledTimes(1);
+    expect(body.data.leagues.map((league: { status: string }) => league.status)).toEqual([
+      'free-agent',
+      'closed',
+      'closed',
+    ]);
   });
 
   it('answers from Prisma alone, for the leagues the user is still active in', async () => {
@@ -75,7 +148,7 @@ describe('GET /api/players/[id]/availability', () => {
         status: 'free-agent',
         action: expect.objectContaining({
           type: 'add',
-          href: '/leagues/league-1?tab=roster&addPlayerId=player-1',
+          href: '/leagues/league-1?tab=waivers&playerId=player-1&action=claim',
         }),
       }),
     ]);
@@ -224,7 +297,7 @@ describe('GET /api/players/[id]/availability', () => {
 
     expect(body.data.playerIds).toEqual(['cuid-daicos']);
     expect(body.data.leagues[0].action.href).toBe(
-      '/leagues/league-1?tab=roster&addPlayerId=cuid-daicos'
+      '/leagues/league-1?tab=waivers&playerId=cuid-daicos&action=claim'
     );
   });
 

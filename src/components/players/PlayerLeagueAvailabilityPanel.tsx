@@ -31,6 +31,7 @@ function getStatusClass(status: AvailabilityStatus): string {
   if (status === 'owned') return 'text-warning-text';
   if (status === 'your-roster') return 'text-primary';
   if (status === 'waiver') return 'text-foreground';
+  if (status === 'closed') return 'text-muted-foreground';
   return 'text-success';
 }
 
@@ -41,6 +42,7 @@ function getStatusDotClass(status: AvailabilityStatus): string {
   if (status === 'owned') return 'bg-warning';
   if (status === 'your-roster') return 'bg-primary';
   if (status === 'waiver') return 'bg-foreground';
+  if (status === 'closed') return 'bg-muted-foreground';
   return 'bg-success';
 }
 
@@ -93,6 +95,7 @@ export function PlayerLeagueAvailabilityPanel({
               <div className="text-sm font-semibold tabular-nums">{summary.addable} available</div>
               <div className="mt-1 text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground">
                 {summary.waiver} waiver / {summary.owned} owned
+                {summary.closed > 0 ? ` / ${summary.closed} closed` : ''}
               </div>
             </div>
           ) : (
@@ -179,7 +182,10 @@ export function PlayerLeagueAvailabilityPanel({
                           {row.teamName}
                         </p>
                         <p
-                          className="mt-1 truncate text-xs leading-4 text-muted-foreground"
+                          className={cn(
+                            'mt-1 text-xs leading-4 text-muted-foreground',
+                            row.status !== 'closed' && 'truncate'
+                          )}
                           title={detail}
                         >
                           {detail}

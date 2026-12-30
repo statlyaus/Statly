@@ -3,14 +3,17 @@ import { buildCanonicalPlayerId } from '@/lib/playerIdentity';
 import { prisma } from '@/lib/prisma';
 import { ACTIVE_SEASON_DRAFT } from '@/server/draft/activeSeasonDraft';
 import { loadKeptPlayers } from '@/server/leagues/keptPlayers';
+import { getTransactionWindows, type TransactionWindow } from '@/server/leagues/transactionWindow';
 import { loadWaiverOnlyHolds } from '@/server/waivers/waiverOnlyPlayers';
 
 // Prisma owns membership, rosters, picks and waiver claims, so it alone decides availability. A failed
 // read throws so the API answers 500, never an empty result: an empty result would show every player
 // as a free agent.
 
-export type AvailabilityStatus = 'owned' | 'your-roster' | 'waiver' | 'free-agent';
-export type AvailabilityActionType = 'trade' | 'waiver' | 'add' | 'roster';
+export type AvailabilityStatus = 'owned' | 'your-roster' | 'waiver' | 'free-agent' | 'closed';
+export type AvailabilityActionType = 'trade' | 'waiver' | 'add' | 'roster' | 'league';
+
+type ClosedWindow = Extract<TransactionWindow, { open: false }>;
 
 interface UserLeagueContext {
   leagueId: string;
@@ -62,10 +65,25 @@ export interface PlayerAvailabilityPayload {
   generatedAt: string;
 }
 
-function getActionHref(
+const CLOSED_LABEL: Record<ClosedWindow['code'], string> = {
+  DRAFT_NOT_COMPLETE: 'Before the draft',
+  SEASON_COMPLETE: 'Season over',
+  BLOODSUCKER_WINDOW_OPEN: 'Not open yet',
+  BLOODSUCKER_AUTO_FILL_PENDING: 'Not open yet',
+};
+
+/** Where a coach goes when the league takes no adds, claims or trades: its draft, or the league. */
+function closedAction(leagueId: string, closed: ClosedWindow): PlayerLeagueAvailability['action'] {
+  const league = `/leagues/${encodeURIComponent(leagueId)}`;
+  return closed.code === 'DRAFT_NOT_COMPLETE'
+    ? { type: 'league', label: 'View draft', href: `${league}?tab=draft` }
+    : { type: 'league', label: 'View league', href: league };
+}
+
+export function getAvailabilityActionHref(
   leagueId: string,
   playerId: string,
-  type: AvailabilityActionType,
+  type: Exclude<AvailabilityActionType, 'league'>,
   ownerMemberId?: string
 ): string {
   const league = encodeURIComponent(leagueId);
@@ -76,9 +94,9 @@ function getActionHref(
     return `/leagues/${league}/trades?playerId=${player}${owner}`;
   }
 
-  if (type === 'waiver') return `/leagues/${league}?tab=waivers&playerId=${player}&action=claim`;
   if (type === 'roster') return `/leagues/${league}?tab=roster&playerId=${player}`;
-  return `/leagues/${league}?tab=roster&addPlayerId=${player}`;
+  // The Waivers tab opens on the player, with Add for a free agent and Claim for one on waivers.
+  return `/leagues/${league}?tab=waivers&playerId=${player}&action=claim`;
 }
 
 async function loadUserLeagueContexts(userId: string): Promise<UserLeagueContext[]> {
@@ -117,6 +135,8 @@ function buildAvailabilityRow(input: {
   playerId: string;
   owner?: AvailabilityOwner;
   waiver?: AvailabilityWaiver;
+  /** Set while the league takes no adds, claims or trades from this member. */
+  closed: ClosedWindow | null;
 }): PlayerLeagueAvailability {
   const base = {
     leagueId: input.league.leagueId,
@@ -141,7 +161,7 @@ function buildAvailabilityRow(input: {
   }
 
   if (input.owner) {
-    const actionType: AvailabilityActionType = input.owner.isCurrentUser ? 'roster' : 'trade';
+    const actionType = input.owner.isCurrentUser ? 'roster' : 'trade';
     return {
       ...base,
       status: input.owner.isCurrentUser ? 'your-roster' : 'owned',
@@ -150,16 +170,29 @@ function buildAvailabilityRow(input: {
         ? `Rostered by ${input.league.teamName}`
         : `Owned by ${input.owner.teamName}`,
       owner: input.owner,
-      action: {
-        type: actionType,
-        label: input.owner.isCurrentUser ? 'View roster' : 'Trade',
-        href: getActionHref(
-          input.league.leagueId,
-          input.playerId,
-          actionType,
-          input.owner.memberId
-        ),
-      },
+      action:
+        actionType === 'trade' && input.closed
+          ? closedAction(input.league.leagueId, input.closed)
+          : {
+              type: actionType,
+              label: input.owner.isCurrentUser ? 'View roster' : 'Trade',
+              href: getAvailabilityActionHref(
+                input.league.leagueId,
+                input.playerId,
+                actionType,
+                input.owner.memberId
+              ),
+            },
+    };
+  }
+
+  if (input.closed) {
+    return {
+      ...base,
+      status: 'closed',
+      statusLabel: CLOSED_LABEL[input.closed.code],
+      statusDetail: input.closed.reason,
+      action: closedAction(input.league.leagueId, input.closed),
     };
   }
 
@@ -175,7 +208,7 @@ function buildAvailabilityRow(input: {
       action: {
         type: 'waiver',
         label: 'Waiver claim',
-        href: getActionHref(input.league.leagueId, input.playerId, 'waiver'),
+        href: getAvailabilityActionHref(input.league.leagueId, input.playerId, 'waiver'),
       },
     };
   }
@@ -188,7 +221,7 @@ function buildAvailabilityRow(input: {
     action: {
       type: 'add',
       label: 'Add player',
-      href: getActionHref(input.league.leagueId, input.playerId, 'add'),
+      href: getAvailabilityActionHref(input.league.leagueId, input.playerId, 'add'),
     },
   };
 }
@@ -358,19 +391,23 @@ export async function loadPlayerAvailability(input: {
   const playerIds = [playerId];
   const leagueIds = leagueContexts.map((league) => league.leagueId);
 
-  const [ownershipByLeagueId, waiversByLeagueId] = await Promise.all([
+  const [ownershipByLeagueId, waiversByLeagueId, windowsByLeagueId] = await Promise.all([
     loadPrismaOwnerships({ leagueIds, playerIds, userId: input.userId }),
     loadPrismaWaivers({ leagueIds, playerIds }),
+    // The guard the add, claim and trade routes ask, so the panel never offers what they refuse.
+    getTransactionWindows(leagueContexts),
   ]);
 
-  const leagues = leagueContexts.map((league) =>
-    buildAvailabilityRow({
+  const leagues = leagueContexts.map((league) => {
+    const window = windowsByLeagueId.get(league.leagueId);
+    return buildAvailabilityRow({
       league,
       playerId,
       owner: ownershipByLeagueId.get(league.leagueId),
       waiver: waiversByLeagueId.get(league.leagueId),
-    })
-  );
+      closed: window && !window.open ? window : null,
+    });
+  });
 
   return {
     playerId: input.requestedPlayerId,

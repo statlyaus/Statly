@@ -31,8 +31,10 @@ export function pickStatsSeason(requested: string | undefined, seasons: number[]
 
 export default async function PlayersPageServer({
   season: requestedSeason,
+  search,
 }: {
   season?: string;
+  search?: string;
 } = {}): Promise<JSX.Element> {
   let players: PlayersPageRow[] = [];
   let seasons: number[] = [];
@@ -88,5 +90,7 @@ export default async function PlayersPageServer({
     );
   }
 
-  return <PlayersPageClient players={players} seasons={seasons} season={season} />;
+  return (
+    <PlayersPageClient players={players} seasons={seasons} season={season} search={search ?? ''} />
+  );
 }

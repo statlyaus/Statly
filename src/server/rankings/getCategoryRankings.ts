@@ -159,6 +159,18 @@ function readRankingRows(
      ORDER BY s."roundNumber" DESC, s."id" ASC`;
 }
 
+/**
+ * Seasons the rankings can rank, latest first: those with match rows. A season with only stored
+ * totals (`listStatSeasons`) would rank nobody.
+ */
+export async function listRankedSeasons(): Promise<number[]> {
+  const rows = await prisma.playerMatchStat.groupBy({
+    by: ['season'],
+    orderBy: { season: 'desc' },
+  });
+  return rows.map((row) => row.season);
+}
+
 export interface RankingsOptions {
   season: number;
   /** season, last3, last5, last10, round={n}, since={date} */
