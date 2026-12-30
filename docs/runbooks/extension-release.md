@@ -1,3 +1,5 @@
+<!-- cspell:words Wheelo -->
+
 # Release the browser extension
 
 How Statly Companion gets into the Chrome Web Store, and the answers its dashboard asks for. The extension
