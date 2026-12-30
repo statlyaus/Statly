@@ -186,7 +186,8 @@ export function useLivePickClock({
   );
 
   return {
-    timeLeft,
+    // timeLeft catches up one render late, so a stopped clock reads the server's value directly.
+    timeLeft: timerState.isRunning ? timeLeft : timerState.remainingSeconds,
     timerState,
     sequence,
     nextUserPick,
