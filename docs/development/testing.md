@@ -317,7 +317,9 @@ image's compiled output, Node and R. The public `npm test` command remains self-
 building before it runs the same compiled tests.
 
 The nested tests load compiled artifacts but remain credential-free and network-free. ETL's nested
-Node tests run R only on local fixtures, without loading fitzRoy, and never write to Firestore. CI separately builds the pinned
+Node tests run R only on local fixtures and never write to Firestore. `requestedStats.test.js` loads fitzRoy
+with every web request replaced by generated pages (`etl/test/fixtures/footywireStub.R`), so `npm test` in
+`etl/` needs fitzRoy installed. CI separately builds the pinned
 `etl/afl-trade-intelligence` image and runs `test_decode_contract.R` against its locked R, fitzRoy,
 `jsonlite`, and `digest` versions. That test creates only local fixture RDS bytes and makes no provider
 request; external capture commands retain their separate authorization and environment requirements.

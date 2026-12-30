@@ -733,8 +733,8 @@ result writes none. Standings are recomputed from the corrected round as usual (
 2026-11-11, process-map finding roster-scoring-11).
 
 AFL stat corrections are applied the same way in every league format. The stats ETL rewrites a
-`PlayerMatchStat` row only when its source checksum changes, and it keeps re-reading the season's
-latest round, so a correction can arrive after a round is `FINAL`. The hourly scoring job re-scores
+`PlayerMatchStat` row only when its source checksum changes, and each evening run re-reads the matches
+of the last 7 days, so a correction can arrive after a round is `FINAL`. The hourly scoring job re-scores
 a `FINAL` regular-season round when a stat row of its AFL round was written after the round's
 matchups were finalised (with a ten-minute margin for a write that committed while the round was
 being scored), with no actor and trigger `cron`. It does this only while the round started less than

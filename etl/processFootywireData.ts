@@ -7,6 +7,7 @@ import { normalizePlayerRow, toProcessedStats, type PlayerRow } from './normaliz
 import {
   completePlayerStatRows,
   computeCanonicalRowChecksum,
+  postedMatchUids,
   resolveFootywireClub,
 } from './statsIngest';
 import {
@@ -24,11 +25,38 @@ function slugify(name: string): string {
     .replace(/[\s-]+/g, '_');
 }
 
+/** Every club names at least this many players; Footywire lists 23 with the substitute. */
+const MIN_PLAYERS_PER_CLUB = 22;
+
+/**
+ * Throws unless the rows are both clubs' full sides in exactly the expected matches. The live guard
+ * takes a match with any stats as fetched, so a half-filled page must not be stored: it would wait a
+ * day or more for the next recheck.
+ */
+function assertCompleteMatches(
+  playersByClub: ReadonlyMap<string, ReadonlyMap<string, number>>,
+  expected: readonly string[]
+): void {
+  const unexpected = [...playersByClub.keys()].filter((matchUid) => !expected.includes(matchUid));
+  if (unexpected.length > 0) {
+    throw new Error(`Footywire stats have rows for unrequested ${unexpected.join(', ')}`);
+  }
+  for (const matchUid of expected) {
+    const clubs = [...(playersByClub.get(matchUid) ?? [])];
+    if (clubs.length !== 2 || clubs.some(([, players]) => players < MIN_PLAYERS_PER_CLUB)) {
+      const found = clubs.map(([club, players]) => `${club} ${players}`).join(', ') || 'no players';
+      throw new Error(`Footywire stats for ${matchUid} are incomplete: ${found}`);
+    }
+  }
+}
+
 export async function ingestPlayerStatRows(
   rows: readonly PlayerRow[],
   options: {
     store: StatsStore;
     backfillMode?: boolean;
+    /** When given, the rows must be both clubs' full sides in exactly these matches. */
+    matchUids?: readonly string[];
   }
 ): Promise<{ rows: number; staged: number; written: number; skippedUnchanged: number }> {
   const fixtureByRound = new Map<string, Promise<StoredFixtureMatch[]>>();
@@ -45,6 +73,7 @@ export async function ingestPlayerStatRows(
   };
 
   const stagedByKey = new Map<string, PreparedPlayerStatRow>();
+  const playersByClub = new Map<string, Map<string, number>>();
   for (const row of rows) {
     const team = resolveFootywireClub(row.team);
     const opp = resolveFootywireClub(row.opposition);
@@ -67,6 +96,9 @@ export async function ingestPlayerStatRows(
       );
       continue;
     }
+
+    const clubs = playersByClub.get(match.match_uid) ?? new Map<string, number>();
+    playersByClub.set(match.match_uid, clubs.set(team.abbr, (clubs.get(team.abbr) ?? 0) + 1));
 
     const sourceChecksum = computeCanonicalRowChecksum(row);
     const stats = toProcessedStats(row);
@@ -93,6 +125,7 @@ export async function ingestPlayerStatRows(
   }
 
   const staged = Array.from(stagedByKey.values());
+  if (options.matchUids) assertCompleteMatches(playersByClub, options.matchUids);
   const writeResult = await options.store.upsertStats(staged);
   return {
     rows: rows.length,
@@ -122,12 +155,21 @@ async function main(): Promise<void> {
     parsedLines.push(JSON.parse(line));
   }
 
-  const rows = completePlayerStatRows(parsedLines);
+  const requested = process.env.STATS_MATCHES;
+  const matchUids = requested
+    ? postedMatchUids(parsedLines, JSON.parse(requested) as string[])
+    : undefined;
+  const rows = completePlayerStatRows(parsedLines, matchUids);
+  if (rows.length === 0) {
+    console.log('\nETL Complete: Footywire has not posted stats for the requested matches yet');
+    return;
+  }
   const pool = new Pool({ connectionString, max: 1 });
   try {
     const result = await ingestPlayerStatRows(rows, {
       store: pgStatsStore(pool),
       backfillMode: process.env.BACKFILL_MODE === 'true',
+      ...(matchUids ? { matchUids } : {}),
     });
     console.log(
       `\nETL Complete: ${result.rows} rows parsed, ${result.staged} staged, ` +

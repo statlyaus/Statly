@@ -5,7 +5,11 @@ const START = new Date('2026-05-22T08:00:00.000Z'); // Friday 18:00 in Melbourne
 const NOON = new Date('2026-05-23T02:00:00.000Z'); // Saturday 12:00 in Melbourne
 
 const { store, end, pipelines } = vi.hoisted(() => ({
-  store: { readLiveWindowMatches: vi.fn(), hasGameStartedSince: vi.fn() },
+  store: {
+    readLiveWindowMatches: vi.fn(),
+    hasGameStartingBetween: vi.fn(),
+    readStatsMatches: vi.fn(),
+  },
   end: vi.fn(),
   pipelines: { stats: vi.fn(), fixture: vi.fn(), results: vi.fn() },
 }));
@@ -44,6 +48,27 @@ async function hoursUntilStopped(start = START, limitHours = 14): Promise<number
 }
 
 const hoursIn = () => (Date.now() - START.getTime()) / HOUR;
+/** The store's fixture lists one game, at this many hours into a run from START. */
+const gameStartsAt = (hours: number) => {
+  const startsAt = START.getTime() + hours * HOUR;
+  store.hasGameStartingBetween.mockImplementation(
+    async (from: string, to: string) => startsAt >= Date.parse(from) && startsAt <= Date.parse(to)
+  );
+};
+const statsMatch = (matchUid: string, overrides = {}) => ({
+  matchUid,
+  roundNumber: 11,
+  homeTeam: 'Geelong',
+  awayTeam: 'Hawthorn',
+  startsAt: new Date(START.getTime() - 3 * HOUR),
+  status: 'final',
+  hasStats: false,
+  ...overrides,
+});
+const requested = () =>
+  pipelines.stats.mock.calls.map(([options]) =>
+    options.matches.map((match: { matchUid: string }) => match.matchUid)
+  );
 const finishedGame = { status: 'final', start_time_utc: '2026-05-22T10:30:00.000Z' }; // 20:30
 
 describe('live guard run length', () => {
@@ -54,7 +79,8 @@ describe('live guard run length', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     store.readLiveWindowMatches.mockReset().mockResolvedValue([]);
-    store.hasGameStartedSince.mockReset().mockResolvedValue(false);
+    store.hasGameStartingBetween.mockReset().mockResolvedValue(false);
+    store.readStatsMatches.mockReset().mockResolvedValue([]);
     end.mockReset().mockResolvedValue(undefined);
     for (const pipeline of Object.values(pipelines)) {
       pipeline.mockReset().mockResolvedValue(undefined);
@@ -67,13 +93,40 @@ describe('live guard run length', () => {
     vi.restoreAllMocks();
   });
 
-  it('stops by itself after 6 hours when no game needs it', async () => {
-    const hours = await hoursUntilStopped();
-    expect(hours).toBeGreaterThanOrEqual(6);
-    expect(hours).toBeLessThan(6.1);
+  it('stops after one fixture refresh and results sweep when no game starts in its 6 hours', async () => {
+    gameStartsAt(-24); // Yesterday's game keeps the results sweep due.
+    expect(await hoursUntilStopped()).toBeLessThan(0.1);
+    expect(pipelines.fixture).toHaveBeenCalledTimes(1);
+    expect(pipelines.results).toHaveBeenCalledTimes(1);
+    expect(pipelines.stats).not.toHaveBeenCalled();
+  });
+
+  it('leaves a game that starts after its 6 hours to the next run', async () => {
+    gameStartsAt(6.5);
+    expect(await hoursUntilStopped()).toBeLessThan(0.1);
+  });
+
+  it('waits for a later game, through the minutes before a refresh marks it in progress', async () => {
+    gameStartsAt(2.5);
+    // The game reads as scheduled until the first fixture refresh after its bounce.
+    let refreshedAt = 0;
+    pipelines.fixture.mockImplementation(async () => {
+      refreshedAt = hoursIn();
+    });
+    store.readLiveWindowMatches.mockImplementation(async () =>
+      refreshedAt >= 2.5 ? [finishedGame] : []
+    );
+    expect(await hoursUntilStopped()).toBeGreaterThanOrEqual(8.5);
+  });
+
+  it('keeps running for a retry when the results sweep fails', async () => {
+    gameStartsAt(-24);
+    pipelines.results.mockRejectedValue(new Error('Footywire is down'));
+    expect(await hoursUntilStopped()).toBeGreaterThanOrEqual(6);
   });
 
   it('stays past 6 hours until a night game can no longer post stats', async () => {
+    gameStartsAt(2.5);
     store.readLiveWindowMatches.mockImplementation(async () =>
       hoursIn() >= 2.5 ? [finishedGame] : []
     );
@@ -84,7 +137,7 @@ describe('live guard run length', () => {
   });
 
   it('sweeps the season results before it stops, once the last window has closed', async () => {
-    store.hasGameStartedSince.mockResolvedValue(true);
+    store.hasGameStartingBetween.mockResolvedValue(true);
     store.readLiveWindowMatches.mockImplementation(async () =>
       hoursIn() < 7 ? [{ status: 'in_progress', start_time_utc: START.toISOString() }] : []
     );
@@ -93,7 +146,7 @@ describe('live guard run length', () => {
   });
 
   it('sweeps at the start and again before it stops when a night game follows a quiet start', async () => {
-    store.hasGameStartedSince.mockResolvedValue(true);
+    store.hasGameStartingBetween.mockResolvedValue(true);
     store.readLiveWindowMatches.mockImplementation(async () =>
       hoursIn() >= 2.5 ? [finishedGame] : []
     );
@@ -129,9 +182,64 @@ describe('live guard run length', () => {
     expect(hours).toBeLessThan(11.1);
   });
 
+  it('fetches a finished match once, and nothing while every match has its stats', async () => {
+    store.readLiveWindowMatches.mockImplementation(async () =>
+      hoursIn() < 5 ? [{ status: 'in_progress', start_time_utc: START.toISOString() }] : []
+    );
+    let stored = false;
+    pipelines.stats.mockImplementation(async () => {
+      stored = true;
+    });
+    store.readStatsMatches.mockImplementation(async () =>
+      hoursIn() < 1 ? [] : [statsMatch('2026-R11-GEE-HAW', { hasStats: stored })]
+    );
+    await hoursUntilStopped();
+    expect(pipelines.stats.mock.calls).toEqual([
+      [
+        {
+          season: 2026,
+          matches: [{ matchUid: '2026-R11-GEE-HAW', round: 11, home: 'Geelong', away: 'Hawthorn' }],
+        },
+      ],
+    ]);
+  });
+
+  it('retries a failed match alone, stores the others, and reports the run as failed', async () => {
+    const stored = new Set<string>();
+    store.readStatsMatches.mockImplementation(async () =>
+      ['good', 'broken'].filter((uid) => !stored.has(uid)).map((uid) => statsMatch(uid))
+    );
+    pipelines.stats.mockImplementation(async ({ matches }) => {
+      if (matches.some((match: { matchUid: string }) => match.matchUid === 'broken')) {
+        throw new Error('HTTP error 500');
+      }
+      for (const match of matches) stored.add(match.matchUid);
+    });
+    await expect(hoursUntilStopped()).rejects.toThrow('could not be stored for broken');
+    expect(hoursIn()).toBeGreaterThanOrEqual(6); // It kept trying, every 10 minutes at most.
+    expect(requested().slice(0, 3)).toEqual([['good', 'broken'], ['good'], ['broken']]);
+    expect(requested().length).toBeLessThan(40);
+  });
+
+  it('re-reads stored matches once in the evening run, and not in the noon run', async () => {
+    const yesterday = statsMatch('stored', {
+      hasStats: true,
+      startsAt: new Date(START.getTime() - 24 * HOUR),
+    });
+    store.readStatsMatches.mockResolvedValue([yesterday]);
+    expect(await hoursUntilStopped()).toBeLessThan(0.1);
+    expect(requested()).toEqual([['stored']]);
+
+    vi.setSystemTime(NOON);
+    pipelines.stats.mockClear();
+    await hoursUntilStopped(NOON);
+    expect(pipelines.stats).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['the fixture', () => pipelines.fixture.mockRejectedValue(new Error('Footywire is down'))],
     ['PostgreSQL', () => store.readLiveWindowMatches.mockRejectedValue(new Error('refused'))],
+    ['the stats', () => store.readStatsMatches.mockRejectedValue(new Error('refused'))],
   ])('fails, at its time limit, when it could never read %s', async (_source, breakIt) => {
     breakIt();
     await expect(hoursUntilStopped()).rejects.toThrow('without one successful');

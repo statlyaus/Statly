@@ -4,9 +4,14 @@ import { pipeline } from 'stream/promises';
 
 const DEFAULT_TIMEOUT_MS = 5 * 60 * 1000;
 
+/** One match for `fetch_fw_round.R` to read, named as `AflMatch` names it. */
+type RequestedMatch = { matchUid: string; round: number; home: string; away: string };
+
 type FetchPipelineOptions = {
   season: number | string;
   round?: number | string;
+  /** Read only these matches' own pages, instead of a round of the whole season. */
+  matches?: readonly RequestedMatch[];
   backfillMode?: boolean;
   timeoutMs?: number | null;
 };
@@ -159,13 +164,19 @@ async function runRPipeline(spec: RPipelineSpec): Promise<void> {
 async function runFetchPipeline(options: FetchPipelineOptions): Promise<void> {
   const { etlRoot, fetcher, processor } = resolveEtlRuntimePaths();
   const round = options.round === undefined ? '' : String(options.round);
+  const { matches } = options;
+  // An empty list must not reach the fetcher, which would read the whole season.
+  if (matches?.length === 0) throw new Error('No matches were requested');
 
   await runRPipeline({
     etlRoot,
     fetcher,
-    fetcherArgs: [String(options.season), round],
+    fetcherArgs: [String(options.season), round, ...(matches ? [JSON.stringify(matches)] : [])],
     processor,
-    env: { BACKFILL_MODE: options.backfillMode ? 'true' : 'false' },
+    env: {
+      BACKFILL_MODE: options.backfillMode ? 'true' : 'false',
+      STATS_MATCHES: matches ? JSON.stringify(matches.map((match) => match.matchUid)) : '',
+    },
     label: 'Footywire',
     timeoutMs: resolveFetchPipelineTimeout(options),
   });
@@ -248,4 +259,4 @@ export {
   runFixturePipeline,
   runResultPipeline,
 };
-export type { EtlRuntimePaths, FetchPipelineOptions };
+export type { EtlRuntimePaths, FetchPipelineOptions, RequestedMatch };

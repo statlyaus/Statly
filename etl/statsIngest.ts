@@ -3,8 +3,11 @@ import { createHash } from 'crypto';
 import { footywireClub } from './fixtureIngest';
 import { normalizePlayerRow, type PlayerRow } from './normalizePlayerRow';
 
-/** The trailing sentinel line `fetch_fw_round.R` emits once every stat row has been written. */
-export type StatsEndRow = { end_of_stats: number };
+/**
+ * The trailing sentinel line `fetch_fw_round.R` emits once every stat row has been written. A fetch
+ * of named matches also lists the ones Footywire has not posted stats for yet.
+ */
+export type StatsEndRow = { end_of_stats: number; not_posted?: string[] };
 
 // Footywire's stats tables occasionally spell clubs with nicknames or older names that differ from
 // its fixture table (`etl/fixtureIngest.ts`). Normalize known aliases, then fail closed via
@@ -44,9 +47,13 @@ export function resolveFootywireClub(team: string): { name: string; abbr: string
 
 /**
  * Validates that `fetch_fw_round.R` finished cleanly (trailing `{"end_of_stats": N}` sentinel
- * matching the row count) and normalizes every player stat row before anything is persisted.
+ * matching the row count) and normalizes every player stat row before anything is persisted. No rows
+ * at all is an error unless `matchUids`, the named matches with posted stats, is empty.
  */
-export function completePlayerStatRows(lines: readonly unknown[]): PlayerRow[] {
+export function completePlayerStatRows(
+  lines: readonly unknown[],
+  matchUids?: readonly string[]
+): PlayerRow[] {
   const last = lines[lines.length - 1] as Partial<StatsEndRow> | undefined;
   if (!last || typeof last.end_of_stats !== 'number' || !Number.isInteger(last.end_of_stats)) {
     throw new Error('Footywire stats output ended without its end-of-stats line');
@@ -58,11 +65,20 @@ export function completePlayerStatRows(lines: readonly unknown[]): PlayerRow[] {
       `Footywire stats output has ${rawRows.length} rows, expected ${last.end_of_stats}`
     );
   }
-  if (rawRows.length === 0) {
+  if (rawRows.length === 0 && matchUids?.length !== 0) {
     throw new Error('Footywire stats output contained no player rows');
   }
 
   return rawRows.map((raw) => normalizePlayerRow(raw));
+}
+
+/** The requested matches Footywire has posted stats for, from the fetcher's sentinel line. */
+export function postedMatchUids(lines: readonly unknown[], requested: readonly string[]): string[] {
+  const notPosted = (lines[lines.length - 1] as Partial<StatsEndRow> | undefined)?.not_posted;
+  if (!Array.isArray(notPosted) || notPosted.some((matchUid) => !requested.includes(matchUid))) {
+    throw new Error('Footywire stats output did not say which requested matches are not posted');
+  }
+  return requested.filter((matchUid) => !notPosted.includes(matchUid));
 }
 
 /**

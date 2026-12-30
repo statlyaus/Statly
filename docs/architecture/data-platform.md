@@ -204,8 +204,13 @@ command limit. Request metrics (`withMetrics`) are written after the reply witho
 ## ETL and player identity
 
 The supported source is Footywire through fitzRoy. The pipeline streams source rows through TypeScript
-normalization and writes live-stat evidence to Firestore. Fetch, parse, validation, or write failure
-fails the cycle; production does not substitute mock data.
+normalization and writes match stats to PostgreSQL (`PlayerMatchStat`). Fetch, parse, validation, or
+write failure fails the cycle; production does not substitute mock data.
+
+The live guard fetches a match's stats once Footywire has posted them and the database has none, then
+re-reads it in each evening run for 7 days to pick up corrections (`etl/statsRefresh.ts`). It does not use
+fitzRoy's all-seasons data file, which can go months without an update; every match missing from that
+file is scraped again on each call.
 
 Player identity may be tolerant at read boundaries, but canonical repairs are explicit data
 operations. Firestore match-stat evidence must not create or merge protected player ownership by

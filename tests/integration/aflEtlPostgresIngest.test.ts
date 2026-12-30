@@ -13,10 +13,16 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { prisma } from '@/lib/prisma';
 
-import { ingestFixtureRows, type FixtureSourceRow } from '../../etl/fixtureIngest';
+import {
+  ingestFixtureRows,
+  type FixtureSourceRow,
+  UNLISTED_DATA_SOURCE,
+} from '../../etl/fixtureIngest';
 import { pgFixtureStore } from '../../etl/fixtureStore';
 import type { PlayerRow } from '../../etl/normalizePlayerRow';
 import { ingestPlayerStatRows } from '../../etl/processFootywireData';
+import { recordAbandonedResult } from '../../etl/resultIngest';
+import { pgResultStore } from '../../etl/resultStore';
 import { pgStatsStore } from '../../etl/statsStore';
 import { validateMatch } from '../../etl/validateMatchData';
 
@@ -169,7 +175,7 @@ describe('AFL ETL PostgreSQL fixture & player stat ingest', () => {
     expect(second).toEqual({ matches: 2, written: 0 });
 
     // Live-window and recent-start queries see the match that started on 1902-03-20.
-    const started = await fixtureStore.hasGameStartedSince(
+    const started = await fixtureStore.hasGameStartingBetween(
       '1902-03-20T00:00:00Z',
       '1902-03-21T00:00:00Z'
     );
@@ -234,6 +240,47 @@ describe('AFL ETL PostgreSQL fixture & player stat ingest', () => {
       backfillMode: false,
     });
     expect(repeat).toEqual({ rows: 1, staged: 1, written: 0, skippedUnchanged: 1 });
+
+    // The live guard asks for started matches without stats, and recent ones to re-read.
+    const uids = async (recheckSince: string, now = '1902-03-26T00:00:00Z') =>
+      (await fixtureStore.readStatsMatches(SEASON, recheckSince, now))
+        .map((match) => `${match.matchUid} ${match.hasStats}`)
+        .sort();
+    const [stats, missing] = [`${SEASON}-R1-CAR-COL true`, `${SEASON}-R1-GEE-HAW false`];
+    expect(await uids('1902-03-19T00:00:00Z')).toEqual([stats, missing]);
+    expect(await uids('1902-03-22T00:00:00Z')).toEqual([missing]);
+    expect(await uids('1902-03-19T00:00:00Z', '1902-03-22T00:00:00Z')).toEqual([stats]);
+    const [first] = await fixtureStore.readStatsMatches(
+      SEASON,
+      '1902-03-19T00:00:00Z',
+      '1902-03-22T00:00:00Z'
+    );
+    expect(first).toEqual({
+      matchUid: `${SEASON}-R1-CAR-COL`,
+      roundNumber: 1,
+      homeTeam: 'Carlton',
+      awayTeam: 'Collingwood',
+      startsAt: expect.any(Date),
+      status: 'final',
+      hasStats: true,
+    });
+    const storedMatch = await prisma.aflMatch.findUniqueOrThrow({
+      where: { matchUid: `${SEASON}-R1-CAR-COL` },
+    });
+    expect(first.startsAt.getTime()).toBe(storedMatch.startTimeUtc.getTime());
+
+    // A game recorded as abandoned, or no longer listed, never gets stats.
+    await recordAbandonedResult(
+      { season: SEASON, round: 1, homeTeam: 'Geelong', awayTeam: 'Hawthorn' },
+      { store: pgResultStore(pool), fetchedAt: new Date('1902-03-26T00:00:00Z') }
+    );
+    expect(await uids('1902-03-22T00:00:00Z')).toEqual([]);
+    await prisma.aflMatchResult.deleteMany({ where: { season: SEASON } });
+    await prisma.aflMatch.update({
+      where: { matchUid: `${SEASON}-R1-GEE-HAW` },
+      data: { dataSource: UNLISTED_DATA_SOURCE },
+    });
+    expect(await uids('1902-03-22T00:00:00Z')).toEqual([]);
 
     // Missing fixture fails closed before writing anything.
     await expect(

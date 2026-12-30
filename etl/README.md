@@ -47,9 +47,16 @@ fetch_fw_results.R → NDJSON stdout → fetchPipeline.ts → resultIngest.ts �
     ([rules](../docs/domain/tipping.md#fixture-rows-the-afl-no-longer-lists)).
   - Every row is checked before the first write, and only rows whose stored fields changed are written.
 
-- `fetch_fw_round.R` loads Footywire data through fitzRoy and emits one JSON row per line, for the
-  requested round or, when none is given, the season's latest round (finals included). Finals are
-  numbered by the fixture rule above; an unknown round label fails the fetch.
+- `fetch_fw_round.R` loads Footywire data through fitzRoy and emits one JSON row per line. Finals are
+  numbered by the fixture rule above; an unknown round label fails the fetch. It has two modes:
+  - The live guard names the matches it wants. The script reads Footywire's season match list and the
+    fixture, then only those matches' pages (two each, through fitzRoy's own parser). A match
+    Footywire has not posted yet is reported in the end-of-stats line, not as an error. The fetch
+    fails if the match list and the fixture disagree about a posted match, or if a requested match is
+    not in the fixture.
+  - Backfills and `npm run test-r` name a round, or none for the season's latest. That goes through
+    `fetch_player_stats`, which downloads fitzRoy's all-seasons data file (about 4 MB) and then two
+    pages for every match of the season missing from it, so it is too slow to repeat in a live window.
 - `fetchPipeline.ts` resolves the same assets from source and compiled runtimes. It **streams the R
   fetcher output directly** into the compiled processor and propagates process/pipe failures.
 - `normalizePlayerRow.ts` validates required identity fields and converts supported numeric values into
@@ -68,11 +75,25 @@ fetch_fw_results.R → NDJSON stdout → fetchPipeline.ts → resultIngest.ts �
   Live runs store a game's stats while it is `in_progress` or `final` (Footywire posts match stats
   after full time, when the fixture marks the game final) and skip a `scheduled`, unknown or missing
   status. Backfill (`BACKFILL_MODE=true`) stores historical games whatever their status.
-- `liveGuard.ts` refreshes the fixture every `FIXTURE_REFRESH_MS` (default 15 minutes), then runs the
-  stats pipeline only during a live window: a game is `in_progress`, or a game that started in the
-  last 6 hours is `final`, so the last game of a day still has its stats fetched once they are posted.
-  A failed fixture refresh skips the cycle. A run ends by itself after 6 hours. The evening run, the
-  day's last, stays while a live window is open, 11 hours at most.
+  When the live guard named the matches, the batch must hold exactly the posted ones, with both clubs
+  and at least 22 players each; otherwise nothing is written.
+- `liveGuard.ts` refreshes the fixture every `FIXTURE_REFRESH_MS` (default 15 minutes), then fetches
+  stats for the matches that are due. A failed fixture refresh skips the cycle.
+  - A match is due when it has no stored stats and the fixture marks it `final`, or it started more
+    than 4 hours ago. Stats therefore land up to about 15 minutes after Footywire posts them. A match
+    that failed, or that Footywire had not posted, waits 10 minutes; one that failed is retried on its
+    own, so it cannot hold up the others.
+  - The evening run also re-reads, once, each stored match that started 12 hours to 7 days ago, which
+    is how a Footywire correction arrives. Unchanged rows are not rewritten.
+  - A run ends as soon as it has nothing to wait for: no game starts in its first 6 hours, no live
+    window is open (a game is `in_progress`, or one that started in the last 6 hours is `final`) and
+    nothing it fetched failed. On a day with no games that is right after the fixture refresh and the
+    results sweep. Otherwise the noon run ends after 6 hours, and the evening run, the day's last, stays while a live window is
+    open, 11 hours at most. After a noon run that ended early, a change to that day's fixture is not
+    seen until 18:00.
+  - A run fails if a match it tried never succeeded. One match that can never be read (a game moved to
+    another round after its stored start, say) therefore keeps each run going to its limit and fails it, until the row
+    is corrected.
 - `liveScores.ts` runs inside the live guard and stores the score of each game being played in
   `AflLiveScore`, and each change of score to `AflLiveScoreChange`, from [Squiggle's event stream](https://api.squiggle.com.au/). It is off unless
   `SQUIGGLE_CONTACT_EMAIL` is set, and a failure in it never stops the stats import. The scores are for
@@ -119,7 +140,8 @@ Required for PostgreSQL access:
 Optional live selection:
 
 - `SEASON`: defaults to the current year.
-- `ROUND`: when omitted, the fetcher keeps the season's latest round.
+- `ROUND`: limits the live guard to that round's matches. A direct `fetch_fw_round.R` run without it
+  keeps the season's latest round.
 
 `fetch_fw_round.R` uses these only when its own season or round argument is missing or empty, so they
 never override a backfill's seasons and rounds. An empty value counts as unset.
@@ -144,7 +166,7 @@ npm run lint:r
 # Type-check without emitting build output
 npm run typecheck
 
-# Build and run deterministic tests: they need R with jsonlite, but no database or website
+# Build and run deterministic tests: they need R with jsonlite and fitzRoy, but no database or website
 npm test
 
 # Compile TypeScript
@@ -207,7 +229,7 @@ builds it on every change and checks that Node, the R packages and `fetch_fw_rou
 as a Cloud Run **Job** (`statly-etl`), not a service: the live guard is a long-running loop with no
 HTTP listener, so a service could never pass its readiness check, and a job has no public URL. One
 task runs the loop for a bounded AFL game window and exits 0, or 1 if it never managed one fixture
-refresh and window check, so a failed execution means a real failure. `--task-timeout 43200s` (12
+refresh and window check or could not store a match's stats, so a failed execution means a real failure. `--task-timeout 43200s` (12
 hours) is only the backstop. A Cloud Scheduler trigger starts executions on AFL match days. The
 database credential comes from Secret
 Manager (`--set-secrets`): `statly-fantasy-database-url` for `DATABASE_URL` (override the name with

@@ -54,7 +54,7 @@ describe('ETL source-of-truth architecture', () => {
     ).toBe(60_000);
     const statsIngest = read('etl/statsIngest.ts');
     expect(processor).toContain("from './normalizePlayerRow'");
-    expect(processor).toContain('completePlayerStatRows(parsedLines)');
+    expect(processor).toContain('completePlayerStatRows(parsedLines, matchUids)');
     expect(statsIngest).toContain('normalizePlayerRow(raw)');
     expect(processor).toContain('process.exitCode = 1');
   });
