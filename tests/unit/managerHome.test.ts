@@ -64,6 +64,7 @@ function buildClient(input: {
   matchup?: unknown;
   lineup?: unknown;
   recentScores?: unknown[];
+  tieBreakRows?: unknown[];
   activity?: unknown[];
 }) {
   return {
@@ -78,6 +79,7 @@ function buildClient(input: {
       findMany: vi.fn().mockResolvedValue(input.lineup ? [input.lineup] : []),
     },
     leagueMatchupScore: { findMany: vi.fn().mockResolvedValue(input.recentScores ?? []) },
+    $queryRaw: vi.fn().mockResolvedValue(input.tieBreakRows ?? []),
     league: {},
     leagueCompetitionRound: { findMany: vi.fn().mockResolvedValue([]) },
     socialMessage: { findMany: vi.fn().mockResolvedValue(input.activity ?? []) },
@@ -486,7 +488,14 @@ describe('loadManagerHome', () => {
     expect(client.leagueMatchupScore.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          OR: [{ leagueId: 'league-1', seasonId: 'season-1', status: 'FINAL' }],
+          OR: [
+            {
+              leagueId: 'league-1',
+              seasonId: 'season-1',
+              memberId: 'member-1',
+              status: 'FINAL',
+            },
+          ],
         },
       })
     );
@@ -544,6 +553,42 @@ describe('loadManagerHome', () => {
       required: 19,
       locksAt: '2026-09-23T09:00:00.000Z',
     });
+  });
+
+  it("splits level teams by each league's own tie-break category", async () => {
+    const client = buildClient({
+      memberships: [
+        membership({
+          league: {
+            categoriesJson: ['tackles', 'goals'],
+            activeSeasonId: 'season-1',
+            drafts: [{ id: 'draft-1', status: 'COMPLETED', currentPick: 1, totalPicks: 1 }],
+          },
+        }),
+      ],
+      standings: [standing('member-1', 1, 1), standing('member-2', 1, 1)],
+      tieBreakRows: [
+        { memberId: 'member-1', category: 'tackles', stored: [[4, null]] },
+        {
+          memberId: 'member-2',
+          category: 'tackles',
+          stored: [
+            [3, null],
+            [3, null],
+          ],
+        },
+      ],
+    });
+
+    const home = await loadManagerHome(
+      { userId: 'user-1', now },
+      client as never,
+      vi.fn().mockResolvedValue(null)
+    );
+
+    expect(home.leagues[0].record?.rank).toBe(2);
+    // No category is saved in the rules, so the league's first category decides, not goals.
+    expect(client.$queryRaw.mock.calls[0]).toContainEqual(['tackles']);
   });
 });
 

@@ -5,6 +5,8 @@ import type { ETLRoundMatchesResult, ETLRoundPlayerStatsResult } from '@/lib/etl
 export interface CachedRoundEtlData {
   statsResult: ETLRoundPlayerStatsResult;
   matchesResult: ETLRoundMatchesResult;
+  /** Reviewed Footywire links of the stat rows: ETL player id to Statly player id. */
+  playerIdByEtlId: ReadonlyMap<string, string>;
 }
 
 /**

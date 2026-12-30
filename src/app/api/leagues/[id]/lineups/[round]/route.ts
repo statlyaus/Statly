@@ -42,7 +42,7 @@ import { getLeagueMembershipAccess } from '@/server/leagues/membership';
 import { activeSeasonIdOf, currentFixtureMatchupWhere } from '@/server/leagues/activeSeason';
 import { describeLockedPlayers, findPlayersLockedForMove } from '@/server/leagues/playerMoveLock';
 import {
-  aggregateFinalizedCategoryTotals,
+  loadFinalizedCategoryTotals,
   loadLeagueMatchupReadModel,
   parseStoredCategoryRows,
 } from '@/server/leagues/matchupReadModel';
@@ -295,7 +295,7 @@ export async function GET(
     const [
       clubRecords,
       standingRows,
-      finalizedScores,
+      tieBreakTotals,
       activeMembers,
       sourcePlayers,
       injuryFor,
@@ -316,15 +316,14 @@ export async function GET(
         where: { leagueId: id, seasonId },
       }),
       // Settles level teams, as on the Standings tab.
-      prisma.leagueMatchupScore.findMany({
-        where: {
+      loadFinalizedCategoryTotals(prisma, [
+        {
           leagueId: id,
           seasonId,
-          status: 'FINAL',
-          matchup: { fixtureVersion: league.settings.competitionRulesVersion, phase: 'REGULAR' },
+          fixtureVersion: league.settings.competitionRulesVersion,
+          category: rules.standingsTieBreakCategory,
         },
-        select: { memberId: true, categoriesJson: true },
-      }),
+      ]),
       prisma.leagueMember.findMany({
         where: { leagueId: id, isActive: true },
         select: {
@@ -443,10 +442,7 @@ export async function GET(
         ? buildLeagueStandings({
             members: activeMembers,
             standings: standingRows,
-            tieBreakCategoryTotalByMemberId: aggregateFinalizedCategoryTotals(
-              finalizedScores,
-              rules.standingsTieBreakCategory
-            ),
+            tieBreakCategoryTotalByMemberId: tieBreakTotals,
             tieBreakDirection: categoryDirections[rules.standingsTieBreakCategory],
           })
         : [];

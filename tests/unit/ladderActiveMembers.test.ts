@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const prismaMocks = vi.hoisted(() => ({
   $transaction: vi.fn(),
+  $queryRaw: vi.fn().mockResolvedValue([]),
   league: { findUnique: vi.fn() },
   leagueCompetitionRound: { findFirst: vi.fn(), findMany: vi.fn() },
   leagueMatchup: { findMany: vi.fn() },

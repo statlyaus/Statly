@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   loadRoundPlayerGameStarts: vi.fn(),
   loadRoundPlayerFixtures: vi.fn(),
   standingFindMany: vi.fn(),
-  scoreFindMany: vi.fn(),
+  queryRaw: vi.fn(),
   findPlayersLockedForMove: vi.fn(),
   memberFindMany: vi.fn(),
   matchupFindFirst: vi.fn(),
@@ -67,7 +67,7 @@ vi.mock('@/lib/prisma', () => ({
     leagueRosterPlayer: { findMany: mocks.rosterFindMany },
     leagueLineup: { findFirst: mocks.lineupFindFirst, findMany: mocks.lineupFindMany },
     leagueStanding: { findMany: mocks.standingFindMany },
-    leagueMatchupScore: { findMany: mocks.scoreFindMany },
+    $queryRaw: mocks.queryRaw,
     leagueMember: { findMany: mocks.memberFindMany },
     leagueMatchup: { findFirst: mocks.matchupFindFirst },
     injuryListSnapshot: { findFirst: mocks.injurySnapshotFindFirst },
@@ -129,7 +129,7 @@ beforeEach(() => {
     lockState: 'OPEN',
     opponent: null,
   });
-  mocks.scoreFindMany.mockResolvedValue([]);
+  mocks.queryRaw.mockResolvedValue([]);
   mocks.findPlayersLockedForMove.mockResolvedValue({ ok: true, lockedPlayers: [] });
   mocks.lineupFindFirst.mockResolvedValue(null);
   mocks.lineupFindMany.mockResolvedValue([]);
@@ -706,12 +706,9 @@ describe('squad fixture context', () => {
       { id: 's1', memberId: 'member-1', ...level },
       { id: 's2', memberId: 'member-2', ...level },
     ]);
-    const goals = (homeValue: number) => [
-      { category: 'goals', homeValue, awayValue: 0, winner: 'home' },
-    ];
-    mocks.scoreFindMany.mockResolvedValue([
-      { memberId: 'member-1', categoriesJson: goals(9) },
-      { memberId: 'member-2', categoriesJson: goals(30) },
+    mocks.queryRaw.mockResolvedValue([
+      { memberId: 'member-1', category: 'goals', stored: [[9, null]] },
+      { memberId: 'member-2', category: 'goals', stored: [[30, null]] },
     ]);
 
     const response = await GET(

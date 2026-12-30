@@ -11,6 +11,7 @@ import {
 const okResult: CachedRoundEtlData = {
   statsResult: { ok: true, stats: [] },
   matchesResult: { ok: true, matches: [] },
+  playerIdByEtlId: new Map(),
 };
 
 describe('roundEtlDataCache', () => {
@@ -54,6 +55,7 @@ describe('roundEtlDataCache', () => {
     const failedResult: CachedRoundEtlData = {
       statsResult: { ok: false, error: new Error('firestore unavailable') },
       matchesResult: { ok: true, matches: [] },
+      playerIdByEtlId: new Map(),
     };
     const loader = vi.fn<() => Promise<CachedRoundEtlData>>();
     loader.mockResolvedValueOnce(failedResult).mockResolvedValueOnce(okResult);

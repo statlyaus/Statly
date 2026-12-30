@@ -1,3 +1,5 @@
+import type { Prisma } from '@prisma/client';
+
 import type {
   ETLMatch,
   ETLPlayerStats,
@@ -81,17 +83,18 @@ function toEtlPlayerStats(row: PlayerMatchStatRecord): ETLPlayerStats {
 
 export async function getRoundMatchesResult(
   season: number,
-  round: number
+  round: number,
+  client: Pick<Prisma.TransactionClient, 'aflMatch' | 'aflMatchResult'> = prisma
 ): Promise<ETLRoundMatchesResult> {
   try {
     const [rows, abandoned] = await Promise.all([
-      prisma.aflMatch.findMany({
+      client.aflMatch.findMany({
         // A match moved to another round leaves a row here that will never be played: counting it
         // would hold the fantasy round open.
         where: { season, roundNumber: round, ...LISTED_AFL_MATCHES },
         orderBy: [{ startTimeUtc: 'asc' }, { matchUid: 'asc' }],
       }),
-      prisma.aflMatchResult.findMany({
+      client.aflMatchResult.findMany({
         where: { season, round, status: 'ABANDONED', supersededById: null },
         select: { matchUid: true },
       }),
@@ -127,10 +130,11 @@ export async function getRoundMatches(season: number, round: number): Promise<ET
 
 export async function getRoundPlayerStatsResult(
   season: number,
-  round: number
+  round: number,
+  client: Pick<Prisma.TransactionClient, 'playerMatchStat'> = prisma
 ): Promise<ETLRoundPlayerStatsResult> {
   try {
-    const rows = await prisma.playerMatchStat.findMany({
+    const rows = await client.playerMatchStat.findMany({
       where: { season, roundNumber: round },
       select: {
         matchUid: true,
