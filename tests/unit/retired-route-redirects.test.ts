@@ -9,7 +9,8 @@ import WaiversPage from '@/app/(app)/waivers/page';
 
 const mocks = vi.hoisted(() => ({
   userId: 'user-1' as string | null,
-  leagues: [] as Array<{ id: string; name: string }>,
+  leagues: [] as Array<{ id: string; name: string; inSeason?: boolean }>,
+  lastLeagueId: undefined as string | undefined,
 }));
 
 class RedirectSignal extends Error {
@@ -22,6 +23,15 @@ vi.mock('next/navigation', () => ({
   redirect: (url: string) => {
     throw new RedirectSignal(url);
   },
+}));
+
+vi.mock('next/headers', () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      name === 'statly_last_league_id' && mocks.lastLeagueId
+        ? { value: mocks.lastLeagueId }
+        : undefined,
+  }),
 }));
 
 vi.mock('@/lib/serverAuth', () => ({
@@ -57,6 +67,7 @@ function leaderboard(league?: string) {
 describe('retired routes redirect on the server', () => {
   beforeEach(() => {
     mocks.userId = 'user-1';
+    mocks.lastLeagueId = undefined;
     mocks.leagues = [
       { id: 'league-new', name: 'Newest' },
       { id: 'league-old', name: 'Oldest' },
@@ -86,6 +97,21 @@ describe('retired routes redirect on the server', () => {
     await expect(redirectTarget(leaderboard('someone-elses-league'))).resolves.toBe(
       '/leagues/league-new?tab=standings'
     );
+  });
+
+  it('prefers the last-visited league, then one being played, over the newest', async () => {
+    mocks.leagues[1].inSeason = true;
+    await expect(redirectTarget(leaderboard())).resolves.toBe('/leagues/league-old?tab=standings');
+
+    mocks.leagues = [{ id: 'league-newest', name: 'Third' }, ...mocks.leagues];
+    mocks.lastLeagueId = 'league-new';
+    await expect(redirectTarget(leaderboard())).resolves.toBe('/leagues/league-new?tab=standings');
+    await expect(redirectTarget(leaderboard('league-newest'))).resolves.toBe(
+      '/leagues/league-newest?tab=standings'
+    );
+
+    mocks.lastLeagueId = 'a-league-they-left';
+    await expect(redirectTarget(leaderboard())).resolves.toBe('/leagues/league-old?tab=standings');
   });
 
   it('sends a viewer with no league to the dashboard', async () => {

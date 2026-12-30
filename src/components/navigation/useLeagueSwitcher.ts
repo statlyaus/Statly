@@ -53,7 +53,8 @@ export function useLeagueSwitcher() {
     setLastLeagueId((currentLeagueId) =>
       currentLeagueId === cookieLeagueId ? currentLeagueId : cookieLeagueId
     );
-  }, []);
+    // Read again on each move: the tool pages' own league menu writes this cookie too.
+  }, [pathname, search]);
 
   useEffect(() => {
     if (!leagueId || typeof document === 'undefined') return;
