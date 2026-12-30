@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-import { createPostgresDraftTradeReadRepository } from '@/lib/draftTrades/postgres';
 import { seedLocalAflTradeOutcomeArchive } from '@/server/aflTradeIntelligence/development/postgresLocalOutcomeArchiveSeed';
 import { createPostgresAflTradeGateDecisionLedgerRepository } from '@/server/aflTradeIntelligence/governance/postgresGateDecisionLedgerRepository';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
@@ -35,51 +34,23 @@ describe('local source-native AFL archive seed', () => {
       expectedEnvironment: 'test_fixture',
       now: () => '2026-08-10T00:01:00.000Z',
     });
-    const archive = createPostgresDraftTradeReadRepository({
-      archiveSelector: selector,
-      archiveRepository: createPostgresAflTradePromotionBackedPublicArchiveReadRepository({
-        client,
-      }),
-    });
+    const { selection } = await selector.capture(AFL_DRAFT_TRADE_PUBLIC_OUTCOME_SCOPE);
+    if (selection === null) throw new Error('The seeded archive was not selected.');
+    const archive = createPostgresAflTradePromotionBackedPublicArchiveReadRepository({ client });
 
-    const years = await archive.listYears();
-    expect(years).toEqual(Array.from({ length: 38 }, (_, index) => 2025 - index));
-    const tradesByYear = await Promise.all(years.map((year) => archive.listTradesByYear(year)));
-    expect(tradesByYear.flat()).toHaveLength(783);
-    await expect(archive.listTradesByYear(2025)).resolves.toHaveLength(21);
-    await expect(archive.listTradesByYear(1988)).resolves.toHaveLength(20);
-    await expect(
-      archive.listTradesByYear(1988, { clubSlug: 'local-club-01', type: 'player' })
-    ).resolves.toEqual(
-      expect.arrayContaining([expect.objectContaining({ title: 'Synthetic local trade 1988-001' })])
-    );
-    const syntheticMatches = await archive.searchTrades('synthetic local trade 1988-001', 10);
-    expect(syntheticMatches).toEqual([
-      expect.objectContaining({ title: 'Synthetic local trade 1988-001' }),
-    ]);
-    const syntheticDetail = await archive.getById(syntheticMatches[0]!.tradeId);
-    expect(syntheticDetail).toMatchObject({
-      trade: { year: 1988, title: 'Synthetic local trade 1988-001' },
-      assets: [
-        {
-          assetType: 'player',
-          playerName: 'Synthetic Player 1988-001',
-          games: null,
-        },
-      ],
-    });
-    const detail = await archive.getById(first.tradeId);
-    expect(detail?.assets).toEqual(
+    const transactions = (
+      await archive.listAllRecords(selection, { recordKinds: ['transaction'] })
+    ).filter((record) => record.recordKind === 'transaction' && record.transactionType === 'trade');
+    const tradesIn = (year: number) =>
+      transactions.filter(
+        (record) => record.recordKind === 'transaction' && record.seasonYear === year
+      );
+    expect(transactions).toHaveLength(783);
+    expect(tradesIn(2025)).toHaveLength(21);
+    expect(tradesIn(1988)).toHaveLength(20);
+    expect(tradesIn(1988)).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({
-          assetType: 'pick',
-          pick: expect.objectContaining({ numberGiven: 14, numberActual: 14 }),
-          draftedPlayer: 'Harry Kyle',
-        }),
-        expect.objectContaining({
-          assetType: 'future_pick',
-          pick: expect.objectContaining({ code: '#2026R2' }),
-        }),
+        expect.objectContaining({ officialName: 'Synthetic local trade 1988-001' }),
       ])
     );
 

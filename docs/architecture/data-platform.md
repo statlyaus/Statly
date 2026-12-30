@@ -103,16 +103,11 @@ The AFL trade outcomes database states which application and schema format it sa
 (`statly-afl-trade-outcomes`) and `schema_format` — mirroring the way SQLite's file header records an
 application id and a schema format number so a reader can refuse a file written for a different
 contract instead of misreading it. The migration that writes the row asserts it before committing,
-and `afl-outcomes-postgres.test.ts` binds the deployed row to `OUTCOME_DATABASE_IDENTITY` in code.
+and `afl-outcomes-postgres.test.ts` checks the deployed row.
 
 Bump `schema_format` only when a reader built for the previous format would misread a database at the
 new one; it is a compatibility decision, not a refactor. The applied migration head is deliberately
 not duplicated in the row, because `_prisma_migrations` already reports it and a copy would rot.
-
-The public read runtime also asserts it: `getPublicAflTradeReadRuntime` calls
-`assertOutcomeDatabaseIdentity` (`src/server/aflTradeIntelligence/outcomes/outcomeDatabaseIdentity.ts`)
-before serving, and refuses a database whose row does not match `OUTCOME_DATABASE_IDENTITY`. That is
-in addition to the migration (fails closed at deploy time) and the CI binding test.
 
 ## Firebase boundaries
 

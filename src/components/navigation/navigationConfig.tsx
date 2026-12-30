@@ -125,11 +125,6 @@ function isAtOrBelow(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function isDraftHubPath(pathname: string | null | undefined): boolean {
-  const p = pathname ?? '';
-  return p === '/draft' || p.startsWith('/draft/');
-}
-
 export function shouldShowLeagueSwitcher(pathname: string | null | undefined): boolean {
   const p = pathname ?? '';
   return (

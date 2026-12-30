@@ -90,9 +90,6 @@ describe('local full stack development architecture', () => {
     expect(localStack).toContain('STATLY_NEXT_DEV_BUNDLER');
     expect(localStack).toContain('./node_modules/.bin/next dev --webpack');
     expect(localStack).toContain('npm run auth-worker:build');
-    expect(localStack).toContain(
-      'AFL_TRADE_PUBLIC_READ_ENVIRONMENT="${AFL_TRADE_PUBLIC_READ_ENVIRONMENT:-test_fixture}"'
-    );
   });
 
   it('allows the local HTTP app to persist session cookies after emulator login', () => {

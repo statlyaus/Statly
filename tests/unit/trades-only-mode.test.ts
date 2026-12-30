@@ -37,7 +37,6 @@ describe('trades-only mode', () => {
     '/afl/trades/clubs/club:abc',
     '/afl/trades/method',
     '/afl/trades/general-managers',
-    '/draft/trades',
     '/privacy',
     '/terms',
     '/data-deletion',
@@ -48,7 +47,6 @@ describe('trades-only mode', () => {
     '/Assets/clubs/carlton.png',
     '/logos/statly.svg',
     '/api/admin/afl-trade-story-bundle',
-    '/api/draft-trades/methodology',
   ])('serves %s', (path) => {
     expect(isServedInTradesOnlyMode(path)).toBe(true);
   });

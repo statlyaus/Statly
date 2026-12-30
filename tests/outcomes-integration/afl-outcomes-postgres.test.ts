@@ -10,7 +10,6 @@ import {
   createAflTradeContentAddress,
   sha256AflTradeCanonicalJson,
 } from '@/server/aflTradeIntelligence/artifacts/contentAddress';
-import { OUTCOME_DATABASE_IDENTITY } from '@/server/aflTradeIntelligence/outcomes/outcomeDatabaseIdentity';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
 import { AflDraftTradeOutcomeReleaseRepositoryError } from '@/server/aflTradeIntelligence/outcomes/outcomeReleaseRepository';
 import { createAflTradeFactualProjectionItemSet } from '@/server/aflTradeIntelligence/outcomes/factualProjectionItemSetContracts';
@@ -1015,8 +1014,8 @@ describe('isolated AFL outcomes PostgreSQL migration', () => {
     }>('SELECT application_id,schema_format,stamped_at FROM outcome_database_identity');
 
     expect(identity.rows).toHaveLength(1);
-    expect(identity.rows[0]!.application_id).toBe(OUTCOME_DATABASE_IDENTITY.applicationId);
-    expect(identity.rows[0]!.schema_format).toBe(OUTCOME_DATABASE_IDENTITY.schemaFormat);
+    expect(identity.rows[0]!.application_id).toBe('statly-afl-trade-outcomes');
+    expect(identity.rows[0]!.schema_format).toBe(1);
     expect(identity.rows[0]!.stamped_at).toBeInstanceOf(Date);
   });
 

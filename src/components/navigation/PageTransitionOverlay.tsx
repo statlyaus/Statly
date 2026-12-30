@@ -45,7 +45,7 @@ export function loadingLabelForPathname(pathname: string): string {
   if (pathname.startsWith('/rankings')) return 'Loading rankings…';
   if (pathname.startsWith('/players')) return 'Loading players…';
   if (pathname.startsWith('/matches')) return 'Loading matches…';
-  if (pathname.startsWith('/drafts') || pathname.startsWith('/draft')) return 'Loading draft…';
+  if (pathname.startsWith('/drafts')) return 'Loading draft…';
   if (pathname.startsWith('/afl/trades')) return 'Loading trades…';
   return 'Loading the page…';
 }

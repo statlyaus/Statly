@@ -41,25 +41,6 @@ The durable runtime adapters eventually selected for this subsystem must preserv
 Factual release, public reads, and Gate state remain separate boundaries under `outcomes`,
 `publication`, and `governance`. Never infer fantasy ownership from a factual outcome.
 
-## Public read runtime configuration
-
-An unset `AFL_TRADE_PUBLIC_READ_MODE` and the explicit value `disabled` both select the honest local
-no-release mode. To mount the production-shaped read boundary, set
-`AFL_TRADE_PUBLIC_READ_MODE=postgres` and provide all of:
-
-- `AFL_TRADE_PUBLIC_READ_ENVIRONMENT` (`non_production` or `production` for deployed targets);
-- `AFL_OUTCOMES_DATABASE_URL` for the isolated outcomes database; and
-- `AFL_OUTCOMES_CURSOR_HMAC_SECRET_B64`, canonical base64 encoding at least 32 random bytes.
-
-PostgreSQL mode fails startup if any value is missing or malformed. On first use it also reads
-`outcome_database_identity` and refuses to serve unless the row declares `statly-afl-trade-outcomes`
-at the schema format the running code reads, so a URL that points at the fantasy database, an
-unmigrated database, or a newer format fails with one clear error. It does not downgrade to disabled
-mode and never discovers a fantasy database or Firestore source. The application role needs only the
-isolated outcomes queries.
-
-Methodology reads answer that no valuation is published, in both modes.
-
 ## Public trade pages: go live
 
 `statly.com.au` moved from Netlify to Google on 2026-12-24. It is served by the same Cloud Run service as
@@ -71,7 +52,7 @@ done on the owner's word. See "Public trade pages" in
 
 `src/proxy.ts` keeps the products apart by host name: on `statly.com.au` fantasy and sign-in pages
 redirect to `fantasy.statly.com.au`, tipping pages to `tipping.statly.com.au`, and every API except
-`/api/ping`, `/api/draft-trades` and `/api/admin/afl-trade-story-bundle` is a 404.
+`/api/ping` and `/api/admin/afl-trade-story-bundle` is a 404.
 `www.statly.com.au` redirects to `statly.com.au`.
 
 1. **Approve the bundle.** Set `AFL_TRADE_STORY_PUBLIC_BUNDLE_ID` on `statly-fantasy-web` to the bundle's
@@ -121,7 +102,7 @@ its deploy workflow, scheduled functions, and `netlify.toml` have been retired. 
 deployment ever serves the real site again, a passing load failure there counts as switched off, and
 trade and club pages keep saying so until the next deploy.
 
-**Caching.** The home, `/afl`, `/draft`, legal pages and `/sitemap.xml` are cached at Firebase Hosting's
+**Caching.** The home, `/afl`, legal pages and `/sitemap.xml` are cached at Firebase Hosting's
 CDN for an hour and served stale for up to a day while a fresh copy renders
 (`config/publicPageCaching.mjs`). Every deploy empties the cache. Each trade page and each club page is
 built on its first visit after a deploy and kept until the next deploy (`generateStaticParams` returning
@@ -180,34 +161,6 @@ the list.
 **Local run:** set `AFL_TRADE_STORY_PUBLIC_ENABLED=true`, `AFL_TRADE_STORY_PUBLIC_BUNDLE_ID` and
 `AFL_TRADE_STORY_PUBLIC_BUNDLE_PATH` (the absolute path of the exported file) and start the dev server.
 
-## Publishing the draft record
-
-The `/draft` pages read the outcomes database through an active reviewed factual release. While none
-is active they are empty, so since 2026-11-28 (owner) their entry points are hidden and the section is
-kept out of search. `/draft/trades` redirects to `/afl/trades/method`; the other routes still answer
-direct links. Once a reviewed factual release is active in
-production and `/draft/drafts`, `/draft/clubs` and `/draft/outcomes` show its records, make these
-changes in one pull request, then deploy:
-
-1. Delete the `/draft/trades` redirect in `next.config.mjs`, check that the page shows its records,
-   and restore the "Draft record" tab (`/draft/trades`, section `/draft`) in
-   `src/components/navigation/PublicNavigation.tsx`. Add `/draft/trades` back to
-   `Scripts/ci/warm-public-pages.sh` and `tests/e2e/public-trades-brand.test.ts`.
-2. Bring back the AFL hub in `src/app/(public)/afl/page.tsx`: since 2026-11-30 it redirects to
-   `/afl/trades` while the trades are its only section. Restore the hub page with its Trades and
-   "Draft record" (`/draft`) cards, and add `/afl` back to `src/app/sitemap.ts`.
-3. Restore the home page's "The draft and trade record" section (Trade archive, Draft history, Club
-   histories) in `src/app/(public)/page.tsx`, and the footer's "Outcomes methodology" link
-   (`/draft/outcomes/methodology`) in `src/components/navigation/PublicSiteShell.tsx`.
-4. Drop `robots: { index: false, follow: true }` from `src/app/(public)/draft/layout.tsx`, and add the
-   `/draft` pages to `src/app/sitemap.ts` if they should be listed.
-5. Update `tests/unit/public-navigation.test.tsx`, `tests/unit/public-draft-trade-routing.test.tsx`,
-   `tests/unit/public-trade-story-route.test.tsx` and
-   `tests/unit/dashboard-production-recovery-contract.test.ts`, which pin the hidden state.
-
-Each removal carries a comment pointing here. The pull request that added this section holds the
-removed code.
-
 ## Non-production infrastructure plan validation
 
 The unapplied AWS Stage 2A non-production OpenTofu foundation (`infrastructure/afl-trade-nonproduction`)
@@ -256,8 +209,7 @@ target environment:
 7. Preview behavior is verified from the exact candidate commit. Production behavior is verified only
    after a deployment record identifies that same commit.
 
-Until the source and factual checklist passes, the public archive may expose only its current
-historical records and truthful factual-unavailable states. It shows no trade values either way.
+No page shows the factual record: the old `/draft` pages were removed on 2026-12-30.
 
 ## Raw evidence payload retention
 
@@ -1817,7 +1769,7 @@ disposable command now also exercises a release-specific test that:
 2. registers, validates, approves and activates a baseline release, then repeats that governed path
    for a replacement release with generation-specific capture, event, asset and spell-version
    membership;
-3. verifies the read service, `/api/draft-trades/outcomes`, archive page, persisted projection, six
+3. verifies the read service, persisted projection, six
    view artifacts, and release-pinned JSON, CSV and structurally validated OOXML exports all resolve
    the replacement release and projection;
 4. revalidates and activates the superseded baseline as an explicit rollback, withdraws that active
@@ -1830,8 +1782,7 @@ The restore-specific test then creates a custom-format `pg_dump` with the Postgr
 that same harness-owned container, closes the application pool, destroys the exact generated schema,
 and proves `to_regnamespace` can no longer resolve it. A single-transaction `pg_restore` recreates the
 schema from the dump. Fresh connections must reproduce the exact sealed-candidate rows, 15-event
-registry, active release and projection, service result, API response content, archive-page response,
-and authenticated JSON, CSV and OOXML exports observed before destruction. The harness supplies only
+registry, active release and projection, service result, and authenticated JSON, CSV and OOXML exports observed before destruction. The harness supplies only
 its parsed immutable container ID to the test process and removes that exact container afterward.
 
 Record the exact commit and command output in the delivery checkpoint. A later code-only change

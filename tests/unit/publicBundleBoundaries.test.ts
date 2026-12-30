@@ -16,20 +16,18 @@ describe('public client bundle boundaries', () => {
   });
 
   // Each of these was on every signed-in page's first download. A plain import puts it back.
-  it.each([
-    'navigation/MainNavigation',
-    'tipping/TippingAppShell',
-    'league/LeagueTabNav',
-    'draft/DraftTradesExplorerFilters',
-  ])('loads the menus in %s after the page works', (component) => {
-    const content = fs.readFileSync(
-      path.join(REPO_ROOT, `src/components/${component}.tsx`),
-      'utf8'
-    );
-    expect(content).not.toMatch(
-      /from '[^']*(@headlessui\/react|\/AccountMenu|\/NavDropdown|\/LeagueTabOverflowMenu|\/DraftTradesClubFilter)'/
-    );
-  });
+  it.each(['navigation/MainNavigation', 'tipping/TippingAppShell', 'league/LeagueTabNav'])(
+    'loads the menus in %s after the page works',
+    (component) => {
+      const content = fs.readFileSync(
+        path.join(REPO_ROOT, `src/components/${component}.tsx`),
+        'utf8'
+      );
+      expect(content).not.toMatch(
+        /from '[^']*(@headlessui\/react|\/AccountMenu|\/NavDropdown|\/LeagueTabOverflowMenu)'/
+      );
+    }
+  );
 
   it.each([
     ['src/contexts/AuthContext.tsx', 'firebase/auth'],
