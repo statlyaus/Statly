@@ -217,7 +217,7 @@ describe('full draft persistence convergence', () => {
         prisma.preDraftQueue.count({ where: { draftId: FIXTURE.draftId } }),
         prisma.draftEvent.findMany({
           where: { draftId: FIXTURE.draftId },
-          orderBy: { createdAt: 'asc' },
+          orderBy: { sequence: 'asc' },
         }),
       ]
     );
