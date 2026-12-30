@@ -186,6 +186,27 @@ export async function loadLeaguePlayer(
   };
 }
 
+export interface LeagueOwnership {
+  /** The league takes adds, claims and trades from the caller now. */
+  open: boolean;
+  /** Players somebody has or who are on waivers. Everyone else is unowned. */
+  statuses: Record<string, Exclude<LeaguePlayerStatus, { kind: 'free_agent' }>>;
+}
+
+/** Who has each player in one league. Members only. */
+export async function loadLeagueOwnership(
+  leagueId: string,
+  userId: string,
+  playerIds: string[]
+): Promise<LeagueOwnership> {
+  const league = await requireLeague(leagueId, userId);
+  const statuses: LeagueOwnership['statuses'] = {};
+  for (const [playerId, status] of await loadLeaguePlayerStatuses(league, playerIds)) {
+    if (status.kind !== 'free_agent') statuses[playerId] = status;
+  }
+  return { open: !league.closed.closedReason, statuses };
+}
+
 type LeagueContext = Awaited<ReturnType<typeof requireLeague>>;
 
 async function requireLeague(leagueId: string, userId: string) {

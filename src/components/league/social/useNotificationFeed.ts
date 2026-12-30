@@ -11,6 +11,8 @@ export const KIND_LABEL: Record<LeagueNotificationKind, string> = {
   BOARD_POST: 'New discussion',
   REPLY: 'Reply',
   MENTION: 'Mention',
+  TRADE: 'Trade',
+  WAIVER: 'Waivers',
   REPORT: 'For commissioners',
 };
 

@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/serverAuth';
+import { describeMoveNotices, MOVE_NOTICE_SELECT } from '@/server/leagues/moveNotices';
 import { loadMentionNames } from '@/server/leagues/social/socialDto';
 import { listReportsToReview, messageExcerpt } from '@/server/leagues/social/socialNotifications';
 import type { LeagueNotificationKind } from '@/types/social';
@@ -105,6 +106,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         post: { select: { title: true } },
         reply: { select: { postId: true, post: { select: { title: true } } } },
         message: { select: { content: true } },
+        ...MOVE_NOTICE_SELECT,
       },
     }),
     listReportsToReview(userId),
@@ -123,13 +125,17 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     )
   );
 
+  const moves = await describeMoveNotices(rows);
+
   const items: GlobalNotificationItem[] = rows.map((row) => ({
     id: row.id,
     leagueId: row.leagueId,
     leagueName: row.league.name,
     kind: row.kind as LeagueNotificationKind,
-    title: buildNotificationTitle(row, mentionNames.get(row.leagueId) ?? new Map()),
-    href: buildNotificationHref(row),
+    title:
+      moves.get(row.id)?.title ??
+      buildNotificationTitle(row, mentionNames.get(row.leagueId) ?? new Map()),
+    href: moves.get(row.id)?.href ?? buildNotificationHref(row),
     createdAt: row.createdAt.toISOString(),
     read: row.readAt !== null,
   }));

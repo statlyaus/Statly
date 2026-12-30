@@ -352,8 +352,18 @@ describe.sequential('Bloodsucker bite execution', () => {
     ).toMatchObject({ reasonCode: 'PLAYER_BITTEN' });
     expect(await prisma.teamAction.findUnique({ where: { id: claim.id } })).toMatchObject({
       status: 'REJECTED',
-      details: { failureReason: 'PLAYER_BITTEN' },
+      details: { failureReason: 'The player to drop changed teams in a bite' },
     });
+    expect(
+      await prisma.leagueNotification.findMany({
+        where: { recipientMemberId: VICTIM },
+        select: { kind: true, waiverClaimId: true, tradeEvent: { select: { eventType: true } } },
+        orderBy: { kind: 'asc' },
+      })
+    ).toEqual([
+      { kind: 'TRADE', waiverClaimId: null, tradeEvent: { eventType: 'INVALIDATED' } },
+      { kind: 'WAIVER', waiverClaimId: claim.id, tradeEvent: null },
+    ]);
     const stored = await prisma.leagueBite.findUniqueOrThrow({ where: { id: granted.id } });
     expect(stored).toMatchObject({
       status: 'EXECUTED',

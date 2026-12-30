@@ -4,9 +4,21 @@ const mocks = vi.hoisted(() => ({
   listPoolPlayers: vi.fn(),
   listStatSeasons: vi.fn(),
 }));
+const viewer = vi.hoisted(() => ({
+  userId: vi.fn(),
+  leagues: vi.fn(),
+  choose: vi.fn(),
+  ownership: vi.fn(),
+}));
 
 vi.mock('next/cache', () => ({ unstable_cache: (fn: unknown) => fn }));
 vi.mock('@/server/players/playerPoolReadModel', () => mocks);
+vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserIdFromServerContext: viewer.userId }));
+vi.mock('@/server/leagues/memberLeagueOptions', () => ({
+  loadMemberLeagueOptions: viewer.leagues,
+}));
+vi.mock('@/server/leagues/chooseMemberLeague', () => ({ chooseMemberLeague: viewer.choose }));
+vi.mock('@/server/players/leaguePlayers', () => ({ loadLeagueOwnership: viewer.ownership }));
 vi.mock('@/app/(app)/players/PlayersPageClient', () => ({ default: () => null }));
 
 import PlayersPageServer, { pickStatsSeason } from '@/app/(app)/players/PlayersPageServer';
@@ -24,6 +36,59 @@ describe('PlayersPageServer', () => {
   beforeEach(() => {
     mocks.listPoolPlayers.mockReset().mockResolvedValue([{ id: 'cuid-1', name: 'A' }]);
     mocks.listStatSeasons.mockReset().mockResolvedValue([2026, 2025]);
+    viewer.userId.mockReset().mockResolvedValue('user-1');
+    viewer.leagues.mockReset().mockResolvedValue([]);
+    viewer.choose.mockReset().mockResolvedValue(null);
+    viewer.ownership.mockReset();
+  });
+
+  describe('who has each player', () => {
+    const leagues = [
+      { id: 'league-1', name: 'Footy', inSeason: true },
+      { id: 'league-2', name: 'Other', inSeason: false },
+    ];
+    const statuses = { 'cuid-1': { kind: 'yours' } };
+    beforeEach(() => {
+      viewer.leagues.mockResolvedValue(leagues);
+      viewer.choose.mockResolvedValue(leagues[1]);
+      viewer.ownership.mockResolvedValue({ open: true, statuses });
+    });
+
+    it('reads it in the league chosen from the leagues of the viewer', async () => {
+      const element = await PlayersPageServer({ league: 'league-2' });
+
+      expect(viewer.leagues).toHaveBeenCalledWith('user-1');
+      expect(viewer.choose).toHaveBeenCalledWith(leagues, 'league-2');
+      expect(viewer.ownership).toHaveBeenCalledWith('league-2', 'user-1', ['cuid-1']);
+      expect(element.props.league).toEqual({
+        id: 'league-2',
+        name: 'Other',
+        options: [
+          { id: 'league-1', name: 'Footy' },
+          { id: 'league-2', name: 'Other' },
+        ],
+        open: true,
+        statuses,
+      });
+    });
+
+    it('never calls a player from a past season a free agent', async () => {
+      const element = await PlayersPageServer({ season: '2025' });
+      expect(element.props.league).toMatchObject({ open: false, statuses });
+    });
+
+    it('keeps the players and says so when it cannot be read', async () => {
+      viewer.ownership.mockRejectedValue(new Error('database down'));
+      const element = await PlayersPageServer({});
+      expect(element.props).toMatchObject({ players: [{ id: 'cuid-1' }], league: 'failed' });
+    });
+
+    it('is left out for a viewer in no league', async () => {
+      viewer.choose.mockResolvedValue(null);
+      const element = await PlayersPageServer({});
+      expect(element.props.league).toBeNull();
+      expect(viewer.ownership).not.toHaveBeenCalled();
+    });
   });
 
   it('lists the Prisma pool for the picked season and passes the seasons on', async () => {

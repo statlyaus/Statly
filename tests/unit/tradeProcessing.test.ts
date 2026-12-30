@@ -102,7 +102,10 @@ describe('invalidatePendingTradesForPlayers', () => {
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       leagueTradeOffer: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
-      leagueTradeEvent: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      leagueTradeEvent: {
+        createManyAndReturn: vi.fn().mockResolvedValue([]),
+        findMany: vi.fn().mockResolvedValue([]),
+      },
       leagueTradeOutboxEvent: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
     };
     await invalidatePendingTradesForPlayers(tx as never, {

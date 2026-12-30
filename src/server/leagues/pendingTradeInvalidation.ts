@@ -1,5 +1,7 @@
 import type { Prisma } from '@prisma/client';
 
+import { writeTradeNotices } from './moveNotices';
+
 // No `server-only` import: the waiver run imports this, and the browser-test fixtures load the
 // waiver run outside Next.
 
@@ -95,7 +97,7 @@ async function closePendingTrades(
     where: { id: { in: conflicts.flatMap((conflict) => conflict.currentOfferId ?? []) } },
     data: { status, resolvedAt: now, version: { increment: 1 } },
   });
-  await tx.leagueTradeEvent.createMany({
+  const events = await tx.leagueTradeEvent.createManyAndReturn({
     data: conflicts.map((conflict) => ({
       threadId: conflict.id,
       offerId: conflict.currentOfferId,
@@ -104,7 +106,12 @@ async function closePendingTrades(
       nextStatus: status,
       reasonCode: input.reasonCode,
     })),
+    select: { id: true },
   });
+  await writeTradeNotices(
+    tx,
+    events.map((event) => event.id)
+  );
   // Same outbox row a trade event writes, so clients and notifications hear about the invalidation.
   await tx.leagueTradeOutboxEvent.createMany({
     data: conflicts.map((conflict) => ({

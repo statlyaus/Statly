@@ -1717,12 +1717,15 @@ enum LeagueNotificationKind {
   BOARD_POST
   REPLY
   MENTION
+  TRADE
+  WAIVER
 }
 
-/// One member's in-app notice about a league post, a reply to their post or a league chat message
-/// that mentions them, written in the source's transaction when the member's switch for that kind is
-/// on. A row has exactly one source: postId, replyId or messageId. The link is built from the source
-/// when read.
+/// One member's in-app notice about a league post, a reply to their post, a league chat message that
+/// mentions them, a step in one of their trades or the end of their waiver claim, written in the
+/// source's transaction when the member's switch for that kind is on. A row has exactly one source:
+/// postId, replyId, messageId, tradeEventId or waiverClaimId. The words and the link are built from
+/// the source when read.
 model LeagueNotification {
   id                String                 @id @default(cuid())
   leagueId          String
@@ -1740,15 +1743,23 @@ model LeagueNotification {
   reply             SocialReply?           @relation(fields: [replyId], references: [id], onDelete: Cascade)
   messageId         String?
   message           SocialMessage?         @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  tradeEventId      String?
+  tradeEvent        LeagueTradeEvent?      @relation(fields: [tradeEventId], references: [id], onDelete: Cascade)
+  waiverClaimId     String?
+  waiverClaim       TeamAction?            @relation(fields: [waiverClaimId], references: [id], onDelete: Cascade)
 
   @@unique([recipientMemberId, postId])
   @@unique([recipientMemberId, replyId])
   @@unique([recipientMemberId, messageId])
+  @@unique([recipientMemberId, tradeEventId])
+  @@unique([recipientMemberId, waiverClaimId])
   @@index([recipientMemberId, seasonId, readAt, createdAt])
   @@index([leagueId, seasonId])
   @@index([postId])
   @@index([replyId])
   @@index([messageId])
+  @@index([tradeEventId])
+  @@index([waiverClaimId])
 }
 
 enum NotificationChannel {
@@ -1966,6 +1977,7 @@ model LeagueTradeEvent {
   thread         LeagueTradeThread    @relation(fields: [threadId], references: [id], onDelete: Cascade)
   offer          LeagueTradeOffer?    @relation(fields: [offerId], references: [id], onDelete: SetNull)
   actorMember    LeagueMember?        @relation("TradeEventActor", fields: [actorMemberId], references: [id], onDelete: SetNull)
+  notifications  LeagueNotification[]
 
   @@index([threadId, createdAt])
   @@index([offerId, createdAt])
@@ -2041,7 +2053,8 @@ model TeamAction {
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
-  season LeagueSeason @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  season        LeagueSeason         @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  notifications LeagueNotification[]
 
   @@index([leagueId, status])
   @@index([leagueId, seasonId, status])

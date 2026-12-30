@@ -18,20 +18,27 @@ import {
   fieldStyles,
   focusInset,
   tableStyles,
+  textLinkStyles,
 } from '@/components/ui/controlStyles';
 import { RowChevron } from '@/components/ui/RowChevron';
+import { LeagueToolSwitcher } from '@/components/league/tools/LeagueToolSwitcher';
 import { useIsPhone } from '@/hooks/useIsPhone';
 import { cn } from '@/lib/utils';
 
 import {
   filterAndSortPlayers,
   formatPlayerAverage,
+  matchesOwnerFilter,
+  parseOwnerFilter,
   parsePlayersSortDir,
   parsePlayersSortKey,
   PLAYER_POSITION_OPTIONS,
   PLAYERS_CATEGORY_COLUMNS,
   PLAYERS_PAGE_SIZE,
   PLAYERS_PHONE_PAGE_SIZE,
+  unownedLabel,
+  type OwnerFilter,
+  type PlayersPageLeague,
   type PlayersPageRow,
   type PlayersSortDir,
   type PlayersSortKey,
@@ -45,6 +52,36 @@ interface PlayersPageClientProps {
   season: number | null;
   /** The words in the address the server answered. A search from the header changes them. */
   search?: string;
+  /** Null when the viewer is signed out or has no league; 'failed' when who has whom is unknown. */
+  league?: PlayersPageLeague | 'failed' | null;
+}
+
+/** What the list says about who has a player: a team's name, waivers, or nobody. */
+function ownerLabel(playerId: string, league: PlayersPageLeague): string {
+  const status = league.statuses[playerId];
+  if (!status) return unownedLabel(league);
+  if (status.kind === 'yours') return 'Your team';
+  return status.kind === 'waivers' ? 'Waivers' : status.teamName;
+}
+
+function OwnerCell({ playerId, league }: { playerId: string; league: PlayersPageLeague }) {
+  const label = ownerLabel(playerId, league);
+  const status = league.statuses[playerId];
+  if (status?.kind === 'owned') {
+    return (
+      <Link
+        href={`/leagues/${encodeURIComponent(league.id)}/teams/${encodeURIComponent(status.memberId)}`}
+        className={textLinkStyles}
+      >
+        {label}
+      </Link>
+    );
+  }
+  return (
+    <span className={status?.kind === 'yours' ? 'font-semibold' : 'text-muted-foreground'}>
+      {label}
+    </span>
+  );
 }
 
 export default function PlayersPageClient({
@@ -52,7 +89,9 @@ export default function PlayersPageClient({
   seasons,
   season,
   search = '',
+  league: loadedLeague = null,
 }: PlayersPageClientProps) {
+  const league = loadedLeague === 'failed' ? null : loadedLeague;
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialQuery = searchParams?.get('q') ?? '';
@@ -71,6 +110,9 @@ export default function PlayersPageClient({
   }
   const [teamFilter, setTeamFilter] = useState(initialTeamFilter);
   const [positionFilter, setPositionFilter] = useState(initialPositionFilter);
+  const [ownerFilter, setOwnerFilter] = useState(() =>
+    parseOwnerFilter(searchParams?.get('owner') ?? null)
+  );
   const [sortKey, setSortKey] = useState<PlayersSortKey>(initialSortKey);
   const [sortDir, setSortDir] = useState<PlayersSortDir>(initialSortDir);
   const [extraPages, setExtraPages] = useState(0);
@@ -87,6 +129,8 @@ export default function PlayersPageClient({
       sort?: PlayersSortKey;
       dir?: PlayersSortDir;
       seasonValue?: string | number | null;
+      owner?: OwnerFilter;
+      league?: string;
     }) => {
       const params = new URLSearchParams();
       const effectiveSeason =
@@ -97,11 +141,15 @@ export default function PlayersPageClient({
       const nextQ = (next.q ?? query).trim();
       const nextClub = next.club ?? teamFilter;
       const nextPos = next.pos ?? positionFilter;
+      const nextOwner = next.owner ?? ownerFilter;
+      const nextLeague = next.league ?? searchParams?.get('league');
       const nextSort = next.sort ?? sortKey;
       const nextDir = next.dir ?? sortDir;
       if (nextQ) params.set('q', nextQ);
       if (nextClub && nextClub !== 'ALL') params.set('club', nextClub);
       if (nextPos && nextPos !== 'ALL') params.set('pos', nextPos);
+      if (nextOwner !== 'ALL') params.set('owner', nextOwner);
+      if (nextLeague) params.set('league', nextLeague);
       if (nextSort !== 'name' || nextDir !== 'asc') {
         params.set('sort', nextSort);
         params.set('dir', nextDir);
@@ -109,7 +157,7 @@ export default function PlayersPageClient({
       const qs = params.toString();
       return qs ? `/players?${qs}` : '/players';
     },
-    [positionFilter, query, searchParams, sortDir, sortKey, teamFilter]
+    [ownerFilter, positionFilter, query, searchParams, sortDir, sortKey, teamFilter]
   );
 
   const syncUrl = useCallback(
@@ -119,8 +167,9 @@ export default function PlayersPageClient({
       pos?: string;
       sort?: PlayersSortKey;
       dir?: PlayersSortDir;
+      owner?: OwnerFilter;
     }) => {
-      // The server page reads only the season, so a filter changes the address without asking it for
+      // The server page reads only the season and the league, so a filter changes the address without asking it for
       // the whole player list again.
       window.history.replaceState(null, '', buildPlayersUrl(next));
     },
@@ -138,8 +187,11 @@ export default function PlayersPageClient({
   );
 
   const visiblePlayers = useMemo(
-    () => filterAndSortPlayers(players, { query, teamFilter, positionFilter, sortKey, sortDir }),
-    [players, positionFilter, teamFilter, query, sortDir, sortKey]
+    () =>
+      filterAndSortPlayers(players, { query, teamFilter, positionFilter, sortKey, sortDir }).filter(
+        (player) => !league || matchesOwnerFilter(league, player.id, ownerFilter)
+      ),
+    [league, ownerFilter, players, positionFilter, teamFilter, query, sortDir, sortKey]
   );
 
   const shownPlayers = visiblePlayers.slice(0, (extraPages + 1) * pageSize);
@@ -149,6 +201,7 @@ export default function PlayersPageClient({
   const filtersSet = [
     teamFilter !== 'ALL',
     positionFilter !== 'ALL',
+    league !== null && ownerFilter !== 'ALL',
     season !== null && season !== seasons[0],
     sortKey !== 'name' || sortDir !== 'asc',
   ].filter(Boolean).length;
@@ -182,17 +235,41 @@ export default function PlayersPageClient({
 
   return (
     <div className="mx-auto flex w-full max-w-[var(--app-shell-max-width)] flex-col gap-4 px-4 py-6 max-md:gap-3 max-md:py-4 sm:px-6 lg:px-8">
-      <header>
-        <h1 className="heading-page text-foreground">Players</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Per-game averages in the default scoring categories
-          {season ? `, ${season} season` : ''}.{' '}
-          <span className="max-md:hidden">Select a column to rank players by it.</span>
-        </p>
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="heading-page text-foreground">Players</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Per-game averages in the default scoring categories
+            {season ? `, ${season} season` : ''}.{' '}
+            {league ? `Owners are the teams in ${league.name}. ` : ''}
+            <span className="max-md:hidden">Select a column to rank players by it.</span>
+          </p>
+        </div>
+        {league && league.options.length > 1 ? (
+          <LeagueToolSwitcher
+            path={buildPlayersUrl({ league: '' })}
+            leagues={league.options}
+            selectedLeagueId={league.id}
+          />
+        ) : null}
       </header>
 
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 max-md:gap-x-2 md:grid-cols-[minmax(0,1fr)_180px_150px_140px]">
-        <label className={fieldLabelStyles}>
+      {loadedLeague === 'failed' ? (
+        <p role="alert" className="text-sm text-muted-foreground">
+          The teams in your league could not load, so this list does not show who has each player.
+          Reload the page to try again.
+        </p>
+      ) : null}
+
+      <div
+        className={cn(
+          'grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 max-md:gap-x-2',
+          league
+            ? 'md:grid-cols-4 lg:grid-cols-[minmax(0,1fr)_170px_150px_150px_130px]'
+            : 'md:grid-cols-[minmax(0,1fr)_180px_150px_140px]'
+        )}
+      >
+        <label className={cn(fieldLabelStyles, league && 'md:max-lg:col-span-4')}>
           <span>Search players</span>
           <span className="relative block">
             <Search
@@ -229,7 +306,7 @@ export default function PlayersPageClient({
               : 'max-md:hidden'
           )}
         >
-          <label className={cn(fieldLabelStyles, 'max-md:col-span-2')}>
+          <label className={cn(fieldLabelStyles, !league && 'max-md:col-span-2')}>
             <span>Filter by club</span>
             <select
               value={teamFilter}
@@ -269,6 +346,27 @@ export default function PlayersPageClient({
               ))}
             </select>
           </label>
+          {league ? (
+            <label className={fieldLabelStyles}>
+              <span>Filter by owner</span>
+              <select
+                value={ownerFilter}
+                onChange={(event) => {
+                  const nextOwner = parseOwnerFilter(event.target.value);
+                  setOwnerFilter(nextOwner);
+                  setExtraPages(0);
+                  syncUrl({ owner: nextOwner });
+                }}
+                className={cn(fieldStyles(), 'max-md:px-2')}
+              >
+                <option value="ALL">Anyone</option>
+                <option value="free">{unownedLabel(league)}</option>
+                <option value="waivers">Waivers</option>
+                <option value="owned">Any team</option>
+                <option value="yours">Your team</option>
+              </select>
+            </label>
+          ) : null}
           {seasons.length > 0 ? (
             <label className={fieldLabelStyles}>
               <span>Stats season</span>
@@ -322,7 +420,12 @@ export default function PlayersPageClient({
         <>
           <div className={cn(tableStyles.frame, 'relative bg-background')}>
             <table
-              className={cn(tableStyles.table, 'tabular-nums md:min-w-[760px]', phoneRow.table)}
+              className={cn(
+                tableStyles.table,
+                'tabular-nums',
+                league ? 'md:min-w-[900px]' : 'md:min-w-[760px]',
+                phoneRow.table
+              )}
             >
               <caption className="sr-only">
                 Players with per-game averages in each scoring category
@@ -339,6 +442,11 @@ export default function PlayersPageClient({
                   >
                     {sortButton('name', 'Player', 'Player')}
                   </th>
+                  {league ? (
+                    <th scope="col" className={cn(tableStyles.th, 'px-2 py-0 align-middle')}>
+                      Owner
+                    </th>
+                  ) : null}
                   <th
                     scope="col"
                     aria-sort={ariaSort('games')}
@@ -388,9 +496,19 @@ export default function PlayersPageClient({
                       <span className="flex items-center gap-2 text-xs text-muted-foreground md:hidden">
                         {player.position}
                         {player.team ? <ClubSquare club={player.team} /> : 'No club'}
+                        {league ? (
+                          <span className="min-w-0 truncate">{ownerLabel(player.id, league)}</span>
+                        ) : null}
                       </span>
                       <RowChevron className="absolute right-3 top-4 md:hidden" />
                     </th>
+                    {league ? (
+                      <td
+                        className={cn(tableStyles.td, 'max-w-44 px-2 py-2 text-sm max-md:hidden')}
+                      >
+                        <OwnerCell playerId={player.id} league={league} />
+                      </td>
+                    ) : null}
                     <td
                       data-label="GP"
                       className={cn(
@@ -442,7 +560,7 @@ export default function PlayersPageClient({
         <EmptyState
           title="No players match those filters"
           headingLevel={2}
-          message="Clear the search field or choose all clubs to see every player."
+          message="Clear the search field and the filters to see every player."
           className="border border-border bg-card"
         />
       )}

@@ -17,6 +17,7 @@ import {
   hasMoveTimingExpired,
   MOVE_TIMING_EXPIRED_MESSAGE,
 } from '@/server/leagues/moveTimingGuard';
+import { writeTradeNotices } from '@/server/leagues/moveNotices';
 import type { MoveTiming } from '@/server/leagues/playerMoveLock';
 import { requireActiveSeasonId } from '@/server/leagues/activeSeason';
 import { findBiteFreeze } from '@/server/leagues/bitePending';
@@ -1582,7 +1583,7 @@ async function recordTradeEvent(
     payload?: Prisma.InputJsonValue;
   }
 ): Promise<void> {
-  await tx.leagueTradeEvent.create({
+  const { id } = await tx.leagueTradeEvent.create({
     data: {
       threadId: event.threadId,
       offerId: event.offerId,
@@ -1593,7 +1594,9 @@ async function recordTradeEvent(
       reasonCode: event.reasonCode,
       payloadJson: event.payload === undefined ? Prisma.DbNull : event.payload,
     },
+    select: { id: true },
   });
+  await writeTradeNotices(tx, [id]);
   await tx.leagueTradeOutboxEvent.create({
     data: {
       leagueId: access.leagueId,

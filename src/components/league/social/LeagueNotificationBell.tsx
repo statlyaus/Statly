@@ -95,8 +95,8 @@ export function LeagueNotificationBell({
             </div>
           ) : list && list.items.length === 0 ? (
             <p className="py-2 text-sm text-muted-foreground">
-              Nothing yet. Announcements show up here, and so do new discussions you switch on in
-              notification settings.
+              Nothing yet. Announcements, trade offers and waiver results show up here, and so do
+              new discussions you switch on in notification settings.
             </p>
           ) : list ? (
             <ul className="-mx-1 max-h-80 overflow-y-auto">

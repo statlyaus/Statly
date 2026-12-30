@@ -181,8 +181,19 @@ other active members by team name, and the message stores each pick as `<@member
 messages show a team's current name. A member who has left shows as "@former member". A new
 message notifies each active member it mentions whose "Mentions" switch is on, never its author.
 Edits and restores never notify, and removing the message deletes its rows. DMs and groups have no
-mentions. Each row points at exactly one source: a post, a reply or a message (CHECK-enforced). The
-two in-app badge switches are not wired yet.
+mentions. The two in-app badge switches are not wired yet.
+
+The bell also covers a coach's own trades and waiver claims (`src/server/leagues/moveNotices.ts`).
+The transaction that records a trade event writes one row for each team in the trade except the
+coach who acted, including when a roster change or a bite ends the trade; a single veto that does not
+end it writes none. Acting on a trade marks the coach's own notices for it read. The transaction that
+settles a waiver claim writes one row for the coach who made it, won or missed with the reason, and
+nobody else's claim is mentioned. The league's "Trade offers" and "Waiver updates" switches turn these
+off along with the phone notification. The words and the link are built when the bell is read, so a
+trade opens in the view it is in now.
+
+Each row points at exactly one source: a post, a reply, a message, a trade event or a waiver claim
+(CHECK-enforced).
 
 A coach who has blocked another gets none of these notices for what that coach writes; see
 [blocks](../architecture/realtime.md#reports-blocks-and-refused-words).

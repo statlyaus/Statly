@@ -32,7 +32,10 @@ function makeTx(counts: { from: number; to: number }, conflicts: unknown[] = [])
       updateMany: vi.fn().mockResolvedValue({ count: conflicts.length }),
     },
     leagueTradeOffer: { updateMany: vi.fn().mockResolvedValue({ count: conflicts.length }) },
-    leagueTradeEvent: { createMany: vi.fn().mockResolvedValue({ count: conflicts.length }) },
+    leagueTradeEvent: {
+      createManyAndReturn: vi.fn().mockResolvedValue([]),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     leagueTradeOutboxEvent: { createMany: vi.fn().mockResolvedValue({ count: conflicts.length }) },
   };
 }
@@ -148,8 +151,9 @@ describe('swapRosterPlayers', () => {
       },
       select: { id: true, currentOfferId: true, status: true },
     });
-    expect(tx.leagueTradeEvent.createMany).toHaveBeenCalledWith({
+    expect(tx.leagueTradeEvent.createManyAndReturn).toHaveBeenCalledWith({
       data: [expect.objectContaining({ threadId: 'thread-b', reasonCode: 'PLAYER_BITTEN' })],
+      select: { id: true },
     });
     expect(tx.leagueTradeOutboxEvent.createMany).toHaveBeenCalledWith({
       data: [
