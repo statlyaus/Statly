@@ -72,11 +72,11 @@ export function completePlayerStatRows(
   return rawRows.map((raw) => normalizePlayerRow(raw));
 }
 
-/** The requested matches Footywire has posted stats for, from the fetcher's sentinel line. */
+/** The requested matches Footywire has posted, from the stats or results fetcher's sentinel line. */
 export function postedMatchUids(lines: readonly unknown[], requested: readonly string[]): string[] {
   const notPosted = (lines[lines.length - 1] as Partial<StatsEndRow> | undefined)?.not_posted;
   if (!Array.isArray(notPosted) || notPosted.some((matchUid) => !requested.includes(matchUid))) {
-    throw new Error('Footywire stats output did not say which requested matches are not posted');
+    throw new Error('Footywire output did not say which requested matches are not posted');
   }
   return requested.filter((matchUid) => !notPosted.includes(matchUid));
 }

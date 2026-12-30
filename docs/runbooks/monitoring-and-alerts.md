@@ -256,12 +256,17 @@ check names, whether or not any fantasy league uses it. The `match_uid` in the m
 
 What to do:
 
-1. Look at the ETL logs (Cloud Run job `statly-etl`) for `AFL results ingest failed`. The usual causes are
-   a Footywire or fitzRoy failure, `DATABASE_URL` unset, or a database outage. Every failure writes
-   nothing; the ETL retries every 10 minutes while a stats window is open (6 hours after each start)
-   and re-reads the whole season every 6 hours outside one while a game started in the last 7 days,
-   which also picks up a correction to an older game. More than 7 days after the last game start the
-   sweep stops, so a result still missing then needs the hand run in step 2.
+1. Look at the ETL logs (Cloud Run job `statly-etl`). No runs at all means the schedule is paused.
+   - `AFL results fetch failed for {match_uid}`: a Footywire or fitzRoy failure, or a match Footywire lists
+     in another round than the fixture does. Nothing was written. Each run looks for every started match
+     with no result, however old, and tries a failed one alone every 10 minutes. If it never succeeds the
+     run fails with `AFL results could not be stored for {match_uid}`.
+   - `the requested matches are not posted yet`: Footywire has no score for the game. Go to step 3.
+   - `Guard loop error`: usually the database could not be read.
+   - `AFL results sweep failed`: the season sweep in the Monday and Thursday evening runs did not finish.
+     That sweep is what finds a correction to a result older than 7 days; a newer one is re-read in each
+     evening run (Thursday to Monday). More than 7 days after the last game start the sweep stops, so a
+     later correction needs the hand run in step 2.
 2. Re-run the ingest by hand from `etl/` with `DATABASE_URL` naming the fantasy database. For the
    season's last 18 matches: `npm run build && Rscript fetch_fw_results.R 2026 18 | node dist/processResultData.js`.
    Leave the count off to re-read the whole season (about 10 minutes, one page per match). Unchanged
@@ -287,8 +292,8 @@ correction` and the run answers 500. `FINAL_ROUND_RESULTS_UNJOINED` there means 
    The Opening Round is `--round 0`. Add `--match-id {id}` if Footywire has a match id for it; otherwise the row's id is
    `abandoned-{matchUid}`. It writes one `ABANDONED` row (no scores, no margin), supersedes a stored
    result of the same game, and re-running it changes nothing. If Footywire posts a score for the game
-   later, the score replaces the record in the same way. From then on scoring reads the
-   game as final and its players as did-not-play, so autosubs run and the next scoring run (hourly)
+   later, the next season sweep (step 1) replaces the record with it in the same way. From then on
+   scoring reads the game as final and its players as did-not-play, so autosubs run and the next scoring run (hourly)
    finalizes the round. Tipping reads the row on the next page load: the match is void, and Gauntlet
    players who picked from it stay in with their club back. The fixture row itself is left alone: the fixture ingest may keep calling
    the game in progress, and that does not reopen the round. Only this command marks a game

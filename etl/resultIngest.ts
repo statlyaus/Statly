@@ -26,8 +26,11 @@ export type ResultSourceRow = {
   last_home_and_away_round: number;
 };
 
-/** The line `fetch_fw_results.R` prints after its last result row. */
-export type ResultEndRow = { end_of_results: number };
+/**
+ * The line `fetch_fw_results.R` prints after its last result row. A fetch of named matches also lists
+ * the ones Footywire has not posted yet.
+ */
+export type ResultEndRow = { end_of_results: number; not_posted?: string[] };
 
 /**
  * Splits the R script's parsed NDJSON lines into result rows, refusing output that does not end
@@ -306,11 +309,31 @@ export type ResultWriteSummary = {
   unchanged: number;
 };
 
+/** Throws unless the results are exactly the named matches, home and away in either order. */
+function assertNamedMatches(results: readonly MatchResult[], matchUids: readonly string[]): void {
+  const found = new Set(results.flatMap((result) => gameUids(result.matchUid)));
+  const missing = matchUids.filter((matchUid) => !found.has(matchUid));
+  const named = new Set(matchUids.flatMap(gameUids));
+  const unexpected = results.filter((result) => !named.has(result.matchUid));
+  if (missing.length > 0 || unexpected.length > 0) {
+    const read = results.map((result) => result.matchUid).join(', ') || 'none';
+    throw new Error(`Footywire results are for ${read}, not the named ${matchUids.join(', ')}`);
+  }
+}
+
 export async function ingestResultRows(
   rows: readonly ResultSourceRow[],
-  deps: { store: ResultStore; fetchedAt: Date; newId?: () => string }
+  deps: {
+    store: ResultStore;
+    fetchedAt: Date;
+    newId?: () => string;
+    /** When given, the rows must be exactly these matches. */
+    matchUids?: readonly string[];
+  }
 ): Promise<ResultWriteSummary> {
-  return storeMatchResults(buildMatchResults(rows), deps);
+  const results = buildMatchResults(rows);
+  if (deps.matchUids) assertNamedMatches(results, deps.matchUids);
+  return storeMatchResults(results, deps);
 }
 
 /** Records an abandoned game (see `buildAbandonedResult`); a stored result of it is superseded. */

@@ -7,6 +7,7 @@
 #   STUB_LATENCY  seconds each request takes (default 0)
 #   STUB_RDA      file served as fitzRoy's all-seasons player_stats.rda; without it that download fails
 #   STUB_BROKEN   comma-separated match ids whose match page cannot be read
+#   STUB_POSTS    match id Footywire posts as soon as any match page is read
 local({
   games <- jsonlite::fromJSON(Sys.getenv("STUB_SEASON"))
   latency <- as.numeric(Sys.getenv("STUB_LATENCY", "0"))
@@ -83,6 +84,7 @@ local({
       match_page(sub("^.*mid=([0-9]+).*$", "\\1", x), if (grepl("advv=Y", x)) advanced else basic)
     }
     log_request("page", x, nchar(page, "bytes"))
+    if (grepl("mid=", x, fixed = TRUE)) games$posted[games$id == Sys.getenv("STUB_POSTS")] <<- TRUE
     if (sub("^.*mid=([0-9]+).*$", "\\1", x) %in% broken) stop("HTTP error 500")
     read_html(page)
   })

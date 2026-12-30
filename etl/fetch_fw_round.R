@@ -181,24 +181,37 @@ footywire_posted_matches <- function(page) {
   )
 }
 
-# Reads only the requested matches (a data frame of matchUid, round, home and away)
-# from their own Footywire pages, with fitzRoy's parser. fetch_player_stats cannot do
-# this: it downloads fitzRoy's file of every season, then reads every match that file
-# lacks. Returns the export rows and the requested matches that are not posted yet.
-fetch_requested_matches <- function(season, requested) {
-  # fitzRoy does not export these; refuse to guess if they move.
+# The requested matches a fetcher's third argument names, as JSON.
+parse_requested_matches <- function(raw) {
+  requested <- jsonlite::fromJSON(raw)
+  if (!is.data.frame(requested) || !all(c("matchUid", "round", "home", "away") %in% names(requested))) {
+    stop("Requested matches must be a list of matchUid, round, home and away", call. = FALSE)
+  }
+  requested
+}
+
+read_posted_matches <- function(season) {
+  footywire_posted_matches(
+    xml2::read_html(paste0("https://www.footywire.com/afl/footy/ft_match_list?year=", season))
+  )
+}
+
+# Finds the requested matches (a data frame of matchUid, round, home and away) in
+# Footywire's match list and fixture. Returns the ids of the posted ones, the matchUids
+# of the others, the list as read and the last home-and-away round.
+# fetch_fw_results.R uses it too.
+find_requested_matches <- function(season, requested) {
+  # fitzRoy does not export this; refuse to guess if it moves.
   fitzroy <- asNamespace("fitzRoy")
-  for (name in c("fetch_footywire_stats", "replace_teams")) {
-    if (!exists(name, envir = fitzroy)) stop("fitzRoy no longer provides ", name, call. = FALSE)
+  if (!exists("replace_teams", envir = fitzroy)) {
+    stop("fitzRoy no longer provides replace_teams", call. = FALSE)
   }
   replace_teams <- get("replace_teams", envir = fitzroy)
   match_key <- function(round, home, away) {
     paste(round, replace_teams(trimws(home)), replace_teams(trimws(away)), sep = "|")
   }
 
-  posted <- footywire_posted_matches(
-    xml2::read_html(paste0("https://www.footywire.com/afl/footy/ft_match_list?year=", season))
-  )
+  posted <- read_posted_matches(season)
   fixture <- as.data.frame(fetch_fixture(season = season, source = "footywire"))
   missing <- setdiff(c("Round.Name", "Home.Team", "Away.Team"), names(fixture))
   if (length(missing) > 0) {
@@ -230,16 +243,33 @@ fetch_requested_matches <- function(season, requested) {
     )
   }
 
-  not_posted <- requested$matchUid[!(requested_keys %in% posted_keys)]
-  ids <- posted$id[posted_keys %in% requested_keys]
-  if (length(ids) == 0) return(list(rows = NULL, not_posted = not_posted))
-  stats <- get("fetch_footywire_stats", envir = fitzroy)(as.numeric(ids))
+  list(
+    ids = posted$id[posted_keys %in% requested_keys],
+    not_posted = requested$matchUid[!(requested_keys %in% posted_keys)],
+    posted = posted,
+    last_home_and_away_round = last_round
+  )
+}
+
+# Reads only the requested matches' own Footywire pages, with fitzRoy's parser.
+# fetch_player_stats cannot do this: it downloads fitzRoy's file of every season, then
+# reads every match that file lacks. Returns the export rows and the requested matches
+# that are not posted yet.
+fetch_requested_matches <- function(season, requested) {
+  fitzroy <- asNamespace("fitzRoy")
+  if (!exists("fetch_footywire_stats", envir = fitzroy)) {
+    stop("fitzRoy no longer provides fetch_footywire_stats", call. = FALSE)
+  }
+  found <- find_requested_matches(season, requested)
+  if (length(found$ids) == 0) return(list(rows = NULL, not_posted = found$not_posted))
+  stats <- get("fetch_footywire_stats", envir = fitzroy)(as.numeric(found$ids))
   list(
     rows = footywire_export_rows(
       stats,
-      round_range = range(requested$round), last_home_and_away_round = last_round
+      round_range = range(requested$round),
+      last_home_and_away_round = found$last_home_and_away_round
     ),
-    not_posted = not_posted
+    not_posted = found$not_posted
   )
 }
 
@@ -270,11 +300,7 @@ main <- function() {
   # The live guard names its matches in a third argument; a round is for backfill and manual runs.
   end_line <- list()
   if (length(args) >= 3 && nzchar(args[[3]])) {
-    requested <- jsonlite::fromJSON(args[[3]])
-    if (!is.data.frame(requested) || !all(c("matchUid", "round", "home", "away") %in% names(requested))) {
-      stop("Requested matches must be a list of matchUid, round, home and away", call. = FALSE)
-    }
-    fetched <- fetch_requested_matches(season, requested)
+    fetched <- fetch_requested_matches(season, parse_requested_matches(args[[3]]))
     df <- fetched$rows
     end_line$not_posted <- I(fetched$not_posted)
   } else {

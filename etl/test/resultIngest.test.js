@@ -1,4 +1,6 @@
 const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
+const path = require('node:path');
 const test = require('node:test');
 
 const {
@@ -343,4 +345,42 @@ test('the record-abandoned command reads its flags and refuses anything else', (
     /Unknown flag --force/
   );
   assert.throws(() => parseAbandonedArgs(['--season']), /flag value/);
+});
+
+test('named matches: stores exactly the posted ones, in either club order, or nothing', async () => {
+  const store = memoryStore();
+  const deps = { store, fetchedAt: FETCHED_AT, newId: sequentialIds() };
+  const refuse = (rows, matchUids, error) =>
+    assert.rejects(ingestResultRows(rows, { ...deps, matchUids }), error);
+
+  await refuse([PRELIM], ['2025-R27-GEE-HAW', '2025-R28-GEE-BRL'], /2025-R28-GEE-BRL/);
+  await refuse([PRELIM, GRAND_FINAL], ['2025-R27-GEE-HAW'], /2025-R28-GEE-BRL/);
+  await refuse([PRELIM], ['2025-R26-GEE-HAW'], /2025-R26-GEE-HAW/);
+  assert.equal(store.rows.length, 0);
+
+  const summary = await ingestResultRows([PRELIM], { ...deps, matchUids: ['2025-R27-HAW-GEE'] });
+  assert.equal(summary.inserted, 1);
+});
+
+test('the processor stores nothing, and succeeds, when no named match is posted yet', () => {
+  const run = (line, matches) =>
+    spawnSync(process.execPath, [path.join(__dirname, '..', 'dist', 'processResultData.js')], {
+      encoding: 'utf8',
+      input: `${JSON.stringify(line)}\n`,
+      // Nothing listens here, so any use of the database fails the run.
+      env: {
+        ...process.env,
+        DATABASE_URL: 'postgresql://localhost:1/none',
+        RESULT_MATCHES: matches,
+      },
+    });
+  const named = JSON.stringify(['2026-R1-ADE-GEE']);
+  const waiting = run({ end_of_results: 0, not_posted: ['2026-R1-ADE-GEE'] }, named);
+  assert.equal(waiting.status, 0, waiting.stderr);
+  assert.match(waiting.stdout, /not posted/);
+
+  // Posted but missing from the output, silent about it, or an empty season: all failures.
+  assert.equal(run({ end_of_results: 0, not_posted: [] }, named).status, 1);
+  assert.equal(run({ end_of_results: 0 }, named).status, 1);
+  assert.equal(run({ end_of_results: 0 }, '').status, 1);
 });

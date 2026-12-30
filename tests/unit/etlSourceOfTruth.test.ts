@@ -35,7 +35,8 @@ describe('ETL source-of-truth architecture', () => {
     expect(liveGuard).toContain(
       "import { runFetchPipeline, runFixturePipeline, runResultPipeline } from './fetchPipeline'"
     );
-    expect(liveGuard).toContain('await runFetchPipeline({');
+    expect(liveGuard).toContain('fetch: runFetchPipeline');
+    expect(liveGuard).toContain('fetch: runResultPipeline');
     expect(liveGuard).toContain('await runResultPipeline({');
     expect(backfill).toContain(
       "import { runFetchPipeline, runFixturePipeline } from './fetchPipeline'"
