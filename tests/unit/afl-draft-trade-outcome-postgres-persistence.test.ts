@@ -90,7 +90,6 @@ describe('isolated AFL outcome PostgreSQL persistence architecture', () => {
     expect(adapter).not.toContain('process.env');
     expect(adapter).not.toContain('DATABASE_URL');
     expect(adapter).not.toContain("from '@prisma/client'");
-    expect(adapter).not.toContain('prePublicationOutcomeReadService');
   });
 
   it('commits an injected pg transaction with row-lock-compatible isolation and always releases it', async () => {

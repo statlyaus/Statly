@@ -54,6 +54,45 @@ describe('local source-native AFL archive seed', () => {
       ])
     );
 
+    const stored = await archive.listAllRecords(selection, {
+      recordKinds: ['transfer', 'draft_selection', 'pick_realization'],
+    });
+    expect(stored).toContainEqual(
+      expect.objectContaining({
+        recordKind: 'transfer',
+        assetKind: 'player',
+        player: expect.objectContaining({ displayName: 'Synthetic Player 1988-001' }),
+      })
+    );
+    expect(stored).toContainEqual(
+      expect.objectContaining({
+        recordKind: 'transfer',
+        assetKind: 'future_pick',
+        pick: expect.objectContaining({ draftSeasonYear: 2026, nominalRound: 2 }),
+      })
+    );
+    // Pick 14 changed clubs, then became Harry Kyle: transfer -> realization -> selection.
+    const pick14 = stored.find(
+      (record) => record.recordKind === 'transfer' && record.pick?.nominalPick === 14
+    );
+    const realization = stored.find(
+      (record) =>
+        record.recordKind === 'pick_realization' &&
+        record.transferAssetVersionId === pick14?.recordId
+    );
+    if (realization?.recordKind !== 'pick_realization') {
+      throw new Error('Pick 14 has no stored realization.');
+    }
+    expect(stored).toContainEqual(
+      expect.objectContaining({
+        recordKind: 'draft_selection',
+        selectionId: realization.draftSelectionId,
+        pickId: realization.pickId,
+        selectionNumber: 14,
+        player: expect.objectContaining({ displayName: 'Harry Kyle' }),
+      })
+    );
+
     const outcomeService = createPostgresAflDraftTradeOutcomeReadService({
       client,
       cursorSecret: Buffer.from('local-outcomes-integration-cursor-secret'),

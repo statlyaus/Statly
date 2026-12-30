@@ -8,17 +8,15 @@ rosters, or the authenticated fantasy trade system. Public AFL players, clubs, d
 source facts, calculations, and publications have no Statly-user ownership. AFL club custody is not
 fantasy ownership.
 
-The source-independent contracts, legacy archive, fail-closed factual-outcome page/API, factual
-candidate/projection manifests, deterministic expected-revision factual lifecycle, persisted Gate
-registry, and server-only public read composition are implemented, along with
+The source-independent contracts, factual candidate/projection manifests, deterministic
+expected-revision factual lifecycle and persisted Gate registry are implemented, along with
 provider-neutral byte custody and source-snapshot contracts. The separate normalized PostgreSQL
 schema and forward-only migration history cover custody, capture/import,
 public AFL identity review, matches and metrics, versioned events and typed assets, draft selections,
 pick lineage, reconciliation, exceptions, acquisition spells, and typed factual-release membership.
 Its release and event chains are referentially constrained, normalized evidence and membership are
-append-only, and each projection item has an explicit projection-scoped identity. Public callers use
-one runtime getter. Explicit `disabled` mode serves no active release; `postgres` mode composes the
-isolated database and current Gate ledger. It never falls back to Firestore or fantasy data.
+append-only, and each projection item has an explicit projection-scoped identity. No page or API
+reads this database.
 
 The AFL Tables, Footywire and Fryzigg player-stat policies are approved. Atomic Gate recording,
 durable authority resolution, provider-keyed admission, signed egress verification, immutable custody

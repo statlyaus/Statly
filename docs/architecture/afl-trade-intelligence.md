@@ -142,8 +142,8 @@ prevents unresolved player identities from carrying checked facts. An active rea
 definitions captured with that exact release, validates each evidence reference and fact cutoff
 against them, and rejects repository rows outside exact requested year and metric/status predicates.
 The repository owns governed alias, abbreviation, normalization, and text-index matching semantics.
-The production-shaped composition reads an active factual release when one exists, never calls a
-workbook or Firestore fallback, and returns no rows when no release is active. The annual-workbook
+The read service never calls a workbook or Firestore fallback, and returns no rows when no release is
+active. The annual-workbook
 evaluator is a pure staging/evaluation boundary, not a request-time importer or permission to publish
 its values.
 
@@ -1460,9 +1460,7 @@ value, fairness, or winner calculations. Methodology links open `/afl/trades/met
 values. The old `/draft/trades/methodology` address redirects there, and the rest of the old `/draft`
 record redirects to `/afl/trades`.
 
-The current UI has local desktop and 390-pixel evidence for the no-publication archive and detail
-states, including keyboard focus, no horizontal overflow, and no observed console or hydration error.
-That evidence does not cover a numerical publication. The three named statistics providers are
+The three named statistics providers are
 policy-approved, but this work does not establish real capture completion or deployment readiness.
 
 ## Pick observations and the HPN pick benchmark

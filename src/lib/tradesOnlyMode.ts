@@ -1,7 +1,8 @@
 /**
  * Trades-only mode (owner, 2026-11-16): the AFL trade pages go live before fantasy, on a deployment
  * with no fantasy database, Redis or sign-in. With `STATLY_TRADES_ONLY=true` the proxy answers only the
- * home page, the AFL pages, the legal pages, public files and the trade bundle upload API. Every other page and API is not found, so nobody is sent to a sign-in that cannot work.
+ * home page, the AFL pages, the legal pages, public files and the trade bundle upload API. Every other
+ * page and API is not found, so nobody is sent to a sign-in that cannot work.
  * Unset (the default everywhere else) changes nothing.
  */
 

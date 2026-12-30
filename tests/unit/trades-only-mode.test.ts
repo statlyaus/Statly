@@ -5,9 +5,8 @@ import { isServedInTradesOnlyMode, isTradesOnlyMode } from '@/lib/tradesOnlyMode
 import { routeRequest as proxy } from '@/proxy';
 
 /**
- * Trades-only mode: the AFL trade pages are live before fantasy. Only the home page, AFL and
- * draft-record pages, legal pages, public files and their two APIs answer; nothing sends a visitor
- * to sign in.
+ * Trades-only mode: the AFL trade pages are live before fantasy. Only the home page, AFL pages,
+ * legal pages, public files and the bundle upload API answer; nothing sends a visitor to sign in.
  */
 
 const request = (path: string, init?: { cookie?: string }) =>
