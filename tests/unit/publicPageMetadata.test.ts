@@ -33,7 +33,7 @@ vi.mock('@/server/aflTradeIntelligence/publication/publicTradeStoryReads', () =>
 
 import { metadata as rootMetadata } from '@/app/layout';
 import { metadata as homeMetadata } from '@/app/(public)/page';
-import { generateMetadata as tradesMetadata } from '@/app/(public)/afl/trades/page';
+import { generateMetadata as tradesMetadata } from '@/app/(public)/afl/trades/(list)/page';
 import { metadata as methodMetadata } from '@/app/(public)/afl/trades/method/page';
 import { generateMetadata as managersMetadata } from '@/app/(public)/afl/trades/general-managers/page';
 import { generateMetadata as tradeMetadata } from '@/app/(public)/afl/trades/[tradeId]/page';

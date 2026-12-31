@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import type { TradesListQuery } from '@/components/aflTradeStory/tradesListQuery';
 import { clubSlug, filterTrades } from '@/components/aflTradeStory/tradesListQuery';
 import {
   clubCounts,
   clubTotals,
   rowSides,
   samePlayerTrades,
-  selectedTrade,
+  openTrade,
   yearCounts,
 } from '@/components/aflTradeStory/tradesPreviewModel';
 import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
@@ -49,11 +50,15 @@ const pickTwice = trade('pick-23', 2023, [
 const stories = [grundyIn, pickTwice, grundyOut];
 
 describe('trade list preview', () => {
-  it('previews the named trade when the list shows it, else the first row', () => {
-    expect(selectedTrade(stories, 'pick-23')?.tradeId).toBe('pick-23');
-    expect(selectedTrade(stories, 'not-shown')?.tradeId).toBe('grundy-23');
-    expect(selectedTrade(stories, null)?.tradeId).toBe('grundy-23');
-    expect(selectedTrade([], 'pick-23')).toBeNull();
+  it('opens the named trade while the filters list it, else the first row', () => {
+    const open = (at: Partial<TradesListQuery>, from = stories) =>
+      openTrade(from, { year: null, club: null, sort: 'newest', trade: null, ...at })?.tradeId;
+    expect(open({})).toBe('grundy-23');
+    expect(open({ trade: 'pick-23' })).toBe('pick-23');
+    expect(open({ trade: 'pick-23', club: 'melbourne' })).toBe('grundy-23');
+    // A search that leaves the open trade out of the list does not close it.
+    expect(open({ trade: 'pick-23', search: 'grundy' })).toBe('pick-23');
+    expect(open({ trade: 'pick-23' }, [])).toBeUndefined();
   });
 
   it('finds the same player in other trades, never matching on a pick', () => {

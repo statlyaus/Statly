@@ -25,7 +25,8 @@ vi.mock('@/lib/api', () => ({
 }));
 
 import DraftHistoryDetailPage from '@/app/(app)/drafts/history/[id]/page';
-import { TradesSearchableList } from '@/components/aflTradeStory/TradesSearchableList';
+import { TradesListPage } from '@/components/aflTradeStory/TradesListPage';
+import { TradesRowsProvider } from '@/components/aflTradeStory/TradesRows';
 import LeagueSwitcher from '@/components/navigation/LeagueSwitcher';
 import PlayerSearch from '@/components/players/PlayerSearch';
 import { SearchField } from '@/components/ui/SearchField';
@@ -128,7 +129,7 @@ describe('Wave 3 search fields, searching, and comboboxes', () => {
     expect(screen.queryByRole('dialog', { name: 'Select league' })).not.toBeInTheDocument();
   });
 
-  it('TradesSearchableList filters trades by player, club, or year and offers Clear search on empty', async () => {
+  it('the trades list filters trades by player, club, or year and offers Clear search on empty', async () => {
     const user = userEvent.setup();
     const shown = [
       {
@@ -190,14 +191,13 @@ describe('Wave 3 search fields, searching, and comboboxes', () => {
     ];
 
     render(
-      <TradesSearchableList
-        shown={shown}
-        query={{ year: null, club: null, sort: 'newest', trade: null }}
-        selectedId={null}
-        listKey="all"
-        clubName={null}
-        yearsShown={null}
-      />
+      <TradesRowsProvider rows={shown}>
+        <TradesListPage
+          query={{ year: null, club: null, sort: 'newest', trade: null }}
+          sourceLabel="Sample values"
+          preview={null}
+        />
+      </TradesRowsProvider>
     );
 
     const search = screen.getByRole('searchbox', {

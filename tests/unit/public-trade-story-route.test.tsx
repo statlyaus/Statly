@@ -59,7 +59,8 @@ import PublicClubTradesPage, {
   generateMetadata as clubMetadata,
 } from '../../src/app/(public)/afl/trades/clubs/[clubSlug]/page';
 import TradeMethodPage from '../../src/app/(public)/afl/trades/method/page';
-import PublicTradesPage from '../../src/app/(public)/afl/trades/page';
+import PublicTradesPage from '../../src/app/(public)/afl/trades/(list)/page';
+import TradesListLayout from '../../src/app/(public)/afl/trades/(list)/layout';
 import PublicGeneralManagersPage from '../../src/app/(public)/afl/trades/general-managers/page';
 import AflHubPage from '../../src/app/(public)/afl/page';
 import HomePage from '../../src/app/(public)/page';
@@ -93,8 +94,10 @@ describe('public trade pages', () => {
       'section[aria-labelledby="results-heading"] li > a'
     ),
   ];
-  const listPage = (searchParams: Record<string, string> = {}) =>
-    PublicTradesPage({ searchParams: Promise.resolve(searchParams) });
+  const listPage = async (searchParams: Record<string, string> = {}) =>
+    TradesListLayout({
+      children: await PublicTradesPage({ searchParams: Promise.resolve(searchParams) }),
+    });
   /** A rail link by the words before its count ("2025 3" is the 2025 link). */
   const railLink = (words: string) =>
     within(screen.getByRole('navigation', { name: 'Filter the trades' })).getByRole('link', {

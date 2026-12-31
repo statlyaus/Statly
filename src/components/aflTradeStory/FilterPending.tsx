@@ -3,12 +3,10 @@
 import { useLinkStatus } from 'next/link';
 
 /**
- * Put inside a trades list link: while its page is on the way, it marks the link as pending, so a
- * click shows at once that it worked. tradeStory.css does the rest: a filter (`list`) moves the
- * current-choice mark to the link and dims the list and the preview; a trade row (`trade`) highlights
- * the row and dims only the preview.
+ * Put inside a trade's row: while its page is on the way, it marks the row as pending, so a click shows
+ * at once that it worked. tradeStory.css highlights the row and dims the preview.
  */
-export function FilterPending({ scope = 'list' }: { scope?: 'list' | 'trade' }) {
+export function FilterPending() {
   const { pending } = useLinkStatus();
-  return pending ? <span data-filter-pending={scope} hidden /> : null;
+  return pending ? <span data-filter-pending hidden /> : null;
 }

@@ -5,7 +5,7 @@ vi.mock('@/server/aflTradeIntelligence/publication/publicTradeStoryReads', () =>
   publicTradeStoryReads: { listStories },
 }));
 
-import { generateMetadata } from '@/app/(public)/afl/trades/page';
+import { generateMetadata } from '@/app/(public)/afl/trades/(list)/page';
 
 describe('/afl/trades metadata', () => {
   it('asks search engines not to index the page while the trades are unavailable', async () => {

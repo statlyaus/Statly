@@ -10,7 +10,7 @@ import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/d
  */
 
 /**
- * A trade as the list's rows show and search it, without the season line and asset values that only
+ * A trade as the list shows, filters and searches it, without the season line and asset values that only
  * server-rendered sections read, so they are not sent to the browser with every row.
  */
 export type TradesListRow = Omit<AflTradeStorySampleSummary, 'results'> & {
@@ -63,7 +63,7 @@ export const clubSlug = (name: string) =>
     .replace(/^-|-$/gu, '');
 
 /** Every club in the list, by name. */
-export function tradesListClubs(stories: readonly AflTradeStorySampleSummary[]): TradesListClub[] {
+export function tradesListClubs(stories: readonly TradesListRow[]): TradesListClub[] {
   const clubs = new Map<string, TradesListClub>();
   for (const story of stories)
     story.clubIds.forEach((clubId, index) => {
@@ -74,7 +74,7 @@ export function tradesListClubs(stories: readonly AflTradeStorySampleSummary[]):
 }
 
 /** Every trade year in the list, newest first. */
-export const tradesListYears = (stories: readonly AflTradeStorySampleSummary[]) =>
+export const tradesListYears = (stories: readonly TradesListRow[]) =>
   [...new Set(stories.map(({ year }) => year))].sort((left, right) => right - left);
 
 /** The year parameter's comma-separated parts, each known year once, and the parts it does not know. */
@@ -165,7 +165,7 @@ export function tradesListHref(query: TradesListFilter): string {
 }
 
 /** The biggest swing in a trade: the largest net either way, or 0 when the trade has no results. */
-const tradeSwing = (story: AflTradeStorySampleSummary) =>
+const tradeSwing = (story: TradesListRow) =>
   Math.max(0, ...(story.results ?? []).map(({ net }) => Math.abs(net)));
 
 /**
@@ -198,10 +198,10 @@ export function matchesTradeSearch(story: TradesListRow, rawSearch: string): boo
  * The trades a query shows, in its order. "Newest" keeps the list's own order within a year;
  * "biggest" puts the trades too early to call last, because their results are not in yet.
  */
-export function filterTrades(
-  stories: readonly AflTradeStorySampleSummary[],
+export function filterTrades<Row extends TradesListRow>(
+  stories: readonly Row[],
   query: TradesListFilter
-): AflTradeStorySampleSummary[] {
+): Row[] {
   const shown = stories.filter(
     (story) =>
       (query.years !== undefined && query.years.length > 1

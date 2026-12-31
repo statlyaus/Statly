@@ -47,6 +47,8 @@ function publicPages() {
       const segments = file
         .split(sep)
         .slice(0, -1)
+        // A route group such as `(list)` is not part of the address.
+        .filter((segment) => !segment.startsWith('('))
         .map((segment) => (segment.startsWith('[') ? '2019' : segment));
       const source = readFileSync(join(root, file), 'utf8');
       return {

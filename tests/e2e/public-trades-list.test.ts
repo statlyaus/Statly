@@ -63,6 +63,58 @@ test.describe('trade list with a preview at 1280px', () => {
     await expect(page.locator('#results-heading')).toContainText(name);
     await expect(rail.getByRole('link', { name: 'Clear' })).toBeVisible();
   });
+
+  test('changes the list before the server answers, sends the trades once, and goes back', async ({
+    page,
+  }) => {
+    await page.goto('/afl/trades?year=all');
+    const rail = page.getByRole('navigation', { name: 'Filter the trades' });
+    const heading = page.locator('#results-heading');
+    const everyYear = (await heading.textContent())!;
+    const firstTrade = await page.locator('#trade-preview-title').textContent();
+
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    let sent = '';
+    await page.route(/\/afl\/trades\?.*_rsc=/u, async (route) => {
+      await held;
+      const response = await route.fetch();
+      sent = await response.text();
+      await route.fulfill({ response });
+    });
+    const yearLinks = rail.getByRole('link', { name: /^20\d\d/u });
+    const year = (await yearLinks.last().locator('.rail-label').textContent())!.trim();
+    const oldest = rail.getByRole('link', { name: new RegExp(`^${year}`, 'u') });
+    await oldest.click();
+    await expect(heading).toContainText(year);
+    await expect(oldest).toHaveAttribute('aria-current', 'true');
+    await expect(page.locator(rows).first()).toHaveAttribute('aria-current', 'true');
+    await expect(page.locator('#trade-preview-title')).toHaveText(firstTrade!);
+    await expect(page).toHaveURL(/year=all/u);
+
+    answer();
+    await expect(page).toHaveURL(new RegExp(`year=${year}`, 'u'));
+    await expect(page.locator('#trade-preview-title')).not.toHaveText(firstTrade!);
+    expect(sent, 'the filter’s answer leaves out the list the browser has').not.toContain(
+      'clubNames'
+    );
+
+    await page.goBack();
+    await expect(heading).toHaveText(everyYear);
+    await expect(page.locator('#trade-preview-title')).toHaveText(firstTrade!);
+  });
+
+  test('searches as it is typed, and a reload keeps the search', async ({ page }) => {
+    await page.goto('/afl/trades');
+    const box = page.getByRole('searchbox', { name: /Search trades/u });
+    await box.fill('geelong');
+    await expect(page).toHaveURL(/year=all&q=geelong/u);
+    const found = await page.locator(rows).count();
+    expect(found).toBeGreaterThan(0);
+    await page.reload();
+    await expect(box).toHaveValue('geelong');
+    await expect(page.locator(rows)).toHaveCount(found);
+  });
 });
 
 test.describe('trade list rows on a phone', () => {

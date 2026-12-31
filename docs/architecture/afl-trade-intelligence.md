@@ -2268,7 +2268,7 @@ the latest year, or every year once a club is chosen; with no trade named (or on
 show) the preview opens the first row. The layout is the owner's F6 design (2026-11-22):
 
 - **Rail** (`TradesRail.tsx`): from 1280px a rail of years, clubs and order, each with its trade count
-  under the other filter; narrower, a plain form of two selects. The current choice is heavier type
+  under the other filter; narrower, a form of three selects. The current choice is heavier type
   with a cobalt underline; sun marks only the open trade's row.
 - **List** (`TradesListPage.tsx`): one row per trade, led by the chosen club's side or else the club
   ahead, so a two-club margin is never shown twice.
@@ -2280,9 +2280,16 @@ show) the preview opens the first row. The layout is the owner's F6 design (2026
 From 1024px the list and preview sit side by side and scroll on their own; narrower, a chosen trade
 shows alone with a link back to the list. Every list link has `prefetch={false}`.
 
+The filters, the counts and the search are answered in the browser. The route's layout
+(`trades/(list)/layout.tsx`) sends every trade as a slim row once (`TradesRows.tsx`), and Next.js keeps a
+layout while only the address's query changes, so a filter's request carries little more than the open
+trade. The list changes at once (`useTradesListQuery.ts`); the preview dims until the server's page lands.
+A filter link asks for its page straight away, a menu choice after 400 ms and a search after 300 ms. The
+address stays the record, so Back, a reload and a shared link show what it says.
+
 **Search.** The search box looks through every year (`?q=`, `matchesTradeSearch`). Every word must be in
 the trade: its year, its clubs by name, nickname or abbreviation (`lib/teamLogos.ts`), or what they
-received. The server answers, so the page carries only the trades that match. A new search moves the
+received. A new search moves the
 year filter to every year, a year picked during it narrows it, and clearing it goes back to the year
 before. Greater Western Sydney is searched as GWS, so "sydney" finds the Swans and "western" the
 Bulldogs. A search is at most 100 characters, and the counts beside the filters follow it. A club's "Every … trade" count is the list's own count; the result beside it leaves projected
