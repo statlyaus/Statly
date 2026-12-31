@@ -67,14 +67,12 @@ async function resolveSocketAuthTokenWithRetry(
 
 export function SocketProvider({ uid, children }: Props): React.JSX.Element {
   const [socket, setSocket] = useState<Socket | null>(null);
-  const [reconnectExhausted, setReconnectExhausted] = useState(false);
+  // Set from the start, not in the effect: changing it after mount makes React throw away and rebuild
+  // a page that is still hydrating, which loses keyboard focus.
+  const [reconnectExhausted, setReconnectExhausted] = useState(isSocketDisabled);
 
   useEffect(() => {
-    if (isSocketDisabled()) {
-      setSocket(null);
-      setReconnectExhausted(true);
-      return;
-    }
+    if (isSocketDisabled()) return;
     setReconnectExhausted(false);
     if (!uid) return;
 

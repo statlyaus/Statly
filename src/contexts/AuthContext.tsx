@@ -1,7 +1,16 @@
 'use client';
 
 import type { ReactElement, ReactNode } from 'react';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  startTransition,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { MultiFactorError, MultiFactorResolver } from 'firebase/auth';
 import { loadClientAuth, loadedClientAuth } from '@/lib/firebase/loadClientAuth';
 import { ensureAuthServiceWorkerReady } from '@/lib/authServiceWorker';
@@ -109,12 +118,29 @@ export function AuthProvider({
 }): ReactElement {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const serverViewerId = useRef(initialUserId);
 
   useEffect(() => {
     let unsubscribe: (() => void) | undefined;
     let cancelled = false;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let authStateVersion = 0;
+
+    // Sign-in often loads while the page is still hydrating, and an urgent update then makes React
+    // throw the server's page away and build it again: it flashes, and keyboard focus is lost. So a
+    // first answer that confirms the viewer the server rendered for waits for hydration. Every other
+    // answer is urgent, or the last person's page stays up after a sign-out or account switch.
+    let settled = false;
+    const settleAuthState = (nextUser: AuthUser | null) => {
+      const confirmsServerViewer = !settled && (nextUser?.uid ?? null) === serverViewerId.current;
+      settled = true;
+      const apply = () => {
+        setUser(nextUser);
+        setLoading(false);
+      };
+      if (confirmsServerViewer) startTransition(apply);
+      else apply();
+    };
 
     const watchAuthState = async () => {
       const { auth, authEmulatorReady, onAuthStateChanged } = await loadClientAuth();
@@ -123,10 +149,8 @@ export function AuthProvider({
 
       // Skip Firebase auth if not available
       if (!auth) {
-        if (isDevelopmentAuthEnabled() && readStoredDevelopmentAuthUser()) {
-          setUser(toDevelopmentAuthUser());
-        }
-        setLoading(false);
+        const isDevelopmentUser = isDevelopmentAuthEnabled() && readStoredDevelopmentAuthUser();
+        settleAuthState(isDevelopmentUser ? toDevelopmentAuthUser() : null);
         return;
       }
 
@@ -134,8 +158,7 @@ export function AuthProvider({
         const version = ++authStateVersion;
 
         if (!firebaseUser) {
-          setUser(null);
-          setLoading(false);
+          settleAuthState(null);
           return;
         }
 
@@ -156,7 +179,7 @@ export function AuthProvider({
                     }))
                 : [];
               const providerIds = providerData.map((provider) => provider.providerId);
-              setUser({
+              settleAuthState({
                 uid: firebaseUser.uid,
                 email: firebaseUser.email,
                 displayName: firebaseUser.displayName,
@@ -173,13 +196,8 @@ export function AuthProvider({
           })
           .catch((error) => {
             if (!cancelled && version === authStateVersion) {
-              setUser(null);
+              settleAuthState(null);
               console.error('Failed to prepare authenticated navigation:', error);
-            }
-          })
-          .finally(() => {
-            if (!cancelled && version === authStateVersion) {
-              setLoading(false);
             }
           });
       });
