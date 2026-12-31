@@ -302,6 +302,23 @@ describe('SocketProvider', () => {
     expect(exhausted()).toBe('true');
   });
 
+  it('says realtime is off from the first render, so hydration sees no late change', () => {
+    process.env.NEXT_PUBLIC_SOCKET_DISABLED = 'true';
+    const seen: boolean[] = [];
+    function RecordingProbe() {
+      seen.push(useSocketReconnectExhausted());
+      return null;
+    }
+
+    render(
+      <SocketProvider uid={null}>
+        <RecordingProbe />
+      </SocketProvider>
+    );
+
+    expect(seen).not.toContain(false);
+  });
+
   it('reports live updates as down after repeated failures, and clears it on connect', async () => {
     getIdToken.mockResolvedValue('token');
     await renderProbedProvider();
