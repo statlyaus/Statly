@@ -1,15 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(window.location.search),
-  useRouter: () => ({ replace: vi.fn() }),
+  useRouter: () => ({}),
 }));
 
-import { TradesSearchableList } from '@/components/aflTradeStory/TradesSearchableList';
+import { TradesListPage } from '@/components/aflTradeStory/TradesListPage';
+import { TradesRowsProvider } from '@/components/aflTradeStory/TradesRows';
 
 /**
  * Apple HIG, "Launching", read for the public site: the first view is the real page, and people
@@ -39,54 +39,28 @@ const shown = [
   story('t-2', 2023, ['Melbourne', 'Adelaide'], 'Shane McAdam'),
 ];
 
-const list = () => (
-  <TradesSearchableList
-    shown={shown}
-    query={{ year: null, club: null, sort: 'newest', trade: null }}
-    selectedId={null}
-    listKey="all"
-    clubName={null}
-    yearsShown={null}
-  />
+const list = (search: string) => (
+  <TradesRowsProvider rows={shown}>
+    <TradesListPage
+      query={{ year: null, club: null, sort: 'newest', trade: null, search }}
+      sourceLabel="Sample values"
+      preview={null}
+    />
+  </TradesRowsProvider>
 );
 
 const rowHrefs = () =>
-  [...document.querySelectorAll<HTMLAnchorElement>('li > a')].map(
+  [...document.querySelectorAll<HTMLAnchorElement>('section li > a')].map(
     (row) => new URLSearchParams(row.getAttribute('href')!.split('?')[1])
   );
 
 describe('public pages open where the reader left off', () => {
-  beforeEach(() => {
-    window.history.replaceState(null, '', '/afl/trades?year=all');
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-    window.history.replaceState(null, '', '/');
-  });
-
   it('the trade search opens from the address and its rows keep it', () => {
-    window.history.replaceState(null, '', '/afl/trades?year=all&q=Cameron');
-    render(list());
+    render(list('Cameron'));
     expect(screen.getByRole('searchbox', { name: /Search trades/u })).toHaveValue('Cameron');
     expect(screen.getByText(/Jeremy Cameron/u)).toBeInTheDocument();
     expect(screen.queryByText(/Shane McAdam/u)).not.toBeInTheDocument();
     expect(rowHrefs().map((params) => params.get('q'))).toEqual(['Cameron']);
-  });
-
-  it('typing a search writes it to the address once typing rests, and clearing removes it', () => {
-    vi.useFakeTimers();
-    render(list());
-    const box = screen.getByRole('searchbox', { name: /Search trades/u });
-
-    fireEvent.change(box, { target: { value: 'McAdam ' } });
-    expect(window.location.search).toBe('?year=all');
-    act(() => vi.advanceTimersByTime(300));
-    expect(window.location.search).toBe('?year=all&q=McAdam');
-
-    fireEvent.change(box, { target: { value: '' } });
-    act(() => vi.advanceTimersByTime(300));
-    expect(window.location.search).toBe('?year=all');
   });
 
   it('no public page waits behind a loading screen (#1598: it hid pages from readers without scripts)', () => {

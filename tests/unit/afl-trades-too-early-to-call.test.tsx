@@ -132,6 +132,9 @@ describe('a trade with a value not in yet', () => {
         listKey="list"
         clubName={null}
         yearsShown={null}
+        searchText=""
+        follow={() => {}}
+        onSearch={() => {}}
       />
     );
     const row = screen.getByRole('link');
@@ -160,6 +163,9 @@ describe('a trade with a value not in yet', () => {
         listKey="list"
         clubName={null}
         yearsShown={null}
+        searchText=""
+        follow={() => {}}
+        onSearch={() => {}}
       />
     );
     expect(screen.getByRole('link')).toHaveTextContent(', projected');

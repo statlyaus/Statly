@@ -1,17 +1,17 @@
 import type { Metadata } from 'next';
 
 import { publicPageMetadata } from '@/app/siteMetadata';
+import { TradePreview } from '@/components/aflTradeStory/TradePreview';
 import { TradesListPage } from '@/components/aflTradeStory/TradesListPage';
 import {
-  filterTrades,
   parseTradesListQuery,
   tradesListUnrecognised,
 } from '@/components/aflTradeStory/tradesListQuery';
-import { selectedTrade } from '@/components/aflTradeStory/tradesPreviewModel';
+import { openTrade } from '@/components/aflTradeStory/tradesPreviewModel';
 import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
 
-import { tradeBundleLoadFailed } from './tradeBundleLoadFailed';
-import { TradesUnavailable } from './TradesUnavailable';
+import { tradeBundleLoadFailed } from '../tradeBundleLoadFailed';
+import { TradesUnavailable } from '../TradesUnavailable';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,7 +31,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * The public list of graded trades, newest year first, from the owner-approved bundle, with one trade
- * open in the preview. The preview's story is a lookup in the same loaded bundle, not a second read.
+ * open in the preview. The preview's story is a lookup in the same loaded bundle, not a second read. The
+ * trades themselves come from the layout, which the browser keeps while the filters change.
  */
 export default async function PublicTradesPage({
   searchParams,
@@ -42,22 +43,24 @@ export default async function PublicTradesPage({
   if (!read.available && read.reason === 'failed') tradeBundleLoadFailed();
   if (!read.available) return <TradesUnavailable />;
   const params = await searchParams;
-  const query = parseTradesListQuery(params, read.value.stories);
-  // A trade the address names stays open when a search leaves it out of the list.
-  const { stories } = read.value;
-  const named = filterTrades(stories, { ...query, search: undefined }).find(
-    ({ tradeId }) => tradeId === query.trade
-  );
-  const selected = named ?? selectedTrade(filterTrades(stories, query), null);
+  const { stories, source } = read.value;
+  const query = parseTradesListQuery(params, stories);
+  const selected = openTrade(stories, query);
   const story = selected ? await publicTradeStoryReads.loadStory(selected.tradeId) : null;
   if (story?.available === false && story.reason === 'failed') tradeBundleLoadFailed();
   const preview = story?.available ? story.value : null;
   return (
     <TradesListPage
-      list={read.value}
       query={query}
-      preview={preview}
-      unrecognised={tradesListUnrecognised(params, read.value.stories)}
+      sourceLabel={source.label}
+      preview={
+        preview ? (
+          <div key={preview.story.trade.id} className="trades-enter">
+            <TradePreview model={preview} stories={stories} query={query} />
+          </div>
+        ) : null
+      }
+      unrecognised={tradesListUnrecognised(params, stories)}
     />
   );
 }

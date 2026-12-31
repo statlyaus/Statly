@@ -1,6 +1,7 @@
 import { clubChainsHref } from '@/components/aflTradeStory/tradePageModel';
 import { tradesListClubs } from '@/components/aflTradeStory/tradesListQuery';
 import type { AflTradeClubChainsModel } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
+import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 import { publicTradeStoryReads } from '@/server/aflTradeIntelligence/publication/publicTradeStoryReads';
 
 import { parseTradeRouteId } from '../tradeRouteParams';
@@ -17,7 +18,7 @@ export type PublicClubRoute =
       readonly stories: StoriesList;
     };
 
-type StoriesList = Parameters<typeof tradesListClubs>[0];
+type StoriesList = readonly AflTradeStorySampleSummary[];
 
 const clubIdBySlugCache = new WeakMap<StoriesList, Map<string, string | null>>();
 

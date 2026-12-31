@@ -1,6 +1,13 @@
 import type { AflTradeStorySampleSummary } from '@/server/aflTradeIntelligence/development/tradeStorySamples';
 
-import { clubSlug, tooEarly, tradeLadder, type TradesListRow } from './tradesListQuery';
+import {
+  clubSlug,
+  filterTrades,
+  tooEarly,
+  tradeLadder,
+  type TradesListQuery,
+  type TradesListRow,
+} from './tradesListQuery';
 
 /**
  * The trade list's rail counts, its rows and the preview's "Where next" links, all from the list's
@@ -10,12 +17,22 @@ import { clubSlug, tooEarly, tradeLadder, type TradesListRow } from './tradesLis
 type Summary = AflTradeStorySampleSummary;
 type Result = NonNullable<TradesListRow['results']>[number];
 
-const involves = (story: Summary, slug: string) =>
+const involves = (story: TradesListRow, slug: string) =>
   story.clubNames.some((name) => clubSlug(name) === slug);
 
-/** The trade the preview shows: the one the address names when the list shows it, else the first. */
-export const selectedTrade = (shown: readonly Summary[], tradeId: string | null): Summary | null =>
-  shown.find((story) => story.tradeId === tradeId) ?? shown[0] ?? null;
+/**
+ * The trade the preview shows: the one the address names while the filters list it, even when a search
+ * leaves it out, else the list's first.
+ */
+export const openTrade = <Row extends TradesListRow>(
+  stories: readonly Row[],
+  query: TradesListQuery
+): Row | null =>
+  filterTrades(stories, { ...query, search: undefined }).find(
+    ({ tradeId }) => tradeId === query.trade
+  ) ??
+  filterTrades(stories, query)[0] ??
+  null;
 
 /**
  * A received asset that is a player: picks are named "2023 pick 46" or "2024 round 2 (Sydney)". The
@@ -43,7 +60,7 @@ export function samePlayerTrades(
 }
 
 /** Trades per year for the chosen club (or every club), and over every year. */
-export function yearCounts(stories: readonly Summary[], club: string | null) {
+export function yearCounts(stories: readonly TradesListRow[], club: string | null) {
   const mine = club === null ? stories : stories.filter((story) => involves(story, club));
   const byYear = new Map<number, number>();
   for (const { year } of mine) byYear.set(year, (byYear.get(year) ?? 0) + 1);
@@ -51,7 +68,10 @@ export function yearCounts(stories: readonly Summary[], club: string | null) {
 }
 
 /** Each club's trades in one year, in several (an array) or in every year (null). */
-export function clubCounts(stories: readonly Summary[], year: number | readonly number[] | null) {
+export function clubCounts(
+  stories: readonly TradesListRow[],
+  year: number | readonly number[] | null
+) {
   const inYear =
     year === null
       ? stories
