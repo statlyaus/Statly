@@ -162,6 +162,8 @@ export interface MatchupReadModel {
   leagueMatchups?: LeagueMatchupSummary[];
   /** When the newest player stats in these scores arrived. */
   statsUpdatedAt?: string | null;
+  /** Whether some of them are a game's in-play numbers, before the final ones. */
+  liveStats?: boolean;
   /** The viewer's own bye this round, whichever matchup is open. */
   viewerBye?: LeagueByeSummary;
   /** No Losers leagues: the round's AFL games and stored results. */

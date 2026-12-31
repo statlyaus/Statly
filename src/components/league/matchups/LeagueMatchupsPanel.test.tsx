@@ -273,6 +273,23 @@ describe('LeagueMatchupsPanel live refresh', () => {
     expect(screen.getByRole('table', { name: /totals by scoring category/i })).toBeInTheDocument();
   });
 
+  it('says the numbers are live', async () => {
+    authenticatedFetchMock.mockImplementation(async () => {
+      const response = await respond('LIVE')();
+      const { data } = await response.json();
+      const live = { ...data, liveStats: true, statsUpdatedAt: '2027-03-17T09:05:00.000Z' };
+      return { ok: true, json: async () => ({ success: true, data: live }) };
+    });
+    render(
+      <LeagueMatchupsPanel
+        leagueId="league-1"
+        currentUserId="user-1"
+        timeZone="Australia/Melbourne"
+      />
+    );
+    expect(await screen.findByText(/^Live stats from .*8:05\s?pm.*$/)).toBeInTheDocument();
+  });
+
   it('says how old the scores are when a refresh fails, and clears it once one works', async () => {
     const setIntervalSpy = vi.spyOn(window, 'setInterval');
     authenticatedFetchMock.mockImplementation(respond('LIVE'));

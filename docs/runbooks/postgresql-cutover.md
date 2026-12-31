@@ -258,6 +258,12 @@ else. Apply it the same way, before merging. The release before it works with th
 works with them there. Going back to that release later, once someone has different tips in a comp,
 scores that comp on their usual tips until the newer release is back.
 
+### Live player stats
+
+`20261230130000_afl_live_stats` adds the empty `AflLiveStats` table and changes no row. Apply it the same
+way, before merging. The release before it works with the table there. This release still shows and scores
+final stats without it, but logs an error each time someone opens a round with games to come.
+
 ### Imported teams
 
 `20261226000000_league_migration_slots` adds the `LeagueMigrationSlot` table and its two enums, and

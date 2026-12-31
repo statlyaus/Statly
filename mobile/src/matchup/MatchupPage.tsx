@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { autosubLine, playersLeftLine } from '@/lib/leagues/matchupPlayers';
+import { autosubLine, playersLeftLine, statsReadLine } from '@/lib/leagues/matchupPlayers';
 import { formatLeagueTime } from '@/lib/leagueTime';
 
 import type { HomeLeague } from '~/api/types';
@@ -187,7 +187,10 @@ function Matchup({ data, league, onList, onYours }: MatchupProps) {
                 })
               : []),
             card?.status === 'LIVE' && data.statsUpdatedAt
-              ? `Latest stats in ${formatLeagueTime(data.statsUpdatedAt, league.timeZone, 'day')}`
+              ? statsReadLine(
+                  formatLeagueTime(data.statsUpdatedAt, league.timeZone, 'day'),
+                  data.liveStats
+                )
               : null,
           ]
             .filter(Boolean)

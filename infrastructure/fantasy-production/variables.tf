@@ -274,6 +274,12 @@ variable "labels" {
   }
 }
 
+variable "enable_afl_live_stats" {
+  description = "Shows player stats during games in league pages, read each minute from the AFL's own API. Off until the owner says so."
+  type        = bool
+  default     = false
+}
+
 variable "squiggle_contact_email" {
   description = "Contact email sent to Squiggle, the live AFL score source, as its terms require. Empty keeps live scores off."
   type        = string

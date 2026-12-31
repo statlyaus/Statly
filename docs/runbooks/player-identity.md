@@ -182,6 +182,38 @@ club as `AMBIGUOUS`, with the candidates from each club. Do not link it until th
 distinguishing id. Two namesakes at the same club cannot be told apart this way; they show as
 `AMBIGUOUS` only when Statly has both players.
 
+## AFL live stats identity
+
+Live stats carry the AFL's own player ids (`CD_I298437`), which need a reviewed link with provider `afl`.
+`npm run player-identity:afl` finds them from finished games instead of names: the AFL and Footywire publish
+the same numbers, so a player is linked when one Footywire row in the same game and club has the same 11
+stats and surname. That row's own `footywire` link says which Statly player it is, so link Footywire
+players first. A Footywire id seen at two clubs in the season is two namesakes, and neither is linked.
+
+1. Print the links one season proves. This writes nothing to the database, and reads each game it needs
+   from the AFL once, a second apart. Later runs only read games with a player still to link:
+
+   ```sh
+   npm run player-identity:afl -- --production --season 2026 > afl-identity.json
+   ```
+
+2. Read the file. `create` lists each link with both sites' spelling of the name. `conflicts` lists players
+   two of the games it read disagree about, `sharedFootywireIds` the namesakes and `unpaired` the players no game could
+   prove; none of them is linked. `unread` lists games that could not be read, with the reason. Delete any
+   link that looks wrong.
+
+3. Write the links in the file, all of them or none. It refuses if one was linked in the meantime:
+
+   ```sh
+   npm run player-identity:afl -- --production --apply afl-identity.json
+   ```
+
+Run it again after each round, so players who had their first game get live stats from the next one.
+Unlike the Footywire command, a production apply needs no backup file: it only adds rows, and can be undone
+as below. Without `--production`, the command needs the disposable `statly_verify_player_*` database described above.
+To undo an apply, delete the `afl` rows of `PlayerExternalIdentity` that carry its `verifiedAt`. Only live
+stats read them.
+
 ## Player season stat totals
 
 Each player's season totals live in Prisma `PlayerSeasonStat`, keyed on the canonical `Player.id`.

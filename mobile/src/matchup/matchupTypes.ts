@@ -108,4 +108,6 @@ export interface MatchupAnswer {
   leagueMatchups: ScoreboardMatchup[];
   /** When the newest player stats in these scores arrived. */
   statsUpdatedAt?: string | null;
+  /** Whether some of them are a game's in-play numbers, before the final ones. */
+  liveStats?: boolean;
 }

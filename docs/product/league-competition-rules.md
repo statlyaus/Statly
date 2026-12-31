@@ -534,7 +534,8 @@ Scoring (#1294; the rule is `src/server/leagues/noLosersResultRule.ts`, its wiri
   order, since the stats feed and Footywire's match page may disagree on home and away (#1315); the
   stat row's club abbreviation then picks its side. The provider's club spelling is never compared
   with the result's club names.
-- Footywire posts stats and results only for finished games, so there is no in-game scoreline. While
+- Footywire posts stats and results only for finished games. When live player stats are on, a player
+  whose game is being played shows "Result pending" with his raw stats so far. While
   a round is live, a player whose game has a stored result shows his multiplier and counted stats;
   one whose finished game has no stored result yet shows "Result pending" with raw stats, and the
   team total stays provisional.

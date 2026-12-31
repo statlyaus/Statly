@@ -8,6 +8,7 @@ import {
   formatManGamesLine,
   playersLeftLine,
   summarizeManGames,
+  statsReadLine,
 } from './matchupPlayers';
 
 const player = (state: string, slot = 'MID') => ({ slot, game: { state } });
@@ -178,5 +179,12 @@ describe('category margins and closest categories', () => {
         ['T', 'won', '+6'],
       ]
     );
+  });
+});
+
+describe('statsReadLine', () => {
+  it('says when the numbers are live', () => {
+    expect(statsReadLine('Thu 8:05 pm', true)).toBe('Live stats from Thu 8:05 pm');
+    expect(statsReadLine('Thu 8:05 pm')).toBe('Latest stats in Thu 8:05 pm');
   });
 });

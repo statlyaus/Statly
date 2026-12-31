@@ -36,6 +36,8 @@ export interface NormalizedLiveStatRow {
    */
   unreportedCategories: ScoringStatKey[];
   lastSeenAt: Date | null;
+  /** An in-play reading (`liveRoundStats.ts`). It says nothing about whether the game is over. */
+  live?: true;
 }
 
 export interface NormalizedRoundMatchStatus {
@@ -219,6 +221,7 @@ export function normalizeLiveStatRows(
       confirmedDidNotPlay: gameStatus === 'final' && minutes === 0,
       ...readCategoryTotals(row),
       lastSeenAt: readDate(row, ['last_seen_at', 'lastSeenAt']),
+      ...(row.live === true ? { live: true as const } : {}),
     };
   });
 }

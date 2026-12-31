@@ -119,6 +119,13 @@ fetch_fw_results.R → NDJSON stdout → fetchPipeline.ts → resultIngest.ts �
   `AflLiveScore`, and each change of score to `AflLiveScoreChange`, from [Squiggle's event stream](https://api.squiggle.com.au/). It is off unless
   `SQUIGGLE_CONTACT_EMAIL` is set, and a failure in it never stops the stats import. The scores are for
   display only: results, tips and fantasy points still come from Footywire.
+- `liveStats.ts` runs there too. While a listed game is being played, it reads both clubs' player stats once
+  a minute from the API behind afl.com.au and stores them whole in `AflLiveStats`. It is off unless
+  `AFL_LIVE_STATS` is `on`. It asks about a game from its scheduled start until the full-time numbers are
+  saved, Footywire has posted its stats, or 5 hours have passed, and it sends nothing when no game is on. A
+  response with fewer than 22 players a side, another club or an impossible number is logged and not stored.
+  When the AFL refuses, it asks less and less often, down to every 10 minutes. The numbers are for display
+  only; see the [live stats runbook](../docs/runbooks/afl-live-stats.md).
 - `backfill.ts` loads each season's fixture, then uses the same shared pipeline for historical
   seasons. With no rounds given it loads every round, the Opening Round (0) and finals included. It
   fails the command if the fixture or any requested round fails.
@@ -171,6 +178,10 @@ Optional live scores:
 
 - `SQUIGGLE_CONTACT_EMAIL`: contact address sent to Squiggle with each connection, as its terms ask.
   Empty keeps live scores off.
+
+Optional live player stats:
+
+- `AFL_LIVE_STATS`: `on` reads player stats during games. Anything else keeps them off.
 
 Do not commit `.env`, raw/encoded keys, downloaded service-account JSON, NDJSON output, or temporary key
 files. Prefer workload identity or deployment secret management when supported.
