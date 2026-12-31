@@ -15,14 +15,6 @@ const migrationPath = join(
   '0001_factual_release_registry',
   'migration.sql'
 );
-const adapterPath = join(
-  root,
-  'src',
-  'server',
-  'aflTradeIntelligence',
-  'outcomes',
-  'postgresOutcomeReleaseRepository.ts'
-);
 
 describe('isolated AFL outcome PostgreSQL persistence architecture', () => {
   it('uses a separate PostgreSQL schema, URL, and migration history without an unused Prisma client', () => {
@@ -79,17 +71,6 @@ describe('isolated AFL outcome PostgreSQL persistence architecture', () => {
     expect(migration).toContain('outcome_projection_item_release_player_ordinal_idx');
     expect(migration).toContain('outcome_projection_item_metric_codes_not_null_check');
     expect(migration).toContain('TIMESTAMPTZ(3)');
-  });
-
-  it('requires an injected SQL client and performs one locked expected-revision transaction', () => {
-    const adapter = readFileSync(adapterPath, 'utf8');
-    expect(adapter).toContain('FOR UPDATE');
-    expect(adapter).toContain('WHERE singleton_id = 1 AND revision = $4');
-    expect(adapter).toContain('this.client.transaction');
-    expect(adapter).toContain('authenticateAflDraftTradeOutcomeReleaseRegistry');
-    expect(adapter).not.toContain('process.env');
-    expect(adapter).not.toContain('DATABASE_URL');
-    expect(adapter).not.toContain("from '@prisma/client'");
   });
 
   it('commits an injected pg transaction with row-lock-compatible isolation and always releases it', async () => {

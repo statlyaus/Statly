@@ -6,8 +6,6 @@ import {
 } from '@/server/aflTradeIntelligence/source/reviewedPickLineageRegistrationContracts';
 import { createAflTradeByteArtifactRef } from '@/server/aflTradeIntelligence/artifacts/artifactReference';
 import { createSpecialEntitlementIdentityReplacement } from '@/server/aflTradeIntelligence/source/specialEntitlementIdentityReplacementContracts';
-import { aflTradePromotionBackedArchiveSelectionSchema } from '@/server/aflTradeIntelligence/outcomes/promotionBackedArchiveSelection';
-import { createPostgresAflTradePromotionBackedPublicArchiveReadRepository } from '@/server/aflTradeIntelligence/outcomes/postgresPromotionBackedPublicArchiveReadRepository';
 import { createSpecialEntitlementRevision } from '@/server/aflTradeIntelligence/source/specialEntitlementRevisionContracts';
 import { resolveSpecialEntitlementCustody } from '@/server/aflTradeIntelligence/source/resolveSpecialEntitlementCustody';
 import { deriveAflTradeExternalCanonicalPromotionProposal } from '@/server/aflTradeIntelligence/source/externalCanonicalPromotionContracts';
@@ -24,22 +22,7 @@ import {
   createAflTradeContentAddress,
   sha256AflTradeCanonicalJson,
 } from '@/server/aflTradeIntelligence/artifacts/contentAddress';
-import { PostgresAflTradePromotionBackedCorpusRepository } from '@/server/aflTradeIntelligence/artifacts/postgresPromotionBackedCorpusRepository';
-import {
-  aflTradeGateDecisionProposalSchema,
-  aflTradeGateDecisionRecordSchema,
-} from '@/server/aflTradeIntelligence/governance/gateDecisionTypes';
-import { createAflTradePromotionBackedGate2AffectedArtifacts } from '@/server/aflTradeIntelligence/outcomes/promotionBackedGate2AdmissionContracts';
-import {
-  parseAflTradePromotionBackedFactualLineage,
-  type AflTradePromotionBackedFactualLineage,
-} from '@/server/aflTradeIntelligence/outcomes/promotionBackedFactualLineageContracts';
-import { aflTradePromotionBackedFactualReleaseSchema } from '@/server/aflTradeIntelligence/outcomes/promotionBackedFactualReleaseContracts';
 import { createPgAflOutcomeSqlClient } from '@/server/aflTradeIntelligence/outcomes/pgOutcomeSqlClient';
-import { PostgresAflTradePromotionBackedGate2Repository } from '@/server/aflTradeIntelligence/outcomes/postgresPromotionBackedGate2Repository';
-import { PostgresAflTradePromotionBackedFactualReleaseRepository } from '@/server/aflTradeIntelligence/outcomes/postgresPromotionBackedFactualReleaseRepository';
-import { PostgresAflTradePromotionBackedPublicArchiveRepository } from '@/server/aflTradeIntelligence/outcomes/postgresPromotionBackedPublicArchiveRepository';
-import { createPostgresAflDraftTradeOutcomeReleaseRepository } from '@/server/aflTradeIntelligence/outcomes/postgresOutcomeReleaseRepository';
 import {
   AFL_TRADE_EXTERNAL_CANONICAL_PROMOTION_PROPOSAL_SCHEMA_VERSION,
   createAflTradeExternalCanonicalPromotionProposal,
@@ -429,124 +412,6 @@ describe.each(['instant', 'day', 'year', 'rookie', 'future'] as const)(
       return decision.decisionId;
     }
 
-    async function seedGate2Authority(
-      lineage: AflTradePromotionBackedFactualLineage
-    ): Promise<void> {
-      const affectedArtifacts = createAflTradePromotionBackedGate2AffectedArtifacts(lineage);
-      const scope = {
-        scopeKey: lineage.content.scopeKey,
-        description: 'Approve the exact promotion-backed fixture lineage.',
-        dimensions: [
-          { name: 'competition', values: [lineage.content.competition] },
-          { name: 'valid_from_season', values: [String(lineage.content.validFromSeason)] },
-          { name: 'valid_through_season', values: [String(lineage.content.validThroughSeason)] },
-        ],
-        exclusions: ['Valuation, grading, publication and activation'],
-      };
-      const proposalContent = {
-        schemaVersion: 'afl-trade-gate-proposal/v1' as const,
-        gate: 'gate_2_corpus_lineage' as const,
-        decisionKey: `gate2:${lineage.lineageId}`,
-        version: 1,
-        environment: 'test_fixture' as const,
-        scope,
-        proposal: 'Approve the exact fixture corpus lineage.',
-        alternativesConsidered: ['Keep the factual candidate private.'],
-        accountableOwner: 'fixture-owner',
-        reviewRequirement: 'accountable_owner_only' as const,
-        requiredReviewerRoles: [],
-        conditions: [],
-        evidenceIds: [`artifact:${digest('6')}`],
-        affectedArtifacts,
-        proposedAt: '2026-08-10T00:00:05.000Z',
-        proposedBy: 'fixture-owner',
-        proposalOrigin: 'agent_assisted' as const,
-      };
-      const proposal = aflTradeGateDecisionProposalSchema.parse({
-        proposalId: createAflTradeContentAddress('gate-proposal', proposalContent),
-        content: proposalContent,
-      });
-      const decisionContent = {
-        schemaVersion: 'afl-trade-gate-decision/v1' as const,
-        proposalId: proposal.proposalId,
-        gate: proposal.content.gate,
-        decisionKey: proposal.content.decisionKey,
-        version: 1,
-        environment: proposal.content.environment,
-        scope,
-        state: 'approved' as const,
-        authorityKind: 'fixture' as const,
-        accountableOwner: 'fixture-owner',
-        decidedBy: 'fixture-owner',
-        reviewers: [],
-        authorityEvidenceIds: [`artifact:${digest('7')}`],
-        conditionResults: [],
-        rationale: 'Fixture Gate 2 approval.',
-        limitations: ['No public or valuation authority.'],
-        decidedAt: '2026-08-10T00:00:06.000Z',
-        effectiveAt: '2026-08-10T00:00:06.000Z',
-        revalidateAt: '2027-08-10T00:00:00.000Z',
-        supersedesDecisionId: null,
-        affectedArtifacts,
-        withdrawalActions: [],
-      };
-      const decision = aflTradeGateDecisionRecordSchema.parse({
-        decisionId: createAflTradeContentAddress('gate-decision', decisionContent),
-        content: decisionContent,
-      });
-      const connection = await outcomesPool.connect();
-      try {
-        await connection.query('BEGIN');
-        await connection.query(
-          `INSERT INTO outcome_gate_proposal
-        (proposal_id,gate,decision_key,version,environment,scope_key,proposed_at,proposal_json)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)`,
-          [
-            proposal.proposalId,
-            proposal.content.gate,
-            proposal.content.decisionKey,
-            proposal.content.version,
-            proposal.content.environment,
-            proposal.content.scope.scopeKey,
-            proposal.content.proposedAt,
-            canonicalizeAflTradeJson(proposal),
-          ]
-        );
-        await connection.query(
-          `INSERT INTO outcome_gate_decision
-        (decision_id,proposal_id,gate,decision_key,version,environment,state,decided_at,
-         effective_at,revalidate_at,supersedes_decision_id,decision_json)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb)`,
-          [
-            decision.decisionId,
-            decision.content.proposalId,
-            decision.content.gate,
-            decision.content.decisionKey,
-            decision.content.version,
-            decision.content.environment,
-            decision.content.state,
-            decision.content.decidedAt,
-            decision.content.effectiveAt,
-            decision.content.revalidateAt,
-            decision.content.supersedesDecisionId,
-            canonicalizeAflTradeJson(decision),
-          ]
-        );
-        await connection.query(
-          `UPDATE outcome_gate_ledger_head
-          SET revision=revision+1,updated_at=$1
-        WHERE singleton_id=1`,
-          [decision.content.decidedAt]
-        );
-        await connection.query('COMMIT');
-      } catch (error) {
-        await connection.query('ROLLBACK');
-        throw error;
-      } finally {
-        connection.release();
-      }
-    }
-
     beforeAll(async () => {
       const databaseUrl = await createOutcomesWorkspaceDatabase();
       outcomesPool = new Pool({
@@ -714,166 +579,6 @@ describe.each(['instant', 'day', 'year', 'rookie', 'future'] as const)(
             [transactionId]
           )
         ).resolves.toMatchObject({ rows: [{ event_date: reviewedDate, season_year: 2025 }] });
-        const corpusRepository = new PostgresAflTradePromotionBackedCorpusRepository(
-          createPgAflOutcomeSqlClient(outcomesPool)
-        );
-        const corpusRequest = {
-          environment: 'test_fixture' as const,
-          competition: 'AFLM',
-          knowledgeCutoffAt: '2026-08-09T11:04:00.000Z',
-          createdAt: '2026-08-09T11:05:00.000Z',
-        };
-        const corpus = await corpusRepository.build(corpusRequest);
-        expect(corpus).toMatchObject({
-          status: 'finalized',
-          idempotentReplay: false,
-          promotionCount: 1,
-          memberCount: 4,
-        });
-        await expect(corpusRepository.build(corpusRequest)).resolves.toEqual({
-          ...corpus,
-          idempotentReplay: true,
-        });
-        const releaseRepository = new PostgresAflTradePromotionBackedFactualReleaseRepository(
-          createPgAflOutcomeSqlClient(outcomesPool)
-        );
-        const releaseRequest = {
-          corpusId: corpus.corpusId,
-          scopeKey: 'public-afl-draft-trade-outcomes:AFLM:2025',
-          createdAt: '2026-08-09T11:06:00.000Z',
-        };
-        const release = await releaseRepository.build(releaseRequest);
-        expect(release).toMatchObject({
-          corpusId: corpus.corpusId,
-          status: 'finalized',
-          idempotentReplay: false,
-          canonicalMemberCount: 4,
-        });
-        await expect(releaseRepository.build(releaseRequest)).resolves.toEqual({
-          ...release,
-          idempotentReplay: true,
-        });
-        const archiveRepository = new PostgresAflTradePromotionBackedPublicArchiveRepository(
-          createPgAflOutcomeSqlClient(outcomesPool)
-        );
-        const archiveRequest = {
-          releaseId: release.releaseId,
-          createdAt: '2026-08-09T11:07:00.000Z',
-        };
-        const publicArchive = await archiveRepository.build(archiveRequest);
-        expect(publicArchive).toMatchObject({
-          idempotentReplay: false,
-          archive: {
-            content: {
-              releaseId: release.releaseId,
-              factualCandidateId: release.candidateId,
-              recordCount: 4,
-              recordCounts: { transaction: 1, transfer: 1, pick_custody: 1, pick_realization: 1 },
-            },
-          },
-          projection: {
-            content: {
-              publicRecordCount: 4,
-              publicArchiveId: publicArchive.archive.archiveId,
-            },
-          },
-        });
-        await expect(archiveRepository.build(archiveRequest)).resolves.toEqual({
-          ...publicArchive,
-          idempotentReplay: true,
-        });
-        await expect(
-          outcomesPool.query(
-            `INSERT INTO outcome_public_factual_archive_record
-          (archive_id,ordinal,record_kind,record_id,canonical_record_sha256,record_sha256,
-           club_ids,player_ids,search_text,record_canonical_json,record_digest_canonical_json,
-           record_json)
-         VALUES ($1,99,'transaction','late-record',$2,$3,'{}','{}','{}','{}','{}','{}')`,
-            [publicArchive.archive.archiveId, digest('a'), digest('b')]
-          )
-        ).rejects.toThrow(/only be inserted while staged/i);
-        const gate2Repository = new PostgresAflTradePromotionBackedGate2Repository(
-          createPgAflOutcomeSqlClient(outcomesPool)
-        );
-        const stagedLineage = await gate2Repository.stage({
-          factualCandidateId: release.candidateId,
-          createdAt: '2026-08-10T00:00:04.000Z',
-        });
-        const candidateRow = await outcomesPool.query<{ manifest_json: unknown }>(
-          `SELECT release.manifest_json
-         FROM outcome_factual_release_candidate candidate
-         JOIN outcome_release_manifest release ON release.release_id=candidate.target_release_id
-        WHERE candidate.candidate_id=$1`,
-          [release.candidateId]
-        );
-        const releaseManifest = aflTradePromotionBackedFactualReleaseSchema.parse(
-          candidateRow.rows[0]?.manifest_json
-        );
-        const registryRepository = createPostgresAflDraftTradeOutcomeReleaseRepository(
-          createPgAflOutcomeSqlClient(outcomesPool)
-        );
-        await expect(
-          registryRepository.register({
-            expectedRevision: 0,
-            manifest: releaseManifest,
-            actor: 'fixture-release-registrar',
-            evidenceId: `artifact:${digest('8')}`,
-            occurredAt: '2026-08-10T00:00:08.000Z',
-          })
-        ).rejects.toThrow(/could not be persisted/i);
-        expect(
-          (
-            await outcomesPool.query<{ revision: number }>(
-              'SELECT revision FROM outcome_registry_head WHERE singleton_id=1'
-            )
-          ).rows[0]?.revision
-        ).toBe(0);
-
-        const lineage = parseAflTradePromotionBackedFactualLineage(
-          (
-            await outcomesPool.query<{ lineage_json: unknown }>(
-              'SELECT lineage_json FROM outcome_corpus_factual_lineage WHERE lineage_id=$1',
-              [stagedLineage.lineageId]
-            )
-          ).rows[0]?.lineage_json
-        );
-        await seedGate2Authority(lineage);
-        const admission = await gate2Repository.admit({
-          lineageId: lineage.lineageId,
-          evaluatedAt: '2026-08-10T00:00:07.000Z',
-        });
-        expect(admission).toMatchObject({ status: 'admitted', idempotentReplay: false });
-        await expect(
-          gate2Repository.admit({
-            lineageId: lineage.lineageId,
-            evaluatedAt: '2026-08-10T00:00:07.500Z',
-          })
-        ).resolves.toEqual({ ...admission, idempotentReplay: true });
-        const registered = await registryRepository.register({
-          expectedRevision: 0,
-          manifest: releaseManifest,
-          actor: 'fixture-release-registrar',
-          evidenceId: `artifact:${digest('8')}`,
-          occurredAt: '2026-08-10T00:00:08.000Z',
-        });
-        expect(registered.revision).toBe(1);
-        await expect(
-          outcomesPool.query(
-            `INSERT INTO outcome_promotion_backed_corpus_member
-          (corpus_id,ordinal,promotion_id,record_kind,source_record_id,canonical_record_id,
-           record_sha256)
-         VALUES ($1,4,$2,'transfer','late-source-record','late-canonical-record',$3)`,
-            [corpus.corpusId, left.promotionId, digest('f')]
-          )
-        ).rejects.toThrow(/open corpus/);
-        await expect(
-          outcomesPool.query(
-            `INSERT INTO outcome_release_event_asset
-          (release_id,ordinal,asset_version_id,record_sha256,record_canonical_json,membership_json)
-         VALUES ($1,99,'late-event-asset',$2,'{}','{}')`,
-            [release.releaseId, digest('f')]
-          )
-        ).rejects.toThrow(/finalized (?:release|promotion-backed) candidate|registered release/i);
         const outcome = candidate.content.pickLineage[0].terminalOutcome!;
         expect(
           (
@@ -884,15 +589,6 @@ describe.each(['instant', 'day', 'year', 'rookie', 'future'] as const)(
         ).toEqual([
           { draft_selection_id: null, relation_kind: outcome.kind, terminal_outcome: outcome },
         ]);
-        expect(
-          (
-            await outcomesPool.query(
-              "SELECT record_json FROM outcome_public_factual_archive_record WHERE record_kind='pick_realization'"
-            )
-          ).rows[0].record_json
-        ).toMatchObject({
-          record: { draftSelectionId: null, relationKind: outcome.kind, terminalOutcome: outcome },
-        });
         expect(
           (await outcomesPool.query('SELECT count(*)::int AS count FROM outcome_draft_selection'))
             .rows[0].count
@@ -928,16 +624,7 @@ describe.each(['instant', 'day', 'year', 'rookie', 'future'] as const)(
           expect(captureYears).toContain(2025);
           expect(captureYears).not.toContain(2026);
         }
-        const archiveCustody = (
-          await outcomesPool.query<{ record_json: { record: unknown } }>(
-            "SELECT record_json FROM outcome_public_factual_archive_record WHERE record_kind='pick_custody'"
-          )
-        ).rows;
-        expect(archiveCustody[0].record_json.record).toMatchObject({
-          observedAt: candidate.content.pickCustody[0].observedAt,
-        });
         if (precision === 'year') {
-          expect(archiveCustody[0].record_json.record).toMatchObject({ originalClub: null });
           expect(
             (
               await outcomesPool.query(
@@ -948,52 +635,29 @@ describe.each(['instant', 'day', 'year', 'rookie', 'future'] as const)(
         }
         const counts = await outcomesPool.query<{
           promotions: string;
-          corpora: string;
           event_versions: string;
           assets: string;
           custody: string;
           releases: string;
-          release_candidates: string;
-          release_members: string;
-          factual_lineages: string;
-          gate2_admissions: string;
           registry_events: string;
-          public_archives: string;
-          public_archive_records: string;
           valuations: string;
         }>(
           `SELECT
          (SELECT count(*) FROM outcome_external_canonical_promotion)::text AS promotions,
-         (SELECT count(*) FROM outcome_promotion_backed_corpus)::text AS corpora,
          (SELECT count(*) FROM outcome_event_version)::text AS event_versions,
          (SELECT count(*) FROM outcome_event_asset)::text AS assets,
          (SELECT count(*) FROM outcome_pick_custody_observation)::text AS custody,
          (SELECT count(*) FROM outcome_release_manifest)::text AS releases,
-         (SELECT count(*) FROM outcome_factual_release_candidate)::text AS release_candidates,
-         ((SELECT count(*) FROM outcome_release_event_version) +
-          (SELECT count(*) FROM outcome_release_event_asset) +
-          (SELECT count(*) FROM outcome_release_pick_custody))::text AS release_members,
-         (SELECT count(*) FROM outcome_corpus_factual_lineage)::text AS factual_lineages,
-         (SELECT count(*) FROM outcome_corpus_factual_lineage_admission)::text AS gate2_admissions,
          (SELECT count(*) FROM outcome_registry_event)::text AS registry_events,
-         (SELECT count(*) FROM outcome_public_factual_archive)::text AS public_archives,
-         (SELECT count(*) FROM outcome_public_factual_archive_record)::text AS public_archive_records,
          (SELECT count(*) FROM outcome_valuation_publication_manifest)::text AS valuations`
         );
         expect(counts.rows[0]).toEqual({
           promotions: '1',
-          corpora: '1',
           event_versions: '1',
           assets: '1',
           custody: '1',
-          releases: '1',
-          release_candidates: '1',
-          release_members: '3',
-          factual_lineages: '1',
-          gate2_admissions: '1',
-          registry_events: '1',
-          public_archives: '1',
-          public_archive_records: '4',
+          releases: '0',
+          registry_events: '0',
           valuations: '0',
         });
       });
@@ -2712,43 +2376,6 @@ describe.each(['instant', 'day', 'year', 'rookie', 'future'] as const)(
                       )
                     ).rows
                   ).toEqual([{ entitlement_id: newIdentityAward.entitlementId }]);
-                  const identityCorpus = await new PostgresAflTradePromotionBackedCorpusRepository(
-                    transactionClient
-                  ).build({
-                    environment: 'test_fixture',
-                    competition: 'AFLM',
-                    knowledgeCutoffAt: '2026-08-09T12:07:00.000Z',
-                    createdAt: '2026-08-09T12:11:00.000Z',
-                  });
-                  const identityRelease =
-                    await new PostgresAflTradePromotionBackedFactualReleaseRepository(
-                      transactionClient
-                    ).build({
-                      corpusId: identityCorpus.corpusId,
-                      scopeKey: 'public-afl-draft-trade-outcomes:AFLM:2010-2025',
-                      createdAt: '2026-08-09T12:12:00.000Z',
-                    });
-                  const identityArchive =
-                    await new PostgresAflTradePromotionBackedPublicArchiveRepository(
-                      transactionClient
-                    ).build({
-                      releaseId: identityRelease.releaseId,
-                      createdAt: '2026-08-09T12:13:00.000Z',
-                    });
-                  expect(
-                    identityArchive.archive.content.records.filter(
-                      ({ record }) =>
-                        record.recordKind === 'transfer' &&
-                        record.specialEntitlement?.entitlementId === newIdentityAward.entitlementId
-                    )
-                  ).toHaveLength(2);
-                  expect(
-                    identityArchive.archive.content.records.filter(
-                      ({ record }) =>
-                        record.recordKind === 'transfer' &&
-                        record.specialEntitlement?.entitlementId === award.entitlementId
-                    ).length
-                  ).toBeGreaterThanOrEqual(2);
                   expect(
                     (await transactionalOwner.replaceSpecialEntitlementIdentity(identityInput))
                       .idempotentReplay
@@ -3265,398 +2892,9 @@ describe.each(['instant', 'day', 'year', 'rookie', 'future'] as const)(
             ).rejects.toThrow(/current reviewed approval|current revision owner/);
           });
         }
-        const corpus = await new PostgresAflTradePromotionBackedCorpusRepository(
-          createPgAflOutcomeSqlClient(outcomesPool)
-        ).build({
-          environment: 'test_fixture',
-          competition: 'AFLM',
-          knowledgeCutoffAt: '2026-08-09T12:06:00.000Z',
-          createdAt: '2026-08-09T12:07:00.000Z',
-        });
-        const release = await new PostgresAflTradePromotionBackedFactualReleaseRepository(
-          createPgAflOutcomeSqlClient(outcomesPool)
-        ).build({
-          corpusId: corpus.corpusId,
-          scopeKey: 'public-afl-draft-trade-outcomes:AFLM:2010-2025',
-          createdAt: '2026-08-09T12:08:00.000Z',
-        });
-        const archive = await new PostgresAflTradePromotionBackedPublicArchiveRepository(
-          createPgAflOutcomeSqlClient(outcomesPool)
-        ).build({
-          releaseId: release.releaseId,
-          createdAt: '2026-08-09T12:09:00.000Z',
-        });
-        expect(archive.archive.content.recordCounts.transfer).toBe(7);
-        const retained = await outcomesPool.query(
-          `SELECT record_json#>>'{record,specialEntitlement,entitlementType}' AS type,
-        record_json#>>'{record,specialEntitlement,entitlementId}' AS id
-        FROM outcome_public_factual_archive_record WHERE archive_id=$1 AND record_json#>>'{record,assetKind}'='list_right'`,
-          [archive.archive.archiveId]
-        );
-        expect(retained.rows).toHaveLength(6);
-        expect(retained.rows.map((row) => row.type).sort()).toEqual([
-          'assistance_concession',
-          'assistance_concession',
-          'expansion_compensation',
-          'expansion_compensation',
-          'mini_draft',
-          'mini_draft',
-        ]);
-        expect(new Set(retained.rows.map((row) => row.id)).size).toBe(3);
         for (const check of exerciseChecks) await check();
-        const exercisedRelease = await new PostgresAflTradePromotionBackedFactualReleaseRepository(
-          createPgAflOutcomeSqlClient(outcomesPool)
-        ).build({
-          corpusId: corpus.corpusId,
-          scopeKey: 'public-afl-draft-trade-outcomes:AFLM:2010-2025',
-          createdAt: '2026-08-09T12:10:00.000Z',
-        });
-        const lifecycleCaptureId = createAflTradeContentAddress('source-capture', {
-          activationYear: 2010,
-        });
-        const unrelatedCaptureId = createAflTradeContentAddress('source-capture', {
-          activationYear: 2011,
-        });
-        expect(
-          (
-            await outcomesPool.query(
-              'SELECT 1 FROM outcome_external_canonical_promotion_import_run WHERE capture_id=$1',
-              [lifecycleCaptureId]
-            )
-          ).rows
-        ).toHaveLength(0);
-        const releaseCaptureIds = (
-          await outcomesPool.query<{ capture_id: string }>(
-            'SELECT capture_id FROM outcome_release_source_capture WHERE release_id=$1',
-            [exercisedRelease.releaseId]
-          )
-        ).rows.map((row) => row.capture_id);
-        expect(releaseCaptureIds).toContain(lifecycleCaptureId);
-        expect(releaseCaptureIds).not.toContain(unrelatedCaptureId);
-        expect(exercisedRelease.canonicalMemberCount).toBe(release.canonicalMemberCount);
-        const releaseReplay = await new PostgresAflTradePromotionBackedFactualReleaseRepository(
-          createPgAflOutcomeSqlClient(outcomesPool)
-        ).build({
-          corpusId: corpus.corpusId,
-          scopeKey: 'public-afl-draft-trade-outcomes:AFLM:2010-2025',
-          createdAt: '2026-08-09T12:10:00.000Z',
-        });
-        expect(releaseReplay).toMatchObject({
-          releaseId: exercisedRelease.releaseId,
-          idempotentReplay: true,
-        });
-        // Tamper only with application reader output. The real SQL guard must reject an unrelated source.
-        const sqlClient = createPgAflOutcomeSqlClient(outcomesPool);
-        for (const corruption of ['extra', 'omitted', 'scope', 'cutoff'] as const) {
-          const tamperedClient: typeof sqlClient = {
-            ...sqlClient,
-            transaction: (work) =>
-              sqlClient.transaction((tx) =>
-                work({
-                  query: async <Row = Record<string, unknown>>(
-                    query: string,
-                    parameters?: readonly unknown[]
-                  ) => {
-                    const original = await tx.query<Row>(query, parameters);
-                    if (!query.includes('FROM outcome_promotion_factual_required_sources'))
-                      return original;
-                    let altered = [...original.rows] as Record<string, unknown>[];
-                    const lifecycle = altered.find((row) => row.capture_id === lifecycleCaptureId)!;
-                    expect(lifecycle).toBeDefined();
-                    if (corruption === 'omitted')
-                      altered = altered.filter((row) => row.capture_id !== lifecycleCaptureId);
-                    else if (corruption === 'scope')
-                      altered = altered.map((row) =>
-                        row.capture_id === lifecycleCaptureId
-                          ? { ...row, environment: 'non_production' }
-                          : row
-                      );
-                    else if (corruption === 'cutoff')
-                      altered = altered.map((row) =>
-                        row.capture_id === lifecycleCaptureId
-                          ? { ...row, captured_at: '2099-01-01T00:00:00.000Z' }
-                          : row
-                      );
-                    else {
-                      const extra = await tx.query<Record<string, unknown>>(
-                        'SELECT * FROM outcome_source_capture WHERE capture_id=$1',
-                        [unrelatedCaptureId]
-                      );
-                      const {
-                        capture_id,
-                        source_snapshot_id,
-                        environment,
-                        competition,
-                        anchor_season_year,
-                        captured_at,
-                        manifest_json,
-                      } = extra.rows[0]!;
-                      altered.push({
-                        promotion_id: lifecycle.promotion_id,
-                        capture_id,
-                        source_snapshot_id,
-                        environment,
-                        competition,
-                        anchor_season_year,
-                        captured_at,
-                        manifest_json,
-                      });
-                    }
-                    return { rows: altered as Row[], rowCount: altered.length };
-                  },
-                })
-              ),
-          };
-          await expect(
-            new PostgresAflTradePromotionBackedFactualReleaseRepository(tamperedClient).build({
-              corpusId: corpus.corpusId,
-              scopeKey: 'public-afl-draft-trade-outcomes:AFLM:2010-2025',
-              createdAt: '2026-08-09T12:10:01.000Z',
-            })
-          ).rejects.toThrow(
-            corruption === 'extra'
-              ? /promotion source set mismatch/
-              : corruption === 'omitted'
-                ? /absent from.*release/
-                : /scope or knowledge cutoff/
-          );
-        }
-
-        const exerciseSnapshots = await outcomesPool.query(
-          `SELECT record_canonical_json::jsonb#>'{record,specialEntitlement,lifecycle,exercise,record}' AS exercise
-        FROM outcome_release_event_asset WHERE release_id=$1 AND record_canonical_json::jsonb#>'{record,specialEntitlement,lifecycle,exercise}' IS NOT NULL`,
-          [exercisedRelease.releaseId]
-        );
-        expect(exerciseSnapshots.rows).toHaveLength(6);
-        expect(
-          new Set(
-            exerciseSnapshots.rows.map(
-              (row) => (row.exercise as { entitlementId: string }).entitlementId
-            )
-          ).size
-        ).toBe(3);
-        expect(
-          (
-            await outcomesPool.query(
-              `SELECT count(*)::integer AS count FROM outcome_release_event_asset
-        WHERE release_id=$1 AND record_canonical_json::jsonb#>'{record,specialEntitlement,lifecycle,exercise}' IS NOT NULL`,
-              [release.releaseId]
-            )
-          ).rows[0].count
-        ).toBe(0);
-
         for (const check of revisionChecks) await check();
-        const correctedCorpus = await new PostgresAflTradePromotionBackedCorpusRepository(
-          createPgAflOutcomeSqlClient(outcomesPool)
-        ).build({
-          environment: 'test_fixture',
-          competition: 'AFLM',
-          knowledgeCutoffAt: '2026-08-09T12:07:00.000Z',
-          createdAt: '2026-08-09T12:11:00.000Z',
-        });
-        const correctedRelease = await new PostgresAflTradePromotionBackedFactualReleaseRepository(
-          createPgAflOutcomeSqlClient(outcomesPool)
-        ).build({
-          corpusId: correctedCorpus.corpusId,
-          scopeKey: 'public-afl-draft-trade-outcomes:AFLM:2010-2025',
-          createdAt: '2026-08-09T12:12:00.000Z',
-        });
-        const correctedArchive = await new PostgresAflTradePromotionBackedPublicArchiveRepository(
-          createPgAflOutcomeSqlClient(outcomesPool)
-        ).build({ releaseId: correctedRelease.releaseId, createdAt: '2026-08-09T12:13:00.000Z' });
-        expect(correctedArchive.archive.content.recordCounts.transfer).toBe(13);
-        expect(
-          correctedArchive.archive.content.records.filter(
-            ({ record }) =>
-              record.recordKind === 'transaction' && record.supersedesVersionId !== undefined
-          )
-        ).toHaveLength(6);
-        const retainedCorrectionStates = await outcomesPool.query<{
-          status: string;
-          count: number;
-        }>(
-          `SELECT record_canonical_json::jsonb#>>'{record,specialEntitlement,revisionStatus}' AS status,
-          count(*)::integer AS count FROM outcome_release_event_asset WHERE release_id=$1
-          AND record_canonical_json::jsonb#>'{record,specialEntitlement,revisionStatus}' IS NOT NULL GROUP BY 1`,
-          [correctedRelease.releaseId]
-        );
-        expect(retainedCorrectionStates.rows).toEqual(
-          expect.arrayContaining([
-            { status: 'current', count: 6 },
-            { status: 'superseded', count: 6 },
-          ])
-        );
-        async function selectedArchive(value: typeof correctedArchive) {
-          const gates = new PostgresAflTradePromotionBackedGate2Repository(
-            createPgAflOutcomeSqlClient(outcomesPool)
-          );
-          const staged = await gates.stage({
-            factualCandidateId: value.archive.content.factualCandidateId,
-            createdAt: '2026-08-10T00:00:04.000Z',
-          });
-          const lineage = parseAflTradePromotionBackedFactualLineage(
-            (
-              await outcomesPool.query<{ lineage_json: unknown }>(
-                'SELECT lineage_json FROM outcome_corpus_factual_lineage WHERE lineage_id=$1',
-                [staged.lineageId]
-              )
-            ).rows[0]!.lineage_json
-          );
-          await seedGate2Authority(lineage);
-          const admission = await gates.admit({
-            lineageId: lineage.lineageId,
-            evaluatedAt: '2026-08-10T00:00:07.000Z',
-          });
-          const manifest = aflTradePromotionBackedFactualReleaseSchema.parse(
-            (
-              await outcomesPool.query<{ manifest_json: unknown }>(
-                'SELECT manifest_json FROM outcome_release_manifest WHERE release_id=$1',
-                [value.archive.content.releaseId]
-              )
-            ).rows[0]!.manifest_json
-          );
-          const head = (
-            await outcomesPool.query<{ revision: number }>(
-              'SELECT revision FROM outcome_registry_head WHERE singleton_id=1'
-            )
-          ).rows[0]!.revision;
-          const registered = await createPostgresAflDraftTradeOutcomeReleaseRepository(
-            createPgAflOutcomeSqlClient(outcomesPool)
-          ).register({
-            expectedRevision: head,
-            manifest,
-            actor: 'fixture-release-registrar',
-            evidenceId: `artifact:${digest('8')}`,
-            occurredAt: '2026-08-10T00:00:08.000Z',
-          });
-          // Seed the exact sealed projection as reader input; do not claim publication or activation.
-          await outcomesPool.query(
-            `INSERT INTO outcome_projection_manifest(projection_id,release_id,public_archive_id,created_at,manifest_json)
-           VALUES ($1,$2,$3,$4,$5::jsonb)`,
-            [
-              value.projection.projectionId,
-              value.archive.content.releaseId,
-              value.archive.archiveId,
-              value.projection.content.createdAt,
-              canonicalizeAflTradeJson(value.projection),
-            ]
-          );
-          // Explicit fixture selection tests the SQL reader; live publication/selector authority is separate.
-          return aflTradePromotionBackedArchiveSelectionSchema.parse({
-            schemaVersion: 'afl-trade-promotion-backed-archive-selection/v1',
-            registryRevision: registered.revision,
-            scopeKey: lineage.content.scopeKey,
-            environment: 'test_fixture',
-            competition: 'AFLM',
-            validFromSeason: lineage.content.validFromSeason,
-            validThroughSeason: lineage.content.validThroughSeason,
-            releaseId: value.archive.content.releaseId,
-            projectionId: value.projection.projectionId,
-            publicArchiveId: value.archive.archiveId,
-            factualCandidateId: value.archive.content.factualCandidateId,
-            corpusId: value.archive.content.corpusId,
-            lineageId: lineage.lineageId,
-            gate2AdmissionId: admission.admissionId,
-            gate2DecisionId: admission.gate2DecisionId,
-            sourceMemberSetSha256: value.projection.content.sourceMemberSetSha256,
-            canonicalMemberSetSha256: value.projection.content.canonicalMemberSetSha256,
-            publicRecordSetSha256: value.projection.content.publicRecordSetSha256,
-            publicRecordCount: value.projection.content.publicRecordCount,
-            effectiveThrough: value.projection.content.effectiveThrough,
-            publishedAt: '2026-08-10T00:00:08.000Z',
-            capturedAt: '2026-08-10T00:00:09.000Z',
-          });
-        }
-        const reader = createPostgresAflTradePromotionBackedPublicArchiveReadRepository({
-          client: createPgAflOutcomeSqlClient(outcomesPool),
-          pageSize: 2,
-        });
-        const oldSelection = await selectedArchive(archive);
-        const newSelection = await selectedArchive(correctedArchive);
-        const currentTransfers = await reader.listAllRecords(newSelection, {
-          recordKinds: ['transfer'],
-        });
-        expect(currentTransfers).toHaveLength(7);
-        expect(
-          currentTransfers.filter(
-            (record) => record.recordKind === 'transfer' && record.assetKind === 'list_right'
-          )
-        ).toHaveLength(6);
-        const oldTransfers = await reader.listAllRecords(oldSelection, {
-          recordKinds: ['transfer'],
-        });
-        expect(oldTransfers).toHaveLength(7);
-        expect(
-          currentTransfers
-            .map((record) => record.recordId)
-            .filter((id) => oldTransfers.some((record) => record.recordId === id))
-        ).toHaveLength(1);
-        expect(
-          await reader.listAllRecords(newSelection, { recordKinds: ['transaction'] })
-        ).toHaveLength(7);
-        expect(
-          await reader.listAllRecords(newSelection, { recordKinds: ['draft_selection'] })
-        ).toHaveLength(3);
-        expect(correctedArchive.archive.content.recordCounts.draft_selection).toBe(6);
-
-        const oldEventIds = archive.archive.content.records.flatMap(({ record }) =>
-          record.recordKind === 'transaction' && record.seasonYear !== 2025
-            ? [record.eventVersionId]
-            : []
-        );
-        expect(
-          await reader.listAllRecords(newSelection, {
-            recordKinds: ['transaction', 'transfer'],
-            eventVersionIds: oldEventIds,
-          })
-        ).toEqual([]);
-        expect(
-          await reader.listAllRecords(newSelection, {
-            recordKinds: ['transfer'],
-            clubId: 'club-western-bulldogs',
-            seasonYear: 2011,
-          })
-        ).toEqual([]);
-        expect(
-          await reader.listAllRecords(oldSelection, {
-            recordKinds: ['transfer'],
-            clubId: 'club-western-bulldogs',
-            seasonYear: 2011,
-          })
-        ).toHaveLength(2);
-        expect(
-          (
-            await outcomesPool.query<{ count: number }>(
-              `SELECT count(*)::integer AS count FROM outcome_public_factual_archive_record WHERE archive_id=$1 AND record_kind='transfer'`,
-              [newSelection.publicArchiveId]
-            )
-          ).rows[0]!.count
-        ).toBe(13);
         for (const check of revisionWithdrawalChecks) await check();
-        await expect(
-          new PostgresAflTradePromotionBackedFactualReleaseRepository(
-            createPgAflOutcomeSqlClient(outcomesPool)
-          ).build({
-            corpusId: correctedCorpus.corpusId,
-            scopeKey: 'public-afl-draft-trade-outcomes:AFLM:2010-2025',
-            createdAt: '2026-08-10T00:00:10.000Z',
-          })
-        ).rejects.toThrow(/current reviewed approval/);
-        expect(await reader.listAllRecords(oldSelection, { recordKinds: ['transfer'] })).toEqual(
-          oldTransfers
-        );
-
-        expect(
-          (
-            await outcomesPool.query(
-              `SELECT count(*)::integer AS count FROM outcome_release_event_asset
-        WHERE release_id=$1 AND record_canonical_json::jsonb#>'{record,specialEntitlement,lifecycle,exercise}' IS NOT NULL
-        AND record_canonical_json::jsonb#>'{record,specialEntitlement,revision}' IS NULL`,
-              [exercisedRelease.releaseId]
-            )
-          ).rows[0].count
-        ).toBe(6);
-
         for (const withdraw of withdrawals) await withdraw();
         expect(
           (

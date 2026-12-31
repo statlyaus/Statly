@@ -41,15 +41,7 @@ import {
   createAflTradeFactualReleaseCandidate,
   type AflTradeFactualReleaseCandidate,
 } from '@/server/aflTradeIntelligence/outcomes/factualReleaseCandidateContracts';
-import {
-  createAflDraftTradeOutcomeFactualProjectionManifest,
-  createAflDraftTradeOutcomeFactualReleaseManifest,
-} from '@/server/aflTradeIntelligence/outcomes/outcomeReleaseContracts';
-import {
-  applyAflDraftTradeOutcomeReleaseCommand,
-  createAflDraftTradeOutcomeReleaseRegistry,
-  registerAflDraftTradeOutcomeRelease,
-} from '@/server/aflTradeIntelligence/outcomes/outcomeReleaseState';
+import { createAflDraftTradeOutcomeFactualReleaseManifest } from '@/server/aflTradeIntelligence/outcomes/outcomeReleaseContracts';
 import { createAflTradeGate0AReceipt } from '@/server/aflTradeIntelligence/source/gate0aReceipt';
 import {
   AFL_TRADE_PROVIDER_RESOLUTION_PROPOSAL_SCHEMA_VERSION,
@@ -60,10 +52,7 @@ import {
 import { aflTradeSourceRightsProposalSchema } from '@/server/aflTradeIntelligence/source/sourceRights';
 import { AFL_DRAFT_TRADE_OUTCOME_PUBLIC_ASSET_BOUNDARY } from '@/types/aflDraftTradeOutcomes';
 
-import {
-  createAflDraftTradeOutcomeReleaseFixture,
-  createAflTradeGateDecisionFixture,
-} from '../fixtures/aflDraftTradeOutcomeReleaseFixture';
+import { createAflDraftTradeOutcomeReleaseFixture } from '../fixtures/aflDraftTradeOutcomeReleaseFixture';
 
 const digest = (value: string) => value.repeat(64);
 const instant = (minute: number) => `2026-10-01T00:${String(minute).padStart(2, '0')}:00.000Z`;
@@ -187,38 +176,6 @@ function allMemberMappings(members: AflTradeFactualReleaseCandidate['content']['
   ].sort((left, right) =>
     `${left.kind}|${left.memberId}`.localeCompare(`${right.kind}|${right.memberId}`)
   );
-}
-
-function factualProjection(candidate: ReturnType<typeof createAflTradeFactualReleaseCandidate>) {
-  const base = createAflDraftTradeOutcomeReleaseFixture('f').projection;
-  const logicalDatasetSha256 = digest('c');
-  const publicListItemSetSha256 = digest('d');
-  return createAflDraftTradeOutcomeFactualProjectionManifest({
-    ...base.content,
-    schemaVersion: 'afl-draft-trade-outcome-projection/v2',
-    createdAt: instant(6),
-    releaseId: candidate.content.targetRelease.id,
-    archiveDatasetId: candidate.content.archiveDataset.id,
-    metricRegistryVersion: candidate.content.metricRegistryVersion,
-    effectiveThrough: candidate.content.effectiveThrough,
-    metricDefinitionIds: candidate.content.targetReleaseManifest.content.metricDefinitions
-      .map(({ metricDefinitionId }) => metricDefinitionId)
-      .sort(),
-    parityReport: {
-      ...base.content.parityReport,
-      checkedOutcomeRecordCount: candidate.content.targetReleaseManifest.content.outcomeRecordCount,
-      logicalDatasetSha256,
-    },
-    factualCandidateId: candidate.candidateId,
-    sourceMemberSetSha256: candidate.content.memberSetSha256,
-    publicListItemSetSha256,
-    derivationSha256: sha256AflTradeCanonicalJson({
-      factualCandidateId: candidate.candidateId,
-      logicalDatasetSha256,
-      publicListItemSetSha256,
-      sourceMemberSetSha256: candidate.content.memberSetSha256,
-    }),
-  });
 }
 
 function sourceSnapshotFixture() {
@@ -619,47 +576,6 @@ function factualFixture(achievementGrain: 'season' | 'round' = 'season', additio
     unresolvedIdentityCount: 0,
     unresolvedLineageCount: 0,
   });
-  const projection = factualProjection(factualCandidate);
-  let registry = registerAflDraftTradeOutcomeRelease(createAflDraftTradeOutcomeReleaseRegistry(), {
-    expectedRevision: 0,
-    manifest: targetReleaseManifest,
-    actor: 'fixture-builder',
-    evidenceId: factualCandidate.candidateId,
-  });
-  registry = applyAflDraftTradeOutcomeReleaseCommand(registry, {
-    action: 'validate',
-    releaseId: targetReleaseManifest.releaseId,
-    expectedRevision: registry.revision,
-    occurredAt: instant(6),
-    actor: 'fixture-reviewer',
-    evidenceId: projection.projectionId,
-    environment: 'test_fixture',
-    projectionManifest: projection,
-    gateDecisionLedger: capture.ledger,
-  });
-  const review = createAflTradeGateDecisionFixture({
-    gate: 'gate_4_publication_api_readiness',
-    decisionKey: 'fixture-factual-approval',
-    decidedAt: instant(7),
-    revalidateAt: '2027-10-01T00:00:00.000Z',
-    affectedArtifacts: [
-      { kind: 'factual_release', artifactId: targetReleaseManifest.releaseId },
-      { kind: 'factual_projection', artifactId: projection.projectionId },
-    ],
-  });
-  registry = applyAflDraftTradeOutcomeReleaseCommand(registry, {
-    action: 'approve',
-    releaseId: targetReleaseManifest.releaseId,
-    expectedRevision: registry.revision,
-    occurredAt: instant(7),
-    actor: 'fixture-reviewer',
-    evidenceId: review.decisionId,
-    environment: 'test_fixture',
-    gateDecisionId: review.decisionId,
-    gateDecisionLedger: review.ledger,
-  });
-  const record = registry.releases[targetReleaseManifest.releaseId];
-  const approvalEvent = registry.events.at(-1)!;
   const corpusId = `corpus:${digest('7')}`;
   const corpusLineage = createAflTradeCorpusFactualLineage({
     schemaVersion: AFL_TRADE_CORPUS_FACTUAL_LINEAGE_SCHEMA_VERSION,
@@ -695,9 +611,6 @@ function factualFixture(achievementGrain: 'season' | 'round' = 'season', additio
   });
   return {
     factualCandidate,
-    registry,
-    record,
-    approvalEvent,
     corpusId,
     corpusLineage,
     consumedFieldSet,
@@ -1011,12 +924,9 @@ function datasetFixture(
     metricRegistryVersion: factual.factualCandidate.content.metricRegistryVersion,
     acquisitionSpellRuleId: factual.factualCandidate.content.acquisitionSpellRule.id,
     factualEffectiveThrough: factual.factualCandidate.content.effectiveThrough,
-    releaseRecordStateId: createAflTradeContentAddress(
-      'outcome-release-record-state',
-      factual.record
-    ),
-    releaseApprovalEventId: factual.approvalEvent.eventId,
-    releaseRegistryRevision: factual.registry.revision,
+    releaseRecordStateId: `outcome-release-record-state:${digest('a')}`,
+    releaseApprovalEventId: `outcome-release-event:${digest('b')}`,
+    releaseRegistryRevision: 3,
   };
   const spec = specification();
   const datasetArtifact = artifact([row], 10);

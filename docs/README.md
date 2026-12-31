@@ -60,7 +60,7 @@ authority when a document and implementation disagree; fix the document in the s
 ## Runbooks
 
 - [Public AFL Draft & Trade Outcomes operations](runbooks/afl-trade-intelligence-operations.md) —
-  workbook/fitzRoy capture, factual release operations, optional valuation scheduling, health,
+  workbook/fitzRoy capture, season PAV preparation, health,
   incidents, recovery, and model-change review.
 - [PostgreSQL go-live checklist](runbooks/postgresql-cutover.md) — provisioning, secrets, schema,
   deploy order, and smoke checks for the production fantasy database; not started.
