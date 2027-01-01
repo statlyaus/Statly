@@ -574,6 +574,8 @@ Screens (#1296; read-model helpers in `src/server/leagues/noLosersScreens.ts`, c
   that distributes fantasy byes fairly.
 - Manual or commissioner fixture changes invalidate/recalculate affected future competition state and
   create an audit entry. Completed finals remain historical records.
+- A commissioner can swap two teams between fixtures of one regular-season round, byes included, until
+  that round starts. Both fixtures change together or neither does.
 - A league plays one AFL season, its active `LeagueSeason.year`. A league created (or drafting)
   after the AFL Grand Final defaults to next season; the Grand Final is taken as the last Saturday
   of September, Melbourne time, a fixed rule that does not wait for the finals fixture to be
@@ -589,7 +591,12 @@ Active scoring slots are `DEF`, `MID`, `RUC`, `FWD`, and optional `UTIL`. `INTER
 
 Lineups autosave through authenticated, league-scoped server commands and expose saving, saved,
 unsaved, failed, and locked states. The latest saved lineup may carry to the next playable round under
-the current competition rules.
+the current competition rules. It carries as the coach picked it: an autosub covers one round, so the
+starter it replaced is back in his spot in the next round's default lineup.
+
+A carried lineup keeps a player who has a bye or is injured. My Team then offers "Replace bye and
+injured", which puts a fit squad player who suits the spot in his place, from the bench first and then
+the interchange. It never moves a locked player, and nothing is saved until the coach confirms.
 
 The default lock policy is the official start of each player's AFL match. The alternative locks the
 whole round at Thursday 7:00 pm Sydney time (`Australia/Sydney`), whatever the league's timezone, so
@@ -837,6 +844,11 @@ Further rules (owner decisions 2026-11-15):
 - Commissioner review ends after the league's trade review hours, like a veto window. A trade the
   commissioner has not approved or rejected by then is approved by the trade cron. A commissioner
   cannot approve a trade after the league trade deadline; they can still reject it.
+- Once the league trade deadline passes, the trade centre says so, offers no new trade, and hides
+  accept, counter and approve. Decline, withdraw, reject and veto stay. A trade already in review
+  shows when it goes through if nobody stops it.
+- The trade builder checks both squads against the roster limit before the offer can be reviewed, and
+  names the team that would be over it. The server checks again at every step.
 - A trade already in commissioner review whose commissioner becomes one of its two teams (ownership
   moved, or a team was made co-commissioner) is moved by the trade cron to the review it would get
   if accepted now: a veto vote with a fresh window, or completion when no team can vote.

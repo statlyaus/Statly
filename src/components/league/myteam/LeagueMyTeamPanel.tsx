@@ -54,6 +54,8 @@ export function LeagueMyTeamPanel(props: {
     goToRound,
     handleFill,
     canFill,
+    handleReplace,
+    canReplace,
     noFitSlots,
     toggleField,
     spotTargetFor,
@@ -108,6 +110,8 @@ export function LeagueMyTeamPanel(props: {
               firstEditableRound={firstEditableRound?.round ?? null}
               onFill={handleFill}
               canFill={canFill}
+              onReplace={handleReplace}
+              canReplace={canReplace}
               noFitSlots={editable ? noFitSlots : []}
               onGoToRound={(value) => goToRound(String(value))}
               timeZone={timeZone}

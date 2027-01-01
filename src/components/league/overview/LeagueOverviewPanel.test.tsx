@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
@@ -78,6 +78,47 @@ describe('LeagueOverviewPanel data that came with the page', () => {
       '/api/leagues/league-1/matchups',
       '/api/leagues/league-1/standings',
     ]);
+  });
+
+  it('refreshes while the round is live, and keeps what is shown if a refresh fails', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(authenticatedFetch).mockRejectedValue(new TypeError('Failed to fetch'));
+      const initialOverview = fromPage();
+      initialOverview.standings = {
+        teams: [],
+        liveRound: 7,
+      } as unknown as typeof initialOverview.standings;
+      renderPanel({ currentUserId: 'user-0', initialOverview });
+      expect(authenticatedFetch).not.toHaveBeenCalled();
+
+      await act(async () => vi.advanceTimersByTime(60_000));
+      expect(authenticatedFetch).toHaveBeenCalledTimes(2);
+      expect(screen.queryByText('Your matchup did not load.')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('starts refreshing by itself once the round starts', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(authenticatedFetch).mockReturnValue(new Promise(() => undefined));
+      const initialOverview = fromPage();
+      initialOverview.round.matchup = {
+        status: 'SCHEDULED',
+        startsAt: new Date(Date.now() + 90_000).toISOString(),
+        categories: [],
+      } as unknown as typeof initialOverview.round.matchup;
+      renderPanel({ currentUserId: 'user-0', initialOverview });
+
+      await act(async () => vi.advanceTimersByTime(60_000));
+      expect(authenticatedFetch).not.toHaveBeenCalled();
+      await act(async () => vi.advanceTimersByTime(60_000));
+      expect(authenticatedFetch).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('asks the API when the page could not read it', () => {

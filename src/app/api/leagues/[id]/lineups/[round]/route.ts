@@ -21,6 +21,7 @@ import {
   parseLeagueCategories,
   toAutoFillPlayers,
 } from '@/server/leagues/defaultLineups';
+import { lineupBeforeAutosubs } from '@/server/leagues/lineupAutosubService';
 import { normalizeLineupSlots } from '@/server/leagues/lineupSettings';
 import { buildLeagueStandings } from '@/server/leagues/standingsReadModel';
 import {
@@ -146,6 +147,7 @@ export async function GET(
                 include: { player: true },
                 orderBy: [{ slot: 'asc' }, { slotIndex: 'asc' }],
               },
+              autosubs: true,
             },
             orderBy: { round: 'desc' },
           }),
@@ -175,7 +177,9 @@ export async function GET(
       categories[0] ?? 'goals'
     );
     const selectedLineup = lineup ?? carriedLineup;
-    const normalizedPlayers = normalizeLegacyBenchAssignments(selectedLineup?.players ?? []);
+    const normalizedPlayers = normalizeLegacyBenchAssignments(
+      lineup ? lineup.players : lineupBeforeAutosubs(carriedLineup)
+    );
 
     // Game times for the whole squad, so every player row can show its fixture and lock time.
     const timingPlayers = new Map<string, { playerId: string; club: string }>();
@@ -228,7 +232,7 @@ export async function GET(
           memberId: previewOpponentId,
           round: { lte: roundNumber },
         },
-        include: { players: { include: { player: true } } },
+        include: { players: { include: { player: true } }, autosubs: true },
         orderBy: { round: 'desc' },
         take: 2,
       });
@@ -521,7 +525,7 @@ export async function GET(
                 now,
                 ignoreGameStarts: true,
               }),
-              previous: (opponentPrevious?.players ?? [])
+              previous: lineupBeforeAutosubs(opponentPrevious)
                 .filter((player) => player.slot !== 'BENCH')
                 .map((player) => ({
                   playerId: player.playerId,

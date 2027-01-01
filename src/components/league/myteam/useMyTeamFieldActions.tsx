@@ -44,43 +44,56 @@ export function useMyTeamFieldActions(lineup: MyTeamLineupState) {
     if (locked) {
       return <span className="text-xs font-semibold text-muted-foreground">Locked</span>;
     }
+    // Every state of the cell keeps its main button under one key. Move turns into Cancel in place,
+    // and Swap into Move, so the keyboard stays on the button that was pressed.
+    const cell = (main: React.JSX.Element, before: React.ReactNode = null) => (
+      <span className="flex gap-2 max-sm:gap-1">
+        {before}
+        {main}
+      </span>
+    );
     if (!selection) {
-      return occupant ? (
+      return cell(
         <ActionButton
-          label="Move"
-          ariaLabel={`Move ${occupant.name} from ${spot.label}`}
-          onClick={() => setSelection({ kind: 'spot', spot, playerId: occupant.playerId })}
-        />
-      ) : (
-        <ActionButton
-          label="Add"
-          ariaLabel={`Add a player to ${spot.label}`}
-          onClick={() => setSelection({ kind: 'spot', spot, playerId: null })}
+          key="main"
+          label={occupant ? 'Move' : 'Add'}
+          ariaLabel={
+            occupant ? `Move ${occupant.name} from ${spot.label}` : `Add a player to ${spot.label}`
+          }
+          onClick={() => setSelection({ kind: 'spot', spot, playerId: occupant?.playerId ?? null })}
         />
       );
     }
     if (selection.kind === 'spot' && selection.spot.id === spot.id) {
-      return (
-        <span className="flex justify-end gap-2 max-sm:gap-1">
-          {selection.playerId ? (
-            <ActionButton
-              label="Bench"
-              ariaLabel={`Move ${selectionName ?? 'player'} to the bench`}
-              onClick={() => update(removeFromSpot(assignments, spot))}
-            />
-          ) : noFitSlots.includes(spot.slot) ? (
-            <FindPlayerLink leagueId={leagueId} slot={spot.slot} />
-          ) : null}
-          <ActionButton label="Cancel" ariaLabel="Cancel" onClick={() => setSelection(null)} />
-        </span>
+      return cell(
+        <ActionButton
+          key="main"
+          label="Cancel"
+          ariaLabel="Cancel"
+          onClick={() => setSelection(null)}
+        />,
+        selection.playerId ? (
+          <ActionButton
+            label="Bench"
+            ariaLabel={`Move ${selectionName ?? 'player'} to the bench`}
+            onClick={(event) => {
+              update(removeFromSpot(assignments, spot));
+              // This button goes with the player; the one beside it stays.
+              (event.currentTarget.nextElementSibling as HTMLElement | null)?.focus();
+            }}
+          />
+        ) : noFitSlots.includes(spot.slot) ? (
+          <FindPlayerLink leagueId={leagueId} slot={spot.slot} />
+        ) : null
       );
     }
     const movingPlayerId =
       selection.kind === 'bench' ? selection.playerId : (selection.playerId ?? null);
     if (!movingPlayerId) return null;
     if (!canPlacePlayer(assignments, movingPlayerId, spot, positionOf)) return null;
-    return (
+    return cell(
       <ActionButton
+        key="main"
         tone="target"
         label={occupant ? 'Swap' : 'Move here'}
         ariaLabel={

@@ -37,9 +37,7 @@ import {
 } from './matchupTypes';
 import { PhoneCategoryResults } from './PhoneCategoryResults';
 import { TeamBoxScores } from './TeamBoxScores';
-
-/** How often Live Scoring refetches once the round has started and the tab is visible. */
-export const LIVE_SCORING_REFRESH_MS = 60_000;
+import { useLiveRefresh } from './useLiveRefresh';
 
 const LOAD_FAILED = 'Matchups did not load. Try again in a few minutes.';
 
@@ -140,9 +138,8 @@ export function LeagueMatchupsPanel({
     void loadMatchups();
   }, [loadMatchups]);
 
-  // No realtime event carries live scores, so poll while a matchup is live, or is due to be: the
-  // clock is checked every minute, but nothing is requested before the round starts. Paused while the
-  // tab is hidden; showing it again refreshes at once.
+  // Refresh while a matchup is live, or is due to be: the clock is checked every minute, but nothing
+  // is requested before the round starts.
   const shownMatchups = [...(data?.matchups ?? []), ...(data?.leagueMatchups ?? [])];
   const anyMatchupLive = shownMatchups.some((matchup) => matchup.status === 'LIVE');
   // A bye is never scored, so it stays SCHEDULED for good and must not keep an old round polling.
@@ -151,22 +148,11 @@ export function LeagueMatchupsPanel({
   )
     ? (data?.roundContext?.startsAt ?? null)
     : null;
-  useEffect(() => {
-    if (!anyMatchupLive && !roundStartsAt) return;
-    const refresh = () => {
-      const started =
-        anyMatchupLive || (roundStartsAt !== null && Date.now() >= Date.parse(roundStartsAt));
-      if (started && document.visibilityState === 'visible') {
-        void loadMatchups({ background: true });
-      }
-    };
-    const intervalId = window.setInterval(refresh, LIVE_SCORING_REFRESH_MS);
-    document.addEventListener('visibilitychange', refresh);
-    return () => {
-      window.clearInterval(intervalId);
-      document.removeEventListener('visibilitychange', refresh);
-    };
-  }, [anyMatchupLive, roundStartsAt, loadMatchups]);
+  useLiveRefresh(anyMatchupLive || roundStartsAt !== null, () => {
+    if (anyMatchupLive || (roundStartsAt !== null && Date.now() >= Date.parse(roundStartsAt))) {
+      void loadMatchups({ background: true });
+    }
+  });
 
   const viewerSideOf = (matchup: MatchupReadModel['matchups'][number]): MatchupSide | null => {
     if (!viewerMemberId) return null;

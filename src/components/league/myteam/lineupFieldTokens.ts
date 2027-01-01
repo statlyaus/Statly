@@ -18,6 +18,18 @@ function injuryState(
     : { text: `listed (${label})`, tone: 'warn' };
 }
 
+/** The one badge a token has room for: what rules the player out first, then what is still in doubt. */
+function flagOf(
+  player: FieldPlayer | undefined,
+  injury: ReturnType<typeof injuryState>,
+  outOfPosition = false
+): TokenView['flag'] {
+  if (injury?.tone === 'bad') return { text: 'OUT', tone: 'danger' };
+  if (outOfPosition) return { text: 'POS', tone: 'danger' };
+  if (player?.bye) return { text: 'BYE', tone: 'warning' };
+  return injury ? { text: 'TEST', tone: 'warning' } : null;
+}
+
 export type FieldTarget = 'here' | 'swap' | null;
 
 export interface TokenView {
@@ -29,7 +41,7 @@ export interface TokenView {
   locked: boolean;
   target: FieldTarget;
   selected: boolean;
-  flagged: 'bad' | 'warn' | null;
+  flag: { text: 'OUT' | 'POS' | 'BYE' | 'TEST'; tone: 'danger' | 'warning' } | null;
   disabled: boolean;
   onClick: () => void;
 }
@@ -78,8 +90,7 @@ export function createTokenViews(props: TokenViewSource) {
       locked,
       target,
       selected,
-      flagged:
-        injury?.tone === 'bad' || outOfPosition ? 'bad' : player?.bye || injury ? 'warn' : null,
+      flag: flagOf(player, injury, outOfPosition),
       disabled: !editable || (locked && !target),
       onClick: () => props.onSpot(spot),
     };
@@ -105,7 +116,7 @@ export function createTokenViews(props: TokenViewSource) {
       locked,
       target,
       selected,
-      flagged: injury?.tone === 'bad' ? 'bad' : player.bye || injury ? 'warn' : null,
+      flag: flagOf(player, injury),
       disabled: !editable || (locked && !target),
       onClick: () => props.onBench(player),
     };

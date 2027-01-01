@@ -1,5 +1,7 @@
 import 'server-only';
 
+import type { LeagueLineupAutosub } from '@prisma/client';
+
 import { prisma } from '@/lib/prisma';
 
 import {
@@ -35,6 +37,48 @@ function assertSingleAutosubWrite(count: number): void {
   if (count !== 1) {
     throw new AutosubStaleStateError();
   }
+}
+
+/**
+ * A scored round's lineup as the coach left it, with its autosubs put back. An autosub covers one
+ * round, so a later round carries this forward, not the scored lineup. The newest goes back first,
+ * because a later scoring run can use an interchange spot an earlier autosub already used.
+ */
+export function lineupBeforeAutosubs<
+  TPlayer extends Pick<LineupPlayerAssignment, 'playerId' | 'slotIndex'> & { slot: string },
+>(
+  lineup:
+    | {
+        players: readonly TPlayer[];
+        autosubs: readonly Pick<
+          LeagueLineupAutosub,
+          | 'outgoingPlayerId'
+          | 'replacementPlayerId'
+          | 'outgoingSlot'
+          | 'outgoingSlotIndex'
+          | 'interchangeSlotIndex'
+          | 'resolvedAt'
+        >[];
+      }
+    | null
+    | undefined
+): TPlayer[] {
+  let players = [...(lineup?.players ?? [])];
+  const newestFirst = [...(lineup?.autosubs ?? [])].sort(
+    (left, right) => right.resolvedAt.getTime() - left.resolvedAt.getTime()
+  );
+  for (const autosub of newestFirst) {
+    players = players.map((player) => {
+      if (player.playerId === autosub.outgoingPlayerId) {
+        return { ...player, slot: autosub.outgoingSlot, slotIndex: autosub.outgoingSlotIndex };
+      }
+      if (player.playerId === autosub.replacementPlayerId) {
+        return { ...player, slot: 'INTERCHANGE', slotIndex: autosub.interchangeSlotIndex };
+      }
+      return player;
+    });
+  }
+  return players;
 }
 
 export async function resolveAndPersistLineupAutosubs({

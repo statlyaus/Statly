@@ -251,7 +251,7 @@ export function ActionButton({
 }: {
   label: string;
   ariaLabel: string;
-  onClick: () => void;
+  onClick: React.MouseEventHandler<HTMLButtonElement>;
   tone?: 'default' | 'target';
 }): React.JSX.Element {
   return (

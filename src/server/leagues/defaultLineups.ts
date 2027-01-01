@@ -16,6 +16,7 @@ import {
   LeagueBusyError,
   lockLeagueRowOrBusy,
 } from '@/server/leagues/leagueRowLock';
+import { lineupBeforeAutosubs } from '@/server/leagues/lineupAutosubService';
 import {
   findPlayersInOtherLineups,
   loadLineupRoundSummaries,
@@ -301,7 +302,7 @@ export async function ensureDefaultLineups({
       const previous = await tx.leagueLineup.findFirst({
         where: { leagueId, seasonId, memberId, round: { lt: round } },
         orderBy: { round: 'desc' },
-        include: { players: true },
+        include: { players: true, autosubs: true },
       });
       const { assignments } = buildDefaultLineup({
         spots,
@@ -313,7 +314,7 @@ export async function ensureDefaultLineups({
           now,
           ignoreGameStarts: true,
         }),
-        previous: (previous?.players ?? [])
+        previous: lineupBeforeAutosubs(previous)
           .filter((player) => player.slot !== 'BENCH')
           .map((player) => ({
             playerId: player.playerId,
@@ -396,7 +397,7 @@ export async function countDefaultStarters(
       },
       orderBy: { round: 'desc' },
       distinct: ['memberId'],
-      include: { players: true },
+      include: { players: true, autosubs: true },
     }),
     loadInjuryLookup({ prisma: client, now, logContext: { scope: 'default lineup counts' } }),
   ]);
@@ -451,7 +452,7 @@ export async function countDefaultStarters(
         }),
         now,
       }),
-      previous: normalizeLegacyBenchAssignments(previous?.players ?? []),
+      previous: normalizeLegacyBenchAssignments(lineupBeforeAutosubs(previous)),
     });
     starters.set(
       target.memberId,

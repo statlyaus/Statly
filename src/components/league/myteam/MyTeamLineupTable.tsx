@@ -30,6 +30,7 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
     spotAction,
     tapSpot,
     handleRowClick,
+    lineupHeadingRef,
   } = team;
 
   const autosubTagByPlayerId = new Map<
@@ -55,7 +56,12 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
       className="overflow-hidden border border-border bg-card"
     >
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-        <h3 id="my-team-lineup-heading" className="heading-card text-foreground">
+        <h3
+          id="my-team-lineup-heading"
+          ref={lineupHeadingRef}
+          tabIndex={-1}
+          className="heading-card text-foreground outline-none"
+        >
           Round {round} lineup
         </h3>
         {selection ? (
