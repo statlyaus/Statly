@@ -56,18 +56,22 @@ describe('NineCategoryRankingsTable accessibility', () => {
     render(<NineCategoryRankingsTable players={[player]} />);
 
     const headers = screen.getAllByRole('columnheader').map((th) => th.textContent ?? '');
-    const categoryHeaders = headers.slice(6).map((text) => text.replace('avg/z', ''));
+    const categoryHeaders = headers.slice(4).map((text) => text.replace('avg/z', ''));
     expect(categoryHeaders).toEqual(
       REAL_DATA_NINE_CATEGORY_PRESET.map((key) => FANTASY_CATEGORIES[key].shortLabel)
     );
     expect(screen.getAllByTitle('Score Involvements').length).toBeGreaterThan(0);
   });
 
-  it('shows a missing stat as a dash, never as zero', () => {
+  it('leaves the box of a missing stat empty, never a dash, a word or zero', () => {
     render(<NineCategoryRankingsTable players={[player]} />);
 
     const cells = within(screen.getAllByRole('row')[1]).getAllByRole('cell');
-    expect(cells.at(-1)).toHaveTextContent('–');
+    const box = cells.at(-1)!.cloneNode(true) as HTMLElement;
+    // Only a screen reader is told in words.
+    expect(box.querySelector('.sr-only')).toHaveTextContent('not recorded');
+    box.querySelector('.sr-only')?.remove();
+    expect(box.textContent?.trim()).toBe('');
     expect(cells.at(-1)).not.toHaveTextContent('0.0');
   });
 
@@ -81,12 +85,12 @@ describe('NineCategoryRankingsTable accessibility', () => {
     expect(puntGoals).toHaveAttribute('aria-pressed', 'true');
     expect(puntGoals.querySelector('abbr')).toHaveClass('line-through');
 
-    // Beta moves from rank 2 to rank 1 (+1), Alpha moves from rank 1 to rank 2 (−1)
+    // Beta moves from rank 2 to rank 1 (up 1), Alpha moves from rank 1 to rank 2 (down 1)
     const rows = screen.getAllByRole('row');
     expect(within(rows[1]).getByText('Beta')).toBeInTheDocument();
-    expect(within(rows[1]).getByText('+1')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('up 1')).toBeInTheDocument();
     expect(within(rows[2]).getByText('Alpha')).toBeInTheDocument();
-    expect(within(rows[2]).getByText('−1')).toBeInTheDocument();
+    expect(within(rows[2]).getByText('down 1')).toBeInTheDocument();
 
     const resetButton = screen.getByRole('button', { name: 'Reset punts' });
     fireEvent.click(resetButton);
@@ -106,15 +110,16 @@ describe('NineCategoryRankingsTable accessibility', () => {
     expect(screen.getByText('Keep at least one active category.')).toBeInTheDocument();
   });
 
-  it('filters by DPP and minimum games, and toggles Per-game vs Z-score display', () => {
+  it('filters by dual position and minimum games, and toggles Per-game vs Z-score display', () => {
     render(<NineCategoryRankingsTable players={[player, secondPlayer]} />);
+    const table = () => within(screen.getByRole('table'));
 
-    const dppButton = screen.getByRole('button', { name: /DPP only/i });
+    const dppButton = screen.getByRole('button', { name: 'Dual position only' });
     expect(dppButton).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(dppButton);
     expect(dppButton).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('Beta')).toBeInTheDocument();
-    expect(screen.queryByText('Alpha')).not.toBeInTheDocument();
+    expect(table().getByText('Beta')).toBeInTheDocument();
+    expect(table().queryByText('Alpha')).not.toBeInTheDocument();
 
     // Minimum games 5+ excludes Beta (4 games)
     fireEvent.change(screen.getByLabelText('Minimum games'), { target: { value: '5' } });
@@ -122,10 +127,10 @@ describe('NineCategoryRankingsTable accessibility', () => {
 
     // Clear DPP filter -> Alpha (10 games) appears
     fireEvent.click(dppButton);
-    expect(screen.getByText('Alpha')).toBeInTheDocument();
+    expect(table().getByText('Alpha')).toBeInTheDocument();
 
     // Switch display to Z-score
-    const zScoreBtn = screen.getByRole('button', { name: 'Z-score' });
+    const zScoreBtn = screen.getByRole('button', { name: 'Z-scores' });
     fireEvent.click(zScoreBtn);
     expect(zScoreBtn).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('+0.5')).toBeInTheDocument();

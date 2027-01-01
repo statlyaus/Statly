@@ -4,7 +4,7 @@ import { cache, type ReactElement } from 'react';
 
 import { publicPageMetadata } from '@/app/siteMetadata';
 import { CalendarLinks } from '@/components/aflFixture/CalendarLinks';
-import { ClubGuernsey } from '@/components/aflFixture/ClubGuernsey';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import { ClubSeasonList } from '@/components/aflFixture/ClubSeasonList';
 import { YourClubButton } from '@/components/aflFixture/YourClubButton';
 import { ZoneNote } from '@/components/aflFixture/ZoneNote';
@@ -46,7 +46,7 @@ export default async function ClubFixturePage({ params }: Props): Promise<ReactE
     <FixtureShell>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="heading-page flex items-center gap-4">
-          <ClubGuernsey club={view.club} className="w-14 sm:w-16" />
+          <SketchJumper club={view.club} className="w-14 sm:w-16" />
           <span>
             {view.club} {view.season}
           </span>

@@ -8,7 +8,7 @@ import { getTeamAbbreviation, getTeamName } from '@/lib/teamLogos';
 import { cn } from '@/lib/utils';
 import type { LadderRow } from '@/server/aflFixture/loadMatch';
 
-import { ClubGuernsey } from './ClubGuernsey';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import { clubFixtureHref } from './fixtureLinks';
 import { useFixturePreferences } from './fixturePreferences';
 import { OutcomeBadge } from './PastMatchList';
@@ -70,7 +70,7 @@ export function LadderTable({ rows }: { readonly rows: readonly LadderRow[] }): 
                     focusOutline
                   )}
                 >
-                  <ClubGuernsey club={row.club} className="w-7" />
+                  <SketchJumper club={row.club} className="w-7" />
                   <span className="max-sm:sr-only">{row.club}</span>
                   <span aria-hidden="true" className="sm:hidden">
                     {getTeamAbbreviation(row.club)}

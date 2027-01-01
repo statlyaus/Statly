@@ -1,4 +1,4 @@
-import { JumperImage } from '@/components/ui/PremadeImage';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import { cn } from '@/lib/utils';
 
 import { DAWSON_SEASONS, DAWSON_TRADE } from './dawsonExample';
@@ -52,12 +52,7 @@ const note = 'absolute text-xs leading-tight font-semibold whitespace-nowrap sm:
 function SideTotal({ club, name, value, text }: (typeof SIDES)[number]) {
   return (
     <div className="flex items-center gap-3 text-sm leading-tight">
-      <JumperImage
-        src={`/brand/jumpers/${club.toLowerCase()}.webp`}
-        sizes="40px"
-        data-illustration=""
-        className="block h-auto w-10"
-      />
+      <SketchJumper club={club} className="w-10" />
       <span className="grid">
         <span className="text-muted-foreground">{club}</span>
         {name}

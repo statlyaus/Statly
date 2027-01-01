@@ -8,7 +8,8 @@
   height: 300px;
   margin-top: 24px;
 }
-.ct-jumpers img {
+.ct-jumpers svg {
+  --jumper-pen: 0.7;
   position: absolute;
   height: auto;
   max-width: none;
@@ -78,7 +79,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .ct-jumpers img {
+  .ct-jumpers svg {
     transition:
       left 0.65s cubic-bezier(0.3, 0.7, 0.2, 1),
       top 0.65s,

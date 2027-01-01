@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 
-import { SketchJumper } from '@/components/fantasyHome/SketchJumper';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import { badgeStyles } from '@/components/ui/controlStyles';
 import type {
   PracticeDraftPick,

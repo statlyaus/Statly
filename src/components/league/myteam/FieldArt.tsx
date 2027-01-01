@@ -1,77 +1,7 @@
-import { useId } from 'react';
-
-import type { Guernsey } from '@/lib/clubGuernseys';
-
 /**
- * Drawing for the lineup field: the oval and a club guernsey. Decorative only; the players and
+ * Drawing for the lineup field: the oval. Decorative only; the players and
  * spots on top are real buttons.
  */
-
-const BODY =
-  'M9 5 L16 2 L20 9 L24 2 L31 5 L37 15 Q32 17 31 22 L31 42 Q20 44 9 42 L9 22 Q8 17 3 15 Z';
-
-export function GuernseyIcon({
-  guernsey,
-  className = '',
-}: {
-  guernsey: Guernsey;
-  className?: string;
-}): React.JSX.Element {
-  const clipId = useId();
-  const { base, trim, accent = trim, pattern } = guernsey;
-  return (
-    <svg viewBox="0 0 40 46" aria-hidden="true" className={className}>
-      <defs>
-        <clipPath id={clipId}>
-          <path d={BODY} />
-        </clipPath>
-      </defs>
-      <g clipPath={`url(#${clipId})`}>
-        <rect width="40" height="46" fill={base} />
-        {pattern === 'hoops' ? (
-          <>
-            <rect y="17" width="40" height="5" fill={trim} />
-            <rect y="22" width="40" height="2" fill={accent} />
-            <rect y="30" width="40" height="5" fill={trim} />
-          </>
-        ) : null}
-        {pattern === 'band' ? (
-          <>
-            <rect y="19" width="40" height="3" fill={accent} />
-            <rect y="22" width="40" height="5" fill={trim} />
-            <rect y="27" width="40" height="3" fill={accent} />
-          </>
-        ) : null}
-        {pattern === 'stripes'
-          ? [11, 19, 27].map((x) => <rect key={x} x={x} width="4" height="46" fill={trim} />)
-          : null}
-        {pattern === 'sash' ? <path d="M6 4 L15 1 L38 40 L30 46 Z" fill={trim} /> : null}
-        {pattern === 'yoke' ? (
-          <>
-            <rect width="40" height="15" fill={trim} />
-            {accent !== trim ? <rect y="15" width="40" height="2" fill={accent} /> : null}
-          </>
-        ) : null}
-        {pattern === 'vee' ? (
-          <>
-            <path d="M0 8 L20 24 L40 8 L40 13 L20 29 L0 13 Z" fill={trim} />
-            {accent !== trim ? (
-              <path d="M0 13 L20 29 L40 13 L40 15 L20 31 L0 15 Z" fill={accent} />
-            ) : null}
-          </>
-        ) : null}
-        {pattern === 'halves' ? <rect x="20" width="20" height="46" fill={trim} /> : null}
-        {pattern === 'panels' ? (
-          <>
-            <rect width="15" height="46" fill={trim} />
-            <rect x="15" width="10" height="46" fill={accent} />
-          </>
-        ) : null}
-      </g>
-      <path d={BODY} fill="none" stroke="rgb(0 0 0 / 0.45)" strokeWidth="1.2" />
-    </svg>
-  );
-}
 
 const GRASS = {
   backgroundColor: '#2f7a31',
