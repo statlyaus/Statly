@@ -1,9 +1,15 @@
 'use client';
 
-import { ArrowLeft, EyeOff, Mail, Plus, Search, UserX } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, EyeOff, Mail, MoreHorizontal, Plus, Search, UserX } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 
-import { alertStyles, buttonStyles, fieldStyles, focusInset } from '@/components/ui/controlStyles';
+import {
+  alertStyles,
+  buttonStyles,
+  fieldStyles,
+  floatingStyles,
+  focusInset,
+} from '@/components/ui/controlStyles';
 import { useIsPhone } from '@/hooks/useIsPhone';
 import { cn } from '@/lib/utils';
 import {
@@ -13,17 +19,31 @@ import {
   type SocialReportReason,
 } from '@/types/social';
 
+import ChatAnnouncer from './ChatAnnouncer';
 import ChatMessageRow from './ChatMessageRow';
 import SocialBlockButton from './SocialBlockButton';
-import { assignMemberColours, formatSocialTime, memberColourIndex } from './SocialAuthor';
-import { isMessageContinuation, messageDay, TIMELINE_PAGE_HEIGHT } from './socialTimelineHelpers';
+import { assignMemberColours, ChatAvatar, memberColourIndex } from './SocialAuthor';
+import {
+  followsPause,
+  isMessageContinuation,
+  messageDay,
+  messageWhen,
+  TIMELINE_PAGE_HEIGHT,
+} from './socialTimelineHelpers';
 import { GIPHY_WEB_SDK_KEY } from './giphyClient';
 import GiphyPicker from './GiphyPicker';
+import NewMessagesLine from './NewMessagesLine';
 import SocialComposer from './SocialComposer';
+import { getSocialComposerDraftKey, type SocialComposerDraftScope } from './socialComposerDraft';
 import SocialReportButton from './SocialReportButton';
+import { menuItem } from './chatButtonStyles';
+import { useMenuDismiss } from './useMenuDismiss';
 import ShowNewButton from './ShowNewButton';
 import { useDirectMessages, type DirectConversationSummary } from './useDirectMessages';
+import UnsentMessageRow from './UnsentMessageRow';
 import { useTimelineScroll } from './useTimelineScroll';
+import { useUnreadDivider } from './useUnreadDivider';
+import { useUnsentMessages } from './useUnsentMessages';
 
 function formatPreview(conversation: DirectConversationSummary): string {
   const last = conversation.lastMessage;
@@ -45,6 +65,8 @@ export interface DirectMessagesPanelProps {
   canPublish: boolean;
   canManage: boolean;
   mutedUntil?: string | null;
+  /** The viewer's league member id, so their own reactions stand out. */
+  viewerMemberId?: string | null;
   mentionableMembers: readonly SocialMention[];
   onReportMessage: (
     messageId: string,
@@ -56,6 +78,8 @@ export interface DirectMessagesPanelProps {
   /** The open thread, when the page keeps it in its address. */
   conversationId?: string | null;
   onConversationChange?: (conversationId: string | null) => void;
+  /** A thread has its own header, so the tabs above make way for it. */
+  onThreadOpenChange?: (open: boolean) => void;
   compact?: boolean;
   active?: boolean;
 }
@@ -67,12 +91,14 @@ export default function DirectMessagesPanel({
   canPublish,
   canManage,
   mutedUntil,
+  viewerMemberId,
   mentionableMembers,
   onReportMessage,
   onReportCoach,
   onBlockCoach,
   conversationId,
   onConversationChange,
+  onThreadOpenChange,
   compact = false,
   active = true,
 }: DirectMessagesPanelProps): React.JSX.Element {
@@ -85,15 +111,21 @@ export default function DirectMessagesPanel({
     onConversationChange,
   });
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [coachQuery, setCoachQuery] = useState('');
-  const { scrollRef, onScroll, newCount, beforeLoadEarlier, jumpToLatest } = useTimelineScroll({
-    items: dm.messages,
-    visible: active,
-    loadingEarlier: dm.loadingEarlier,
-    followOwn: true,
+  const [threadOptionsOpen, setThreadOptionsOpen] = useState(false);
+  const threadTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const threadMenuRef = useRef<HTMLDivElement | null>(null);
+  useMenuDismiss({
+    open: threadOptionsOpen,
+    triggerRef: threadTriggerRef,
+    insideRefs: [threadMenuRef],
+    onClose: () => setThreadOptionsOpen(false),
   });
-
+  const [coachQuery, setCoachQuery] = useState('');
   const inThread = Boolean(dm.activeConversationId || dm.draftRecipient);
+  useEffect(() => {
+    onThreadOpenChange?.(inThread);
+    return () => onThreadOpenChange?.(false);
+  }, [inThread, onThreadOpenChange]);
   const isFormerMember = dm.activeConversation?.isFormerMember ?? false;
   const muted = Boolean(mutedUntil && new Date(mutedUntil).getTime() > Date.now());
   const otherCoach = dm.activeConversation?.otherCoach;
@@ -101,7 +133,48 @@ export default function DirectMessagesPanel({
   // A thread opened from its address can show before the list says whose it is.
   const recipientKnown = Boolean(dm.activeConversation ?? dm.draftRecipient);
   const canSendInThread = canPublish && !muted && !isFormerMember && recipientKnown;
+  const draftScope: SocialComposerDraftScope | undefined =
+    currentUserId && seasonId && recipientId
+      ? {
+          userId: currentUserId,
+          leagueId,
+          leagueSeasonId: seasonId,
+          surface: { type: 'direct-message', memberId: recipientId },
+        }
+      : undefined;
 
+  const { timeline, unsentById, add, retry, discard } = useUnsentMessages({
+    storageKey: draftScope ? `${getSocialComposerDraftKey(draftScope)}:unsent` : undefined,
+    messages: dm.messages,
+    send: async ({ content, key }) => {
+      try {
+        return await dm.sendMessage(content, key);
+      } catch (error) {
+        // The message itself shows this failure.
+        dm.clearSubmitError();
+        throw error;
+      }
+    },
+  });
+  const firstUnreadId = useUnreadDivider(
+    active && !dm.loadingMessages && dm.messages.length > 0 ? dm.activeConversationId : null,
+    dm.messages,
+    dm.activeConversation?.unread ?? 0
+  );
+  const { scrollRef, onScroll, newCount, away, beforeLoadEarlier, jumpToLatest } =
+    useTimelineScroll({
+      items: timeline,
+      visible: active,
+      loadingEarlier: dm.loadingEarlier,
+      followOwn: true,
+      onReachStart:
+        dm.messagesCursor && !dm.earlierError ? () => void dm.loadEarlierMessages() : undefined,
+    });
+
+  // A coach with no thread yet has only a team name to show.
+  const draftCoach = dm.draftRecipient
+    ? { userId: '', displayName: '', teamName: dm.draftRecipient.teamName }
+    : null;
   const threadTitle = dm.activeConversation
     ? dm.activeConversation.otherCoach.teamName || dm.activeConversation.otherCoach.displayName
     : (dm.draftRecipient?.teamName ?? 'Direct message');
@@ -145,54 +218,71 @@ export default function DirectMessagesPanel({
         aria-label={`Direct message with ${threadTitle}`}
         className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card text-foreground"
       >
-        <div className="flex flex-wrap items-center gap-x-2 border-b border-border bg-card px-3 py-2">
-          {/* The buttons drop to a line of their own when the coach's name would be squeezed. */}
-          <div className="flex min-w-0 flex-1 basis-64 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => dm.closeThread()}
-              className={cn(buttonStyles({ variant: 'ghost', size: 'sm' }), 'px-2')}
-              aria-label="Back to direct messages"
+        <div className="relative flex items-center gap-2.5 border-b border-border bg-card py-2 pl-1 pr-2">
+          <button
+            type="button"
+            onClick={() => {
+              setThreadOptionsOpen(false);
+              dm.closeThread();
+            }}
+            className={cn(buttonStyles({ variant: 'ghost' }), '-mr-1.5 size-11 px-0')}
+            aria-label="Back to direct messages"
+          >
+            <ChevronLeft className="size-5" aria-hidden="true" />
+          </button>
+          <ChatAvatar author={otherCoach ?? draftCoach} />
+          <div className="min-w-0 flex-1">
+            <h2
+              ref={headingRef}
+              tabIndex={-1}
+              className="truncate font-display text-sm font-bold text-foreground outline-none"
             >
-              <ArrowLeft className="size-4" aria-hidden="true" />
-              <span>Inbox</span>
-            </button>
-            <div className="min-w-0">
-              <h2
-                ref={headingRef}
-                tabIndex={-1}
-                className="truncate text-sm font-semibold text-foreground outline-none max-md:whitespace-normal max-md:break-words"
-              >
-                {threadTitle}
-              </h2>
+              {threadTitle}
+            </h2>
+            {threadSubtitle === threadTitle ? null : (
               <p className="truncate text-xs text-muted-foreground">{threadSubtitle}</p>
-            </div>
+            )}
           </div>
           {dm.activeConversationId ? (
-            <div className="ml-auto flex shrink-0 items-center gap-1 max-md:[&_button]:min-h-11">
+            <button
+              type="button"
+              ref={threadTriggerRef}
+              onClick={() => setThreadOptionsOpen((open) => !open)}
+              aria-expanded={threadOptionsOpen}
+              aria-label={`Options for ${threadTitle}`}
+              className={cn(buttonStyles({ variant: 'ghost' }), 'size-11 shrink-0 px-0')}
+            >
+              <MoreHorizontal className="size-5" aria-hidden="true" />
+            </button>
+          ) : null}
+          {dm.activeConversationId && threadOptionsOpen ? (
+            <div
+              ref={threadMenuRef}
+              className={cn(floatingStyles(), 'absolute right-2 top-full z-20 -mt-1 w-56 p-1.5')}
+            >
+              <button
+                type="button"
+                disabled={dm.hidingConversationId === dm.activeConversationId}
+                onClick={() => {
+                  setThreadOptionsOpen(false);
+                  if (dm.activeConversationId) void dm.hideConversation(dm.activeConversationId);
+                }}
+                className={menuItem}
+                aria-label={`Hide conversation with ${threadTitle}`}
+              >
+                <EyeOff className="size-4" aria-hidden="true" />
+                Hide
+              </button>
               {otherCoach?.memberId ? (
                 <SocialReportButton
+                  menu
                   label={threadTitle}
                   onReport={(reason, details) =>
                     onReportCoach(otherCoach.memberId ?? '', reason, details)
                   }
                 />
               ) : null}
-              <SocialBlockButton coach={otherCoach ?? null} onBlock={onBlockCoach} />
-              <button
-                type="button"
-                disabled={dm.hidingConversationId === dm.activeConversationId}
-                onClick={() => {
-                  if (dm.activeConversationId) {
-                    void dm.hideConversation(dm.activeConversationId);
-                  }
-                }}
-                className={cn(buttonStyles({ variant: 'ghost', size: 'sm' }), 'shrink-0')}
-                aria-label={`Hide conversation with ${threadTitle}`}
-              >
-                <EyeOff className="size-4" aria-hidden="true" />
-                <span>Hide</span>
-              </button>
+              <SocialBlockButton menu coach={otherCoach ?? null} onBlock={onBlockCoach} />
             </div>
           ) : null}
         </div>
@@ -213,7 +303,7 @@ export default function DirectMessagesPanel({
         <div className="relative min-h-0 flex-1">
           <div
             ref={scrollRef}
-            className={`h-full overflow-y-auto px-4 py-4 ${compact ? 'min-h-0' : `max-md:min-h-0 ${TIMELINE_PAGE_HEIGHT}`}`}
+            className={`h-full overflow-y-auto overscroll-contain px-4 py-4 ${compact ? 'min-h-0' : `max-md:min-h-0 ${TIMELINE_PAGE_HEIGHT}`}`}
             aria-busy={dm.loadingMessages || dm.loadingEarlier}
             onScroll={onScroll}
           >
@@ -266,7 +356,7 @@ export default function DirectMessagesPanel({
                   </button>
                 ) : null}
               </div>
-            ) : dm.messages.length === 0 ? (
+            ) : timeline.length === 0 ? (
               <div className="py-10 text-center text-sm text-muted-foreground">
                 <p className="font-medium text-foreground">Start a private conversation</p>
                 <p className="mt-1">
@@ -275,37 +365,57 @@ export default function DirectMessagesPanel({
               </div>
             ) : (
               <ol>
-                {dm.messages.map((message, index) => {
-                  const previous = dm.messages[index - 1];
+                {timeline.map((message, index) => {
+                  const previous = timeline[index - 1];
+                  const continuation = isMessageContinuation(message, previous);
+                  const unsent = unsentById.get(message.id);
+                  if (unsent) {
+                    return (
+                      <UnsentMessageRow
+                        key={message.id}
+                        message={unsent}
+                        continuation={continuation}
+                        onRetry={retry}
+                        onDiscard={discard}
+                      />
+                    );
+                  }
                   const currentDay = messageDay(message.createdAt);
                   const previousDay = previous ? messageDay(previous.createdAt) : null;
                   return (
-                    <ChatMessageRow
-                      key={message.id}
-                      message={message}
-                      day={currentDay === previousDay ? null : currentDay}
-                      continuation={isMessageContinuation(message, previous)}
-                      colourIndex={memberColourIndex(message.author, memberColours)}
-                      canManage={canManage}
-                      canEdit={canSendInThread}
-                      onReport={onReportMessage}
-                      onBlock={onBlockCoach}
-                      onRemove={dm.removeMessage}
-                      onEdit={dm.editMessage}
-                      onDelete={dm.deleteMessage}
-                    />
+                    <Fragment key={message.id}>
+                      {message.id === firstUnreadId ? <NewMessagesLine /> : null}
+                      <ChatMessageRow
+                        message={message}
+                        day={currentDay === previousDay ? null : currentDay}
+                        continuation={continuation && message.id !== firstUnreadId}
+                        named={false}
+                        timed={followsPause(message, previous)}
+                        colourIndex={memberColourIndex(message.author, memberColours)}
+                        canManage={canManage}
+                        canEdit={canSendInThread}
+                        onReport={onReportMessage}
+                        onBlock={onBlockCoach}
+                        onRemove={dm.removeMessage}
+                        onEdit={dm.editMessage}
+                        onDelete={dm.deleteMessage}
+                        onReact={dm.reactToMessage}
+                        viewerMemberId={viewerMemberId}
+                      />
+                    </Fragment>
                   );
                 })}
               </ol>
             )}
           </div>
-          <ShowNewButton count={newCount} noun="message" onClick={jumpToLatest} />
+          <ChatAnnouncer messages={dm.messages} active={active} />
+          <ShowNewButton count={newCount} away={away} noun="message" onClick={jumpToLatest} />
         </div>
 
         {!isFormerMember ? (
           <div
             className={cn(
-              'px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1',
+              'border-t border-border px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5',
               !compact && 'max-md:pb-2'
             )}
           >
@@ -322,20 +432,9 @@ export default function DirectMessagesPanel({
               maxLength={SOCIAL_MESSAGE_MAX_LENGTH}
               submitOnEnter
               compact={compact || isPhone}
-              draftScope={
-                currentUserId && seasonId && recipientId
-                  ? {
-                      userId: currentUserId,
-                      leagueId,
-                      leagueSeasonId: seasonId,
-                      surface: { type: 'direct-message', memberId: recipientId },
-                    }
-                  : undefined
-              }
+              draftScope={draftScope}
               disabled={!canSendInThread}
-              pending={dm.sending}
-              error={dm.submitError}
-              onDismissError={dm.clearSubmitError}
+              queued
               leadingAction={
                 GIPHY_WEB_SDK_KEY ? (
                   <GiphyPicker
@@ -353,9 +452,7 @@ export default function DirectMessagesPanel({
                   />
                 ) : undefined
               }
-              onSubmit={async (value, idempotencyKey) => {
-                await dm.sendMessage(value, idempotencyKey);
-              }}
+              onSubmit={add}
             />
           </div>
         ) : null}
@@ -368,50 +465,40 @@ export default function DirectMessagesPanel({
       aria-label="Direct messages"
       className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card text-foreground"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border bg-card px-3 py-2">
-        <p className="text-xs text-muted-foreground">Private chats with coaches in this league.</p>
+      <div className="flex min-h-[3.75rem] items-center justify-between gap-2 border-b border-border bg-card px-4 py-2">
+        {pickerOpen ? (
+          <label
+            htmlFor={`dm-coach-search-${leagueId}`}
+            className="font-display text-sm font-bold text-foreground"
+          >
+            Choose a coach
+          </label>
+        ) : (
+          <p className="text-sm text-muted-foreground">Private to you and one coach</p>
+        )}
         <button
           ref={newMessageRef}
           type="button"
-          onClick={() => setPickerOpen((open) => !open)}
-          aria-expanded={pickerOpen}
+          onClick={() => {
+            setPickerOpen(!pickerOpen);
+            setCoachQuery('');
+          }}
           className={buttonStyles({
-            variant: 'primary',
+            variant: pickerOpen ? 'ghost' : 'outline',
             size: 'sm',
             className: 'shrink-0 whitespace-nowrap',
           })}
         >
-          <Plus className="size-4" aria-hidden="true" />
-          <span>New message</span>
+          {pickerOpen ? null : <Plus className="size-4" aria-hidden="true" />}
+          {pickerOpen ? 'Cancel' : 'New message'}
         </button>
       </div>
 
       {pickerOpen ? (
-        <div className="border-b border-border bg-secondary/50 p-3 max-md:flex max-md:min-h-0 max-md:flex-col">
-          <div className="flex items-center justify-between gap-2">
-            <label
-              htmlFor={`dm-coach-search-${leagueId}`}
-              className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-            >
-              Choose a coach
-            </label>
-            <button
-              type="button"
-              onClick={() => {
-                setPickerOpen(false);
-                setCoachQuery('');
-              }}
-              className={buttonStyles({
-                variant: 'ghost',
-                size: 'sm',
-              })}
-            >
-              Cancel
-            </button>
-          </div>
-          <div className="relative mt-2">
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="relative px-4 py-3">
             <Search
-              className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute left-7 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
             <input
@@ -420,14 +507,14 @@ export default function DirectMessagesPanel({
               enterKeyHint="search"
               value={coachQuery}
               onChange={(event) => setCoachQuery(event.target.value)}
-              placeholder="Filter coaches by team name…"
-              className={cn(fieldStyles({ size: 'sm' }), 'pl-8')}
+              placeholder="Search by team name…"
+              className={cn(fieldStyles({ size: 'sm' }), 'pl-9')}
             />
           </div>
           {filteredCoaches.length === 0 ? (
-            <p className="mt-2 text-xs text-muted-foreground">No matching coaches found.</p>
+            <p className="px-4 py-3 text-sm text-muted-foreground">No matching coaches found.</p>
           ) : (
-            <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto max-md:max-h-none max-md:min-h-0">
+            <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">
               {filteredCoaches.map((coach) => (
                 <li key={coach.memberId}>
                   <button
@@ -441,16 +528,22 @@ export default function DirectMessagesPanel({
                         teamName: coach.teamName,
                       });
                     }}
-                    className={buttonStyles({
-                      variant: 'ghost',
-                      size: 'sm',
-                      className: 'w-full justify-between bg-card px-3 text-left font-medium',
-                    })}
+                    className={cn(
+                      'flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-muted/60 active:bg-muted disabled:opacity-60',
+                      focusInset
+                    )}
                   >
-                    <span className="min-w-0 truncate max-md:flex-1 max-md:whitespace-normal max-md:break-words">
+                    <ChatAvatar
+                      author={
+                        // A coach already written to shows their team's symbol.
+                        dm.conversations.find(
+                          ({ otherCoach }) => otherCoach.memberId === coach.memberId
+                        )?.otherCoach ?? { ...coach, userId: '', displayName: coach.teamName }
+                      }
+                    />
+                    <span className="min-w-0 break-words text-sm font-semibold text-foreground max-md:text-base">
                       {coach.teamName}
                     </span>
-                    <span className="text-xs text-muted-foreground">Message</span>
                   </button>
                 </li>
               ))}
@@ -459,7 +552,10 @@ export default function DirectMessagesPanel({
         </div>
       ) : null}
 
-      <div className="flex-1 overflow-y-auto px-1 py-2 max-md:min-h-0" aria-busy={dm.loadingList}>
+      <div
+        className={cn('flex-1 overflow-y-auto max-md:min-h-0', pickerOpen && 'hidden')}
+        aria-busy={dm.loadingList}
+      >
         {dm.listError ? (
           <div className={alertStyles({ tone: 'error', className: 'mb-3 p-3 text-sm' })}>
             <p role="alert" className="font-medium text-destructive-text">
@@ -497,25 +593,26 @@ export default function DirectMessagesPanel({
               const name = conversation.otherCoach.teamName || conversation.otherCoach.displayName;
               const preview = formatPreview(conversation);
               const timestamp = conversation.latestActivityAt
-                ? formatSocialTime(conversation.latestActivityAt)
+                ? messageWhen(conversation.latestActivityAt)
                 : null;
               return (
                 <li
                   key={conversation.id}
-                  className="flex items-stretch gap-1 transition-colors hover:bg-muted/60"
+                  className="group flex items-stretch transition-colors hover:bg-muted/60 active:bg-muted"
                 >
                   <button
                     ref={conversation.id === lastConversationId ? lastConversationRef : undefined}
                     type="button"
                     onClick={() => void dm.openConversation(conversation.id)}
                     className={cn(
-                      'flex min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2.5 text-left',
+                      'flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left',
                       focusInset
                     )}
                   >
+                    <ChatAvatar author={conversation.otherCoach} large />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className="truncate text-sm font-semibold text-foreground max-md:whitespace-normal max-md:break-words">
+                        <span className="truncate font-display text-[0.9375rem] font-bold text-foreground">
                           {name}
                         </span>
                         {conversation.isFormerMember ? (
@@ -524,14 +621,23 @@ export default function DirectMessagesPanel({
                           </span>
                         ) : null}
                       </div>
-                      <p className="mt-0.5 truncate text-xs text-muted-foreground">{preview}</p>
+                      <p
+                        className={cn(
+                          'mt-0.5 truncate text-sm',
+                          conversation.unread > 0
+                            ? 'font-semibold text-foreground'
+                            : 'text-muted-foreground'
+                        )}
+                      >
+                        {preview}
+                      </p>
                     </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
+                    <div className="flex shrink-0 flex-col items-end gap-1 self-start pt-0.5">
                       {timestamp ? (
                         <span className="text-xs text-muted-foreground">{timestamp}</span>
                       ) : null}
                       {conversation.unread > 0 ? (
-                        <span className="inline-flex min-h-5 min-w-5 items-center justify-center rounded-cut bg-product-accent px-1.5 text-xs font-bold text-product-accent-foreground">
+                        <span className="inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-product-accent px-1.5 text-xs font-bold text-product-accent-foreground">
                           <span className="sr-only">{conversation.unread} unread</span>
                           <span aria-hidden="true">
                             {conversation.unread > 99 ? '99+' : conversation.unread}
@@ -547,7 +653,8 @@ export default function DirectMessagesPanel({
                     aria-label={`Hide conversation with ${name}`}
                     title="Hide conversation"
                     className={cn(
-                      'inline-flex min-w-11 shrink-0 items-center justify-center px-2 text-muted-foreground transition hover:bg-secondary hover:text-foreground',
+                      // A phone hides a thread from the options inside it.
+                      'inline-flex w-11 shrink-0 items-center justify-center text-muted-foreground opacity-0 transition hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:hidden',
                       focusInset
                     )}
                   >

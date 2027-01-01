@@ -161,11 +161,12 @@ export default function LeagueSocialWidget({
               : 'pointer-events-none translate-y-full opacity-0 sm:translate-y-4 sm:scale-95'
           }`}
         >
-          <div className="flex min-h-16 shrink-0 items-center gap-3 px-4 pt-[env(safe-area-inset-top)]">
+          <div className="flex min-h-14 shrink-0 items-center gap-3 pl-4 pr-2 pt-[env(safe-area-inset-top)]">
             <div className="min-w-0 flex-1">
-              <h2 className="heading-card text-foreground">Chat</h2>
               <div className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-                <span className="truncate">{displayLeagueName ?? 'Current league'}</span>
+                <h2 className="heading-card truncate text-foreground">
+                  {displayLeagueName ?? 'League chat'}
+                </h2>
                 {connectionNotice !== 'hidden' ? (
                   <span
                     role="status"

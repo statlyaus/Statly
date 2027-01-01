@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { applyReaction, keepReactions } from '@/lib/socialReactions';
 import type {
   SocialConversationHideResult,
   SocialConversationList,
@@ -12,6 +13,8 @@ import type {
   SocialCursorPage,
   SocialGif,
   SocialMessage,
+  SocialReactionChange,
+  SocialReactionEmoji,
 } from '@/types/social';
 
 import { readApiData, sortMessages } from './socialApiData';
@@ -39,7 +42,7 @@ function mergeMessages(existing: SocialMessage[], incoming: SocialMessage[]): So
     byId.set(message.id, message);
   }
   for (const message of incoming) {
-    byId.set(message.id, message);
+    byId.set(message.id, keepReactions(message, byId.get(message.id)));
   }
   return sortMessages(Array.from(byId.values()));
 }
@@ -334,12 +337,16 @@ export function useDirectMessages({
 
   const sendMessage = useCallback(
     async (content: string, idempotencyKey: string, gif?: SocialGif) => {
-      // The coach may open another thread, or go back to the inbox, before the reply arrives.
+      // The coach may open another thread, or go back to the inbox, before this starts or is answered.
+      // A first message turns its draft into a conversation, which is still the same thread.
       const stillInThread = () =>
-        activeConversationIdRef.current === activeConversationId &&
-        draftRecipientRef.current === draftRecipient;
-      setSending(true);
-      setSubmitError(null);
+        activeConversationId
+          ? activeConversationIdRef.current === activeConversationId
+          : draftRecipient !== null && draftRecipientRef.current === draftRecipient;
+      if (stillInThread()) {
+        setSending(true);
+        setSubmitError(null);
+      }
       try {
         if (activeConversationId) {
           const response = await authenticatedFetch(
@@ -359,7 +366,7 @@ export function useDirectMessages({
             }));
           }
           void loadConversations({ silent: true });
-          return;
+          return result.message;
         }
 
         if (draftRecipient) {
@@ -381,10 +388,15 @@ export function useDirectMessages({
           if (stillInThread()) {
             // The recipient stays until the list has this conversation, so the box is still theirs.
             setActiveConversationId(result.conversationId);
-            setLoaded({ items: [result.message], cursor: null });
-            onConversationChange?.(result.conversationId);
+            setLoaded((current) => ({
+              ...current,
+              items: mergeMessages(current.items, [result.message]),
+            }));
+            // Messages sent in quick succession all answer here; only the first changes the address.
+            if (!activeConversationIdRef.current) onConversationChange?.(result.conversationId);
           }
           void loadConversations({ silent: true });
+          return result.message;
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Could not send direct message.';
@@ -411,7 +423,9 @@ export function useDirectMessages({
       const updated = await readApiData<SocialMessage>(response);
       setLoaded((current) => ({
         ...current,
-        items: current.items.map((message) => (message.id === updated.id ? updated : message)),
+        items: current.items.map((message) =>
+          message.id === updated.id ? keepReactions(updated, message) : message
+        ),
       }));
       void loadConversations({ silent: true });
     },
@@ -432,6 +446,23 @@ export function useDirectMessages({
     (messageId: string) =>
       changeMessage(`/messages/${encodeURIComponent(messageId)}`, { method: 'DELETE' }),
     [changeMessage]
+  );
+
+  const reactToMessage = useCallback(
+    async (messageId: string, emoji: SocialReactionEmoji, reacted: boolean) => {
+      const response = await authenticatedFetch(
+        `${socialUrl}/messages/${encodeURIComponent(messageId)}/reactions`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ emoji, reacted }),
+        },
+        currentUserId
+      );
+      const change = await readApiData<SocialReactionChange>(response);
+      setLoaded((current) => ({ ...current, items: applyReaction(current.items, change) }));
+    },
+    [currentUserId, socialUrl]
   );
 
   /** A commissioner's removal, with its reason. */
@@ -508,6 +539,7 @@ export function useDirectMessages({
     sendMessage,
     editMessage,
     deleteMessage,
+    reactToMessage,
     removeMessage,
     hideConversation,
     closeThread,

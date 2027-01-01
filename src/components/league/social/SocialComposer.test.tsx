@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { SocialComposerDraftScope } from './socialComposerDraft';
@@ -54,6 +55,47 @@ describe('SocialComposer', () => {
       callback(0);
       return 1;
     };
+  });
+
+  it('leaves the plain draft alone when a queued discussion message moves the box back to it', async () => {
+    const user = userEvent.setup();
+    const scope = {
+      userId: 'user-1',
+      leagueId: 'league-1',
+      leagueSeasonId: 'season-1',
+      surface: { type: 'league-chat' as const },
+    };
+    function Chat() {
+      const [discussing, setDiscussing] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setDiscussing(true)}>
+            Discuss
+          </button>
+          <SocialComposer
+            label="League message"
+            placeholder="Message"
+            submitLabel="Send message"
+            maxLength={1000}
+            submitOnEnter
+            compact
+            queued
+            draftScope={discussing ? { ...scope, discussion: { type: 'trade', id: 't' } } : scope}
+            onSubmit={() => setDiscussing(false)}
+          />
+        </>
+      );
+    }
+    const view = render(<Chat />);
+    const box = screen.getByRole('textbox', { name: 'League message' });
+    await user.type(box, 'my plain draft');
+    await user.click(screen.getByRole('button', { name: 'Discuss' }));
+    expect(box).toHaveValue('');
+    await user.type(box, 'nice trade{Enter}');
+    expect(box).toHaveValue('my plain draft');
+    view.unmount();
+    render(<Chat />);
+    expect(screen.getByRole('textbox', { name: 'League message' })).toHaveValue('my plain draft');
   });
 
   it('sends trimmed text with a stable attempt key and keeps Shift+Enter as a newline', async () => {
@@ -115,6 +157,8 @@ describe('SocialComposer', () => {
     await user.clear(input);
     await user.type(input, 'IME message');
     fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    // Safari has already ended the composition by now; only the key code says so.
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
     expect(onSubmit).not.toHaveBeenCalled();
 
     rendered.unmount();

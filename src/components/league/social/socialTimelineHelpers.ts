@@ -13,10 +13,30 @@ export function isNearBottom(element: HTMLElement): boolean {
   return element.scrollHeight - element.scrollTop - element.clientHeight <= BOTTOM_THRESHOLD_PX;
 }
 
-export function messageDay(value: string): string {
+/** The day heading over a run of messages: Today, Yesterday, then the date, with its year if not this one. */
+export function messageDay(value: string, now = new Date()): string {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return 'Unknown date';
-  return new Intl.DateTimeFormat('en-AU', { dateStyle: 'full' }).format(parsed);
+  if (parsed.toDateString() === now.toDateString()) return 'Today';
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (parsed.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return new Intl.DateTimeFormat('en-AU', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    ...(parsed.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+  }).format(parsed);
+}
+
+/** When a conversation last moved, short enough for a list: the time today, else the day or the date. */
+export function messageWhen(value: string, now = new Date()): string {
+  const day = messageDay(value, now);
+  const parsed = new Date(value);
+  if (day === 'Today') {
+    return new Intl.DateTimeFormat('en-AU', { timeStyle: 'short' }).format(parsed);
+  }
+  if (day === 'Yesterday' || Number.isNaN(parsed.getTime())) return day;
+  return new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short' }).format(parsed);
 }
 
 function messageAuthorKey(message: SocialMessage): string {
@@ -38,4 +58,11 @@ export function isMessageContinuation(message: SocialMessage, previous?: SocialM
     currentTime >= previousTime &&
     currentTime - previousTime <= MESSAGE_GROUP_WINDOW_MS
   );
+}
+
+/** Whether a message starts after a pause, so its time is worth showing even on the coach's own. */
+export function followsPause(message: SocialMessage, previous?: SocialMessage): boolean {
+  const gap =
+    new Date(message.createdAt).getTime() - new Date(previous?.createdAt ?? Number.NaN).getTime();
+  return !(gap <= MESSAGE_GROUP_WINDOW_MS);
 }
