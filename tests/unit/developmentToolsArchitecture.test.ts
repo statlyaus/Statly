@@ -48,6 +48,7 @@ describe('development tools architecture', () => {
             '--app-shell-max-width',
             '--draft-room-bar',
             '--phone-tab-bar',
+            '--page-bar',
             '--bottom-edge',
           ].includes(name)
       );

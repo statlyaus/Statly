@@ -1,6 +1,7 @@
 'use client';
 
 import { ChevronLeft, EyeOff, Mail, MoreHorizontal, Plus, Search, UserX } from 'lucide-react';
+import Link from 'next/link';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -21,7 +22,7 @@ import {
 import ChatAnnouncer from './ChatAnnouncer';
 import ChatMessageRow from './ChatMessageRow';
 import SocialBlockButton from './SocialBlockButton';
-import { assignMemberColours, ChatAvatar, memberColourIndex } from './SocialAuthor';
+import { assignMemberColours, ChatAvatar, coachTeamHref, memberColourIndex } from './SocialAuthor';
 import {
   followsPause,
   isMessageContinuation,
@@ -38,7 +39,11 @@ import SocialReportButton from './SocialReportButton';
 import { menuItem } from './chatButtonStyles';
 import { useMenuDismiss } from './useMenuDismiss';
 import ShowNewButton from './ShowNewButton';
-import { useDirectMessages, type DirectConversationSummary } from './useDirectMessages';
+import {
+  useDirectMessages,
+  type DirectConversationSummary,
+  type DraftDirectRecipient,
+} from './useDirectMessages';
 import UnsentMessageRow from './UnsentMessageRow';
 import { useTimelineScroll } from './useTimelineScroll';
 import { useUnreadDivider } from './useUnreadDivider';
@@ -79,6 +84,9 @@ export interface DirectMessagesPanelProps {
   onConversationChange?: (conversationId: string | null) => void;
   /** A thread has its own header, so the tabs above make way for it. */
   onThreadOpenChange?: (open: boolean) => void;
+  /** A coach to open a thread with straight away. */
+  requestedCoach?: DraftDirectRecipient | null;
+  onCoachRequested?: () => void;
   compact?: boolean;
   active?: boolean;
 }
@@ -98,6 +106,8 @@ export default function DirectMessagesPanel({
   conversationId,
   onConversationChange,
   onThreadOpenChange,
+  requestedCoach,
+  onCoachRequested,
   compact = false,
   active = true,
 }: DirectMessagesPanelProps): React.JSX.Element {
@@ -108,6 +118,15 @@ export default function DirectMessagesPanel({
     linkedConversationId: conversationId,
     onConversationChange,
   });
+  const { showInbox, startConversationWithCoach } = dm;
+  useEffect(() => {
+    if (!requestedCoach) return;
+    // Leaves any other coach's thread first, so nothing typed meanwhile goes to the wrong person, and
+    // an error shows in the list.
+    showInbox();
+    void startConversationWithCoach(requestedCoach);
+    onCoachRequested?.();
+  }, [onCoachRequested, requestedCoach, showInbox, startConversationWithCoach]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [threadOptionsOpen, setThreadOptionsOpen] = useState(false);
   const threadTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -173,6 +192,13 @@ export default function DirectMessagesPanel({
   const draftCoach = dm.draftRecipient
     ? { userId: '', displayName: '', teamName: dm.draftRecipient.teamName }
     : null;
+  const threadTeamHref = isFormerMember
+    ? null
+    : coachTeamHref(
+        leagueId,
+        otherCoach ??
+          (dm.draftRecipient ? { ...dm.draftRecipient, userId: '', displayName: '' } : null)
+      );
   const threadTitle = dm.activeConversation
     ? dm.activeConversation.otherCoach.teamName || dm.activeConversation.otherCoach.displayName
     : (dm.draftRecipient?.teamName ?? 'Direct message');
@@ -228,18 +254,31 @@ export default function DirectMessagesPanel({
           >
             <ChevronLeft className="size-5" aria-hidden="true" />
           </button>
-          <ChatAvatar author={otherCoach ?? draftCoach} />
-          <div className="min-w-0 flex-1">
-            <h2
-              ref={headingRef}
-              tabIndex={-1}
-              className="truncate font-display text-sm font-bold text-foreground outline-none"
-            >
-              {threadTitle}
-            </h2>
-            {threadSubtitle === threadTitle ? null : (
-              <p className="truncate text-xs text-muted-foreground">{threadSubtitle}</p>
-            )}
+          <div className="relative flex min-h-11 min-w-0 flex-1 items-center gap-2.5">
+            <ChatAvatar author={otherCoach ?? draftCoach} />
+            <div className="min-w-0 flex-1">
+              <h2
+                ref={headingRef}
+                tabIndex={-1}
+                className="truncate font-display text-sm font-bold text-foreground outline-none"
+              >
+                {threadTeamHref ? (
+                  // The link covers the symbol and both lines.
+                  <Link
+                    href={threadTeamHref}
+                    title={`${threadTitle} team page`}
+                    className="underline-offset-2 outline-none after:absolute after:inset-0 after:rounded-cut hover:underline focus-visible:after:outline-2 focus-visible:after:outline-ring"
+                  >
+                    {threadTitle}
+                  </Link>
+                ) : (
+                  threadTitle
+                )}
+              </h2>
+              {threadSubtitle === threadTitle ? null : (
+                <p className="truncate text-xs text-muted-foreground">{threadSubtitle}</p>
+              )}
+            </div>
           </div>
           {dm.activeConversationId ? (
             <button

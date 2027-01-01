@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import type React from 'react';
+import { preload } from 'react-dom';
 import LeaguePageClient from './LeaguePageClient';
 import { NotLeagueMember } from '@/components/league/NotLeagueMember';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { loadAuthorizedLeagueDetail } from '@/server/leagues/leagueDetail';
+import { leaguePlayersUrl } from '@/components/league/players/leaguePlayersUrl';
 import { toRoundChoice } from '@/components/league/roundChoice';
 import { opensOnFirstWaiverQuery } from '@/components/waivers/waiverFirstQuery';
 import {
@@ -59,6 +61,14 @@ export default async function LeaguePage({
   const roundChoice = toRoundChoice(
     new URLSearchParams({ round: String(query.round ?? ''), matchup: String(query.matchup ?? '') })
   );
+  if (userId && query.tab === 'players') {
+    // The players are too many to send with the page, so the browser asks for them straight away
+    // rather than once the tab's code has loaded.
+    preload(leaguePlayersUrl(id), {
+      as: 'fetch',
+      crossOrigin: 'anonymous',
+    });
+  }
   // The database is a city away, so nothing here waits for another read. Each loader checks the
   // viewer's membership itself, and a refused viewer gets none of the results.
   const [

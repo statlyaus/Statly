@@ -32,7 +32,6 @@ describe('public tables', () => {
 // are pinned here.
 const fantasyTables = [
   'src/app/(app)/drafts/history/[id]/DraftHistoryDetailViews.tsx',
-  'src/app/(app)/leagues/[id]/teams/[memberId]/page.tsx',
   'src/app/(app)/players/PlayersPageClient.tsx',
   'src/components/matchLogs/MatchLogGrid.tsx',
   'src/components/dashboard/ModularDashboard.tsx',

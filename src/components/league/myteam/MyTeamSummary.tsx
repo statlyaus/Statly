@@ -1,23 +1,19 @@
 'use client';
 
-import { ChevronRight } from 'lucide-react';
-import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
 
 import {
   CategoryBoxScore,
-  TeamMark,
   type BoxScoreCategory,
   type CategoryResult,
 } from '@/components/scores/MatchupScore';
 import { disclosureSummary } from '@/components/ui/Disclosure';
-import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
+import { buttonStyles } from '@/components/ui/controlStyles';
 import { compareCategoryValues } from '@/lib/leagues/categoryDirections';
 import { cn } from '@/lib/utils';
 import type { LeagueCategoryColumnDto } from '@/types/leaguePlayerStats';
 
 import {
-  describeRecord,
   formatWhen,
   type MatchupComparison,
   type MyTeamData,
@@ -26,68 +22,7 @@ import {
 import { FindPlayerLink } from './MyTeamTableParts';
 import type { summarizeLineup } from './myTeamLineup';
 
-/** The My Team header: this round's matchup, then the lineup's readiness, lock and save state. */
-
-export function MatchupStrip({
-  data,
-  leagueId,
-}: {
-  data: MyTeamData;
-  leagueId: string;
-}): React.JSX.Element | null {
-  const team = data.team;
-  const opponent = data.opponentTeam;
-  if (!team) return null;
-  return (
-    <div className="flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex min-w-0 items-center gap-3">
-        <TeamMark teamName={team.teamName} logoUrl={team.logoUrl} logoFraming={team.logoFraming} />
-        <div className="min-w-0">
-          <p className="truncate font-display text-lg font-bold leading-tight text-foreground max-md:whitespace-normal max-md:break-words">
-            {team.teamName}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {describeRecord(team) ?? 'No results yet'}
-          </p>
-        </div>
-      </div>
-      {opponent ? (
-        <div className="flex min-w-0 items-center gap-3 sm:justify-end">
-          <span className="text-xs font-semibold text-muted-foreground">vs</span>
-          <div className="min-w-0 sm:text-right">
-            <p className="truncate font-semibold text-foreground max-md:whitespace-normal max-md:break-words">
-              {opponent.teamName}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {describeRecord(opponent) ?? 'No results yet'}
-            </p>
-          </div>
-          <TeamMark
-            teamName={opponent.teamName}
-            logoUrl={opponent.logoUrl}
-            logoFraming={opponent.logoFraming}
-          />
-          <Link
-            href={`/leagues/${encodeURIComponent(leagueId)}?tab=matchups${
-              data.requestedRound ? `&round=${encodeURIComponent(String(data.requestedRound))}` : ''
-            }`}
-            className={`inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-cut px-2 text-sm font-semibold text-foreground hover:bg-muted ${focusOutline}`}
-          >
-            Matchup
-            <ChevronRight aria-hidden="true" className="size-4" />
-          </Link>
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          {data.context?.lockState === 'NO_MATCHUP'
-            ? 'No matchup this round'
-            : 'Opponent to be confirmed'}
-        </p>
-      )}
-    </div>
-  );
-}
-
+/** The lineup's readiness, lock and save state. */
 export function ReadinessRow({
   leagueId,
   data,
@@ -105,6 +40,8 @@ export function ReadinessRow({
   noFitSlots,
   onGoToRound,
   timeZone,
+  viewOnly = false,
+  children,
 }: {
   leagueId: string;
   data: MyTeamData;
@@ -122,7 +59,10 @@ export function ReadinessRow({
   onFill: () => void;
   onGoToRound: (round: number) => void;
   timeZone?: string;
-}): React.JSX.Element {
+  /** Another coach's team: only what is worth knowing about it, nothing to act on. */
+  viewOnly?: boolean;
+  children?: ReactNode;
+}): React.JSX.Element | null {
   const lockState = data.context?.lockState ?? null;
   const flagged = data.rosterPlayers.filter(
     (player) => selectedIds.has(player.playerId) && (player.bye || player.injury?.blocksSelection)
@@ -160,10 +100,21 @@ export function ReadinessRow({
   const notes: string[] = [];
   if (lockState === 'TIMING_UNAVAILABLE') {
     notes.push(
-      "Official AFL match times aren't available right now, so we can't tell which players have started. Changes are paused until they're back."
+      `Official AFL match times aren't available right now, so we can't tell which players have started.${viewOnly ? '' : " Changes are paused until they're back."}`
     );
   }
-  if (!data.savedRound && data.defaultSource === 'CARRIED') {
+  if (viewOnly && !data.savedRound && data.defaultSource) {
+    const started =
+      lockState === 'LOCKED' ||
+      Boolean(data.context?.startsAt && new Date(data.context.startsAt) <= new Date());
+    notes.push(
+      started
+        ? 'No lineup is saved for this round. This is a guess from the squad they have now.'
+        : data.defaultSource === 'CARRIED'
+          ? `Not confirmed yet. This is their Round ${data.carriedFromRound ?? data.requestedRound - 1} team, gaps filled by position.`
+          : 'Not confirmed yet. This is picked by position from their fit players.'
+    );
+  } else if (!data.savedRound && data.defaultSource === 'CARRIED') {
     notes.push(
       `Default: your Round ${data.carriedFromRound ?? data.requestedRound - 1} team, gaps filled by position. Used automatically unless you change it.`
     );
@@ -183,72 +134,84 @@ export function ReadinessRow({
     );
   }
 
+  if (viewOnly && notes.length === 0) return null;
   return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
-          {status}
-          <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-            <div className="flex gap-1">
-              <dt className="text-muted-foreground">On field</dt>
-              <dd className="font-semibold tabular-nums text-foreground">
-                {summary.onField} of {summary.fieldSpots}
-              </dd>
-            </div>
-            {summary.interchangeSpots > 0 ? (
+    <section aria-label="Lineup readiness" className="overflow-hidden border border-border bg-card">
+      {viewOnly ? null : (
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
+            {status}
+            <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
               <div className="flex gap-1">
-                <dt className="text-muted-foreground">Interchange</dt>
+                <dt className="text-muted-foreground">On field</dt>
                 <dd className="font-semibold tabular-nums text-foreground">
-                  {summary.interchange} of {summary.interchangeSpots}
+                  {summary.onField} of {summary.fieldSpots}
                 </dd>
               </div>
-            ) : null}
-            {flagged > 0 ? (
+              {summary.interchangeSpots > 0 ? (
+                <div className="flex gap-1">
+                  <dt className="text-muted-foreground">Interchange</dt>
+                  <dd className="font-semibold tabular-nums text-foreground">
+                    {summary.interchange} of {summary.interchangeSpots}
+                  </dd>
+                </div>
+              ) : null}
+              {flagged > 0 ? (
+                <div className="flex gap-1">
+                  <dt className="text-muted-foreground">Bye or injured</dt>
+                  <dd className="font-semibold tabular-nums text-destructive-text">{flagged}</dd>
+                </div>
+              ) : null}
               <div className="flex gap-1">
-                <dt className="text-muted-foreground">Bye or injured</dt>
-                <dd className="font-semibold tabular-nums text-destructive-text">{flagged}</dd>
+                <dt className="sr-only">Lock</dt>
+                <dd className="text-muted-foreground">{lockText}</dd>
               </div>
+            </dl>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            {saveText ? (
+              <p
+                role="status"
+                className={`text-xs ${dirty ? 'font-semibold text-warning-text' : 'text-muted-foreground'}`}
+              >
+                {saveText}
+              </p>
             ) : null}
-            <div className="flex gap-1">
-              <dt className="sr-only">Lock</dt>
-              <dd className="text-muted-foreground">{lockText}</dd>
-            </div>
-          </dl>
+            {editable && canReplace ? (
+              <button type="button" onClick={onReplace} className={buttonStyles()}>
+                Replace bye and injured
+              </button>
+            ) : null}
+            {editable && canFill ? (
+              <button
+                type="button"
+                onClick={onFill}
+                className={buttonStyles({ variant: 'primary' })}
+              >
+                Fill empty spots
+              </button>
+            ) : null}
+            {!editable &&
+            firstEditableRound !== null &&
+            firstEditableRound !== data.requestedRound ? (
+              <button
+                type="button"
+                onClick={() => onGoToRound(firstEditableRound)}
+                className={buttonStyles({ variant: 'primary' })}
+              >
+                Set Round {firstEditableRound} team
+              </button>
+            ) : null}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {saveText ? (
-            <p
-              role="status"
-              className={`text-xs ${dirty ? 'font-semibold text-warning-text' : 'text-muted-foreground'}`}
-            >
-              {saveText}
-            </p>
-          ) : null}
-          {editable && canReplace ? (
-            <button type="button" onClick={onReplace} className={buttonStyles()}>
-              Replace bye and injured
-            </button>
-          ) : null}
-          {editable && canFill ? (
-            <button type="button" onClick={onFill} className={buttonStyles({ variant: 'primary' })}>
-              Fill empty spots
-            </button>
-          ) : null}
-          {!editable &&
-          firstEditableRound !== null &&
-          firstEditableRound !== data.requestedRound ? (
-            <button
-              type="button"
-              onClick={() => onGoToRound(firstEditableRound)}
-              className={buttonStyles({ variant: 'primary' })}
-            >
-              Set Round {firstEditableRound} team
-            </button>
-          ) : null}
-        </div>
-      </div>
+      )}
       {notes.length > 0 ? (
-        <p className="border-t border-border px-4 py-2 text-sm text-muted-foreground">
+        <p
+          className={cn(
+            'px-4 py-2.5 text-sm text-muted-foreground',
+            !viewOnly && 'border-t border-border'
+          )}
+        >
           {notes.join(' ')}
           {noFitSlots.map((slot) => (
             <Fragment key={slot}>
@@ -258,7 +221,8 @@ export function ReadinessRow({
           ))}
         </p>
       ) : null}
-    </>
+      {children}
+    </section>
   );
 }
 

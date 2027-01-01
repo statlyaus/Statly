@@ -15,11 +15,14 @@ import { LAST_LEAGUE_ID_COOKIE, readCookieValue } from '@/lib/uiPreferences';
 import type { SocialDiscussionContext, SocialMessage } from '@/types/social';
 
 import type { LeagueSocialView } from './LeagueSocialShell';
+import type { DraftDirectRecipient } from './useDirectMessages';
 
 export interface OpenLeagueSocialWidgetOptions {
   leagueId?: string;
   view?: LeagueSocialView;
   context?: SocialDiscussionContext;
+  /** Opens a direct message with this coach. */
+  coach?: DraftDirectRecipient;
 }
 
 export type LeagueSocialWidgetMode = 'closed' | 'open' | 'minimized';
@@ -41,6 +44,9 @@ export interface LeagueSocialWidgetController {
   hasOpened: boolean;
   view: LeagueSocialView;
   composerContext: SocialDiscussionContext | null;
+  /** The coach to open a direct message with, until the thread has opened. */
+  requestedCoach: DraftDirectRecipient | null;
+  clearRequestedCoach: () => void;
   open: (options?: OpenLeagueSocialWidgetOptions) => void;
   close: () => void;
   minimize: () => void;
@@ -109,6 +115,7 @@ export function LeagueSocialWidgetProvider({
   const [launcherSlot, setLauncherSlot] = useState<HTMLElement | null>(null);
   const [boundComposerContext, setBoundComposerContext] =
     useState<LeagueBoundComposerContext | null>(null);
+  const [requestedCoach, setRequestedCoach] = useState<DraftDirectRecipient | null>(null);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -128,6 +135,7 @@ export function LeagueSocialWidgetProvider({
   const open = useCallback(
     (options: OpenLeagueSocialWidgetOptions = {}) => {
       if (options.leagueId) setRequestedLeagueId(options.leagueId);
+      setRequestedCoach(options.coach ?? null);
       if (options.context) {
         const contextLeagueId = options.leagueId ?? leagueId;
         setBoundComposerContext(
@@ -146,6 +154,7 @@ export function LeagueSocialWidgetProvider({
   const close = useCallback(() => setMode('closed'), []);
   const minimize = useCallback(() => setMode('minimized'), []);
   const clearComposerContext = useCallback(() => setBoundComposerContext(null), []);
+  const clearRequestedCoach = useCallback(() => setRequestedCoach(null), []);
   const setLeagueContext = useCallback((nextLeagueId: string | null, name?: string) => {
     setRegisteredLeague(nextLeagueId ? { leagueId: nextLeagueId, name } : null);
   }, []);
@@ -156,6 +165,7 @@ export function LeagueSocialWidgetProvider({
 
   useEffect(() => {
     setBoundComposerContext((current) => (current?.leagueId === leagueId ? current : null));
+    setRequestedCoach(null);
   }, [leagueId]);
 
   const value = useMemo<LeagueSocialWidgetController>(
@@ -166,6 +176,8 @@ export function LeagueSocialWidgetProvider({
       hasOpened,
       view,
       composerContext,
+      requestedCoach,
+      clearRequestedCoach,
       open,
       close,
       minimize,
@@ -176,6 +188,8 @@ export function LeagueSocialWidgetProvider({
     }),
     [
       clearComposerContext,
+      clearRequestedCoach,
+      requestedCoach,
       close,
       composerContext,
       hasOpened,

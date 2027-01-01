@@ -1,68 +1,66 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import LeagueTeamRosterPage from '@/app/(app)/leagues/[id]/teams/[memberId]/page';
+import LeagueTeamPage from '@/app/(app)/leagues/[id]/teams/[memberId]/page';
 
-const mocks = vi.hoisted(() => ({ roster: vi.fn(), standings: vi.fn() }));
+const mocks = vi.hoisted(() => ({ team: vi.fn(), detail: vi.fn(), digest: vi.fn() }));
 
-vi.mock('next/navigation', () => ({ notFound: vi.fn() }));
-vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('NEXT_NOT_FOUND');
+  },
+  redirect: (url: string) => {
+    throw new Error(`redirect:${url}`);
+  },
+}));
 vi.mock('@/lib/serverAuth', () => ({
   getAuthenticatedUserIdFromServerContext: async () => 'user-1',
 }));
 vi.mock('@/server/leagues/memberLeagueOptions', () => ({ loadMemberLeagueOptions: vi.fn() }));
-vi.mock('@/server/leagues/teamRosterReadModel', () => ({
-  loadAuthorizedLeagueTeamRoster: mocks.roster,
+vi.mock('@/server/leagues/leagueDetail', () => ({ loadAuthorizedLeagueDetail: mocks.detail }));
+vi.mock('@/server/leagues/trades/tradeReadModel', () => ({
+  loadAuthorizedLeagueTradeDigest: mocks.digest,
 }));
-vi.mock('@/server/leagues/standingsHistoryLoader', () => ({
-  loadLeagueStandingsHistory: mocks.standings,
+vi.mock('@/server/leagues/teamRosterReadModel', () => ({
+  loadAuthorizedLeagueTeamRoster: mocks.team,
+}));
+vi.mock('@/app/(app)/leagues/[id]/teams/[memberId]/LeagueTeamPageClient', () => ({
+  default: ({ viewedTeam }: { viewedTeam: { memberId: string; teamName: string } }) => (
+    <p>{`${viewedTeam.teamName} (${viewedTeam.memberId})`}</p>
+  ),
 }));
 
-const renderTeam = async () =>
-  render(
-    await LeagueTeamRosterPage({
-      params: Promise.resolve({ id: 'league-1', memberId: 'member-2' }),
-    })
-  );
+const openTeam = () =>
+  LeagueTeamPage({ params: Promise.resolve({ id: 'league-1', memberId: 'member-2' }) });
+const team = (isYours: boolean) => ({
+  ok: true,
+  roster: { memberId: 'member-2', teamName: 'Hard Ball Gets', isYours, players: [] },
+});
 
 describe('league team page', () => {
   beforeEach(() => {
-    mocks.roster.mockResolvedValue({
+    mocks.team.mockResolvedValue(team(false));
+    mocks.detail.mockResolvedValue({
       ok: true,
-      roster: { memberId: 'member-2', teamName: 'Hard Ball Gets', isYours: false, players: [] },
+      league: { id: 'league-1', name: 'Footy League', ownerId: 'user-9' },
+      members: [],
     });
+    mocks.digest.mockResolvedValue(null);
   });
 
-  it('shows the ladder place and record, and leads to the team’s current matchup', async () => {
-    mocks.standings.mockResolvedValue({
-      teams: [
-        { memberId: 'member-3', teamName: 'Goal Square Gang' },
-        {
-          memberId: 'member-2',
-          rank: 2,
-          played: 3,
-          wins: 2,
-          losses: 1,
-          draws: 0,
-          upcoming: { round: 4, opponentId: 'member-3', status: 'SCHEDULED' },
-          results: [{ round: 4, matchupId: 'm-4' }],
-        },
-      ],
-    });
-    await renderTeam();
-
-    expect(screen.getByText(/^2nd of 2 · 2–1 · 0 rostered players$/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Round 4 v Goal Square Gang' })).toHaveAttribute(
-      'href',
-      '/leagues/league-1?tab=matchups&round=4&matchup=m-4'
-    );
+  it('shows another coach’s team, with or without the trade count', async () => {
+    mocks.digest.mockRejectedValue(new Error('down'));
+    render(await openTeam());
+    expect(screen.getByText('Hard Ball Gets (member-2)')).toBeInTheDocument();
   });
 
-  it('still shows the roster when the ladder does not load', async () => {
-    mocks.standings.mockRejectedValue(new Error('down'));
-    await renderTeam();
+  it('sends a coach to My Team for their own', async () => {
+    mocks.team.mockResolvedValue(team(true));
+    await expect(openTeam()).rejects.toThrow('redirect:/leagues/league-1?tab=lineup');
+  });
 
-    expect(screen.getByRole('heading', { name: 'Hard Ball Gets' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /^Round/ })).not.toBeInTheDocument();
+  it('has no page for a team that is not in the league', async () => {
+    mocks.team.mockResolvedValue({ ok: false, status: 'not-found' });
+    await expect(openTeam()).rejects.toThrow('NEXT_NOT_FOUND');
   });
 });

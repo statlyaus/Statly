@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   queryRaw: vi.fn(),
   findPlayersLockedForMove: vi.fn(),
   memberFindMany: vi.fn(),
+  memberFindFirst: vi.fn(),
   matchupFindFirst: vi.fn(),
   normalizeLegacyBenchAssignments: vi.fn(),
   resolveCurrentCompetitionRoundNumber: vi.fn(),
@@ -68,7 +69,7 @@ vi.mock('@/lib/prisma', () => ({
     leagueLineup: { findFirst: mocks.lineupFindFirst, findMany: mocks.lineupFindMany },
     leagueStanding: { findMany: mocks.standingFindMany },
     $queryRaw: mocks.queryRaw,
-    leagueMember: { findMany: mocks.memberFindMany },
+    leagueMember: { findMany: mocks.memberFindMany, findFirst: mocks.memberFindFirst },
     leagueMatchup: { findFirst: mocks.matchupFindFirst },
     injuryListSnapshot: { findFirst: mocks.injurySnapshotFindFirst },
     injuryListEntry: { findMany: mocks.injuryEntryFindMany },
@@ -251,6 +252,7 @@ describe('lineup round route timing failures', () => {
       expect(mocks.synchronizeLineupPlayerLocks).toHaveBeenCalledWith({
         players: [],
         gameStartsByPlayerId,
+        persist: true,
       })
     );
   });
@@ -1624,5 +1626,80 @@ describe('round category scores before the matchup is final', () => {
     await pending;
 
     expect(mocks.loadLeagueMatchupReadModel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("another team's lineup", () => {
+  const view = (memberId: string) =>
+    GET(
+      new NextRequest(`http://localhost/api/leagues/league-1/lineups/2?memberId=${memberId}`),
+      params
+    );
+
+  beforeEach(() => {
+    mocks.getAuthenticatedUserId.mockResolvedValue('user-1');
+    mocks.getLeagueMembershipAccess.mockResolvedValue({
+      isMember: true,
+      memberId: 'member-1',
+      canManage: true,
+    });
+    mocks.resolveRequestedLineupRound.mockReturnValue(2);
+    mocks.memberFindFirst.mockResolvedValue({ id: 'member-2' });
+    mocks.loadMemberLineup.mockResolvedValue(null);
+  });
+
+  it('reads the squad of the team asked for, and offers nothing that manages the league', async () => {
+    const response = await view('member-2');
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.canManageCompetition).toBe(false);
+    expect(mocks.rosterFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { leagueId: 'league-1', memberId: 'member-2' } })
+    );
+    expect(mocks.findPlayersLockedForMove).not.toHaveBeenCalled();
+  });
+
+  it('refuses a team that is not active in this league', async () => {
+    mocks.memberFindFirst.mockResolvedValue(null);
+    const response = await view('member-of-another-league');
+
+    expect(response.status).toBe(404);
+    expect(mocks.memberFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: 'member-of-another-league',
+          leagueId: 'league-1',
+          isActive: true,
+        }),
+      })
+    );
+    expect(mocks.rosterFindMany).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing, even once the round has started with no lineup saved', async () => {
+    mocks.loadMemberLineupRoundContext.mockResolvedValue({
+      source: 'PUBLISHED',
+      round: 2,
+      aflRound: 17,
+      phase: 'REGULAR',
+      roundStatus: 'LOCKED',
+      startsAt: new Date('2026-01-01T09:00:00.000Z'),
+      fallbackLockAt: null,
+      lockAt: null,
+      lockState: 'LOCKED',
+      opponent: null,
+    });
+    expect((await view('member-2')).status).toBe(200);
+    mocks.loadMemberLineup.mockResolvedValue({ round: 2, players: [], autosubs: [] });
+    expect((await view('member-2')).status).toBe(200);
+
+    expect(mocks.ensureDefaultLineups).not.toHaveBeenCalled();
+    expect(mocks.loadMemberLineup).toHaveBeenCalledWith(
+      expect.objectContaining({ memberId: 'member-2', persist: false })
+    );
+    expect(mocks.synchronizeLineupPlayerLocks).toHaveBeenCalledOnce();
+    expect(mocks.synchronizeLineupPlayerLocks).toHaveBeenCalledWith(
+      expect.objectContaining({ persist: false })
+    );
   });
 });

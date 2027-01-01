@@ -294,6 +294,12 @@ The matchup read model (`loadLeagueMatchupReadModel`) returns the viewer's own m
 `?matchup=<id>` returns another matchup of the same round and active fixture; any other id is ignored.
 `leagueMatchups` lists every two-team matchup of the round, scored the same way as the open card.
 Every league member can therefore see every team's lineup for the round, before lock as well as after.
+
+A team's page (`/leagues/[id]/teams/[memberId]`) is My Team with nothing to change and a Trade button for
+each player. It reads `GET /api/leagues/[id]/lineups/[round]?memberId=`, which never writes to the team
+being viewed: no default lineup is saved, no lock is stored. A coach's own team page goes to My Team.
+Recent results and category ranks come from `GET /api/leagues/[id]/teams/[memberId]/insights`, asked for
+after the lineup so they never hold it up.
 Each player row also carries his AFL club and `game`: a bye, or the opponent, state and start time.
 A score is present only once a final result is stored (`playerGames.ts`), because Footywire has no
 in-game score.

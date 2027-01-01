@@ -92,7 +92,11 @@ export interface StandingsHistory {
   finalsTeams: number;
 }
 
-function resultFor(matchup: StandingsMatchupInput, memberId: string): ResultLetter | null {
+/** A finished matchup's result from one team's side; null until it is final. */
+export function resultFor(
+  matchup: Omit<StandingsMatchupInput, 'round' | 'phase' | 'byeMemberId'>,
+  memberId: string
+): ResultLetter | null {
   if (matchup.status !== 'FINAL') return null;
   if (matchup.winnerMemberId) return matchup.winnerMemberId === memberId ? 'W' : 'L';
   if (isDoubleForfeit(matchup)) return 'L';

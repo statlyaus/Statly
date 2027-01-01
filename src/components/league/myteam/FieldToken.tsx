@@ -1,139 +1,122 @@
 import { Lock } from 'lucide-react';
 
+import { useVisitorZone } from '@/components/aflFixture/fixtureTime';
 import { badgeStyles, focusOutline } from '@/components/ui/controlStyles';
-
 import { SketchJumper } from '@/components/ui/SketchJumper';
+import { cn } from '@/lib/utils';
+
 import type { TokenView } from './lineupFieldTokens';
+import { gameText } from './myTeamHelpers';
 
-type Surface = 'grass' | 'card';
-
-function surname(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  return parts.length > 1 ? parts.slice(1).join(' ') : name;
+/** "L. Half-Back": short enough for the ground, and tells two players with one surname apart. */
+function shortName(name: string): { initial: string; surname: string } {
+  const [first, ...rest] = name.trim().split(/\s+/);
+  return rest.length > 0
+    ? { initial: `${first.charAt(0)}.`, surname: rest.join(' ') }
+    : { initial: '', surname: name };
 }
 
-/** A board row under the oval: utility, interchange or bench. */
-export function StripRow({
-  title,
-  note,
-  views,
-  dim,
-  empty,
+/** OUT, BYE, POS or TEST, drawn by CSS so the button's own label is the only name it has. */
+export function FlagBadge({
+  flag,
+  className,
 }: {
-  title: string;
-  note: string;
-  views: TokenView[];
-  dim: (view: TokenView) => boolean;
-  empty?: string;
+  flag: TokenView['flag'];
+  className?: string;
 }): React.JSX.Element | null {
-  if (views.length === 0 && !empty) return null;
+  if (!flag) return null;
   return (
-    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2 max-md:gap-1 px-3 py-2">
-      <div>
-        <h4 className="text-xs font-semibold text-foreground">{title}</h4>
-        <p className="text-[0.6875rem] text-muted-foreground">{note}</p>
-      </div>
-      {views.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{empty}</p>
-      ) : (
-        <ul className="grid grid-cols-4 gap-1 max-md:grid-cols-[repeat(auto-fill,minmax(3.25rem,1fr))]">
-          {views.map((view) => (
-            <li key={view.key}>
-              <Token view={view} surface="card" dimmed={dim(view)} />
-            </li>
-          ))}
-        </ul>
+    <span
+      aria-hidden="true"
+      data-glyph={flag.text}
+      className={cn(
+        'before:content-[attr(data-glyph)]',
+        badgeStyles({ tone: flag.tone, size: 'xs' }),
+        className
       )}
-    </div>
+    />
   );
 }
 
-/** One player or empty spot: a guernsey (or dashed circle), flags and a surname pill. */
-export function Token({
-  view,
-  surface,
-  dimmed,
-}: {
-  view: TokenView;
-  surface: Surface;
-  dimmed: boolean;
-}): React.JSX.Element {
-  const onGrass = surface === 'grass';
-  const pill = view.selected
-    ? 'bg-warning text-warning-foreground'
-    : view.target
-      ? 'bg-card text-foreground ring-2 ring-product-ring'
-      : onGrass
-        ? view.player
-          ? 'bg-card text-foreground'
-          : 'bg-foreground text-background'
-        : 'text-foreground';
+/**
+ * One player or empty spot on the ground: a jumper with the name and game straight on the grass. The
+ * one in view is on a white card. Sizes follow the ground's width (`cqw`), so a phone shows the same
+ * picture without each player's game.
+ */
+export function Token({ view, dimmed }: { view: TokenView; dimmed: boolean }): React.JSX.Element {
+  const timeZone = useVisitorZone();
+  const shown = view.selected || view.focused;
+  const name = view.player ? shortName(view.player.name) : { initial: '', surname: 'Empty' };
   return (
     <button
       type="button"
       aria-label={view.label}
-      aria-pressed={view.selected}
+      aria-pressed={shown}
       disabled={view.disabled}
       onClick={view.onClick}
-      className={`group relative flex w-full flex-col items-center rounded-cut pt-2.5 ${focusOutline} disabled:cursor-default ${
-        onGrass ? 'focus-visible:outline-background' : ''
-      }`}
+      className={cn(
+        'group rounded-cut focus-visible:outline-background disabled:cursor-default',
+        focusOutline
+      )}
     >
-      {/* The Swap/Here badge and the empty spot's line letters repeat what the button's label already
-          says. They are drawn by CSS from a data attribute, not as text, so axe's label-in-name check
-          sees only "Empty" or the surname, both inside the name. */}
-      {view.target ? (
-        <span
-          aria-hidden="true"
-          data-glyph={view.target === 'swap' ? 'Swap' : 'Here'}
-          className={`absolute left-1/2 top-0 z-10 -translate-x-1/2 before:content-[attr(data-glyph)] ${badgeStyles({ tone: 'brand', size: 'xs' })}`}
-        />
-      ) : null}
-      <span className="relative flex h-9 items-center justify-center">
-        {view.player ? (
-          // Keyed by player, so a swap or a move off the bench draws the new guernsey in rather
-          // than changing it in place, and people can follow where a player went (Apple,
-          // Collections). Nothing moves with reduced motion.
-          <SketchJumper
-            key={view.player.playerId}
-            club={view.player.club}
-            className={`w-7 drop-shadow motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-75 motion-safe:duration-200 motion-safe:transition-transform ${
-              view.selected ? 'motion-safe:scale-110' : 'motion-safe:group-hover:scale-105'
-            } ${dimmed ? 'opacity-40' : ''}`}
-          />
-        ) : (
-          <span
-            aria-hidden="true"
-            data-glyph={view.slot}
-            className={`flex size-8 items-center justify-center rounded-full border-2 border-dashed text-[0.6875rem] font-bold before:content-[attr(data-glyph)] ${dimmed ? 'opacity-40' : ''} ${
-              onGrass
-                ? view.target
-                  ? 'border-background bg-primary text-primary-foreground'
-                  : 'border-background bg-foreground text-background'
-                : view.target
-                  ? 'border-product-ring text-foreground'
-                  : 'border-border text-muted-foreground'
-            }`}
-          />
+      <span
+        className={cn(
+          'relative flex min-h-11 min-w-11 flex-col items-center rounded-cut px-[0.9cqw] py-[0.5cqw]',
+          shown ? 'bg-card text-foreground' : 'text-background'
         )}
-        {view.flag ? (
+      >
+        {/* The Swap/Here badge and the empty spot's line letters repeat what the button's label already
+          says. They are drawn by CSS from a data attribute, not as text, so axe's label-in-name check
+          sees only "Empty" or the name, both inside the label. */}
+        <span className={cn('relative flex items-center', dimmed && 'opacity-50')}>
+          {view.player ? (
+            // Keyed by player, so a swap or a move off the bench draws the new guernsey in rather
+            // than changing it in place, and people can follow where a player went (Apple,
+            // Collections). Nothing moves with reduced motion.
+            <SketchJumper
+              key={view.player.playerId}
+              club={view.player.club}
+              className="w-[clamp(1.25rem,5.2cqw,2.875rem)] motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-75 motion-safe:duration-200 motion-safe:transition-transform motion-safe:group-hover:scale-105"
+            />
+          ) : (
+            <span
+              aria-hidden="true"
+              data-glyph={view.target ? '' : view.slot}
+              className="flex size-[clamp(1.75rem,6cqw,3.25rem)] items-center justify-center rounded-full border-2 border-dashed border-current text-[0.6875rem] font-bold before:content-[attr(data-glyph)]"
+            />
+          )}
+          {view.target ? (
+            <span
+              aria-hidden="true"
+              data-glyph={view.target === 'swap' ? 'Swap' : 'Here'}
+              className={`absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 before:content-[attr(data-glyph)] ${badgeStyles({ tone: 'brand', size: 'xs' })}`}
+            />
+          ) : null}
+          {view.target ? null : (
+            <FlagBadge flag={view.flag} className="absolute left-[65%] top-1/2 -translate-y-1/2" />
+          )}
+        </span>
+        <span className="flex max-w-[24cqw] items-center gap-0.5 whitespace-nowrap text-[clamp(0.6875rem,1.75cqw,0.9375rem)] font-bold leading-[1.2] @xl:mt-[0.3cqw]">
+          {view.locked ? <Lock aria-hidden="true" className="size-[0.8em] shrink-0" /> : null}
+          {name.initial ? (
+            <span
+              aria-hidden="true"
+              data-glyph={name.initial}
+              className="mr-[0.08em] before:content-[attr(data-glyph)]"
+            />
+          ) : null}
+          <span className="truncate">{name.surname}</span>
+        </span>
+        {view.player ? (
           <span
             aria-hidden="true"
-            data-glyph={view.flag.text}
-            className={`absolute -right-2 -top-1 before:content-[attr(data-glyph)] ${badgeStyles({
-              tone: view.flag.tone,
-              size: 'xs',
-            })}`}
+            data-glyph={gameText(view.player, timeZone)}
+            className={cn(
+              'hidden whitespace-nowrap text-[clamp(0.6875rem,1.4cqw,0.75rem)] leading-[1.3] before:content-[attr(data-glyph)] @xl:block',
+              shown && 'text-muted-foreground'
+            )}
           />
         ) : null}
-      </span>
-      <span
-        className={`mt-0.5 flex w-full min-w-0 items-center justify-center gap-0.5 rounded-sm px-1 max-md:px-0 text-[0.6875rem] font-semibold leading-[1.125rem] ${pill}`}
-      >
-        {view.locked ? <Lock aria-hidden="true" className="size-2.5 shrink-0" /> : null}
-        <span className="truncate max-md:whitespace-normal max-md:text-center max-md:[overflow-wrap:anywhere] max-[22.4rem]:tracking-tighter">
-          {view.player ? surname(view.player.name) : 'Empty'}
-        </span>
       </span>
     </button>
   );

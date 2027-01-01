@@ -16,7 +16,12 @@ export async function GET(
     if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
     const { id, round } = await params;
-    const page = await loadLineupPage({ leagueId: id, userId, round });
+    const page = await loadLineupPage({
+      leagueId: id,
+      userId,
+      round,
+      memberId: request.nextUrl.searchParams.get('memberId'),
+    });
     if (!page.ok) return NextResponse.json({ error: page.error }, { status: page.status });
     return NextResponse.json(
       { success: true, data: page.data },

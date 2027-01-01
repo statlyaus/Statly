@@ -28,6 +28,7 @@ import MessageBoardPanel from './MessageBoardPanel';
 import PostThread from './PostThread';
 import SocialPreferencesPanel from './SocialPreferencesPanel';
 import type { SocialComposerSurface } from './socialComposerDraft';
+import type { DraftDirectRecipient } from './useDirectMessages';
 import { useLeagueSocial } from './useLeagueSocial';
 
 export type LeagueSocialView = SocialChannel;
@@ -47,6 +48,9 @@ export interface LeagueSocialShellProps {
   /** `DM_INBOX` or the open conversation, when the page keeps it in its address. */
   dm?: string;
   onDmChange?: (dm: string | null) => void;
+  /** A coach to open a direct message with, and what to call once it has been asked for. */
+  requestedCoach?: DraftDirectRecipient | null;
+  onCoachRequested?: () => void;
   /** A league chat message to find, show and mark. */
   messageId?: string;
   className?: string;
@@ -96,6 +100,8 @@ export default function LeagueSocialShell({
   onPostChange,
   dm,
   onDmChange,
+  requestedCoach,
+  onCoachRequested,
   messageId,
   className = '',
   title = 'League social',
@@ -113,6 +119,9 @@ export default function LeagueSocialShell({
   const activeView = view;
   const [popUpChatMode, setPopUpChatMode] = useState<'league' | 'dm'>('league');
   const chatMode = onDmChange ? (dm ? 'dm' : 'league') : popUpChatMode;
+  useEffect(() => {
+    if (requestedCoach) setPopUpChatMode('dm');
+  }, [requestedCoach]);
   const [selectedPostId, setSelectedPostId] = useState<string | null>(postId ?? null);
   const [lastPostId, setLastPostId] = useState<string | null>(null);
   const [threadOpen, setThreadOpen] = useState(false);
@@ -430,6 +439,8 @@ export default function LeagueSocialShell({
             conversationId={dm === DM_INBOX ? null : dm}
             onConversationChange={onDmChange && ((id) => onDmChange(id ?? DM_INBOX))}
             onThreadOpenChange={setThreadOpen}
+            requestedCoach={requestedCoach}
+            onCoachRequested={onCoachRequested}
             compact={compact}
             active={visible && activeView === 'chat' && chatMode === 'dm'}
           />
