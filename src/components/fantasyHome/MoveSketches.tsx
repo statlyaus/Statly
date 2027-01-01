@@ -3,9 +3,9 @@ import { useId, type ReactNode } from 'react';
 import { SketchJumper, SketchTeamJumper } from '@/components/fantasyHome/SketchJumper';
 import { cn } from '@/lib/utils';
 
-const HATCH = Array.from({ length: 60 }, (_, stroke) => {
+const HATCH = Array.from({ length: 92 }, (_, stroke) => {
   const y = stroke * 5.2 + ((stroke * 7) % 5) * 0.4;
-  return `M-4 ${y.toFixed(1)}L244 ${(y - 140).toFixed(1)}`;
+  return `M-4 ${y.toFixed(1)}L644 ${(y - 366).toFixed(1)}`;
 }).join('');
 
 /** The page's drawings share the jumpers' hand: coloured pencil laid down first, then a loose pen line. */
@@ -15,7 +15,9 @@ function Sketch({
   pen,
   penWidth,
   wobble,
+  cutOut = false,
   className,
+  preserveAspectRatio,
   children,
 }: {
   readonly viewBox: string;
@@ -24,7 +26,10 @@ function Sketch({
   readonly penWidth: number;
   /** How far the line wanders, in the drawing's own units. */
   readonly wobble: number;
+  /** Draws it as a cut-out on white paper, so it can sit over another drawing. */
+  readonly cutOut?: boolean;
   readonly className: string;
+  readonly preserveAspectRatio?: string;
   readonly children?: ReactNode;
 }) {
   const id = useId();
@@ -32,6 +37,7 @@ function Sketch({
   return (
     <svg
       viewBox={viewBox}
+      preserveAspectRatio={preserveAspectRatio}
       aria-hidden="true"
       data-illustration=""
       fill="none"
@@ -55,6 +61,7 @@ function Sketch({
         <path d={HATCH} stroke="white" strokeWidth="3.4" />
       </mask>
       <g filter={`url(#${id}-hand)`}>
+        {cutOut ? <path d={pen} fill="white" stroke="white" strokeWidth={penWidth * 5} /> : null}
         <g mask={`url(#${id}-pencil)`}>{pencil}</g>
         <path d={pen} stroke="currentColor" strokeWidth={penWidth} />
       </g>
@@ -63,13 +70,14 @@ function Sketch({
   );
 }
 
-/** Beside the team that won the flag. */
+/** On the team that won the flag. */
 export function PremiershipCup({ className }: { readonly className: string }) {
   return (
     <Sketch
       viewBox="0 0 40 44"
       penWidth={1.5}
       wobble={1.2}
+      cutOut
       className={className}
       pencil={
         <>
@@ -82,13 +90,14 @@ export function PremiershipCup({ className }: { readonly className: string }) {
   );
 }
 
-/** Beside the team that came last. */
+/** On the team that came last. */
 export function WoodenSpoon({ className }: { readonly className: string }) {
   return (
     <Sketch
       viewBox="0 0 40 44"
       penWidth={1.5}
       wobble={1.2}
+      cutOut
       className={className}
       pencil={
         <path
@@ -97,6 +106,77 @@ export function WoodenSpoon({ className }: { readonly className: string }) {
         />
       }
       pen="M23 21C18 16 20 7 27 4C34 1.5 38.5 8 36 14.500C33.5 21 28 24 25 23L8 41C6 42 4 40 5 38ZM25.5 17C23 13.5 25 8.5 29 7"
+    />
+  );
+}
+
+/** How far apart the rails hang. The clubroom's rows are this tall. */
+const RAIL_GAP = 216;
+
+/** Timber rails from wall to wall, one behind each row of pegs. */
+export function PegRails({ className }: { readonly className: string }) {
+  const id = useId();
+  return (
+    <svg aria-hidden="true" data-illustration="" fill="none" className={className}>
+      <filter id={`${id}-hand`} x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="7" />
+        <feDisplacementMap in="SourceGraphic" scale="4" />
+      </filter>
+      <pattern id={`${id}-grain`} width="9" height="40" patternUnits="userSpaceOnUse">
+        <path d="M-2 40L11 0M-11 40L2 0M7 40L20 0" stroke="white" strokeWidth="2" opacity="0.35" />
+      </pattern>
+      <pattern id={`${id}-rails`} width="100%" height={RAIL_GAP} patternUnits="userSpaceOnUse">
+        <rect y="16" width="100%" height="20" fill="var(--brand-sun)" />
+        <rect y="16" width="100%" height="20" fill={`url(#${id}-grain)`} />
+        <rect y="15" width="100%" height="2.2" fill="currentColor" />
+        <rect y="35" width="100%" height="2.2" fill="currentColor" />
+      </pattern>
+      <g filter={`url(#${id}-hand)`}>
+        <rect x="-2%" width="104%" height="100%" fill={`url(#${id}-rails)`} />
+      </g>
+    </svg>
+  );
+}
+
+/** A peg on the rail and the hanger on it, reaching into the neck of the jumper below. */
+export function JumperHanger({ className }: { readonly className: string }) {
+  return (
+    <Sketch
+      viewBox="0 0 40 40"
+      penWidth={2}
+      wobble={1.2}
+      className={className}
+      pencil={<circle cx="20" cy="10" r="4.5" fill="white" />}
+      pen="M20 5.500A4.500 4.500 0 1 1 19.9 5.500M14.500 12C13 3 27 2 26.500 11C26 17 20 16 20 23M20 23L6 33M20 23L34 33"
+    />
+  );
+}
+
+/** The clubroom's bench, with the gear left on it. A narrow screen trims its two ends. */
+export function KitBench({ className }: { readonly className: string }) {
+  return (
+    <Sketch
+      viewBox="0 0 640 96"
+      preserveAspectRatio="xMidYMax slice"
+      penWidth={2.2}
+      wobble={2.4}
+      className={className}
+      pencil={
+        <>
+          <path d="M-20 46H660V62H-20Z" fill="var(--brand-sun)" />
+          <path d="M168 17H188V46H168Z" fill="var(--brand-tint)" />
+          <path d="M172 8H184V17H172Z" fill="var(--brand-cobalt)" />
+          <path
+            d="M392 16H468C479 16 484 22 484 31C484 41 479 46 468 46H392C381 46 376 41 376 31C376 22 381 16 392 16Z"
+            fill="var(--brand-cobalt)"
+          />
+          <path
+            d="M286 68H300V78C308 79 318 82 320 91H285ZM330 68H344V78C352 79 362 82 364 91H329Z"
+            fill="currentColor"
+          />
+        </>
+      }
+      pen="M-20 46H660M-20 62H660M96 62V98M108 62V98M532 62V98M544 62V98M168 17H188V46M168 46V17M172 17V8H184V17M168 27H188M222 31C228 12 266 6 282 20C276 41 240 48 222 31ZM232 33C246 38 262 35 273 27M246 17L264 14M249 13L251 20M255 12L257 19M260 11L262 18M392 16H468C479 16 484 22 484 31C484 41 479 46 468 46H392C381 46 376 41 376 31C376 22 381 16 392 16ZM404 16C406 2 454 2 456 16M404 16V46M456 16V46M286 68H300V78C308 79 318 82 320 91H285ZM330 68H344V78C352 79 362 82 364 91H329ZM289 91V95M300 91V95M312 91V95M333 91V95M344 91V95M356 91V95"
     />
   );
 }

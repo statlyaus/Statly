@@ -24,19 +24,18 @@ describe('the page for leagues moving to Statly', () => {
     expect(metadata.alternates?.canonical).toBe('https://fantasy.statly.com.au/move-your-league');
   });
 
-  it('opens on a sample league and links to sign-up with no teams to import', () => {
+  it('opens on example teams and links to sign-up with no teams to import', () => {
     render(<MoveLeaguePage homeHref="/" />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName(
       'Bring your league to statly'
     );
-    expect(screen.getByRole('region', { name: 'Sample league' })).toHaveTextContent('8 teams');
+    expect(screen.getByRole('region', { name: 'Example teams' })).toHaveTextContent('8 teams');
     for (const link of createLinks()) {
       expect(link).toHaveAttribute('href', '/register?next=%2Fleagues%2Fnew');
     }
     expect(screen.getByText(/Older results stay behind/)).toBeVisible();
-    expect(screen.getByRole('region', { name: 'Sample league' })).toHaveTextContent(
-      'Price for all 8 teams$0'
-    );
+    expect(screen.getByText('Free for every team')).toBeVisible();
+    expect(screen.queryByText(/sample league/i)).toBeNull();
   });
 
   it('redraws the league in the pasted teams and takes them through sign-up and sign-in', () => {
@@ -45,17 +44,15 @@ describe('the page for leagues moving to Statly', () => {
       'Pos\tTeam\tCoach\tW\n1\tBallers\tLachie\t18\n2\tThird Man\tTommo\t9\n3\tSpooners\tBazza\t2'
     );
 
-    const sheet = screen.getByRole('region', { name: 'Your league' });
-    expect(
-      within(sheet)
-        .getAllByRole('row')
-        .map((row) => row.childElementCount)
-    ).toEqual([3, 3, 3, 3]);
-    expect(within(sheet).getByRole('row', { name: /^1 .*Ballers Premier Lachie$/ })).toBeVisible();
-    expect(
-      within(sheet).getByRole('row', { name: /^3 .*Spooners Wooden spoon Bazza$/ })
-    ).toBeVisible();
-    const board = screen.getByRole('table', { name: /Sample draft board/ });
+    const teams = within(screen.getByRole('region', { name: 'Your teams' }))
+      .getAllByRole('listitem')
+      .map((team) => team.textContent);
+    expect(teams).toEqual([
+      'Premier: BallersLachie',
+      'Third ManTommo',
+      'Wooden spoon: SpoonersBazza',
+    ]);
+    const board = screen.getByRole('table', { name: /Practice draft board/ });
     expect(
       within(board)
         .getAllByRole('columnheader')
@@ -75,7 +72,7 @@ describe('the page for leagues moving to Statly', () => {
   it('keeps the sample while there is only one team to show', () => {
     render(<MoveLeaguePage homeHref="/" />);
     pasteLadder('Bayside Ballers');
-    expect(screen.getByRole('region', { name: 'Sample league' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Example teams' })).toBeVisible();
   });
 
   it('takes no more teams than the new league form does, and says so', () => {
@@ -85,35 +82,35 @@ describe('the page for leagues moving to Statly', () => {
       Array.from({ length: 20 }, (_, index) => `${index + 1}. Team ${index + 1}`).join('\n')
     );
 
-    const sheet = screen.getByRole('region', { name: 'Your league' });
-    expect(sheet).toHaveTextContent('18 teams');
-    expect(sheet).toHaveTextContent('and 9 more');
+    const clubroom = screen.getByRole('region', { name: 'Your teams' });
+    expect(clubroom).toHaveTextContent('18 teams');
+    expect(within(clubroom).getAllByRole('listitem')).toHaveLength(18);
     expect(screen.getByText(/up to 18 teams/)).toBeVisible();
     expect(screen.getByText(/These are your first 8 teams/)).toBeVisible();
   });
 
   it('lets the visitor make two draft picks, with the snake coming back to them', () => {
     render(<MoveLeaguePage homeHref="/" />);
-    const board = screen.getByRole('table', { name: /Sample draft board/ });
+    const board = screen.getByRole('table', { name: /Practice draft board/ });
     const cell = (round: number, column: number) =>
       within(within(board).getAllByRole('row')[round]!).getAllByRole('cell')[column]!;
-    expect(cell(2, 1)).toHaveTextContent('2.7On the clock');
+    expect(cell(2, 1)).toHaveTextContent('On the clock');
 
     fireEvent.click(screen.getByRole('button', { name: /^Draft T\. Xerri/ }));
     expect(cell(2, 1)).toHaveTextContent('T. Xerri');
-    expect(cell(3, 1)).toHaveTextContent('3.2On the clock');
+    expect(cell(3, 1)).toHaveTextContent('On the clock');
 
     const second = screen.getAllByRole('button', { name: /^Draft / })[0]!;
     const name = second.querySelector('.truncate')!.textContent!;
     fireEvent.click(second);
     expect(cell(3, 1)).toHaveTextContent(name);
-    expect(cell(3, 7)).not.toHaveTextContent(/^3\.8$/);
+    expect(cell(3, 7)).not.toBeEmptyDOMElement();
     expect(
       screen.getByRole('heading', { name: `Third Man Up took T. Xerri and ${name}` })
     ).toHaveFocus();
     const drafted = within(board)
       .getAllByRole('cell')
-      .map((td) => td.textContent!.replace(/^[\d.]+/, ''))
+      .map((td) => td.textContent!)
       .filter(Boolean);
     expect(drafted).toHaveLength(24);
     expect(new Set(drafted).size).toBe(24);
@@ -123,7 +120,7 @@ describe('the page for leagues moving to Statly', () => {
     expect(screen.getByRole('heading', { name: 'Third Man Up to pick' })).toHaveFocus();
   });
 
-  it('counts down a ladder without places, and sends the places it shows', () => {
+  it('counts down a ladder without places, and sends those places', () => {
     render(<MoveLeaguePage homeHref="/" />);
     const places = () => {
       const { hash } = new URL(createLinks()[0]!.getAttribute('href')!, 'https://statly.test');
@@ -134,12 +131,6 @@ describe('the page for leagues moving to Statly', () => {
 
     pasteLadder('Ballers - Lachie\n1. Third Man - Tommo\nSpooners - Bazza');
     expect(places()).toEqual([1, 2, 3]);
-    const rows = within(screen.getByRole('region', { name: 'Your league' })).getAllByRole('row');
-    expect(rows.slice(1).map((row) => within(row).getAllByRole('cell')[0]!.textContent)).toEqual([
-      '1',
-      '2',
-      '3',
-    ]);
   });
 
   it('drafts for a league of two', () => {

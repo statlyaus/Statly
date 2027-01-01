@@ -147,8 +147,16 @@ export function audit(exclusions: readonly string[]): AuditResult {
       radius >= Math.min(box.width, box.height) / 2 - 1 &&
       box.width > box.height * 1.4;
     if (pill) out.pills.push(name(element));
-    // Editorial utility geometry allows crisp 0–8px corners; anything larger on a card/panel fails.
-    else if (!handCut && !isControl && radius > 8 && box.width > 120 && box.height > 60)
+    // Editorial utility geometry allows crisp 0–8px corners; anything larger on a card/panel fails,
+    // except the move page's boxes (`data-rounded`, owner 2027-01-01).
+    else if (
+      !handCut &&
+      !isControl &&
+      !element.closest('[data-rounded]') &&
+      radius > 8 &&
+      box.width > 120 &&
+      box.height > 60
+    )
       out.roundedBlocks.push(`${name(element)} r=${radius}`);
   };
 

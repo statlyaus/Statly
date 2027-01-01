@@ -7,13 +7,13 @@ import { ArrowRight } from 'lucide-react';
 
 import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { COLUMNS, MoveDraftBoard } from '@/components/fantasyHome/MoveDraftBoard';
-import { MoveScoreboard, SHEET_FOOT, SHEET_HEAD } from '@/components/fantasyHome/MoveScoreboard';
+import { MoveClubroom } from '@/components/fantasyHome/MoveClubroom';
 import { MoveSteps } from '@/components/fantasyHome/MoveSteps';
 import { ProductFrontFooter, ProductFrontHeader } from '@/components/navigation/ProductFrontPage';
 import { SkipToContentLink } from '@/components/navigation/SkipToContentLink';
 import { StatlyProductBar } from '@/components/navigation/StatlyProductNav';
-import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
-import { parseMigrationPaste } from '@/lib/leagues/migrationImport';
+import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
+import { parseMigrationPaste, type ParsedMigrationSlot } from '@/lib/leagues/migrationImport';
 import {
   decodeMigrationImportHash,
   encodeMigrationImportHash,
@@ -26,37 +26,43 @@ const REGISTER_HREF = '/register?next=%2Fleagues%2Fnew';
 /** The most teams the new league form takes. A test holds the two together. */
 export const MOST_TEAMS = 18;
 
-const SAMPLE_LADDER = `1. Bayside Ballers - Lachie
-2. Third Man Up - Tommo
-3. Torp From Fifty - Jess
-4. Sausage Roll FC - Priya
-5. Hospital Handballs - Dan
-6. Mids Only - Georgie
-7. Don’t Argue - Mick
-8. Spoon Collectors - Bazza`;
-const SAMPLE_TEAMS = parseMigrationPaste(SAMPLE_LADDER);
+const SAMPLE_LADDER = `Bayside Ballers - Lachie
+Third Man Up - Tommo
+Torp From Fifty - Jess
+Sausage Roll FC - Priya
+Hospital Handballs - Dan
+Mids Only - Georgie
+Don’t Argue - Mick
+Spoon Collectors - Bazza`;
+
+/** The link that takes a pasted ladder to the new league form. */
+function toImportHash(ladder: readonly ParsedMigrationSlot[]) {
+  // A ladder is in finishing order, so places that are missing or repeated are counted down instead.
+  const places = new Set(ladder.map((team) => team.prevFinishRank));
+  const isNumbered = places.size === ladder.length && !places.has(null);
+  return encodeMigrationImportHash({
+    teams: ladder.slice(0, MOST_TEAMS).map((team, index) => ({
+      rank: isNumbered ? team.prevFinishRank : index + 1,
+      teamName: team.teamName,
+      coachName: team.placeholderCoach,
+    })),
+  });
+}
+/** Read back from the link, so the page shows the teams the new league form will get. */
+const teamsIn = (importHash: string) => decodeMigrationImportHash(importHash)?.slots ?? [];
+const SAMPLE_TEAMS = teamsIn(toImportHash(parseMigrationPaste(SAMPLE_LADDER)));
 
 /**
- * Where a commissioner moving a league from another site lands. The ladder they paste fills the league table and the draft
- * board, and goes with them through sign-up to the new league form.
+ * Where a commissioner moving a league from another site lands. The ladder they paste fills the
+ * clubroom and the draft board, and goes with them through sign-up to the new league form.
  */
 export function MoveLeaguePage({ homeHref }: { readonly homeHref: string }) {
   const [ladder, setLadder] = useState('');
   const ladderId = useId();
   const hintId = useId();
   const pasted = parseMigrationPaste(ladder);
-  // A ladder is in finishing order, so places that are missing or repeated are counted down instead.
-  const places = new Set(pasted.map((team) => team.prevFinishRank));
-  const isNumbered = places.size === pasted.length && !places.has(null);
-  const pastedHash = encodeMigrationImportHash({
-    teams: pasted.slice(0, MOST_TEAMS).map((team, index) => ({
-      rank: isNumbered ? team.prevFinishRank : index + 1,
-      teamName: team.teamName,
-      coachName: team.placeholderCoach,
-    })),
-  });
-  // Read back from the link, so the page shows the teams the new league form will get.
-  const decoded = decodeMigrationImportHash(pastedHash)?.slots ?? [];
+  const pastedHash = toImportHash(pasted);
+  const decoded = teamsIn(pastedHash);
   // One team is someone still typing, and cannot fill a league.
   const isSample = decoded.length < 2;
   const teams = isSample ? SAMPLE_TEAMS : decoded;
@@ -84,45 +90,40 @@ export function MoveLeaguePage({ homeHref }: { readonly homeHref: string }) {
             </h1>
 
             <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-6 lg:mt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
-              <div className="ground-white flex flex-col">
-                <div className={cn(SHEET_HEAD, 'flex flex-col justify-center')}>
-                  <label htmlFor={ladderId} className="heading-card">
-                    Last season’s ladder
-                  </label>
-                  <p id={hintId} className="text-sm text-muted-foreground">
-                    One team a line, with the coach after a dash.
-                  </p>
-                </div>
-                {/* Ruled at the table's row height, so each line sits level with its team. */}
+              <div data-rounded="" className="ground-white flex flex-col rounded-2xl p-4 sm:p-6">
+                <label htmlFor={ladderId} className="heading-card">
+                  Last season’s ladder
+                </label>
+                <p id={hintId} className="mt-1 text-sm text-muted-foreground">
+                  One team a line, with the coach after a dash.
+                </p>
                 <textarea
                   id={ladderId}
                   aria-describedby={hintId}
                   value={ladder}
                   onChange={(event) => setLadder(event.target.value)}
-                  rows={6}
+                  rows={8}
                   wrap="off"
                   spellCheck={false}
                   placeholder={SAMPLE_LADDER}
                   className={cn(
-                    'block field-sizing-content max-h-110 min-h-66 w-full flex-1 resize-none bg-[linear-gradient(transparent_calc(100%-1px),var(--border)_0)] bg-local bg-size-[100%_2.75rem] px-4 text-base leading-11 text-foreground placeholder:text-field-placeholder sm:px-5',
-                    focusOutline
+                    fieldStyles({ size: 'area' }),
+                    'mt-4 min-h-66 flex-1 resize-none p-4 text-base leading-8'
                   )}
                 />
-                <div className={cn(SHEET_FOOT, 'flex items-center')}>
-                  <Link
-                    href={registerHref}
-                    className={cn(
-                      buttonStyles({ variant: 'primary', size: 'lg' }),
-                      'w-full max-sm:px-3'
-                    )}
-                  >
-                    Create your league
-                    <ArrowRight className="size-5" aria-hidden="true" />
-                  </Link>
-                </div>
+                <Link
+                  href={registerHref}
+                  className={cn(buttonStyles({ variant: 'primary', size: 'lg' }), 'mt-4 w-full')}
+                >
+                  Create your league
+                  <ArrowRight className="size-5" aria-hidden="true" />
+                </Link>
+                <p className="mt-3 text-center text-sm text-muted-foreground">
+                  Free for every team
+                </p>
               </div>
 
-              <MoveScoreboard teams={teams} isSample={isSample} />
+              <MoveClubroom teams={teams} isSample={isSample} />
             </div>
             <p role="status" className="text-sm not-empty:mt-4">
               {pasted.length > MOST_TEAMS
