@@ -25,8 +25,8 @@ import {
   formatOverall,
   TEAM_COUNT_OPTIONS,
   TIMER_OPTIONS,
-  type SavedActiveDraft,
   type SavedMockDraftEntry,
+  type SavedPracticeDraft,
 } from './practiceDraftHelpers';
 
 interface PracticeDraftSetupViewProps {
@@ -34,8 +34,10 @@ interface PracticeDraftSetupViewProps {
   statsSeason: number | null;
   isAuthenticated: boolean;
   leaguePresets: PracticeLeaguePreset[];
-  savedActiveDraft: SavedActiveDraft | null;
+  savedActiveDraft: SavedPracticeDraft | null;
   savedHistory: SavedMockDraftEntry[];
+  /** The recent draft kept in full, whose report can be opened. */
+  finishedDraftId: string | null;
   teamCount: number;
   userSlotChoice: number | 'RANDOM';
   format: PracticeDraftFormat;
@@ -53,6 +55,7 @@ interface PracticeDraftSetupViewProps {
   onSelectBotSpeed: (speed: PracticeBotSpeed) => void;
   onResumeSavedDraft: () => void;
   onDiscardSavedDraft: () => void;
+  onOpenFinishedDraft: () => void;
   onStartDraft: () => void;
 }
 
@@ -63,6 +66,7 @@ export function PracticeDraftSetupView({
   leaguePresets,
   savedActiveDraft,
   savedHistory,
+  finishedDraftId,
   teamCount,
   userSlotChoice,
   format,
@@ -80,6 +84,7 @@ export function PracticeDraftSetupView({
   onSelectBotSpeed,
   onResumeSavedDraft,
   onDiscardSavedDraft,
+  onOpenFinishedDraft,
   onStartDraft,
 }: PracticeDraftSetupViewProps): ReactElement {
   // A league loaded from your own list can be a size the usual choices leave out.
@@ -374,7 +379,18 @@ export function PracticeDraftSetupView({
                       </div>
                     </div>
                   </div>
-                  <span className="text-muted-foreground">{item.savedAt}</span>
+                  <div className="flex items-center gap-3">
+                    <span className="text-muted-foreground">{item.savedAt}</span>
+                    {item.id === finishedDraftId ? (
+                      <button
+                        type="button"
+                        onClick={onOpenFinishedDraft}
+                        className={buttonStyles({ size: 'sm', className: 'max-md:min-h-11' })}
+                      >
+                        Open report
+                      </button>
+                    ) : null}
+                  </div>
                 </li>
               ))}
             </ul>

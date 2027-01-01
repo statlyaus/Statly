@@ -1,26 +1,32 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { StandingsFinalsBracket } from '@/components/league/standings/StandingsFinalsBracket';
 import { StandingsLadder } from '@/components/league/standings/StandingsLadder';
 import { StandingsPastSeasons } from '@/components/league/standings/StandingsPastSeasons';
 import { StandingsRace } from '@/components/league/standings/StandingsRace';
 import { StandingsResults } from '@/components/league/standings/StandingsResults';
+import {
+  openStandingsView,
+  readStandingsView,
+  type StandingsView,
+} from '@/components/league/standings/standingsAddress';
 import type { StandingsData } from '@/components/league/standings/standingsFormat';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles, focusInset } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { ordinal } from '@/lib/formatters';
 
+import { useLiveRefresh } from './useLiveRefresh';
+
 interface LeagueStandingsPanelProps {
   leagueId: string;
   currentUserId?: string;
 }
 
-type View = 'ladder' | 'race' | 'results' | 'finals' | 'past';
-
-const VIEWS: Array<{ id: View; label: string }> = [
+const VIEWS: Array<{ id: StandingsView; label: string }> = [
   { id: 'ladder', label: 'Ladder' },
   { id: 'race', label: 'Race' },
   { id: 'results', label: 'Results' },
@@ -36,12 +42,14 @@ function scrollTabIntoView(tab: HTMLElement) {
 export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStandingsPanelProps) {
   const [data, setData] = useState<StandingsData | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [chosenView, setView] = useState<View>('ladder');
-  const [attempt, setAttempt] = useState(0);
+  const chosenView = readStandingsView(useSearchParams());
+  // Only the latest request may update the page, so a slow one cannot bring back older scores.
+  const latestRequestRef = useRef(0);
 
-  useEffect(() => {
-    let mounted = true;
-    async function loadStandings() {
+  /** A background refresh keeps the standings on screen while it loads and if it fails. */
+  const loadStandings = useCallback(
+    async ({ background = false }: { background?: boolean } = {}) => {
+      const requestId = ++latestRequestRef.current;
       try {
         const response = await authenticatedFetch(
           `/api/leagues/${encodeURIComponent(leagueId)}/standings`,
@@ -56,22 +64,22 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
         if (!response.ok || !payload?.success || !payload.data) {
           throw new Error(payload?.error ?? 'Standings did not load. Try again in a few minutes.');
         }
-        if (mounted) setData(payload.data);
+        if (requestId === latestRequestRef.current) setData(payload.data);
       } catch (error) {
-        if (mounted) {
-          setMessage(
-            error instanceof Error
-              ? error.message
-              : 'Standings did not load. Try again in a few minutes.'
-          );
-        }
+        if (background || requestId !== latestRequestRef.current) return;
+        setMessage(
+          error instanceof Error
+            ? error.message
+            : 'Standings did not load. Try again in a few minutes.'
+        );
       }
-    }
+    },
+    [leagueId, currentUserId]
+  );
+  useEffect(() => {
     void loadStandings();
-    return () => {
-      mounted = false;
-    };
-  }, [leagueId, currentUserId, attempt]);
+  }, [loadStandings]);
+  useLiveRefresh(Boolean(data?.liveRound), () => void loadStandings({ background: true }));
 
   // The panel can move to a league that has no past seasons.
   const view = chosenView === 'past' && !data?.hasPastSeasons ? 'ladder' : chosenView;
@@ -132,7 +140,7 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
             aria-selected={view === entry.id}
             aria-controls="standings-view"
             onClick={(event) => {
-              setView(entry.id);
+              openStandingsView(entry.id);
               // Safari does not focus a clicked button.
               scrollTabIntoView(event.currentTarget);
             }}
@@ -148,7 +156,7 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
               event.preventDefault();
               const next = views[nextIndex];
               if (!next) return;
-              setView(next.id);
+              openStandingsView(next.id);
               document.getElementById(`standings-tab-${next.id}`)?.focus();
             }}
             // Bar tabs draw the ring inside, so it never covers the next tab (Apple, Lockups).
@@ -170,7 +178,7 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
             type="button"
             onClick={() => {
               setMessage(null);
-              setAttempt((count) => count + 1);
+              void loadStandings();
             }}
             className={buttonStyles({ className: 'mt-2' })}
           >

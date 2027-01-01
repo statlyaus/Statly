@@ -43,6 +43,21 @@ it.each([
   expect(await screen.findByRole('alert')).toHaveTextContent('Something broke.');
 });
 
+it('says why a coach cannot leave, with no button, once leaving has closed', () => {
+  render(
+    <TeamSettingsPanel
+      league={{ ...league, memberRemovalOpen: false }}
+      currentUserId="user-2"
+      currentMember={currentMember}
+    />
+  );
+
+  expect(screen.queryByRole('button', { name: 'Leave league' })).not.toBeInTheDocument();
+  expect(
+    screen.getByText(/can’t leave once the draft has started or the fixtures are published/)
+  ).toBeInTheDocument();
+});
+
 it('reports an unsaved team name or social switch, and nothing once it is back as saved', () => {
   const onUnsavedChange = vi.fn();
   const { unmount } = render(

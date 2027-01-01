@@ -38,7 +38,7 @@ const clockText = (seconds: number): string => {
 
 interface DraftPhoneHeaderProps extends Pick<
   LivePickHeaderProps,
-  'draftData' | 'isYourTurn' | 'yourSlot' | 'canMakePick' | 'onMakeOverduePick'
+  'draftData' | 'isYourTurn' | 'yourSlot' | 'onAudioAlert' | 'canMakePick' | 'onMakeOverduePick'
 > {
   timePerPick: number;
   /** The board may be behind the server. */
@@ -60,6 +60,7 @@ export function DraftPhoneHeader({
   timePerPick,
   isYourTurn,
   yourSlot,
+  onAudioAlert,
   canMakePick = false,
   onMakeOverduePick,
   isStale,
@@ -69,7 +70,7 @@ export function DraftPhoneHeader({
   children,
 }: DraftPhoneHeaderProps): React.JSX.Element {
   const { timeLeft, timerState, sequence, nextUserPick, picksUntilYourTurn, clockAnnouncement } =
-    useLivePickClock({ draftData, timePerPick, isYourTurn, yourSlot });
+    useLivePickClock({ draftData, timePerPick, isYourTurn, yourSlot, onAudioAlert });
   const overduePick = useOverduePick(draftData.currentPick, onMakeOverduePick);
 
   const { phase } = timerState;

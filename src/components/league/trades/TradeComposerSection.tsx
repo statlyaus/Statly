@@ -26,6 +26,7 @@ export function TradeComposerSection({
     submitComposer,
     cancelCounter,
     composerHeadingRef,
+    composerLinkUsed,
     showOffers,
   } = centre;
   const counterPartnerId = counterTrade
@@ -52,8 +53,9 @@ export function TradeComposerSection({
         teams={snapshot.teams}
         rules={snapshot.rules}
         playerStats={snapshot.playerStats}
-        initialPartnerMemberId={ownerMemberId}
-        initialPlayerId={counterTrade ? null : requestedPlayerId}
+        rosterCapacity={snapshot.rosterCapacity}
+        initialPartnerMemberId={composerLinkUsed ? null : ownerMemberId}
+        initialPlayerId={counterTrade || composerLinkUsed ? null : requestedPlayerId}
         counterPartnerMemberId={counterPartnerId}
         counterSendingPlayerIds={counterSendingPlayerIds}
         counterReceivingPlayerIds={counterReceivingPlayerIds}

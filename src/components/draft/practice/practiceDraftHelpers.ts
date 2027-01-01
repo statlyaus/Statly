@@ -20,10 +20,12 @@ export interface SavedMockDraftEntry {
   punts: string[];
 }
 
-export interface SavedActiveDraft {
+export interface SavedPracticeDraft {
   draftState: PracticeDraftState;
   queueIds: string[];
   puntedCategories: PracticeCategoryKey[];
+  /** Whether My Sheet was ordering the list and the auto-picks. */
+  useCheatSheetOrder: boolean;
 }
 
 export interface PickTrainSlot {
@@ -42,6 +44,7 @@ export type SortKey = 'rank' | 'games' | 'disposals' | 'hitouts' | PracticeCateg
 const HISTORY_STORAGE_KEY = 'statly_practice_draft_history_v1';
 const CHEAT_SHEET_STORAGE_KEY = 'statly_practice_cheat_sheet_v1';
 const ACTIVE_DRAFT_STORAGE_KEY = 'statly_practice_draft_active_v1';
+const FINISHED_DRAFT_STORAGE_KEY = 'statly_practice_draft_finished_v1';
 
 export const TEAM_COUNT_OPTIONS = [4, 6, 8, 10, 12] as const;
 
@@ -76,29 +79,6 @@ export function zBadgeClass(z: number | null | undefined, punted = false): strin
   if (z >= 1.5) return 'rounded bg-success-soft px-1.5 py-0.5 font-semibold text-success';
   if (z >= 0.5) return 'font-medium text-foreground';
   return 'text-muted-foreground';
-}
-
-export function playClockChime(frequency = 660, durationSec = 0.14): void {
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = frequency;
-    gain.gain.setValueAtTime(0.08, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + durationSec);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + durationSec);
-    window.setTimeout(() => void ctx.close(), 250);
-  } catch {
-    // Ignore autoplay restrictions or environments without Web Audio.
-  }
 }
 
 export function makeFreshSeed(): number {
@@ -143,15 +123,13 @@ export function saveCheatSheetIds(ids: string[]): void {
   }
 }
 
-export function loadSavedActiveDraft(): SavedActiveDraft | null {
+function loadSavedDraft(storageKey: string): SavedPracticeDraft | null {
   try {
-    const raw = window.localStorage.getItem(ACTIVE_DRAFT_STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<SavedActiveDraft> | null;
+    const parsed = JSON.parse(raw) as Partial<SavedPracticeDraft> | null;
     if (
-      !parsed?.draftState ||
-      parsed.draftState.completed ||
-      !parsed.draftState.config?.positionLimits ||
+      !parsed?.draftState?.config?.positionLimits ||
       typeof parsed.draftState.currentPickNumber !== 'number' ||
       typeof parsed.draftState.totalPicks !== 'number' ||
       !Array.isArray(parsed.draftState.teams) ||
@@ -165,18 +143,38 @@ export function loadSavedActiveDraft(): SavedActiveDraft | null {
         ? parsed.queueIds.filter((id): id is string => typeof id === 'string')
         : [],
       puntedCategories: Array.isArray(parsed.puntedCategories) ? parsed.puntedCategories : [],
+      useCheatSheetOrder: parsed.useCheatSheetOrder === true,
     };
   } catch {
     return null;
   }
 }
 
-export function saveActiveDraftSnapshot(snapshot: SavedActiveDraft): void {
+function saveDraft(storageKey: string, draft: SavedPracticeDraft): void {
   try {
-    window.localStorage.setItem(ACTIVE_DRAFT_STORAGE_KEY, JSON.stringify(snapshot));
+    window.localStorage.setItem(storageKey, JSON.stringify(draft));
   } catch {
     // Ignore storage quota errors.
   }
+}
+
+export function loadSavedActiveDraft(): SavedPracticeDraft | null {
+  const saved = loadSavedDraft(ACTIVE_DRAFT_STORAGE_KEY);
+  return saved?.draftState.completed ? null : saved;
+}
+
+export function saveActiveDraftSnapshot(snapshot: SavedPracticeDraft): void {
+  saveDraft(ACTIVE_DRAFT_STORAGE_KEY, snapshot);
+}
+
+/** The last finished draft, whole, so its report can be opened again. */
+export function loadSavedFinishedDraft(): SavedPracticeDraft | null {
+  const saved = loadSavedDraft(FINISHED_DRAFT_STORAGE_KEY);
+  return saved?.draftState.completed ? saved : null;
+}
+
+export function saveFinishedDraft(finished: SavedPracticeDraft): void {
+  saveDraft(FINISHED_DRAFT_STORAGE_KEY, finished);
 }
 
 export function clearSavedActiveDraft(): void {

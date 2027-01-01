@@ -1,6 +1,7 @@
 'use client';
 
 import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
+import { CompetitionResultMessage } from './CompetitionResultMessage';
 import type { CompetitionSnapshot } from './competitionSettingsModel';
 import type { CompetitionSettingsState } from './useCompetitionSettings';
 
@@ -58,6 +59,9 @@ export function CompetitionDeadlineForm({
       >
         Set deadline
       </button>
+      <div className="md:col-span-3 empty:hidden">
+        <CompetitionResultMessage at="deadline" result={settings.result} />
+      </div>
     </div>
   );
 }

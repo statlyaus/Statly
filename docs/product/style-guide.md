@@ -162,21 +162,20 @@ the square, not a club logo.
 The owner approved each of these. The marker tells the brand audit what to allow, and every other
 rule still applies unless the last column says otherwise.
 
-| Where                               | Marker                | What it may do                                                                                                                                                                                             |
-| ----------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Home hero and `/afl/stories`        | `data-collage`, `.sc` | Its own paper, fonts and art colours, named at the top of `storyCollage.css` and `marketHero.css`. Paper, ink and grey text use the brand tokens. Audit skips it                                           |
-| Trade page head and scarf           | `data-collage`        | Club colours, until the owner's redesign. Audit skips it                                                                                                                                                   |
-| My Team field                       | `data-illustration`   | Guernseys in club colours and round drawings                                                                                                                                                               |
-| Home club badges (`ClubLogoRow`)    | `data-illustration`   | Large round club squares under "Pick your club", linking to the club pages. The abbreviation sits beneath in ink, on hover, and always on touch                                                            |
-| Home Season by season chart         | `data-illustration`   | Bars in the winning club's guernsey with a 2px ink edge. A projected year keeps full colour, with a dashed cobalt edge and the word "projected"                                                            |
-| AFL scores (`ClubGuernsey`)         | `data-illustration`   | The club's drawn guernsey beside its name on the fixture pages, the home score strip and the tipping hub's round. Words sit off the club colours                                                           |
-| Home Trades worth a look strip      | `data-illustration`   | Four round lockups with both clubs' guernseys and a cobalt PAV line. Words sit off the club colours                                                                                                        |
-| Club trades and method jumpers      | `data-illustration`   | Rendered guernseys of all 18 clubs (`public/brand/jumpers`), with no logo or text on them. A club's name or net always sits beside its jumper, never on it                                                 |
-| Rankings top three (`ClubGuernsey`) | `data-illustration`   | The club's drawn guernsey for each of the three leaders, on the cobalt band above the rankings. The name sits beside or below, never on it. No rank or score on the band, and never the rendered guernseys |
-| Masthead, sign-in panel, wins deck  | `data-illustration`   | Line drawings and round shapes, no club colour on text                                                                                                                                                     |
-| Google and Facebook marks           | `data-provider-logo`  | Their owners' colours on the mark only, not the button                                                                                                                                                     |
+| Where                              | Marker                | What it may do                                                                                                                                                                                                                         |
+| ---------------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home hero and `/afl/stories`       | `data-collage`, `.sc` | Its own paper, fonts and art colours, named at the top of `storyCollage.css` and `marketHero.css`. Paper, ink and grey text use the brand tokens. Audit skips it                                                                       |
+| Trade page head and scarf          | `data-collage`        | Club colours, until the owner's redesign. Audit skips it                                                                                                                                                                               |
+| My Team field                      | `data-illustration`   | Jumpers and round drawings                                                                                                                                                                                                             |
+| Home club badges (`ClubLogoRow`)   | `data-illustration`   | Large round club squares under "Pick your club", linking to the club pages. The abbreviation sits beneath in ink, on hover, and always on touch                                                                                        |
+| Home Season by season chart        | `data-illustration`   | Bars in the winning club's guernsey with a 2px ink edge. A projected year keeps full colour, with a dashed cobalt edge and the word "projected"                                                                                        |
+| Club jumpers (`SketchJumper`)      | `data-illustration`   | Pen and coloured pencil, one drawing per club, and the only way a jumper is drawn: Rankings' top three, AFL scores, tipping, My Team, trades, club trades, the method and the move page. The name sits beside or below it, never on it |
+| Home Trades worth a look strip     | `data-illustration`   | Four round lockups with both clubs' jumpers and a cobalt PAV line. Words sit off the club colours                                                                                                                                      |
+| Move page drawings                 | `data-illustration`   | Pen and coloured pencil (`MoveSketches`): made-up team jumpers in brand colours on the clubroom's pegs, and the step scenes                                                                                                            |
+| Masthead, sign-in panel, wins deck | `data-illustration`   | Line drawings and round shapes, no club colour on text                                                                                                                                                                                 |
+| Google and Facebook marks          | `data-provider-logo`  | Their owners' colours on the mark only, not the button                                                                                                                                                                                 |
 
-Each jumper and home hero picture also has ready-sized copies in numbered folders beside it, which
+Each home hero picture also has ready-sized copies in numbered folders beside it, which
 `PremadeImage` loads instead of having the server shrink the original. After adding or changing one,
 make its copies again:
 
@@ -212,7 +211,8 @@ A heading takes one of four sizes from `src/index.css` and never sets its own at
   the trade pages' four sizes in `tradeStory.css`.
 - Every heading is Geist, except in the story collage.
 - Mastheads, posters, social images and the public hero set display lines in lowercase with a full
-  stop. Headings everywhere else are sentence case with no full stop.
+  stop. Headings everywhere else are sentence case with no full stop. That includes the move page's
+  headline, where the logo stands in for the word Statly (`StatlyWordmark size="inline"`).
 - `uppercase` is only for labels and badges, never navigation or group headings.
 - Numerals are tabular. Table numbers are right-aligned, never centred.
 - No display line leaves one word alone on its last line.
@@ -227,8 +227,10 @@ A heading takes one of four sizes from `src/index.css` and never sets its own at
 - **Shape:** Editorial utility geometry. Cards, panels and tables stay crisp and quiet (0 to 6px
   corners). Interactive controls (`rounded-cut` on buttons, chips, toggles, pagination and fields)
   use a clean 6px corner; floating overlays (`rounded-cut-float` on menus, dialogs, popovers,
-  toasts and tooltips) use 8px. Never pills on text buttons or oversized card radii above 8px.
-  Hand-drawn wobble stays in the Sherrin wordmark, MCG art, marker accents and story collages, not
+  toasts and tooltips) use 8px. Never pills on text buttons or oversized card radii above 8px. The
+  move page's boxes (`data-rounded`) are the exception: 16px, and 12px on the draft tiles.
+  Hand-drawn wobble stays in the Sherrin wordmark, MCG art, marker accents, story collages and sketch
+  jumpers, not
   form controls.
 - **Elevation:** Page cards stay flat. Floating overlays lift cleanly with soft editorial elevation
   (`shadow-hard` under light panels, `shadow-hard-cobalt` under ink panels). Dialogs sit on a 60%
@@ -374,7 +376,8 @@ hairlines separate the groups inside. A whole form or page is never one card. A 
 - A message that mentions you is tint.
 - Options stay out of sight until hover or focus. On a phone, a tap on the message opens them. They are a
   menu: reactions first, then one action per line, with what destroys something last and in red.
-- Send is a plain icon while the message box is empty.
+- Send is a plain icon while the message box is empty. On a computer an emoji button sits beside it; a
+  phone has emoji on its keyboard.
 - A cobalt hairline with "New messages" marks where the coach left off.
 - A message on its way says "Sending…". One that failed is outlined in red, with the reason and Try
   again, Edit and Discard under it.
@@ -425,8 +428,7 @@ hairlines separate the groups inside. A whole form or page is never one card. A 
 Navigation icons come from `StatlyIcon`, and other controls use Lucide at the same 24px grid.
 Outline only and one colour: 16px inline, 20px in buttons, 24px in navigation, inside a 44px tap
 area. Icons sit beside words in navigation and primary buttons and never carry meaning alone. No
-filled or duotone icons, emoji, or club and AFL logos. No stars, flames, trend lines or arrows beside
-a number to say how good it is.
+filled or duotone icons, emoji, or club and AFL logos.
 
 ## Content
 

@@ -1,10 +1,12 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import { Fragment, useMemo, useState, type CSSProperties } from 'react';
 
 import { badgeStyles, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
+import { readLadderSort, writeLadderSort } from './standingsAddress';
 import type { StandingsData } from './standingsFormat';
 import { SortHeader } from './StandingsLadderParts';
 import { StandingsLadderRow } from './StandingsLadderRow';
@@ -23,10 +25,8 @@ export function StandingsLadder({
   data: StandingsData;
   leagueId: string;
 }): React.JSX.Element {
-  const [sort, setSort] = useState<{ key: SortKey; flipped: boolean }>({
-    key: 'rank',
-    flipped: false,
-  });
+  const searchParams = useSearchParams();
+  const sort = useMemo(() => readLadderSort(searchParams), [searchParams]);
   const [expanded, setExpanded] = useState<string | null>(null);
   const teamsById = useMemo(
     () => new Map(data.teams.map((team) => [team.memberId, team])),
@@ -45,9 +45,7 @@ export function StandingsLadder({
   const columnCount = hasOdds ? 10 : 9;
 
   function toggleSort(key: SortKey) {
-    setSort((current) =>
-      current.key === key ? { key, flipped: !current.flipped } : { key, flipped: false }
-    );
+    writeLadderSort({ key, flipped: sort.key === key && !sort.flipped });
   }
 
   const toggleTeam = (memberId: string) =>

@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, Clock, X, XCircle } from 'lucide-react';
+import { X } from 'lucide-react';
 
 import { clubRecordSrText, formatClubRecord } from '@/components/league/noLosers/noLosersDisplay';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -10,7 +10,6 @@ import { SearchField } from '@/components/ui/SearchField';
 import { StatlyZInfoPopover } from '@/components/ui/StatlyZInfoPopover';
 import {
   alertStyles,
-  badgeStyles,
   buttonStyles,
   chipStyles,
   fieldLabelStyles,
@@ -25,11 +24,7 @@ import { getTeamAbbreviation } from '@/lib/teamLogos';
 import type { FreeAgentAvailability } from '@/lib/waivers/freeAgentOrder';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
 import {
-  claimStatusLabel,
-  getClaimStatusTone,
   type ActivityFeedItem,
-  type WaiverClaim,
-  type WaiverClaimStatus,
   type WaiverNoLosersClub,
   type WaiverSortKey,
   type WaiverTeamCategoryProfile,
@@ -65,19 +60,6 @@ export function NoLosersClubLine({ club }: { club: WaiverNoLosersClub }): React.
       </span>
     </span>
   );
-}
-
-export function ClaimStatusIcon({ status }: { status: WaiverClaimStatus }): React.JSX.Element {
-  if (status === 'successful') {
-    return <CheckCircle2 className="h-5 w-5 text-success" aria-hidden="true" />;
-  }
-  if (status === 'cancelled') {
-    return <X className="h-5 w-5 text-muted-foreground" aria-hidden="true" />;
-  }
-  if (status === 'failed') {
-    return <XCircle className="h-5 w-5 text-destructive-text" aria-hidden="true" />;
-  }
-  return <Clock className="h-5 w-5 text-muted-foreground" aria-hidden="true" />;
 }
 
 export function WaiverOverview({ isFaab = false }: { isFaab?: boolean }): React.JSX.Element {
@@ -401,102 +383,11 @@ export function EmptyWaiverTable({
 }
 
 /** A player's name in the claim and activity lists, linked to the player's page. */
-function PlayerNameLink({ id, name }: { id: string; name: string }): React.JSX.Element {
+export function PlayerNameLink({ id, name }: { id: string; name: string }): React.JSX.Element {
   return (
     <Link href={`/players/${encodeURIComponent(id)}`} className={textLinkStyles}>
       {name}
     </Link>
-  );
-}
-
-export function MyClaimsPanel({
-  claims,
-  timeZone,
-  onCancelClaim,
-}: {
-  claims: WaiverClaim[];
-  timeZone?: string;
-  onCancelClaim?: (id: string) => void;
-}): React.JSX.Element {
-  const titleId = React.useId();
-  return (
-    <section
-      className="border border-border bg-card p-4 text-card-foreground"
-      aria-labelledby={titleId}
-    >
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 id={titleId} className="heading-card text-foreground">
-            My claims
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">Pending and processed waiver claims.</p>
-        </div>
-        <span className={badgeStyles({ tone: 'neutral', size: 'sm', caps: false })}>
-          {claims.length}
-        </span>
-      </div>
-
-      {claims.length === 0 ? (
-        <p className="mt-4 text-sm text-muted-foreground">No active waiver claims.</p>
-      ) : (
-        <ul className="mt-4 divide-y divide-border">
-          {claims.map((claim) => (
-            <li key={claim.id} className="py-3">
-              <div className="flex items-start justify-between gap-3 max-md:flex-wrap">
-                <div className="flex min-w-0 items-start gap-3 max-md:w-full">
-                  <ClaimStatusIcon status={claim.status} />
-                  <div className="min-w-0">
-                    <div className="break-words text-sm font-semibold text-foreground">
-                      Add <PlayerNameLink id={claim.playerId} name={claim.playerName} />
-                    </div>
-                    <div className="mt-1 text-xs text-muted-foreground">
-                      {claim.playerPosition || 'Position pending'} -{' '}
-                      {claim.playerTeam || 'Club pending'}
-                      {typeof claim.bidAmount === 'number' ? ` - $${claim.bidAmount} bid` : ''}
-                      {claim.dropPlayerName ? ` - drop ${claim.dropPlayerName}` : ''}
-                    </div>
-                    <div className="mt-1 text-xs text-muted-foreground">
-                      Submitted {formatLeagueTime(claim.submittedAt, timeZone)}
-                    </div>
-                    {claim.status === 'pending' && claim.settlesAt ? (
-                      <div className="mt-1 text-xs text-muted-foreground">
-                        Decision due {formatLeagueTime(claim.settlesAt, timeZone)}
-                      </div>
-                    ) : null}
-                    {claim.status === 'failed' && claim.reason ? (
-                      <div className="mt-1 break-words text-xs text-foreground">
-                        Not awarded: {claim.reason}
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-                <div className="flex flex-shrink-0 items-center gap-2 max-md:pl-8">
-                  <span
-                    className={badgeStyles({
-                      tone: getClaimStatusTone(claim.status),
-                      size: 'sm',
-                      caps: false,
-                    })}
-                  >
-                    {claimStatusLabel(claim.status)}
-                  </span>
-                  {claim.status === 'pending' && onCancelClaim && (
-                    <button
-                      type="button"
-                      onClick={() => onCancelClaim(claim.id)}
-                      aria-label={`Cancel claim for ${claim.playerName}`}
-                      className={buttonStyles({ size: 'xs', className: 'max-md:min-h-11' })}
-                    >
-                      Cancel claim
-                    </button>
-                  )}
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
   );
 }
 

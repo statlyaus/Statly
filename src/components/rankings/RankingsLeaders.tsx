@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import { ClubGuernsey } from '@/components/aflFixture/ClubGuernsey';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import { focusInset } from '@/components/ui/controlStyles';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 import { cn } from '@/lib/utils';
@@ -32,7 +32,7 @@ export function RankingsLeaders({
               )}
             >
               {/* The pale edge keeps navy and black clubs clear of the cobalt. */}
-              <ClubGuernsey
+              <SketchJumper
                 club={player.team}
                 className="w-20 [filter:drop-shadow(0_0_1px_var(--foreground))] md:w-28"
               />

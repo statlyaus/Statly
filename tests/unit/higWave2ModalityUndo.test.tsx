@@ -172,7 +172,7 @@ describe('Wave 2 modality, sheets, alerts, panels and undo regressions', () => {
 
   it('confirms before cancelling a pending waiver claim', async () => {
     const user = userEvent.setup();
-    const onCancelClaim = vi.fn();
+    const onCancelClaim = vi.fn().mockResolvedValue({ ok: true });
 
     render(
       <WaiverFAABSystem
@@ -207,5 +207,7 @@ describe('Wave 2 modality, sheets, alerts, panels and undo regressions', () => {
     await waitFor(() => {
       expect(onCancelClaim).toHaveBeenCalledWith('claim-1');
     });
+    // The pressed button goes with the claim, so focus moves to what happened.
+    expect(screen.getByText('Claim for Nick Daicos cancelled.')).toHaveFocus();
   });
 });

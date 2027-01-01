@@ -35,8 +35,10 @@ describe('useCompetitionSettings when a reply has no body', () => {
 
     await act(() => result.current.deleteFixture(3, 'matchup-1'));
 
-    expect(result.current.message).toBe(
-      'We cannot confirm your change was saved. Reload the page to check, then try again.'
-    );
+    expect(result.current.result).toEqual({
+      at: 'matchup-1',
+      text: 'We cannot confirm your change was saved. Reload the page to check, then try again.',
+      isError: true,
+    });
   });
 });

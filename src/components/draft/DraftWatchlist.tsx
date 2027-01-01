@@ -24,12 +24,11 @@ interface WatchlistProps {
   hasSpot?: (player: DraftPlayer) => boolean;
   className?: string;
   watchlistItems: WatchlistItem[];
-  onAddToQueue?: (player: DraftPlayer) => void | Promise<void>;
+  onToggleQueue?: (player: DraftPlayer) => void | Promise<void>;
   queuedPlayerIds?: string[];
   pendingWatchlistPlayerIds?: string[];
   onRemoveFromWatchlist: (playerId: string) => void | Promise<void>;
   isLoading?: boolean;
-  isQueueMutationPending?: boolean;
   onInspectPlayer?: (playerId: string) => void;
   comparedPlayerIds?: readonly string[];
   onToggleCompare?: (playerId: string) => void;
@@ -43,12 +42,11 @@ export default function DraftWatchlist({
   hasSpot = anyPlayerFits,
   className,
   watchlistItems,
-  onAddToQueue,
+  onToggleQueue,
   queuedPlayerIds = [],
   pendingWatchlistPlayerIds = [],
   onRemoveFromWatchlist,
   isLoading = false,
-  isQueueMutationPending = false,
   onInspectPlayer,
   comparedPlayerIds = [],
   onToggleCompare,
@@ -197,11 +195,10 @@ export default function DraftWatchlist({
                 canDraft={canDraft}
                 hasSpot={hasSpot}
                 isLoading={isLoading}
-                isQueueMutationPending={isQueueMutationPending}
                 pendingWatchlistIds={pendingWatchlistIds}
                 armedPlayerId={armedPlayerId}
                 onArm={setArmedPlayerId}
-                onAddToQueue={onAddToQueue}
+                onToggleQueue={onToggleQueue}
                 onDraftPlayer={onDraftPlayer}
                 onRemoveFromWatchlist={onRemoveFromWatchlist}
                 onInspectPlayer={onInspectPlayer}

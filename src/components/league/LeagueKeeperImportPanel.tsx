@@ -365,8 +365,7 @@ export function LeagueKeeperImportPanel({
             Import last season’s rosters or keepers
           </h3>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            Paste rows from Google Sheets, Ultimate Footy, SuperCoach, or your group chat, or search
-            players team by team.
+            Paste rows from a spreadsheet or your group chat, or search players team by team.
           </p>
         </div>
         <button

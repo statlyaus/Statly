@@ -17,7 +17,7 @@ import {
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 import { cn } from '@/lib/utils';
 
-import { ClubGuernsey } from './ClubGuernsey';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import { matchHref } from './fixtureLinks';
 import { useFixturePreferences } from './fixturePreferences';
 import { clockTime, dayKey, longDay, useVisitorZone } from './fixtureTime';
@@ -42,7 +42,7 @@ function Club({
         behind ? 'font-medium text-muted-foreground' : 'font-bold text-foreground'
       )}
     >
-      <ClubGuernsey club={club} className="w-8 sm:w-9" />
+      <SketchJumper club={club} className="w-8 sm:w-9" />
       <span className="leading-tight max-sm:sr-only">{club}</span>
       <span aria-hidden="true" className="sm:hidden">
         {getTeamAbbreviation(club)}

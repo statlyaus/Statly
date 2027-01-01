@@ -7,7 +7,7 @@ import { nameList } from '@/components/aflTradeStory/tradePageModel';
 import { focusInset, focusOutline } from '@/components/ui/controlStyles';
 import { RowChevron } from '@/components/ui/RowChevron';
 
-import { ClubJumper } from './ClubJumper';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import {
   clubRivals,
   netText,
@@ -156,9 +156,8 @@ function RivalButton({
         picked ? 'outline-2 -outline-offset-2 outline-foreground outline-solid' : 'hover:bg-muted'
       } ${focusInset}`}
     >
-      <ClubJumper
-        clubName={rival.name}
-        sizes="60px"
+      <SketchJumper
+        club={rival.name}
         className="w-[3.75rem] motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:translate-y-0.5"
       />
       <span className="mt-3 font-display text-sm font-extrabold tabular-nums">

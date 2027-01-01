@@ -34,19 +34,9 @@ for (const path of [
   '/afl/trades/clubs/geelong',
   '/afl/trades/trade%3A2021-gee-wbd',
 ]) {
-  test(`${path} prints every sideways row whole, with its jumpers`, async ({ page }) => {
+  test(`${path} prints every sideways row whole`, async ({ page }) => {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    // Before any scroll: a page printed from the top once left out jumpers further down.
-    await expect
-      .poll(() =>
-        page
-          .locator('img[src*="/brand/jumpers/"]')
-          .evaluateAll(
-            (images) => images.filter((image) => !(image as HTMLImageElement).naturalWidth).length
-          )
-      )
-      .toBe(0);
     // A4 portrait less 10mm margins, in CSS pixels.
     await page.setViewportSize({ width: 718, height: 1047 });
     await page.emulateMedia({ media: 'print', reducedMotion: 'reduce' });

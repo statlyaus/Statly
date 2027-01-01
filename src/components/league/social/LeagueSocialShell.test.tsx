@@ -258,12 +258,7 @@ describe('LeagueSocialShell', () => {
     controller.markRead.mockClear();
 
     render(
-      <LeagueSocialShell
-        leagueId="league-1"
-        currentUserId="user-1"
-        view="board"
-        initialPostId="post-1"
-      />
+      <LeagueSocialShell leagueId="league-1" currentUserId="user-1" view="board" postId="post-1" />
     );
 
     expect(await screen.findByRole('heading', { name: 'One discussion' })).toBeInTheDocument();
@@ -296,25 +291,33 @@ describe('LeagueSocialShell', () => {
       },
     ];
     controller.threads = { 'post-1': { items: [], nextCursor: null, loading: false, error: null } };
-    const onClosePost = vi.fn();
-    const shell = (initialPostId?: string) => (
+    const onPostChange = vi.fn();
+    const shell = (postId?: string) => (
       <LeagueSocialShell
         leagueId="league-1"
         currentUserId="user-1"
         view="board"
-        initialPostId={initialPostId}
-        onClosePost={onClosePost}
+        postId={postId}
+        onPostChange={onPostChange}
       />
     );
     const { rerender } = render(shell('post-1'));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Linked discussion' })).toHaveFocus()
+    );
 
     await userEvent.click(await screen.findByRole('button', { name: 'Back to discussions' }));
-    expect(onClosePost).toHaveBeenCalledTimes(1);
+    expect(onPostChange).toHaveBeenCalledExactlyOnceWith(null);
     rerender(shell());
     expect(screen.queryByRole('button', { name: 'Back to discussions' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Open discussion/ })).toHaveFocus();
 
     rerender(shell('post-1'));
     expect(await screen.findByRole('button', { name: 'Back to discussions' })).toBeInTheDocument();
+
+    // The browser's own Back button only changes the address.
+    rerender(shell());
+    expect(screen.queryByRole('button', { name: 'Back to discussions' })).not.toBeInTheDocument();
 
     controller.posts = [];
     controller.threads = {};
@@ -377,7 +380,7 @@ describe('LeagueSocialShell', () => {
         leagueId="league-1"
         currentUserId="user-1"
         view="board"
-        initialPostId="post-old"
+        postId="post-old"
       />
     );
 

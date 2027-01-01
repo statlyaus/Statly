@@ -5,9 +5,9 @@ import { useState, type CSSProperties } from 'react';
 
 import { formatSigned } from '@/components/aflTradeStory/tradePageModel';
 import { chipStyles, focusOutline } from '@/components/ui/controlStyles';
-import { JumperImage } from '@/components/ui/PremadeImage';
+import { SketchJumper } from '@/components/ui/SketchJumper';
+import { isKnownTeam } from '@/lib/teamLogos';
 
-import { jumperSrc } from './ClubJumper';
 import type { ClubPoster } from './clubPoster';
 
 type Pole = 'best' | 'worst';
@@ -31,10 +31,9 @@ export function ClubTradesHero({
   const poles = (['best', 'worst'] as const).filter((pole) => posters[pole] !== null);
   const [picked, setPicked] = useState<Pole>(poles[0] ?? 'best');
   const shown = posters[picked];
-  const jumpers = [...new Set([club, best?.rival, worst?.rival])].flatMap((name) => {
-    const src = name === undefined ? null : jumperSrc(name);
-    return name === undefined || src === null ? [] : [{ name, src }];
-  });
+  const jumpers = [...new Set([club, best?.rival, worst?.rival])].filter(
+    (name): name is string => name !== undefined && isKnownTeam(name)
+  );
   const spot = (name: string) => {
     if (shown === null) return name === club ? 'front' : 'off';
     if (name === club) return picked === 'best' ? 'front' : 'back';
@@ -74,15 +73,8 @@ export function ClubTradesHero({
         </div>
       </div>
       <div aria-hidden="true" data-illustration="" className="ct-jumpers">
-        {jumpers.map(({ name, src }) => (
-          <JumperImage
-            key={name}
-            src={src}
-            sizes="(min-width: 1024px) 370px, (min-width: 640px) 300px, 212px"
-            preload={spot(name) !== 'off'}
-            loading={spot(name) === 'off' ? 'lazy' : 'eager'}
-            data-spot={spot(name)}
-          />
+        {jumpers.map((name) => (
+          <SketchJumper key={name} club={name} data-spot={spot(name)} />
         ))}
       </div>
     </div>

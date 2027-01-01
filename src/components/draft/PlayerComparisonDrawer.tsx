@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useId, useMemo, useState } from 'react';
-import { Columns2, ListPlus, Star, X } from 'lucide-react';
+import { Columns2, ListCheck, ListPlus, Star, X } from 'lucide-react';
 
 import { PhoneComparisonTable, phonePlayerName } from '@/components/players/PhoneComparisonTable';
 import { ClubSquare } from '@/components/ui/ClubSquare';
@@ -26,6 +26,7 @@ import {
   MAX_COMPARISON_PLAYERS,
   type ComparisonPlayerSummary,
 } from './playerComparisonModel';
+import { PickButton, type RowPick } from './PickButton';
 import {
   formatSeasonChipSubtitle,
   projectPlayersForResearch,
@@ -159,11 +160,12 @@ export interface PlayerComparisonDrawerProps {
   watchedIds: ReadonlySet<string>;
   queuedIds: ReadonlySet<string>;
   pendingWatchlistIds?: ReadonlySet<string>;
-  isQueueMutationPending?: boolean;
   canManageShortlist?: boolean;
   canManageQueue?: boolean;
   onToggleWatchlist?: (player: DraftPlayer) => void;
-  onAddToQueue?: (player: DraftPlayer) => void;
+  onToggleQueue?: (player: DraftPlayer) => void;
+  /** The live draft's two-step pick; its button shows while the coach can make one. */
+  pick?: RowPick;
 }
 
 export function PlayerComparisonDrawer({
@@ -184,11 +186,11 @@ export function PlayerComparisonDrawer({
   watchedIds,
   queuedIds,
   pendingWatchlistIds = new Set(),
-  isQueueMutationPending = false,
   canManageShortlist = true,
   canManageQueue = canManageShortlist,
   onToggleWatchlist,
-  onAddToQueue,
+  onToggleQueue,
+  pick,
 }: PlayerComparisonDrawerProps): React.JSX.Element | null {
   const titleId = useId();
   const isPhone = useIsPhone();
@@ -260,6 +262,7 @@ export function PlayerComparisonDrawer({
     const isWatched = watchedIds.has(player.id);
     const isQueued = queuedIds.has(player.id);
     const isWatchPending = pendingWatchlistIds.has(player.id);
+    const QueueIcon = isQueued ? ListCheck : ListPlus;
 
     return (
       <div className="space-y-2">
@@ -345,12 +348,17 @@ export function PlayerComparisonDrawer({
 
         {(canManageShortlist || canManageQueue) && (
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            {pick?.enabled ? (
+              <PickButton player={player} {...pick} className="px-2 text-xs" />
+            ) : null}
             {canManageShortlist && onToggleWatchlist ? (
               <button
                 type="button"
                 aria-pressed={isWatched}
-                disabled={isWatchPending}
-                onClick={() => onToggleWatchlist(player)}
+                aria-disabled={isWatchPending || undefined}
+                onClick={() => {
+                  if (!isWatchPending) onToggleWatchlist(player);
+                }}
                 aria-label={`Watch ${player.name}`}
                 className={cn(
                   buttonStyles({ variant: 'outline', size: 'sm' }),
@@ -365,32 +373,20 @@ export function PlayerComparisonDrawer({
                 Watch
               </button>
             ) : null}
-            {canManageQueue && onAddToQueue ? (
-              isQueued ? (
-                <span
-                  className={badgeStyles({
-                    tone: 'brand',
-                    size: 'xs',
-                    caps: false,
-                  })}
-                >
-                  Queued
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  disabled={isQueueMutationPending}
-                  onClick={() => onAddToQueue(player)}
-                  aria-label={`Queue ${player.name}`}
-                  className={cn(
-                    buttonStyles({ variant: 'outline', size: 'sm' }),
-                    'min-h-9 max-sm:min-h-11 gap-1 px-2 text-xs'
-                  )}
-                >
-                  <ListPlus className="size-3.5" aria-hidden="true" />
-                  Queue
-                </button>
-              )
+            {canManageQueue && onToggleQueue ? (
+              <button
+                type="button"
+                aria-pressed={isQueued}
+                onClick={() => onToggleQueue(player)}
+                aria-label={`Queue ${player.name}`}
+                className={cn(
+                  buttonStyles({ variant: 'outline', size: 'sm' }),
+                  'min-h-9 max-sm:min-h-11 gap-1 px-2 text-xs'
+                )}
+              >
+                <QueueIcon className="size-3.5" aria-hidden="true" />
+                Queue
+              </button>
             ) : null}
           </div>
         )}

@@ -7,7 +7,8 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
-import { LeagueMatchupsPanel, LIVE_SCORING_REFRESH_MS } from './LeagueMatchupsPanel';
+import { LeagueMatchupsPanel } from './LeagueMatchupsPanel';
+import { LIVE_SCORING_REFRESH_MS } from './useLiveRefresh';
 
 type Status = 'SCHEDULED' | 'LIVE' | 'FINAL';
 

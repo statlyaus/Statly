@@ -40,10 +40,10 @@ const pool = [
 ];
 
 function Harness({
-  onAddToQueue,
+  onToggleQueue,
   picking = false,
 }: {
-  onAddToQueue: (player: DraftPlayer) => void;
+  onToggleQueue: (player: DraftPlayer) => void;
   picking?: boolean;
 }) {
   const [sortBy, setSortBy] = useState<PlayerGridSortKey>('statlyZ');
@@ -69,7 +69,7 @@ function Harness({
         sortBy,
         onSortChange: setSortBy,
       }}
-      actions={{ onPlayerSelect: () => {}, onAddToQueue, onToggleWatchlist: () => {} }}
+      actions={{ onPlayerSelect: () => {}, onToggleQueue, onToggleWatchlist: () => {} }}
       inspectedPlayerId={null}
       onInspectedPlayerIdChange={() => {}}
       comparedPlayerIds={[]}
@@ -80,8 +80,8 @@ function Harness({
 }
 
 it('shows and sorts by the draft research a phone shares with the player grid', () => {
-  const onAddToQueue = vi.fn();
-  render(<Harness onAddToQueue={onAddToQueue} />);
+  const onToggleQueue = vi.fn();
+  render(<Harness onToggleQueue={onToggleQueue} />);
   const rows = () => within(screen.getByRole('list', { name: 'Players' })).getAllByRole('listitem');
   const gawn = rows()[1];
 
@@ -102,11 +102,11 @@ it('shows and sorts by the draft research a phone shares with the player grid', 
 
   // The queue gets the player as it was loaded, without the research numbers.
   fireEvent.click(screen.getByRole('button', { name: 'Queue Max Gawn' }));
-  expect(onAddToQueue).toHaveBeenCalledWith(pool[1]);
+  expect(onToggleQueue).toHaveBeenCalledWith(pool[1]);
 });
 
 it('does not offer a player who fits no open spot on your team', () => {
-  render(<Harness onAddToQueue={() => {}} picking />);
+  render(<Harness onToggleQueue={() => {}} picking />);
   expect(screen.getByRole('button', { name: 'No spot for Max Gawn' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Draft Nick Daicos' })).toBeEnabled();
 });

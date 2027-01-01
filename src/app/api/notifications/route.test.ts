@@ -68,7 +68,7 @@ beforeEach(() => {
 });
 
 describe('GET /api/notifications', () => {
-  it('lists a mention as the start of the message, with team names, linking to league chat', async () => {
+  it('lists a mention as the start of the message, with team names, linking to that message', async () => {
     mocks.findMany.mockResolvedValue([
       {
         ...notice,
@@ -97,7 +97,7 @@ describe('GET /api/notifications', () => {
       id: 'n-4',
       kind: 'MENTION',
       actorTeamName: 'Hawks',
-      href: '/leagues/league-1/social?view=chat',
+      href: '/leagues/league-1/social?view=chat&message=message-1',
       read: false,
     });
     expect(items[0].title.startsWith('@Cats and @former member, trade talk')).toBe(true);

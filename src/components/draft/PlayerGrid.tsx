@@ -14,6 +14,7 @@ import {
   type PlayerGridSortKey,
 } from './PlayerGridControls';
 import type { PlayerGridMode } from './PlayerGridRow';
+import { closeOnConfirm } from './PickButton';
 import { PlayerComparisonBar, PlayerComparisonDrawer } from './PlayerComparisonDrawer';
 import { PlayerGridTable } from './PlayerGridTable';
 import { PlayerResearchDrawer } from './PlayerResearchDrawer';
@@ -51,7 +52,6 @@ export interface PlayerGridSelection {
   notesByPlayerId?: ReadonlyMap<string, string>;
   pendingWatchlistPlayerIds?: string[];
   isLoading: boolean;
-  isQueueMutationPending?: boolean;
 }
 
 export interface PlayerGridFilters {
@@ -72,7 +72,7 @@ export interface PlayerGridFilters {
 
 export interface PlayerGridActions {
   onPlayerSelect: (player: DraftPlayer) => void | Promise<void>;
-  onAddToQueue: (player: DraftPlayer) => void;
+  onToggleQueue: (player: DraftPlayer) => void;
   onToggleWatchlist: (player: DraftPlayer) => void;
   onSaveWatchlistNote?: (playerId: string, notes: string) => void | Promise<void>;
 }
@@ -139,7 +139,6 @@ export default function PlayerGrid({
     notesByPlayerId,
     pendingWatchlistPlayerIds = [],
     isLoading,
-    isQueueMutationPending = false,
   } = selection;
   const {
     searchQuery,
@@ -155,7 +154,7 @@ export default function PlayerGrid({
     ownershipFilter = 'ALL',
     onOwnershipFilterChange,
   } = filters;
-  const { onPlayerSelect, onAddToQueue, onToggleWatchlist, onSaveWatchlistNote } = actions;
+  const { onPlayerSelect, onToggleQueue, onToggleWatchlist, onSaveWatchlistNote } = actions;
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [clubFilter, setClubFilter] = useState<string>('ALL');
@@ -269,9 +268,9 @@ export default function PlayerGrid({
     (player: DraftPlayer) => onPlayerSelect(rawPlayersById.get(player.id) ?? player),
     [onPlayerSelect, rawPlayersById]
   );
-  const handleAddToQueueAction = useCallback(
-    (player: DraftPlayer) => onAddToQueue(rawPlayersById.get(player.id) ?? player),
-    [onAddToQueue, rawPlayersById]
+  const handleToggleQueueAction = useCallback(
+    (player: DraftPlayer) => onToggleQueue(rawPlayersById.get(player.id) ?? player),
+    [onToggleQueue, rawPlayersById]
   );
   const handleToggleWatchlistAction = useCallback(
     (player: DraftPlayer) => onToggleWatchlist(rawPlayersById.get(player.id) ?? player),
@@ -484,7 +483,20 @@ export default function PlayerGrid({
     resetScroll,
   } = usePlayerGridWindow(filteredPlayers, visibleCategories.length);
   const { selectedPlayerId, pendingSelectionId, selectionInFlight, pickControls, disarm } =
-    usePlayerPickSelection(filteredPlayers, canMakePick, handlePlayerSelectAction, hasSpot);
+    usePlayerPickSelection(clubSourcePlayers, canMakePick, handlePlayerSelectAction, hasSpot);
+  const closeCard = () => {
+    disarm();
+    setInspectedPlayerId(null);
+    setIsComparisonOpen(false);
+  };
+  const cardPick = closeOnConfirm(
+    {
+      controls: pickControls,
+      enabled: canMakePick && !isLoading && !selectionInFlight,
+      pendingPlayerId: pendingSelectionId,
+    },
+    closeCard
+  );
   const { focusedRow, setFocusedRow, handleKeyDown } = usePlayerGridKeyboard({
     players: filteredPlayers,
     rowRefs,
@@ -639,7 +651,6 @@ export default function PlayerGrid({
             isCompareFull,
             pendingWatchlistIds,
             isLoading,
-            isQueueMutationPending,
             selectionInFlight,
             canMakePick,
             pendingSelectionId,
@@ -648,7 +659,7 @@ export default function PlayerGrid({
             onKeyDown: handleKeyDown,
             onFocusChange: setFocusedRow,
             pickControls,
-            onAddToQueue: handleAddToQueueAction,
+            onToggleQueue: handleToggleQueueAction,
             onToggleWatchlist: handleToggleWatchlistAction,
             onInspectPlayer: handleInspectPlayer,
             onToggleCompare: handleToggleCompare,
@@ -665,7 +676,8 @@ export default function PlayerGrid({
 
       <PlayerResearchDrawer
         player={inspectedPlayer}
-        onClose={() => setInspectedPlayerId(null)}
+        onClose={closeCard}
+        pick={cardPick}
         visibleCategories={visibleCategories}
         categoryDirections={categoryDirections}
         puntedCategories={puntedCategories}
@@ -676,11 +688,10 @@ export default function PlayerGrid({
         onSaveWatchlistNote={onSaveWatchlistNote}
         isQueued={inspectedPlayer ? queuedIds.has(inspectedPlayer.id) : false}
         isWatchlistPending={inspectedPlayer ? pendingWatchlistIds.has(inspectedPlayer.id) : false}
-        isQueueMutationPending={isQueueMutationPending}
         canManageShortlist={canManageShortlist}
         canManageQueue={canManageQueue}
         onToggleWatchlist={handleToggleWatchlistAction}
-        onAddToQueue={handleAddToQueueAction}
+        onToggleQueue={handleToggleQueueAction}
         isCompared={inspectedPlayer ? comparedIds.has(inspectedPlayer.id) : false}
         isCompareFull={isCompareFull}
         comparedCount={comparedPlayers.length}
@@ -692,7 +703,8 @@ export default function PlayerGrid({
       <PlayerComparisonDrawer
         isOpen={isComparisonOpen}
         players={comparedPlayers}
-        onClose={() => setIsComparisonOpen(false)}
+        onClose={closeCard}
+        pick={cardPick}
         onRemovePlayer={handleToggleCompare}
         onClearAll={handleClearCompared}
         onInspectPlayer={(playerId) => setInspectedPlayerId(playerId)}
@@ -707,11 +719,10 @@ export default function PlayerGrid({
         watchedIds={watchedIds}
         queuedIds={queuedIds}
         pendingWatchlistIds={pendingWatchlistIds}
-        isQueueMutationPending={isQueueMutationPending}
         canManageShortlist={canManageShortlist}
         canManageQueue={canManageQueue}
         onToggleWatchlist={handleToggleWatchlistAction}
-        onAddToQueue={handleAddToQueueAction}
+        onToggleQueue={handleToggleQueueAction}
       />
     </div>
   );

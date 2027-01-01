@@ -1,7 +1,7 @@
 import { getTeamName } from '@/lib/teamLogos';
 
 /**
- * Simplified club guernseys for the lineup field: a base colour, a trim colour and the pattern
+ * Simplified club guernseys: a base colour, a trim colour and the pattern
  * that makes the jumper recognisable at a glance. Colours only, no club marks.
  */
 export type GuernseyPattern =

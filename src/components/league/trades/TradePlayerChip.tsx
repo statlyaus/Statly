@@ -1,9 +1,8 @@
 import { X } from 'lucide-react';
 import Link from 'next/link';
 
-import { GuernseyIcon } from '@/components/league/myteam/FieldArt';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import { focusOutline, textLinkStyles } from '@/components/ui/controlStyles';
-import { guernseyFor } from '@/lib/clubGuernseys';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 import type { TradePlayerDto } from '@/server/leagues/trades/tradeContracts';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
@@ -39,10 +38,7 @@ export function TradePlayerChip({
           : ` border border-border bg-card ${compact ? 'py-1 pl-1.5 pr-1' : 'px-2.5 py-2'}`
       }`}
     >
-      <GuernseyIcon
-        guernsey={guernseyFor(player.club)}
-        className={compact ? 'h-7 w-6 shrink-0' : 'h-9 w-8 shrink-0'}
-      />
+      <SketchJumper club={player.club} className={compact ? 'w-6' : 'w-8'} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold text-foreground max-md:whitespace-normal max-md:break-words">
           {bare ? (

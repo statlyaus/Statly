@@ -4,6 +4,7 @@ import { ClubSquare } from '@/components/aflTradeStory/ClubBadge';
 import { clubStyle, formatSigned } from '@/components/aflTradeStory/tradePageModel';
 import { tradesListHref } from '@/components/aflTradeStory/tradesListQuery';
 import { badgeStyles, focusOutline } from '@/components/ui/controlStyles';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 
 import type { FeaturedTradeCircle } from './featuredTrades';
 
@@ -36,35 +37,10 @@ function GuernseyMark({
   readonly clubName: string;
   readonly transform: string;
 }) {
-  const { fill, trim } = clubStyle(clubName);
   return (
     <g transform={transform}>
-      <path
-        d="M22,6 C17,6 10,9 6,12 L10,27 C13,34 14,40 13,47 L15,82 C15,86 24,87 36,87 C48,87 57,86 57,82 L59,47 C58,40 59,34 62,27 L66,12 C62,9 55,6 50,6 C47,12 42,16 36,16 C30,16 25,12 22,6 Z"
-        fill={fill}
-        stroke="var(--foreground)"
-        strokeWidth="2.6"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M14,44 L21,44 L21,85 L15,83 Z M51,44 L58,44 L57,83 L51,85 Z"
-        fill={trim}
-        opacity="0.92"
-      />
-      <path
-        d="M22,6 C26,14 31,17 36,17 C41,17 46,14 50,6"
-        fill="none"
-        stroke={trim}
-        strokeWidth="3.2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M22,6 C17,6 10,9 6,12 L10,27 C13,34 14,40 13,47 L15,82 C15,86 24,87 36,87 C48,87 57,86 57,82 L59,47 C58,40 59,34 62,27 L66,12 C62,9 55,6 50,6 C47,12 42,16 36,16 C30,16 25,12 22,6 Z"
-        fill="none"
-        stroke="var(--foreground)"
-        strokeWidth="2.6"
-        strokeLinejoin="round"
-      />
+      {/* Inside another drawing some browsers size it by these attributes, others by the class. */}
+      <SketchJumper club={clubName} width="72" height="94" className="h-[94px] w-[72px]" />
     </g>
   );
 }

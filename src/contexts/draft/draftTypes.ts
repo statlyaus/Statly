@@ -132,7 +132,8 @@ export interface DraftContextValue extends DraftState {
    * server's reason when it refuses (not overdue, or already made).
    */
   forceAutoPick: () => Promise<void>;
-  updateQueue: (queue: string[]) => Promise<void>;
+  /** Saves the whole queue and returns it as saved. `basePlayerIds` is the saved queue it changes. */
+  updateQueue: (queue: string[], basePlayerIds: string[]) => Promise<string[]>;
   addToWatchlist: (playerId: string) => Promise<void>;
   saveWatchlistNote?: (playerId: string, notes: string) => Promise<void>;
   removeFromWatchlist: (playerId: string) => Promise<void>;

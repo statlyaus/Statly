@@ -25,12 +25,13 @@ export function TradeOffersSection({
     navigateToView,
     navigateToPreviousPage,
     mutationError,
-    announcement,
+    outcome,
     pendingTradeId,
     handleAction,
     startCounter,
   } = centre;
   const { focusedTradeId } = snapshot;
+  const focusedTradeGone = Boolean(focusedTradeId) && snapshot.trades.length === 0;
   const showAll = (
     <button
       type="button"
@@ -101,14 +102,27 @@ export function TradeOffersSection({
         </p>
       )}
       <p aria-live="polite" className="sr-only">
-        {isNavigating ? 'Loading offers.' : announcement}
+        {isNavigating ? 'Loading offers.' : ''}
       </p>
+      {/* Always mounted, so a screen reader hears the message that arrives in it. */}
+      <div role="status">
+        {outcome && !focusedTradeGone ? (
+          <p
+            className={alertStyles({
+              tone: outcome.tone,
+              className: 'p-3 text-sm font-semibold',
+            })}
+          >
+            {outcome.message}
+          </p>
+        ) : null}
+      </div>
       {focusedTradeId && snapshot.trades.length > 0 ? showAll : null}
       <div aria-busy={isNavigating} className={isNavigating ? 'opacity-60' : undefined}>
-        {focusedTradeId && snapshot.trades.length === 0 ? (
+        {focusedTradeGone ? (
           <EmptyState
             message={
-              announcement ||
+              outcome?.message ??
               'This trade is not in your lists. It may be settled, or between two other teams.'
             }
             action={showAll}

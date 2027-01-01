@@ -268,6 +268,60 @@ describe('LeagueMyTeamPanel', () => {
     expect(screen.queryByRole('region', { name: 'Unconfirmed changes' })).not.toBeInTheDocument();
   });
 
+  it('replaces a player on a bye in one press, and leaves the coach to confirm it', async () => {
+    authenticatedFetchMock.mockImplementation(() =>
+      respond(
+        payload({
+          players: [
+            { playerId: 'def-2', slot: 'DEF', slotIndex: 0, lockedAt: null },
+            { playerId: 'def-1', slot: 'DEF', slotIndex: 1, lockedAt: null },
+            { playerId: 'mid-2', slot: 'MID', slotIndex: 0, lockedAt: null },
+          ],
+        })
+      )
+    );
+    render(<LeagueMyTeamPanel leagueId="league-1" currentUserId="user-1" />);
+    const replace = await screen.findByRole('button', { name: 'Replace bye and injured' });
+    expect(
+      screen
+        .getByRole('button', { name: 'DEF 1: Back Pocket, bye' })
+        .querySelector('[data-glyph="BYE"]')
+    ).toBeInTheDocument();
+
+    fireEvent.click(replace);
+
+    expect(screen.getByRole('row', { name: 'DEF 1: Half Back' })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: 'DEF 2: Dee Fender' })).toBeInTheDocument();
+    expect(screen.getByText('1 change to confirm')).toBeInTheDocument();
+    expect(authenticatedFetchMock).toHaveBeenCalledTimes(1);
+    expect(replace).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Round 5 lineup' })).toHaveFocus();
+  });
+
+  it('keeps the keyboard in the lineup through a move and a save', async () => {
+    authenticatedFetchMock.mockImplementation((_url: string, init?: RequestInit) =>
+      init?.method === 'PATCH' ? respond({ success: true, data: {} }) : respond(payload())
+    );
+    render(<LeagueMyTeamPanel leagueId="league-1" currentUserId="user-1" />);
+
+    const move = await screen.findByRole('button', { name: 'Move Dee Fender from DEF 1' });
+    move.focus();
+    fireEvent.click(move);
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+
+    const bench = screen.getByRole('button', { name: 'Move Dee Fender to the bench' });
+    bench.focus();
+    fireEvent.click(bench);
+    expect(screen.getByRole('button', { name: 'Add a player to DEF 1' })).toHaveFocus();
+
+    const save = screen.getByRole('button', { name: 'Confirm lineup' });
+    save.focus();
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Round 5 lineup' })).toHaveFocus()
+    );
+  });
+
   it('shows the lineup the server stored, not the one it was sent', async () => {
     // The server kept Dee Fender in DEF 1 and stored no midfielder.
     const stored = [{ playerId: 'def-1', slot: 'DEF', slotIndex: 0, lockedAt: null }];
