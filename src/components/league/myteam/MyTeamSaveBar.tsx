@@ -20,13 +20,13 @@ export function MyTeamSaveBar({ team }: { team: MyTeamPanelState }) {
   return (
     <>
       {/* Room to scroll the last rows clear of the bar. */}
-      <div aria-hidden="true" className="h-20 max-sm:h-28" />
+      <div aria-hidden="true" className="h-20 max-sm:h-28 print:hidden" />
       <div
         role="region"
         aria-label="Unconfirmed changes"
         // Lifts the chat button above the bar, which runs the full width of the page.
         data-page-bar=""
-        className="fixed inset-x-0 bottom-[var(--bottom-edge)] z-30 border-t-2 border-product-ring bg-card px-4 shadow-hard sm:px-6 lg:px-8"
+        className="fixed inset-x-0 bottom-[var(--bottom-edge)] z-30 border-t-2 border-product-ring bg-card px-4 shadow-hard sm:px-6 lg:px-8 print:hidden"
       >
         <div className="mx-auto flex min-h-[4.5rem] max-w-[var(--app-shell-max-width)] flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5">
           <div className="min-w-0">

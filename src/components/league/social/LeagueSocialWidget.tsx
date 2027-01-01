@@ -155,7 +155,7 @@ export default function LeagueSocialWidget({
                 } as CSSProperties)
               : undefined
           }
-          className={`fixed inset-0 max-sm:top-[var(--vv-top,0px)] max-sm:h-[var(--vv-height,100dvh)] z-[45] max-md:z-[60] flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden border-0 bg-card text-foreground sm:shadow-hard transition-[translate,scale,opacity] duration-200 motion-reduce:transition-none sm:inset-auto sm:bottom-[calc(1.5rem+var(--phone-tab-bar))] sm:right-6 sm:origin-bottom-right sm:h-[clamp(36.25rem,76dvh,45rem)] sm:max-h-[calc(100dvh-3rem-var(--phone-tab-bar))] sm:w-[clamp(26.25rem,32vw,30rem)] sm:max-w-[calc(100vw-3rem)] sm:rounded-cut-float sm:border sm:border-border print:hidden ${
+          className={`fixed inset-0 max-sm:top-[var(--vv-top,0px)] max-sm:h-[var(--vv-height,100dvh)] z-[45] max-md:z-[60] flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden border-0 bg-card text-foreground sm:shadow-hard transition-[translate,scale,opacity] duration-200 motion-reduce:transition-none sm:inset-auto sm:bottom-[calc(1.5rem+var(--phone-tab-bar)+var(--page-bar))] sm:right-6 sm:origin-bottom-right sm:h-[clamp(36.25rem,76dvh,45rem)] sm:max-h-[calc(100dvh-3rem-var(--phone-tab-bar)-var(--page-bar))] sm:w-[clamp(26.25rem,32vw,30rem)] sm:max-w-[calc(100vw-3rem)] sm:rounded-cut-float sm:border sm:border-border print:hidden ${
             isOpen
               ? 'translate-y-0 opacity-100 sm:scale-100'
               : 'pointer-events-none translate-y-full opacity-0 sm:translate-y-4 sm:scale-95'

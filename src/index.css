@@ -386,12 +386,19 @@
 
 /* Outside the layers, so these win over the 0px set on :root above. */
 html:has([data-page-bar]) {
-  --page-bar: 4.5rem;
+  --page-bar: 4.625rem;
+  /* A row brought into view, or reached with Tab, stops above the bar. */
+  scroll-padding-bottom: calc(var(--bottom-edge) + var(--page-bar) + 1rem);
+}
+@media (width < 40rem) {
+  html:has([data-page-bar]) {
+    --page-bar: 7.25rem;
+  }
 }
 @media (width < 48rem) {
   html:has([data-phone-tab-bar]) {
     --phone-tab-bar: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
-    scroll-padding-bottom: calc(var(--phone-tab-bar) + 1rem);
+    scroll-padding-bottom: calc(var(--phone-tab-bar) + var(--page-bar) + 1rem);
   }
   html:has([data-phone-tab-bar]) [data-app-shell] {
     padding-bottom: var(--phone-tab-bar);

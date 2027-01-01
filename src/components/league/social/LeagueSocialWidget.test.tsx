@@ -132,7 +132,7 @@ describe('LeagueSocialWidget', () => {
       'sm:w-[clamp(26.25rem,32vw,30rem)]',
       'sm:h-[clamp(36.25rem,76dvh,45rem)]',
       'sm:max-w-[calc(100vw-3rem)]',
-      'sm:max-h-[calc(100dvh-3rem-var(--phone-tab-bar))]'
+      'sm:max-h-[calc(100dvh-3rem-var(--phone-tab-bar)-var(--page-bar))]'
     );
     expect(shellControl).toHaveAttribute('data-visible', 'true');
     expect(shellControl).toHaveAttribute('data-show-header', 'false');
