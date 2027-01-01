@@ -15,6 +15,7 @@ function member(id: string, teamName: string, overrides: Record<string, unknown>
     draftSlot: null,
     isActive: true,
     status: 'ACTIVE',
+    joinedAt: new Date('2026-09-01T00:00:00.000Z'),
     ...overrides,
   };
 }
@@ -128,6 +129,21 @@ function standing(memberId: string, wins: number, losses: number, leagueId = 'le
 }
 
 describe('loadManagerHome', () => {
+  it('gives each team a jumper by its turn in joining, kept when an earlier team leaves', async () => {
+    const joined = (day: number) => ({ joinedAt: new Date(Date.UTC(2026, 8, day)) });
+    const jumperWith = async (members: unknown[]) => {
+      const client = buildClient({ memberships: [membership({ league: { members } })] });
+      return (await loadManagerHome({ userId: 'user-1', now }, client as never)).leagues[0].jumper;
+    };
+
+    const you = member('member-1', 'Ball Magnets', joined(3));
+    const first = member('member-2', 'Hard Ball Gets', joined(1));
+    const second = member('member-3', 'Sherrin Sharks', joined(2));
+    expect(await jumperWith([you, first, second])).toBe(2);
+    const gone = { ...first, isActive: false, status: 'REMOVED' };
+    expect(await jumperWith([second, gone, you])).toBe(2);
+  });
+
   it('returns no leagues when the user has no active membership', async () => {
     const client = buildClient({
       memberships: [membership({ isActive: false, status: 'REMOVED' })],
@@ -150,6 +166,7 @@ describe('loadManagerHome', () => {
         leagueName: 'Friday Night League',
         teamName: 'Ball Magnets',
         logoUrl: null,
+        jumper: 0,
         role: 'manager',
         memberCount: 2,
         maxTeams: 10,
@@ -163,7 +180,6 @@ describe('loadManagerHome', () => {
         tradeOffersAwaitingYou: { count: 0, earliestExpiresAt: null },
         pendingWaiverClaims: 0,
         inviteCode: null,
-        yourDraftSlot: null,
         recentActivity: [],
       },
     ]);
@@ -171,27 +187,6 @@ describe('loadManagerHome', () => {
       expect.objectContaining({ where: { userId: 'user-1' } })
     );
     expect(client.leagueStanding.findMany).not.toHaveBeenCalled();
-  });
-
-  it("shows your pick number from the draft's order, and none before there is one", async () => {
-    const members = [
-      member('member-1', 'Ball Magnets', { draftSlot: 1 }),
-      member('member-2', 'Hard Ball Gets', { draftSlot: 2 }),
-    ];
-    const slots = async (drafts: unknown[]) => {
-      const client = buildClient({
-        memberships: [membership({ draftSlot: 1, league: { drafts, members } })],
-      });
-      const [league] = (await loadManagerHome({ userId: 'user-1', now }, client as never)).leagues;
-      return league?.yourDraftSlot;
-    };
-
-    expect(await slots([])).toBeNull();
-    const orders = [
-      { memberId: 'member-1', slot: 2 },
-      { memberId: 'member-2', slot: 1 },
-    ];
-    expect(await slots([{ id: 'd', status: 'SCHEDULED', orders }])).toBe(2);
   });
 
   it.each([
@@ -517,6 +512,7 @@ describe('loadManagerHome', () => {
       opponent: {
         teamName: 'Hard Ball Gets',
         logoUrl: null,
+        jumper: 1,
         record: { wins: 3, losses: 0, draws: 0, rank: 1, teams: 2 },
       },
       categories: [

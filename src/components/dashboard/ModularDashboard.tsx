@@ -6,7 +6,6 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 
 import type { AuthUser } from '@/contexts/AuthContext';
-import { TeamMark } from '@/components/scores/MatchupScore';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles, tableStyles, textLinkStyles } from '@/components/ui/controlStyles';
 import { fetchJson } from '@/lib/api';
@@ -17,23 +16,15 @@ import type { ManagerHome, ManagerHomeLeague } from '@/server/dashboard/managerH
 
 import {
   focusRing,
-  NeedsYouRail,
+  NeedsYouStrip,
   RailSection,
   SecondaryLink,
 } from '@/components/dashboard/DashboardCards';
 import { LeagueCard } from '@/components/dashboard/LeagueCard';
 import { LeagueActivityRail } from '@/components/dashboard/LeagueActivityRail';
-import {
-  buildNeedsYou,
-  leadLeagueId,
-  leagueStatusLabel,
-  matchupResultLine,
-  sortLeagues,
-  type NeedsYouItem,
-} from '@/components/dashboard/dashboardModel';
-
-export { buildNeedsYou, leagueStatusLabel, matchupResultLine, sortLeagues };
-export type { NeedsYouItem };
+import { buildNeedsYou, sortLeagues } from '@/components/dashboard/dashboardModel';
+import { LeagueCardsSkeleton } from '@/components/dashboard/DashboardLoading';
+import { TeamJumper } from '@/components/dashboard/TeamJumper';
 
 interface ModularDashboardProps {
   user?: AuthUser | null;
@@ -113,12 +104,7 @@ function LadderRail({ league }: { league: ManagerHomeLeague }) {
                 </td>
                 <td className={cn(tableStyles.td, 'px-2 py-0')}>
                   <span className="flex items-center gap-2">
-                    <TeamMark
-                      teamName={row.teamName}
-                      logoUrl={row.logoUrl}
-                      logoFraming={row.logoFraming}
-                      size="sm"
-                    />
+                    <TeamJumper team={row} size="sm" />
                     <span className="min-w-0 break-words py-1 leading-snug">
                       {row.teamName}
                       {row.isYou ? <span className="sr-only"> (your team)</span> : null}
@@ -247,7 +233,6 @@ export default function ModularDashboard({
       ? new Date(new Date(state.home.generatedAt).getTime() + clockOffsetMs)
       : new Date(0);
   const needsYou = state.kind === 'ready' ? buildNeedsYou(leagues, generatedAt) : [];
-  const leadId = leadLeagueId(leagues);
   // One league's ladder beside several leagues' cards would be a league the page picked for you.
   const onlyLeague = leagues.length === 1 ? leagues[0] : null;
 
@@ -267,19 +252,7 @@ export default function ModularDashboard({
         {state.kind === 'loading' ? (
           <div role="status" aria-busy="true" className="space-y-4">
             <p className="text-sm text-muted-foreground">Loading your leagues…</p>
-            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-              <div className="grid gap-5">
-                <div className="h-60 animate-pulse motion-reduce:animate-none rounded-cut border border-border bg-card" />
-                <div className="h-60 animate-pulse motion-reduce:animate-none rounded-cut border border-border bg-card" />
-              </div>
-              <div className="h-56 animate-pulse motion-reduce:animate-none border border-border bg-card p-6">
-                <div className="h-5 w-1/2 bg-muted" />
-                <div className="mt-4 space-y-3">
-                  <div className="h-10 w-full bg-muted" />
-                  <div className="h-10 w-full bg-muted" />
-                </div>
-              </div>
-            </div>
+            <LeagueCardsSkeleton />
           </div>
         ) : null}
 
@@ -322,47 +295,29 @@ export default function ModularDashboard({
         ) : null}
 
         {state.kind === 'ready' && leagues.length > 0 ? (
-          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-            {/* First on a phone, where the rail falls below every league card. Hidden with display,
-                so only one of the two lists is ever read out. */}
-            {needsYou.length > 0 ? (
-              <div className="md:hidden">
-                <NeedsYouRail items={needsYou} id="needs-you-first" />
-              </div>
-            ) : null}
+          <>
+            <NeedsYouStrip items={needsYou} />
             <section
               id="leagues"
               aria-labelledby="leagues-heading"
-              className="scroll-mt-24 lg:col-start-1 lg:row-start-1"
+              // One league shares the row with its ladder and activity, which are taller than it.
+              className={cn(
+                'grid scroll-mt-24 gap-5 md:grid-cols-2 xl:grid-cols-3',
+                onlyLeague && 'items-start'
+              )}
             >
               <h2 id="leagues-heading" className="sr-only">
                 My teams
               </h2>
-              <div className={leagues.length === 1 ? 'grid gap-5' : 'grid gap-5 2xl:grid-cols-2'}>
-                {leagues.map((league) => (
-                  <LeagueCard
-                    key={league.leagueId}
-                    league={league}
-                    now={generatedAt}
-                    lead={league.leagueId === leadId}
-                  />
-                ))}
-              </div>
-              {onlyLeague ? (
-                <div className="mt-5">
-                  <LadderRail league={onlyLeague} />
-                </div>
-              ) : null}
-            </section>
-            <div className="flex flex-col gap-5 lg:col-start-2 lg:row-start-1">
-              <div className={needsYou.length > 0 ? 'max-md:hidden' : undefined}>
-                <NeedsYouRail items={needsYou} />
-              </div>
+              {leagues.map((league) => (
+                <LeagueCard key={league.leagueId} league={league} now={generatedAt} />
+              ))}
+              {onlyLeague ? <LadderRail league={onlyLeague} /> : null}
               {onlyLeague && (onlyLeague.recentActivity?.length ?? 0) > 0 ? (
                 <LeagueActivityRail league={onlyLeague} />
               ) : null}
-            </div>
-          </div>
+            </section>
+          </>
         ) : null}
       </div>
     </div>

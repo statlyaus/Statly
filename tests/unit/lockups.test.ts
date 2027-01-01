@@ -142,12 +142,11 @@ describe('lockups: one unit', () => {
 
 describe('lockups: same size in a row', () => {
   it('team cards side by side stretch to one height, so their shortcut bars line up', () => {
-    expect(read('src/components/dashboard/ModularDashboard.tsx')).not.toContain(
-      'grid items-start gap-5 xl:grid-cols-2'
+    // Only a league on its own, beside its ladder, keeps its own height.
+    expect(read('src/components/dashboard/ModularDashboard.tsx')).toContain(
+      "onlyLeague && 'items-start'"
     );
-    const source = read('src/components/dashboard/LeagueCard.tsx');
-    expect(source).toContain('flex h-full flex-col overflow-hidden');
-    expect(source).toContain('<div className="flex-1">');
+    expect(read('src/components/dashboard/LeagueCard.tsx')).toContain('<div className="flex-1 ');
   });
 
   it('the trade roster Next button and the league switcher are 44px at every width', () => {

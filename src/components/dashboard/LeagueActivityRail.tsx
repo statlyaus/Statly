@@ -20,10 +20,7 @@ export function LeagueActivityRail({ league }: { league: ManagerHomeLeague }) {
   const headingId = `activity-${league.leagueId}`;
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className="overflow-hidden rounded-cut border border-border bg-card"
-    >
+    <section aria-labelledby={headingId} className="overflow-hidden rounded-cut bg-card">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
         <h2 id={headingId} className="heading-card text-foreground">
           League activity

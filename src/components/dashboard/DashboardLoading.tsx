@@ -1,3 +1,17 @@
+/** The league cards' places, as tall as the cards that replace them. */
+export function LeagueCardsSkeleton() {
+  return (
+    <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+      {['first', 'second', 'third'].map((place) => (
+        <div
+          key={place}
+          className="h-72 animate-pulse rounded-cut bg-card motion-reduce:animate-none"
+        />
+      ))}
+    </div>
+  );
+}
+
 export default function DashboardLoading() {
   return (
     <div className="min-h-screen bg-muted">
@@ -18,19 +32,7 @@ export default function DashboardLoading() {
               <div className="h-11 w-32 animate-pulse motion-reduce:animate-none bg-card" />
             </div>
           </div>
-          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-            <div className="grid gap-5">
-              <div className="h-60 animate-pulse motion-reduce:animate-none rounded-cut border border-border bg-card" />
-              <div className="h-60 animate-pulse motion-reduce:animate-none rounded-cut border border-border bg-card" />
-            </div>
-            <div className="h-56 animate-pulse motion-reduce:animate-none border border-border bg-card p-6">
-              <div className="h-5 w-1/2 bg-muted" />
-              <div className="mt-4 space-y-3">
-                <div className="h-10 w-full bg-muted" />
-                <div className="h-10 w-full bg-muted" />
-              </div>
-            </div>
-          </div>
+          <LeagueCardsSkeleton />
         </div>
       </main>
     </div>

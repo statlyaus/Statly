@@ -69,6 +69,8 @@ export interface ManagerHomeTeam {
   logoUrl: string | null;
   /** Only when the owner moved or zoomed the symbol in team settings. */
   logoFraming?: TeamSymbolFraming;
+  /** Which drawn jumper the team wears without a picture: its turn in joining the league, from 0. */
+  jumper: number;
 }
 
 export interface ManagerHomeRecord {
@@ -106,11 +108,8 @@ export interface ManagerHomeMatchup {
 
 export type FormResult = 'W' | 'L' | 'D';
 
-export interface ManagerHomeLadderRow {
+export interface ManagerHomeLadderRow extends ManagerHomeTeam {
   position: number;
-  teamName: string;
-  logoUrl: string | null;
-  logoFraming?: TeamSymbolFraming;
   wins: number;
   losses: number;
   draws: number;
@@ -127,12 +126,9 @@ export interface ManagerHomeActivityItem {
   involvesOpponent: boolean;
 }
 
-export interface ManagerHomeLeague {
+export interface ManagerHomeLeague extends ManagerHomeTeam {
   leagueId: string;
   leagueName: string;
-  teamName: string;
-  logoUrl: string | null;
-  logoFraming?: TeamSymbolFraming;
   role: 'commissioner' | 'manager';
   memberCount: number;
   maxTeams: number;
@@ -152,6 +148,7 @@ export interface ManagerHomeLeague {
     locksAt: string | null;
   } | null;
   /** Most recent first, finalised matchups only. */
+  /** Read only by pages opened before 2027-01-01, whose minute refresh fails without it. */
   form: FormResult[];
   /** Top four plus your row when you are outside it. */
   ladder: ManagerHomeLadderRow[] | null;
@@ -159,7 +156,6 @@ export interface ManagerHomeLeague {
   pendingWaiverClaims: number;
   /** Null once no new team can join, so no page offers a code the join command would refuse. */
   inviteCode?: string | null;
-  yourDraftSlot?: number | null;
   recentActivity?: ManagerHomeActivityItem[];
 }
 
@@ -290,7 +286,6 @@ export async function loadManagerHome(
                 id: true,
                 currentPick: true,
                 totalPicks: true,
-                orders: { select: { memberId: true, slot: true } },
                 ...DRAFT_STARTED_SELECT,
               },
             },
@@ -302,6 +297,7 @@ export async function loadManagerHome(
                 ...TEAM_SYMBOL_FRAMING_SELECT,
                 isActive: true,
                 status: true,
+                joinedAt: true,
               },
             },
           },
@@ -667,6 +663,12 @@ export async function loadManagerHome(
     const league = membership.league;
     const draft = activeSeasonDraftOf(league);
     const activeMembers = league.members.filter(isActivePrismaMembership);
+    // Everyone who ever joined counts, so a team keeps its jumper when another one leaves.
+    const jumpers = new Map(
+      [...league.members]
+        .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime() || (a.id < b.id ? -1 : 1))
+        .map((member, turn) => [member.id, turn])
+    );
 
     let status: ManagerHomeLeagueStatus;
     let record: ManagerHomeLeague['record'] = null;
@@ -725,6 +727,7 @@ export async function loadManagerHome(
             position: position + 1,
             teamName: row.teamName,
             logoUrl: row.teamLogoUrl,
+            jumper: jumpers.get(row.memberId) ?? 0,
             ...(row.teamLogoFraming ? { logoFraming: row.teamLogoFraming } : {}),
             wins: row.wins,
             losses: row.losses,
@@ -783,6 +786,7 @@ export async function loadManagerHome(
                   teamName: opponent.teamName,
                   logoUrl: opponent.teamLogoUrl,
                   ...logoFramingFields(opponent),
+                  jumper: jumpers.get(opponent.id) ?? 0,
                   record: recordByMember.get(opponent.id) ?? null,
                 }
               : null,
@@ -851,15 +855,13 @@ export async function loadManagerHome(
       })
     );
     // The draft's own order. A member's `draftSlot` is set on joining, before any order exists.
-    const draftSlots = new Map(
-      (activeSeasonDraftOf(league)?.orders ?? []).map((order) => [order.memberId, order.slot])
-    );
     return {
       leagueId: league.id,
       leagueName: league.name,
       teamName: membership.teamName,
       logoUrl: membership.teamLogoUrl,
       ...logoFramingFields(membership),
+      jumper: jumpers.get(membership.id) ?? 0,
       role: membership.role === 'OWNER' ? 'commissioner' : 'manager',
       memberCount: activeMembers.length,
       maxTeams: league.settings.maxTeams,
@@ -883,7 +885,6 @@ export async function loadManagerHome(
         }) === 'open'
           ? league.inviteCode
           : null,
-      yourDraftSlot: draftSlots.get(membership.id) ?? null,
       recentActivity,
     };
   });
