@@ -40,7 +40,7 @@ const ranked = (count: number): PlayerCategoryRanking[] =>
 
 const show = (count: number) =>
   render(<NineCategoryRankingsTable players={ranked(count)} categories={['goals', 'tackles']} />);
-const names = () => screen.queryAllByRole('link').map((link) => link.textContent);
+const names = () => [...document.querySelectorAll('tbody a')].map((link) => link.textContent);
 const status = () => screen.getByText(/^Showing /u).textContent;
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const search = (value: string) =>
@@ -102,7 +102,7 @@ describe('rankings past the first 50 players', () => {
     show(120);
     search('fremantle');
     expect(names()).toEqual(['Player 120']);
-    expect(status()).toBe('Showing 1 of 120 players');
+    expect(status()).toBe('Showing 1 of 120 players. Search: fremantle');
     expect(within(screen.getAllByRole('row')[1]).getAllByRole('cell')[0]).toHaveTextContent('120');
   });
 
@@ -124,9 +124,9 @@ describe('rankings past the first 50 players', () => {
 
   it('counts every matching player, and loads only those', () => {
     show(180);
-    fireEvent.change(screen.getByLabelText('Filter by position'), { target: { value: 'MID' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Midfielders' }));
     expect(names()).toHaveLength(50);
-    expect(status()).toBe('Showing 60 of 180 players');
+    expect(status()).toBe('Showing 60 of 180 players. Midfielders');
     nearEnd();
     expect(names()).toHaveLength(60);
   });
@@ -160,12 +160,12 @@ describe('rankings past the first 50 players', () => {
 
   it('prints every matching player, then returns to those shown', () => {
     show(180);
-    fireEvent.change(screen.getByLabelText('Filter by position'), { target: { value: 'MID' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Midfielders' }));
 
     // Outside `act`, as in a browser: the rows must be there when the event returns.
     window.dispatchEvent(new Event('beforeprint'));
     expect(names()).toHaveLength(60);
-    expect(status()).toBe('Showing 60 of 180 players');
+    expect(status()).toBe('Showing 60 of 180 players. Midfielders');
 
     act(() => {
       window.dispatchEvent(new Event('afterprint'));

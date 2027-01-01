@@ -41,41 +41,36 @@ const show = () =>
     />
   );
 const filters = () => screen.getByRole('button', { name: /^Filters/u });
-const names = () => screen.getAllByRole('link').map((link) => link.textContent);
+const names = () => [...document.querySelectorAll('tbody a')].map((link) => link.textContent);
 const cellsOf = (name: string) =>
   within(screen.getByRole('link', { name }).closest('tr')!).getAllByRole('cell');
 
 describe('rankings on a phone', () => {
-  it('keeps every choice but the search behind Filters', () => {
+  it('keeps every choice but the search and position behind Filters', () => {
     show();
     expect(filters()).toHaveAttribute('aria-expanded', 'false');
-    const panels = filters()
-      .getAttribute('aria-controls')!
-      .split(' ')
-      .map((id) => document.getElementById(id)!);
-    expect(panels).toHaveLength(2);
-
-    const inPanels = (element: HTMLElement) => panels.some((panel) => panel.contains(element));
-    expect(inPanels(screen.getByLabelText('Search rankings'))).toBe(false);
-    for (const label of ['Filter by position', 'Minimum games', 'Window', 'Season', 'Sort by']) {
-      expect(inPanels(screen.getByLabelText(label))).toBe(true);
+    const panel = document.getElementById(filters().getAttribute('aria-controls')!)!;
+    expect(panel).not.toContainElement(screen.getByLabelText('Search rankings'));
+    expect(panel).not.toContainElement(screen.getByRole('group', { name: 'Position' }));
+    for (const label of ['Minimum games', 'Window', 'Season', 'Sort by']) {
+      expect(panel).toContainElement(screen.getByLabelText(label));
     }
-    expect(inPanels(screen.getByRole('button', { name: 'Dual position only' }))).toBe(true);
-    expect(inPanels(screen.getByRole('button', { name: 'G, punt Goals' }))).toBe(true);
+    expect(panel).toContainElement(screen.getByRole('button', { name: 'Dual position only' }));
+    expect(panel).toContainElement(screen.getByRole('button', { name: 'G, punt Goals' }));
 
-    for (const panel of panels) expect(panel).toHaveClass('max-md:hidden');
+    expect(panel).toHaveClass('hidden');
     fireEvent.click(filters());
     expect(filters()).toHaveAttribute('aria-expanded', 'true');
-    for (const panel of panels) expect(panel).not.toHaveClass('max-md:hidden');
+    expect(panel).not.toHaveClass('hidden');
   });
 
-  it('counts the choices that are set, so none is forgotten out of sight', () => {
+  it('counts only the set choices that are out of sight', () => {
     show();
     expect(filters()).toHaveTextContent(/^Filters$/u);
-    fireEvent.change(screen.getByLabelText('Filter by position'), { target: { value: 'MID' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Midfielders' }));
     fireEvent.click(screen.getByRole('button', { name: 'G, punt Goals' }));
     fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'games' } });
-    expect(filters()).toHaveTextContent('Filters (3)');
+    expect(filters()).toHaveTextContent('Filters (1)');
   });
 
   it('sorts from the list, best first, and reverses', () => {

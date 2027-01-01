@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 
 import { REQUIRED_CATEGORY_FIELDS } from '../../etl/normalizePlayerRow';
 import { categoryStatInputs, REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
@@ -372,7 +372,7 @@ describe('rankings page', () => {
     render(await RankingsPage());
 
     expect(screen.getByRole('heading', { name: 'Player rankings' })).toBeInTheDocument();
-    expect(screen.getByText('High Scorer')).toBeInTheDocument();
+    expect(within(screen.getByRole('table')).getByText('High Scorer')).toBeInTheDocument();
     expect(screen.queryByLabelText('League categories')).not.toBeInTheDocument();
   });
 
@@ -418,7 +418,9 @@ describe('rankings page', () => {
       'lg_custom'
     );
     expect(
-      screen.getByText(/^Ranked by total Z-score across the Ruck & Roll categories\./u)
+      screen.getByText(
+        /^Last 3 games of each player’s \d{4} season, ranked by total Z-score across the Ruck & Roll categories\./u
+      )
     ).toBeInTheDocument();
     expect(screen.getAllByTitle('Hitouts').length).toBeGreaterThan(0);
     expect(screen.getByTitle('Turnovers (lower is better)')).toBeInTheDocument();

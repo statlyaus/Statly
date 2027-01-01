@@ -162,18 +162,19 @@ the square, not a club logo.
 The owner approved each of these. The marker tells the brand audit what to allow, and every other
 rule still applies unless the last column says otherwise.
 
-| Where                              | Marker                | What it may do                                                                                                                                                   |
-| ---------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Home hero and `/afl/stories`       | `data-collage`, `.sc` | Its own paper, fonts and art colours, named at the top of `storyCollage.css` and `marketHero.css`. Paper, ink and grey text use the brand tokens. Audit skips it |
-| Trade page head and scarf          | `data-collage`        | Club colours, until the owner's redesign. Audit skips it                                                                                                         |
-| My Team field                      | `data-illustration`   | Guernseys in club colours and round drawings                                                                                                                     |
-| Home club badges (`ClubLogoRow`)   | `data-illustration`   | Large round club squares under "Pick your club", linking to the club pages. The abbreviation sits beneath in ink, on hover, and always on touch                  |
-| Home Season by season chart        | `data-illustration`   | Bars in the winning club's guernsey with a 2px ink edge. A projected year keeps full colour, with a dashed cobalt edge and the word "projected"                  |
-| AFL scores (`ClubGuernsey`)        | `data-illustration`   | The club's drawn guernsey beside its name on the fixture pages, the home score strip and the tipping hub's round. Words sit off the club colours                 |
-| Home Trades worth a look strip     | `data-illustration`   | Four round lockups with both clubs' guernseys and a cobalt PAV line. Words sit off the club colours                                                              |
-| Club trades and method jumpers     | `data-illustration`   | Rendered guernseys of all 18 clubs (`public/brand/jumpers`), with no logo or text on them. A club's name or net always sits beside its jumper, never on it       |
-| Masthead, sign-in panel, wins deck | `data-illustration`   | Line drawings and round shapes, no club colour on text                                                                                                           |
-| Google and Facebook marks          | `data-provider-logo`  | Their owners' colours on the mark only, not the button                                                                                                           |
+| Where                               | Marker                | What it may do                                                                                                                                                                          |
+| ----------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home hero and `/afl/stories`        | `data-collage`, `.sc` | Its own paper, fonts and art colours, named at the top of `storyCollage.css` and `marketHero.css`. Paper, ink and grey text use the brand tokens. Audit skips it                        |
+| Trade page head and scarf           | `data-collage`        | Club colours, until the owner's redesign. Audit skips it                                                                                                                                |
+| My Team field                       | `data-illustration`   | Guernseys in club colours and round drawings                                                                                                                                            |
+| Home club badges (`ClubLogoRow`)    | `data-illustration`   | Large round club squares under "Pick your club", linking to the club pages. The abbreviation sits beneath in ink, on hover, and always on touch                                         |
+| Home Season by season chart         | `data-illustration`   | Bars in the winning club's guernsey with a 2px ink edge. A projected year keeps full colour, with a dashed cobalt edge and the word "projected"                                         |
+| AFL scores (`ClubGuernsey`)         | `data-illustration`   | The club's drawn guernsey beside its name on the fixture pages, the home score strip and the tipping hub's round. Words sit off the club colours                                        |
+| Home Trades worth a look strip      | `data-illustration`   | Four round lockups with both clubs' guernseys and a cobalt PAV line. Words sit off the club colours                                                                                     |
+| Club trades and method jumpers      | `data-illustration`   | Rendered guernseys of all 18 clubs (`public/brand/jumpers`), with no logo or text on them. A club's name or net always sits beside its jumper, never on it                              |
+| Rankings top three (`ClubGuernsey`) | `data-illustration`   | The club's drawn guernsey for each of the three leaders, on the cobalt band above the rankings. The rank, name and value sit beside or below, never on it. Never the rendered guernseys |
+| Masthead, sign-in panel, wins deck  | `data-illustration`   | Line drawings and round shapes, no club colour on text                                                                                                                                  |
+| Google and Facebook marks           | `data-provider-logo`  | Their owners' colours on the mark only, not the button                                                                                                                                  |
 
 Each jumper and home hero picture also has ready-sized copies in numbered folders beside it, which
 `PremadeImage` loads instead of having the server shrink the original. After adding or changing one,
@@ -391,6 +392,9 @@ hairlines separate the groups inside. A whole form or page is never one card. A 
 - Rankings is plain numbers in columns, with no box, tint, colour or icon on a stat. A standout number is
   bold and a weak one grey, explained in a key that opens from a button. From 100 up a number drops its decimal. On phones the
   sorted heading is underlined with no arrow, and "Total Z" sits under its number.
+- Rankings opens with a cobalt band: the title, and the top three for the position and stat in view. The
+  table sits under it in one white panel. Position is a row of tabs and the search
+  stays in view. Every other choice of players is behind Filters at every width.
 - A missing stat is blank, never a dash. A change in place reads "up 3" or "down 2", not a plus or minus
   sign.
 - Short headers use `<abbr title="…">`. The default sort is the most important value. A sortable header

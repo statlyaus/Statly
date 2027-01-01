@@ -112,13 +112,14 @@ describe('NineCategoryRankingsTable accessibility', () => {
 
   it('filters by dual position and minimum games, and toggles Per-game vs Z-score display', () => {
     render(<NineCategoryRankingsTable players={[player, secondPlayer]} />);
+    const table = () => within(screen.getByRole('table'));
 
     const dppButton = screen.getByRole('button', { name: 'Dual position only' });
     expect(dppButton).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(dppButton);
     expect(dppButton).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('Beta')).toBeInTheDocument();
-    expect(screen.queryByText('Alpha')).not.toBeInTheDocument();
+    expect(table().getByText('Beta')).toBeInTheDocument();
+    expect(table().queryByText('Alpha')).not.toBeInTheDocument();
 
     // Minimum games 5+ excludes Beta (4 games)
     fireEvent.change(screen.getByLabelText('Minimum games'), { target: { value: '5' } });
@@ -126,7 +127,7 @@ describe('NineCategoryRankingsTable accessibility', () => {
 
     // Clear DPP filter -> Alpha (10 games) appears
     fireEvent.click(dppButton);
-    expect(screen.getByText('Alpha')).toBeInTheDocument();
+    expect(table().getByText('Alpha')).toBeInTheDocument();
 
     // Switch display to Z-score
     const zScoreBtn = screen.getByRole('button', { name: 'Z-scores' });

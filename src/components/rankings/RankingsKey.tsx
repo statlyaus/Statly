@@ -47,7 +47,7 @@ export function RankingsKey({
   example: RankingsWorkbenchRow | undefined;
 }): React.JSX.Element {
   return (
-    <div className="mt-4 grid gap-x-12 gap-y-8 border-y-[1.5px] border-foreground py-5 md:grid-cols-2 print:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_13rem]">
+    <div className="grid gap-x-12 gap-y-8 border-t border-border p-4 md:px-6 md:py-5 md:grid-cols-2 print:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_13rem]">
       <Section title="Bold and grey numbers">
         <div className="px-3">
           <div className="flex text-center">

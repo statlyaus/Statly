@@ -7,6 +7,7 @@ import NineCategoryRankingsTable from '@/components/rankings/NineCategoryRanking
 import {
   buildRankingsHref,
   normalizeRankingsWindow,
+  RANKINGS_WINDOW_OPTIONS,
   type RankingsWindow,
 } from '@/components/rankings/rankingsWorkbenchModel';
 import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
@@ -131,6 +132,7 @@ export default async function RankingsPage({
     ? requestedSeason
     : (seasons[0] ?? defaultSeason);
   const period = normalizeRankingsWindow(query.period);
+  const windowLabel = RANKINGS_WINDOW_OPTIONS.find(({ value }) => value === period)?.label;
 
   const memberLeagues = viewerUserId ? await loadMemberLeagueCategoryConfigs(viewerUserId) : [];
   const selectedLeague = query.league
@@ -149,42 +151,48 @@ export default async function RankingsPage({
     : await getSeasonRankings(season, period);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-      <header className="mb-6 max-md:mb-4">
-        <h1 className="heading-page text-foreground mb-2">Player rankings</h1>
-        <p className="text-base text-muted-foreground max-md:text-sm">
-          Ranked by total Z-score across{' '}
-          {selectedLeague ? `the ${selectedLeague.name} categories` : 'nine stats'}. 0 is an average
-          player.
-        </p>
-      </header>
-
-      {loadedSeasons === null ? (
-        <div
-          role="alert"
-          className={alertStyles({
-            tone: 'outage',
-            className: 'mb-6 flex flex-wrap items-center justify-between gap-3 p-4 text-sm',
-          })}
-        >
-          <p>The list of seasons did not load, so only {season} is shown.</p>
-          {/* A full load: a link to the page already open may not read it again. */}
-          <a
-            href={buildRankingsHref({
-              season:
-                Number.isFinite(requestedSeason) && requestedSeason > 0 ? requestedSeason : null,
-              period,
-              leagueId: query.league ?? null,
-            })}
-            className={buttonStyles({ size: 'sm', className: 'max-sm:min-h-11' })}
-          >
-            Try again
-          </a>
-        </div>
-      ) : null}
-
-      {/* Rankings table */}
+    <div className="min-h-screen bg-muted text-foreground">
       <NineCategoryRankingsTable
+        intro={
+          <header>
+            <h1 className="heading-hub">Player rankings</h1>
+            <p className="mt-3 max-w-md text-base text-muted-foreground max-md:text-sm">
+              {period === 'season'
+                ? `${season} season`
+                : `${windowLabel} of each player’s ${season} season`}
+              , ranked by total Z-score across{' '}
+              {selectedLeague ? `the ${selectedLeague.name} categories` : 'nine stats'}. 0 is an
+              average player.
+            </p>
+          </header>
+        }
+        notice={
+          loadedSeasons === null ? (
+            <div
+              role="alert"
+              className={alertStyles({
+                tone: 'outage',
+                className: 'm-4 flex flex-wrap items-center justify-between gap-3 p-4 text-sm',
+              })}
+            >
+              <p>The list of seasons did not load, so only {season} is shown.</p>
+              {/* A full load: a link to the page already open may not read it again. */}
+              <a
+                href={buildRankingsHref({
+                  season:
+                    Number.isFinite(requestedSeason) && requestedSeason > 0
+                      ? requestedSeason
+                      : null,
+                  period,
+                  leagueId: query.league ?? null,
+                })}
+                className={buttonStyles({ size: 'sm', className: 'max-sm:min-h-11' })}
+              >
+                Try again
+              </a>
+            </div>
+          ) : null
+        }
         players={players}
         seasons={seasons}
         season={season}

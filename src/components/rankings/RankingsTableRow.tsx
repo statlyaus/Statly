@@ -40,7 +40,7 @@ interface Props extends RankingsWorkbenchRow {
  * league with many categories needs more than one line.
  */
 export const rankingsPhoneLayout = {
-  row: 'max-md:relative max-md:flex max-md:flex-wrap max-md:items-start max-md:px-1 max-md:py-2.5 max-md:before:order-1 max-md:before:w-full max-md:before:content-[""]',
+  row: 'max-md:relative max-md:flex max-md:flex-wrap max-md:items-start max-md:px-3 max-md:py-2.5 max-md:before:order-1 max-md:before:w-full max-md:before:content-[""]',
   rank: 'max-md:block max-md:w-9 max-md:p-0 max-md:pl-1 max-md:text-left max-md:leading-6',
   player: 'max-md:static max-md:block max-md:w-[calc(100%-6.75rem)] max-md:min-w-32 max-md:p-0',
   overall: 'max-md:block max-md:w-18 max-md:p-0 max-md:pr-6 max-md:leading-6',
@@ -53,7 +53,7 @@ export const rankingsPhoneLayout = {
  * The heading already says it is a percentage, so the number does not repeat the sign. From 100 up a
  * decimal says nothing and crowds the column.
  */
-function statText(category: FantasyCategoryKey, perGame: number): string {
+export function statText(category: FantasyCategoryKey, perGame: number): string {
   if (Number(perGame.toFixed(1)) >= 100) return perGame.toFixed(0);
   return formatStatValue(perGame, FANTASY_CATEGORIES[category]).replace('%', '');
 }
@@ -80,7 +80,7 @@ export const RankingsTableRow = memo(function RankingsTableRow({
         className={cn(
           tableStyles.td,
           tableStyles.number,
-          'w-16 whitespace-nowrap px-3 py-2 md:max-lg:px-2 text-muted-foreground',
+          'w-16 whitespace-nowrap px-3 py-2 font-bold text-foreground md:max-lg:px-2 lg:pl-6',
           phone?.rank
         )}
       >
@@ -123,7 +123,7 @@ export const RankingsTableRow = memo(function RankingsTableRow({
             </span>
           ) : null}
         </span>
-        <RowChevron className="absolute right-1 top-3.5 md:hidden print:hidden" />
+        <RowChevron className="absolute right-3 top-3.5 md:hidden print:hidden" />
       </th>
       <td
         className={cn(
@@ -155,7 +155,7 @@ export const RankingsTableRow = memo(function RankingsTableRow({
         const cellClass = cn(
           tableStyles.td,
           tableStyles.number,
-          'whitespace-nowrap px-1 py-2',
+          'whitespace-nowrap px-1 py-2 lg:last:pr-4.5',
           phone && 'max-md:pb-0 max-md:pt-1.5',
           phone?.stat
         );

@@ -55,7 +55,7 @@ const options = (name: string) =>
     .map((option) => option.textContent);
 const punt = (name: string) => screen.getByRole('button', { name });
 const heading = (name: string) => screen.getByRole('button', { name }).closest('th');
-const names = () => screen.getAllByRole('link').map((link) => link.textContent);
+const names = () => [...document.querySelectorAll('tbody a')].map((link) => link.textContent);
 
 describe('rankings window labels', () => {
   it('says the recent windows count games, not rounds', () => {
@@ -145,7 +145,7 @@ describe('changing the rankings view', () => {
     const { rerender } = render(<NineCategoryRankingsTable {...base} players={players} />);
     fireEvent.click(punt('G, punt Goals'));
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'geel' } });
-    choose('Filter by position', 'MID');
+    fireEvent.click(screen.getByRole('button', { name: 'Midfielders' }));
     choose('Minimum games', '3');
     fireEvent.click(screen.getByRole('button', { name: 'Dual position only' }));
     fireEvent.click(screen.getByRole('button', { name: 'Z-scores' }));
@@ -155,7 +155,10 @@ describe('changing the rankings view', () => {
 
     expect(punt('G, punt Goals')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('searchbox')).toHaveValue('geel');
-    expect(select('Filter by position')).toHaveValue('MID');
+    expect(screen.getByRole('button', { name: 'Midfielders' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
     expect(select('Minimum games')).toHaveValue('3');
     expect(screen.getByRole('button', { name: 'Dual position only' })).toHaveAttribute(
       'aria-pressed',
