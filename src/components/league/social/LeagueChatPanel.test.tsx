@@ -336,7 +336,8 @@ describe('LeagueChatPanel', () => {
 
     function renderOwn(
       overrides: Partial<React.ComponentProps<typeof LeagueChatPanel>> = {},
-      messages: SocialMessage[] = [ownMessage]
+      messages: SocialMessage[] = [ownMessage],
+      container?: HTMLElement
     ) {
       const onEdit = vi.fn().mockResolvedValue(undefined);
       const onDelete = vi.fn().mockResolvedValue(undefined);
@@ -361,7 +362,8 @@ describe('LeagueChatPanel', () => {
             onDelete,
           }}
           {...overrides}
-        />
+        />,
+        { container }
       );
       return { onEdit, onDelete };
     }
@@ -369,6 +371,35 @@ describe('LeagueChatPanel', () => {
     async function openOptions(user: ReturnType<typeof userEvent.setup>, index = 0) {
       await user.click(screen.getAllByRole('button', { name: /^Message options for/ })[index]);
     }
+
+    it('closes the options on Escape without passing it on to the chat panel', async () => {
+      const user = userEvent.setup();
+      renderOwn({}, [ownMessage]);
+      const unused = vi.fn((event: KeyboardEvent) => !event.defaultPrevented);
+      window.addEventListener('keydown', unused);
+      await openOptions(user);
+      await user.keyboard('{Escape}');
+      window.removeEventListener('keydown', unused);
+      expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+      expect(unused).toHaveLastReturnedWith(false);
+    });
+
+    it('closes the options on a tap elsewhere or Escape inside the phone chat sheet, a dialog itself', async () => {
+      const user = userEvent.setup();
+      const sheet = document.body.appendChild(document.createElement('div'));
+      sheet.setAttribute('role', 'dialog');
+      renderOwn({}, [ownMessage], sheet);
+      const edit = () => screen.queryByRole('button', { name: 'Edit' });
+
+      await openOptions(user);
+      await user.click(screen.getByRole('region', { name: 'League chat' }));
+      expect(edit()).not.toBeInTheDocument();
+
+      await openOptions(user);
+      await user.keyboard('{Escape}');
+      expect(edit()).not.toBeInTheDocument();
+      sheet.remove();
+    });
 
     it('keeps actions behind one options button per message', async () => {
       const user = userEvent.setup();

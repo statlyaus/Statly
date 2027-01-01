@@ -84,6 +84,7 @@ describe('useTimelineScroll', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('goes to the end for the reader’s own new message only where asked to', () => {
@@ -146,6 +147,39 @@ describe('useTimelineScroll', () => {
     expect(scroller.style.overflowAnchor).toBe('none');
     show(items, items.length === 0);
     expect(scroller.style.overflowAnchor).toBe('');
+  });
+
+  it('keeps a reader at the end there when the space changes, and leaves one reading back alone', () => {
+    let resized = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe() {}
+        disconnect() {}
+      }
+    );
+    render(<Timeline items={start} />);
+    const scroller = screen.getByTestId('scroller');
+    // The keyboard opened: the list is shorter, but nothing scrolled it.
+    scroller.scrollTop = 180;
+    resized();
+    expect(scroller.scrollTop).toBe(5 * ITEM_PX);
+
+    // Editing a message: its box is what has to stay in view.
+    const editor = scroller.appendChild(document.createElement('textarea'));
+    editor.focus();
+    scroller.scrollTop = 180;
+    resized();
+    expect(scroller.scrollTop).toBe(180);
+    editor.remove();
+
+    scroller.scrollTop = 100;
+    fireEvent.scroll(scroller);
+    resized();
+    expect(scroller.scrollTop).toBe(100);
   });
 
   it('reports once, not again on every render of a caller that passes a new function', () => {

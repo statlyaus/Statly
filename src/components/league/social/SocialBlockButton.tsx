@@ -52,7 +52,7 @@ export default function SocialBlockButton({
         disabled={submitting}
         aria-haspopup="dialog"
         onClick={() => void handleBlock(coach)}
-        className={`inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent ${focusOutline} disabled:opacity-60`}
+        className={`inline-flex min-h-8 items-center max-md:min-h-11 gap-1 rounded-cut px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent ${focusOutline} disabled:opacity-60`}
       >
         <UserX className="size-3.5" aria-hidden="true" />
         {submitting ? 'Blocking…' : 'Block'}

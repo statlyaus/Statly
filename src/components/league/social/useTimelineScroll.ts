@@ -51,6 +51,7 @@ export function useTimelineScroll({
   const scrollRef = useRef<HTMLDivElement>(null);
   const previousLastRef = useRef<SocialMessage | null>(null);
   const previousScrollHeightRef = useRef<number | null>(null);
+  const atEndRef = useRef(true);
   const [newCount, setNewCount] = useState(0);
   // Callers pass a new function on every render. As a dependency it would run the effects below, and
   // the state they set, after every render, which can loop until React gives up on the page.
@@ -95,6 +96,7 @@ export function useTimelineScroll({
     if (previous && added === 0) return;
     if (!previous || (followOwn && last.isOwn) || isNearBottom(element)) {
       element.scrollTop = element.scrollHeight;
+      atEndRef.current = true;
       setNewCount(0);
       reportLatestVisible(true);
     } else {
@@ -102,11 +104,29 @@ export function useTimelineScroll({
     }
   }, [followOwn, items, visible]);
 
+  // A reader at the end stays there when the space changes: the phone keyboard opens, the message box
+  // grows, or a GIF loads. None of these scrolls the list, so the newest item would slip out of view.
+  // Someone using a control in the list, such as editing a message, needs that in view instead.
+  const isEmpty = items.length === 0;
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (!visible || isEmpty || !element || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (atEndRef.current && !element.contains(document.activeElement)) {
+        element.scrollTop = element.scrollHeight;
+      }
+    });
+    observer.observe(element);
+    for (const child of element.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, [isEmpty, visible]);
+
   return {
     scrollRef,
     newCount,
     onScroll: (event) => {
       const latestIsVisible = isNearBottom(event.currentTarget);
+      atEndRef.current = latestIsVisible;
       onLatestVisibleChange?.(latestIsVisible);
       if (latestIsVisible) setNewCount(0);
     },
@@ -121,6 +141,7 @@ export function useTimelineScroll({
     jumpToLatest: () => {
       const element = scrollRef.current;
       if (element) element.scrollTop = element.scrollHeight;
+      atEndRef.current = true;
       setNewCount(0);
       onLatestVisibleChange?.(true);
     },

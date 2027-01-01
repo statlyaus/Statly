@@ -9,6 +9,8 @@ import {
   type KeyboardEvent,
 } from 'react';
 
+import { isImeComposing } from '@/lib/imeComposing';
+
 import {
   clearSocialComposerDraft,
   createSocialComposerAttemptKey,
@@ -180,7 +182,7 @@ export function useSocialComposer({
       !finePointer ||
       event.key !== 'Enter' ||
       event.shiftKey ||
-      event.nativeEvent.isComposing
+      isImeComposing(event)
     ) {
       return;
     }

@@ -109,12 +109,18 @@ export default function ChatMessageRow({
   useEffect(() => {
     if (!optionsOpen || editing) return;
 
+    // On a phone the chat panel is a dialog too, and it holds this row.
+    const inDialogAbove = (element: Element | null) => {
+      const dialog = element?.closest(DIALOG);
+      return Boolean(dialog && !dialog.contains(optionsTriggerRef.current));
+    };
+
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target as Node | null;
       if (
         optionsPanelRef.current?.contains(target) ||
         optionsTriggerRef.current?.contains(target) ||
-        (target instanceof Element && target.closest(DIALOG))
+        (target instanceof Element && inDialogAbove(target))
       ) {
         return;
       }
@@ -124,7 +130,9 @@ export default function ChatMessageRow({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if (document.activeElement?.closest(DIALOG)) return;
+      if (inDialogAbove(document.activeElement)) return;
+      // The chat panel closes on an Escape nobody has used.
+      event.preventDefault();
       setOptionsOpen(false);
       setOwnAction(null);
       optionsTriggerRef.current?.focus();
@@ -137,6 +145,11 @@ export default function ChatMessageRow({
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [editing, optionsOpen]);
+
+  // The options open under the message, which can be below the edge of the list or the keyboard.
+  useEffect(() => {
+    if (optionsOpen) optionsPanelRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [deleting, optionsOpen]);
 
   return (
     <li className={`relative ${day || !continuation ? 'mt-4 first:mt-0' : 'mt-1'}`}>

@@ -115,6 +115,8 @@ describe('SocialComposer', () => {
     await user.clear(input);
     await user.type(input, 'IME message');
     fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    // Safari has already ended the composition by now; only the key code says so.
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
     expect(onSubmit).not.toHaveBeenCalled();
 
     rendered.unmount();

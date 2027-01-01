@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { buttonStyles, fieldStyles, focusOutline } from '@/components/ui/controlStyles';
+import { isImeComposing } from '@/lib/imeComposing';
 
 export type OwnContentNoun = 'message' | 'post' | 'reply';
 
@@ -110,7 +111,7 @@ export function MessageEditForm({
             noun === 'message' &&
             event.key === 'Enter' &&
             !event.shiftKey &&
-            !event.nativeEvent.isComposing
+            !isImeComposing(event)
           ) {
             event.preventDefault();
             void save();

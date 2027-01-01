@@ -45,7 +45,7 @@ export default function SocialRemoveButton({
         disabled={submitting}
         aria-haspopup="dialog"
         onClick={() => void handleRemove()}
-        className={`inline-flex min-h-8 items-center gap-1 rounded-cut px-2 text-xs font-medium text-destructive-text transition-colors hover:bg-muted active:bg-accent ${focusOutline} disabled:opacity-60`}
+        className={`inline-flex min-h-8 items-center max-md:min-h-11 gap-1 rounded-cut px-2 text-xs font-medium text-destructive-text transition-colors hover:bg-muted active:bg-accent ${focusOutline} disabled:opacity-60`}
       >
         <Trash2 className="size-3.5" aria-hidden="true" />
         {submitting ? 'Removing…' : `Remove ${label}`}
