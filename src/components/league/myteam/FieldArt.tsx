@@ -1,35 +1,117 @@
-/**
- * Drawing for the lineup field: the oval. Decorative only; the players and
- * spots on top are real buttons.
- */
+import { useId } from 'react';
 
-const GRASS = {
-  backgroundColor: '#2f7a31',
-  backgroundImage:
-    'repeating-linear-gradient(to bottom, #2f7a31 0, #2f7a31 8%, #37853a 8%, #37853a 16%)',
+import { GROUND, type FieldPlace } from './fieldLayout';
+
+/** Metres of grass outside the boundary line, and room past it for the goal posts. */
+const RUN_OFF = 2.2;
+const MARGIN = { x: 3, y: 6 } as const;
+const VIEW = { width: GROUND.width + MARGIN.x * 2, height: GROUND.length + MARGIN.y * 2 } as const;
+const MOWN_STRIPES = 16;
+const MIDDLE = { x: GROUND.width / 2, y: GROUND.length / 2 } as const;
+
+/** Where a place sits on the ground, in percent, for the player laid over it. */
+export const placeStyle = ({ x, y }: Pick<FieldPlace, 'x' | 'y'>) => ({
+  left: `${((x + MIDDLE.x) / GROUND.width) * 100}%`,
+  top: `${(y / GROUND.length) * 100}%`,
+});
+
+/** The ground inside its frame. The drawing runs past it for the run-off and the posts. */
+export const frameStyle = { aspectRatio: `${VIEW.width} / ${VIEW.height}` } as const;
+export const groundStyle = {
+  inset: `${(MARGIN.y / VIEW.height) * 100}% ${(MARGIN.x / VIEW.width) * 100}%`,
+  // The drawing covers this. It is here so the names' contrast can be measured against the grass.
+  backgroundColor: '#2f7d40',
+} as const;
+const drawingStyle = {
+  left: `${(-MARGIN.x / GROUND.width) * 100}%`,
+  top: `${(-MARGIN.y / GROUND.length) * 100}%`,
+  width: `${(VIEW.width / GROUND.width) * 100}%`,
+  height: `${(VIEW.height / GROUND.length) * 100}%`,
 } as const;
 
 /**
- * An AFL oval, attacking end at the top. Built from boxes so the circles stay round whatever the
- * field's height; it stretches to fill its parent. Every marking sits inside the boundary line,
- * which clips them, so the 50m arcs meet the boundary instead of running over it.
+ * An AFL ground drawn to scale in metres, attacking end at the top: 50m arcs, 50m centre square, 9m
+ * goal squares. Decorative only; the players laid over it are real buttons. The white lines stop
+ * short of each player's name.
  */
-export function FieldOval(): React.JSX.Element {
+export function FieldOval({ places }: { places: readonly FieldPlace[] }): React.JSX.Element {
+  const id = useId();
+  const ends = [
+    { goalLine: 0, goalSquare: 0, out: -1 },
+    { goalLine: GROUND.length, goalSquare: GROUND.length - 9, out: 1 },
+  ];
+  const oval = { cx: MIDDLE.x, cy: MIDDLE.y };
+  const stripe = GROUND.length / MOWN_STRIPES;
   return (
-    <div
+    <svg
+      viewBox={`${-MARGIN.x} ${-MARGIN.y} ${VIEW.width} ${VIEW.height}`}
       aria-hidden="true"
-      className="absolute inset-0 overflow-hidden rounded-[50%] ring-4 ring-[#256328]"
-      style={GRASS}
+      fill="none"
+      className="absolute max-w-none"
+      style={drawingStyle}
     >
-      <div className="absolute inset-[3%] overflow-hidden rounded-[50%] border-2 border-background/85">
-        <div className="absolute left-1/2 top-[-42%] aspect-square w-[84%] -translate-x-1/2 rounded-full border-2 border-background/60" />
-        <div className="absolute bottom-[-42%] left-1/2 aspect-square w-[84%] -translate-x-1/2 rounded-full border-2 border-background/60" />
-        <div className="absolute left-1/2 top-1/2 aspect-square w-[38%] -translate-x-1/2 -translate-y-1/2 border-2 border-background/60" />
-        <div className="absolute left-1/2 top-1/2 aspect-square w-[17%] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background/60" />
-        <div className="absolute left-1/2 top-1/2 aspect-square w-[5%] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background/60" />
-        <div className="absolute left-1/2 top-0 h-[5%] w-[12%] -translate-x-1/2 border-2 border-t-0 border-background/85" />
-        <div className="absolute bottom-0 left-1/2 h-[5%] w-[12%] -translate-x-1/2 border-2 border-b-0 border-background/85" />
-      </div>
-    </div>
+      <defs>
+        <clipPath id={`${id}-ground`}>
+          <ellipse {...oval} rx={MIDDLE.x} ry={MIDDLE.y} />
+        </clipPath>
+        <mask id={`${id}-names`} maskUnits="userSpaceOnUse" x="0" y="0" {...GROUND_BOX}>
+          <rect {...GROUND_BOX} fill="white" />
+          {places.map(({ spot, x, y }) => (
+            <rect
+              key={spot.id}
+              x={x + MIDDLE.x - 8.6}
+              y={y + 1.6}
+              width="17.2"
+              height="6.8"
+              rx="1"
+              fill="black"
+            />
+          ))}
+        </mask>
+      </defs>
+      <rect x={-MARGIN.x} y={-MARGIN.y} {...VIEW} className="fill-card" />
+      <ellipse {...oval} rx={MIDDLE.x + RUN_OFF} ry={MIDDLE.y + RUN_OFF} fill="#1f5c2d" />
+      <g clipPath={`url(#${id}-ground)`}>
+        <rect {...GROUND_BOX} fill="#2a753a" />
+        {Array.from({ length: MOWN_STRIPES / 2 }, (_, index) => (
+          <rect
+            key={index}
+            y={(index * 2 + 1) * stripe}
+            width={GROUND.width}
+            height={stripe}
+            fill="#2f7d40"
+          />
+        ))}
+        <g stroke="white" strokeOpacity="0.5" strokeWidth="0.4" mask={`url(#${id}-names)`}>
+          {ends.map(({ goalLine, goalSquare }) => (
+            <g key={goalLine}>
+              <circle cx={MIDDLE.x} cy={goalLine} r="50" />
+              <rect x={MIDDLE.x - 3.2} y={goalSquare} width="6.4" height="9" />
+            </g>
+          ))}
+          <rect x={MIDDLE.x - 25} y={MIDDLE.y - 25} width="50" height="50" />
+          <circle {...oval} r="5" />
+          <circle {...oval} r="1.5" />
+        </g>
+      </g>
+      <ellipse {...oval} rx={MIDDLE.x} ry={MIDDLE.y} stroke="white" strokeWidth="0.65" />
+      {ends.map(({ goalLine, out }) => (
+        <path
+          key={goalLine}
+          className="stroke-foreground"
+          strokeWidth="0.55"
+          strokeLinecap="round"
+          // Goal posts 6.4m apart with a shorter behind post either side.
+          d={[-9.6, -3.2, 3.2, 9.6]
+            .map(
+              (across) =>
+                `M${MIDDLE.x + across} ${goalLine + out * 0.9}v${out * (Math.abs(across) < 4 ? 3.9 : 2.6)}`
+            )
+            .join('')}
+        />
+      ))}
+    </svg>
   );
 }
+
+const GROUND_BOX = { width: GROUND.width, height: GROUND.length } as const;

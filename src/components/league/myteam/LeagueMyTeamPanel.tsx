@@ -2,16 +2,18 @@
 
 import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles } from '@/components/ui/controlStyles';
-import { LineupField } from './LineupField';
-import { MatchupComparisonDisclosure, MatchupStrip, ReadinessRow } from './MyTeamSummary';
+import { MatchupComparisonDisclosure, ReadinessRow } from './MyTeamSummary';
 
 import type { MyTeamData } from './myTeamHelpers';
 import { MyTeamBenchTable } from './MyTeamBenchTable';
-import { MyTeamHeader } from './MyTeamHeader';
+import { MyTeamFieldView } from './MyTeamFieldView';
+import { MyTeamControls, MyTeamHeader } from './MyTeamHeader';
 import { MyTeamLineupTable } from './MyTeamLineupTable';
 import { MyTeamSaveBar } from './MyTeamSaveBar';
+import type { ViewedTeam } from './myTeamHelpers';
 import { useMyTeamFieldActions } from './useMyTeamFieldActions';
 import { useMyTeamLineup } from './useMyTeamLineup';
+import { useTeamInsights } from './useTeamInsights';
 
 export type MyTeamPanelState = ReturnType<typeof useMyTeamLineup> &
   ReturnType<typeof useMyTeamFieldActions>;
@@ -22,12 +24,14 @@ export function LeagueMyTeamPanel(props: {
   /** The league's IANA timezone; the lineup lock time is shown in it. */
   timeZone?: string;
   draftCompleted?: boolean;
+  /** Another coach's team, to look at and trade with. */
+  viewedTeam?: ViewedTeam;
   onNavigate?: (tab: 'draft' | 'waivers') => void;
   onUnsavedChange?: (changes: number) => void;
   /** The round in the address, read with the page. Without it the panel asks for it. */
   initialData?: MyTeamData | null;
 }): React.JSX.Element {
-  const { draftCompleted = false, onNavigate } = props;
+  const { draftCompleted = false, onNavigate, viewedTeam } = props;
   const lineup = useMyTeamLineup(props);
   const actions = useMyTeamFieldActions(lineup);
   const team: MyTeamPanelState = { ...lineup, ...actions };
@@ -37,22 +41,15 @@ export function LeagueMyTeamPanel(props: {
     data,
     loadError,
     isLoading,
-    assignments,
-    selection,
     saveState,
     actionMessage,
     setReloadKey,
-    fieldCollapsed,
     confirmDialog,
-    spots,
-    squadById,
     editable,
     summary,
     selectedIds,
-    bench,
     dirty,
     outOfPosition,
-    isPlayerLocked,
     firstEditableRound,
     goToRound,
     handleFill,
@@ -60,17 +57,18 @@ export function LeagueMyTeamPanel(props: {
     handleReplace,
     canReplace,
     noFitSlots,
-    toggleField,
-    spotTargetFor,
-    tapSpot,
-    benchTargetFor,
-    tapBench,
+    teamView,
   } = team;
+  const insights = useTeamInsights({
+    leagueId,
+    memberId: viewedTeam?.memberId ?? data?.team?.memberId,
+    currentUserId: props.currentUserId,
+  });
 
   return (
     <section aria-labelledby="my-team-heading" className="space-y-4 pb-20 sm:pb-0">
       {confirmDialog}
-      <MyTeamHeader team={team} />
+      <MyTeamHeader team={team} insights={insights} />
 
       {loadError ? (
         <div role="alert" className="border border-border bg-card px-4 py-3 text-sm">
@@ -90,42 +88,40 @@ export function LeagueMyTeamPanel(props: {
           role="status"
           className="border border-border bg-card px-4 py-6 text-sm text-muted-foreground"
         >
-          Loading your team…
+          {viewedTeam ? 'Loading this team…' : 'Loading your team…'}
         </p>
       ) : null}
 
       {data ? (
         <div className={`space-y-4 ${isLoading ? 'opacity-60' : ''}`} aria-busy={isLoading}>
-          <section
-            aria-label="Lineup readiness"
-            className="overflow-hidden border border-border bg-card"
+          <ReadinessRow
+            leagueId={leagueId}
+            data={data}
+            summary={summary}
+            selectedIds={selectedIds}
+            editable={editable}
+            saveState={saveState}
+            dirty={dirty}
+            outOfPosition={outOfPosition}
+            firstEditableRound={firstEditableRound?.round ?? null}
+            onFill={handleFill}
+            canFill={canFill}
+            onReplace={handleReplace}
+            canReplace={canReplace}
+            noFitSlots={editable ? noFitSlots : []}
+            onGoToRound={(value) => goToRound(String(value))}
+            timeZone={timeZone}
+            viewOnly={Boolean(viewedTeam)}
           >
-            <MatchupStrip data={data} leagueId={leagueId} />
-            <ReadinessRow
-              leagueId={leagueId}
-              data={data}
-              summary={summary}
-              selectedIds={selectedIds}
-              editable={editable}
-              saveState={saveState}
-              dirty={dirty}
-              outOfPosition={outOfPosition}
-              firstEditableRound={firstEditableRound?.round ?? null}
-              onFill={handleFill}
-              canFill={canFill}
-              onReplace={handleReplace}
-              canReplace={canReplace}
-              noFitSlots={editable ? noFitSlots : []}
-              onGoToRound={(value) => goToRound(String(value))}
-              timeZone={timeZone}
-            />
             <MatchupComparisonDisclosure
               comparison={data.matchupComparison ?? null}
               round={data.requestedRound}
               statColumns={team.statColumns}
               onFieldTotals={team.onFieldTotals}
             />
-          </section>
+          </ReadinessRow>
+
+          <MyTeamControls team={team} />
 
           {actionMessage ? (
             <p
@@ -138,7 +134,11 @@ export function LeagueMyTeamPanel(props: {
 
           {data.rosterPlayers.length === 0 ? (
             <EmptyState
-              message="Your squad is empty. Players arrive through the draft, waivers and trades."
+              message={
+                viewedTeam
+                  ? 'This squad is empty.'
+                  : 'Your squad is empty. Players arrive through the draft, waivers and trades.'
+              }
               action={
                 onNavigate ? (
                   <button
@@ -154,37 +154,20 @@ export function LeagueMyTeamPanel(props: {
             />
           ) : (
             <>
-              <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,27rem)_minmax(0,1fr)]">
-                <div className="min-w-0 lg:sticky lg:top-20">
-                  <LineupField
-                    spots={spots}
-                    assignments={assignments}
-                    squadById={squadById}
-                    bench={bench}
-                    editable={editable}
-                    selectedSpotId={selection?.kind === 'spot' ? selection.spot.id : null}
-                    selectedBenchId={selection?.kind === 'bench' ? selection.playerId : null}
-                    isLocked={isPlayerLocked}
-                    spotTarget={spotTargetFor}
-                    benchTarget={benchTargetFor}
-                    onSpot={tapSpot}
-                    onBench={tapBench}
-                    collapsed={fieldCollapsed}
-                    onToggleCollapsed={toggleField}
-                  />
-                </div>
-                <div className="min-w-0 space-y-4">
+              {teamView === 'field' ? (
+                <MyTeamFieldView team={team} insights={insights} />
+              ) : (
+                <>
                   <MyTeamLineupTable team={team} />
-                  {data.departedPlayers?.length ? (
-                    <p className="text-sm text-muted-foreground">
-                      Players marked “Left squad” were locked in when they left your team, so they
-                      keep their spot for this round.
-                    </p>
-                  ) : null}
-
                   <MyTeamBenchTable team={team} data={data} />
-                </div>
-              </div>
+                </>
+              )}
+              {data.departedPlayers?.length ? (
+                <p className="text-sm text-muted-foreground">
+                  Players marked “Left squad” were locked in when they left the team, so they keep
+                  their spot for this round.
+                </p>
+              ) : null}
             </>
           )}
 

@@ -9,6 +9,7 @@ import { LeagueTeamsPanel } from '@/components/league/LeagueTeamsPanel';
 import { BloodsuckerBanner } from '@/components/league/bloodsucker/BloodsuckerBanner';
 import { useBloodsuckerSummary } from '@/components/league/bloodsucker/useBloodsuckerSummary';
 import type { MatchupReadModel } from '@/components/league/matchups/matchupTypes';
+import type { WaiverBootstrapResponse } from '@/components/waivers/useLeagueWaivers';
 import type { MyTeamData } from '@/components/league/myteam/myTeamHelpers';
 import type { StandingsData } from '@/components/league/standings/standingsFormat';
 import type { League, LeagueMember } from '@/types/leagues';
@@ -49,6 +50,7 @@ interface LeagueTabsProps {
   initialMatchups?: MatchupReadModel | null;
   initialStandings?: StandingsData | null;
   initialLineup?: MyTeamData | null;
+  initialWaivers?: WaiverBootstrapResponse | null;
   initialTab?: string;
 }
 
@@ -64,6 +66,7 @@ export default function LeagueTabs({
   initialMatchups = null,
   initialStandings = null,
   initialLineup = null,
+  initialWaivers = null,
   initialTab,
 }: LeagueTabsProps): React.JSX.Element {
   const {
@@ -262,6 +265,8 @@ export default function LeagueTabs({
 
             {activeTab === 'waivers' && (
               <LeagueWaiversContainer
+                key={league.id}
+                initialData={initialWaivers}
                 leagueId={league.id}
                 currentUserId={currentUserId}
                 membersIndex={waiverMembersIndex}

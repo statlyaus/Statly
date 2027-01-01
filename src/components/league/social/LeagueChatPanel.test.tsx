@@ -112,6 +112,29 @@ describe('LeagueChatPanel', () => {
     expect(screen.getByText('One more detail.')).toBeInTheDocument();
   });
 
+  it('links each coach to their team page, unless they have left the league', () => {
+    renderPanel([
+      memberMessage,
+      {
+        ...memberMessage,
+        id: 'message-left',
+        author: {
+          userId: 'user-9',
+          memberId: 'member-9',
+          displayName: 'Former member',
+          teamName: 'Old Squad',
+        },
+      },
+    ]);
+
+    expect(screen.getByRole('link', { name: 'Alex Smith Smith Squad' })).toHaveAttribute(
+      'href',
+      '/leagues/league-1/teams/member-1'
+    );
+    expect(screen.getByText('Former member')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Former member/ })).not.toBeInTheDocument();
+  });
+
   it('tints only messages that mention the viewer, under current team names', () => {
     renderPanel(
       [

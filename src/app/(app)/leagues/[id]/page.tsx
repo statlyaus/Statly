@@ -1,14 +1,18 @@
 import type { Metadata } from 'next';
 import type React from 'react';
+import { preload } from 'react-dom';
 import LeaguePageClient from './LeaguePageClient';
 import { NotLeagueMember } from '@/components/league/NotLeagueMember';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { loadAuthorizedLeagueDetail } from '@/server/leagues/leagueDetail';
+import { leaguePlayersUrl } from '@/components/league/players/leaguePlayersUrl';
 import { toRoundChoice } from '@/components/league/roundChoice';
+import { opensOnFirstWaiverQuery } from '@/components/waivers/waiverFirstQuery';
 import {
   loadAuthorizedLineup,
   loadAuthorizedMatchups,
   loadAuthorizedStandings,
+  loadAuthorizedWaivers,
 } from '@/server/leagues/leagueTabData';
 import { loadMemberLeagueOptions } from '@/server/leagues/memberLeagueOptions';
 import { loadAuthorizedLeagueOverview } from '@/server/leagues/overviewReadModel';
@@ -45,6 +49,7 @@ export default async function LeaguePage({
     tab?: string;
     round?: string;
     matchup?: string;
+    playerId?: string;
     tradeView?: string;
     tradeId?: string;
     tradeCursor?: string;
@@ -56,6 +61,14 @@ export default async function LeaguePage({
   const roundChoice = toRoundChoice(
     new URLSearchParams({ round: String(query.round ?? ''), matchup: String(query.matchup ?? '') })
   );
+  if (userId && query.tab === 'players') {
+    // The players are too many to send with the page, so the browser asks for them straight away
+    // rather than once the tab's code has loaded.
+    preload(leaguePlayersUrl(id), {
+      as: 'fetch',
+      crossOrigin: 'anonymous',
+    });
+  }
   // The database is a city away, so nothing here waits for another read. Each loader checks the
   // viewer's membership itself, and a refused viewer gets none of the results.
   const [
@@ -66,6 +79,7 @@ export default async function LeaguePage({
     initialMatchups,
     initialStandings,
     initialLineup,
+    initialWaivers,
   ] = await Promise.all([
     loadAuthorizedLeagueDetail(id, userId),
     query.tab === 'trades'
@@ -104,6 +118,11 @@ export default async function LeaguePage({
           })
         )
       : null,
+    userId && query.tab === 'waivers' && opensOnFirstWaiverQuery(query)
+      ? loadTabData('waivers', id, () =>
+          loadAuthorizedWaivers({ leagueId: id, userId, playerId: query.playerId })
+        )
+      : null,
   ]);
 
   if (!result.ok && userId && (result.status === 403 || result.status === 404)) {
@@ -137,6 +156,7 @@ export default async function LeaguePage({
       initialMatchups={initialMatchups}
       initialStandings={initialStandings}
       initialLineup={initialLineup}
+      initialWaivers={initialWaivers}
       initialTab={query.tab}
     />
   );

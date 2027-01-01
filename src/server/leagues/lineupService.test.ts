@@ -405,6 +405,25 @@ describe('legacy lineup normalization and locks', () => {
       data: { lockedAt: null },
     });
   });
+
+  it('works out the locks of a team being looked at without storing them', async () => {
+    const startsAt = new Date('2026-07-18T09:00:00.000Z');
+    const locks = await synchronizeLineupPlayerLocks({
+      now: new Date('2026-07-18T10:00:00.000Z'),
+      players: [
+        { id: 'new', playerId: 'new-player', lockedAt: null },
+        { id: 'stale', playerId: 'stale-player', lockedAt: new Date('2026-07-17T09:00:00.000Z') },
+      ],
+      gameStartsByPlayerId: new Map([
+        ['new-player', startsAt],
+        ['stale-player', new Date('2026-07-20T09:00:00.000Z')],
+      ]),
+      persist: false,
+    });
+
+    expect([...locks]).toEqual([['new-player', startsAt]]);
+    expect(mocks.prisma.leagueLineupPlayer.updateMany).not.toHaveBeenCalled();
+  });
 });
 
 describe('save boundary invariants', () => {

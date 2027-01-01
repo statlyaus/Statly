@@ -1,7 +1,7 @@
 import type { ClubRecord } from '@/components/league/noLosers/noLosersDisplay';
 import { ordinal } from '@/lib/formatters';
 import { formatLeagueTime } from '@/lib/leagueTime';
-import { preferredScrollBehavior } from '@/lib/motionPreference';
+import { getTeamAbbreviation } from '@/lib/teamLogos';
 import type { LineupSlotSettings } from '@/server/leagues/scoringTypes';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { LeaguePlayerStatDatasetDto } from '@/types/leaguePlayerStats';
@@ -15,7 +15,9 @@ import {
 import type { MyTeamSquadPlayer } from './myTeamLineup';
 import type { TeamSymbolFraming } from '@/lib/teamSymbol';
 
-export const FIELD_COLLAPSED_KEY = 'statly.myTeam.fieldCollapsed';
+/** On the ground, or as tables. Each browser remembers which. */
+export type TeamView = 'field' | 'list';
+export const TEAM_VIEW_KEY = 'statly.myTeam.view';
 
 export type LockState =
   'OPEN' | 'LOCKED' | 'PUBLISHED_PENDING' | 'NO_MATCHUP' | 'TIMING_UNAVAILABLE';
@@ -111,8 +113,16 @@ export interface MyTeamData {
     startsAt: string | null;
     lockAt: string | null;
     lockState: LockState;
+    matchupId?: string | null;
     opponent: { id: string; teamName: string } | null;
   } | null;
+}
+
+/** Another coach's team, shown with nothing to change and a Trade button for each player. */
+export interface ViewedTeam {
+  memberId: string;
+  teamName: string;
+  coachName?: string;
 }
 
 /** What the manager is in the middle of: moving a lineup player, filling a spot, or placing a bench player. */
@@ -178,6 +188,19 @@ export function formatGameTime(value: string | null | undefined, timeZone?: stri
   }).format(date);
 }
 
+/** "v GWS · Sat 7:30 pm", in the coach's own time zone. */
+export function gameText(
+  player: Pick<SquadPlayer, 'bye' | 'opponent' | 'isHome' | 'gameStartsAt'>,
+  timeZone?: string
+): string {
+  if (player.bye) return 'Bye';
+  const opponent = player.opponent
+    ? `${player.isHome === false ? '@' : 'v'} ${getTeamAbbreviation(player.opponent)}`
+    : null;
+  const when = formatGameTime(player.gameStartsAt, timeZone);
+  return [opponent, when].filter(Boolean).join(' · ') || 'Fixture TBC';
+}
+
 export function formatWhen(value: string | null | undefined, timeZone?: string): string | null {
   if (!value) return null;
   const date = new Date(value);
@@ -185,9 +208,10 @@ export function formatWhen(value: string | null | undefined, timeZone?: string):
   return formatLeagueTime(date, timeZone);
 }
 
+/** Always one decimal, so a column's numbers line up. */
 export function formatStat(value: number | null | undefined): string {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '–';
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+  return value.toFixed(1);
 }
 
 export { ordinal };
@@ -206,15 +230,6 @@ export function roundStateLabel(summary: RoundSummary, now: Date): string {
   if (summary.lockState === 'PUBLISHED_PENDING') return 'Dates pending';
   if (summary.startsAt && new Date(summary.startsAt) <= now) return 'Live';
   return 'Open';
-}
-
-export function revealRow(selector: string) {
-  if (typeof window === 'undefined' || !window.matchMedia?.('(min-width: 1024px)').matches) return;
-  window.requestAnimationFrame(() => {
-    document
-      .querySelector(selector)
-      ?.scrollIntoView({ block: 'nearest', behavior: preferredScrollBehavior() });
-  });
 }
 
 export function groupSpots(spots: readonly LineupFieldSpot[]) {

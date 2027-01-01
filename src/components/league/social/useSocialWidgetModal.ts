@@ -26,7 +26,10 @@ export function useSocialWidgetModal({
     const activeElement =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (activeElement && panelRef.current?.contains(activeElement)) {
-      lastPanelFocusRef.current = activeElement;
+      // A team symbol is a link only for a pointer: coming back to it would read out nothing.
+      lastPanelFocusRef.current = activeElement.closest('a[aria-hidden="true"]')
+        ? null
+        : activeElement;
     }
     minimize();
   }, [minimize, panelRef]);
@@ -70,6 +73,22 @@ export function useSocialWidgetModal({
       document.body.style.overflow = previous;
     };
   }, [isMobileModal]);
+
+  // On a phone the chat covers the page a link in it opens, so it makes way.
+  useEffect(() => {
+    if (!isMobileModal) return;
+    const closeForLink = (event: MouseEvent) => {
+      // These open a new tab and leave this page as it is.
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+      if (!link || !panelRef.current?.contains(link)) return;
+      if (link.getAttribute('href')?.startsWith('/') && link.getAttribute('target') !== '_blank') {
+        handleMinimize();
+      }
+    };
+    document.addEventListener('click', closeForLink);
+    return () => document.removeEventListener('click', closeForLink);
+  }, [handleMinimize, isMobileModal, panelRef]);
 
   useEffect(() => {
     if (!isOpen) return;

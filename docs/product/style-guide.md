@@ -375,6 +375,8 @@ hairlines separate the groups inside. A whole form or page is never one card. A 
   exception to 6px and 8px corners. Menus and panels keep `rounded-cut-float`.
 - A team's symbol sits at 32px in a gutter on the left, once per run, or its initials on the coach's
   colour in place of ink, never red. The name, team and time share one line above the run. A direct message shows only the time.
+- A coach's symbol and name open their team page, except for a coach who has left. On a phone the chat
+  closes to show the page a link opens.
 - Message text is 17px on a phone and 15px on a wider screen.
 - A message that mentions you is tint.
 - Options stay out of sight until hover or focus. On a phone, a tap on the message opens them. They are a
@@ -393,6 +395,13 @@ hairlines separate the groups inside. A whole form or page is never one card. A 
 
 - Rows are 44px, or 32px compact on desktop, split by hairlines and never stripes.
 - Numbers are right-aligned under matching headers, with fixed decimals per column. Nothing is centred.
+- On a wide screen the spare width goes to the number columns, so a name stays near its button.
+- My Team and a coach's team page open on the field, with a Field and List switch. The ground is drawn
+  to scale (160m by 136m), and each player stands where a team sheet puts them: pockets, flanks and
+  wings out wide, the ruck and midfielders in the centre square. Names go straight on the grass with no
+  box. Only the player in view is on a white card, and their numbers and button are beside the ground.
+- Cards side by side have headers of one height, and a bar along the foot of a page runs its full width:
+  `data-page-bar` lifts the chat button above it.
 - The header sticks past one screen, the identity column sticks on sideways scroll, and the overflow
   has a visible cue.
 - Rankings is plain numbers in columns, with no box, tint, colour or icon on a stat. A standout number is

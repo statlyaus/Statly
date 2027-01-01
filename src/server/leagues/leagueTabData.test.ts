@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   history: vi.fn(),
   live: vi.fn(),
   lineup: vi.fn(),
+  waivers: vi.fn(),
 }));
 vi.mock('./membership', () => ({ getLeagueMembershipAccess: mocks.access }));
 vi.mock('./matchupReadModel', () => ({ loadLeagueMatchupReadModel: mocks.matchups }));
@@ -14,11 +15,13 @@ vi.mock('./standingsHistoryLoader', () => ({
   withLiveScores: mocks.live,
 }));
 vi.mock('./lineupPage', () => ({ loadLineupPage: mocks.lineup }));
+vi.mock('@/server/waivers/waiverPage', () => ({ loadWaiverPage: mocks.waivers }));
 
 import {
   loadAuthorizedLineup,
   loadAuthorizedMatchups,
   loadAuthorizedStandings,
+  loadAuthorizedWaivers,
 } from './leagueTabData';
 
 const viewer = { leagueId: 'league-1', userId: 'user-1' };
@@ -29,10 +32,12 @@ describe('league tab data sent with the page', () => {
   it('reads nothing for someone who is not in the league', async () => {
     mocks.access.mockResolvedValue({ isMember: false });
     mocks.lineup.mockResolvedValue({ ok: false, status: 403, error: 'Forbidden' });
+    mocks.waivers.mockResolvedValue(null);
 
     expect(await loadAuthorizedMatchups(viewer)).toBeNull();
     expect(await loadAuthorizedStandings(viewer)).toBeNull();
     expect(await loadAuthorizedLineup({ ...viewer, round: 'next' })).toBeNull();
+    expect(await loadAuthorizedWaivers(viewer)).toBeNull();
     expect(mocks.matchups).not.toHaveBeenCalled();
     expect(mocks.history).not.toHaveBeenCalled();
   });
@@ -58,5 +63,16 @@ describe('league tab data sent with the page', () => {
     expect(await loadAuthorizedLineup({ ...viewer, round: 'next' })).toEqual({
       at: '1970-01-01T00:00:00.000Z',
     });
+  });
+
+  it('answers the first thing the Waivers tab asks for', async () => {
+    mocks.waivers.mockResolvedValue({ claims: [{ createdAt: new Date(0) }] });
+
+    expect(await loadAuthorizedWaivers({ ...viewer, playerId: 'p1' })).toEqual({
+      claims: [{ createdAt: '1970-01-01T00:00:00.000Z' }],
+    });
+    const [{ query, ...rest }] = mocks.waivers.mock.calls[0];
+    expect(rest).toEqual(viewer);
+    expect(String(query)).toBe('playersLimit=100&activityLimit=50&playerId=p1');
   });
 });
