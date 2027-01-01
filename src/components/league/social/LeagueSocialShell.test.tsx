@@ -198,6 +198,21 @@ describe('LeagueSocialShell', () => {
     }
   });
 
+  it('does not mark league chat read while the coach is in direct messages', async () => {
+    authenticatedFetch.mockResolvedValue(
+      new Response(
+        JSON.stringify({ success: true, data: { conversations: [], latestSequence: 0 } })
+      )
+    );
+    render(<LeagueSocialShell leagueId="league-1" currentUserId="user-1" />);
+    await waitFor(() => expect(controller.markRead).toHaveBeenCalledWith('chat'));
+    controller.markRead.mockClear();
+    await userEvent.click(screen.getByRole('button', { name: /^Direct messages/ }));
+    expect(controller.markRead).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: /^League chat/ }));
+    await waitFor(() => expect(controller.markRead).toHaveBeenCalledWith('chat'));
+  });
+
   it('marks only latest visible content read and waits while the shell is minimized', async () => {
     controller.markRead.mockClear();
     const { rerender } = render(

@@ -37,10 +37,11 @@ function formatTimestamp(value: string, style: 'date-and-time' | 'time'): string
  * Coach colours for the avatar and the square beside a name, so each coach's messages are told apart at a
  * glance; a member keeps one colour everywhere they appear. Ten distinct hues, each at least 5.2:1 on
  * white and the canvas, and dark enough for white initials.
+ * None is red, which means live, an error or something destroyed.
  */
 export const MEMBER_COLOURS = [
   '#1f4fa8',
-  '#b3202f',
+  '#6b2d5c',
   '#0b6b53',
   '#7a3fb0',
   '#9a5200',
@@ -94,19 +95,32 @@ export function memberColourIndex(
 }
 
 /**
- * The small mark beside a name in chat: the member's picture, or a 13px square of their colour.
- * Decorative: the name sits beside it.
+ * The team beside a coach's messages: its symbol, or its initials on the coach's colour, so a quick
+ * glance tells coaches apart. Decorative: the name sits beside it.
  */
-export function MemberTag({
+export function ChatAvatar({
   author,
   colourIndex,
+  large = false,
 }: {
   author: SocialAuthorIdentity | null;
-  colourIndex: number;
+  colourIndex?: number;
+  large?: boolean;
 }): React.JSX.Element {
-  if (author?.avatarUrl) {
-    return (
-      <span className="size-5 shrink-0 overflow-hidden" aria-hidden="true">
+  return (
+    <span
+      className={`${large ? 'size-11 text-sm' : 'size-8 text-[0.6875rem]'} flex shrink-0 items-center justify-center overflow-hidden rounded-[0.625rem] font-display font-bold leading-none tracking-tight text-background`}
+      style={
+        author?.avatarUrl
+          ? undefined
+          : {
+              backgroundColor:
+                MEMBER_COLOURS[(colourIndex ?? memberColourIndex(author)) % MEMBER_COLOURS.length],
+            }
+      }
+      aria-hidden="true"
+    >
+      {author?.avatarUrl ? (
         <img
           src={author.avatarUrl}
           style={teamSymbolImageStyle(author.avatarFraming)}
@@ -114,15 +128,10 @@ export function MemberTag({
           className="h-full w-full object-cover"
           referrerPolicy="no-referrer"
         />
-      </span>
-    );
-  }
-  return (
-    <span
-      className="size-[13px] shrink-0 border border-foreground"
-      style={{ backgroundColor: MEMBER_COLOURS[colourIndex % MEMBER_COLOURS.length] }}
-      aria-hidden="true"
-    />
+      ) : (
+        getInitials(author?.teamName || author?.displayName || 'Former member')
+      )}
+    </span>
   );
 }
 

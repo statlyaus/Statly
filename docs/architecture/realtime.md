@@ -106,6 +106,19 @@ bidirectional-override characters removed before it is validated, so a message c
 read differently from what was typed. A mute or unmute commits with a `social:moderation` event that
 names nobody, which is how the muted member's open screens learn they can no longer send.
 
+A coach reacts to a chat message with one of six emoji (`SOCIAL_REACTIONS`) through
+`PUT /social/messages/<id>/reactions`, which needs what sending a message in that conversation needs.
+Reactions are `SocialMessageReaction` rows. Only a page of messages carries them, without those of
+coaches the reader has blocked; a message sent, edited or delivered live leaves them out, which means
+unchanged. Each change is one `social:reaction` event naming who reacted as its `author`, so live
+delivery skips anyone who has blocked them. It is never unread, and it advances the chat sequence, so a
+polling screen reloads. The phone app does not show reactions yet.
+
+League chat and direct messages show a sent message at once (`useUnsentMessages`). Each conversation's
+messages go one at a time, in order. One that fails stays in the list with its reason until the coach
+tries again or discards it, is kept in the browser across a reload, and keeps its idempotency key, so
+trying again never posts it twice.
+
 A member can edit and delete their own chat message (`PATCH` and `DELETE` on
 `/social/messages/<id>`; the author check is in `socialCommands`). Both publish `social:moderation`
 carrying the whole message, which other browsers apply in place, recomputing whose message it is;

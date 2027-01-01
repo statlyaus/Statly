@@ -23,10 +23,12 @@ vi.mock('@/lib/prisma', () => ({
 vi.mock('./socialDto', () => ({
   loadMentionNames: mocks.loadMentionNames,
   socialMessageInclude: {},
+  socialMessagePageInclude: {},
   socialPostInclude: {},
   socialReplyInclude: {},
   toSocialCategory: vi.fn((category) => category),
   toSocialMessage: vi.fn((message) => ({ ...message, type: message.type.toLowerCase() })),
+  toSocialPageMessage: vi.fn((message) => ({ ...message, type: message.type.toLowerCase() })),
   toSocialPost: vi.fn((post) => post),
   toSocialReply: vi.fn((reply) => reply),
 }));

@@ -240,12 +240,20 @@ export default function GiphyPicker({
           aria-label="Add a GIF"
           className={
             compact
-              ? `inline-flex size-11 items-center justify-center rounded-cut text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent ${focusOutline} disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground`
+              ? `inline-flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:bg-accent ${focusOutline} disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground`
               : buttonStyles()
           }
         >
-          <ImagePlus className={compact ? 'size-4' : 'size-5'} aria-hidden="true" />
-          {compact ? <span className="sr-only">GIF</span> : 'GIF'}
+          {compact ? (
+            <span className="rounded-[0.3125rem] border-[1.5px] border-current px-1 font-display text-[0.6875rem] font-extrabold leading-4">
+              GIF
+            </span>
+          ) : (
+            <>
+              <ImagePlus className="size-5" aria-hidden="true" />
+              GIF
+            </>
+          )}
         </PopoverTrigger>
         <PopoverContent
           align="start"
