@@ -110,7 +110,7 @@ describe('LeagueMatchupsPanel category totals', () => {
     expect(table.getByTitle('Intercepts')).toHaveTextContent('ITC');
   });
 
-  it('sets the score column as a table number: Saira, right-aligned with its header', async () => {
+  it('sets the score column as a table number, right-aligned with its header', async () => {
     authenticatedFetchMock.mockImplementation(respond('FINAL'));
     render(<LeagueMatchupsPanel leagueId="league-1" currentUserId="user-1" />);
 
