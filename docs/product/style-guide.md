@@ -390,7 +390,7 @@ hairlines separate the groups inside. A whole form or page is never one card. A 
   has a visible cue.
 - Rankings is plain numbers in columns, with no box, tint, colour or icon on a stat. A standout number is
   bold and a weak one grey, with a one-line key. From 100 up a number drops its decimal. On phones the
-  sorted heading is underlined with no arrow, and "Overall" sits under its number.
+  sorted heading is underlined with no arrow, and "Total Z" sits under its number.
 - A missing stat is blank, never a dash. A change in place reads "up 3" or "down 2", not a plus or minus
   sign.
 - Short headers use `<abbr title="…">`. The default sort is the most important value. A sortable header

@@ -417,7 +417,9 @@ describe('rankings page', () => {
     expect((screen.getByLabelText('League categories') as HTMLSelectElement).value).toBe(
       'lg_custom'
     );
-    expect(screen.getByText(/added up across the Ruck & Roll categories\.$/u)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Ranked by total Z-score across the Ruck & Roll categories\./u)
+    ).toBeInTheDocument();
     expect(screen.getAllByTitle('Hitouts').length).toBeGreaterThan(0);
     expect(screen.getByTitle('Turnovers (lower is better)')).toBeInTheDocument();
   });

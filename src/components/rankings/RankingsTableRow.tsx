@@ -145,7 +145,7 @@ export const RankingsTableRow = memo(function RankingsTableRow({
       >
         {Number.isFinite(effectiveOverall) ? effectiveOverall.toFixed(1) : '0.0'}
         <span className="block text-xs font-normal leading-4 text-muted-foreground md:hidden print:hidden">
-          Overall
+          Total Z
         </span>
       </td>
 

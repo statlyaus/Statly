@@ -153,8 +153,9 @@ export default async function RankingsPage({
       <header className="mb-6 max-md:mb-4">
         <h1 className="heading-page text-foreground mb-2">Player rankings</h1>
         <p className="text-base text-muted-foreground max-md:text-sm">
-          Ranked by how far each player beats the league average, added up across{' '}
-          {selectedLeague ? `the ${selectedLeague.name} categories` : 'nine stats'}.
+          Ranked by total Z-score across{' '}
+          {selectedLeague ? `the ${selectedLeague.name} categories` : 'nine stats'}. 0 is an average
+          player.
         </p>
       </header>
 

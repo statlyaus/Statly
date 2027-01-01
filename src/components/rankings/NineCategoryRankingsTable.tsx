@@ -404,7 +404,7 @@ function NineCategoryRankingsTable({
                 <option value="rank">Rank</option>
                 <option value="playerName">Name</option>
                 <option value="games">Games played</option>
-                <option value="overall">Overall</option>
+                <option value="overall">Total Z</option>
                 {categories.map((key) => (
                   <option key={key} value={key}>
                     {categoryOptionLabel(key)}
@@ -588,7 +588,7 @@ function NineCategoryRankingsTable({
                       ['rank', 'Rank'],
                       ['playerName', 'Player'],
                       ['games', 'Games'],
-                      ['overall', 'Overall'],
+                      ['overall', 'Total Z'],
                     ] as const
                   ).map(([key, label]) => (
                     <th
