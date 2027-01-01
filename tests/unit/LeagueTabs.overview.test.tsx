@@ -21,6 +21,10 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 
+vi.mock('@/contexts/AuthContext', () => ({
+  useAuth: () => ({ user: { uid: 'user-2' }, loading: false }),
+}));
+
 vi.mock('@/lib/authenticatedFetch', () => ({
   authenticatedFetch: authenticatedFetchMock,
 }));
