@@ -69,6 +69,13 @@ into `.agents/skills/`. Registered: `statly-engineering-workflow`, `grilling`, `
 Every installed skill is registered. To register a new one, add its symlink:
 `ln -s ../../.agents/skills/<name> .claude/skills/<name>`.
 
+## Reply length
+
+`.claude/hooks/concise-reply.mjs` keeps Claude Code's chat replies short, in cloud and local sessions
+alike. It reminds the agent of the limits on every message and sends an overlong final reply back once
+to be shortened. Limits: 80 words in total and 35 in any paragraph; code blocks do not count. Asking for
+"more detail" or "the full report" lifts them for that turn. Change the limits at the top of the script.
+
 ## Repository-owned persistence
 
 Do not follow upstream instructions to create `CONTEXT.md`, `CONTEXT-MAP.md`, or `docs/adr/`. Record
