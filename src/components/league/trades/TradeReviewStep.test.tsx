@@ -385,6 +385,7 @@ describe('TradeReviewStep', () => {
         rules={rules}
         playerStats={statsWithCategories}
         initialPlayerId="send-mid"
+        rosterCapacity={22}
         isSubmitting={false}
         onSubmit={vi.fn().mockResolvedValue(true)}
       />

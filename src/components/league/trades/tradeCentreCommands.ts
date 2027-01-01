@@ -47,3 +47,17 @@ export function describeTradeOutcome(action: TradeActionName | 'propose', status
       return 'Request saved. The offers list is updating.';
   }
 }
+
+/** What happened to the last command, and whether it did what was asked. */
+export interface TradeOutcome {
+  message: string;
+  tone: 'success' | 'deadline';
+}
+
+/** An offer the server closed instead is a warning: the trade the coach asked for did not happen. */
+export function toTradeOutcome(action: TradeActionName | 'propose', status?: string): TradeOutcome {
+  return {
+    message: describeTradeOutcome(action, status),
+    tone: status === 'EXPIRED' || status === 'INVALIDATED' ? 'deadline' : 'success',
+  };
+}

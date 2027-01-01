@@ -29,6 +29,8 @@ interface TradeComposerProps {
   teams: TradeTeamDto[];
   rules: TradeRulesDto;
   playerStats: LeaguePlayerStatDatasetDto;
+  /** The most players a squad can hold. */
+  rosterCapacity: number;
   initialPartnerMemberId?: string | null;
   initialPlayerId?: string | null;
   counterPartnerMemberId?: string | null;
@@ -49,6 +51,7 @@ export function TradeComposer({
   teams,
   rules,
   playerStats,
+  rosterCapacity,
   initialPartnerMemberId,
   initialPlayerId,
   counterPartnerMemberId,
@@ -76,6 +79,7 @@ export function TradeComposer({
     sendingPlayers,
     receivingPlayers,
     verdict,
+    squadLimitProblem,
     validationError,
     setValidationError,
     sheetOpen,
@@ -89,6 +93,7 @@ export function TradeComposer({
     leagueId,
     teams,
     playerStats,
+    rosterCapacity,
     initialPartnerMemberId,
     initialPlayerId,
     counterPartnerMemberId,
@@ -313,6 +318,7 @@ export function TradeComposer({
                 receivingPlayers
               )}
               selectionComplete={selectionComplete}
+              problem={squadLimitProblem}
               disabled={isSubmitting}
               reviewButtonRef={reviewButtonRef}
               sheetOpen={sheetOpen}
