@@ -369,6 +369,8 @@ hairlines separate the groups inside. A whole form or page is never one card. A 
   exception to 6px and 8px corners. Menus and panels keep `rounded-cut-float`.
 - A team's symbol sits at 32px in a gutter on the left, once per run, or its initials on the coach's
   colour in place of ink, never red. The name, team and time share one line above the run. A direct message shows only the time.
+- A coach's symbol and name open their team page, except for a coach who has left. On a phone the chat
+  closes to show the page a link opens.
 - Message text is 17px on a phone and 15px on a wider screen.
 - A message that mentions you is tint.
 - Options stay out of sight until hover or focus. On a phone, a tap on the message opens them. They are a

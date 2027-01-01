@@ -62,6 +62,7 @@ describe('DirectMessagesPanel', () => {
                 kind: 'dm',
                 id: 'conv-dm-1',
                 otherCoach: {
+                  memberId: 'member-2',
                   userId: 'user-2',
                   displayName: 'Alex Coach',
                   teamName: 'Geelong Cats FC',
@@ -141,6 +142,10 @@ describe('DirectMessagesPanel', () => {
       );
     });
 
+    expect(screen.getByRole('link', { name: 'Geelong Cats FC' })).toHaveAttribute(
+      'href',
+      '/leagues/league-1/teams/member-2'
+    );
     // The thread's options are a menu: Escape gives focus back, and a press elsewhere closes it.
     const options = screen.getByRole('button', { name: 'Options for Geelong Cats FC' });
     const hide = { name: 'Hide conversation with Geelong Cats FC' };

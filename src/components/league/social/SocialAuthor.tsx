@@ -94,6 +94,13 @@ export function memberColourIndex(
   return assigned?.get(key) ?? preferredColourIndex(key);
 }
 
+/** A coach's team page, or null for one who has left the league. */
+export function coachTeamHref(leagueId: string, coach: SocialAuthorIdentity | null): string | null {
+  // The server names a coach who has left "Former member" and keeps their member id.
+  if (!coach?.memberId || coach.displayName === 'Former member') return null;
+  return `/leagues/${encodeURIComponent(leagueId)}/teams/${encodeURIComponent(coach.memberId)}`;
+}
+
 /**
  * The team beside a coach's messages: its symbol, or its initials on the coach's colour, so a quick
  * glance tells coaches apart. Decorative: the name sits beside it.
