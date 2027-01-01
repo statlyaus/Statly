@@ -33,6 +33,7 @@ function ok(data: unknown): Response {
 
 let latestSequence = 1;
 let newestPage: SocialMessage[] = [];
+let earlierCursor: string | null = null;
 
 async function openThread(): Promise<HTMLElement> {
   render(
@@ -75,6 +76,7 @@ describe('a direct message thread keeps the reader in place', () => {
     });
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(VIEW_PX);
     latestSequence = 1;
+    earlierCursor = null;
     newestPage = [dm(10), dm(11), dm(12), dm(13), dm(14, true)];
     mocks.authenticatedFetch.mockImplementation(async (url: string) => {
       if (url.endsWith('/conversations')) {
@@ -97,7 +99,7 @@ describe('a direct message thread keeps the reader in place', () => {
         });
       }
       if (url.includes('cursor=')) return ok({ items: [dm(1), dm(2), dm(3)], nextCursor: null });
-      if (url.endsWith('/messages')) return ok({ items: newestPage, nextCursor: 'earlier' });
+      if (url.endsWith('/messages')) return ok({ items: newestPage, nextCursor: earlierCursor });
       return ok({ conversationId: 'a', sequence: 1 });
     });
   });
@@ -107,11 +109,10 @@ describe('a direct message thread keeps the reader in place', () => {
     vi.useRealTimers();
   });
 
-  it('stays on the message being read when earlier ones load above it', async () => {
+  it('loads earlier messages near the start, and stays on the message being read', async () => {
+    earlierCursor = 'earlier';
     const scroller = await openThread();
     scrollTo(scroller, 0);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Load earlier messages' }));
     await screen.findByText('Message 1');
     await act(async () => {});
 
@@ -119,6 +120,7 @@ describe('a direct message thread keeps the reader in place', () => {
   });
 
   it('says why earlier messages did not load, beside the button that asks again', async () => {
+    earlierCursor = 'earlier';
     await openThread();
     mocks.authenticatedFetch.mockRejectedValueOnce(new Error('You are offline.'));
     fireEvent.click(screen.getByRole('button', { name: 'Load earlier messages' }));

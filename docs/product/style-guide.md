@@ -369,6 +369,11 @@ hairlines separate the groups inside. A whole form or page is never one card. A 
   coach's colour or their picture at 20px.
 - A message that mentions you has a 2px cobalt edge and the words "Mentions you".
 - Send is a plain icon while the message box is empty, not a dashed button.
+- A cobalt hairline with "New messages" marks where the coach left off.
+- A message on its way says "Sending…". One that failed is outlined in red, with the reason and Try
+  again, Edit and Discard under it.
+- Reactions sit under the bubble as small outlined chips, emoji then count; your own have the cobalt
+  edge and tint. They are the coaches' words, so the rule against emoji as icons does not apply.
 
 ### Tables
 

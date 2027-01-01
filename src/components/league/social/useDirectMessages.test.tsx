@@ -165,7 +165,7 @@ describe('useDirectMessages', () => {
     const send = deferred();
     overrides['POST /conversations/a/messages'] = () => send.promise;
 
-    let sending!: Promise<void>;
+    let sending!: Promise<unknown>;
     act(() => {
       sending = result.current.sendMessage('Hi', 'key-1');
     });
@@ -220,6 +220,29 @@ describe('useDirectMessages', () => {
     expect(result.current.submitError).toBeNull();
   });
 
+  it('keeps both of two quick first messages on screen, and lets the coach send more', async () => {
+    const { result } = await renderDms();
+    overrides['POST /conversations/direct/open'] = () => ok({ conversationId: null });
+    await act(() =>
+      result.current.startConversationWithCoach({ memberId: 'member-9', teamName: 'Demons' })
+    );
+    let sent = 0;
+    overrides['POST /conversations/direct'] = () => {
+      sent += 1;
+      return ok({ conversationId: 'c', message: dm(`c-${sent}`, sent, { isOwn: true }) });
+    };
+    // The queue starts the second with what was on screen when it was written.
+    const { sendMessage } = result.current;
+    await act(async () => {
+      await sendMessage('one', 'key-1');
+    });
+    await act(async () => {
+      await sendMessage('two', 'key-2');
+    });
+    expect(result.current.messages.map((message) => message.id)).toEqual(['c-1', 'c-2']);
+    expect(result.current.sending).toBe(false);
+  });
+
   it('does not pull the coach back to a first message they left before it was sent', async () => {
     const { result } = await renderDms();
     overrides['POST /conversations/direct/open'] = () => ok({ conversationId: null });
@@ -229,7 +252,7 @@ describe('useDirectMessages', () => {
     const send = deferred();
     overrides['POST /conversations/direct'] = () => send.promise;
 
-    let sending!: Promise<void>;
+    let sending!: Promise<unknown>;
     act(() => {
       sending = result.current.sendMessage('Hi', 'key-1');
     });

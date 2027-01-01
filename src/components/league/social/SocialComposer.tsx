@@ -29,6 +29,8 @@ interface SocialComposerProps {
   draftScope?: SocialComposerDraftScope;
   /** League chat: who `@` can mention. Picked names are sent as `<@memberId>` tokens. */
   mentionMembers?: readonly SocialMention[];
+  /** `onSubmit` only takes the message; the conversation shows and announces how sending goes. */
+  queued?: boolean;
 }
 
 export default function SocialComposer({
@@ -47,6 +49,7 @@ export default function SocialComposer({
   leadingAction,
   draftScope,
   mentionMembers,
+  queued = false,
 }: SocialComposerProps): React.JSX.Element {
   const inputId = useId();
   const helpId = `${inputId}-help`;
@@ -85,6 +88,7 @@ export default function SocialComposer({
     initialValue,
     compact,
     draftScope,
+    queued,
   });
 
   const mention = useMentionPicker({

@@ -26,11 +26,13 @@ function Timeline({
   followOwn,
   loadingEarlier = false,
   onLatestVisibleChange,
+  onReachStart,
 }: {
   items: SocialMessage[];
   followOwn?: boolean;
   loadingEarlier?: boolean;
   onLatestVisibleChange?: (visible: boolean) => void;
+  onReachStart?: () => void;
 }) {
   const { scrollRef, onScroll, newCount, beforeLoadEarlier } = useTimelineScroll({
     items,
@@ -38,6 +40,7 @@ function Timeline({
     loadingEarlier,
     followOwn,
     onLatestVisibleChange,
+    onReachStart,
   });
   return (
     <>
@@ -180,6 +183,29 @@ describe('useTimelineScroll', () => {
     fireEvent.scroll(scroller);
     resized();
     expect(scroller.scrollTop).toBe(100);
+  });
+
+  it('leaves a reader who scrolled up alone when their sent message is confirmed', () => {
+    const chat = renderReadingBack(true);
+    const sending = { ...message(6, true), id: 'unsent:key-1' };
+    chat.show([...start, sending]);
+    expect(chat.scroller.scrollTop).toBe(6 * ITEM_PX);
+    chat.scroller.scrollTop = 0;
+    fireEvent.scroll(chat.scroller);
+    chat.show([...start, message(7, true)]);
+    expect(chat.scroller.scrollTop).toBe(0);
+    expect(screen.getByRole('status')).toHaveTextContent('0');
+  });
+
+  it('asks for the earlier page once as the reader nears the start', () => {
+    const onReachStart = vi.fn();
+    render(<Timeline items={start} onReachStart={onReachStart} />);
+    const scroller = screen.getByTestId('scroller');
+    for (const top of [450, 300, 100]) {
+      scroller.scrollTop = top;
+      fireEvent.scroll(scroller);
+    }
+    expect(onReachStart).toHaveBeenCalledTimes(1);
   });
 
   it('reports once, not again on every render of a caller that passes a new function', () => {

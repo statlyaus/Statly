@@ -35,6 +35,8 @@ interface UseSocialComposerOptions {
   initialValue: string;
   compact: boolean;
   draftScope?: SocialComposerDraftScope;
+  /** `onSubmit` only takes the message; the conversation shows and announces how sending goes. */
+  queued: boolean;
 }
 
 export function useSocialComposer({
@@ -48,6 +50,7 @@ export function useSocialComposer({
   initialValue,
   compact,
   draftScope,
+  queued,
 }: UseSocialComposerOptions) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const submittingRef = useRef(false);
@@ -141,6 +144,18 @@ export function useSocialComposer({
   async function submit(): Promise<void> {
     if (!canSubmit || submittingRef.current) return;
     const nextAttemptKey = attemptKey ?? createSocialComposerAttemptKey('chat');
+    if (queued) {
+      // Cleared before it is handed over: that can move the box to another draft, such as the plain
+      // one behind a discussion, which must not be cleared with it.
+      setValue('');
+      setAttemptKey(undefined);
+      setSubmissionState('idle');
+      setLocalError(null);
+      if (draftKey) clearSocialComposerDraft(window.localStorage, draftKey);
+      void onSubmit(trimmedValue, nextAttemptKey);
+      window.requestAnimationFrame(() => inputRef.current?.focus());
+      return;
+    }
     submittingRef.current = true;
     setAttemptKey(nextAttemptKey);
     setSubmissionState('submitting');

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -298,21 +298,70 @@ describe('LeagueChatPanel', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
-  it('lets a member dismiss a send error and returns focus to the composer', async () => {
+  it('shows a message at once, keeps the box free, and keeps a failed one with its reason', async () => {
     const user = userEvent.setup();
+    let fail: (error: Error) => void = () => {};
+    const onSend = vi.fn().mockImplementationOnce(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          fail = reject;
+        })
+    );
     const onDismissSubmitError = vi.fn();
     render(
       <LeagueChatPanel
-        messages={[]}
+        messages={[memberMessage]}
+        status={{ hasEarlierMessages: false, loading: false, loadingEarlier: false, sending: true }}
+        permissions={{ canPublish: true, canManage: false }}
+        composer={{ onDismissSubmitError }}
+        actions={{
+          onRetry: vi.fn(),
+          onLoadEarlier: vi.fn(),
+          onSend,
+          onReport: vi.fn(),
+          onBlock: vi.fn(),
+          onRemove: vi.fn(),
+        }}
+      />
+    );
+    const box = screen.getByRole('textbox', { name: 'Message league chat' });
+    await user.type(box, 'Go Pies{Enter}');
+    expect(screen.getByRole('article', { name: 'Your message, sending' })).toHaveTextContent(
+      'Go Pies'
+    );
+    expect(box).toHaveValue('');
+    await user.type(box, 'next');
+    expect(box).toHaveValue('next');
+
+    await act(async () => fail(new Error('Connection interrupted')));
+    expect(screen.getByRole('alert')).toHaveTextContent('Not sent. Connection interrupted');
+    expect(box).toHaveValue('next');
+    expect(onDismissSubmitError).toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(2));
+    expect(onSend.mock.calls[1][0]).toEqual(onSend.mock.calls[0][0]);
+  });
+
+  it('marks where the coach left off, and keeps the mark once the chat is read', () => {
+    const other = (id: string, minute: number): SocialMessage => ({
+      ...memberMessage,
+      id,
+      content: id,
+      createdAt: new Date(Date.UTC(2026, 6, 15, 1, minute)).toISOString(),
+    });
+    const panel = (unread: number | undefined, visible = true) => (
+      <LeagueChatPanel
+        messages={[other('read', 1), other('first new', 2), other('second new', 3)]}
         status={{
           hasEarlierMessages: false,
           loading: false,
           loadingEarlier: false,
           sending: false,
-          submitError: 'Connection interrupted',
+          unread,
         }}
         permissions={{ canPublish: true, canManage: false }}
-        composer={{ onDismissSubmitError }}
+        visible={visible}
         actions={{
           onRetry: vi.fn(),
           onLoadEarlier: vi.fn(),
@@ -323,12 +372,14 @@ describe('LeagueChatPanel', () => {
         }}
       />
     );
-
-    await user.click(screen.getByRole('button', { name: 'Dismiss send error' }));
-
-    expect(onDismissSubmitError).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Message league chat' })).toHaveFocus();
+    const { rerender } = render(panel(2));
+    const line = screen.getByText('New messages').closest('li');
+    expect(line?.nextElementSibling).toHaveTextContent('first new');
+    rerender(panel(0));
+    expect(screen.getByText('New messages')).toBeInTheDocument();
+    rerender(panel(0, false));
+    rerender(panel(0));
+    expect(screen.queryByText('New messages')).not.toBeInTheDocument();
   });
 
   describe('own message actions', () => {
@@ -371,6 +422,47 @@ describe('LeagueChatPanel', () => {
     async function openOptions(user: ReturnType<typeof userEvent.setup>, index = 0) {
       await user.click(screen.getAllByRole('button', { name: /^Message options for/ })[index]);
     }
+
+    it('reacts from the options, and takes a reaction back from under the message', async () => {
+      const user = userEvent.setup();
+      const onReact = vi.fn().mockResolvedValue(undefined);
+      const reacted: SocialMessage = {
+        ...memberMessage,
+        reactions: [
+          {
+            emoji: '🔥',
+            coaches: [
+              { memberId: 'me', teamName: 'Mine' },
+              { memberId: 'cats', teamName: 'Cats' },
+            ],
+          },
+        ],
+      };
+      const actions = {
+        onRetry: vi.fn(),
+        onLoadEarlier: vi.fn(),
+        onSend: vi.fn(),
+        onReport: vi.fn(),
+        onBlock: vi.fn(),
+        onRemove: vi.fn(),
+        onReact,
+      };
+      renderOwn({ actions, viewerMemberId: 'me' }, [reacted]);
+
+      const fire = screen.getByRole('button', { name: 'Fire: You, Cats' });
+      expect(fire).toHaveAttribute('aria-pressed', 'true');
+      await user.click(fire);
+      expect(onReact).toHaveBeenLastCalledWith(memberMessage.id, '🔥', false);
+
+      await openOptions(user);
+      await user.click(screen.getByRole('button', { name: 'Laugh' }));
+      expect(onReact).toHaveBeenLastCalledWith(memberMessage.id, '😂', true);
+      expect(screen.queryByRole('group', { name: 'React' })).not.toBeInTheDocument();
+
+      onReact.mockRejectedValueOnce(new Error('You are muted.'));
+      await user.click(fire);
+      expect(await screen.findByRole('alert')).toHaveTextContent('You are muted.');
+    });
 
     it('closes the options on Escape without passing it on to the chat panel', async () => {
       const user = userEvent.setup();

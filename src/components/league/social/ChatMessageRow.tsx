@@ -9,12 +9,14 @@ import {
   SOCIAL_MESSAGE_MAX_LENGTH,
   type SocialAuthor,
   type SocialMessage,
+  type SocialReactionEmoji,
   type SocialReportReason,
 } from '@/types/social';
 
 import DiscussionContextCard from './DiscussionContextCard';
 import GiphyMessageMedia from './GiphyMessageMedia';
 import { destructiveQuietButton, quietButton } from './chatButtonStyles';
+import { MessageReactions, ReactionPicker, useMessageReactions } from './MessageReactions';
 import { MessageDeleteConfirm, MessageEditForm } from './OwnMessageControls';
 import SafeSocialText from './SafeSocialText';
 import { formatSocialTime, MemberTag } from './SocialAuthor';
@@ -44,6 +46,7 @@ interface ChatMessageRowProps {
   onRemove: (messageId: string, reason: string) => Promise<void>;
   onEdit?: (messageId: string, content: string) => Promise<void>;
   onDelete?: (messageId: string) => Promise<void>;
+  onReact?: (messageId: string, emoji: SocialReactionEmoji, reacted: boolean) => Promise<void>;
 }
 
 /**
@@ -67,6 +70,7 @@ export default function ChatMessageRow({
   onRemove,
   onEdit,
   onDelete,
+  onReact,
 }: ChatMessageRowProps): React.JSX.Element {
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [ownAction, setOwnAction] = useState<'edit' | 'delete' | null>(null);
@@ -84,7 +88,20 @@ export default function ChatMessageRow({
   const authorName = message.author?.displayName ?? 'former member';
   const canEditOwn = Boolean(own && onEdit && canEdit && message.content);
   const canDeleteOwn = Boolean(own && onDelete);
-  const hasOptions = !removed && (!own || canManage || canEditOwn || canDeleteOwn);
+  const viewer = viewerMemberId ?? '';
+  const {
+    reactions,
+    react,
+    error: reactionError,
+  } = useMessageReactions(
+    message.reactions ?? [],
+    viewer,
+    onReact && canEdit && viewer
+      ? (emoji, reacted) => onReact(message.id, emoji, reacted)
+      : undefined
+  );
+  const hasOptions =
+    !removed && (!own || canManage || canEditOwn || canDeleteOwn || Boolean(react));
   const editing = ownAction === 'edit' && Boolean(onEdit);
   const deleting = ownAction === 'delete' && Boolean(onDelete);
 
@@ -241,6 +258,16 @@ export default function ChatMessageRow({
         ) : null}
       </div>
 
+      {removed ? null : (
+        <MessageReactions
+          reactions={reactions}
+          error={reactionError}
+          viewerMemberId={viewer}
+          own={own}
+          onReact={react}
+        />
+      )}
+
       {hasOptions && optionsOpen && !editing ? (
         <div ref={optionsPanelRef} id={optionsId}>
           {deleting && onDelete ? (
@@ -252,37 +279,55 @@ export default function ChatMessageRow({
               }}
             />
           ) : (
-            <div className={`mt-1 flex flex-wrap gap-2 ${own ? 'justify-end' : ''}`}>
-              {canEditOwn ? (
-                <button type="button" onClick={() => setOwnAction('edit')} className={quietButton}>
-                  <Pencil className="size-3.5" aria-hidden="true" />
-                  Edit
-                </button>
-              ) : null}
-              {canDeleteOwn ? (
-                <button
-                  type="button"
-                  onClick={() => setOwnAction('delete')}
-                  className={destructiveQuietButton}
-                >
-                  <Trash2 className="size-3.5" aria-hidden="true" />
-                  Delete
-                </button>
-              ) : null}
-              {!own ? (
-                <SocialReportButton
-                  label="message"
-                  onReport={(reason, details) => onReport(message.id, reason, details)}
+            <>
+              {react ? (
+                <ReactionPicker
+                  reactions={reactions}
+                  viewerMemberId={viewer}
+                  own={own}
+                  onReact={(emoji, reacted) => {
+                    react(emoji, reacted);
+                    closeOptions();
+                    optionsTriggerRef.current?.focus();
+                  }}
                 />
               ) : null}
-              {!own ? <SocialBlockButton coach={message.author} onBlock={onBlock} /> : null}
-              {canManage && !(own && canDeleteOwn) ? (
-                <SocialRemoveButton
-                  label="message"
-                  onRemove={(reason) => onRemove(message.id, reason)}
-                />
-              ) : null}
-            </div>
+              <div className={`mt-1 flex flex-wrap gap-2 ${own ? 'justify-end' : ''}`}>
+                {canEditOwn ? (
+                  <button
+                    type="button"
+                    onClick={() => setOwnAction('edit')}
+                    className={quietButton}
+                  >
+                    <Pencil className="size-3.5" aria-hidden="true" />
+                    Edit
+                  </button>
+                ) : null}
+                {canDeleteOwn ? (
+                  <button
+                    type="button"
+                    onClick={() => setOwnAction('delete')}
+                    className={destructiveQuietButton}
+                  >
+                    <Trash2 className="size-3.5" aria-hidden="true" />
+                    Delete
+                  </button>
+                ) : null}
+                {!own ? (
+                  <SocialReportButton
+                    label="message"
+                    onReport={(reason, details) => onReport(message.id, reason, details)}
+                  />
+                ) : null}
+                {!own ? <SocialBlockButton coach={message.author} onBlock={onBlock} /> : null}
+                {canManage && !(own && canDeleteOwn) ? (
+                  <SocialRemoveButton
+                    label="message"
+                    onRemove={(reason) => onRemove(message.id, reason)}
+                  />
+                ) : null}
+              </div>
+            </>
           )}
         </div>
       ) : null}

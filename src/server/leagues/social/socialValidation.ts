@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { SOCIAL_MESSAGE_MAX_LENGTH } from '@/types/social';
+import { SOCIAL_MESSAGE_MAX_LENGTH, SOCIAL_REACTIONS } from '@/types/social';
 
 export const SOCIAL_POST_TITLE_MAX_LENGTH = 150;
 export const SOCIAL_POST_BODY_MAX_LENGTH = 10_000;
@@ -117,6 +117,10 @@ export const markConversationReadSchema = z
 export const editMessageSchema = z.object({
   content: nonEmptyText(SOCIAL_MESSAGE_MAX_LENGTH),
 });
+
+export const messageReactionSchema = z
+  .object({ emoji: z.enum(SOCIAL_REACTIONS), reacted: z.boolean() })
+  .strict();
 
 export const createPostSchema = z.object({
   categoryId: z.string().trim().min(1).max(128),

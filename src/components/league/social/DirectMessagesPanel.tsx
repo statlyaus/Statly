@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowLeft, EyeOff, Mail, Plus, Search, UserX } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 
 import { alertStyles, buttonStyles, fieldStyles, focusInset } from '@/components/ui/controlStyles';
 import { useIsPhone } from '@/hooks/useIsPhone';
@@ -13,17 +13,23 @@ import {
   type SocialReportReason,
 } from '@/types/social';
 
+import ChatAnnouncer from './ChatAnnouncer';
 import ChatMessageRow from './ChatMessageRow';
 import SocialBlockButton from './SocialBlockButton';
 import { assignMemberColours, formatSocialTime, memberColourIndex } from './SocialAuthor';
 import { isMessageContinuation, messageDay, TIMELINE_PAGE_HEIGHT } from './socialTimelineHelpers';
 import { GIPHY_WEB_SDK_KEY } from './giphyClient';
 import GiphyPicker from './GiphyPicker';
+import NewMessagesLine from './NewMessagesLine';
 import SocialComposer from './SocialComposer';
+import { getSocialComposerDraftKey, type SocialComposerDraftScope } from './socialComposerDraft';
 import SocialReportButton from './SocialReportButton';
 import ShowNewButton from './ShowNewButton';
 import { useDirectMessages, type DirectConversationSummary } from './useDirectMessages';
+import UnsentMessageRow from './UnsentMessageRow';
 import { useTimelineScroll } from './useTimelineScroll';
+import { useUnreadDivider } from './useUnreadDivider';
+import { useUnsentMessages } from './useUnsentMessages';
 
 function formatPreview(conversation: DirectConversationSummary): string {
   const last = conversation.lastMessage;
@@ -45,6 +51,8 @@ export interface DirectMessagesPanelProps {
   canPublish: boolean;
   canManage: boolean;
   mutedUntil?: string | null;
+  /** The viewer's league member id, so their own reactions stand out. */
+  viewerMemberId?: string | null;
   mentionableMembers: readonly SocialMention[];
   onReportMessage: (
     messageId: string,
@@ -64,6 +72,7 @@ export default function DirectMessagesPanel({
   canPublish,
   canManage,
   mutedUntil,
+  viewerMemberId,
   mentionableMembers,
   onReportMessage,
   onReportCoach,
@@ -75,13 +84,6 @@ export default function DirectMessagesPanel({
   const dm = useDirectMessages({ leagueId, currentUserId, active });
   const [pickerOpen, setPickerOpen] = useState(false);
   const [coachQuery, setCoachQuery] = useState('');
-  const { scrollRef, onScroll, newCount, beforeLoadEarlier, jumpToLatest } = useTimelineScroll({
-    items: dm.messages,
-    visible: active,
-    loadingEarlier: dm.loadingEarlier,
-    followOwn: true,
-  });
-
   const inThread = Boolean(dm.activeConversationId || dm.draftRecipient);
   const isFormerMember = dm.activeConversation?.isFormerMember ?? false;
   const muted = Boolean(mutedUntil && new Date(mutedUntil).getTime() > Date.now());
@@ -89,6 +91,43 @@ export default function DirectMessagesPanel({
 
   const otherCoach = dm.activeConversation?.otherCoach;
   const recipientId = otherCoach?.memberId ?? dm.draftRecipient?.memberId;
+  const draftScope: SocialComposerDraftScope | undefined =
+    currentUserId && seasonId && recipientId
+      ? {
+          userId: currentUserId,
+          leagueId,
+          leagueSeasonId: seasonId,
+          surface: { type: 'direct-message', memberId: recipientId },
+        }
+      : undefined;
+
+  const { timeline, unsentById, add, retry, discard } = useUnsentMessages({
+    storageKey: draftScope ? `${getSocialComposerDraftKey(draftScope)}:unsent` : undefined,
+    messages: dm.messages,
+    send: async ({ content, key }) => {
+      try {
+        return await dm.sendMessage(content, key);
+      } catch (error) {
+        // The message itself shows this failure.
+        dm.clearSubmitError();
+        throw error;
+      }
+    },
+  });
+  const firstUnreadId = useUnreadDivider(
+    active && !dm.loadingMessages && dm.messages.length > 0 ? dm.activeConversationId : null,
+    dm.messages,
+    dm.activeConversation?.unread ?? 0
+  );
+  const { scrollRef, onScroll, newCount, away, beforeLoadEarlier, jumpToLatest } =
+    useTimelineScroll({
+      items: timeline,
+      visible: active,
+      loadingEarlier: dm.loadingEarlier,
+      followOwn: true,
+      onReachStart:
+        dm.messagesCursor && !dm.earlierError ? () => void dm.loadEarlierMessages() : undefined,
+    });
 
   const threadTitle = dm.activeConversation
     ? dm.activeConversation.otherCoach.teamName || dm.activeConversation.otherCoach.displayName
@@ -181,7 +220,7 @@ export default function DirectMessagesPanel({
         <div className="relative min-h-0 flex-1">
           <div
             ref={scrollRef}
-            className={`h-full overflow-y-auto px-4 py-4 ${compact ? 'min-h-0' : `max-md:min-h-0 ${TIMELINE_PAGE_HEIGHT}`}`}
+            className={`h-full overflow-y-auto overscroll-contain px-4 py-4 ${compact ? 'min-h-0' : `max-md:min-h-0 ${TIMELINE_PAGE_HEIGHT}`}`}
             aria-busy={dm.loadingMessages || dm.loadingEarlier}
             onScroll={onScroll}
           >
@@ -238,7 +277,7 @@ export default function DirectMessagesPanel({
                   </button>
                 ) : null}
               </div>
-            ) : dm.messages.length === 0 ? (
+            ) : timeline.length === 0 ? (
               <div className="py-10 text-center text-sm text-muted-foreground">
                 <p className="font-medium text-foreground">Start a private conversation</p>
                 <p className="mt-1">
@@ -247,31 +286,49 @@ export default function DirectMessagesPanel({
               </div>
             ) : (
               <ol>
-                {dm.messages.map((message, index) => {
-                  const previous = dm.messages[index - 1];
+                {timeline.map((message, index) => {
+                  const previous = timeline[index - 1];
+                  const continuation = isMessageContinuation(message, previous);
+                  const unsent = unsentById.get(message.id);
+                  if (unsent) {
+                    return (
+                      <UnsentMessageRow
+                        key={message.id}
+                        message={unsent}
+                        continuation={continuation}
+                        onRetry={retry}
+                        onDiscard={discard}
+                      />
+                    );
+                  }
                   const currentDay = messageDay(message.createdAt);
                   const previousDay = previous ? messageDay(previous.createdAt) : null;
                   return (
-                    <ChatMessageRow
-                      key={message.id}
-                      message={message}
-                      day={currentDay === previousDay ? null : currentDay}
-                      continuation={isMessageContinuation(message, previous)}
-                      colourIndex={memberColourIndex(message.author, memberColours)}
-                      canManage={canManage}
-                      canEdit={canSendInThread}
-                      onReport={onReportMessage}
-                      onBlock={onBlockCoach}
-                      onRemove={dm.removeMessage}
-                      onEdit={dm.editMessage}
-                      onDelete={dm.deleteMessage}
-                    />
+                    <Fragment key={message.id}>
+                      {message.id === firstUnreadId ? <NewMessagesLine /> : null}
+                      <ChatMessageRow
+                        message={message}
+                        day={currentDay === previousDay ? null : currentDay}
+                        continuation={continuation && message.id !== firstUnreadId}
+                        colourIndex={memberColourIndex(message.author, memberColours)}
+                        canManage={canManage}
+                        canEdit={canSendInThread}
+                        onReport={onReportMessage}
+                        onBlock={onBlockCoach}
+                        onRemove={dm.removeMessage}
+                        onEdit={dm.editMessage}
+                        onDelete={dm.deleteMessage}
+                        onReact={dm.reactToMessage}
+                        viewerMemberId={viewerMemberId}
+                      />
+                    </Fragment>
                   );
                 })}
               </ol>
             )}
           </div>
-          <ShowNewButton count={newCount} noun="message" onClick={jumpToLatest} />
+          <ChatAnnouncer messages={dm.messages} active={active} />
+          <ShowNewButton count={newCount} away={away} noun="message" onClick={jumpToLatest} />
         </div>
 
         {!isFormerMember ? (
@@ -294,20 +351,9 @@ export default function DirectMessagesPanel({
               maxLength={SOCIAL_MESSAGE_MAX_LENGTH}
               submitOnEnter
               compact={compact || isPhone}
-              draftScope={
-                currentUserId && seasonId && recipientId
-                  ? {
-                      userId: currentUserId,
-                      leagueId,
-                      leagueSeasonId: seasonId,
-                      surface: { type: 'direct-message', memberId: recipientId },
-                    }
-                  : undefined
-              }
+              draftScope={draftScope}
               disabled={!canSendInThread}
-              pending={dm.sending}
-              error={dm.submitError}
-              onDismissError={dm.clearSubmitError}
+              queued
               leadingAction={
                 GIPHY_WEB_SDK_KEY ? (
                   <GiphyPicker
@@ -325,9 +371,7 @@ export default function DirectMessagesPanel({
                   />
                 ) : undefined
               }
-              onSubmit={async (value, idempotencyKey) => {
-                await dm.sendMessage(value, idempotencyKey);
-              }}
+              onSubmit={add}
             />
           </div>
         ) : null}

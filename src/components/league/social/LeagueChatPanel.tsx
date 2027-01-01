@@ -2,6 +2,8 @@
 
 import { MessageCircle } from 'lucide-react';
 
+import { Fragment } from 'react';
+
 import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { cn } from '@/lib/utils';
@@ -12,18 +14,24 @@ import {
   type SocialDiscussionContext,
   type SocialMention,
   type SocialMessage,
+  type SocialReactionEmoji,
   type SocialReportReason,
 } from '@/types/social';
 
+import ChatAnnouncer from './ChatAnnouncer';
 import ChatMessageRow from './ChatMessageRow';
 import DiscussionContextCard from './DiscussionContextCard';
 import GiphyPicker from './GiphyPicker';
+import NewMessagesLine from './NewMessagesLine';
 import ShowNewButton from './ShowNewButton';
 import { assignMemberColours, memberColourIndex } from './SocialAuthor';
 import SocialComposer from './SocialComposer';
-import type { SocialComposerDraftScope } from './socialComposerDraft';
+import { getSocialComposerDraftKey, type SocialComposerDraftScope } from './socialComposerDraft';
 import { isMessageContinuation, messageDay, TIMELINE_PAGE_HEIGHT } from './socialTimelineHelpers';
+import UnsentMessageRow from './UnsentMessageRow';
 import { useTimelineScroll } from './useTimelineScroll';
+import { useUnreadDivider } from './useUnreadDivider';
+import { useUnsentMessages } from './useUnsentMessages';
 
 export interface SocialMemberPermissions {
   canPublish: boolean;
@@ -39,7 +47,8 @@ export interface LeagueChatStatus {
   error?: string | null;
   /** Why the last "Load earlier messages" failed. */
   earlierError?: string | null;
-  submitError?: string | null;
+  /** League messages the coach has not read; absent until the chat has loaded. */
+  unread?: number;
 }
 
 export interface LeagueChatComposerConfig {
@@ -53,7 +62,7 @@ export interface LeagueChatComposerConfig {
 export interface LeagueChatActions {
   onRetry: () => Promise<void> | void;
   onLoadEarlier: () => Promise<void> | void;
-  onSend: (input: CreateSocialMessageInput) => Promise<void>;
+  onSend: (input: CreateSocialMessageInput) => Promise<SocialMessage | void>;
   onReport: (messageId: string, reason: SocialReportReason, details?: string) => Promise<void>;
   onBlock: (author: SocialAuthor) => Promise<void>;
   onRemove: (messageId: string, reason: string) => Promise<void>;
@@ -61,6 +70,8 @@ export interface LeagueChatActions {
   onEdit?: (messageId: string, content: string) => Promise<void>;
   /** Deletes the member's own message. Omit to hide the control. */
   onDelete?: (messageId: string) => Promise<void>;
+  /** Adds or takes back a reaction. Omit to hide the control. */
+  onReact?: (messageId: string, emoji: SocialReactionEmoji, reacted: boolean) => Promise<void>;
   onLatestVisibleChange?: (visible: boolean) => void;
 }
 
@@ -89,7 +100,7 @@ export default function LeagueChatPanel({
   visible = true,
   compact = false,
 }: LeagueChatPanelProps): React.JSX.Element {
-  const { hasEarlierMessages, loading, loadingEarlier, sending, error, earlierError, submitError } =
+  const { hasEarlierMessages, loading, loadingEarlier, sending, error, earlierError, unread } =
     status;
   const { canPublish, canManage, mutedUntil } = permissions;
   const {
@@ -102,6 +113,7 @@ export default function LeagueChatPanel({
     onRemove,
     onEdit,
     onDelete,
+    onReact,
   } = actions;
   const composerLabel = composer?.label ?? 'Message league chat';
   const draftScope = composer?.draftScope;
@@ -113,15 +125,39 @@ export default function LeagueChatPanel({
   const memberColours = assignMemberColours(visibleMessages.map((message) => message.author));
   const muted = Boolean(mutedUntil && new Date(mutedUntil).getTime() > Date.now());
 
-  const { scrollRef, onScroll, newCount, beforeLoadEarlier, jumpToLatest } = useTimelineScroll({
-    items: visibleMessages,
-    visible,
-    loadingEarlier,
-    followOwn: true,
-    onLatestVisibleChange,
+  const { timeline, unsentById, add, retry, discard } = useUnsentMessages({
+    // A discussion has its own draft, but its message joins the same conversation.
+    storageKey: draftScope
+      ? `${getSocialComposerDraftKey({ ...draftScope, discussion: undefined })}:unsent`
+      : undefined,
+    messages: visibleMessages,
+    send: async ({ content, context, key }) => {
+      try {
+        return await onSend({ content, ...(context ? { context } : {}), idempotencyKey: key });
+      } catch (sendError) {
+        // The message itself shows this failure.
+        onDismissSubmitError?.();
+        throw sendError;
+      }
+    },
   });
+  const firstUnreadId = useUnreadDivider(
+    visible && unread !== undefined ? 'league' : null,
+    visibleMessages,
+    unread ?? 0
+  );
 
-  async function sendWithContext(input: Omit<CreateSocialMessageInput, 'context'>): Promise<void> {
+  const { scrollRef, onScroll, newCount, away, beforeLoadEarlier, jumpToLatest } =
+    useTimelineScroll({
+      items: timeline,
+      visible,
+      loadingEarlier,
+      followOwn: true,
+      onReachStart: hasEarlierMessages && !earlierError ? () => void onLoadEarlier() : undefined,
+      onLatestVisibleChange,
+    });
+
+  async function sendGif(input: Omit<CreateSocialMessageInput, 'context'>): Promise<void> {
     await onSend({
       ...input,
       ...(composerContext ? { context: composerContext } : {}),
@@ -137,7 +173,7 @@ export default function LeagueChatPanel({
       <div className="relative min-h-0 flex-1">
         <div
           ref={scrollRef}
-          className={`h-full overflow-y-auto px-4 py-4 ${compact ? 'min-h-0' : `max-md:min-h-0 ${TIMELINE_PAGE_HEIGHT}`}`}
+          className={`h-full overflow-y-auto overscroll-contain px-4 py-4 ${compact ? 'min-h-0' : `max-md:min-h-0 ${TIMELINE_PAGE_HEIGHT}`}`}
           aria-busy={loading || loadingEarlier}
           onScroll={onScroll}
         >
@@ -184,7 +220,7 @@ export default function LeagueChatPanel({
                 Retry
               </button>
             </div>
-          ) : visibleMessages.length === 0 ? (
+          ) : timeline.length === 0 ? (
             <div className="flex h-full min-h-48 flex-col items-center justify-center px-6 text-center">
               <MessageCircle className="size-8 text-muted-foreground" aria-hidden="true" />
               <p className="mt-3 text-sm font-semibold text-foreground">No messages yet</p>
@@ -194,33 +230,50 @@ export default function LeagueChatPanel({
             </div>
           ) : (
             <ol aria-label="League chat messages">
-              {visibleMessages.map((message, index) => {
+              {timeline.map((message, index) => {
+                const previous = timeline[index - 1];
+                const continuation = isMessageContinuation(message, previous);
+                const unsent = unsentById.get(message.id);
+                if (unsent) {
+                  return (
+                    <UnsentMessageRow
+                      key={message.id}
+                      message={unsent}
+                      mentions={mentionableMembers}
+                      continuation={continuation}
+                      onRetry={retry}
+                      onDiscard={discard}
+                    />
+                  );
+                }
                 const day = messageDay(message.createdAt);
-                const previousDay =
-                  index > 0 ? messageDay(visibleMessages[index - 1].createdAt) : null;
                 return (
-                  <ChatMessageRow
-                    key={message.id}
-                    message={message}
-                    day={day !== previousDay ? day : null}
-                    continuation={isMessageContinuation(message, visibleMessages[index - 1])}
-                    colourIndex={memberColourIndex(message.author, memberColours)}
-                    viewerMemberId={viewerMemberId}
-                    canManage={canManage}
-                    canEdit={Boolean(onEdit && canPublish && !muted)}
-                    onReport={onReport}
-                    onBlock={onBlock}
-                    onRemove={onRemove}
-                    onEdit={onEdit}
-                    onDelete={onDelete}
-                  />
+                  <Fragment key={message.id}>
+                    {message.id === firstUnreadId ? <NewMessagesLine /> : null}
+                    <ChatMessageRow
+                      message={message}
+                      day={previous && messageDay(previous.createdAt) === day ? null : day}
+                      continuation={continuation && message.id !== firstUnreadId}
+                      colourIndex={memberColourIndex(message.author, memberColours)}
+                      viewerMemberId={viewerMemberId}
+                      canManage={canManage}
+                      canEdit={canPublish && !muted}
+                      onReport={onReport}
+                      onBlock={onBlock}
+                      onRemove={onRemove}
+                      onEdit={onEdit}
+                      onDelete={onDelete}
+                      onReact={onReact}
+                    />
+                  </Fragment>
                 );
               })}
             </ol>
           )}
         </div>
 
-        <ShowNewButton count={newCount} noun="message" onClick={jumpToLatest} />
+        <ChatAnnouncer messages={visibleMessages} active={visible} />
+        <ShowNewButton count={newCount} away={away} noun="message" onClick={jumpToLatest} />
       </div>
 
       <footer
@@ -258,9 +311,7 @@ export default function LeagueChatPanel({
               submitLabel="Send"
               maxLength={SOCIAL_MESSAGE_MAX_LENGTH}
               submitOnEnter
-              pending={sending}
-              error={submitError}
-              onDismissError={onDismissSubmitError}
+              queued
               draftScope={draftScope}
               mentionMembers={mentionableMembers}
               compact
@@ -270,7 +321,7 @@ export default function LeagueChatPanel({
                   disabled={sending}
                   onSelect={async (gif, idempotencyKey) => {
                     try {
-                      await sendWithContext({ content: '', gif, idempotencyKey });
+                      await sendGif({ content: '', gif, idempotencyKey });
                     } catch (error) {
                       // The picker shows this failure; the message box would offer to retry the text.
                       onDismissSubmitError?.();
@@ -279,7 +330,10 @@ export default function LeagueChatPanel({
                   }}
                 />
               }
-              onSubmit={(content, idempotencyKey) => sendWithContext({ content, idempotencyKey })}
+              onSubmit={(content, idempotencyKey) => {
+                add(content, idempotencyKey, composerContext ?? undefined);
+                onClearComposerContext?.();
+              }}
             />
           </>
         ) : null}

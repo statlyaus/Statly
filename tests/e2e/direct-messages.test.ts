@@ -84,12 +84,22 @@ for (const viewport of [
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect(message(60)).toBeInViewport();
 
-    const loadEarlier = page.getByRole('button', { name: 'Load earlier messages' });
-    await loadEarlier.scrollIntoViewIfNeeded();
+    // Hold the earlier page back, so the reader's place is measured before it lands.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/messages\?cursor=/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await message(21).scrollIntoViewIfNeeded();
+    await expect(page.getByRole('button', { name: 'Loading…' })).toBeAttached();
     const before = await top(21);
-    await loadEarlier.click();
+    release();
     await expect(message(1)).toBeAttached();
     await expect.poll(async () => Math.abs((await top(21)) - before)).toBeLessThan(5);
+
+    await page.getByRole('button', { name: 'Jump to latest' }).click();
+    await expect(message(60)).toBeInViewport();
     expect(runtimeErrors).toEqual([]);
   });
 }

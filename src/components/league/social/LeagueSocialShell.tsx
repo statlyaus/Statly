@@ -151,8 +151,10 @@ export default function LeagueSocialShell({
 
   useEffect(() => {
     if (!visible || !documentVisible || controller.loading || !latestVisible[activeView]) return;
+    // Reading direct messages is not reading league chat.
+    if (activeView === 'chat' && chatMode === 'dm') return;
     void controller.markRead(activeView);
-  }, [activeView, controller, documentVisible, latestVisible, visible]);
+  }, [activeView, chatMode, controller, documentVisible, latestVisible, visible]);
 
   const handleLatestVisibleChange = useCallback((channel: SocialChannel, isVisible: boolean) => {
     setLatestVisible((current) =>
@@ -381,6 +383,7 @@ export default function LeagueSocialShell({
             canPublish={controller.summary?.canPublish ?? false}
             canManage={controller.summary?.canManage ?? false}
             mutedUntil={controller.summary?.mutedUntil}
+            viewerMemberId={controller.summary?.memberId}
             mentionableMembers={controller.summary?.mentionableMembers ?? []}
             onReportMessage={(messageId, reason, details) =>
               controller.reportContent('message', messageId, reason, details)
@@ -402,7 +405,7 @@ export default function LeagueSocialShell({
               sending: controller.sendingMessage,
               error: controller.error,
               earlierError: controller.earlierMessagesError,
-              submitError: controller.submitError,
+              unread: controller.summary?.unread.chat,
             }}
             permissions={{
               canPublish: controller.summary?.canPublish ?? false,
@@ -442,6 +445,7 @@ export default function LeagueSocialShell({
                 controller.moderateContent('message', messageId, reason),
               onEdit: controller.editMessage,
               onDelete: controller.deleteMessage,
+              onReact: controller.reactToMessage,
             }}
             viewerMemberId={controller.summary?.memberId}
             mentionableMembers={controller.summary?.mentionableMembers}
