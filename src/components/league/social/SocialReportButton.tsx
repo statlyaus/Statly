@@ -4,18 +4,22 @@ import { Flag } from 'lucide-react';
 import { useState } from 'react';
 
 import Modal from '@/components/ui/Modal';
-import { buttonStyles, fieldStyles, focusOutline } from '@/components/ui/controlStyles';
+import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import type { SocialReportReason } from '@/types/social';
 
+import { menuItem, quietButton } from './chatButtonStyles';
 import { REPORT_REASON_LABELS } from './socialReportReasons';
 
 export default function SocialReportButton({
   label,
   onReport,
+  menu = false,
 }: {
   label: string;
   onReport: (reason: SocialReportReason, details?: string) => Promise<void>;
+  /** One line of a menu, rather than a quiet button in a row. */
+  menu?: boolean;
 }): React.JSX.Element {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<SocialReportReason>('harassment');
@@ -40,22 +44,22 @@ export default function SocialReportButton({
 
   if (submitted) {
     return (
-      <span role="status" className="text-xs font-medium text-success">
+      <span role="status" className={cn('text-xs font-medium text-success', menu && 'px-3 py-2')}>
         Report submitted
       </span>
     );
   }
 
   return (
-    <span className="relative inline-flex">
+    <span className={cn('relative', menu ? 'flex' : 'inline-flex')}>
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={`inline-flex min-h-8 items-center max-md:min-h-11 gap-1 rounded-cut px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground active:bg-accent ${focusOutline}`}
+        className={menu ? menuItem : quietButton}
       >
-        <Flag className="size-3.5" aria-hidden="true" />
+        <Flag className={menu ? 'size-4' : 'size-3.5'} aria-hidden="true" />
         Report
       </button>
       {open ? (

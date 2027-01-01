@@ -112,7 +112,7 @@ describe('LeagueChatPanel', () => {
     expect(screen.getByText('One more detail.')).toBeInTheDocument();
   });
 
-  it('outlines only messages that mention the viewer, under current team names', () => {
+  it('tints only messages that mention the viewer, under current team names', () => {
     renderPanel(
       [
         {
@@ -143,16 +143,16 @@ describe('LeagueChatPanel', () => {
 
     const [mention, typed, ownMessage] = screen.getAllByRole('article');
     expect(mention).toHaveAccessibleName('Message mentioning you from Alex Smith');
-    expect(mention).toHaveClass('border-primary', 'bg-card');
-    expect(within(mention).getByText('Mentions you')).toBeInTheDocument();
-    expect(within(mention).getByText('@My Team')).toHaveClass('bg-product-accent');
+    expect(mention).toHaveClass('bg-secondary');
+    expect(within(mention).getByText('@My Team')).toHaveAttribute('data-mention');
     expect(within(mention).getByText('@Cats')).toHaveAttribute('data-mention');
     expect(within(mention).getByText('@former member')).toHaveAttribute('data-mention');
     expect(mention).not.toHaveTextContent('<@');
-    // A hand-typed @name is plain text and outlines nothing.
+    // A hand-typed @name is plain text and tints nothing.
     expect(typed).toHaveAccessibleName('Message from Alex Smith');
     expect(typed.querySelector('[data-mention]')).toBeNull();
-    expect(ownMessage).toHaveClass('bg-secondary');
+    expect(typed).not.toHaveClass('bg-secondary');
+    expect(ownMessage).toHaveClass('ground-cobalt');
   });
 
   it('opens the report dialog above the chat pop-up, which fills a phone screen at z-60', async () => {
@@ -530,8 +530,8 @@ describe('LeagueChatPanel', () => {
       expect(other).toHaveTextContent('Alex Smith');
       expect(own).toHaveTextContent('You');
       expect(own).not.toHaveTextContent('Alex Smith');
-      expect(own.querySelector('.flex-row-reverse')).not.toBeNull();
-      expect(other.querySelector('.flex-row-reverse')).toBeNull();
+      expect(own.querySelector('.justify-end')).not.toBeNull();
+      expect(other.querySelector('.justify-end')).toBeNull();
     });
 
     it('saves an edit with Enter and closes the editor', async () => {
@@ -650,7 +650,7 @@ describe('LeagueChatPanel', () => {
       ]);
 
       expect(screen.getAllByText('Edited')).toHaveLength(1);
-      expect(screen.getAllByRole('article')[1]).toHaveTextContent('Edited');
+      expect(screen.getAllByRole('listitem')[1]).toHaveTextContent('Edited');
     });
   });
 });

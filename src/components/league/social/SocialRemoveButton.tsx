@@ -4,14 +4,19 @@ import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { focusOutline } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
+
+import { destructiveMenuItem, destructiveQuietButton } from './chatButtonStyles';
 
 export default function SocialRemoveButton({
   label,
   onRemove,
+  menu = false,
 }: {
   label: string;
   onRemove: (reason: string) => Promise<void>;
+  /** One line of a menu, rather than a quiet button in a row. */
+  menu?: boolean;
 }): React.JSX.Element {
   const { requestText, dialog } = useConfirmDialog();
   const [submitting, setSubmitting] = useState(false);
@@ -39,19 +44,22 @@ export default function SocialRemoveButton({
   }
 
   return (
-    <span className="relative inline-flex items-center gap-2">
+    <span className={cn('relative flex-wrap items-center gap-2', menu ? 'flex' : 'inline-flex')}>
       <button
         type="button"
         disabled={submitting}
         aria-haspopup="dialog"
         onClick={() => void handleRemove()}
-        className={`inline-flex min-h-8 items-center max-md:min-h-11 gap-1 rounded-cut px-2 text-xs font-medium text-destructive-text transition-colors hover:bg-muted active:bg-accent ${focusOutline} disabled:opacity-60`}
+        className={menu ? destructiveMenuItem : cn(destructiveQuietButton, 'disabled:opacity-60')}
       >
-        <Trash2 className="size-3.5" aria-hidden="true" />
+        <Trash2 className={menu ? 'size-4' : 'size-3.5'} aria-hidden="true" />
         {submitting ? 'Removing…' : `Remove ${label}`}
       </button>
       {error ? (
-        <span role="alert" className="text-xs font-medium text-destructive-text">
+        <span
+          role="alert"
+          className={cn('text-xs font-medium text-destructive-text', menu && 'px-3 pb-2')}
+        >
           {error}
         </span>
       ) : null}

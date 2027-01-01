@@ -148,9 +148,9 @@ describe('a direct message thread keeps the reader in place', () => {
     await poll();
     expect(scroller.scrollTop).toBe(0);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show 2 new messages' }));
+    fireEvent.click(screen.getByRole('button', { name: /^2 new messages/ }));
     expect(scroller.scrollTop).toBe(7 * MESSAGE_PX);
-    expect(screen.queryByRole('button', { name: /^Show \d/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^\d+ new message/ })).not.toBeInTheDocument();
   });
 
   it('opens a thread again at its newest message', async () => {
@@ -158,13 +158,13 @@ describe('a direct message thread keeps the reader in place', () => {
     scrollTo(scroller, 0);
     newestPage = [...newestPage, dm(15)];
     await poll();
-    expect(screen.getByRole('button', { name: 'Show 1 new message' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^1 new message/ })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to direct messages' }));
     fireEvent.click(await screen.findByRole('button', { name: /^Cats/ }));
     const reopened = (await screen.findByText('Message 15')).closest('.overflow-y-auto')!;
 
     await waitFor(() => expect(reopened.scrollTop).toBe(6 * MESSAGE_PX));
-    expect(screen.queryByRole('button', { name: /^Show \d/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^\d+ new message/ })).not.toBeInTheDocument();
   });
 });

@@ -27,7 +27,12 @@ import ShowNewButton from './ShowNewButton';
 import { assignMemberColours, memberColourIndex } from './SocialAuthor';
 import SocialComposer from './SocialComposer';
 import { getSocialComposerDraftKey, type SocialComposerDraftScope } from './socialComposerDraft';
-import { isMessageContinuation, messageDay, TIMELINE_PAGE_HEIGHT } from './socialTimelineHelpers';
+import {
+  followsPause,
+  isMessageContinuation,
+  messageDay,
+  TIMELINE_PAGE_HEIGHT,
+} from './socialTimelineHelpers';
 import UnsentMessageRow from './UnsentMessageRow';
 import { useTimelineScroll } from './useTimelineScroll';
 import { useUnreadDivider } from './useUnreadDivider';
@@ -254,6 +259,7 @@ export default function LeagueChatPanel({
                       message={message}
                       day={previous && messageDay(previous.createdAt) === day ? null : day}
                       continuation={continuation && message.id !== firstUnreadId}
+                      timed={followsPause(message, previous)}
                       colourIndex={memberColourIndex(message.author, memberColours)}
                       viewerMemberId={viewerMemberId}
                       canManage={canManage}
@@ -278,7 +284,7 @@ export default function LeagueChatPanel({
 
       <footer
         className={cn(
-          'bg-card px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1',
+          'bg-card border-t border-border px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5',
           // The tab bar below the page already clears the home indicator.
           !compact && 'max-md:pb-2'
         )}

@@ -71,7 +71,7 @@ const PHONE_PAGE_HEIGHT = 'max-md:min-h-[calc(100dvh-6.875rem-var(--bottom-edge)
 /** League chat or Direct messages: text tabs with the current one bold and underlined. */
 function channelTabStyles(current: boolean): string {
   return cn(
-    'inline-flex min-h-11 items-center gap-1.5 border-b-[3px] px-1 font-display text-sm transition-colors',
+    'inline-flex min-h-11 items-center justify-center gap-1.5 border-b-[3px] px-1 font-display text-sm transition-colors',
     focusInset,
     current
       ? 'border-product-ring font-bold text-foreground'
@@ -100,6 +100,7 @@ export default function LeagueSocialShell({
   const loadedInitialPostRef = useRef<string | null>(null);
   const activeView = view;
   const [chatMode, setChatMode] = useState<'league' | 'dm'>('league');
+  const [threadOpen, setThreadOpen] = useState(false);
   const [selectedPostId, setSelectedPostId] = useState<string | null>(initialPostId ?? null);
   const [showPreferences, setShowPreferences] = useState(false);
   const preferencesId = useId();
@@ -339,7 +340,12 @@ export default function LeagueSocialShell({
         )}
       >
         <div
-          className="flex shrink-0 items-center gap-4 border-b border-border px-4"
+          className={cn(
+            'shrink-0 grid-cols-2 border-b border-border',
+            !compact && 'md:gap-4 md:px-4',
+            threadOpen ? 'hidden' : 'grid',
+            !compact && 'md:flex'
+          )}
           aria-label="Chat channels"
         >
           <button
@@ -350,7 +356,7 @@ export default function LeagueSocialShell({
           >
             <TabText text="League chat" />
             {(controller.summary?.unread.chat ?? 0) > 0 && chatMode !== 'league' ? (
-              <span className="inline-flex min-h-4 min-w-4 items-center justify-center rounded-cut bg-product-accent px-1 text-xs font-bold text-product-accent-foreground">
+              <span className="inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-product-accent px-1.5 text-xs font-bold text-product-accent-foreground">
                 {controller.summary?.unread.chat}
               </span>
             ) : null}
@@ -363,7 +369,7 @@ export default function LeagueSocialShell({
           >
             <TabText text="Direct messages" />
             {(controller.summary?.unread.conversations ?? 0) > 0 ? (
-              <span className="inline-flex min-h-4 min-w-4 items-center justify-center rounded-cut bg-product-accent px-1 text-xs font-bold text-product-accent-foreground">
+              <span className="inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-product-accent px-1.5 text-xs font-bold text-product-accent-foreground">
                 <span className="sr-only">
                   {controller.summary?.unread.conversations} unread direct messages
                 </span>
@@ -392,6 +398,7 @@ export default function LeagueSocialShell({
               controller.reportContent('member', memberId, reason, details)
             }
             onBlockCoach={blockCoach}
+            onThreadOpenChange={setThreadOpen}
             compact={compact}
             active={visible && activeView === 'chat' && chatMode === 'dm'}
           />

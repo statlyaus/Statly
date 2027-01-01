@@ -1,4 +1,5 @@
 import { focusOutline } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 import { FORMER_MEMBER_MENTION, MENTION_TOKEN_PATTERN } from '@/lib/socialMentions';
 import type { SocialMention } from '@/types/social';
 
@@ -10,7 +11,7 @@ interface SafeSocialTextProps {
   value: string;
   className?: string;
   /**
-   * League chat: each `<@memberId>` token shows as a pill with the member's current team name, or
+   * League chat: each `<@memberId>` token shows in bold with the member's current team name, or
    * "@former member". Left out, the text shows as typed.
    */
   mentions?: readonly SocialMention[];
@@ -34,7 +35,9 @@ export default function SafeSocialText({
   const teamNames = new Map(mentions?.map((mention) => [mention.memberId, mention.teamName]));
 
   return (
-    <p className={`whitespace-pre-wrap break-words text-sm leading-6 text-foreground ${className}`}>
+    <p
+      className={cn('whitespace-pre-wrap break-words text-sm leading-6 text-foreground', className)}
+    >
       {parts.map((part, index) => {
         const href = safeExternalUrl(part);
         if (!href) {
@@ -49,11 +52,7 @@ export default function SafeSocialText({
                 if (pieceIndex % 3 === 2) return null;
                 const teamName = teamNames.get(pieces[pieceIndex + 1]);
                 return (
-                  <span
-                    key={pieceIndex}
-                    data-mention
-                    className="rounded-cut bg-product-accent px-1 font-semibold text-product-accent-foreground"
-                  >
+                  <span key={pieceIndex} data-mention className="font-semibold text-primary">
                     {teamName ? `@${teamName}` : FORMER_MEMBER_MENTION}
                   </span>
                 );

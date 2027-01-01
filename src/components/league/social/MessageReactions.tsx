@@ -78,7 +78,14 @@ export function MessageReactions({
 }): React.JSX.Element | null {
   if (reactions.length === 0 && !error) return null;
   return (
-    <div className={cn('mt-1 flex flex-wrap gap-1', own && 'justify-end')}>
+    // The chips sit on the bubble's lower edge, so they read as part of it.
+    <div
+      className={cn(
+        'relative flex flex-wrap gap-1 px-2',
+        reactions.length > 0 ? '-mt-1.5' : 'mt-1',
+        own && 'justify-end'
+      )}
+    >
       {reactions.map(({ emoji, coaches }) => {
         const mine = hasReacted(coaches, viewerMemberId);
         const names = coaches
@@ -96,13 +103,13 @@ export function MessageReactions({
             onClick={() => onReact?.(emoji, !mine)}
             className={cn(
               buttonStyles({ variant: 'ghost', size: 'xs' }),
-              'group/chip border-0 px-0 font-sans hover:bg-transparent max-md:-my-1.5 max-md:min-h-11'
+              'group/chip border-0 px-0 font-sans hover:bg-transparent max-md:-my-1.5 max-md:min-h-11 max-md:min-w-11'
             )}
           >
             <span
               aria-hidden="true"
               className={cn(
-                'inline-flex min-h-7 items-center gap-1 rounded-cut border px-2 text-xs font-semibold tabular-nums text-foreground transition-colors group-enabled/chip:group-hover/chip:bg-secondary',
+                'inline-flex min-h-6 items-center gap-1 rounded-full border px-2 text-xs max-md:min-h-7 font-semibold tabular-nums text-foreground transition-colors group-enabled/chip:group-hover/chip:bg-secondary',
                 mine ? 'border-primary bg-secondary' : 'border-border bg-card'
               )}
             >
@@ -125,20 +132,14 @@ export function MessageReactions({
 export function ReactionPicker({
   reactions,
   viewerMemberId,
-  own,
   onReact,
 }: {
   reactions: readonly SocialReaction[];
   viewerMemberId: string;
-  own: boolean;
   onReact: OnReact;
 }): React.JSX.Element {
   return (
-    <div
-      role="group"
-      aria-label="React"
-      className={cn('mt-1 flex flex-wrap', own && 'justify-end')}
-    >
+    <div role="group" aria-label="React" className="flex flex-wrap">
       {SOCIAL_REACTIONS.map((emoji) => {
         const coaches = reactions.find((reaction) => reaction.emoji === emoji)?.coaches ?? [];
         const mine = hasReacted(coaches, viewerMemberId);

@@ -116,8 +116,7 @@ describe('LeagueSocialWidget', () => {
     await user.click(launcher);
     const panel = screen.getByLabelText('League chat');
     const shellControl = screen.getByTestId('social-shell-control');
-    expect(screen.getByRole('heading', { name: 'Chat' })).toBeInTheDocument();
-    expect(screen.getByText('Premier League')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Premier League' })).toBeInTheDocument();
     expect(panel).toHaveClass(
       'bg-card',
       // Above the sticky app header (z-50), which would otherwise cover the chat tabs on a phone.

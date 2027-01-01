@@ -140,6 +140,18 @@ describe('DirectMessagesPanel', () => {
         'user-1'
       );
     });
+
+    // The thread's options are a menu: Escape gives focus back, and a press elsewhere closes it.
+    const options = screen.getByRole('button', { name: 'Options for Geelong Cats FC' });
+    const hide = { name: 'Hide conversation with Geelong Cats FC' };
+    await user.click(options);
+    expect(screen.getByRole('button', hide)).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('button', hide)).not.toBeInTheDocument();
+    expect(options).toHaveFocus();
+    await user.click(options);
+    await user.click(screen.getByText('Keen to trade Bont?'));
+    expect(screen.queryByRole('button', hide)).not.toBeInTheDocument();
   });
 
   it('keeps a message that was not sent, for that coach only', async () => {

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { mentionsToText, textToMentions } from '@/lib/socialMentions';
 import { SOCIAL_MESSAGE_MAX_LENGTH, type SocialMention } from '@/types/social';
 
+import { chatBubble, chatText } from './chatBubbleStyles';
 import { destructiveQuietButton, quietButton } from './chatButtonStyles';
 import { MessageEditForm } from './OwnMessageControls';
 import SafeSocialText from './SafeSocialText';
@@ -28,13 +29,19 @@ export default function UnsentMessageRow({
   const [editing, setEditing] = useState(false);
   const failed = message.status === 'failed';
   return (
-    <li className={continuation ? 'mt-1' : 'mt-4 first:mt-0'}>
+    <li className={continuation ? 'mt-1' : 'mt-5 first:mt-0'}>
       <div className="flex flex-row-reverse">
         <article
           aria-label={failed ? 'Your message, not sent' : 'Your message, sending'}
-          className={`min-w-0 px-3 py-1.5 ${editing ? 'flex-1' : 'max-w-[80%]'} ${
-            failed ? 'border border-destructive bg-card' : 'bg-secondary'
-          }`}
+          className={`${chatBubble(
+            true,
+            continuation,
+            editing
+              ? 'border border-border bg-card'
+              : failed
+                ? 'border border-destructive bg-card'
+                : undefined
+          )} ${editing ? 'flex-1' : 'max-w-[min(82%,34rem)]'}`}
         >
           {editing ? (
             <MessageEditForm
@@ -47,7 +54,11 @@ export default function UnsentMessageRow({
               }}
             />
           ) : (
-            <SafeSocialText value={message.content} mentions={[...mentions]} />
+            <SafeSocialText
+              value={message.content}
+              mentions={mentions}
+              className={chatText(!failed)}
+            />
           )}
         </article>
       </div>

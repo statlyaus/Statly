@@ -139,9 +139,9 @@ describe('GiphyPicker', () => {
 
     expect(screen.getByRole('button', { name: 'Add a GIF' })).toHaveClass(
       'size-11',
-      'rounded-cut',
+      'rounded-full',
       'text-muted-foreground',
-      'hover:bg-secondary'
+      'hover:bg-muted'
     );
   });
 

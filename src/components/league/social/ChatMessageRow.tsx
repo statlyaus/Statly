@@ -1,10 +1,11 @@
 'use client';
 
-import { AtSign, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
-import { focusOutline } from '@/components/ui/controlStyles';
+import { buttonStyles, floatingStyles } from '@/components/ui/controlStyles';
 import { mentionsToText, textToMentions } from '@/lib/socialMentions';
+import { cn } from '@/lib/utils';
 import {
   SOCIAL_MESSAGE_MAX_LENGTH,
   type SocialAuthor,
@@ -15,27 +16,33 @@ import {
 
 import DiscussionContextCard from './DiscussionContextCard';
 import GiphyMessageMedia from './GiphyMessageMedia';
-import { destructiveQuietButton, quietButton } from './chatButtonStyles';
+import { chatBubble, chatText } from './chatBubbleStyles';
+import { destructiveMenuItem, menuItem } from './chatButtonStyles';
 import { MessageReactions, ReactionPicker, useMessageReactions } from './MessageReactions';
 import { MessageDeleteConfirm, MessageEditForm } from './OwnMessageControls';
 import SafeSocialText from './SafeSocialText';
-import { formatSocialTime, MemberTag } from './SocialAuthor';
+import { ChatAvatar, formatSocialTime } from './SocialAuthor';
 import SocialBlockButton from './SocialBlockButton';
 import SocialRemoveButton from './SocialRemoveButton';
 import SocialReportButton from './SocialReportButton';
+import { useMenuDismiss } from './useMenuDismiss';
 
-/** The report form, and the confirmations of a block or a removal, open above this row. */
-const DIALOG = '[role="dialog"], [role="alertdialog"]';
+/** A finger has no hover to show the options button, so it taps the message instead. */
+const isTouch = () => window.matchMedia?.('(hover: none)').matches ?? false;
 
 interface ChatMessageRowProps {
   message: SocialMessage;
   /** The day heading to print above this message; null when it shares the previous one's day. */
   day: string | null;
-  /** True when this message continues the previous author's run: no name or time shown, sits closer. */
+  /** True when this message continues the previous author's run: no team or name shown, sits closer. */
   continuation: boolean;
+  /** False in a quick exchange, where the coach's own messages go without a time. */
+  timed: boolean;
+  /** False in a direct message, where the header already names the only other coach. */
+  named?: boolean;
   /** This author's colour in the conversation (see `assignMemberColours`). */
   colourIndex: number;
-  /** The viewer's league member id: a message that mentions it gets the mention outline. */
+  /** The viewer's league member id: a message that mentions it gets the mention tint. */
   viewerMemberId?: string | null;
   canManage: boolean;
   /** The viewer may publish right now (standards accepted, not muted). */
@@ -50,17 +57,17 @@ interface ChatMessageRowProps {
 }
 
 /**
- * One chat message, after the chat mockups the owner approved on 2026-11-30: the name and time sit on
- * one line above a slim flat bubble, with a small square of the coach's colour in place of an avatar.
- * The member's own messages sit on the right on tint. Direction is carried by position and by the
- * accessible name, never by colour alone. Actions stay behind one
- * options button that appears on hover or focus (always on touch screens), so a quiet
- * conversation is not a column of buttons.
+ * One chat message. The team sits in a gutter on the left of everyone else's; the coach's own are
+ * cobalt on the right. Who wrote it is carried by position, name and accessible name, never by colour
+ * alone. Actions open from a button that shows on hover or focus, or from a tap on the message, so a
+ * quiet conversation is only its words.
  */
 export default function ChatMessageRow({
   message,
   day,
   continuation,
+  timed,
+  named = true,
   colourIndex,
   viewerMemberId,
   canManage,
@@ -77,6 +84,7 @@ export default function ChatMessageRow({
   const optionsId = useId();
   const optionsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const optionsPanelRef = useRef<HTMLDivElement | null>(null);
+  const bubbleRef = useRef<HTMLElement | null>(null);
 
   const own = message.isOwn;
   const removed = message.moderationStatus === 'removed' || Boolean(message.deletedAt);
@@ -105,171 +113,192 @@ export default function ChatMessageRow({
   const editing = ownAction === 'edit' && Boolean(onEdit);
   const deleting = ownAction === 'delete' && Boolean(onDelete);
 
-  // Another member's message that mentions you gets a blue outline.
-  const mentionOutline = mentionsViewer && !own && !editing;
+  const gifOnly = Boolean(message.gif) && !message.content && !message.context;
 
   const tone = removed
     ? 'border border-dashed border-border'
-    : mentionOutline
-      ? 'border-2 border-primary bg-card'
-      : editing
-        ? 'border border-border bg-card'
-        : own
+    : editing
+      ? 'border border-border bg-card'
+      : gifOnly
+        ? 'p-0'
+        : mentionsViewer && !own
           ? 'bg-secondary'
-          : 'bg-muted/60';
+          : undefined;
 
   function closeOptions(): void {
     setOptionsOpen(false);
     setOwnAction(null);
   }
 
-  useEffect(() => {
-    if (!optionsOpen || editing) return;
-
-    // On a phone the chat panel is a dialog too, and it holds this row.
-    const inDialogAbove = (element: Element | null) => {
-      const dialog = element?.closest(DIALOG);
-      return Boolean(dialog && !dialog.contains(optionsTriggerRef.current));
-    };
-
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (
-        optionsPanelRef.current?.contains(target) ||
-        optionsTriggerRef.current?.contains(target) ||
-        (target instanceof Element && inDialogAbove(target))
-      ) {
-        return;
-      }
-      setOptionsOpen(false);
-      setOwnAction(null);
-    };
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      if (inDialogAbove(document.activeElement)) return;
-      // The chat panel closes on an Escape nobody has used.
-      event.preventDefault();
-      setOptionsOpen(false);
-      setOwnAction(null);
-      optionsTriggerRef.current?.focus();
-    };
-
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [editing, optionsOpen]);
+  useMenuDismiss({
+    open: optionsOpen && !editing,
+    triggerRef: optionsTriggerRef,
+    insideRefs: isTouch() ? [optionsPanelRef, bubbleRef] : [optionsPanelRef],
+    onClose: closeOptions,
+  });
 
   // The options open under the message, which can be below the edge of the list or the keyboard.
   useEffect(() => {
     if (optionsOpen) optionsPanelRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [deleting, optionsOpen]);
 
+  const toggleOptions = () => (optionsOpen ? closeOptions() : setOptionsOpen(true));
+  const canOpen = hasOptions && !editing;
+  const displayName = message.author?.displayName || 'Former member';
+  const teamName = message.author?.teamName || 'Team unavailable';
+
   return (
-    <li className={`relative ${day || !continuation ? 'mt-4 first:mt-0' : 'mt-1'}`}>
+    <li className={cn('relative', day || !continuation ? 'mt-5 first:mt-0' : 'mt-1')}>
       {day ? (
-        <div className="mb-3 flex justify-center">
-          <time className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
-            {day}
-          </time>
+        <div className="mb-4 flex justify-center">
+          <time className="text-xs font-semibold text-muted-foreground">{day}</time>
         </div>
       ) : null}
 
-      <p
-        className={
-          continuation
-            ? 'sr-only'
-            : `mb-1 flex min-w-0 items-center gap-x-1.5 text-xs text-muted-foreground ${own ? 'justify-end' : ''}`
-        }
-      >
-        {own ? (
-          <span className="sr-only">You</span>
-        ) : continuation ? null : (
-          <>
-            <MemberTag author={message.author} colourIndex={colourIndex} />
-            <span className="truncate font-display text-[0.8125rem] font-bold text-foreground">
-              {message.author?.displayName || 'Former member'}
-            </span>
-            <span className="truncate">{message.author?.teamName || 'Team unavailable'}</span>
-          </>
+      <div className={cn('group/row flex gap-2.5', own && 'justify-end')}>
+        {own ? null : continuation ? (
+          <span className="w-8 shrink-0" />
+        ) : (
+          <ChatAvatar author={message.author} colourIndex={colourIndex} />
         )}
-        <time className="shrink-0 tabular-nums" dateTime={message.createdAt}>
-          {formatSocialTime(message.createdAt)}
-        </time>
-      </p>
-
-      <div className={`group flex items-center gap-1 ${own ? 'flex-row-reverse' : ''}`}>
-        <article
-          aria-label={`${mentionsViewer ? 'Message mentioning you' : 'Message'} from ${authorName}`}
-          className={`min-w-0 px-3 py-1.5 ${editing ? 'flex-1' : 'max-w-[80%]'} ${tone}`}
-        >
-          {removed ? (
-            <p className="text-sm italic text-muted-foreground">Message removed</p>
-          ) : (
-            <>
-              {mentionOutline ? (
-                <span className="mb-0.5 inline-flex items-center gap-1 text-xs font-bold text-primary">
-                  <AtSign className="size-3" aria-hidden="true" />
-                  Mentions you
-                </span>
-              ) : null}
-              {message.context ? (
-                <DiscussionContextCard context={message.context} leagueId={message.leagueId} />
-              ) : null}
-              {editing && onEdit ? (
-                <MessageEditForm
-                  // Mentions edit as `@Team Name` and go back to tokens on save.
-                  initialContent={mentionsToText(message.content, mentions)}
-                  maxLength={SOCIAL_MESSAGE_MAX_LENGTH}
-                  onCancel={closeOptions}
-                  onSave={async (content) => {
-                    await onEdit(message.id, textToMentions(content, mentions));
-                    closeOptions();
-                  }}
-                />
-              ) : message.content ? (
-                <SafeSocialText value={message.content} mentions={mentions} />
-              ) : null}
-              {message.gif ? <GiphyMessageMedia gif={message.gif} /> : null}
-              {message.editedAt && !editing ? (
-                <p className="text-right text-[0.6875rem] text-muted-foreground">Edited</p>
-              ) : null}
-            </>
+        <div
+          className={cn(
+            'flex min-w-0 flex-col',
+            own ? 'items-end' : 'items-start',
+            editing
+              ? 'flex-1'
+              : cn(
+                  'max-w-[min(82%,34rem)]',
+                  // Room for the symbol on one side and the options button on the other.
+                  !own && '[@media(hover:hover)]:max-w-[min(82%,34rem,calc(100%-5.75rem))]'
+                )
           )}
-        </article>
-
-        {hasOptions && !editing ? (
-          <button
-            ref={optionsTriggerRef}
-            type="button"
-            aria-label={`Message options for ${own ? 'your message' : `${authorName}’s message`}`}
-            aria-expanded={optionsOpen}
-            aria-controls={optionsId}
-            onClick={() => (optionsOpen ? closeOptions() : setOptionsOpen(true))}
-            className={`-my-0.5 inline-flex size-11 shrink-0 items-center justify-center rounded-cut text-muted-foreground transition-[opacity,background-color,color] hover:bg-secondary hover:text-foreground hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 ${focusOutline} ${
-              optionsOpen ? 'opacity-100' : 'opacity-60'
-            }`}
+        >
+          <p
+            className={
+              continuation || ((own || !named) && !timed)
+                ? 'sr-only'
+                : 'mb-1 flex max-w-full items-baseline gap-x-1.5 text-xs text-muted-foreground'
+            }
           >
-            <MoreHorizontal className="size-4" aria-hidden="true" />
-          </button>
-        ) : null}
+            {own ? (
+              <span className="sr-only">You</span>
+            ) : continuation ? null : (
+              <>
+                <span
+                  className={cn(
+                    'truncate font-display text-[0.8125rem] font-bold text-foreground',
+                    !named && 'sr-only'
+                  )}
+                >
+                  {displayName}
+                </span>
+                {!named || teamName === displayName ? null : (
+                  <span className="truncate">{teamName}</span>
+                )}
+              </>
+            )}
+            <time className="shrink-0 tabular-nums" dateTime={message.createdAt}>
+              {formatSocialTime(message.createdAt)}
+            </time>
+          </p>
+
+          <div className={cn('relative min-w-0', editing ? 'w-full' : 'max-w-full')}>
+            {/* The button beside it does the same for a keyboard or a screen reader. */}
+            {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */}
+            <article
+              ref={bubbleRef}
+              aria-label={`${mentionsViewer ? 'Message mentioning you' : 'Message'} from ${authorName}`}
+              onClick={(event) => {
+                const pressed = event.target as Element;
+                if (canOpen && isTouch() && !pressed.closest('a, button, dialog')) toggleOptions();
+              }}
+              className={cn(
+                chatBubble(own, continuation, tone),
+                // A finger sees its press land, and which message the menu is for.
+                canOpen && '[@media(hover:none)]:active:opacity-80',
+                optionsOpen && !editing && 'outline-2 outline-offset-2 outline-border'
+              )}
+            >
+              {removed ? (
+                <p className="text-sm italic text-muted-foreground">Message removed</p>
+              ) : (
+                <>
+                  {message.context ? (
+                    <DiscussionContextCard context={message.context} leagueId={message.leagueId} />
+                  ) : null}
+                  {editing && onEdit ? (
+                    <MessageEditForm
+                      // Mentions edit as `@Team Name` and go back to tokens on save.
+                      initialContent={mentionsToText(message.content, mentions)}
+                      maxLength={SOCIAL_MESSAGE_MAX_LENGTH}
+                      onCancel={closeOptions}
+                      onSave={async (content) => {
+                        await onEdit(message.id, textToMentions(content, mentions));
+                        closeOptions();
+                      }}
+                    />
+                  ) : message.content ? (
+                    <SafeSocialText
+                      value={message.content}
+                      mentions={mentions}
+                      className={chatText(own)}
+                    />
+                  ) : null}
+                  {message.gif ? <GiphyMessageMedia gif={message.gif} /> : null}
+                </>
+              )}
+            </article>
+
+            {canOpen ? (
+              <button
+                ref={optionsTriggerRef}
+                type="button"
+                aria-label={`Message options for ${own ? 'your message' : `${authorName}’s message`}`}
+                aria-expanded={optionsOpen}
+                aria-controls={optionsId}
+                onClick={toggleOptions}
+                className={cn(
+                  buttonStyles({ variant: 'ghost', size: 'sm' }),
+                  'absolute top-1/2 size-11 -translate-y-1/2 px-0 text-muted-foreground focus-visible:opacity-100 group-hover/row:opacity-100 [@media(hover:none)]:pointer-events-none',
+                  // On a phone it lies over the message, so a screen reader's tap lands there too.
+                  '[@media(hover:none)]:inset-0 [@media(hover:none)]:m-0 [@media(hover:none)]:size-auto [@media(hover:none)]:translate-none [@media(hover:none)]:bg-transparent',
+                  own ? 'right-full mr-1' : 'left-full ml-1',
+                  optionsOpen
+                    ? 'bg-muted text-foreground [@media(hover:none)]:opacity-0'
+                    : 'opacity-0'
+                )}
+              >
+                <MoreHorizontal className="size-4 [@media(hover:none)]:hidden" aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+
+          {removed ? null : (
+            <MessageReactions
+              reactions={reactions}
+              error={reactionError}
+              viewerMemberId={viewer}
+              own={own}
+              onReact={react}
+            />
+          )}
+          {message.editedAt && !editing && !removed ? (
+            <p className="mt-0.5 px-1 text-[0.6875rem] text-muted-foreground">Edited</p>
+          ) : null}
+        </div>
       </div>
 
-      {removed ? null : (
-        <MessageReactions
-          reactions={reactions}
-          error={reactionError}
-          viewerMemberId={viewer}
-          own={own}
-          onReact={react}
-        />
-      )}
-
-      {hasOptions && optionsOpen && !editing ? (
-        <div ref={optionsPanelRef} id={optionsId}>
+      {canOpen && optionsOpen ? (
+        <div
+          ref={optionsPanelRef}
+          id={optionsId}
+          className={cn(
+            floatingStyles(),
+            'absolute top-full z-20 mt-1 w-max scroll-mb-3 p-1.5',
+            own ? 'right-0 max-w-full' : 'left-10 max-w-[calc(100%-2.5rem)]'
+          )}
+        >
           {deleting && onDelete ? (
             <MessageDeleteConfirm
               onCancel={() => setOwnAction(null)}
@@ -284,7 +313,6 @@ export default function ChatMessageRow({
                 <ReactionPicker
                   reactions={reactions}
                   viewerMemberId={viewer}
-                  own={own}
                   onReact={(emoji, reacted) => {
                     react(emoji, reacted);
                     closeOptions();
@@ -292,14 +320,10 @@ export default function ChatMessageRow({
                   }}
                 />
               ) : null}
-              <div className={`mt-1 flex flex-wrap gap-2 ${own ? 'justify-end' : ''}`}>
+              <div className={cn('flex flex-col', react && 'mt-1.5 border-t border-border pt-1.5')}>
                 {canEditOwn ? (
-                  <button
-                    type="button"
-                    onClick={() => setOwnAction('edit')}
-                    className={quietButton}
-                  >
-                    <Pencil className="size-3.5" aria-hidden="true" />
+                  <button type="button" onClick={() => setOwnAction('edit')} className={menuItem}>
+                    <Pencil className="size-4" aria-hidden="true" />
                     Edit
                   </button>
                 ) : null}
@@ -307,21 +331,23 @@ export default function ChatMessageRow({
                   <button
                     type="button"
                     onClick={() => setOwnAction('delete')}
-                    className={destructiveQuietButton}
+                    className={destructiveMenuItem}
                   >
-                    <Trash2 className="size-3.5" aria-hidden="true" />
+                    <Trash2 className="size-4" aria-hidden="true" />
                     Delete
                   </button>
                 ) : null}
                 {!own ? (
                   <SocialReportButton
+                    menu
                     label="message"
                     onReport={(reason, details) => onReport(message.id, reason, details)}
                   />
                 ) : null}
-                {!own ? <SocialBlockButton coach={message.author} onBlock={onBlock} /> : null}
+                {!own ? <SocialBlockButton menu coach={message.author} onBlock={onBlock} /> : null}
                 {canManage && !(own && canDeleteOwn) ? (
                   <SocialRemoveButton
+                    menu
                     label="message"
                     onRemove={(reason) => onRemove(message.id, reason)}
                   />

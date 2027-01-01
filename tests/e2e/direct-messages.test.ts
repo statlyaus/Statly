@@ -40,7 +40,10 @@ test.beforeEach(async () => {
           ...scope,
           authorUserId: E2E_BOT_USER_ID,
           authorMemberId: E2E_BOT_MEMBER_ID,
-          content: `Message number ${index + 1}`,
+          content:
+            index === 58
+              ? 'A message long enough to fill its bubble on any screen. '.repeat(4)
+              : `Message number ${index + 1}`,
           createdAt: new Date(start + index * 60_000),
         })),
       },
@@ -83,6 +86,14 @@ for (const viewport of [
     await expect(message(60)).toBeAttached();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect(message(60)).toBeInViewport();
+
+    // A full-width message and its hidden options button never make the thread slide sideways.
+    const sideways = await message(60).evaluate((element) => {
+      let box = element.parentElement;
+      while (box && getComputedStyle(box).overflowY !== 'auto') box = box.parentElement;
+      return box ? box.scrollWidth - box.clientWidth : Number.NaN;
+    });
+    expect(sideways).toBe(0);
 
     // Hold the earlier page back, so the reader's place is measured before it lands.
     let release = () => {};
