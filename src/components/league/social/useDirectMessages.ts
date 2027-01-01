@@ -74,7 +74,7 @@ export function useDirectMessages({
   active: boolean;
   /** The thread the page's address names, followed when it changes. */
   linkedConversationId?: string | null;
-  /** Puts the open thread in the address. With it, opening a thread waits for the address to change. */
+  /** Puts the open thread in the address. */
   onConversationChange?: (conversationId: string | null) => void;
 }) {
   const [conversations, setConversations] = useState<DirectConversationSummary[]>([]);
@@ -246,8 +246,9 @@ export function useDirectMessages({
 
   const openConversation = useCallback(
     async (conversationId: string) => {
-      if (onConversationChange) onConversationChange(conversationId);
-      else await showConversation(conversationId);
+      onConversationChange?.(conversationId);
+      // Shown now, not once the address has changed: that takes a moment, and the press feels late.
+      await showConversation(conversationId);
     },
     [onConversationChange, showConversation]
   );
