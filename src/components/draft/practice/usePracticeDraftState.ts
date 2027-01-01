@@ -47,7 +47,6 @@ import {
   loadSavedHistory,
   makeFreshSeed,
   moveListedId,
-  playClockChime,
   saveActiveDraftSnapshot,
   saveCheatSheetIds,
   saveFinishedDraft,
@@ -59,6 +58,7 @@ import {
   type SavedPracticeDraft,
   type SortKey,
 } from './practiceDraftHelpers';
+import { playPickAlertSound } from '../pickAlertSound';
 
 export interface UsePracticeDraftStateOptions {
   leaguePresets?: readonly PracticeLeaguePreset[];
@@ -321,10 +321,10 @@ export function usePracticeDraftState(
     );
   }, []);
 
-  // Audio chime when it becomes the user's turn
+  // Siren when it becomes the user's turn
   useEffect(() => {
     if (soundEnabled && isUserTurn && !paused) {
-      playClockChime(740, 0.14);
+      playPickAlertSound('your-turn');
     }
   }, [draftState?.currentPickNumber, isUserTurn, paused, soundEnabled]);
 
@@ -360,7 +360,7 @@ export function usePracticeDraftState(
     setSecondsLeft(draftPickSeconds);
   }, [currentPickNumber, isDraftCompleted, draftPickSeconds]);
 
-  // User countdown timer + 10-second warning chime
+  // User countdown timer + 10-second warning siren
   useEffect(() => {
     if (!draftState || draftState.completed || paused) return;
     if (draftState.config.pickSeconds <= 0) return;
@@ -368,7 +368,7 @@ export function usePracticeDraftState(
     if (!team?.isUser) return;
 
     if (secondsLeft === 10 && soundEnabled) {
-      playClockChime(520, 0.18);
+      playPickAlertSound('ten-seconds');
     }
 
     if (secondsLeft <= 0) {
