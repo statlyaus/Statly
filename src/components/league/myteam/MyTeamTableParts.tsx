@@ -92,7 +92,7 @@ export function PlayerCell({
             <Tag
               tone="warn"
               label="Left squad"
-              title="He was locked in when he left your team, so he keeps this spot for the round"
+              title="He was locked in when he left the team, so he keeps this spot for the round"
             />
           ) : null}
           {player.bye ? <Tag tone="warn" label="BYE" title="Club has a bye this round" /> : null}
@@ -243,6 +243,28 @@ export function FindPlayerLink({
   );
 }
 
+/** Opens a new trade with this player already asked for. */
+export function TradeLink({
+  leagueId,
+  ownerMemberId,
+  player,
+}: {
+  leagueId: string;
+  ownerMemberId: string;
+  player: SquadPlayer;
+}): React.JSX.Element {
+  const query = new URLSearchParams({ playerId: player.playerId, ownerMemberId });
+  return (
+    <Link
+      href={`/leagues/${encodeURIComponent(leagueId)}/trades?${query.toString()}`}
+      aria-label={`Trade for ${player.name}`}
+      className={buttonStyles({ variant: 'outline', size: 'sm', className: 'min-w-[4.25rem]' })}
+    >
+      Trade
+    </Link>
+  );
+}
+
 export function ActionButton({
   label,
   ariaLabel,
@@ -262,7 +284,7 @@ export function ActionButton({
       className={buttonStyles({
         variant: tone === 'target' ? 'primary' : 'outline',
         size: 'sm',
-        className: 'min-w-16',
+        className: 'min-w-[4.25rem]',
       })}
     >
       {label}

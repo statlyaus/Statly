@@ -199,6 +199,8 @@
   /* The league's phone tab bar, safe area included: 0 unless it is on the page. --bottom-edge is
      whatever covers the bottom of the screen; anything fixed or stuck there sits above it. */
   --phone-tab-bar: 0px;
+  /* The height of a bar fixed along the foot of a page, which the chat button sits above. */
+  --page-bar: 0px;
   --bottom-edge: max(env(safe-area-inset-bottom, 0px), var(--phone-tab-bar));
 }
 
@@ -382,7 +384,10 @@
   }
 }
 
-/* Outside the layers, so it wins over the 0px set on :root above. */
+/* Outside the layers, so these win over the 0px set on :root above. */
+html:has([data-page-bar]) {
+  --page-bar: 4.5rem;
+}
 @media (width < 48rem) {
   html:has([data-phone-tab-bar]) {
     --phone-tab-bar: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));

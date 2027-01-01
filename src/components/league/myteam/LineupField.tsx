@@ -23,6 +23,8 @@ export interface LineupFieldProps {
   squadById: ReadonlyMap<string, FieldPlayer>;
   bench: readonly FieldPlayer[];
   editable: boolean;
+  /** Another coach's team: nothing can be moved, so nothing says how. */
+  viewOnly?: boolean;
   /** The spot or bench player being moved, shared with the table. */
   selectedSpotId: string | null;
   selectedBenchId: string | null;
@@ -39,7 +41,7 @@ export interface LineupFieldProps {
 const ZONE_SHORT: Record<FieldLine['zone'], string> = { FWD: 'Fwd', CENTRE: 'Mid', DEF: 'Def' };
 
 /**
- * Your lineup on an AFL oval, line by line from full-forward to full-back, beside (or above) the
+ * A lineup on an AFL oval, line by line from full-forward to full-back, beside (or above) the
  * lineup table. Utility, interchange and bench sit on a board under the oval. Selection is shared
  * with the table, so a tap here lights up targets there and the other way round.
  */
@@ -60,9 +62,10 @@ export function LineupField(props: LineupFieldProps): React.JSX.Element {
     <section
       aria-labelledby="my-team-field-heading"
       data-illustration=""
-      className="overflow-hidden border border-border bg-card"
+      // Ends level with the lineup beside it when that is short; a long one scrolls past.
+      className="flex flex-col overflow-hidden border border-border bg-card lg:sticky lg:top-20 lg:min-h-[min(100%,56rem)]"
     >
-      <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+      <header className="flex min-h-[3.25rem] items-center justify-between gap-2 border-b border-border px-4 py-1">
         <h3 id="my-team-field-heading" className="heading-card text-foreground">
           On the field
         </h3>
@@ -117,7 +120,10 @@ export function LineupField(props: LineupFieldProps): React.JSX.Element {
         </div>
       ) : null}
 
-      <div id="my-team-field-oval" className={`px-3 py-4 ${collapsed ? 'hidden lg:block' : ''}`}>
+      <div
+        id="my-team-field-oval"
+        className={`flex grow flex-col justify-center px-4 py-4 ${collapsed ? 'max-lg:hidden' : ''}`}
+      >
         {/* A gutter on the left carries each line's team-sheet position (FF, HF, C, FOL, HB, FB). */}
         <div className="relative mx-auto w-full max-w-[27rem] py-[12%] pl-10 sm:pl-12">
           <div className="absolute inset-y-0 left-10 right-0 sm:left-12">
@@ -137,7 +143,7 @@ export function LineupField(props: LineupFieldProps): React.JSX.Element {
                   className={`relative grid ${index > 0 ? (newZone ? 'mt-4' : 'mt-1.5') : ''}`}
                   style={{
                     gridTemplateColumns: `repeat(${line.spots.length}, minmax(0, 1fr))`,
-                    paddingInline: `${line.inset + 6}%`,
+                    paddingInline: `${line.inset + 3}%`,
                   }}
                 >
                   <li
@@ -179,11 +185,13 @@ export function LineupField(props: LineupFieldProps): React.JSX.Element {
           dim={dim}
           empty="Every squad player is picked."
         />
-        <p className="px-3 py-2 text-xs text-muted-foreground">
-          {editable
-            ? 'Select a player, then a highlighted spot here or in the table.'
-            : 'This lineup is locked for the round.'}
-        </p>
+        {props.viewOnly ? null : (
+          <p className="px-4 py-2 text-xs text-muted-foreground">
+            {editable
+              ? 'Select a player, then a highlighted spot here or in the table.'
+              : 'This lineup is locked for the round.'}
+          </p>
+        )}
       </div>
     </section>
   );

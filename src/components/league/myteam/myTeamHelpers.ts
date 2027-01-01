@@ -111,8 +111,15 @@ export interface MyTeamData {
     startsAt: string | null;
     lockAt: string | null;
     lockState: LockState;
+    matchupId?: string | null;
     opponent: { id: string; teamName: string } | null;
   } | null;
+}
+
+/** Another coach's team, shown with nothing to change and a Trade button for each player. */
+export interface ViewedTeam {
+  memberId: string;
+  teamName: string;
 }
 
 /** What the manager is in the middle of: moving a lineup player, filling a spot, or placing a bench player. */
@@ -183,9 +190,10 @@ export function formatWhen(value: string | null | undefined, timeZone?: string):
   return formatLeagueTime(date, timeZone);
 }
 
+/** Always one decimal, so a column's numbers line up. */
 export function formatStat(value: number | null | undefined): string {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '–';
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+  return value.toFixed(1);
 }
 
 export { ordinal };

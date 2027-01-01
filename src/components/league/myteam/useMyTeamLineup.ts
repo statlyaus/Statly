@@ -11,6 +11,7 @@ import {
   type MyTeamData,
   normalizeSlots,
   type SaveState,
+  type ViewedTeam,
   type Selection,
   serialize,
   toAssignments,
@@ -43,11 +44,14 @@ export function useMyTeamLineup({
   leagueId,
   currentUserId,
   timeZone,
+  viewedTeam,
   onUnsavedChange,
 }: {
   leagueId: string;
   currentUserId?: string;
   timeZone?: string;
+  /** Leave it out for the viewer's own team. */
+  viewedTeam?: ViewedTeam;
   /** Told how many changes are not confirmed, so the league page can ask before leaving. */
   onUnsavedChange?: (changes: number) => void;
 }) {
@@ -95,13 +99,18 @@ export function useMyTeamLineup({
     return () => window.clearInterval(timer);
   }, [data]);
 
+  const viewedMemberId = viewedTeam?.memberId;
   useEffect(() => {
     const controller = new AbortController();
+    const team = viewedMemberId ? `?memberId=${encodeURIComponent(viewedMemberId)}` : '';
+    const failed = viewedMemberId
+      ? 'This team could not be loaded.'
+      : 'Your team could not be loaded.';
     setIsLoading(true);
     setLoadError(null);
     setSelection(null);
     authenticatedFetch(
-      `/api/leagues/${encodeURIComponent(leagueId)}/lineups/${requestedRound}`,
+      `/api/leagues/${encodeURIComponent(leagueId)}/lineups/${requestedRound}${team}`,
       { signal: controller.signal },
       currentUserId
     )
@@ -112,7 +121,7 @@ export function useMyTeamLineup({
           error?: string;
         } | null;
         if (!response.ok || !payload?.success || !payload.data) {
-          throw new Error(payload?.error ?? 'Your team could not be loaded.');
+          throw new Error(payload?.error ?? failed);
         }
         const next = payload.data;
         const nextAssignments = toAssignments(next.players ?? []);
@@ -148,13 +157,13 @@ export function useMyTeamLineup({
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        setLoadError(error instanceof Error ? error.message : 'Your team could not be loaded.');
+        setLoadError(error instanceof Error ? error.message : failed);
       })
       .finally(() => {
         if (!controller.signal.aborted) setIsLoading(false);
       });
     return () => controller.abort();
-  }, [leagueId, currentUserId, requestedRound, reloadKey]);
+  }, [leagueId, currentUserId, requestedRound, reloadKey, viewedMemberId]);
 
   const spots = useMemo(
     () => (data ? buildMyTeamSpots(normalizeSlots(data.lineupSlots), data.interchangeSlots) : []),
@@ -171,7 +180,7 @@ export function useMyTeamLineup({
     [data]
   );
   const lockState = data?.context?.lockState ?? null;
-  const editable = isOpen(data);
+  const editable = !viewedTeam && isOpen(data);
   const round = data?.requestedRound ?? null;
   const summary = summarizeLineup(assignments, spots);
   const selectedIds = new Set(assignments.map((assignment) => assignment.playerId));
@@ -371,6 +380,7 @@ export function useMyTeamLineup({
     leagueId,
     currentUserId,
     timeZone,
+    viewedTeam,
     requestedRound,
     setRequestedRound,
     data,

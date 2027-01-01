@@ -8,13 +8,13 @@ import type { MyTeamPanelState } from './LeagueMyTeamPanel';
 
 /** Heading, round state and the round switcher. */
 export function MyTeamHeader({ team }: { team: MyTeamPanelState }): React.JSX.Element {
-  const { data, isLoading, now, round, rounds, roundIndex, goToRound } = team;
+  const { data, isLoading, now, round, rounds, roundIndex, goToRound, viewedTeam } = team;
 
   return (
     <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h2 id="my-team-heading" className="heading-section text-foreground">
-          My team
+        <h2 id="my-team-heading" className="heading-section break-words text-foreground">
+          {viewedTeam?.teamName ?? 'My team'}
         </h2>
         <p className="text-sm text-muted-foreground">
           {data?.context

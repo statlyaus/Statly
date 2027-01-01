@@ -393,6 +393,9 @@ hairlines separate the groups inside. A whole form or page is never one card. A 
 
 - Rows are 44px, or 32px compact on desktop, split by hairlines and never stripes.
 - Numbers are right-aligned under matching headers, with fixed decimals per column. Nothing is centred.
+- On a wide screen the spare width goes to the number columns, so a name stays near its button.
+- Cards side by side have headers of one height, and a bar along the foot of a page runs its full width:
+  `data-page-bar` lifts the chat button above it.
 - The header sticks past one screen, the identity column sticks on sideways scroll, and the overflow
   has a visible cue.
 - Short headers use `<abbr title="…">`. The default sort is the most important value. A sortable header

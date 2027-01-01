@@ -16,6 +16,7 @@ import { compareCategoryValues } from '@/lib/leagues/categoryDirections';
 import { cn } from '@/lib/utils';
 import type { LeagueCategoryColumnDto } from '@/types/leaguePlayerStats';
 
+import { matchCentreHref } from '../standings/standingsFormat';
 import {
   describeRecord,
   formatWhen,
@@ -73,9 +74,11 @@ export function MatchupStrip({
             logoFraming={opponent.logoFraming}
           />
           <Link
-            href={`/leagues/${encodeURIComponent(leagueId)}?tab=matchups${
-              data.requestedRound ? `&round=${encodeURIComponent(String(data.requestedRound))}` : ''
-            }`}
+            href={matchCentreHref(
+              leagueId,
+              data.requestedRound,
+              data.context?.matchupId ?? undefined
+            )}
             className={`inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-cut px-2 text-sm font-semibold text-foreground hover:bg-muted ${focusOutline}`}
           >
             Matchup
@@ -110,6 +113,7 @@ export function ReadinessRow({
   noFitSlots,
   onGoToRound,
   timeZone,
+  viewOnly = false,
 }: {
   leagueId: string;
   data: MyTeamData;
@@ -127,6 +131,8 @@ export function ReadinessRow({
   onFill: () => void;
   onGoToRound: (round: number) => void;
   timeZone?: string;
+  /** Another coach's team. */
+  viewOnly?: boolean;
 }): React.JSX.Element {
   const lockState = data.context?.lockState ?? null;
   const flagged = data.rosterPlayers.filter(
@@ -154,21 +160,34 @@ export function ReadinessRow({
     );
   } else status = <StatusDot tone="good" label="Ready" />;
 
-  const saveText = dirty
-    ? 'Changes not confirmed'
-    : saveState.kind === 'saved'
-      ? `Confirmed ${saveState.at.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}`
-      : data.savedRound
-        ? 'Confirmed'
-        : null;
+  const saveText = viewOnly
+    ? null
+    : dirty
+      ? 'Changes not confirmed'
+      : saveState.kind === 'saved'
+        ? `Confirmed ${saveState.at.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}`
+        : data.savedRound
+          ? 'Confirmed'
+          : null;
 
   const notes: string[] = [];
   if (lockState === 'TIMING_UNAVAILABLE') {
     notes.push(
-      "Official AFL match times aren't available right now, so we can't tell which players have started. Changes are paused until they're back."
+      `Official AFL match times aren't available right now, so we can't tell which players have started.${viewOnly ? '' : " Changes are paused until they're back."}`
     );
   }
-  if (!data.savedRound && data.defaultSource === 'CARRIED') {
+  if (viewOnly && !data.savedRound && data.defaultSource) {
+    const started =
+      lockState === 'LOCKED' ||
+      Boolean(data.context?.startsAt && new Date(data.context.startsAt) <= new Date());
+    notes.push(
+      started
+        ? 'No lineup is saved for this round. This is a guess from the squad they have now.'
+        : data.defaultSource === 'CARRIED'
+          ? `Not confirmed yet. This is their Round ${data.carriedFromRound ?? data.requestedRound - 1} team, gaps filled by position.`
+          : 'Not confirmed yet. This is picked by position from their fit players.'
+    );
+  } else if (!data.savedRound && data.defaultSource === 'CARRIED') {
     notes.push(
       `Default: your Round ${data.carriedFromRound ?? data.requestedRound - 1} team, gaps filled by position. Used automatically unless you change it.`
     );
@@ -239,7 +258,8 @@ export function ReadinessRow({
               Fill empty spots
             </button>
           ) : null}
-          {!editable &&
+          {!viewOnly &&
+          !editable &&
           firstEditableRound !== null &&
           firstEditableRound !== data.requestedRound ? (
             <button

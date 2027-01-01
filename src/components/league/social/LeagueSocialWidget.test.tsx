@@ -109,7 +109,7 @@ describe('LeagueSocialWidget', () => {
       'size-14',
       'rounded-cut-float',
       'shadow-hard',
-      'bottom-[calc(1.5rem+env(safe-area-inset-bottom))]',
+      'bottom-[calc(1.5rem+env(safe-area-inset-bottom)+var(--page-bar))]',
       'right-[calc(1.5rem+env(safe-area-inset-right))]',
       'bg-product-accent'
     );

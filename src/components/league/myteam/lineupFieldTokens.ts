@@ -74,7 +74,7 @@ export function createTokenViews(props: TokenViewSource) {
     const injury = injuryState(player);
     const state = [
       locked ? 'locked' : null,
-      player?.departed ? 'left your squad' : null,
+      player?.departed ? 'left the squad' : null,
       player?.bye ? 'bye' : null,
       injury?.text,
       outOfPosition ? 'out of position' : null,

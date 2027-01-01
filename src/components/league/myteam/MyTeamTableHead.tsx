@@ -19,17 +19,20 @@ export function TableHead({ statColumns }: { statColumns: LeaguePlayerStatDatase
           scope="col"
           className={cn(
             tableStyles.th,
-            'sticky left-[4.5rem] z-10 bg-muted py-2 pl-0 pr-2 shadow-[1px_0_0_0_var(--border)]'
+            'sticky left-[4.5rem] z-10 w-[8.5rem] bg-muted py-2 pl-0 pr-2 sm:w-[10.5rem] 2xl:w-64 shadow-[1px_0_0_0_var(--border)]'
           )}
         >
           Player
         </th>
-        <th scope="col" className={cn(tableStyles.th, 'w-44 px-2 py-2 max-sm:w-36')}>
+        <th scope="col" className={cn(tableStyles.th, 'w-[10.25rem] px-2 py-2 max-sm:w-36')}>
           <span className="sr-only">Action</span>
         </th>
         <th
           scope="col"
-          className={cn(tableStyles.th, 'hidden w-32 whitespace-nowrap px-3 py-2 sm:table-cell')}
+          className={cn(
+            tableStyles.th,
+            'hidden w-[5.25rem] whitespace-nowrap px-2 py-2 sm:table-cell'
+          )}
         >
           <abbr title="Opponent" className="no-underline">
             Opp
@@ -42,7 +45,7 @@ export function TableHead({ statColumns }: { statColumns: LeaguePlayerStatDatase
             className={cn(
               tableStyles.th,
               tableStyles.number,
-              'w-[4.25rem] whitespace-nowrap px-3 py-2 last:pr-4'
+              'whitespace-nowrap px-1.5 py-2 last:w-16 last:pr-4 2xl:last:w-auto'
             )}
           >
             <abbr

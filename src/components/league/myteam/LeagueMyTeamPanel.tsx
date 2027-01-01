@@ -9,6 +9,7 @@ import { MyTeamBenchTable } from './MyTeamBenchTable';
 import { MyTeamHeader } from './MyTeamHeader';
 import { MyTeamLineupTable } from './MyTeamLineupTable';
 import { MyTeamSaveBar } from './MyTeamSaveBar';
+import type { ViewedTeam } from './myTeamHelpers';
 import { useMyTeamFieldActions } from './useMyTeamFieldActions';
 import { useMyTeamLineup } from './useMyTeamLineup';
 
@@ -21,10 +22,12 @@ export function LeagueMyTeamPanel(props: {
   /** The league's IANA timezone; the lineup lock time is shown in it. */
   timeZone?: string;
   draftCompleted?: boolean;
+  /** Another coach's team, to look at and trade with. */
+  viewedTeam?: ViewedTeam;
   onNavigate?: (tab: 'draft' | 'waivers') => void;
   onUnsavedChange?: (changes: number) => void;
 }): React.JSX.Element {
-  const { draftCompleted = false, onNavigate } = props;
+  const { draftCompleted = false, onNavigate, viewedTeam } = props;
   const lineup = useMyTeamLineup(props);
   const actions = useMyTeamFieldActions(lineup);
   const team: MyTeamPanelState = { ...lineup, ...actions };
@@ -87,7 +90,7 @@ export function LeagueMyTeamPanel(props: {
           role="status"
           className="border border-border bg-card px-4 py-6 text-sm text-muted-foreground"
         >
-          Loading your team…
+          {viewedTeam ? 'Loading this team…' : 'Loading your team…'}
         </p>
       ) : null}
 
@@ -115,6 +118,7 @@ export function LeagueMyTeamPanel(props: {
               noFitSlots={editable ? noFitSlots : []}
               onGoToRound={(value) => goToRound(String(value))}
               timeZone={timeZone}
+              viewOnly={Boolean(viewedTeam)}
             />
             <MatchupComparisonDisclosure
               comparison={data.matchupComparison ?? null}
@@ -135,7 +139,11 @@ export function LeagueMyTeamPanel(props: {
 
           {data.rosterPlayers.length === 0 ? (
             <EmptyState
-              message="Your squad is empty. Players arrive through the draft, waivers and trades."
+              message={
+                viewedTeam
+                  ? 'This squad is empty.'
+                  : 'Your squad is empty. Players arrive through the draft, waivers and trades.'
+              }
               action={
                 onNavigate ? (
                   <button
@@ -151,14 +159,15 @@ export function LeagueMyTeamPanel(props: {
             />
           ) : (
             <>
-              <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,27rem)_minmax(0,1fr)]">
-                <div className="min-w-0 lg:sticky lg:top-20">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,23.5rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,27rem)_minmax(0,1fr)]">
+                <div className="min-w-0">
                   <LineupField
                     spots={spots}
                     assignments={assignments}
                     squadById={squadById}
                     bench={bench}
                     editable={editable}
+                    viewOnly={Boolean(viewedTeam)}
                     selectedSpotId={selection?.kind === 'spot' ? selection.spot.id : null}
                     selectedBenchId={selection?.kind === 'bench' ? selection.playerId : null}
                     isLocked={isPlayerLocked}
@@ -174,7 +183,7 @@ export function LeagueMyTeamPanel(props: {
                   <MyTeamLineupTable team={team} />
                   {data.departedPlayers?.length ? (
                     <p className="text-sm text-muted-foreground">
-                      Players marked “Left squad” were locked in when they left your team, so they
+                      Players marked “Left squad” were locked in when they left the team, so they
                       keep their spot for this round.
                     </p>
                   ) : null}

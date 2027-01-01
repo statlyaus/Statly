@@ -114,7 +114,7 @@ export default function LeagueSocialWidget({
           ? buttonStyles({ variant: 'ghost', className: 'relative size-11 px-0' })
           : cn(
               buttonStyles({ variant: 'primary' }),
-              'fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-[calc(1.5rem+env(safe-area-inset-right))] z-40 size-14 rounded-cut-float px-0 shadow-hard print:hidden'
+              'fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom)+var(--page-bar))] right-[calc(1.5rem+env(safe-area-inset-right))] z-40 size-14 rounded-cut-float px-0 shadow-hard print:hidden'
             )
       }
     >

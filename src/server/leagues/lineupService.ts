@@ -77,6 +77,8 @@ export interface MemberLineupRoundContext {
   fallbackLockAt: Date | null;
   lockAt: Date | null;
   lockState: 'OPEN' | 'LOCKED' | 'PUBLISHED_PENDING' | 'NO_MATCHUP';
+  /** This team's matchup in the round, so a link to it opens theirs and not the viewer's. */
+  matchupId?: string | null;
   opponent: { id: string; teamName: string } | null;
 }
 
@@ -377,6 +379,7 @@ export async function loadMemberLineupRoundContext({
     fallbackLockAt: competitionRound.fallbackLockAt,
     lockAt,
     lockState,
+    matchupId: matchup?.id ?? null,
     opponent,
   };
 }
@@ -903,17 +906,20 @@ export async function synchronizeLineupPlayerLocks({
   players,
   gameStartsByPlayerId,
   now = new Date(),
+  persist = true,
 }: {
   players: readonly Pick<PersistedLineupPlayer, 'id' | 'playerId' | 'lockedAt'>[];
   gameStartsByPlayerId: ReadonlyMap<string, Date>;
   now?: Date;
+  /** False works the locks out without storing them, for a coach looking at someone else's team. */
+  persist?: boolean;
 }) {
   const effectiveLocksByPlayerId = new Map<string, Date>();
   const updates: Promise<unknown>[] = [];
 
   for (const player of players) {
     if (isStaleLock(player, gameStartsByPlayerId, now)) {
-      updates.push(clearStaleLock(prisma, player));
+      if (persist) updates.push(clearStaleLock(prisma, player));
       continue;
     }
     if (player.lockedAt) {
@@ -923,6 +929,7 @@ export async function synchronizeLineupPlayerLocks({
     const gameStartsAt = gameStartsByPlayerId.get(player.playerId);
     if (!isLineupPlayerLocked(gameStartsAt, now) || !gameStartsAt) continue;
     effectiveLocksByPlayerId.set(player.playerId, gameStartsAt);
+    if (!persist) continue;
     updates.push(
       prisma.leagueLineupPlayer.updateMany({
         where: { id: player.id, lockedAt: null },
@@ -939,10 +946,13 @@ export async function loadMemberLineup({
   leagueId,
   memberId,
   round,
+  persist = true,
 }: {
   leagueId: string;
   memberId: string;
   round: number;
+  /** False leaves old BENCH rows as they are stored, for a coach looking at someone else's team. */
+  persist?: boolean;
 }) {
   return prisma.$transaction(async (tx) => {
     const seasonId = await requireActiveSeasonId(tx, leagueId);
@@ -959,7 +969,7 @@ export async function loadMemberLineup({
       },
     };
     const lineup = await tx.leagueLineup.findUnique(query);
-    if (!lineup?.players.some((player) => player.slot === 'BENCH')) return lineup;
+    if (!persist || !lineup?.players.some((player) => player.slot === 'BENCH')) return lineup;
 
     await normalizePersistedBenchAssignments(tx, lineup.players);
     return tx.leagueLineup.findUnique(query);

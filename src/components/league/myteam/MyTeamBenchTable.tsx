@@ -37,7 +37,7 @@ export function MyTeamBenchTable({
       aria-labelledby="my-team-bench-heading"
       className="overflow-hidden border border-border bg-card"
     >
-      <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-4 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border min-h-[3.25rem] px-4 py-2">
         <h3 id="my-team-bench-heading" className="heading-card text-foreground">
           Bench
         </h3>
@@ -87,7 +87,7 @@ export function MyTeamBenchTable({
                     <td
                       className={cn(
                         tableStyles.td,
-                        'sticky left-0 z-10 py-0 pl-4 pr-2',
+                        'sticky left-0 z-10 bg-clip-padding py-0 pl-4 pr-2',
                         isSelected ? 'bg-accent' : 'bg-card'
                       )}
                     >
@@ -98,7 +98,7 @@ export function MyTeamBenchTable({
                     <td
                       className={cn(
                         tableStyles.td,
-                        'sticky left-[4.5rem] z-10 py-1.5 pl-0 pr-2 shadow-[1px_0_0_0_var(--border)]',
+                        'sticky left-[4.5rem] z-10 bg-clip-padding py-1.5 pl-0 pr-2 shadow-[1px_0_0_0_var(--border)]',
                         isSelected ? 'bg-accent' : 'bg-card'
                       )}
                     >
@@ -130,7 +130,7 @@ export function MyTeamBenchTable({
                     <td
                       className={cn(
                         tableStyles.td,
-                        'hidden whitespace-nowrap px-3 py-0 sm:table-cell'
+                        'hidden whitespace-nowrap px-2 py-0 sm:table-cell'
                       )}
                     >
                       <OpponentCell player={player} locked={locked} />
@@ -141,7 +141,7 @@ export function MyTeamBenchTable({
                         className={cn(
                           tableStyles.td,
                           tableStyles.number,
-                          'whitespace-nowrap px-3 py-0 text-sm text-foreground last:pr-4'
+                          'whitespace-nowrap px-1.5 py-0 text-sm text-foreground last:pr-4'
                         )}
                       >
                         {formatStat(statsById[player.playerId]?.values[column.key])}

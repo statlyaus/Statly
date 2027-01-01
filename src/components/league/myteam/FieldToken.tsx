@@ -29,7 +29,7 @@ export function StripRow({
 }): React.JSX.Element | null {
   if (views.length === 0 && !empty) return null;
   return (
-    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2 max-md:gap-1 px-3 py-2">
+    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2 max-md:gap-1 px-4 py-2">
       <div>
         <h4 className="text-xs font-semibold text-foreground">{title}</h4>
         <p className="text-[0.6875rem] text-muted-foreground">{note}</p>

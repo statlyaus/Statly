@@ -643,7 +643,7 @@ describe('LeagueMyTeamPanel', () => {
     expect(within(row).getAllByText('Locked').length).toBeGreaterThan(0);
     expect(within(row).queryByRole('button')).toBeNull();
     expect(
-      screen.getByRole('button', { name: 'DEF 1: Dee Fender, locked, left your squad' })
+      screen.getByRole('button', { name: 'DEF 1: Dee Fender, locked, left the squad' })
     ).toBeDisabled();
     expect(screen.queryByRole('row', { name: 'Bench: Dee Fender' })).toBeNull();
   });
@@ -861,7 +861,7 @@ describe('LeagueMyTeamPanel', () => {
     // Confirmed lineup: only def-1 is on field (def-2 in INTERCHANGE is excluded).
     const totalRow = () => lineupTable.getByRole('row', { name: /On-field total/i });
     const statCells = () => within(totalRow()).getAllByRole('cell').slice(2);
-    expect(statCells().map((cell) => cell.textContent)).toEqual(['1', '3', '80.0%']);
+    expect(statCells().map((cell) => cell.textContent)).toEqual(['1.0', '3.0', '80.0%']);
 
     // Filling empty spots makes lineup dirty and updates pooled DE% (40/55 = 72.7%) + deltas.
     fireEvent.click(screen.getByRole('button', { name: 'Fill empty spots' }));
@@ -874,7 +874,7 @@ describe('LeagueMyTeamPanel', () => {
 
     // Discarding removes the unconfirmed deltas and restores the confirmed totals.
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-    expect(statCells().map((cell) => cell.textContent)).toEqual(['1', '3', '80.0%']);
+    expect(statCells().map((cell) => cell.textContent)).toEqual(['1.0', '3.0', '80.0%']);
   });
 
   it('compares starter averages against the opponent in a disclosure and updates W/L/D chips live on swap', async () => {
@@ -1047,5 +1047,34 @@ describe('LeagueMyTeamPanel', () => {
     );
     expect(compareTable.getByText('Goals: won')).toBeInTheDocument();
     expect(compareTable.getByText('Clangers: drawn')).toBeInTheDocument();
+  });
+});
+
+describe('another coach’s team', () => {
+  it('shows their lineup with a Trade link for each player and nothing to change', async () => {
+    authenticatedFetchMock.mockReset();
+    authenticatedFetchMock.mockImplementation(() =>
+      respond(payload({ savedRound: null, defaultSource: 'AUTO' }))
+    );
+    render(
+      <LeagueMyTeamPanel
+        leagueId="league-1"
+        currentUserId="user-1"
+        viewedTeam={{ memberId: 'member-2', teamName: 'Hard Ball Gets' }}
+      />
+    );
+
+    expect(await screen.findByRole('link', { name: 'Trade for Dee Fender' })).toHaveAttribute(
+      'href',
+      '/leagues/league-1/trades?playerId=def-1&ownerMemberId=member-2'
+    );
+    expect(screen.getByRole('link', { name: 'Trade for Back Pocket' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Hard Ball Gets' })).toBeInTheDocument();
+    expect(authenticatedFetchMock.mock.calls[0][0]).toContain('?memberId=member-2');
+    for (const name of [/^Move /, /^Drop /, /^Add /, /Fill empty/, /Replace bye/, /^Set Round/]) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+    expect(screen.getByText(/Not confirmed yet/)).toBeInTheDocument();
+    expect(screen.queryByText(/your/i)).not.toBeInTheDocument();
   });
 });
