@@ -55,7 +55,7 @@ export function formatLeagueMemberJoinedAt(value: string): string {
 export function getTeamInitials(teamName: string): string {
   const initials = teamName
     .split(/\s+/)
-    .filter(Boolean)
+    .filter((word) => /[\p{L}\p{N}]/u.test(word))
     .slice(0, 2)
     .map((word) => word[0]?.toUpperCase())
     .join('');

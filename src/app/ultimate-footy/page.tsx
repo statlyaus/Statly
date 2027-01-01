@@ -8,7 +8,7 @@ import { STATLY_FANTASY_ORIGIN } from '@/lib/statlyOrigins';
 export const metadata: Metadata = publicPageMetadata({
   title: 'Move your Ultimate Footy league to Statly',
   description:
-    'Paste your ladder to see your Ultimate Footy league on Statly, free. Coaches claim their own team from one invite link, and keepers come too.',
+    'Ultimate Footy lists category leagues at $20 a team. Statly is free. Paste your ladder and each coach claims their team from one invite link.',
   path: `${STATLY_FANTASY_ORIGIN}/ultimate-footy`,
 });
 

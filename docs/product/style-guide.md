@@ -171,7 +171,8 @@ rule still applies unless the last column says otherwise.
 | Home Season by season chart        | `data-illustration`   | Bars in the winning club's guernsey with a 2px ink edge. A projected year keeps full colour, with a dashed cobalt edge and the word "projected"                  |
 | AFL scores (`ClubGuernsey`)        | `data-illustration`   | The club's drawn guernsey beside its name on the fixture pages, the home score strip and the tipping hub's round. Words sit off the club colours                 |
 | Home Trades worth a look strip     | `data-illustration`   | Four round lockups with both clubs' guernseys and a cobalt PAV line. Words sit off the club colours                                                              |
-| Club trades, method, move jumpers  | `data-illustration`   | Rendered guernseys of all 18 clubs (`public/brand/jumpers`), with no logo or text on them. A club's name or net always sits beside its jumper, never on it       |
+| Club trades, method jumpers        | `data-illustration`   | Rendered guernseys of all 18 clubs (`public/brand/jumpers`), with no logo or text on them. A club's name or net always sits beside its jumper, never on it       |
+| Move page draft board              | `data-illustration`   | Jumpers of all 18 clubs in pen and coloured pencil (`SketchJumper`), 40px wide, always beside the player's name and club                                         |
 | Masthead, sign-in panel, wins deck | `data-illustration`   | Line drawings and round shapes, no club colour on text                                                                                                           |
 | Google and Facebook marks          | `data-provider-logo`  | Their owners' colours on the mark only, not the button                                                                                                           |
 
@@ -227,7 +228,8 @@ A heading takes one of four sizes from `src/index.css` and never sets its own at
   corners). Interactive controls (`rounded-cut` on buttons, chips, toggles, pagination and fields)
   use a clean 6px corner; floating overlays (`rounded-cut-float` on menus, dialogs, popovers,
   toasts and tooltips) use 8px. Never pills on text buttons or oversized card radii above 8px.
-  Hand-drawn wobble stays in the Sherrin wordmark, MCG art, marker accents and story collages, not
+  Hand-drawn wobble stays in the Sherrin wordmark, MCG art, marker accents, story collages and sketch
+  jumpers, not
   form controls.
 - **Elevation:** Page cards stay flat. Floating overlays lift cleanly with soft editorial elevation
   (`shadow-hard` under light panels, `shadow-hard-cobalt` under ink panels). Dialogs sit on a 60%

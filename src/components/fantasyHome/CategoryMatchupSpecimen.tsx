@@ -52,12 +52,7 @@ const OUTCOME_META = {
   draw: { letter: 'D', label: 'Drawn' },
 } as const;
 
-export function CategoryMatchupSpecimen({
-  teams: [you, opponent] = ['Fitzroy Press', 'Northern Rovers'],
-}: {
-  /** Your side, then the opponent. */
-  readonly teams?: readonly [string, string];
-}) {
+export function CategoryMatchupSpecimen() {
   const [scoringMode, setScoringMode] = useState<ScoringMode>('each-category');
 
   const wins = ORDERED_ROWS.filter((row) => rowOutcome(row) === 'win').length;
@@ -67,7 +62,7 @@ export function CategoryMatchupSpecimen({
   const ladderSummary =
     scoringMode === 'each-category'
       ? `Adds ${wins}–${losses}–${draws} straight to the ladder`
-      : `Awards 1–0 to ${you} for winning the matchup`;
+      : 'Awards 1–0 to Fitzroy Press for winning the matchup';
 
   return (
     <section
@@ -87,8 +82,8 @@ export function CategoryMatchupSpecimen({
 
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
           <div className="border-t-4 border-t-primary pt-2">
-            <p className="font-display text-base font-extrabold leading-tight break-words text-foreground sm:text-lg">
-              {you}
+            <p className="font-display text-base font-extrabold leading-tight text-foreground sm:text-lg">
+              Fitzroy Press
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">Your side</p>
           </div>
@@ -96,15 +91,15 @@ export function CategoryMatchupSpecimen({
           <div className="px-2 text-center">
             <p
               className="font-display text-3xl font-black leading-none tracking-tight text-foreground tabular-nums sm:text-4xl"
-              aria-label={`${you} ${wins}, ${opponent} ${losses}, ${draws} drawn`}
+              aria-label={`Fitzroy Press ${wins}, Northern Rovers ${losses}, ${draws} drawn`}
             >
               {wins}–{losses}–{draws}
             </p>
           </div>
 
           <div className="border-t-4 border-t-foreground pt-2 text-right">
-            <p className="font-display text-base font-extrabold leading-tight break-words text-foreground sm:text-lg">
-              {opponent}
+            <p className="font-display text-base font-extrabold leading-tight text-foreground sm:text-lg">
+              Northern Rovers
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">Opponent</p>
           </div>
@@ -140,7 +135,7 @@ export function CategoryMatchupSpecimen({
       <div className="overflow-x-auto">
         <table className={tableStyles.table}>
           <caption className="sr-only">
-            Sample 9-category AFL fantasy matchup between {you} and {opponent}
+            Sample 9-category AFL fantasy matchup between Fitzroy Press and Northern Rovers
           </caption>
           <thead>
             <tr className={tableStyles.headRow}>
@@ -148,12 +143,10 @@ export function CategoryMatchupSpecimen({
                 Category
               </th>
               <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'px-3 py-2.5')}>
-                <span className="ml-auto line-clamp-2 max-w-16 break-words sm:max-w-28">{you}</span>
+                Fitzroy
               </th>
               <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'px-3 py-2.5')}>
-                <span className="ml-auto line-clamp-2 max-w-16 break-words sm:max-w-28">
-                  {opponent}
-                </span>
+                Northern
               </th>
               <th scope="col" className={cn(tableStyles.th, 'px-4 py-2.5 text-right')}>
                 Result

@@ -9,12 +9,12 @@ import { MOST_TEAMS, UltimateFootyMovePage } from '@/components/fantasyHome/Ulti
 import { decodeMigrationImportHash } from '@/lib/leagues/migrationImportHash';
 
 const pasteLadder = (text: string) =>
-  fireEvent.change(screen.getByRole('textbox', { name: 'Your ladder' }), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Last season’s ladder' }), {
     target: { value: text },
   });
 const createLinks = () =>
   within(screen.getByRole('main')).getAllByRole('link', {
-    name: /^(Create your league|Bring \d+ teams across)$/,
+    name: /^(Create your league|Create a league with these \d+ teams)$/,
   });
 
 describe('the page for leagues moving from Ultimate Footy', () => {
@@ -29,7 +29,11 @@ describe('the page for leagues moving from Ultimate Footy', () => {
       expect(link).toHaveAttribute('href', '/register?next=%2Fleagues%2Fnew');
     }
     expect(screen.getByText(/not connected to Ultimate Footy/)).toBeVisible();
-    expect(screen.getByText('Results and ladders from past seasons')).toBeVisible();
+    expect(screen.getByText(/Older results stay on Ultimate Footy/)).toBeVisible();
+    // What the league would pay, worked out from its own team count.
+    expect(screen.getByRole('region', { name: 'Sample league' })).toHaveTextContent(
+      'Ultimate Footy, 8 teams at $20$160Statly$0'
+    );
   });
 
   it('redraws the league in the pasted teams and takes them through sign-up and sign-in', () => {
@@ -41,16 +45,17 @@ describe('the page for leagues moving from Ultimate Footy', () => {
     const sheet = screen.getByRole('region', { name: 'Your league' });
     expect(
       within(sheet)
-        .getAllByRole('listitem')
-        .map((row) => row.textContent)
-    ).toEqual(['1BallersPremierLachie', '2Third ManTommo', '3SpoonersSpoonBazza']);
+        .getAllByRole('row')
+        .map((row) => row.childElementCount)
+    ).toEqual([3, 3, 3, 3]);
+    expect(within(sheet).getByRole('row', { name: /^1 .*Ballers Premier Lachie$/ })).toBeVisible();
+    expect(within(sheet).getByRole('row', { name: /^3 .*Spooners Spoon Bazza$/ })).toBeVisible();
     const board = screen.getByRole('table', { name: /Sample draft board/ });
     expect(
       within(board)
         .getAllByRole('columnheader')
         .map((header) => header.textContent)
     ).toEqual(['Ballers', 'Third Man', 'Spooners']);
-    expect(screen.getByRole('table', { name: /between Ballers and Third Man/ })).toBeVisible();
 
     for (const link of [...createLinks(), screen.getByRole('link', { name: 'Sign in' })]) {
       const { hash } = new URL(link.getAttribute('href')!, 'https://fantasy.statly.com.au');
@@ -79,7 +84,9 @@ describe('the page for leagues moving from Ultimate Footy', () => {
     expect(sheet).toHaveTextContent('18 teams');
     expect(sheet).toHaveTextContent('and 9 more');
     expect(screen.getByText(/up to 18 teams/)).toBeVisible();
-    for (const link of createLinks()) expect(link).toHaveTextContent('Bring 18 teams across');
+    expect(screen.getByText(/These are your first 8 teams/)).toBeVisible();
+    for (const link of createLinks())
+      expect(link).toHaveTextContent('Create a league with these 18 teams');
   });
 
   it('lets the visitor make two draft picks, with the snake coming back to them', () => {
@@ -103,10 +110,40 @@ describe('the page for leagues moving from Ultimate Footy', () => {
     ).toHaveFocus();
     const drafted = within(board)
       .getAllByRole('cell')
-      .map((td) => td.textContent!.replace(/^[\d.]+(Keeper)?/, ''));
+      .map((td) => td.textContent!.replace(/^[\d.]+/, ''))
+      .filter(Boolean);
+    expect(drafted).toHaveLength(24);
     expect(new Set(drafted).size).toBe(24);
 
     fireEvent.click(screen.getByRole('button', { name: 'Start again' }));
     expect(cell(2, 1)).toHaveTextContent('On the clock');
+    expect(screen.getByRole('heading', { name: 'Third Man Up to pick' })).toHaveFocus();
+  });
+
+  it('counts a part-numbered ladder down instead of repeating a place', () => {
+    render(<UltimateFootyMovePage homeHref="/" />);
+    pasteLadder('Ballers - Lachie\n1. Third Man - Tommo\nSpooners - Bazza');
+    const rows = within(screen.getByRole('region', { name: 'Your league' })).getAllByRole('row');
+    expect(rows.slice(1).map((row) => within(row).getAllByRole('cell')[0]!.textContent)).toEqual([
+      '1',
+      '2',
+      '3',
+    ]);
+  });
+
+  it('drafts for a league of two', () => {
+    render(<UltimateFootyMovePage homeHref="/" />);
+    pasteLadder('1. Ballers - Lachie\n2. Spooners - Bazza');
+    fireEvent.click(screen.getAllByRole('button', { name: /^Draft / })[0]!);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Draft / })[0]!);
+    expect(screen.getByRole('heading', { name: /^Spooners took / })).toBeVisible();
+  });
+
+  it('says what a league gives up as well as what it gets', () => {
+    render(<UltimateFootyMovePage homeHref="/" />);
+    const table = screen.getByRole('table', { name: /Ultimate Footy and Statly/ });
+    expect(within(table).getByRole('row', { name: 'Price $20 a team Free' })).toBeVisible();
+    expect(within(table).getByRole('row', { name: 'Captains Yes No' })).toBeVisible();
+    expect(screen.getByText(/ultimatefooty\.com\.au, 1 January 2027/)).toBeVisible();
   });
 });

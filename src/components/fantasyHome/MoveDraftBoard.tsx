@@ -3,15 +3,15 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 
-import { badgeStyles, buttonStyles, focusOutline } from '@/components/ui/controlStyles';
-import { JumperImage } from '@/components/ui/PremadeImage';
+import { SketchJumper } from '@/components/fantasyHome/SketchJumper';
+import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 import { cn } from '@/lib/utils';
 
 type Player = readonly [name: string, club: string, position: string];
 
 /** More columns than this would be too narrow for a player's name. */
-const COLUMNS = 8;
+export const COLUMNS = 8;
 const ROUNDS = [1, 2, 3] as const;
 /** The visitor picks second from the left, so the snake comes back to them after two picks. */
 const YOURS = 1;
@@ -49,7 +49,6 @@ const POOL: readonly Player[] = [
   ['Nick Larkey', 'North Melbourne', 'FWD'],
 ];
 
-const jumper = (club: string) => `/brand/jumpers/${club.toLowerCase().replaceAll(' ', '-')}.webp`;
 const shortName = (name: string) => name.replace(/^(.)\S*/, '$1.');
 const cellKey = (round: number, column: number) => `${round}-${column}`;
 
@@ -79,7 +78,7 @@ function PlayerLines({ player: [name, club, position] }: { readonly player: Play
       <span className="block truncate font-display text-[0.8125rem] font-bold leading-tight text-foreground">
         {shortName(name)}
       </span>
-      <span className="block text-[0.6875rem] text-muted-foreground">
+      <span className="block text-xs text-muted-foreground">
         <abbr title={club} className="no-underline">
           {getTeamAbbreviation(club)}
         </abbr>{' '}
@@ -96,50 +95,44 @@ export function MoveDraftBoard({ teams }: { readonly teams: readonly string[] })
   const columns = teams.slice(0, COLUMNS);
   const { picks, left, next } = playDraft(columns.length, yourPicks);
 
-  const draft = (player: Player) => {
-    setYourPicks([...yourPicks, player]);
-    // The player buttons go away with the last pick, so the result takes their focus.
-    if (yourPicks.length + 1 === YOUR_PICKS) statusRef.current?.focus();
+  // The player buttons change with every pick, so the line that says what happened takes the focus.
+  const choose = (nextPicks: readonly Player[]) => {
+    setYourPicks(nextPicks);
+    statusRef.current?.focus();
   };
 
   return (
     <div className="mt-6">
-      <div className="ground-tint p-4 sm:p-5 lg:flex lg:items-center lg:gap-8">
-        <div className="lg:w-64 lg:shrink-0">
+      <div className="ground-tint flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:px-5">
+        <div className="min-w-0">
           <h3
             ref={statusRef}
             tabIndex={-1}
-            aria-live="polite"
-            className="heading-card break-words outline-none"
+            className="heading-card text-balance break-words outline-none"
           >
             {next
-              ? `${columns[YOURS]}, you’re on the clock`
+              ? `${columns[YOURS]} to pick`
               : `${columns[YOURS]} took ${yourPicks.map(([name]) => shortName(name)).join(' and ')}`}
           </h3>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-0.5 text-sm text-muted-foreground" aria-live="polite">
             {next
-              ? `Pick ${yourPicks.length + 1} of ${YOUR_PICKS}. The other teams go after you.`
-              : 'A practice draft runs every round against the computer.'}
+              ? `Your pick ${yourPicks.length + 1} of ${YOUR_PICKS}`
+              : 'The practice draft fills a whole squad.'}
           </p>
         </div>
         {next ? (
-          <ul className="mt-4 grid flex-1 grid-cols-2 gap-2 lg:mt-0 lg:grid-cols-4">
-            {left.slice(0, ON_OFFER).map((player, index) => (
-              <li key={index}>
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:w-176 lg:shrink-0">
+            {left.slice(0, ON_OFFER).map((player) => (
+              <li key={player[0]}>
                 <button
                   type="button"
-                  onClick={() => draft(player)}
-                  className={buttonStyles({
-                    variant: 'outline',
-                    className: 'ground-white h-auto w-full justify-start gap-3 p-2 text-left',
-                  })}
+                  onClick={() => choose([...yourPicks, player])}
+                  className={cn(
+                    buttonStyles({ variant: 'outline' }),
+                    'ground-white h-auto w-full justify-start gap-3 px-3 py-2 text-left'
+                  )}
                 >
-                  <JumperImage
-                    src={jumper(player[1])}
-                    sizes="36px"
-                    data-illustration=""
-                    className="h-auto w-9 shrink-0"
-                  />
+                  <SketchJumper club={player[1]} className="w-10" />
                   <span className="min-w-0">
                     <span className="sr-only">Draft </span>
                     <PlayerLines player={player} />
@@ -149,13 +142,13 @@ export function MoveDraftBoard({ teams }: { readonly teams: readonly string[] })
             ))}
           </ul>
         ) : (
-          <div className="mt-4 flex flex-wrap gap-3 lg:mt-0">
+          <div className="flex flex-wrap gap-3">
             <Link href="/drafts/practice" className={buttonStyles({ variant: 'primary' })}>
               Try a practice draft
             </Link>
             <button
               type="button"
-              onClick={() => setYourPicks([])}
+              onClick={() => choose([])}
               className={buttonStyles({ variant: 'outline' })}
             >
               Start again
@@ -169,19 +162,20 @@ export function MoveDraftBoard({ teams }: { readonly teams: readonly string[] })
         aria-label="Sample draft board"
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Scrollable table needs a keyboard-scroll target.
         tabIndex={0}
-        className={cn('-mx-4 mt-4 overflow-x-auto px-2.5 sm:-mx-1.5 sm:px-0', focusOutline)}
+        className={cn('mt-4 overflow-x-auto border border-border', focusOutline)}
       >
-        <table className="w-full table-fixed border-separate border-spacing-1.5 text-left">
+        <table className="w-full table-fixed border-separate border-spacing-0 text-left">
           <caption className="sr-only">
             Sample draft board: a round of keepers, then two live
           </caption>
           <thead>
             <tr>
+              <td className="sticky left-0 z-10 w-20 border-b-2 border-foreground bg-background" />
               {columns.map((team, column) => (
                 <th
                   key={column}
                   scope="col"
-                  className="w-32 border-b-2 border-foreground px-1 pb-2 align-bottom font-display text-[0.8125rem] font-bold leading-tight break-words text-foreground lg:w-auto"
+                  className="w-30 border-b-2 border-foreground pl-[calc(0.625rem+1px)] pr-2.5 py-2.5 align-bottom font-display text-[0.8125rem] font-bold leading-tight break-words text-foreground lg:w-auto"
                 >
                   {team}
                 </th>
@@ -191,6 +185,12 @@ export function MoveDraftBoard({ teams }: { readonly teams: readonly string[] })
           <tbody>
             {ROUNDS.map((round) => (
               <tr key={round}>
+                <th
+                  scope="row"
+                  className="sticky left-0 z-10 bg-background px-2.5 py-2.5 align-top text-xs font-semibold text-muted-foreground [tr:not(:last-child)>&]:border-b [tr:not(:last-child)>&]:border-border"
+                >
+                  {round === 1 ? 'Keepers' : `Round ${round}`}
+                </th>
                 {columns.map((_, column) => {
                   // Snake order: the even rounds run back the other way.
                   const pick = round % 2 === 0 ? teams.length - column : column + 1;
@@ -201,38 +201,33 @@ export function MoveDraftBoard({ teams }: { readonly teams: readonly string[] })
                     <td
                       key={column}
                       className={cn(
-                        'h-44 rounded-cut border p-2 align-top',
-                        player && 'border-border bg-card',
-                        player && column === YOURS && round > 1 && 'ground-tint border-primary',
-                        isNext && 'ground-sun border-foreground',
-                        !player && !isNext && 'border-dashed border-input'
+                        'h-28 border-l border-border p-2.5 align-top [tr:not(:last-child)>&]:border-b',
+                        player && column === YOURS && round > 1 && 'ground-tint',
+                        isNext && 'ground-sun'
                       )}
                     >
-                      <div className="flex h-5 items-center justify-between text-[0.6875rem] tabular-nums">
-                        {round}.{pick}
-                        {round === 1 ? (
-                          <span className={badgeStyles({ tone: 'brand', size: 'xs' })}>Keeper</span>
+                      <div className="flex h-full flex-col justify-between">
+                        <div className="flex items-start justify-between gap-1 text-xs text-muted-foreground tabular-nums">
+                          {round}.{pick}
+                          {player ? (
+                            <SketchJumper
+                              key={player[0]}
+                              club={player[1]}
+                              className="w-10 animate-in fade-in duration-300 motion-reduce:animate-none"
+                            />
+                          ) : null}
+                        </div>
+                        {player ? (
+                          <div>
+                            <PlayerLines player={player} />
+                          </div>
+                        ) : null}
+                        {isNext ? (
+                          <p className="font-display text-[0.8125rem] font-bold leading-tight">
+                            On the clock
+                          </p>
                         ) : null}
                       </div>
-                      {player ? (
-                        <div
-                          key={player[0]}
-                          className="animate-in fade-in zoom-in-95 duration-300 motion-reduce:animate-none"
-                        >
-                          <JumperImage
-                            src={jumper(player[1])}
-                            sizes="52px"
-                            data-illustration=""
-                            className="mx-auto mb-1 mt-1 block h-auto w-13"
-                          />
-                          <PlayerLines player={player} />
-                        </div>
-                      ) : null}
-                      {isNext ? (
-                        <p className="mt-12 font-display text-base font-extrabold leading-tight">
-                          On the clock
-                        </p>
-                      ) : null}
                     </td>
                   );
                 })}
