@@ -275,8 +275,11 @@ export function useDirectMessages({
     }
   }, [linkedConversationId, showConversation, showInbox]);
 
+  const openRequestRef = useRef(0);
   const startConversationWithCoach = useCallback(
     async (recipient: DraftDirectRecipient) => {
+      // Asked for again before the answer came: only the last coach asked for is opened.
+      const request = (openRequestRef.current += 1);
       setOpeningCoach(true);
       setSubmitError(null);
       setListError(null);
@@ -291,8 +294,10 @@ export function useDirectMessages({
           currentUserId
         );
         const result = await readApiData<SocialConversationOpenResult>(response);
+        if (openRequestRef.current !== request) return;
         if (result.conversationId) {
           await loadConversations({ silent: true });
+          if (openRequestRef.current !== request) return;
           await openConversation(result.conversationId);
         } else {
           setActiveConversationId(null);
@@ -300,9 +305,10 @@ export function useDirectMessages({
           resetThread();
         }
       } catch (error) {
+        if (openRequestRef.current !== request) return;
         setListError(error instanceof Error ? error.message : 'Could not open direct message.');
       } finally {
-        setOpeningCoach(false);
+        if (openRequestRef.current === request) setOpeningCoach(false);
       }
     },
     [baseUrl, currentUserId, loadConversations, openConversation, resetThread]
@@ -535,6 +541,7 @@ export function useDirectMessages({
     openConversation,
     /** Loads the open thread again after it failed to load. */
     retryMessages: () => activeConversationId && void loadMessages(activeConversationId),
+    showInbox,
     startConversationWithCoach,
     loadEarlierMessages,
     sendMessage,

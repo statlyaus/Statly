@@ -43,7 +43,11 @@ export default async function LeagueTeamPage({
       league={detail.league}
       members={detail.members}
       userId={userId}
-      viewedTeam={{ memberId: team.roster.memberId, teamName: team.roster.teamName }}
+      viewedTeam={{
+        memberId: team.roster.memberId,
+        teamName: team.roster.teamName,
+        coachName: detail.members.find((member) => member.id === team.roster.memberId)?.managerName,
+      }}
       preDraft={isLeaguePreDraft(detail.league)}
       settingsAccess={getLeagueSettingsAccess(
         detail.league,

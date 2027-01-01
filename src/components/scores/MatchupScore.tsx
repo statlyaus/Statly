@@ -49,9 +49,13 @@ export function TeamMark({
   logoFraming,
   size = 'md',
   side = 'ink',
-}: ScoreTeam & { size?: 'sm' | 'md'; side?: 'cobalt' | 'ink' }) {
+}: ScoreTeam & { size?: 'sm' | 'md' | 'lg'; side?: 'cobalt' | 'ink' }) {
   const box =
-    size === 'md' ? 'size-10 rounded-md text-sm' : 'size-7 rounded text-[0.6875rem] tracking-tight';
+    size === 'lg'
+      ? 'size-14 rounded-lg text-xl sm:size-16'
+      : size === 'md'
+        ? 'size-10 rounded-md text-sm'
+        : 'size-7 rounded text-[0.6875rem] tracking-tight';
   return (
     <span
       className={`${box} flex shrink-0 items-center justify-center overflow-hidden font-display font-bold leading-none ${

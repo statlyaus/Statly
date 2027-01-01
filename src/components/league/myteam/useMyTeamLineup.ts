@@ -8,7 +8,8 @@ import type { LineupAssignment } from '../matchups/lineupBuilderTypes';
 import { usePageData } from '../usePageData';
 import { readRoundChoice, writeRoundChoice } from '../roundChoice';
 import {
-  FIELD_COLLAPSED_KEY,
+  TEAM_VIEW_KEY,
+  type TeamView,
   type MyTeamData,
   normalizeSlots,
   type SaveState,
@@ -35,12 +36,12 @@ const toPlacement = ({ playerId, slot, slotIndex }: LineupAssignment) => ({
   slotIndex,
 });
 
-function readFieldCollapsed(): boolean {
-  if (typeof window === 'undefined') return false;
+function readTeamView(): TeamView {
+  if (typeof window === 'undefined') return 'field';
   try {
-    return window.localStorage.getItem(FIELD_COLLAPSED_KEY) === 'true';
+    return window.localStorage.getItem(TEAM_VIEW_KEY) === 'list' ? 'list' : 'field';
   } catch {
-    return false;
+    return 'field';
   }
 }
 
@@ -86,9 +87,13 @@ export function useMyTeamLineup({
   const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' });
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [reloadKey, setReloadKey] = useState(0);
-  // Phones can fold the field away; remembered per browser, which the server cannot read.
-  const [fieldCollapsed, setFieldCollapsed] = useState(() => !initialData && readFieldCollapsed());
-  useEffect(() => setFieldCollapsed(readFieldCollapsed()), []);
+  // Remembered per browser, which the server cannot read.
+  const [teamView, setTeamView] = useState<TeamView>(() =>
+    initialData ? 'field' : readTeamView()
+  );
+  useEffect(() => setTeamView(readTeamView()), []);
+  /** The player whose numbers are beside the field. */
+  const [focusedPlayerId, setFocusedPlayerId] = useState<string | null>(null);
   /** The lineup as saved, or the default the team gets if nothing changes. */
   const [baseline, setBaseline] = useState<LineupAssignment[]>(assignments);
   const saveControllerRef = useRef<AbortController | null>(null);
@@ -412,8 +417,10 @@ export function useMyTeamLineup({
     actionMessage,
     reloadKey,
     setReloadKey,
-    fieldCollapsed,
-    setFieldCollapsed,
+    teamView,
+    setTeamView,
+    focusedPlayerId,
+    setFocusedPlayerId,
     baseline,
     setBaseline,
     confirm,

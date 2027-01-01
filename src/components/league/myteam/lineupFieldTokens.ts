@@ -6,6 +6,8 @@ export interface FieldPlayer extends MyTeamSquadPlayer {
   /** A Test listing does not block selection: the label still shows, but only as a warning. */
   injury: { label: string; blocksSelection: boolean } | null;
   departed?: boolean;
+  opponent?: string | null;
+  isHome?: boolean | null;
 }
 
 function injuryState(
@@ -40,7 +42,10 @@ export interface TokenView {
   slot: string;
   locked: boolean;
   target: FieldTarget;
+  /** Being moved, or being filled. */
   selected: boolean;
+  /** In view beside the field. */
+  focused: boolean;
   flag: { text: 'OUT' | 'POS' | 'BYE' | 'TEST'; tone: 'danger' | 'warning' } | null;
   disabled: boolean;
   onClick: () => void;
@@ -51,6 +56,8 @@ export interface TokenViewSource {
   assignments: readonly LineupAssignment[];
   squadById: ReadonlyMap<string, FieldPlayer>;
   editable: boolean;
+  moving: boolean;
+  focusedPlayerId: string | null;
   selectedSpotId: string | null;
   selectedBenchId: string | null;
   isLocked: (playerId: string) => boolean;
@@ -62,7 +69,13 @@ export interface TokenViewSource {
 
 /** Builds each spot's and bench player's token: its label, state flags and tap handler. */
 export function createTokenViews(props: TokenViewSource) {
-  const { assignments, squadById, editable } = props;
+  const { assignments, squadById, editable, moving } = props;
+  /** Nobody else is in view while a player is being moved. */
+  const isFocused = (player: FieldPlayer | undefined) =>
+    !moving && player !== undefined && player.playerId === props.focusedPlayerId;
+  /** Anyone can be looked at. While a player is being moved, a locked one cannot be picked instead. */
+  const isDisabled = (player: FieldPlayer | undefined, locked: boolean, target: FieldTarget) =>
+    player ? moving && locked && !target : !editable;
 
   function spotView(spot: LineupFieldSpot): TokenView {
     const assignment = findAssignment(assignments, spot);
@@ -90,8 +103,9 @@ export function createTokenViews(props: TokenViewSource) {
       locked,
       target,
       selected,
+      focused: isFocused(player),
       flag: flagOf(player, injury, outOfPosition),
-      disabled: !editable || (locked && !target),
+      disabled: isDisabled(player, locked, target),
       onClick: () => props.onSpot(spot),
     };
   }
@@ -116,8 +130,9 @@ export function createTokenViews(props: TokenViewSource) {
       locked,
       target,
       selected,
+      focused: isFocused(player),
       flag: flagOf(player, injury),
-      disabled: !editable || (locked && !target),
+      disabled: isDisabled(player, locked, target),
       onClick: () => props.onBench(player),
     };
   }

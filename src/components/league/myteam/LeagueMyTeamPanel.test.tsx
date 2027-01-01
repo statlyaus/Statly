@@ -7,7 +7,16 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
+const insightsMock = vi.hoisted(() => vi.fn());
+vi.mock('./useTeamInsights', () => ({ useTeamInsights: insightsMock }));
+const openChatMock = vi.hoisted(() => vi.fn());
+vi.mock('@/components/league/social/LeagueSocialWidgetProvider', () => ({
+  useLeagueSocialWidget: () => ({ open: openChatMock }),
+}));
+
 import { LeagueMyTeamPanel } from './LeagueMyTeamPanel';
+
+const showList = () => window.localStorage.setItem('statly.myTeam.view', 'list');
 
 const future = '2099-10-03T09:30:00.000Z';
 
@@ -136,7 +145,9 @@ function respond(body: unknown) {
 describe('LeagueMyTeamPanel', () => {
   beforeEach(() => {
     authenticatedFetchMock.mockReset();
+    insightsMock.mockReturnValue(null);
     window.localStorage.clear();
+    showList();
     window.history.replaceState(null, '', '/leagues/league-1?tab=lineup');
   });
 
@@ -144,7 +155,7 @@ describe('LeagueMyTeamPanel', () => {
     window.history.replaceState(null, '', '/leagues/league-1?tab=lineup&round=5');
     authenticatedFetchMock.mockImplementation(() => respond(payload()));
     const { rerender } = render(<LeagueMyTeamPanel leagueId="league-1" currentUserId="user-1" />);
-    await screen.findByText('Round 5 · AFL Round 19 · vs Hard Ball Gets');
+    await screen.findByText('Round 5 · AFL Round 19 v');
     const lastUrl = () => authenticatedFetchMock.mock.lastCall?.[0];
     expect(lastUrl()).toBe('/api/leagues/league-1/lineups/5');
 
@@ -173,7 +184,7 @@ describe('LeagueMyTeamPanel', () => {
       />
     );
     const { rerender } = render(panel());
-    expect(screen.getByText('Round 5 · AFL Round 19 · vs Hard Ball Gets')).toBeInTheDocument();
+    expect(screen.getByText('Round 5 · AFL Round 19 v')).toBeInTheDocument();
     expect(authenticatedFetchMock).not.toHaveBeenCalled();
 
     const asked = () => authenticatedFetchMock.mock.calls.map(([url]) => url.split('/').at(-1));
@@ -189,15 +200,13 @@ describe('LeagueMyTeamPanel', () => {
 
     render(<LeagueMyTeamPanel leagueId="league-1" currentUserId="user-1" />);
 
-    expect(
-      await screen.findByText('Round 5 · AFL Round 19 · vs Hard Ball Gets')
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Round 5 · AFL Round 19 v')).toBeInTheDocument();
     expect(authenticatedFetchMock).toHaveBeenCalledWith(
       '/api/leagues/league-1/lineups/next',
       expect.anything(),
       'user-1'
     );
-    expect(screen.getByText('1–3 · 9th')).toBeInTheDocument();
+    expect(screen.getByText('9th of 10 · 1–3')).toBeInTheDocument();
     expect(screen.getByText('2–2 · 5th')).toBeInTheDocument();
     expect(screen.getByText('2 empty spots')).toBeInTheDocument();
     const firstDef = screen.getByRole('row', { name: 'DEF 1: Dee Fender' });
@@ -303,12 +312,14 @@ describe('LeagueMyTeamPanel', () => {
     );
     render(<LeagueMyTeamPanel leagueId="league-1" currentUserId="user-1" />);
     const replace = await screen.findByRole('button', { name: 'Replace bye and injured' });
+    fireEvent.click(screen.getByRole('button', { name: 'Field' }));
     expect(
       screen
         .getByRole('button', { name: 'DEF 1: Back Pocket, bye' })
         .querySelector('[data-glyph="BYE"]')
     ).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
     fireEvent.click(replace);
 
     expect(screen.getByRole('row', { name: 'DEF 1: Half Back' })).toBeInTheDocument();
@@ -571,6 +582,7 @@ describe('LeagueMyTeamPanel', () => {
     const testPlayer = screen.getByRole('row', { name: 'MID 1: Wing Man' });
     // Listed but still selectable: a warning, not the injured tone.
     expect(within(testPlayer).getByTitle('Knee (Test)')).toHaveClass('bg-warning');
+    fireEvent.click(screen.getByRole('button', { name: 'Field' }));
     expect(
       screen.getByRole('button', { name: /^MID 1: Wing Man, listed \(Knee \(Test\)\)/ })
     ).toBeInTheDocument();
@@ -663,9 +675,15 @@ describe('LeagueMyTeamPanel', () => {
     expect(screen.getByText(/so they keep their spot for this round/)).toBeInTheDocument();
     expect(within(row).getAllByText('Locked').length).toBeGreaterThan(0);
     expect(within(row).queryByRole('button')).toBeNull();
-    expect(
+    // On the field he can be looked at, not moved.
+    fireEvent.click(screen.getByRole('button', { name: 'Field' }));
+    fireEvent.click(
       screen.getByRole('button', { name: 'DEF 1: Dee Fender, locked, left the squad' })
-    ).toBeDisabled();
+    );
+    const card = screen.getByRole('region', { name: 'Selected player' });
+    expect(within(card).getByText('Left squad')).toBeInTheDocument();
+    expect(within(card).queryByRole('button')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
     expect(screen.queryByRole('row', { name: 'Bench: Dee Fender' })).toBeNull();
   });
 
@@ -713,7 +731,7 @@ describe('LeagueMyTeamPanel', () => {
     );
 
     render(<LeagueMyTeamPanel leagueId="league-1" currentUserId="user-1" />);
-    await screen.findByText('Round 5 · AFL Round 19 · vs Hard Ball Gets');
+    await screen.findByText('Round 5 · AFL Round 19 v');
     fireEvent.change(screen.getByLabelText('Round'), { target: { value: '4' } });
 
     expect(await screen.findByText('Locked')).toBeInTheDocument();
@@ -729,57 +747,52 @@ describe('LeagueMyTeamPanel', () => {
     );
   });
 
-  it('shows the field beside the table, sharing one selection and one Confirm bar', async () => {
+  it('moves players on the field, and keeps the moves when the list is opened', async () => {
+    window.localStorage.clear();
     authenticatedFetchMock.mockImplementation((url: string, init?: RequestInit) =>
       init?.method === 'PATCH' ? respond({ success: true, data: {} }) : respond(payload())
     );
     render(<LeagueMyTeamPanel leagueId="league-1" currentUserId="user-1" />);
 
     expect(await screen.findByRole('heading', { name: 'On the field' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Round 5 lineup' })).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    const card = () => within(screen.getByRole('region', { name: 'Selected player' }));
+    // The first player on the ground is in view to start with.
+    expect(card().getByRole('link', { name: 'Dee Fender' })).toBeInTheDocument();
 
-    // Clicking a table row selects that player on the field; clicking again lets go.
-    fireEvent.click(screen.getByRole('row', { name: 'DEF 1: Dee Fender' }));
-    expect(screen.getByRole('button', { name: 'DEF 1: Dee Fender, selected' })).toHaveAttribute(
+    // Tapping a defender lights up the free DEF spot and nothing else; tapping again lets go.
+    fireEvent.click(screen.getByRole('button', { name: 'DEF 1: Dee Fender' }));
+    const dee = screen.getByRole('button', { name: 'DEF 1: Dee Fender, selected' });
+    expect(dee).toHaveAttribute('aria-pressed', 'true');
+    expect(card().getByText(/^Moving Dee Fender/)).toBeInTheDocument();
+    expect(card().getByRole('button', { name: 'Move Dee Fender to the bench' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'MID 1: empty' })).toBeInTheDocument();
+    fireEvent.click(dee);
+    expect(screen.queryByText(/^Moving Dee Fender/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'DEF 1: Dee Fender' }));
+    fireEvent.click(screen.getByRole('button', { name: 'DEF 2: empty, select to move here' }));
+    expect(screen.getByRole('button', { name: 'DEF 2: Dee Fender' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
-    fireEvent.click(screen.getByRole('row', { name: 'DEF 1: Dee Fender' }));
-    expect(screen.getByRole('button', { name: 'DEF 1: Dee Fender' })).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    );
 
-    // Tapping a defender on the field lights up the free DEF spot on the field and in the table.
-    const dee = screen.getByRole('button', { name: /^DEF 1: Dee Fender/ });
-    fireEvent.click(dee);
-    expect(dee).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'MID 1: empty' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Move here: Dee Fender to DEF 2' })
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'DEF 2: empty, select to move here' }));
-    expect(screen.getByRole('row', { name: 'DEF 2: Dee Fender' })).toBeInTheDocument();
-
-    // Starting from the table shows on the field too.
-    fireEvent.click(screen.getByRole('button', { name: 'Add a player to MID 1' }));
-    expect(screen.getByRole('button', { name: 'MID 1: empty, selected' })).toBeInTheDocument();
-    // The bench strip under the field offers only midfielders for a MID spot.
+    // An empty spot can be filled from the bench beside the ground.
+    fireEvent.click(screen.getByRole('button', { name: 'MID 1: empty' }));
+    expect(card().getByRole('heading', { name: 'MID 1 is empty' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bench: Half Back' })).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole('button', { name: 'Bench: Wing Man, select to put in the lineup' })
     );
     expect(screen.getByRole('button', { name: /^MID 1: Wing Man/ })).toBeInTheDocument();
+    expect(card().getByRole('link', { name: 'Wing Man' })).toBeInTheDocument();
+
+    // The list shows the same unconfirmed moves, and this browser opens on it next time.
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
+    expect(screen.getByRole('row', { name: 'DEF 2: Dee Fender' })).toBeInTheDocument();
     expect(screen.getByRole('row', { name: 'MID 1: Wing Man' })).toBeInTheDocument();
     expect(screen.getByText(/changes? to confirm$/)).toBeInTheDocument();
-
-    // Phones can shrink the field to a strip, and it stays that way.
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse field' }));
-    expect(screen.getByRole('button', { name: 'Expand field' })).toHaveAttribute(
-      'aria-expanded',
-      'false'
-    );
-    expect(window.localStorage.getItem('statly.myTeam.fieldCollapsed')).toBe('true');
+    expect(window.localStorage.getItem('statly.myTeam.view')).toBe('list');
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm lineup' }));
     await waitFor(() =>
@@ -798,6 +811,30 @@ describe('LeagueMyTeamPanel', () => {
         { playerId: 'mid-2', slot: 'MID', slotIndex: 0 },
       ])
     );
+  });
+
+  it('offers one set of buttons for a bench player in view, and keeps the keyboard there', async () => {
+    window.localStorage.clear();
+    authenticatedFetchMock.mockImplementation(() => respond(payload()));
+    render(<LeagueMyTeamPanel leagueId="league-1" currentUserId="user-1" />);
+    const card = () => within(screen.getByRole('region', { name: 'Selected player' }));
+
+    const add = await screen.findByRole('button', { name: 'Add Half Back to the lineup' });
+    add.focus();
+    fireEvent.click(add);
+    // The row's button has gone to the card, so the keyboard moves to the player.
+    expect(screen.getByRole('button', { name: 'Bench: Half Back, selected' })).toHaveFocus();
+    expect(screen.getAllByRole('button', { name: 'Cancel' })).toHaveLength(1);
+    fireEvent.click(card().getByRole('button', { name: 'Cancel' }));
+    expect(screen.getAllByRole('button', { name: 'Add Half Back to the lineup' })).toHaveLength(1);
+    expect(card().getByRole('button', { name: 'Drop Half Back' })).toBeInTheDocument();
+
+    // Benching from the card leaves the keyboard on the card's button.
+    fireEvent.click(screen.getByRole('button', { name: 'DEF 1: Dee Fender' }));
+    const toBench = card().getByRole('button', { name: 'Move Dee Fender to the bench' });
+    toBench.focus();
+    fireEvent.click(toBench);
+    expect(card().getByRole('button', { name: 'Add Dee Fender to the lineup' })).toHaveFocus();
   });
 
   it('computes volume-weighted pooled DE% in On-field total, marks LOW_WINS headers, and shows unconfirmed swap deltas', async () => {
@@ -1072,8 +1109,22 @@ describe('LeagueMyTeamPanel', () => {
 });
 
 describe('another coach’s team', () => {
-  it('shows their lineup with a Trade link for each player and nothing to change', async () => {
+  beforeEach(() => {
     authenticatedFetchMock.mockReset();
+    openChatMock.mockReset();
+    insightsMock.mockReturnValue(null);
+    window.localStorage.clear();
+  });
+
+  it('shows their lineup with a Trade link for each player and nothing to change', async () => {
+    insightsMock.mockReturnValue({
+      form: ['W', 'L'],
+      strengths: {
+        teamCount: 10,
+        provisional: false,
+        categories: [{ key: 'tackles', label: 'Tackles', rank: 2 }],
+      },
+    });
     authenticatedFetchMock.mockImplementation(() =>
       respond(payload({ savedRound: null, defaultSource: 'AUTO' }))
     );
@@ -1081,7 +1132,7 @@ describe('another coach’s team', () => {
       <LeagueMyTeamPanel
         leagueId="league-1"
         currentUserId="user-1"
-        viewedTeam={{ memberId: 'member-2', teamName: 'Hard Ball Gets' }}
+        viewedTeam={{ memberId: 'member-2', teamName: 'Hard Ball Gets', coachName: 'Sam' }}
       />
     );
 
@@ -1091,11 +1142,32 @@ describe('another coach’s team', () => {
     );
     expect(screen.getByRole('link', { name: 'Trade for Back Pocket' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Hard Ball Gets' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Offer a trade' })).toHaveAttribute(
+      'href',
+      '/leagues/league-1/trades?ownerMemberId=member-2'
+    );
     expect(authenticatedFetchMock.mock.calls[0][0]).toContain('?memberId=member-2');
+    expect(screen.getByRole('img', { name: 'Last 2: W L' })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'Strengths' })).getByText('2nd')
+    ).toBeInTheDocument();
+    // Pressing a player shows them, and never starts a move.
+    fireEvent.click(screen.getByRole('button', { name: /^Bench: Half Back/ }));
+    expect(
+      within(screen.getByRole('region', { name: 'Selected player' })).getByRole('link', {
+        name: 'Half Back',
+      })
+    ).toBeInTheDocument();
     for (const name of [/^Move /, /^Drop /, /^Add /, /Fill empty/, /Replace bye/, /^Set Round/]) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
     expect(screen.getByText(/Not confirmed yet/)).toBeInTheDocument();
     expect(screen.queryByText(/your/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Message Hard Ball Gets' }));
+    expect(openChatMock).toHaveBeenCalledWith({
+      leagueId: 'league-1',
+      view: 'chat',
+      coach: { memberId: 'member-2', teamName: 'Hard Ball Gets' },
+    });
   });
 });

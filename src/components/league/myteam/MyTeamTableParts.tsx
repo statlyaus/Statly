@@ -25,10 +25,10 @@ export function GroupRow({
   statCount: number;
 }): React.JSX.Element {
   // One row per breakpoint, each spanning exactly the visible columns (the opponent column
-  // appears from 108rem), so the fixed table layout gains no phantom columns.
+  // appears from xl), so the fixed table layout gains no phantom columns.
   const variants = [
-    { className: 'bg-muted min-[108rem]:hidden', span: 3 + statCount },
-    { className: 'hidden bg-muted min-[108rem]:table-row', span: 4 + statCount },
+    { className: 'bg-muted xl:hidden', span: 3 + statCount },
+    { className: 'hidden bg-muted xl:table-row', span: 4 + statCount },
   ];
   return (
     <>
@@ -128,9 +128,9 @@ export function PlayerCell({
             {player.injury.label}
           </span>
         ) : null}
-        {/* Below 108rem there is no opponent column: the fixture (and a No Losers club record) gets its own
+        {/* Below xl there is no opponent column: the fixture (and a No Losers club record) gets its own
             line so it wraps instead of being cut off at 375 px (issue 1296, NFR-8). */}
-        <span className="text-xs text-muted-foreground min-[108rem]:hidden">
+        <span className="text-xs text-muted-foreground xl:hidden">
           <OpponentText player={player} locked={locked} />
         </span>
       </span>

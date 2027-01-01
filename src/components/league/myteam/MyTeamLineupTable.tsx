@@ -14,41 +14,24 @@ import type { MyTeamPanelState } from './LeagueMyTeamPanel';
 export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
   const {
     assignments,
-    data,
     selection,
     squadById,
     editable,
     round,
     statColumns,
     isPlayerLocked,
-    selectionName,
+    movingHint,
     fieldGroups,
     tableMinWidthStyle,
     statsById,
     onFieldTotals,
     onFieldDeltas,
     spotAction,
+    autosubTagByPlayerId,
     tapSpot,
     handleRowClick,
     lineupHeadingRef,
   } = team;
-
-  const autosubTagByPlayerId = new Map<
-    string,
-    { tone: 'warn' | 'bad'; label: string; title: string }
-  >();
-  for (const sub of data?.autosubs ?? []) {
-    autosubTagByPlayerId.set(sub.replacementPlayerId, {
-      tone: 'warn',
-      label: sub.outgoingPlayerName ? `Autosub for ${sub.outgoingPlayerName}` : 'Autosub',
-      title: `Stepped in from INT ${sub.interchangeSlotIndex + 1} for ${sub.outgoingPlayerName ?? 'starter'}`,
-    });
-    autosubTagByPlayerId.set(sub.outgoingPlayerId, {
-      tone: 'bad',
-      label: sub.replacementPlayerName ? `Subbed → ${sub.replacementPlayerName}` : 'Subbed off',
-      title: `Replaced by ${sub.replacementPlayerName ?? 'interchange'} (INT ${sub.interchangeSlotIndex + 1})`,
-    });
-  }
 
   return (
     <section
@@ -64,13 +47,9 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
         >
           Round {round} lineup
         </h3>
-        {selection ? (
+        {movingHint ? (
           <p aria-live="polite" className="text-xs font-semibold text-foreground">
-            {selection.kind === 'bench'
-              ? `Placing ${selectionName ?? 'player'}: choose Here or Swap.`
-              : selection.playerId
-                ? `Moving ${selectionName ?? 'player'}: choose Here, Swap or Bench. Only spots they can play are offered.`
-                : `Filling ${selection.spot.label}: choose a bench player who can play ${selection.spot.slot}.`}
+            {movingHint}
           </p>
         ) : null}
       </header>
@@ -84,7 +63,7 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
         <table
           className={cn(
             tableStyles.table,
-            'min-w-[var(--table-min)] table-fixed sm:min-w-[var(--table-min-sm)]'
+            'min-w-[var(--table-min)] table-fixed sm:min-w-[var(--table-min-sm)] xl:min-w-[var(--table-min-xl)]'
           )}
           style={tableMinWidthStyle}
         >
@@ -159,7 +138,7 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
                     <td
                       className={cn(
                         tableStyles.td,
-                        'hidden whitespace-nowrap px-2 py-0 min-[108rem]:table-cell'
+                        'hidden whitespace-nowrap px-2 py-0 xl:table-cell'
                       )}
                     >
                       {player ? <OpponentCell player={player} locked={locked} /> : null}
@@ -195,7 +174,7 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
                   On-field total
                 </th>
                 <td />
-                <td className="hidden min-[108rem]:table-cell" />
+                <td className="hidden xl:table-cell" />
                 {onFieldTotals.map((total, index) => {
                   const column = statColumns[index];
                   const delta = onFieldDeltas?.[index] ?? null;

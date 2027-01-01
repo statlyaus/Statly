@@ -2,17 +2,18 @@
 
 import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles } from '@/components/ui/controlStyles';
-import { LineupField } from './LineupField';
-import { MatchupComparisonDisclosure, MatchupStrip, ReadinessRow } from './MyTeamSummary';
+import { MatchupComparisonDisclosure, ReadinessRow } from './MyTeamSummary';
 
 import type { MyTeamData } from './myTeamHelpers';
 import { MyTeamBenchTable } from './MyTeamBenchTable';
-import { MyTeamHeader } from './MyTeamHeader';
+import { MyTeamFieldView } from './MyTeamFieldView';
+import { MyTeamControls, MyTeamHeader } from './MyTeamHeader';
 import { MyTeamLineupTable } from './MyTeamLineupTable';
 import { MyTeamSaveBar } from './MyTeamSaveBar';
 import type { ViewedTeam } from './myTeamHelpers';
 import { useMyTeamFieldActions } from './useMyTeamFieldActions';
 import { useMyTeamLineup } from './useMyTeamLineup';
+import { useTeamInsights } from './useTeamInsights';
 
 export type MyTeamPanelState = ReturnType<typeof useMyTeamLineup> &
   ReturnType<typeof useMyTeamFieldActions>;
@@ -40,22 +41,15 @@ export function LeagueMyTeamPanel(props: {
     data,
     loadError,
     isLoading,
-    assignments,
-    selection,
     saveState,
     actionMessage,
     setReloadKey,
-    fieldCollapsed,
     confirmDialog,
-    spots,
-    squadById,
     editable,
     summary,
     selectedIds,
-    bench,
     dirty,
     outOfPosition,
-    isPlayerLocked,
     firstEditableRound,
     goToRound,
     handleFill,
@@ -63,17 +57,18 @@ export function LeagueMyTeamPanel(props: {
     handleReplace,
     canReplace,
     noFitSlots,
-    toggleField,
-    spotTargetFor,
-    tapSpot,
-    benchTargetFor,
-    tapBench,
+    teamView,
   } = team;
+  const insights = useTeamInsights({
+    leagueId,
+    memberId: viewedTeam?.memberId ?? data?.team?.memberId,
+    currentUserId: props.currentUserId,
+  });
 
   return (
     <section aria-labelledby="my-team-heading" className="space-y-4 pb-20 sm:pb-0">
       {confirmDialog}
-      <MyTeamHeader team={team} />
+      <MyTeamHeader team={team} insights={insights} />
 
       {loadError ? (
         <div role="alert" className="border border-border bg-card px-4 py-3 text-sm">
@@ -99,37 +94,34 @@ export function LeagueMyTeamPanel(props: {
 
       {data ? (
         <div className={`space-y-4 ${isLoading ? 'opacity-60' : ''}`} aria-busy={isLoading}>
-          <section
-            aria-label="Lineup readiness"
-            className="overflow-hidden border border-border bg-card"
+          <ReadinessRow
+            leagueId={leagueId}
+            data={data}
+            summary={summary}
+            selectedIds={selectedIds}
+            editable={editable}
+            saveState={saveState}
+            dirty={dirty}
+            outOfPosition={outOfPosition}
+            firstEditableRound={firstEditableRound?.round ?? null}
+            onFill={handleFill}
+            canFill={canFill}
+            onReplace={handleReplace}
+            canReplace={canReplace}
+            noFitSlots={editable ? noFitSlots : []}
+            onGoToRound={(value) => goToRound(String(value))}
+            timeZone={timeZone}
+            viewOnly={Boolean(viewedTeam)}
           >
-            <MatchupStrip data={data} leagueId={leagueId} />
-            <ReadinessRow
-              leagueId={leagueId}
-              data={data}
-              summary={summary}
-              selectedIds={selectedIds}
-              editable={editable}
-              saveState={saveState}
-              dirty={dirty}
-              outOfPosition={outOfPosition}
-              firstEditableRound={firstEditableRound?.round ?? null}
-              onFill={handleFill}
-              canFill={canFill}
-              onReplace={handleReplace}
-              canReplace={canReplace}
-              noFitSlots={editable ? noFitSlots : []}
-              onGoToRound={(value) => goToRound(String(value))}
-              timeZone={timeZone}
-              viewOnly={Boolean(viewedTeam)}
-            />
             <MatchupComparisonDisclosure
               comparison={data.matchupComparison ?? null}
               round={data.requestedRound}
               statColumns={team.statColumns}
               onFieldTotals={team.onFieldTotals}
             />
-          </section>
+          </ReadinessRow>
+
+          <MyTeamControls team={team} />
 
           {actionMessage ? (
             <p
@@ -162,38 +154,20 @@ export function LeagueMyTeamPanel(props: {
             />
           ) : (
             <>
-              <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,28.75rem)_minmax(0,1fr)] min-[108rem]:grid-cols-[minmax(0,38rem)_minmax(0,1fr)]">
-                <div className="min-w-0">
-                  <LineupField
-                    spots={spots}
-                    assignments={assignments}
-                    squadById={squadById}
-                    bench={bench}
-                    editable={editable}
-                    viewOnly={Boolean(viewedTeam)}
-                    selectedSpotId={selection?.kind === 'spot' ? selection.spot.id : null}
-                    selectedBenchId={selection?.kind === 'bench' ? selection.playerId : null}
-                    isLocked={isPlayerLocked}
-                    spotTarget={spotTargetFor}
-                    benchTarget={benchTargetFor}
-                    onSpot={tapSpot}
-                    onBench={tapBench}
-                    collapsed={fieldCollapsed}
-                    onToggleCollapsed={toggleField}
-                  />
-                </div>
-                <div className="flex min-w-0 flex-col gap-4">
+              {teamView === 'field' ? (
+                <MyTeamFieldView team={team} insights={insights} />
+              ) : (
+                <>
                   <MyTeamLineupTable team={team} />
-                  {data.departedPlayers?.length ? (
-                    <p className="text-sm text-muted-foreground">
-                      Players marked “Left squad” were locked in when they left the team, so they
-                      keep their spot for this round.
-                    </p>
-                  ) : null}
-
                   <MyTeamBenchTable team={team} data={data} />
-                </div>
-              </div>
+                </>
+              )}
+              {data.departedPlayers?.length ? (
+                <p className="text-sm text-muted-foreground">
+                  Players marked “Left squad” were locked in when they left the team, so they keep
+                  their spot for this round.
+                </p>
+              ) : null}
             </>
           )}
 

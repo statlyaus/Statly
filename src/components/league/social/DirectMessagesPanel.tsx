@@ -39,7 +39,11 @@ import SocialReportButton from './SocialReportButton';
 import { menuItem } from './chatButtonStyles';
 import { useMenuDismiss } from './useMenuDismiss';
 import ShowNewButton from './ShowNewButton';
-import { useDirectMessages, type DirectConversationSummary } from './useDirectMessages';
+import {
+  useDirectMessages,
+  type DirectConversationSummary,
+  type DraftDirectRecipient,
+} from './useDirectMessages';
 import UnsentMessageRow from './UnsentMessageRow';
 import { useTimelineScroll } from './useTimelineScroll';
 import { useUnreadDivider } from './useUnreadDivider';
@@ -80,6 +84,9 @@ export interface DirectMessagesPanelProps {
   onConversationChange?: (conversationId: string | null) => void;
   /** A thread has its own header, so the tabs above make way for it. */
   onThreadOpenChange?: (open: boolean) => void;
+  /** A coach to open a thread with straight away. */
+  requestedCoach?: DraftDirectRecipient | null;
+  onCoachRequested?: () => void;
   compact?: boolean;
   active?: boolean;
 }
@@ -99,6 +106,8 @@ export default function DirectMessagesPanel({
   conversationId,
   onConversationChange,
   onThreadOpenChange,
+  requestedCoach,
+  onCoachRequested,
   compact = false,
   active = true,
 }: DirectMessagesPanelProps): React.JSX.Element {
@@ -109,6 +118,15 @@ export default function DirectMessagesPanel({
     linkedConversationId: conversationId,
     onConversationChange,
   });
+  const { showInbox, startConversationWithCoach } = dm;
+  useEffect(() => {
+    if (!requestedCoach) return;
+    // Leaves any other coach's thread first, so nothing typed meanwhile goes to the wrong person, and
+    // an error shows in the list.
+    showInbox();
+    void startConversationWithCoach(requestedCoach);
+    onCoachRequested?.();
+  }, [onCoachRequested, requestedCoach, showInbox, startConversationWithCoach]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [threadOptionsOpen, setThreadOptionsOpen] = useState(false);
   const threadTriggerRef = useRef<HTMLButtonElement | null>(null);

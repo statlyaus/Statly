@@ -311,6 +311,70 @@ describe('DirectMessagesPanel', () => {
     );
   });
 
+  it('opens a thread with the coach a team page asked for', async () => {
+    const onCoachRequested = vi.fn();
+    authenticatedFetchMock.mockImplementation(async (url: string) =>
+      url.endsWith('/direct/open')
+        ? jsonResponse({ success: true, data: { conversationId: null } })
+        : jsonResponse({
+            success: true,
+            data: {
+              leagueId: 'league-1',
+              seasonId: 'season-1',
+              latestSequence: 0,
+              conversations: [],
+            },
+          })
+    );
+    render(
+      <DirectMessagesPanel
+        {...baseProps}
+        requestedCoach={{ memberId: 'member-2', teamName: 'Geelong Cats FC' }}
+        onCoachRequested={onCoachRequested}
+      />
+    );
+
+    expect(await screen.findByText('Start a private conversation')).toBeInTheDocument();
+    expect(onCoachRequested).toHaveBeenCalled();
+    const open = authenticatedFetchMock.mock.calls.find(([url]) =>
+      String(url).endsWith('/direct/open')
+    );
+    expect(JSON.parse(String((open?.[1] as RequestInit).body))).toEqual({ memberId: 'member-2' });
+  });
+
+  it('leaves the open thread when another coach is asked for, and shows why it failed', async () => {
+    const coach = (memberId: string, teamName: string) => ({ memberId, teamName });
+    authenticatedFetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (!url.endsWith('/direct/open')) {
+        return jsonResponse({
+          success: true,
+          data: {
+            leagueId: 'league-1',
+            seasonId: 'season-1',
+            latestSequence: 0,
+            conversations: [],
+          },
+        });
+      }
+      return String(init?.body).includes('member-3')
+        ? jsonResponse({ success: false, error: 'This coach cannot be messaged.' }, 403)
+        : jsonResponse({ success: true, data: { conversationId: null } });
+    });
+    const { rerender } = render(
+      <DirectMessagesPanel {...baseProps} requestedCoach={coach('member-2', 'Geelong Cats FC')} />
+    );
+    expect(await screen.findByText('Start a private conversation')).toBeInTheDocument();
+
+    rerender(
+      <DirectMessagesPanel
+        {...baseProps}
+        requestedCoach={coach('member-3', 'Melbourne Demons FC')}
+      />
+    );
+    expect(await screen.findByText('This coach cannot be messaged.')).toBeInTheDocument();
+    expect(screen.queryByText('Start a private conversation')).not.toBeInTheDocument();
+  });
+
   it('shows a read-only banner for former-member DMs and hides the composer', async () => {
     const user = userEvent.setup();
     authenticatedFetchMock.mockImplementation(async (url: string, init?: RequestInit) => {

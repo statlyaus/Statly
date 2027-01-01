@@ -395,7 +395,10 @@ hairlines separate the groups inside. A whole form or page is never one card. A 
 - Rows are 44px, or 32px compact on desktop, split by hairlines and never stripes.
 - Numbers are right-aligned under matching headers, with fixed decimals per column. Nothing is centred.
 - On a wide screen the spare width goes to the number columns, so a name stays near its button.
-- The My Team field takes the width the lineup table can spare, with at most four players to a line.
+- My Team and a coach's team page open on the field, with a Field and List switch. The ground is drawn
+  to scale (160m by 136m), and each player stands where a team sheet puts them: pockets, flanks and
+  wings out wide, the ruck and midfielders in the centre square. Names go straight on the grass with no
+  box. Only the player in view is on a white card, and their numbers and button are beside the ground.
 - Cards side by side have headers of one height, and a bar along the foot of a page runs its full width:
   `data-page-bar` lifts the chat button above it.
 - The header sticks past one screen, the identity column sticks on sideways scroll, and the overflow

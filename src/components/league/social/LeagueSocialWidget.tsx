@@ -66,6 +66,8 @@ export default function LeagueSocialWidget({
     mode,
     hasOpened,
     composerContext,
+    requestedCoach,
+    clearRequestedCoach,
     launcherSlot,
     open,
     minimize,
@@ -206,6 +208,8 @@ export default function LeagueSocialWidget({
             composerContext={composerContext}
             onClearComposerContext={clearComposerContext}
             onDiscussActivity={discussActivity}
+            requestedCoach={requestedCoach}
+            onCoachRequested={clearRequestedCoach}
             title={displayLeagueName ? `${displayLeagueName} chat` : 'League chat'}
             className="h-full !min-h-0 flex-1 rounded-none border-0 shadow-none"
           />
