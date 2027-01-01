@@ -1130,6 +1130,7 @@ describe('opponent team before the round starts', () => {
     memberId: string;
     round: number;
     lockedAt: null;
+    autosubs?: unknown[];
     players: Array<SquadRow & { id: string; slot: string; slotIndex: number; lockedAt: null }>;
   };
 
@@ -1282,6 +1283,38 @@ describe('opponent team before the round starts', () => {
     // The kept forward (2), then the best midfielder (3) and the next best at utility (1). The
     // fourth player is on the interchange, which does not count.
     expect(opponentGoals(data)).toBe(6);
+  });
+
+  it('starts both teams from what each coach picked, not from last round’s autosubs', async () => {
+    const mine = squadRow('mine', 'MID');
+    const mySub = squadRow('my-sub', 'MID');
+    const autosub = (outgoingPlayerId: string, replacementPlayerId: string) => ({
+      outgoingPlayerId,
+      replacementPlayerId,
+      outgoingSlot: 'UTIL',
+      outgoingSlotIndex: 0,
+      interchangeSlotIndex: 0,
+      resolvedAt: new Date('2026-07-13T00:00:00.000Z'),
+    });
+    const data = await open({
+      squads: { [VIEWER]: [mine, mySub], [OPPONENT]: [oppMid, oppMid2] },
+      lineups: [
+        {
+          ...lineupOf(VIEWER, 4, [lineupRow(mySub, 'UTIL'), lineupRow(mine, 'INTERCHANGE')]),
+          autosubs: [autosub('mine', 'my-sub')],
+        },
+        {
+          ...lineupOf(OPPONENT, 4, [lineupRow(oppMid2, 'UTIL'), lineupRow(oppMid, 'INTERCHANGE')]),
+          autosubs: [autosub('opp-mid', 'opp-mid-2')],
+        },
+      ],
+    });
+
+    expect(data.players).toEqual([
+      expect.objectContaining({ playerId: 'my-sub', slot: 'INTERCHANGE' }),
+      expect.objectContaining({ playerId: 'mine', slot: 'UTIL' }),
+    ]);
+    expect(opponentGoals(data)).toBe(3);
   });
 
   it('picks the opponent a team by position when they have no earlier lineup', async () => {

@@ -276,7 +276,6 @@ describe.sequential('Bloodsucker loser freeze from round end (#1355, E12)', () =
       userId: USERS.victim,
       teamId: VICTIM,
       playerId: F2,
-      priority: 1,
       waiverSettings: { system: 'PRIORITY' },
     });
     await runWaivers();

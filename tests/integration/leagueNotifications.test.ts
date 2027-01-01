@@ -197,7 +197,7 @@ describe('league notifications', () => {
         kind: 'MENTION',
         title: `@former member to @${CAL} team, @${BEN} team`,
         actorTeamName: `${BEN} team`,
-        href: `/leagues/${LEAGUE}/social?view=chat`,
+        href: `/leagues/${LEAGUE}/social?view=chat&message=${message.id}`,
       }),
     ]);
 

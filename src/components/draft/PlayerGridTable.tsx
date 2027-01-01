@@ -60,7 +60,6 @@ export interface PlayerGridTableSelection {
   pendingWatchlistIds: ReadonlySet<string>;
   isLoading: boolean;
   loadingLabel?: string;
-  isQueueMutationPending: boolean;
   selectionInFlight: boolean;
   canMakePick: boolean;
   pendingSelectionId: string | null;
@@ -70,7 +69,7 @@ export interface PlayerGridTableInteractions {
   onKeyDown: (event: React.KeyboardEvent, playerIndex: number) => void;
   onFocusChange: (index: number | null) => void;
   pickControls: PickControls;
-  onAddToQueue: (player: DraftPlayer) => void;
+  onToggleQueue: (player: DraftPlayer) => void;
   onToggleWatchlist: (player: DraftPlayer) => void;
   onInspectPlayer?: (player: ProjectedResearchPlayer) => void;
   onToggleCompare?: (playerId: string) => void;
@@ -133,7 +132,6 @@ export function PlayerGridTable({
     pendingWatchlistIds,
     isLoading,
     loadingLabel,
-    isQueueMutationPending,
     selectionInFlight,
     canMakePick,
     pendingSelectionId,
@@ -142,18 +140,13 @@ export function PlayerGridTable({
     onKeyDown,
     onFocusChange,
     pickControls,
-    onAddToQueue,
+    onToggleQueue,
     onToggleWatchlist,
     onInspectPlayer,
     onToggleCompare,
   } = interactions;
   const statusLabel =
-    loadingLabel ??
-    (selectionInFlight
-      ? 'Saving pick…'
-      : isQueueMutationPending
-        ? 'Updating queue…'
-        : 'Updating draft board…');
+    loadingLabel ?? (selectionInFlight ? 'Saving pick…' : 'Updating draft board…');
 
   const statlyZSortOrder = resolveAriaSort(sortBy === 'statlyZ', false, sortReversed);
   const gamesSortOrder = resolveAriaSort(sortBy === 'games', false, sortReversed);
@@ -163,7 +156,7 @@ export function PlayerGridTable({
   return (
     <div className="relative min-h-[max(24rem,65dvh)] flex-1">
       <div className="absolute inset-0 flex flex-col">
-        {(isLoading || isQueueMutationPending) && (
+        {isLoading && (
           <div
             role="status"
             aria-live="polite"
@@ -392,7 +385,6 @@ export function PlayerGridTable({
                       isCompareFull={isCompareFull}
                       isWatchlistPending={pendingWatchlistIds.has(player.id)}
                       isLoading={isLoading}
-                      isQueueMutationPending={isQueueMutationPending}
                       selectionInFlight={selectionInFlight}
                       canMakePick={canMakePick}
                       pendingSelectionId={pendingSelectionId}
@@ -400,7 +392,7 @@ export function PlayerGridTable({
                       onKeyDown={onKeyDown}
                       onFocusChange={onFocusChange}
                       pickControls={pickControls}
-                      onAddToQueue={onAddToQueue}
+                      onToggleQueue={onToggleQueue}
                       onToggleWatchlist={onToggleWatchlist}
                       onInspectPlayer={onInspectPlayer}
                       onToggleCompare={onToggleCompare}

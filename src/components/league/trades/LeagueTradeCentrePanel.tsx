@@ -7,6 +7,7 @@ import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { TradeComposerSection } from './TradeComposerSection';
 import { TradeOffersSection } from './TradeOffersSection';
 import { TradeRuleSummary } from './TradeRuleSummary';
+import { formatTradeDateTime } from './tradeDateFormatting';
 import { useTradeCentre } from './useTradeCentre';
 
 interface LeagueTradeCentrePanelProps {
@@ -62,6 +63,14 @@ export function LeagueTradeCentrePanel({
     );
   }
 
+  const { deadline } = snapshot.rules;
+  const closedReason =
+    snapshot.closedReason ??
+    (snapshot.deadlinePassed && deadline
+      ? `The trade deadline was ${formatTradeDateTime(deadline)}. No new trades can be made this season.`
+      : null);
+  const composing = workspaceMode === 'compose' && !snapshot.deadlinePassed;
+
   return (
     <section aria-labelledby="trade-centre-heading" className="text-foreground">
       <div className="space-y-5">
@@ -73,7 +82,7 @@ export function LeagueTradeCentrePanel({
             </h2>
             <TradeRuleSummary rules={snapshot.rules} />
           </div>
-          {workspaceMode === 'offers' && !snapshot.closedReason && (
+          {!composing && !closedReason && (
             <button
               type="button"
               onClick={openComposer}
@@ -84,13 +93,13 @@ export function LeagueTradeCentrePanel({
           )}
         </header>
 
-        {snapshot.closedReason ? (
+        {closedReason ? (
           <p role="status" className={alertStyles({ tone: 'deadline', className: 'p-4 text-sm' })}>
-            {snapshot.closedReason}
+            {closedReason}
           </p>
         ) : null}
 
-        {workspaceMode === 'compose' ? (
+        {composing ? (
           <TradeComposerSection
             centre={centre}
             snapshot={snapshot}

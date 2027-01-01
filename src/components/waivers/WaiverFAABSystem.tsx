@@ -14,13 +14,13 @@ import type {
 import {
   ActivityPanel,
   EmptyWaiverTable,
-  MyClaimsPanel,
   WaiverOverview,
   WaiverSearchFailure,
   WaiverToolbar,
 } from './WaiverPanels';
 import { WaiverPlayerTable } from './WaiverPlayerTable';
 import { WaiverWireHeader } from './WaiverWireHeader';
+import { MyClaimsPanel } from './MyClaimsPanel';
 import { useWaiverClaimForm } from './useWaiverClaimForm';
 
 export type { WaiverClaimSubmitResult, WaiverNoLosersClub };
@@ -66,7 +66,7 @@ export default function WaiverFAABSystem({
     searchStatus = 'idle',
     onRetrySearch,
   } = playerPool ?? {};
-  const { onSubmitClaim, onAddFreeAgent, onCancelClaim } = actions ?? {};
+  const { onSubmitClaim, onAddFreeAgent, onCancelClaim, onUpdateClaims } = actions ?? {};
   const {
     confirmDialog,
     searchTerm,
@@ -98,15 +98,14 @@ export default function WaiverFAABSystem({
     submitting,
     submitError,
     confirmation,
+    clearConfirmation,
     isFaab,
     balanceLabel,
     bidBlockedReason,
     handleSelectPlayer,
     handleSubmitClaim,
     handleAddFreeAgent,
-    handleCancelClaim,
   } = useWaiverClaimForm({
-    userClaims,
     availablePlayers,
     rosterDropOptions,
     selectedCategories,
@@ -116,7 +115,6 @@ export default function WaiverFAABSystem({
     pendingBids,
     onSubmitClaim,
     onAddFreeAgent,
-    onCancelClaim,
     currentBalance,
     totalBudget,
     waiverSystem,
@@ -146,7 +144,10 @@ export default function WaiverFAABSystem({
   // The claim form can be many rows below the line that says what happened.
   const confirmationRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (isPhone && confirmation) confirmationRef.current?.scrollIntoView({ block: 'center' });
+    if (!confirmation) return;
+    // The button that was pressed has gone with its form, and would take focus with it.
+    confirmationRef.current?.focus({ preventScroll: true });
+    if (isPhone) confirmationRef.current?.scrollIntoView({ block: 'center' });
   }, [confirmation, isPhone]);
 
   const activePendingClaimsCount =
@@ -189,6 +190,7 @@ export default function WaiverFAABSystem({
           <p
             ref={confirmationRef}
             role="status"
+            tabIndex={-1}
             className={alertStyles({
               tone: 'success',
               className: 'border-x-0 border-t-0 px-4 py-3 text-sm font-medium max-md:px-3 md:px-5',
@@ -295,8 +297,18 @@ export default function WaiverFAABSystem({
       <div className="grid gap-4 xl:grid-cols-2">
         <MyClaimsPanel
           claims={userClaims}
+          rosterDropOptions={rosterDropOptions}
+          isFaab={isFaab}
           timeZone={timeZone}
-          onCancelClaim={onCancelClaim ? (claimId) => void handleCancelClaim(claimId) : undefined}
+          onCancelClaim={
+            onCancelClaim
+              ? (claimId) => {
+                  clearConfirmation();
+                  return onCancelClaim(claimId);
+                }
+              : undefined
+          }
+          onUpdateClaims={onUpdateClaims}
         />
         <ActivityPanel activityItems={activityItems} timeZone={timeZone} />
       </div>

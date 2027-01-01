@@ -377,7 +377,8 @@ hairlines separate the groups inside. A whole form or page is never one card. A 
 - A message that mentions you is tint.
 - Options stay out of sight until hover or focus. On a phone, a tap on the message opens them. They are a
   menu: reactions first, then one action per line, with what destroys something last and in red.
-- Send is a plain icon while the message box is empty.
+- Send is a plain icon while the message box is empty. On a computer an emoji button sits beside it; a
+  phone has emoji on its keyboard.
 - A cobalt hairline with "New messages" marks where the coach left off.
 - A message on its way says "Sending…". One that failed is outlined in red, with the reason and Try
   again, Edit and Discard under it.

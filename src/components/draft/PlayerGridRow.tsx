@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { BarChart3, CheckCircle2, ListPlus, Star, X } from 'lucide-react';
+import { BarChart3, CheckCircle2, ListCheck, ListPlus, Star, X } from 'lucide-react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
 import {
@@ -348,13 +348,12 @@ interface PlayerRowActionsProps {
   isWatched: boolean;
   isQueued: boolean;
   isLoading: boolean;
-  isQueueMutationPending: boolean;
   isWatchlistPending: boolean;
   selectionInFlight: boolean;
   canMakePick: boolean;
   pendingSelectionId: string | null;
   onToggleWatchlist: (player: DraftPlayer) => void;
-  onAddToQueue: (player: DraftPlayer) => void;
+  onToggleQueue: (player: DraftPlayer) => void;
   onInspectPlayer?: (player: ProjectedResearchPlayer) => void;
   pickControls: PickControls;
 }
@@ -367,24 +366,22 @@ function PlayerRowActions({
   isWatched,
   isQueued,
   isLoading,
-  isQueueMutationPending,
   isWatchlistPending,
   selectionInFlight,
   canMakePick,
   pendingSelectionId,
   onToggleWatchlist,
-  onAddToQueue,
+  onToggleQueue,
   onInspectPlayer,
   pickControls,
 }: PlayerRowActionsProps): React.JSX.Element {
   const isArmed = pickControls.armedPlayerId === player.id;
   const actionDisabled = isLoading || selectionInFlight;
-  const watchlistDisabled = isWatchlistPending;
-  const queueDisabled = isQueueMutationPending || isQueued;
   const hasSpot = pickControls.hasSpot(player);
   const selectDisabled = !canMakePick || actionDisabled || !hasSpot;
   const compareOnly = mode === 'research' && !canManageShortlist;
   const showQueue = mode === 'draft' || canManageQueue;
+  const QueueIcon = isQueued ? ListCheck : ListPlus;
 
   const compareButton = (
     <button
@@ -445,9 +442,9 @@ function PlayerRowActions({
               type="button"
               onClick={(event) => {
                 event.stopPropagation();
-                onToggleWatchlist(player);
+                if (!isWatchlistPending) onToggleWatchlist(player);
               }}
-              disabled={watchlistDisabled}
+              aria-disabled={isWatchlistPending || undefined}
               className={ROW_ACTION_OUTLINE_CLASS}
               data-row-slot="watch"
               aria-pressed={isWatched}
@@ -466,15 +463,14 @@ function PlayerRowActions({
               type="button"
               onClick={(event) => {
                 event.stopPropagation();
-                onAddToQueue(player);
+                onToggleQueue(player);
               }}
-              disabled={queueDisabled}
               className={ROW_ACTION_OUTLINE_CLASS}
               data-row-slot="queue"
               aria-pressed={isQueued}
               aria-label={`Queue ${player.name}`}
             >
-              <ListPlus className="h-4 w-4" aria-hidden="true" />
+              <QueueIcon className="h-4 w-4" aria-hidden="true" />
               <span className="sr-only sm:not-sr-only">Queue</span>
             </button>
           ) : null}
@@ -538,7 +534,6 @@ interface PlayerTableRowProps {
   isCompared?: boolean;
   isCompareFull?: boolean;
   isLoading: boolean;
-  isQueueMutationPending: boolean;
   isWatchlistPending: boolean;
   selectionInFlight: boolean;
   canMakePick: boolean;
@@ -547,7 +542,7 @@ interface PlayerTableRowProps {
   onKeyDown: (event: React.KeyboardEvent, playerIndex: number) => void;
   onFocusChange: (index: number | null) => void;
   pickControls: PickControls;
-  onAddToQueue: (player: DraftPlayer) => void;
+  onToggleQueue: (player: DraftPlayer) => void;
   onToggleWatchlist: (player: DraftPlayer) => void;
   onInspectPlayer?: (player: ProjectedResearchPlayer) => void;
   onToggleCompare?: (playerId: string) => void;
@@ -573,7 +568,6 @@ export const PlayerTableRow = React.memo(function PlayerTableRow({
   isCompared = false,
   isCompareFull = false,
   isLoading,
-  isQueueMutationPending,
   isWatchlistPending,
   selectionInFlight,
   canMakePick,
@@ -582,7 +576,7 @@ export const PlayerTableRow = React.memo(function PlayerTableRow({
   onKeyDown,
   onFocusChange,
   pickControls,
-  onAddToQueue,
+  onToggleQueue,
   onToggleWatchlist,
   onInspectPlayer,
   onToggleCompare,
@@ -650,13 +644,12 @@ export const PlayerTableRow = React.memo(function PlayerTableRow({
         isWatched={isWatched}
         isQueued={isQueued}
         isLoading={isLoading}
-        isQueueMutationPending={isQueueMutationPending}
         isWatchlistPending={isWatchlistPending}
         selectionInFlight={selectionInFlight}
         canMakePick={canMakePick}
         pendingSelectionId={pendingSelectionId}
         onToggleWatchlist={onToggleWatchlist}
-        onAddToQueue={onAddToQueue}
+        onToggleQueue={onToggleQueue}
         onInspectPlayer={onInspectPlayer}
         pickControls={pickControls}
       />

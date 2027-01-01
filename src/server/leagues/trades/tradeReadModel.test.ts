@@ -4,6 +4,7 @@ type Row = Record<string, unknown>;
 const db = vi.hoisted(() => ({
   threads: [] as Record<string, unknown>[],
   members: [] as Record<string, unknown>[],
+  deadline: null as Date | null,
 }));
 
 /** The few Prisma filters these queries use, so the tests see which rows a filter lets through. */
@@ -36,10 +37,12 @@ vi.mock('@/lib/prisma', () => ({
           categoryDirectionsJson: null,
           tradeLimit: 10,
           tradeReviewMode: 'ADMIN',
-          tradeDeadline: null,
+          tradeDeadline: db.deadline,
           tradeOfferExpiryHours: 48,
           tradeReviewHours: 24,
           tradeVetoThreshold: 3,
+          rosterSize: 18,
+          benchSize: 4,
         },
         members: db.members.filter((row) => matches(row, select.members.where)),
       }),
@@ -95,6 +98,7 @@ function thread(id: string, status: string, overrides: Row = {}): Row {
     message: null,
     expiresAt: at,
     reviewMode: 'ADMIN',
+    reviewHours: 24,
     vetoThreshold: 3,
     vetoes: [],
     players: [],
@@ -137,6 +141,7 @@ describe('one trade from the trade centre', () => {
   beforeEach(() => {
     db.members = ['commissioner', 'first', 'second', 'outside'].map(team);
     db.threads = [];
+    db.deadline = null;
   });
 
   it.each(['OPEN', 'PENDING_ADMIN_REVIEW', 'PENDING_VETO_REVIEW', 'COMPLETED', 'DECLINED'])(
@@ -180,6 +185,25 @@ describe('one trade from the trade centre', () => {
       view: 'history',
     });
     expect(trades.map(({ id }) => id)).toEqual(['settled']);
+  });
+
+  it('offers nothing the service would refuse once the trade deadline is past', async () => {
+    db.threads = [thread('open', 'OPEN'), thread('admin', 'PENDING_ADMIN_REVIEW')];
+    const actionsFor = async (viewer: string, tradeId: string) =>
+      (
+        await loadAuthorizedLeagueTradeCentre({
+          leagueId: 'league',
+          userId: `user-${viewer}`,
+          tradeId,
+        })
+      ).trades[0].allowedActions;
+
+    db.deadline = new Date(Date.now() + 60_000);
+    expect(await actionsFor('second', 'open')).toEqual(['accept', 'decline', 'counter']);
+    expect(await actionsFor('commissioner', 'admin')).toEqual(['approve', 'reject']);
+    db.deadline = new Date(Date.now() - 60_000);
+    expect(await actionsFor('second', 'open')).toEqual(['decline']);
+    expect(await actionsFor('commissioner', 'admin')).toEqual(['reject']);
   });
 
   it('refuses someone outside the league before looking for the trade', async () => {

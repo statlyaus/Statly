@@ -4,7 +4,8 @@ export type SocialComposerSurface =
   | { type: 'league-chat' }
   | { type: 'draft-chat'; draftId: string }
   | { type: 'direct-message'; memberId: string }
-  | { type: 'post-reply'; postId: string };
+  | { type: 'post-reply'; postId: string }
+  | { type: 'new-post' };
 
 export interface SocialComposerDraftScope {
   userId: string;
@@ -38,6 +39,8 @@ function surfaceKey(surface: SocialComposerSurface): string {
       return `direct-message:${keyPart(surface.memberId)}`;
     case 'post-reply':
       return `post-reply:${keyPart(surface.postId)}`;
+    case 'new-post':
+      return 'new-post';
     case 'league-chat':
       return 'league-chat';
   }
@@ -135,4 +138,48 @@ function safeRemoveItem(storage: ComposerDraftStorage, key: string): void {
   } catch {
     // Best-effort cleanup when storage is unavailable or restricted.
   }
+}
+
+/** An unfinished board post. It is kept as one draft, as JSON, because it has more than one field. */
+export interface NewPostDraft {
+  title: string;
+  body: string;
+  /** Blank until the coach picks one. */
+  categoryId: string;
+  isAnnouncement: boolean;
+}
+
+export const EMPTY_POST_DRAFT: NewPostDraft = {
+  title: '',
+  body: '',
+  categoryId: '',
+  isAnnouncement: false,
+};
+
+export function readNewPostDraft(storage: ComposerDraftStorage, key: string): NewPostDraft {
+  const stored = readSocialComposerDraft(storage, key);
+  if (!stored) return EMPTY_POST_DRAFT;
+  try {
+    const { title, body, categoryId, isAnnouncement } = JSON.parse(
+      stored.value
+    ) as Partial<NewPostDraft>;
+    return {
+      title: typeof title === 'string' ? title : '',
+      body: typeof body === 'string' ? body : '',
+      categoryId: typeof categoryId === 'string' ? categoryId : '',
+      isAnnouncement: isAnnouncement === true,
+    };
+  } catch {
+    return EMPTY_POST_DRAFT;
+  }
+}
+
+/** Keeps the post while anything is written in it, and forgets it once both boxes are empty. */
+export function writeNewPostDraft(
+  storage: ComposerDraftStorage,
+  key: string,
+  draft: NewPostDraft
+): void {
+  const written = Boolean(draft.title.trim() || draft.body.trim());
+  writeSocialComposerDraft(storage, key, { value: written ? JSON.stringify(draft) : '' });
 }

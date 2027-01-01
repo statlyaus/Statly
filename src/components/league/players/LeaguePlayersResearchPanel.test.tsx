@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { League } from '@/types/leagues';
@@ -414,6 +415,82 @@ describe('LeaguePlayersResearchPanel', () => {
     ).toBeInTheDocument();
     expect(within(drawer).queryByText('Saved to your watchlist.')).not.toBeInTheDocument();
     expect(noteInput).toHaveValue('Must target early');
+  });
+
+  it('keeps the keyboard in the player card while a note saves, so Escape closes it', async () => {
+    const user = userEvent.setup();
+    let finishSave = (_response: unknown) => {};
+    authenticatedFetchMock
+      .mockResolvedValueOnce({ ok: true, json: async () => makeResearchPayload() })
+      .mockReturnValueOnce(new Promise((resolve) => (finishSave = resolve)));
+    render(<LeaguePlayersResearchPanel league={sampleLeague} currentUserId="user-1" />);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Nick Daicos, view multi-year stats' })
+    );
+    const drawer = screen.getByRole('dialog', { name: 'Nick Daicos' });
+    await user.type(within(drawer).getByLabelText('Scouting note'), 'Target early');
+    const save = within(drawer).getByRole('button', { name: 'Save note' });
+    await user.click(save);
+    // A browser moves focus out of the card when the focused button is disabled; jsdom does not.
+    expect(save).toBeEnabled();
+    expect(save).toHaveFocus();
+    finishSave({ ok: true, json: async () => ({ success: true }) });
+    await within(drawer).findByText('Saved to your watchlist.');
+    await user.keyboard('{Escape}');
+    expect(drawer).not.toBeInTheDocument();
+  });
+
+  it('asks before closing a card with unsaved note text', async () => {
+    const user = userEvent.setup();
+    authenticatedFetchMock.mockResolvedValue({ ok: true, json: async () => makeResearchPayload() });
+    render(<LeaguePlayersResearchPanel league={sampleLeague} currentUserId="user-1" />);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Nick Daicos, view multi-year stats' })
+    );
+    const drawer = screen.getByRole('dialog', { name: 'Nick Daicos' });
+    const note = within(drawer).getByLabelText('Scouting note');
+    await user.type(note, 'Target early');
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(note).toHaveValue('Target early');
+
+    await user.keyboard('{Escape}');
+    // Escape on the question answers it "no"; it does not reach the card behind.
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(drawer).toBeInTheDocument();
+
+    await user.click(within(drawer).getByRole('button', { name: /^Close/ }));
+    await user.click(screen.getByRole('button', { name: 'Close without saving' }));
+    expect(drawer).not.toBeInTheDocument();
+  });
+
+  it('asks before taking off a watched player who has a note', async () => {
+    const user = userEvent.setup();
+    const payload = makeResearchPayload();
+    payload.data.watchedPlayerIds = ['p-daicos'];
+    payload.data.watchlistItems = [{ playerId: 'p-daicos', priority: 1, notes: 'Build around' }];
+    authenticatedFetchMock.mockResolvedValue({ ok: true, json: async () => payload });
+    render(<LeaguePlayersResearchPanel league={sampleLeague} currentUserId="user-1" />);
+
+    const watch = await screen.findByRole('button', { name: 'Watch Nick Daicos' });
+    await user.click(watch);
+    expect(
+      screen.getByRole('alertdialog', { name: 'Take Nick Daicos off your watchlist?' })
+    ).toHaveTextContent('This also deletes your note.');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(watch).toHaveAttribute('aria-pressed', 'true');
+    expect(authenticatedFetchMock).toHaveBeenCalledTimes(1);
+
+    await user.click(watch);
+    await user.click(screen.getByRole('button', { name: 'Take off watchlist' }));
+    expect(authenticatedFetchMock).toHaveBeenLastCalledWith(
+      '/api/drafts/draft-1/watchlist?playerId=p-daicos',
+      { method: 'DELETE' },
+      'user-1'
+    );
   });
 
   describe('once the draft is over', () => {

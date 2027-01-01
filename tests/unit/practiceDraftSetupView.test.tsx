@@ -12,6 +12,8 @@ function renderSetup(overrides: Partial<Parameters<typeof PracticeDraftSetupView
     leaguePresets: [],
     savedActiveDraft: null,
     savedHistory: [],
+    finishedDraftId: null,
+    onOpenFinishedDraft: vi.fn(),
     teamCount: 12,
     userSlotChoice: 'RANDOM',
     format: 'SNAKE',

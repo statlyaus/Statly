@@ -26,6 +26,8 @@ export interface TradeBuildPanelProps {
   verdict: TradeVerdict;
   squadChanges: SquadPositionChange[];
   selectionComplete: boolean;
+  /** Why the trade cannot be sent as it stands. */
+  problem?: string | null;
   disabled: boolean;
   reviewButtonRef: React.RefObject<HTMLButtonElement | null>;
   /** Phones show the panel as a bottom sheet that starts folded to its footer. */
@@ -52,6 +54,7 @@ export function TradeBuildPanel({
   verdict,
   squadChanges,
   selectionComplete,
+  problem,
   disabled,
   reviewButtonRef,
   sheetOpen,
@@ -152,6 +155,7 @@ export function TradeBuildPanel({
       <TradeSelectionTray
         selectedCount={give.length + get.length}
         selectionComplete={selectionComplete}
+        problem={problem}
         disabled={disabled}
         reviewButtonRef={reviewButtonRef}
         onClear={onClear}

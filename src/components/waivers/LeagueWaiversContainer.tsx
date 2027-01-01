@@ -60,11 +60,6 @@ export default function LeagueWaiversContainer({
           </button>
         </div>
       )}
-      {waivers.submitError && (
-        <div className={alertStyles({ tone: 'error', className: 'mb-4 p-3 text-sm' })} role="alert">
-          {waivers.submitError}
-        </div>
-      )}
       {waivers.closedReason && (
         <p
           className={alertStyles({ tone: 'deadline', className: 'mb-4 p-4 text-sm' })}
@@ -120,9 +115,8 @@ export default function LeagueWaiversContainer({
           actions={{
             onSubmitClaim: waivers.handleSubmitClaim,
             onAddFreeAgent: waivers.handleAddFreeAgent,
-            onCancelClaim: (claimId) => {
-              void waivers.handleCancelClaim(claimId);
-            },
+            onCancelClaim: waivers.handleCancelClaim,
+            onUpdateClaims: waivers.handleUpdateClaims,
           }}
           closed={Boolean(waivers.closedReason)}
           timeZone={props.timeZone}

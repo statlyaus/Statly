@@ -12,10 +12,9 @@ import {
   RotateCcw,
   Sparkles,
   Undo2,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 
+import { ClockSoundButton } from '@/components/draft/ClockSoundButton';
 import { ClubSquare } from '@/components/ui/ClubSquare';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import {
@@ -101,7 +100,7 @@ export function PracticeDraftRoomHeader({
       >
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold tabular-nums">
+            <span className="rounded-cut bg-muted px-3 py-1 text-xs font-semibold tabular-nums">
               Round {round}/{totalRounds} · Pick #{draftState.currentPickNumber}/
               {draftState.totalPicks} (R{round}.{pickInRound})
             </span>
@@ -130,7 +129,7 @@ export function PracticeDraftRoomHeader({
               </span>
             )}
             {!isUserTurn && picksUntilUser !== null && picksUntilUser > 0 && (
-              <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+              <span className="rounded-cut border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
                 {picksUntilUser} {picksUntilUser === 1 ? 'pick' : 'picks'} until your turn
               </span>
             )}
@@ -162,19 +161,7 @@ export function PracticeDraftRoomHeader({
               <Undo2 className="size-4" aria-hidden="true" />
               Undo
             </button>
-            <button
-              type="button"
-              onClick={onToggleSound}
-              aria-label={soundEnabled ? 'Mute clock sound' : 'Enable clock sound'}
-              title={soundEnabled ? 'Mute clock chime' : 'Enable clock chime'}
-              className={buttonStyles()}
-            >
-              {soundEnabled ? (
-                <Volume2 className="size-4" aria-hidden="true" />
-              ) : (
-                <VolumeX className="size-4" aria-hidden="true" />
-              )}
-            </button>
+            <ClockSoundButton soundEnabled={soundEnabled} onToggle={onToggleSound} />
             <button type="button" onClick={onTogglePaused} className={buttonStyles()}>
               {paused ? (
                 <>
@@ -267,7 +254,7 @@ export function PracticeDraftRoomHeader({
             {cliffAlerts.map((cliff) => (
               <span
                 key={cliff.position}
-                className="inline-flex items-center gap-1 rounded-full border border-warning bg-warning-soft px-2.5 py-1 text-xs font-semibold text-warning-text"
+                className="inline-flex items-center gap-1 rounded-cut border border-warning bg-warning-soft px-2.5 py-1 text-xs font-semibold text-warning-text"
               >
                 <AlertTriangle className="size-3.5" aria-hidden="true" />
                 {cliff.position} tier cliff: -{cliff.dropZ} Z after top {cliff.remainingInTier}

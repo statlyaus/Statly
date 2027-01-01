@@ -1,9 +1,8 @@
-import { useRef } from 'react';
-import { BarChart3, ListPlus, Star } from 'lucide-react';
+import { BarChart3, ListCheck, ListPlus, Star } from 'lucide-react';
 
 import { formatComparisonStatValue } from '@/components/draft/playerComparisonModel';
 import type { PlayerGridSortKey } from '@/components/draft/PlayerGridControls';
-import type { PickControls } from '@/components/draft/PlayerGridRow';
+import { PickButton, type RowPick } from '@/components/draft/PickButton';
 import {
   resolveTransferSourceClub,
   type ProjectedResearchPlayer,
@@ -18,14 +17,6 @@ import { getStatlyZPresentation } from '@/lib/statlyZPresentation';
 import { cn } from '@/lib/utils';
 import type { DraftPlayer } from '@/types/draft';
 import { FANTASY_CATEGORIES, type FantasyCategoryKey } from '@/types/fantasyCategories';
-
-/** The live draft's two-step pick, on the coach's turn: the first press arms, the second confirms. */
-export interface RowPick {
-  controls: PickControls;
-  /** The room would take a pick right now. */
-  enabled: boolean;
-  pendingPlayerId: string | null;
-}
 
 const signed = (value: number, digits: number) => `${value > 0 ? '+' : ''}${value.toFixed(digits)}`;
 
@@ -42,56 +33,8 @@ interface ResearchPhoneRowProps {
   isCompared: boolean;
   actionPending: boolean;
   onInspect: (playerId: string) => void;
-  onAddToQueue: (player: DraftPlayer) => void;
+  onToggleQueue: (player: DraftPlayer) => void;
   onToggleWatchlist: (player: DraftPlayer) => void;
-}
-
-function DraftAction({
-  player,
-  controls,
-  enabled,
-  pendingPlayerId,
-}: RowPick & { player: DraftPlayer }): React.JSX.Element {
-  const draftRef = useRef<HTMLButtonElement>(null);
-  const armed = controls.armedPlayerId === player.id;
-  const hasSpot = controls.hasSpot(player);
-  return (
-    <>
-      <button
-        ref={draftRef}
-        type="button"
-        disabled={!enabled || !hasSpot}
-        aria-label={`${!hasSpot ? 'No spot for' : armed ? 'Confirm pick:' : 'Draft'} ${player.name}`}
-        onClick={() => (armed ? controls.onConfirm(player) : controls.onArm(player))}
-        className={cn(
-          buttonStyles({ variant: 'primary', size: 'sm' }),
-          'min-h-11 w-full px-1 text-xs',
-          armed && 'bg-warning text-warning-foreground hover:bg-warning/90'
-        )}
-      >
-        {pendingPlayerId === player.id
-          ? 'Drafting'
-          : !hasSpot
-            ? 'No spot'
-            : armed
-              ? 'Confirm'
-              : 'Draft'}
-      </button>
-      {armed ? (
-        <button
-          type="button"
-          aria-label={`Cancel pick: ${player.name}`}
-          onClick={() => {
-            controls.onCancel();
-            draftRef.current?.focus();
-          }}
-          className={cn(buttonStyles({ size: 'sm' }), 'mt-2 min-h-11 w-full px-1 text-xs')}
-        >
-          Cancel
-        </button>
-      ) : null}
-    </>
-  );
 }
 
 export function ResearchPhoneRow({
@@ -106,12 +49,13 @@ export function ResearchPhoneRow({
   isCompared,
   actionPending,
   onInspect,
-  onAddToQueue,
+  onToggleQueue,
   onToggleWatchlist,
 }: ResearchPhoneRowProps): React.JSX.Element {
   const statlyZ = getStatlyZPresentation(player);
   const { yoyZDelta: yoy, vorpScore: vorp, timeOnGroundPct: tog, adpValueDelta: adpDelta } = player;
   const hasPlayed = (player.gamesPlayed ?? 0) > 0;
+  const QueueIcon = isQueued ? ListCheck : ListPlus;
   const injury = formatInjurySummary(player);
   const badges = [
     describePositionChange(player.position, player.previousPosition).badgeLabel,
@@ -157,11 +101,13 @@ export function ResearchPhoneRow({
       {/* Above the name's hit area, which covers the row. */}
       <div className={cn(phoneRow.action, 'z-[1] max-md:relative')}>
         {typeof action === 'object' ? (
-          <DraftAction player={player} {...action.draft} />
+          <div className="space-y-2">
+            <PickButton player={player} {...action.draft} className="w-full px-1 text-xs" />
+          </div>
         ) : (
           <button
             type="button"
-            disabled={action === 'queue' ? actionPending || isQueued : actionPending}
+            aria-disabled={actionPending || undefined}
             aria-pressed={
               action === 'queue' ? isQueued : action === 'watch' ? isWatched : undefined
             }
@@ -173,14 +119,15 @@ export function ResearchPhoneRow({
                   : `Compare ${player.name} across seasons`
             }
             onClick={() => {
-              if (action === 'queue') onAddToQueue(player);
+              if (actionPending) return;
+              if (action === 'queue') onToggleQueue(player);
               else if (action === 'watch') onToggleWatchlist(player);
               else onInspect(player.id);
             }}
             className={cn(buttonStyles({ size: 'sm' }), 'min-h-11 w-full gap-1 px-1 text-xs')}
           >
             {action === 'queue' ? (
-              <ListPlus className="size-4" aria-hidden="true" />
+              <QueueIcon className="size-4" aria-hidden="true" />
             ) : action === 'watch' ? (
               <Star
                 className="size-4"

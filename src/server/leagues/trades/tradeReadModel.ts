@@ -14,6 +14,7 @@ import { listBlockedMemberIds } from '@/server/leagues/social/socialBlocks';
 import { getTransactionWindow } from '@/server/leagues/transactionWindow';
 import { listLatestSeasonStatPlayers } from '@/server/players/playerPoolReadModel';
 import { buildLeaguePlayerStatDatasetForTargets } from '@/server/players/readModels/leaguePlayerStatReadModel';
+import { getLeagueRosterCapacity } from '@/server/rosters/rosterCapacity';
 import {
   normalizeFantasyCategoryKeys,
   REAL_DATA_NINE_CATEGORY_PRESET,
@@ -81,6 +82,8 @@ interface ReadAccess {
   ownerId: string;
   isCommissioner: boolean;
   rules: LeagueTradeCentreSnapshot['rules'];
+  rosterCapacity: number;
+  deadlinePassed: boolean;
   categories: FantasyCategoryKey[];
   categoryDirections: Partial<Record<FantasyCategoryKey, CategoryDirection>>;
 }
@@ -197,6 +200,8 @@ export async function loadAuthorizedLeagueTradeCentre({
       ...access.rules,
       vetoThreshold: effectiveVetoThreshold(access.rules.vetoThreshold, members.length - 2),
     },
+    rosterCapacity: access.rosterCapacity,
+    deadlinePassed: access.deadlinePassed,
     playerStats,
     teams,
     trades: page.flatMap((record) => {
@@ -323,6 +328,8 @@ async function requireReadAccess(leagueId: string, userId: string | null): Promi
           tradeOfferExpiryHours: true,
           tradeReviewHours: true,
           tradeVetoThreshold: true,
+          rosterSize: true,
+          benchSize: true,
         },
       },
       members: {
@@ -358,6 +365,10 @@ async function requireReadAccess(leagueId: string, userId: string | null): Promi
       reviewHours: league.settings.tradeReviewHours,
       vetoThreshold: league.settings.tradeVetoThreshold,
     },
+    rosterCapacity: getLeagueRosterCapacity(league.settings),
+    deadlinePassed: Boolean(
+      league.settings.tradeDeadline && league.settings.tradeDeadline <= new Date()
+    ),
   };
 }
 
@@ -426,6 +437,10 @@ function toTradeDto(
   const heldActions: TradeActionName[] = frozenMemberIds.has(access.memberId)
     ? ['accept', 'approve', 'counter']
     : ['accept', 'approve'];
+  // The service refuses these once the deadline is past. A review already running still ends.
+  const lateActions: TradeActionName[] = access.deadlinePassed
+    ? ['accept', 'approve', 'counter']
+    : [];
   const actions = getAllowedTradeActions({
     status: record.status,
     proposerMemberId: currentOffer.proposerMemberId,
@@ -436,6 +451,7 @@ function toTradeDto(
   }).filter(
     (action) =>
       !(isHeld && heldActions.includes(action)) &&
+      !lateActions.includes(action) &&
       (action !== 'veto' ||
         !currentOffer.vetoes.some((veto) => veto.voterMemberId === access.memberId))
   );
@@ -500,6 +516,7 @@ function toOfferDto(
     message: blockedMemberIds.has(offer.proposerMemberId) ? null : offer.message,
     expiresAt: offer.expiresAt.toISOString(),
     reviewMode: toReviewModeDto(offer.reviewMode),
+    reviewHours: offer.reviewHours,
     reviewEndsAt: reviewEndsAt?.toISOString() ?? null,
     vetoThreshold: effectiveVetoThreshold(offer.vetoThreshold, eligibleVoters),
     vetoCount: offer.vetoes.length,

@@ -10,6 +10,7 @@ vi.mock('next/navigation', () => ({
   notFound: vi.fn(),
   redirect: vi.fn(),
   useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock('@/lib/serverAuth', () => ({
   getAuthenticatedUserIdFromServerContext: async () => mocks.userId,
@@ -33,7 +34,7 @@ vi.mock('@/server/leagues/leagueDetail', () => ({
 vi.mock('@/server/leagues/trades/tradeReadModel', () => ({
   loadAuthorizedLeagueTradeDigest: async () => ({ actionRequired: 3, pending: 3, recent: [] }),
 }));
-vi.mock('@/components/league/social', () => ({ LeagueSocialShell: () => null }));
+vi.mock('@/components/league/social', () => ({ DM_INBOX: 'inbox', LeagueSocialShell: () => null }));
 vi.mock('@/components/league/social/LeagueSocialWidgetProvider', () => ({
   activityDiscussionContext: vi.fn(),
   useLeagueSocialWidget: () => ({ open: vi.fn() }),

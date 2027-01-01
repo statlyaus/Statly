@@ -99,6 +99,59 @@ export function autoFillLineup({
 }
 
 /**
+ * Swaps out players who cannot play (a bye or an injury) for fit ones who suit the spot: the bench
+ * first, then an on-field spot takes cover from the interchange. A spot nobody fit suits keeps its
+ * player, other spots stay as they are, and a locked player never moves.
+ */
+export function replaceUnavailable({
+  assignments,
+  players,
+  isLocked,
+}: {
+  assignments: readonly AutoFillAssignment[];
+  players: readonly AutoFillPlayer[];
+  isLocked: (playerId: string) => boolean;
+}): AutoFillAssignment[] {
+  const playerById = new Map(players.map((player) => [player.playerId, player]));
+  const isOut = ({ playerId }: AutoFillAssignment) =>
+    playerById.get(playerId)?.available === false && !isLocked(playerId);
+  const out = assignments.filter(isOut);
+  const fit = players.filter((player) => !isLocked(player.playerId));
+  const fill = (from: readonly AutoFillAssignment[], spots: readonly AutoFillSpot[]) =>
+    autoFillLineup({ assignments: from, spots, players: fit });
+  const onField = out.filter((entry) => entry.slot !== 'INTERCHANGE');
+
+  let next: AutoFillAssignment[] = fill(
+    assignments.filter((entry) => !isOut(entry)),
+    onField
+  );
+  for (const gap of onField.filter((spot) => !next.some((entry) => sameSpot(entry, spot)))) {
+    const cover = next
+      .filter((entry) => entry.slot === 'INTERCHANGE')
+      .sort((left, right) => left.slotIndex - right.slotIndex)
+      .find(({ playerId }) => {
+        const player = playerById.get(playerId);
+        return (
+          player?.available && !isLocked(playerId) && positionSuitsSlot(player.position, gap.slot)
+        );
+      });
+    if (!cover) continue;
+    next = next.map((entry) =>
+      entry === cover ? { ...entry, slot: gap.slot, slotIndex: gap.slotIndex } : entry
+    );
+  }
+  // Interchange spots last, so the best cover goes on the field. A player nobody replaces stays put.
+  next = fill(
+    next,
+    assignments.filter((entry) => entry.slot === 'INTERCHANGE')
+  );
+  for (const entry of out) {
+    if (!next.some((placed) => sameSpot(placed, entry))) next.push(entry);
+  }
+  return next;
+}
+
+/**
  * The lineup a team gets when its manager has not saved one for the round: their previous
  * lineup (keeping players still in the squad and in a valid position), with any gaps filled.
  * Without a previous lineup, the whole team is picked by position.

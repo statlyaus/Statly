@@ -1,7 +1,7 @@
 'use client';
 
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 
 import { buttonStyles, floatingStyles } from '@/components/ui/controlStyles';
 import { mentionsToText, textToMentions } from '@/lib/socialMentions';
@@ -42,6 +42,8 @@ interface ChatMessageRowProps {
   named?: boolean;
   /** This author's colour in the conversation (see `assignMemberColours`). */
   colourIndex: number;
+  /** Set on the message a link points at, which is marked and can take focus. */
+  linkedRef?: RefObject<HTMLElement | null>;
   /** The viewer's league member id: a message that mentions it gets the mention tint. */
   viewerMemberId?: string | null;
   canManage: boolean;
@@ -69,6 +71,7 @@ export default function ChatMessageRow({
   timed,
   named = true,
   colourIndex,
+  linkedRef,
   viewerMemberId,
   canManage,
   canEdit,
@@ -84,7 +87,8 @@ export default function ChatMessageRow({
   const optionsId = useId();
   const optionsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const optionsPanelRef = useRef<HTMLDivElement | null>(null);
-  const bubbleRef = useRef<HTMLElement | null>(null);
+  const ownBubbleRef = useRef<HTMLElement | null>(null);
+  const bubbleRef = linkedRef ?? ownBubbleRef;
 
   const own = message.isOwn;
   const removed = message.moderationStatus === 'removed' || Boolean(message.deletedAt);
@@ -208,6 +212,7 @@ export default function ChatMessageRow({
             {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */}
             <article
               ref={bubbleRef}
+              tabIndex={linkedRef ? -1 : undefined}
               aria-label={`${mentionsViewer ? 'Message mentioning you' : 'Message'} from ${authorName}`}
               onClick={(event) => {
                 const pressed = event.target as Element;
@@ -217,6 +222,7 @@ export default function ChatMessageRow({
                 chatBubble(own, continuation, tone),
                 // A finger sees its press land, and which message the menu is for.
                 canOpen && '[@media(hover:none)]:active:opacity-80',
+                linkedRef && 'outline-2 outline-offset-2 outline-ring',
                 optionsOpen && !editing && 'outline-2 outline-offset-2 outline-border'
               )}
             >

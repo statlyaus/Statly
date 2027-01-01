@@ -57,6 +57,59 @@ describe('SocialComposer', () => {
     };
   });
 
+  it('puts a picked emoji at the caret and returns to the message box', async () => {
+    const user = userEvent.setup();
+    renderComposer({ emoji: true });
+    const box = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'League message' });
+    await user.type(box, 'Go Dees');
+    box.setSelectionRange(2, 2);
+
+    await user.click(screen.getByRole('button', { name: 'Add an emoji', hidden: true }));
+    // The arrows move along a row and down a column.
+    expect(screen.getByRole('button', { name: 'Tears of joy' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}{ArrowRight}');
+    expect(screen.getByRole('button', { name: 'Smirk' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Fire' }));
+
+    expect(box).toHaveValue('Go🔥 Dees');
+    expect(box).toHaveFocus();
+    expect(box.selectionStart).toBe(4);
+    expect(screen.queryByRole('dialog', { name: 'Choose an emoji' })).not.toBeInTheDocument();
+  });
+
+  it('replaces selected text, even with the same emoji in a full message', async () => {
+    const user = userEvent.setup();
+    renderComposer({ emoji: true, maxLength: 5 });
+    const box = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'League message' });
+    const pickFire = async () => {
+      await user.click(screen.getByRole('button', { name: 'Add an emoji', hidden: true }));
+      await user.click(screen.getByRole('button', { name: 'Fire' }));
+    };
+    await user.type(box, 'Hello');
+    box.setSelectionRange(0, 2);
+    await pickFire();
+    expect(box).toHaveValue('🔥llo');
+
+    box.setSelectionRange(0, 2);
+    await pickFire();
+    expect(box).toHaveValue('🔥llo');
+    expect(box).toHaveFocus();
+    expect([box.selectionStart, box.selectionEnd]).toEqual([2, 2]);
+  });
+
+  it('never lets an emoji take a message past its limit', async () => {
+    const user = userEvent.setup();
+    renderComposer({ emoji: true, maxLength: 5 });
+    const box = screen.getByRole('textbox', { name: 'League message' });
+    await user.type(box, 'Four');
+
+    await user.click(screen.getByRole('button', { name: 'Add an emoji', hidden: true }));
+    await user.click(screen.getByRole('button', { name: 'Fire' }));
+
+    expect(box).toHaveValue('Four');
+    expect(box).toHaveFocus();
+  });
+
   it('leaves the plain draft alone when a queued discussion message moves the box back to it', async () => {
     const user = userEvent.setup();
     const scope = {

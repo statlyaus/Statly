@@ -10,7 +10,6 @@ import {
   floatingStyles,
   focusInset,
 } from '@/components/ui/controlStyles';
-import { useIsPhone } from '@/hooks/useIsPhone';
 import { cn } from '@/lib/utils';
 import {
   SOCIAL_MESSAGE_MAX_LENGTH,
@@ -75,6 +74,9 @@ export interface DirectMessagesPanelProps {
   ) => Promise<void>;
   onReportCoach: (memberId: string, reason: SocialReportReason, details?: string) => Promise<void>;
   onBlockCoach: (coach: SocialAuthor) => Promise<void>;
+  /** The open thread, when the page keeps it in its address. */
+  conversationId?: string | null;
+  onConversationChange?: (conversationId: string | null) => void;
   /** A thread has its own header, so the tabs above make way for it. */
   onThreadOpenChange?: (open: boolean) => void;
   compact?: boolean;
@@ -93,12 +95,19 @@ export default function DirectMessagesPanel({
   onReportMessage,
   onReportCoach,
   onBlockCoach,
+  conversationId,
+  onConversationChange,
   onThreadOpenChange,
   compact = false,
   active = true,
 }: DirectMessagesPanelProps): React.JSX.Element {
-  const isPhone = useIsPhone();
-  const dm = useDirectMessages({ leagueId, currentUserId, active });
+  const dm = useDirectMessages({
+    leagueId,
+    currentUserId,
+    active,
+    linkedConversationId: conversationId,
+    onConversationChange,
+  });
   const [pickerOpen, setPickerOpen] = useState(false);
   const [threadOptionsOpen, setThreadOptionsOpen] = useState(false);
   const threadTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -117,10 +126,11 @@ export default function DirectMessagesPanel({
   }, [inThread, onThreadOpenChange]);
   const isFormerMember = dm.activeConversation?.isFormerMember ?? false;
   const muted = Boolean(mutedUntil && new Date(mutedUntil).getTime() > Date.now());
-  const canSendInThread = canPublish && !muted && !isFormerMember;
-
   const otherCoach = dm.activeConversation?.otherCoach;
   const recipientId = otherCoach?.memberId ?? dm.draftRecipient?.memberId;
+  // A thread opened from its address can show before the list says whose it is.
+  const recipientKnown = Boolean(dm.activeConversation ?? dm.draftRecipient);
+  const canSendInThread = canPublish && !muted && !isFormerMember && recipientKnown;
   const draftScope: SocialComposerDraftScope | undefined =
     currentUserId && seasonId && recipientId
       ? {
@@ -184,6 +194,22 @@ export default function DirectMessagesPanel({
     [dm.messages]
   );
 
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const lastConversationRef = useRef<HTMLButtonElement>(null);
+  const newMessageRef = useRef<HTMLButtonElement>(null);
+  const [lastConversationId, setLastConversationId] = useState<string | null>(null);
+  if (dm.activeConversationId && dm.activeConversationId !== lastConversationId) {
+    setLastConversationId(dm.activeConversationId);
+  }
+  // The inbox and a thread replace each other, so whatever was pressed has left the screen.
+  const wasInThreadRef = useRef(false);
+  useEffect(() => {
+    if (wasInThreadRef.current === inThread) return;
+    wasInThreadRef.current = inThread;
+    if (inThread) headingRef.current?.focus();
+    else (lastConversationRef.current ?? newMessageRef.current)?.focus();
+  }, [inThread]);
+
   if (inThread) {
     return (
       <section
@@ -204,7 +230,13 @@ export default function DirectMessagesPanel({
           </button>
           <ChatAvatar author={otherCoach ?? draftCoach} />
           <div className="min-w-0 flex-1">
-            <p className="truncate font-display text-sm font-bold text-foreground">{threadTitle}</p>
+            <h2
+              ref={headingRef}
+              tabIndex={-1}
+              className="truncate font-display text-sm font-bold text-foreground outline-none"
+            >
+              {threadTitle}
+            </h2>
             {threadSubtitle === threadTitle ? null : (
               <p className="truncate text-xs text-muted-foreground">{threadSubtitle}</p>
             )}
@@ -311,11 +343,7 @@ export default function DirectMessagesPanel({
                 {dm.activeConversationId ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      if (dm.activeConversationId) {
-                        void dm.openConversation(dm.activeConversationId);
-                      }
-                    }}
+                    onClick={dm.retryMessages}
                     className={buttonStyles({
                       variant: 'outline',
                       size: 'sm',
@@ -390,6 +418,7 @@ export default function DirectMessagesPanel({
             )}
           >
             <SocialComposer
+              emoji
               label={`Message ${threadTitle}`}
               placeholder={
                 muted
@@ -401,14 +430,14 @@ export default function DirectMessagesPanel({
               submitLabel="Send"
               maxLength={SOCIAL_MESSAGE_MAX_LENGTH}
               submitOnEnter
-              compact={compact || isPhone}
+              compact
               draftScope={draftScope}
               disabled={!canSendInThread}
               queued
               leadingAction={
                 GIPHY_WEB_SDK_KEY ? (
                   <GiphyPicker
-                    compact={compact || isPhone}
+                    compact
                     disabled={!canSendInThread || dm.sending}
                     onSelect={async (gif, idempotencyKey) => {
                       try {
@@ -447,6 +476,7 @@ export default function DirectMessagesPanel({
           <p className="text-sm text-muted-foreground">Private to you and one coach</p>
         )}
         <button
+          ref={newMessageRef}
           type="button"
           onClick={() => {
             setPickerOpen(!pickerOpen);
@@ -570,6 +600,7 @@ export default function DirectMessagesPanel({
                   className="group flex items-stretch transition-colors hover:bg-muted/60 active:bg-muted"
                 >
                   <button
+                    ref={conversation.id === lastConversationId ? lastConversationRef : undefined}
                     type="button"
                     onClick={() => void dm.openConversation(conversation.id)}
                     className={cn(

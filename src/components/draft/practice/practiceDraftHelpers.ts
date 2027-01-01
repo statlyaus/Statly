@@ -20,10 +20,12 @@ export interface SavedMockDraftEntry {
   punts: string[];
 }
 
-export interface SavedActiveDraft {
+export interface SavedPracticeDraft {
   draftState: PracticeDraftState;
   queueIds: string[];
   puntedCategories: PracticeCategoryKey[];
+  /** Whether My Sheet was ordering the list and the auto-picks. */
+  useCheatSheetOrder: boolean;
 }
 
 export interface PickTrainSlot {
@@ -42,6 +44,7 @@ export type SortKey = 'rank' | 'games' | 'disposals' | 'hitouts' | PracticeCateg
 const HISTORY_STORAGE_KEY = 'statly_practice_draft_history_v1';
 const CHEAT_SHEET_STORAGE_KEY = 'statly_practice_cheat_sheet_v1';
 const ACTIVE_DRAFT_STORAGE_KEY = 'statly_practice_draft_active_v1';
+const FINISHED_DRAFT_STORAGE_KEY = 'statly_practice_draft_finished_v1';
 
 export const TEAM_COUNT_OPTIONS = [4, 6, 8, 10, 12] as const;
 
@@ -143,15 +146,13 @@ export function saveCheatSheetIds(ids: string[]): void {
   }
 }
 
-export function loadSavedActiveDraft(): SavedActiveDraft | null {
+function loadSavedDraft(storageKey: string): SavedPracticeDraft | null {
   try {
-    const raw = window.localStorage.getItem(ACTIVE_DRAFT_STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<SavedActiveDraft> | null;
+    const parsed = JSON.parse(raw) as Partial<SavedPracticeDraft> | null;
     if (
-      !parsed?.draftState ||
-      parsed.draftState.completed ||
-      !parsed.draftState.config?.positionLimits ||
+      !parsed?.draftState?.config?.positionLimits ||
       typeof parsed.draftState.currentPickNumber !== 'number' ||
       typeof parsed.draftState.totalPicks !== 'number' ||
       !Array.isArray(parsed.draftState.teams) ||
@@ -165,18 +166,38 @@ export function loadSavedActiveDraft(): SavedActiveDraft | null {
         ? parsed.queueIds.filter((id): id is string => typeof id === 'string')
         : [],
       puntedCategories: Array.isArray(parsed.puntedCategories) ? parsed.puntedCategories : [],
+      useCheatSheetOrder: parsed.useCheatSheetOrder === true,
     };
   } catch {
     return null;
   }
 }
 
-export function saveActiveDraftSnapshot(snapshot: SavedActiveDraft): void {
+function saveDraft(storageKey: string, draft: SavedPracticeDraft): void {
   try {
-    window.localStorage.setItem(ACTIVE_DRAFT_STORAGE_KEY, JSON.stringify(snapshot));
+    window.localStorage.setItem(storageKey, JSON.stringify(draft));
   } catch {
     // Ignore storage quota errors.
   }
+}
+
+export function loadSavedActiveDraft(): SavedPracticeDraft | null {
+  const saved = loadSavedDraft(ACTIVE_DRAFT_STORAGE_KEY);
+  return saved?.draftState.completed ? null : saved;
+}
+
+export function saveActiveDraftSnapshot(snapshot: SavedPracticeDraft): void {
+  saveDraft(ACTIVE_DRAFT_STORAGE_KEY, snapshot);
+}
+
+/** The last finished draft, whole, so its report can be opened again. */
+export function loadSavedFinishedDraft(): SavedPracticeDraft | null {
+  const saved = loadSavedDraft(FINISHED_DRAFT_STORAGE_KEY);
+  return saved?.draftState.completed ? saved : null;
+}
+
+export function saveFinishedDraft(finished: SavedPracticeDraft): void {
+  saveDraft(FINISHED_DRAFT_STORAGE_KEY, finished);
 }
 
 export function clearSavedActiveDraft(): void {
