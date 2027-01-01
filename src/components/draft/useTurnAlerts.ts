@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { playClockChime } from './practice/practiceDraftHelpers';
+import { playPickAlertSound } from './pickAlertSound';
 import type { PickAlert } from './useLivePickClock';
 
 const SOUND_STORAGE_KEY = 'statly_draft_clock_sound_v1';
 const TURN_TITLE = 'Your pick | Draft room | Statly';
 
 /**
- * Tells a coach who is looking elsewhere that they are on the clock: a chime, unless they have muted
+ * Tells a coach who is looking elsewhere that they are on the clock: a siren, unless they have muted
  * it on this device, and the browser tab's title.
  */
 export function useTurnAlerts(isOnClock: boolean) {
@@ -33,9 +33,7 @@ export function useTurnAlerts(isOnClock: boolean) {
 
   const playPickAlert = useCallback(
     (alert: PickAlert) => {
-      if (!soundEnabled) return;
-      if (alert === 'your-turn') playClockChime(740, 0.14);
-      else playClockChime(520, 0.18);
+      if (soundEnabled) playPickAlertSound(alert);
     },
     [soundEnabled]
   );

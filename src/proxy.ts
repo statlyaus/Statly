@@ -59,6 +59,7 @@ const FANTASY_ONLY_PREFIXES = [
   '/companion',
   '/leaderboard',
   '/basketball',
+  '/move-your-league',
 ] as const;
 
 /** Everything under the signed-in app's layout, which decides who may enter. */

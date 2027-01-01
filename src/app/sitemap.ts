@@ -36,6 +36,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // The other two sites serve the same robots.txt, which is what lets this list speak for them.
     { url: `${STATLY_FANTASY_ORIGIN}/` },
     { url: `${STATLY_FANTASY_ORIGIN}/drafts/practice` },
+    { url: `${STATLY_FANTASY_ORIGIN}/move-your-league` },
     { url: `${STATLY_TIPPING_ORIGIN}/` },
   ];
 }
