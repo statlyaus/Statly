@@ -3,6 +3,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { buttonStyles, fieldStyles, focusOutline } from '@/components/ui/controlStyles';
+import { isImeComposing } from '@/lib/imeComposing';
+import { cn } from '@/lib/utils';
 
 export type OwnContentNoun = 'message' | 'post' | 'reply';
 
@@ -110,7 +112,7 @@ export function MessageEditForm({
             noun === 'message' &&
             event.key === 'Enter' &&
             !event.shiftKey &&
-            !event.nativeEvent.isComposing
+            !isImeComposing(event)
           ) {
             event.preventDefault();
             void save();
@@ -186,9 +188,12 @@ export function MessageDeleteConfirm({
     <div
       role="group"
       aria-label={`Delete your ${noun}`}
-      className="mt-2 border border-border bg-card p-2"
+      className={cn(
+        'bg-card p-2',
+        noun === 'message' ? 'w-72 max-w-full' : 'mt-2 border border-border'
+      )}
     >
-      <p className="text-xs text-foreground">
+      <p className="text-sm text-foreground">
         Delete this {noun}? The league will see “{noun[0].toUpperCase() + noun.slice(1)} removed”.
         {noun === 'post' ? ' Its replies stay.' : null}
       </p>

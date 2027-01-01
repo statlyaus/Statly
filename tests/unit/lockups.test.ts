@@ -80,9 +80,9 @@ describe('lockups: room to grow', () => {
     expect(source).not.toContain('className={buttonStyles()}');
   });
 
-  it('chat message options sit 8px apart and notification rows draw their ring inside the list', () => {
-    expect(read('src/components/league/social/ChatMessageRow.tsx')).toContain(
-      'mt-1 flex flex-wrap gap-2 '
+  it('chat menu rows are a full touch target and notification rows draw their ring inside the list', () => {
+    expect(read('src/components/league/social/chatButtonStyles.ts')).toMatch(
+      /menuItem = `flex [^`]*w-full [^`]*max-md:min-h-11/
     );
     const bell = read('src/components/navigation/GlobalNotificationBell.tsx');
     expect(bell).toContain('hover:bg-muted ${focusInset}');

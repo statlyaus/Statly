@@ -99,6 +99,7 @@ describe('Wave 4 menus, popovers, and pull-down controls', () => {
           message={ownMessage}
           day={null}
           continuation={false}
+          timed
           colourIndex={0}
           canManage={false}
           canEdit

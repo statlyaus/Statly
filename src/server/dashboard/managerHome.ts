@@ -634,27 +634,6 @@ export async function loadManagerHome(
     if (found.byeMemberId) matchupByRoundAndMember.set(`${roundId}:${found.byeMemberId}`, found);
   }
 
-  // A round under way has no stored score until it is final, so its score is worked out as the
-  // Matchups page does. One league at a time: each read uses several connections, and the leagues
-  // share one read of the AFL round.
-  const liveByLeague = new Map<string, LiveMatchup | null>();
-  await withRoundEtlDataCache(async () => {
-    for (const { id: memberId, league } of completedMemberships) {
-      const round = focusRoundByLeague.get(league.id);
-      const found = round && matchupByRoundAndMember.get(`${round.id}:${memberId}`);
-      if (round?.status !== 'in_progress' || !found?.homeMemberId || !found.awayMemberId) continue;
-      const live = await loadLiveMatchup({
-        leagueId: league.id,
-        userId: input.userId,
-        round: round.round,
-      }).catch((error: unknown) => {
-        logger.error('Live score unavailable for manager home', { leagueId: league.id, error });
-        return null;
-      });
-      liveByLeague.set(league.id, live);
-    }
-  });
-
   const lineupByKey = new Map<string, (typeof allLineups)[number]>();
   for (const saved of allLineups) {
     lineupByKey.set(`${saved.leagueId}:${saved.memberId}:${saved.round}`, saved);
@@ -677,13 +656,36 @@ export async function loadManagerHome(
       ];
     }
   );
-  const defaultStarters =
+  // A round under way has no stored score until it is final, so its score is worked out as the
+  // Matchups page does. One league at a time: each read uses several connections, and the leagues
+  // share one read of the AFL round. Only the unsaved lineup count runs beside it.
+  const liveByLeague = new Map<string, LiveMatchup | null>();
+  const loadLiveMatchups = withRoundEtlDataCache(async () => {
+    for (const { id: memberId, league } of completedMemberships) {
+      const round = focusRoundByLeague.get(league.id);
+      const found = round && matchupByRoundAndMember.get(`${round.id}:${memberId}`);
+      if (round?.status !== 'in_progress' || !found?.homeMemberId || !found.awayMemberId) continue;
+      const live = await loadLiveMatchup({
+        leagueId: league.id,
+        userId: input.userId,
+        round: round.round,
+      }).catch((error: unknown) => {
+        logger.error('Live score unavailable for manager home', { leagueId: league.id, error });
+        return null;
+      });
+      liveByLeague.set(league.id, live);
+    }
+  });
+
+  const [defaultStarters] = await Promise.all([
     unsavedTargets.length > 0
-      ? await countUnsavedStarters(unsavedTargets, now).catch((error: unknown) => {
+      ? countUnsavedStarters(unsavedTargets, now).catch((error: unknown) => {
           logger.error('Default lineups unavailable for manager home', { error });
           return new Map<string, number>();
         })
-      : new Map<string, number>();
+      : new Map<string, number>(),
+    loadLiveMatchups,
+  ]);
 
   const leagues = memberships.map((membership): ManagerHomeLeague => {
     const league = membership.league;

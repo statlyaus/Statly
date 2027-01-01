@@ -20,7 +20,6 @@ vi.mock('next/font/google', () => {
   const font = () => ({ className: 'font', variable: 'font' });
   return {
     Geist: font,
-    Saira: font,
     Caveat: font,
     Permanent_Marker: font,
     Newsreader: font,

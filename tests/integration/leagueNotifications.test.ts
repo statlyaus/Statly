@@ -15,11 +15,8 @@ vi.mock('@/server/leagues/membership', () => ({
   })),
 }));
 
-import { NextRequest } from 'next/server';
-
-import { GET, PATCH, type GlobalNotificationList } from '@/app/api/notifications/route';
+import type { GlobalNotificationList } from '@/app/api/notifications/route';
 import { prisma } from '@/lib/prisma';
-import { getAuthenticatedUserId } from '@/lib/serverAuth';
 import {
   createSocialMessage,
   createSocialPost,
@@ -30,11 +27,11 @@ import {
   editSocialMessage,
   reportSocialContent,
 } from '@/server/leagues/social/socialCommands';
-import { listLeagueNotifications } from '@/server/leagues/social/socialNotifications';
 import { getLeagueSocialSummary } from '@/server/leagues/social/socialQueries';
 
 import { deleteLeagueFixtures } from './helpers/deleteLeagueFixtures';
 import { activateLeagueSeason } from './helpers/leagueSeason';
+import { markBellRead, topBarBell } from './helpers/topBarBell';
 
 const LEAGUE = 'int-league-notices-league';
 const SETTINGS = 'int-league-notices-settings';
@@ -122,13 +119,6 @@ const noticesFor = (userId: string) =>
     orderBy: { createdAt: 'asc' },
   });
 
-/** The top-bar bell: every league's notices, for the signed-in user. */
-async function topBarBell(userId: string): Promise<GlobalNotificationList> {
-  vi.mocked(getAuthenticatedUserId).mockResolvedValue(userId);
-  const response = await GET(new NextRequest('http://localhost/api/notifications'));
-  return ((await response.json()) as { data: GlobalNotificationList }).data;
-}
-
 describe('league notifications', () => {
   beforeEach(seedLeague);
   afterAll(async () => {
@@ -200,7 +190,7 @@ describe('league notifications', () => {
     ]);
     expect(await noticesFor(BEN)).toEqual([]);
 
-    const listed = await listLeagueNotifications(LEAGUE, CAL);
+    const listed = await topBarBell(CAL);
     expect(listed.unread).toBe(1);
     expect(listed.items).toEqual([
       expect.objectContaining({
@@ -309,15 +299,8 @@ describe('league notifications', () => {
     expect(await topBarBell(BEN)).toMatchObject({ unread: 1, items: [{ title: 'This season' }] });
 
     const [lastSeason, thisSeason] = await noticesFor(BEN);
-    const markRead = (body: unknown) =>
-      PATCH(
-        new NextRequest('http://localhost/api/notifications', {
-          method: 'PATCH',
-          body: JSON.stringify(body),
-        })
-      );
-    await markRead({ ids: [lastSeason.id] });
-    await markRead({ all: true });
+    await markBellRead(BEN, { ids: [lastSeason.id] });
+    await markBellRead(BEN, { all: true });
     const readAt = new Map((await noticesFor(BEN)).map((notice) => [notice.id, notice.readAt]));
     expect(readAt.get(lastSeason.id)).toBeNull();
     expect(readAt.get(thisSeason.id)).not.toBeNull();

@@ -1,6 +1,6 @@
 'use client';
 
-import { RotateCcw, SendHorizontal, X } from 'lucide-react';
+import { ArrowUp, RotateCcw, X } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { Spinner } from '@/components/ui/Spinner';
@@ -29,6 +29,8 @@ interface SocialComposerProps {
   draftScope?: SocialComposerDraftScope;
   /** League chat: who `@` can mention. Picked names are sent as `<@memberId>` tokens. */
   mentionMembers?: readonly SocialMention[];
+  /** `onSubmit` only takes the message; the conversation shows and announces how sending goes. */
+  queued?: boolean;
 }
 
 export default function SocialComposer({
@@ -47,6 +49,7 @@ export default function SocialComposer({
   leadingAction,
   draftScope,
   mentionMembers,
+  queued = false,
 }: SocialComposerProps): React.JSX.Element {
   const inputId = useId();
   const helpId = `${inputId}-help`;
@@ -85,6 +88,7 @@ export default function SocialComposer({
     initialValue,
     compact,
     draftScope,
+    queued,
   });
 
   const mention = useMentionPicker({
@@ -129,8 +133,11 @@ export default function SocialComposer({
       type="submit"
       disabled={!canSubmit}
       aria-label={compact ? sendLabel : undefined}
-      className={`inline-flex shrink-0 items-center justify-center border-2 font-semibold transition-colors ${focusOutline} disabled:cursor-not-allowed ${
-        compact ? 'size-11 rounded-cut' : 'min-h-11 rounded-cut px-4 text-sm'
+      className={`inline-flex shrink-0 items-center justify-center font-semibold transition-colors ${focusOutline} disabled:cursor-not-allowed ${
+        // The filled circle is 36px inside a 44px target, clear of the message box's edge.
+        compact
+          ? 'size-11 rounded-full border-4 !border-transparent bg-clip-padding'
+          : 'min-h-11 rounded-cut border-2 px-4 text-sm'
       } ${submitButtonTone} ${idleSendTone}`}
     >
       {compact ? (
@@ -139,7 +146,7 @@ export default function SocialComposer({
         ) : hasFailure ? (
           <RotateCcw className="size-4" aria-hidden="true" />
         ) : (
-          <SendHorizontal className="size-4" aria-hidden="true" />
+          <ArrowUp className="size-5" strokeWidth={2.5} aria-hidden="true" />
         )
       ) : isSubmitting ? (
         'Sending…'
@@ -160,7 +167,7 @@ export default function SocialComposer({
       <div
         className={
           compact
-            ? `flex min-h-12 items-end gap-0.5 rounded-cut border bg-field p-0.5 transition-colors focus-within:outline-2 focus-within:outline-solid focus-within:outline-ring focus-within:outline-offset-2 ${
+            ? `flex min-h-12 items-end gap-0.5 rounded-3xl border bg-field p-0.5 transition-colors focus-within:outline-2 focus-within:outline-solid focus-within:outline-ring focus-within:-outline-offset-1 ${
                 visibleError
                   ? 'border-destructive focus-within:border-destructive'
                   : 'border-input focus-within:border-primary'
@@ -193,7 +200,7 @@ export default function SocialComposer({
           aria-describedby={`${helpId} ${statusId}${visibleError ? ` ${errorId}` : ''}`}
           className={
             compact
-              ? 'block min-h-11 max-h-24 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-2 py-3 text-sm leading-5 text-field-foreground outline-none placeholder:text-field-placeholder disabled:cursor-not-allowed disabled:bg-muted disabled:text-field-placeholder'
+              ? 'block min-h-11 max-h-24 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-3 py-3 text-sm leading-5 text-field-foreground outline-none placeholder:text-field-placeholder disabled:cursor-not-allowed disabled:bg-muted disabled:text-field-placeholder'
               : cn(fieldStyles({ size: 'area' }), 'block resize-y')
           }
         />

@@ -24,10 +24,12 @@ import { parseSocialPreferences } from '../notificationSettings';
 import {
   loadMentionNames,
   socialMessageInclude,
+  socialMessagePageInclude,
   socialPostInclude,
   socialReplyInclude,
   toSocialCategory,
   toSocialMessage,
+  toSocialPageMessage,
   toSocialPost,
   toSocialReply,
 } from './socialDto';
@@ -287,6 +289,7 @@ export async function listSocialMessages(
     throw new SocialError('VALIDATION', 'Invalid message cursor');
   }
 
+  const blockedUserIds = await listBlockedUserIds(userId);
   const rows = await prisma.socialMessage.findMany({
     where: {
       leagueId,
@@ -294,11 +297,11 @@ export async function listSocialMessages(
       type: 'MEMBER',
       AND: [
         LEAGUE_CHAT_MESSAGES,
-        chatNotWrittenBy(await listBlockedUserIds(userId)),
+        chatNotWrittenBy(blockedUserIds),
         ...(cursor ? [afterSocialCursor(cursor)] : []),
       ],
     },
-    include: socialMessageInclude,
+    include: socialMessagePageInclude,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: options.limit + 1,
   });
@@ -311,7 +314,9 @@ export async function listSocialMessages(
   );
 
   return {
-    items: records.reverse().map((record) => toSocialMessage(record, userId, mentionNames)),
+    items: records
+      .reverse()
+      .map((record) => toSocialPageMessage(record, userId, blockedUserIds, mentionNames)),
     nextCursor,
   };
 }

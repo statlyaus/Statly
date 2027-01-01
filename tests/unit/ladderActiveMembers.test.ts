@@ -72,7 +72,15 @@ describe('ladder members', () => {
     const failed = { ok: false, error: new Error('no connection') };
     etlMocks.getRoundPlayerStatsResult.mockResolvedValue(failed);
     prismaMocks.leagueCompetitionRound.findMany.mockResolvedValue([
-      { id: 'round-1', round: 1, aflRound: 1, status: 'LOCKED', season: { year: 2026 } },
+      {
+        id: 'round-1',
+        round: 1,
+        aflRound: 1,
+        seasonId: 'season-1',
+        fixtureVersion: 1,
+        status: 'LOCKED',
+        season: { year: 2026 },
+      },
     ]);
     const team = (id: string) => ({ id, teamName: `Team ${id}`, teamLogoUrl: null });
     const matchup = (status: string) => ({
@@ -102,6 +110,31 @@ describe('ladder members', () => {
     } finally {
       etlMocks.getRoundPlayerStatsResult.mockResolvedValue({ ok: true, stats: [] });
     }
+  });
+
+  it("uses only rounds of the active season's current fixture", async () => {
+    const round = (number: number, seasonId: string, fixtureVersion: number) => ({
+      id: `${seasonId}-${fixtureVersion}-${number}`,
+      round: number,
+      aflRound: null,
+      status: 'SCHEDULED',
+      seasonId,
+      fixtureVersion,
+      season: { year: 2026 },
+    });
+    prismaMocks.leagueCompetitionRound.findMany.mockResolvedValue([
+      round(1, 'season-1', 1),
+      round(2, 'season-1', 0),
+      round(3, 'season-0', 1),
+    ]);
+
+    const model = await loadLeagueMatchupReadModel({
+      leagueId: 'league-1',
+      userId: 'user-1',
+      canManage: false,
+    });
+
+    expect(model?.availableRounds).toEqual([1]);
   });
 
   it("returns the viewer's matchup, or another one of the round when asked", async () => {
@@ -180,7 +213,15 @@ describe('ladder members', () => {
   it("shows a past round's game for the club a player played for then, not his club now", async () => {
     const team = (id: string) => ({ id, teamName: `Team ${id}`, teamLogoUrl: null });
     prismaMocks.leagueCompetitionRound.findMany.mockResolvedValue([
-      { id: 'r1', round: 1, aflRound: 1, status: 'FINAL', season: { year: 2026 } },
+      {
+        id: 'r1',
+        round: 1,
+        aflRound: 1,
+        seasonId: 'season-1',
+        fixtureVersion: 1,
+        status: 'FINAL',
+        season: { year: 2026 },
+      },
     ]);
     prismaMocks.leagueMatchup.findMany.mockResolvedValue([
       {
@@ -272,7 +313,15 @@ describe('ladder members', () => {
       ],
     });
     prismaMocks.leagueCompetitionRound.findMany.mockResolvedValue([
-      { id: 'r1', round: 1, aflRound: 1, status: 'LIVE', season: { year: 2026 } },
+      {
+        id: 'r1',
+        round: 1,
+        aflRound: 1,
+        seasonId: 'season-1',
+        fixtureVersion: 1,
+        status: 'LIVE',
+        season: { year: 2026 },
+      },
     ]);
     prismaMocks.leagueMatchup.findMany.mockResolvedValue([
       {
@@ -350,7 +399,15 @@ describe('ladder members', () => {
       settings: { ...league.settings, leagueFormat: 'NO_LOSERS' },
     });
     prismaMocks.leagueCompetitionRound.findMany.mockResolvedValue([
-      { id: 'r1', round: 1, aflRound: 4, status: 'FINAL', season: { year: 2026 } },
+      {
+        id: 'r1',
+        round: 1,
+        aflRound: 4,
+        seasonId: 'season-1',
+        fixtureVersion: 1,
+        status: 'FINAL',
+        season: { year: 2026 },
+      },
     ]);
     prismaMocks.leagueMatchup.findMany.mockResolvedValue(
       rows.map((row) => ({ ...row, round: 1, status: 'SCHEDULED', scores: [] }))

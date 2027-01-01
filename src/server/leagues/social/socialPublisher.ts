@@ -12,6 +12,7 @@ const SOCIAL_REALTIME_EVENTS = new Set<SocialRealtimeEnvelope['event']>([
   'social:post',
   'social:reply',
   'social:moderation',
+  'social:reaction',
   'social:read-state',
   'social:season-started',
 ]);

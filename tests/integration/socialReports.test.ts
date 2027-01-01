@@ -25,15 +25,12 @@ import {
   reportSocialContent,
 } from '@/server/leagues/social/socialCommands';
 import { sendDirectMessage } from '@/server/leagues/social/socialConversationCommands';
-import {
-  listLeagueNotifications,
-  markLeagueNotificationsRead,
-} from '@/server/leagues/social/socialNotifications';
 import { getLeagueSocialSummary } from '@/server/leagues/social/socialQueries';
 import { listOpenReportCases, resolveReportCase } from '@/server/leagues/social/socialReports';
 
 import { deleteLeagueFixtures } from './helpers/deleteLeagueFixtures';
 import { activateLeagueSeason } from './helpers/leagueSeason';
+import { markBellRead, topBarBell } from './helpers/topBarBell';
 
 const P = 'int-social-reports';
 const LEAGUE = `${P}-league`;
@@ -45,6 +42,8 @@ const MEMBERS = [OWNER, CO, ANN, BEN];
 const settingsOf = (leagueId: string) => `${leagueId}-settings`;
 const member = (userId: string) => `${userId}-member`;
 const team = (userId: string) => `${userId} team`;
+/** Arrays match whole, so this allows no notice and no report. */
+const EMPTY_BELL = { unread: 0, items: [], toReview: 0, reports: [] };
 
 const removeFixture = () =>
   deleteLeagueFixtures(prisma, {
@@ -266,7 +265,7 @@ describe('reviewing reports', () => {
     await report(ANN, message.id);
 
     expect(await openCases(CO)).toEqual([]);
-    expect(await listLeagueNotifications(LEAGUE, CO)).toMatchObject({ unread: 0, items: [] });
+    expect(await topBarBell(CO)).toMatchObject(EMPTY_BELL);
     await expect(resolve(CO, message.id, 'dismiss')).rejects.toMatchObject({ code: 'NOT_FOUND' });
     // The same refusal as for something nobody reported.
     const clean = await say(ANN, 'Fine');
@@ -471,35 +470,34 @@ describe('reviewing reports', () => {
     await report(OWNER, first.id);
     await report(BEN, second.id);
 
-    const bell = await listLeagueNotifications(LEAGUE, CO);
-    expect(bell).toMatchObject({
-      unread: 2,
+    const waiting = {
+      unread: 0,
+      items: [],
       toReview: 2,
-      items: [
+      reports: [
         {
           kind: 'REPORT',
           title: '2 reports to review',
-          actorTeamName: null,
+          leagueName: LEAGUE,
           href: `/leagues/${LEAGUE}/social/reports`,
           read: false,
         },
       ],
-    });
+    };
+    expect(await topBarBell(CO)).toMatchObject(waiting);
     // Neither the reporter nor the reported coach is told.
     for (const userId of [ANN, BEN]) {
-      expect(await listLeagueNotifications(LEAGUE, userId)).toEqual({
-        unread: 0,
-        toReview: 0,
-        items: [],
-      });
+      expect(await topBarBell(userId)).toMatchObject(EMPTY_BELL);
     }
     // Reading it changes nothing; only handling it does.
-    expect(await markLeagueNotificationsRead(LEAGUE, CO, { all: true })).toEqual({ unread: 2 });
+    await markBellRead(CO, { all: true });
+    expect(await topBarBell(CO)).toMatchObject(waiting);
     await resolve(CO, first.id, 'dismiss');
-    expect((await listLeagueNotifications(LEAGUE, CO)).items).toMatchObject([
-      { title: 'One report to review' },
-    ]);
+    expect(await topBarBell(CO)).toMatchObject({
+      toReview: 1,
+      reports: [{ title: 'One report to review' }],
+    });
     await resolve(OWNER, second.id, 'remove');
-    expect(await listLeagueNotifications(LEAGUE, CO)).toMatchObject({ unread: 0, items: [] });
+    expect(await topBarBell(CO)).toMatchObject(EMPTY_BELL);
   });
 });

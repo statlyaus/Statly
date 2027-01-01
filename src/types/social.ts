@@ -45,6 +45,26 @@ export type SocialMention = {
   teamName: string;
 };
 
+/** What a coach can react to a chat message with, in the order shown. */
+export const SOCIAL_REACTIONS = ['👍', '❤️', '😂', '😮', '👏', '🔥'] as const;
+export type SocialReactionEmoji = (typeof SOCIAL_REACTIONS)[number];
+
+/** One emoji on a message and the coaches who used it, first to last. */
+export type SocialReaction = {
+  emoji: SocialReactionEmoji;
+  coaches: SocialMention[];
+};
+
+/** One coach adding or taking back one reaction. */
+export type SocialReactionChange = {
+  messageId: string;
+  emoji: SocialReactionEmoji;
+  reacted: boolean;
+  coach: SocialMention;
+  /** Who reacted. Live delivery leaves out anyone who has blocked them. */
+  author: { userId: string };
+};
+
 export type SocialMessage = {
   id: string;
   leagueId: string;
@@ -65,6 +85,11 @@ export type SocialMessage = {
    * groups, activity and removed messages; absent on a send replayed from before mentions existed.
    */
   mentions?: SocialMention[];
+  /**
+   * Only on a page of messages, without coaches the reader has blocked. Absent everywhere else, which
+   * means unchanged, not none.
+   */
+  reactions?: SocialReaction[];
 };
 
 export type SocialBoardCategory = {
@@ -251,33 +276,6 @@ export type LeagueNotificationKind =
   /** Reports waiting for a commissioner. Counted when the bell loads, never a stored notice. */
   | 'REPORT';
 
-export interface LeagueNotificationItem {
-  id: string;
-  kind: LeagueNotificationKind;
-  /**
-   * The post's title (for a reply, the title of the post replied to; for a mention, the start of
-   * the message; for a trade or a waiver claim, what happened).
-   */
-  title: string;
-  /**
-   * The team that posted, replied or mentioned, or null once that member is gone. Null for a trade
-   * or a waiver claim.
-   */
-  actorTeamName: string | null;
-  /** The view the notice opens. */
-  href: string;
-  createdAt: string;
-  read: boolean;
-}
-
-export interface LeagueNotificationList {
-  /** Unread notices plus `toReview`. */
-  unread: number;
-  /** Reported items waiting for this commissioner; they clear when handled, not when read. */
-  toReview: number;
-  items: LeagueNotificationItem[];
-}
-
 /** Where reported content was posted; `coach` when the report is about a coach, not something posted. */
 export type SocialReportPlace =
   'league-chat' | 'direct-message' | 'group' | 'post' | 'reply' | 'coach';
@@ -364,6 +362,8 @@ export interface SocialRealtimeEnvelope {
     | 'social:post'
     | 'social:reply'
     | 'social:moderation'
+    /** One reaction added or taken back (`SocialReactionChange`). Never unread. */
+    | 'social:reaction'
     | 'social:read-state'
     /** Sent to the ended season's room: the league has moved to `payload.seasonId`. */
     | 'social:season-started'

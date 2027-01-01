@@ -365,12 +365,22 @@ hairlines separate the groups inside. A whole form or page is never one card. A 
 
 ### Chat
 
-- The panel is white. Bubbles are slim, square and flat with no edge: tint for your own, on the right,
-  and pale stone for everyone else's, on the left.
-- The name, team and time sit on one line above the first bubble of a run, after a 13px square of the
-  coach's colour or their picture at 20px.
-- A message that mentions you has a 2px cobalt edge and the words "Mentions you".
-- Send is a plain icon while the message box is empty, not a dashed button.
+- The panel is white. Bubbles are flat with no edge: `ground-cobalt` for your own, on the right, and pale
+  stone for everyone else's, on the left. The first of a run has a square corner on its coach's side.
+- Bubbles, reaction chips, the message box, its send button and Jump to latest are round, the one
+  exception to 6px and 8px corners. Menus and panels keep `rounded-cut-float`.
+- A team's symbol sits at 32px in a gutter on the left, once per run, or its initials on the coach's
+  colour in place of ink, never red. The name, team and time share one line above the run. A direct message shows only the time.
+- Message text is 17px on a phone and 15px on a wider screen.
+- A message that mentions you is tint.
+- Options stay out of sight until hover or focus. On a phone, a tap on the message opens them. They are a
+  menu: reactions first, then one action per line, with what destroys something last and in red.
+- Send is a plain icon while the message box is empty.
+- A cobalt hairline with "New messages" marks where the coach left off.
+- A message on its way says "Sending…". One that failed is outlined in red, with the reason and Try
+  again, Edit and Discard under it.
+- Reactions are small chips on the bubble's lower edge, emoji then count; your own have the cobalt edge
+  and tint. They are the coaches' words, so the rule against emoji as icons does not apply.
 
 ### Tables
 

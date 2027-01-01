@@ -46,7 +46,6 @@ import {
   listConversationMessages,
   listSocialConversations,
 } from '@/server/leagues/social/socialConversationQueries';
-import { listLeagueNotifications } from '@/server/leagues/social/socialNotifications';
 import {
   getLeagueSocialSummary,
   getSocialPostThread,
@@ -58,6 +57,7 @@ import { listOpenReportCases, resolveReportCase } from '@/server/leagues/social/
 
 import { deleteLeagueFixtures } from './helpers/deleteLeagueFixtures';
 import { activateLeagueSeason } from './helpers/leagueSeason';
+import { topBarBell } from './helpers/topBarBell';
 
 const P = 'int-social-blocks';
 const LEAGUE = `${P}-league`;
@@ -240,14 +240,14 @@ describe('what a blocker no longer sees', () => {
       await post(BEN, 'Ben’s post');
     };
     await cause();
-    expect((await listLeagueNotifications(LEAGUE, ANN)).unread).toBe(3);
+    expect((await topBarBell(ANN)).unread).toBe(3);
 
     await block(ANN, BEN);
-    expect((await listLeagueNotifications(LEAGUE, ANN)).unread).toBe(0);
+    expect((await topBarBell(ANN)).unread).toBe(0);
     await cause();
-    expect(await listLeagueNotifications(LEAGUE, ANN)).toMatchObject({ unread: 0, items: [] });
+    expect(await topBarBell(ANN)).toMatchObject({ unread: 0, items: [] });
     // Cal: Ann's post, then Ben's mention and post, twice.
-    expect((await listLeagueNotifications(LEAGUE, CAL)).unread).toBe(5);
+    expect((await topBarBell(CAL)).unread).toBe(5);
   });
 });
 

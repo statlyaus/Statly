@@ -13,7 +13,12 @@ import { activeSeasonIdOf } from './activeSeason';
 import { isActivePrismaMembership } from './membership';
 import { normalizeCategoryDirections } from './categoryDirections';
 import { parseLeagueCategories } from './defaultLineups';
-import { aggregateFinalizedCategoryTotals, parseStoredCategoryRows } from './matchupReadModel';
+import {
+  aggregateFinalizedCategoryTotals,
+  loadFinalizedCategoryValues,
+  parseStoredCategoryRows,
+  type StoredCategoryValues,
+} from './matchupReadModel';
 import type { CategoryDirection } from './scoringTypes';
 
 export interface TeamCategoryStanding {
@@ -223,6 +228,21 @@ export function buildTeamCategoryProfile(input: BuildInput): TeamCategoryProfile
   };
 }
 
+/** One score per member and round again, holding only each category's own-side value and ratio. */
+function scoresFromCategoryValues(values: readonly StoredCategoryValues[]) {
+  const scoresByMemberId = new Map<string, Array<Array<Record<string, unknown>>>>();
+  for (const { memberId, category, stored } of values) {
+    const scores = scoresByMemberId.get(memberId) ?? stored.map(() => []);
+    stored.forEach(([homeValue, homeRatio], index) =>
+      scores[index].push({ category, homeValue, homeRatio })
+    );
+    scoresByMemberId.set(memberId, scores);
+  }
+  return [...scoresByMemberId].flatMap(([memberId, scores]) =>
+    scores.map((categoriesJson) => ({ memberId, categoriesJson }))
+  );
+}
+
 /**
  * The viewer's category profile in one league. Only an active member of the league gets a
  * profile; everyone else gets null, so the page cannot read another league's scores.
@@ -250,15 +270,17 @@ export async function loadTeamCategoryProfile({
   if (!viewer) return null;
 
   const categories = parseLeagueCategories(league.categoriesJson);
-  const finalizedScores = await prisma.leagueMatchupScore.findMany({
-    where: {
-      leagueId,
-      seasonId: activeSeasonIdOf({ id: leagueId, activeSeasonId: league.activeSeasonId }),
-      status: 'FINAL',
-      matchup: { fixtureVersion: league.settings.competitionRulesVersion, phase: 'REGULAR' },
-    },
-    select: { memberId: true, categoriesJson: true },
-  });
+  const fixture = {
+    leagueId,
+    seasonId: activeSeasonIdOf({ id: leagueId, activeSeasonId: league.activeSeasonId }),
+    fixtureVersion: league.settings.competitionRulesVersion,
+  };
+  const finalizedScores = scoresFromCategoryValues(
+    await loadFinalizedCategoryValues(
+      prisma,
+      categories.map((category) => ({ ...fixture, category }))
+    )
+  );
 
   let rostersByMemberId: Map<string, PlayerSeasonStatSource[]> | undefined;
   if (!finalizedScores.some((score) => score.memberId === viewer.id)) {

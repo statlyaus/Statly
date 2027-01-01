@@ -1,14 +1,15 @@
 import type { Prisma } from '@prisma/client';
 
 import { mentionedMemberIds } from '@/lib/socialMentions';
-import type {
-  SocialAuthor,
-  SocialBoardCategory,
-  SocialDiscussionContext,
-  SocialMention,
-  SocialMessage,
-  SocialPost,
-  SocialReply,
+import {
+  SOCIAL_REACTIONS,
+  type SocialAuthor,
+  type SocialBoardCategory,
+  type SocialDiscussionContext,
+  type SocialMention,
+  type SocialMessage,
+  type SocialPost,
+  type SocialReply,
 } from '@/types/social';
 
 import { TEAM_SYMBOL_FRAMING_SELECT, teamSymbolFramingOf } from '@/lib/teamSymbol';
@@ -35,6 +36,15 @@ export const socialMessageInclude = {
   authorMember: { select: socialAuthorMemberSelect },
 } satisfies Prisma.SocialMessageInclude;
 
+/** A page of messages also shows who reacted to each. */
+export const socialMessagePageInclude = {
+  ...socialMessageInclude,
+  reactions: {
+    select: { emoji: true, userId: true, member: { select: { id: true, teamName: true } } },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  },
+} satisfies Prisma.SocialMessageInclude;
+
 export const socialPostInclude = {
   category: true,
   authorMember: { select: socialAuthorMemberSelect },
@@ -50,6 +60,10 @@ type AuthorMember = Prisma.LeagueMemberGetPayload<{
 
 type MessageRecord = Prisma.SocialMessageGetPayload<{
   include: typeof socialMessageInclude;
+}>;
+
+type MessagePageRecord = Prisma.SocialMessageGetPayload<{
+  include: typeof socialMessagePageInclude;
 }>;
 
 type PostRecord = Prisma.SocialPostGetPayload<{
@@ -170,6 +184,29 @@ export function toSocialMessage(
     moderationStatus: isRemoved ? 'removed' : 'active',
     isOwn: record.authorUserId === currentUserId,
     mentions: isRemoved ? [] : toSocialMentions(record.content, mentionNames),
+  };
+}
+
+/** A message on a page, with its reactions except those of coaches this reader has blocked. */
+export function toSocialPageMessage(
+  record: MessagePageRecord,
+  currentUserId: string,
+  blockedUserIds: readonly string[],
+  mentionNames?: MentionNames
+): SocialMessage {
+  const message = toSocialMessage(record, currentUserId, mentionNames);
+  if (message.moderationStatus === 'removed') return { ...message, reactions: [] };
+  const shown = record.reactions.filter(({ userId }) => !blockedUserIds.includes(userId));
+  return {
+    ...message,
+    reactions: SOCIAL_REACTIONS.flatMap((emoji) => {
+      const coaches = shown.flatMap((reaction) =>
+        reaction.emoji === emoji && reaction.member
+          ? [{ memberId: reaction.member.id, teamName: reaction.member.teamName }]
+          : []
+      );
+      return coaches.length > 0 ? [{ emoji, coaches }] : [];
+    }),
   };
 }
 

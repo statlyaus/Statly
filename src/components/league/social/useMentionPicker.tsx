@@ -11,6 +11,7 @@ import {
 } from 'react';
 
 import { floatingStyles, menuItemStyles } from '@/components/ui/controlStyles';
+import { isImeComposing } from '@/lib/imeComposing';
 import { textToMentions } from '@/lib/socialMentions';
 import { cn } from '@/lib/utils';
 import type { SocialMention } from '@/types/social';
@@ -107,7 +108,7 @@ export function useMentionPicker({
 
   /** Handles the picker's keys; true when it used the key, so the composer leaves it alone. */
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): boolean {
-    if (!open || !query || event.nativeEvent.isComposing) return false;
+    if (!open || !query || isImeComposing(event)) return false;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const step = event.key === 'ArrowDown' ? 1 : -1;
