@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import type React from 'react';
-import { headers } from 'next/headers';
 import { preload } from 'react-dom';
 import LeaguePageClient from './LeaguePageClient';
 import { NotLeagueMember } from '@/components/league/NotLeagueMember';
@@ -27,6 +26,7 @@ import {
   TradeServiceError,
   type TradeView,
 } from '@/server/leagues/trades/tradeContracts';
+import { isPhoneRequest } from '@/server/phoneRequest';
 
 export const dynamic = 'force-dynamic';
 
@@ -74,7 +74,7 @@ export default async function LeaguePage({
   // Not waited for: the page goes out first, and this follows in the same response.
   // Only phones show it, and a wrong guess only brings back the loading message.
   const initialPlayers =
-    userId && query.tab === 'players' && /Mobi/.test((await headers()).get('user-agent') ?? '')
+    userId && query.tab === 'players' && (await isPhoneRequest())
       ? loadTabData('players', id, () => loadAuthorizedPlayersPreview({ leagueId: id, userId }))
       : null;
   // The database is a city away, so nothing here waits for another read. Each loader checks the
