@@ -8,6 +8,7 @@ import { alertStyles, fieldStyles, focusOutline } from '@/components/ui/controlS
 import { cn } from '@/lib/utils';
 import type { SocialMention } from '@/types/social';
 
+import EmojiPicker from './EmojiPicker';
 import type { SocialComposerDraftScope } from './socialComposerDraft';
 import { useMentionPicker } from './useMentionPicker';
 import { useSocialComposer } from './useSocialComposer';
@@ -26,6 +27,8 @@ interface SocialComposerProps {
   initialValue?: string;
   compact?: boolean;
   leadingAction?: ReactNode;
+  /** Chat: an emoji button, on a computer only. */
+  emoji?: boolean;
   draftScope?: SocialComposerDraftScope;
   /** League chat: who `@` can mention. Picked names are sent as `<@memberId>` tokens. */
   mentionMembers?: readonly SocialMention[];
@@ -47,6 +50,7 @@ export default function SocialComposer({
   initialValue = '',
   compact = false,
   leadingAction,
+  emoji = false,
   draftScope,
   mentionMembers,
   queued = false,
@@ -128,6 +132,13 @@ export default function SocialComposer({
       ? 'disabled:border-transparent disabled:bg-transparent'
       : 'disabled:border-dashed disabled:border-muted-foreground disabled:bg-muted';
 
+  const emojiButton = emoji ? (
+    <EmojiPicker
+      disabled={disabled || isSubmitting}
+      onSelect={(picked) => mention.insert(picked, maxLength)}
+    />
+  ) : null;
+
   const submitButton = (
     <button
       type="submit"
@@ -204,13 +215,17 @@ export default function SocialComposer({
               : cn(fieldStyles({ size: 'area' }), 'block resize-y')
           }
         />
-        {!compact && leadingAction ? (
+        {!compact && (leadingAction || emojiButton) ? (
           <div className="mt-2 flex items-center gap-2">
             {leadingAction}
+            {emojiButton}
             {submitButton}
           </div>
         ) : (
-          submitButton
+          <>
+            {emojiButton}
+            {submitButton}
+          </>
         )}
       </div>
 

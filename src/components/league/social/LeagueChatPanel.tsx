@@ -312,6 +312,7 @@ export default function LeagueChatPanel({
               />
             ) : null}
             <SocialComposer
+              emoji
               label={composerLabel}
               placeholder="Message your league…"
               submitLabel="Send"
