@@ -168,7 +168,7 @@ export function LeagueStandingsPanel({
               ) : view === 'finals' ? (
                 <StandingsFinalsBracket data={data} leagueId={leagueId} />
               ) : (
-                <StandingsResults data={data} leagueId={leagueId} />
+                <StandingsResults data={data} leagueId={leagueId} currentUserId={currentUserId} />
               )
             ) : null}
           </div>

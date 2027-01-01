@@ -207,9 +207,9 @@ describe('lockups: monograms', () => {
     expect(mainNav).toContain('<MobileAccountCard');
   });
 
-  it('a scheduled result shows the opponent symbol, never initials', () => {
-    const source = read('src/components/league/standings/StandingsResults.tsx');
+  it('the Results list names its teams, with no symbols or initials', () => {
+    const source = read('src/components/league/standings/StandingsResultRow.tsx');
     expect(source).not.toContain('getTeamInitials');
-    expect(source).toContain('logoUrl={opponent.teamLogoUrl}');
+    expect(source).not.toContain('TeamMark');
   });
 });

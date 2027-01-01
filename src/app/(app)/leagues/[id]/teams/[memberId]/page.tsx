@@ -35,7 +35,13 @@ export default async function LeagueTeamPage({
     loadAuthorizedLeagueDetail(leagueId, userId),
     // The badge and the band's ladder place are extras, so the page opens without them.
     loadAuthorizedLeagueTradeDigest({ leagueId, userId }).catch(() => null),
-    loadAuthorizedStandings({ leagueId, userId }).catch(() => null),
+    loadAuthorizedStandings({ leagueId, userId }).catch((error: unknown) => {
+      console.error('Failed to load league standings', {
+        leagueId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return null;
+    }),
   ]);
   if (!detail.ok) throw new Error('This team could not be loaded.');
   if (!detail.league) notFound();

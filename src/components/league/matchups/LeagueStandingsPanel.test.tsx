@@ -437,19 +437,19 @@ describe('LeagueStandingsPanel', () => {
     expect(screen.queryByText(/behind|in the finals places|simulating/)).not.toBeInTheDocument();
   });
 
-  it('shows every result with the opponent, and opens it in the Match Centre', async () => {
+  it('shows the last round’s results, the viewer’s matchup first', async () => {
     render(<Standings league={league} members={members} currentUserId="user-1" />);
     await ladderTable();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Results' }));
 
-    expect(
-      screen.getByRole('link', { name: 'Round 1: Gamma United won 5–4 v Delta Dogs' })
-    ).toHaveTextContent(/^W.*5–4$/);
-    expect(
-      screen.getByRole('link', { name: 'Round 1: Robbo Rockers lost 3–6 v Alpha FC' })
-    ).toHaveAttribute('href', '/leagues/league-1?tab=matchups&round=1');
-    expect(screen.queryByText(/Hover over|Each result opens/)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Round 3' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous round' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Previous round' }));
+    expect(screen.getByRole('heading', { name: 'Round 1' })).toBeInTheDocument();
+    const [yours, other] = within(screen.getByRole('tabpanel')).getAllByRole('listitem');
+    expect(yours).toHaveTextContent(/^Robbo Rockers.*3v6Alpha FC/);
+    expect(other).toHaveTextContent(/^Gamma United.*5v4Delta Dogs/);
   });
 
   it('shows the projected bracket before finals start, then the results and the Premier', async () => {
