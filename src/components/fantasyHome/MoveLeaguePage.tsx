@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useId, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 
-import { MoveComparison } from '@/components/fantasyHome/MoveComparison';
+import { MoveSettings } from '@/components/fantasyHome/MoveSettings';
 import { COLUMNS, MoveDraftBoard } from '@/components/fantasyHome/MoveDraftBoard';
 import { MoveScoreboard, SHEET_FOOT, SHEET_HEAD } from '@/components/fantasyHome/MoveScoreboard';
 import { MoveSteps } from '@/components/fantasyHome/MoveSteps';
@@ -37,10 +37,10 @@ const SAMPLE_LADDER = `1. Bayside Ballers - Lachie
 const SAMPLE_TEAMS = parseMigrationPaste(SAMPLE_LADDER);
 
 /**
- * Where an Ultimate Footy commissioner lands. The ladder they paste fills the league table and the draft
+ * Where a commissioner moving a league from another site lands. The ladder they paste fills the league table and the draft
  * board, and goes with them through sign-up to the new league form.
  */
-export function UltimateFootyMovePage({ homeHref }: { readonly homeHref: string }) {
+export function MoveLeaguePage({ homeHref }: { readonly homeHref: string }) {
   const [ladder, setLadder] = useState('');
   const ladderId = useId();
   const hintId = useId();
@@ -78,7 +78,7 @@ export function UltimateFootyMovePage({ homeHref }: { readonly homeHref: string 
         <section aria-labelledby="move-heading" className="ground-cobalt">
           <div className="mx-auto max-w-6xl px-4 pt-10 pb-12 sm:px-6 lg:px-10 lg:pt-14 lg:pb-16">
             <h1 id="move-heading" className="heading-hub">
-              move your ultimate footy league.
+              bring your league to statly.
             </h1>
             <p className="mt-4 max-w-3xl text-base leading-relaxed text-pretty sm:text-lg">
               Paste your ladder and your teams and coaches are already in the league when you create
@@ -155,11 +155,14 @@ export function UltimateFootyMovePage({ homeHref }: { readonly homeHref: string 
         </section>
 
         <div className="mx-auto max-w-6xl space-y-16 px-4 py-12 sm:px-6 lg:space-y-20 lg:px-10 lg:py-16">
-          <section aria-labelledby="comparison-heading">
-            <h2 id="comparison-heading" className="heading-section mb-6">
-              League settings compared
+          <section aria-labelledby="settings-heading">
+            <h2 id="settings-heading" className="heading-section">
+              League settings
             </h2>
-            <MoveComparison />
+            <p className="mt-2 mb-6 text-base text-pretty text-muted-foreground">
+              New leagues start with the circled settings. The commissioner can change them.
+            </p>
+            <MoveSettings />
           </section>
           <section aria-labelledby="steps-heading">
             <h2 id="steps-heading" className="heading-section mb-8">
@@ -184,7 +187,7 @@ export function UltimateFootyMovePage({ homeHref }: { readonly homeHref: string 
       <ProductFrontFooter
         product="Fantasy"
         homeHref={homeHref}
-        tagline="Statly is not connected to Ultimate Footy or the AFL."
+        tagline="AFL fantasy leagues won on stat categories."
         links={[
           { label: 'Fantasy home', href: homeHref },
           { label: 'Join league', href: '/leagues/join' },

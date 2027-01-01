@@ -101,8 +101,20 @@ export function WoodenSpoon({ className }: { readonly className: string }) {
   );
 }
 
-/** A pencil line through a price the league stops paying. */
-export function PencilStrike({ className }: { readonly className: string }) {
+const LOOPS = [
+  'M64 2C24 -1 3 0 2 13C0 29 8 30 46 29C90 30 100 28 98 14C97 0 78 0 42 3.5',
+  'M36 2C80 -1 98 0 98 15C99 30 88 29 52 29C10 30 0 29 2 15C3 1 22 1 60 3',
+  'M78 3C50 0 4 -1 2 12C-1 29 10 29 44 29C92 31 100 27 98 13C96 1 84 0 58 1',
+] as const;
+
+/** Circles a choice. It stretches to the words inside it, and the line stays the same width. */
+export function PencilLoop({
+  variant,
+  className,
+}: {
+  readonly variant: number;
+  readonly className: string;
+}) {
   return (
     <svg
       viewBox="0 0 100 30"
@@ -110,46 +122,14 @@ export function PencilStrike({ className }: { readonly className: string }) {
       aria-hidden="true"
       data-illustration=""
       fill="none"
-      className={className}
+      className={cn('pointer-events-none overflow-visible', className)}
     >
       <path
-        d="M1 23C26 17 64 10 98 7"
+        d={LOOPS[variant % LOOPS.length]}
         stroke="currentColor"
-        strokeWidth="3"
+        strokeWidth="2"
         strokeLinecap="round"
-        strokeLinejoin="round"
         vectorEffect="non-scaling-stroke"
-      />
-    </svg>
-  );
-}
-
-/** Yes or no in the comparison. The words beside it carry the answer. */
-export function PencilAnswer({
-  yes,
-  className,
-}: {
-  readonly yes: boolean;
-  readonly className: string;
-}) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      data-illustration=""
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={cn('flex-none', className)}
-    >
-      <path
-        d={
-          yes
-            ? 'M3 13.500C5.5 15.5 7.5 17.8 9 20.500C12 13.5 16 7.5 22 3'
-            : 'M4.5 5C9.5 9 14.5 14 19.5 20M19 4C14.5 8.5 9 14.5 5 20.5'
-        }
       />
     </svg>
   );

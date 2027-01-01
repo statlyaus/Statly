@@ -164,7 +164,7 @@ describe('session request security', () => {
     '/leagues/join?code=ABCD2345',
     '/drafts/practice?season=2025',
     '/fantasy',
-    '/ultimate-footy',
+    '/move-your-league',
   ])('still shows %s to a signed-out visitor', (path) => {
     const response = proxy(new NextRequest(`https://statly.test${path}`));
 

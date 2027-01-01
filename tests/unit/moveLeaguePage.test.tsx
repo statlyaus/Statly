@@ -4,10 +4,13 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { metadata } from '@/app/ultimate-footy/page';
+import { metadata } from '@/app/move-your-league/page';
 import { NEW_LEAGUE_TEAM_COUNTS } from '@/app/(app)/leagues/new/useNewLeagueForm';
 import { SketchTeamJumper } from '@/components/fantasyHome/SketchJumper';
-import { MOST_TEAMS, UltimateFootyMovePage } from '@/components/fantasyHome/UltimateFootyMovePage';
+import { MOST_TEAMS, MoveLeaguePage } from '@/components/fantasyHome/MoveLeaguePage';
+import { MOVE_SETTINGS } from '@/components/fantasyHome/MoveSettings';
+import { DEFAULT_COMPETITION_RULES } from '@/server/leagues/competitionRules';
+import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
 import { decodeMigrationImportHash } from '@/lib/leagues/migrationImportHash';
 
 const pasteLadder = (text: string) =>
@@ -19,27 +22,25 @@ const createLinks = () =>
     name: /^(Create your league|Create this \d+-team league)$/,
   });
 
-describe('the page for leagues moving from Ultimate Footy', () => {
+describe('the page for leagues moving to Statly', () => {
   it('has its own address for search engines and share cards', () => {
-    expect(metadata.alternates?.canonical).toBe('https://fantasy.statly.com.au/ultimate-footy');
+    expect(metadata.alternates?.canonical).toBe('https://fantasy.statly.com.au/move-your-league');
   });
 
   it('opens on a sample league and links to sign-up with no teams to import', () => {
-    render(<UltimateFootyMovePage homeHref="/" />);
+    render(<MoveLeaguePage homeHref="/" />);
     expect(screen.getByRole('region', { name: 'Sample league' })).toHaveTextContent('8 teams');
     for (const link of createLinks()) {
       expect(link).toHaveAttribute('href', '/register?next=%2Fleagues%2Fnew');
     }
-    expect(screen.getByText(/not connected to Ultimate Footy/)).toBeVisible();
-    expect(screen.getByText(/Older results stay on Ultimate Footy/)).toBeVisible();
-    // What the league would pay, worked out from its own team count.
+    expect(screen.getByText(/Older results don’t come across/)).toBeVisible();
     expect(screen.getByRole('region', { name: 'Sample league' })).toHaveTextContent(
-      'Ultimate Footy at $20 a team$160Statly$0'
+      'Price for all 8 teams$0'
     );
   });
 
   it('redraws the league in the pasted teams and takes them through sign-up and sign-in', () => {
-    render(<UltimateFootyMovePage homeHref="/" />);
+    render(<MoveLeaguePage homeHref="/" />);
     pasteLadder(
       'Pos\tTeam\tCoach\tW\n1\tBallers\tLachie\t18\n2\tThird Man\tTommo\t9\n3\tSpooners\tBazza\t2'
     );
@@ -72,14 +73,14 @@ describe('the page for leagues moving from Ultimate Footy', () => {
   });
 
   it('keeps the sample while there is only one team to show', () => {
-    render(<UltimateFootyMovePage homeHref="/" />);
+    render(<MoveLeaguePage homeHref="/" />);
     pasteLadder('Bayside Ballers');
     expect(screen.getByRole('region', { name: 'Sample league' })).toBeVisible();
   });
 
   it('takes no more teams than the new league form does, and says so', () => {
     expect(MOST_TEAMS).toBe(Math.max(...NEW_LEAGUE_TEAM_COUNTS));
-    render(<UltimateFootyMovePage homeHref="/" />);
+    render(<MoveLeaguePage homeHref="/" />);
     pasteLadder(
       Array.from({ length: 20 }, (_, index) => `${index + 1}. Team ${index + 1}`).join('\n')
     );
@@ -93,7 +94,7 @@ describe('the page for leagues moving from Ultimate Footy', () => {
   });
 
   it('lets the visitor make two draft picks, with the snake coming back to them', () => {
-    render(<UltimateFootyMovePage homeHref="/" />);
+    render(<MoveLeaguePage homeHref="/" />);
     const board = screen.getByRole('table', { name: /Sample draft board/ });
     const cell = (round: number, column: number) =>
       within(within(board).getAllByRole('row')[round]!).getAllByRole('cell')[column]!;
@@ -124,7 +125,7 @@ describe('the page for leagues moving from Ultimate Footy', () => {
   });
 
   it('counts a part-numbered ladder down instead of repeating a place', () => {
-    render(<UltimateFootyMovePage homeHref="/" />);
+    render(<MoveLeaguePage homeHref="/" />);
     pasteLadder('Ballers - Lachie\n1. Third Man - Tommo\nSpooners - Bazza');
     const rows = within(screen.getByRole('region', { name: 'Your league' })).getAllByRole('row');
     expect(rows.slice(1).map((row) => within(row).getAllByRole('cell')[0]!.textContent)).toEqual([
@@ -135,7 +136,7 @@ describe('the page for leagues moving from Ultimate Footy', () => {
   });
 
   it('drafts for a league of two', () => {
-    render(<UltimateFootyMovePage homeHref="/" />);
+    render(<MoveLeaguePage homeHref="/" />);
     pasteLadder('1. Ballers - Lachie\n2. Spooners - Bazza');
     fireEvent.click(screen.getAllByRole('button', { name: /^Draft / })[0]!);
     fireEvent.click(screen.getAllByRole('button', { name: /^Draft / })[0]!);
@@ -149,14 +150,24 @@ describe('the page for leagues moving from Ultimate Footy', () => {
     expect(new Set(jumpers).size).toBe(MOST_TEAMS);
   });
 
-  it('says what a league gives up as well as what it gets', () => {
-    render(<UltimateFootyMovePage homeHref="/" />);
-    const table = screen.getByRole('table', { name: /Ultimate Footy and Statly/ });
-    expect(within(table).getByRole('row', { name: 'Price a team $20 $0' })).toBeVisible();
-    expect(within(table).getByRole('row', { name: 'Captains Yes No' })).toBeVisible();
-    expect(
-      within(table).getByRole('row', { name: 'Keepers Yes Yes Up to 22 a team' })
-    ).toBeVisible();
-    expect(screen.getByText(/ultimatefooty\.com\.au, 1 January 2027/)).toBeVisible();
+  it('circles the settings a new league really starts with', () => {
+    render(<MoveLeaguePage homeHref="/" />);
+    const circled = within(screen.getByRole('region', { name: 'League settings' }))
+      .getAllByText(/\(to start with\)/)
+      .map((note) => note.parentElement!.firstChild!.textContent);
+    expect(circled).toHaveLength(REAL_DATA_NINE_CATEGORY_PRESET.length + MOVE_SETTINGS.length - 1);
+
+    expect(DEFAULT_COMPETITION_RULES).toMatchObject({
+      finalsTeams: 0,
+      fixtureGenerationMode: 'AUTOMATIC',
+    });
+    expect(circled).toEqual(expect.arrayContaining(['No finals', 'Made for you', '2 minutes']));
+  });
+
+  it('names no other fantasy site', () => {
+    const { container } = render(<MoveLeaguePage homeHref="/" />);
+    expect(`${container.textContent} ${JSON.stringify(metadata)}`).not.toMatch(
+      /ultimate.?footy|supercoach|keeper fantasy|afl fantasy draft/i
+    );
   });
 });

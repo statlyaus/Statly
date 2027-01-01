@@ -85,7 +85,7 @@ describe('proxy tipping routing', () => {
     '/matches',
     '/rankings',
     '/fantasy',
-    '/ultimate-footy',
+    '/move-your-league',
   ])('redirects tipping.statly.com.au%s to fantasy.statly.com.au', (path) => {
     delete process.env.STATLY_TRADES_ONLY;
     const request = new NextRequest(`https://tipping.statly.com.au${path}`, {

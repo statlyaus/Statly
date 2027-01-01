@@ -4,7 +4,7 @@ const STEPS = [
   {
     Scene: LadderScene,
     title: 'Paste your ladder',
-    body: 'Statly keeps your team names, coaches and last season’s finishing order. Older results stay on Ultimate Footy.',
+    body: 'Statly keeps your team names, coaches and last season’s finishing order. Older results don’t come across.',
   },
   {
     Scene: InviteScene,

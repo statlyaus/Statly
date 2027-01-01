@@ -1,10 +1,7 @@
-import { PencilStrike, PremiershipCup, WoodenSpoon } from '@/components/fantasyHome/MoveSketches';
+import { PremiershipCup, WoodenSpoon } from '@/components/fantasyHome/MoveSketches';
 import { SketchTeamJumper } from '@/components/fantasyHome/SketchJumper';
 import type { ParsedMigrationSlot } from '@/lib/leagues/migrationImport';
 import { cn } from '@/lib/utils';
-
-/** What ultimatefooty.com.au asks for a category league, checked 1 January 2027. */
-export const ULTIMATE_FOOTY_TEAM_PRICE = 20;
 
 /** A longer league gives its last line to the count of teams left. */
 const LINES = 10;
@@ -20,7 +17,7 @@ export const SHEET_FOOT = 'h-24 border-t-2 border-foreground px-4 sm:px-5';
 /** The borders sit on the cells, inside the 44px, so ten rows are exactly ten ruled lines. */
 const ROW = '[&>*]:h-11 [&>*]:border-b [&>*]:border-border [&>*]:py-0';
 
-/** The visitor's league as a table, with what it costs on each site underneath. */
+/** The visitor's league as a table. */
 export function MoveScoreboard({
   teams,
   isSample,
@@ -95,27 +92,15 @@ export function MoveScoreboard({
           ) : null}
         </tbody>
       </table>
-      <dl
+      <p
         className={cn(
           SHEET_FOOT,
-          'mt-auto grid grid-cols-[1fr_4rem] items-center sm:grid-cols-[1fr_11.75rem] tabular-nums'
+          'mt-auto grid grid-cols-[1fr_4rem] items-center sm:grid-cols-[1fr_11.75rem]'
         )}
       >
-        <div>
-          <dt className="text-sm text-muted-foreground">
-            Ultimate Footy
-            <span className="max-sm:hidden"> at ${ULTIMATE_FOOTY_TEAM_PRICE} a team</span>
-          </dt>
-          <dd className="heading-page relative w-fit">
-            ${teams.length * ULTIMATE_FOOTY_TEAM_PRICE}
-            <PencilStrike className="absolute inset-y-1 -inset-x-2 h-[calc(100%-0.5rem)] w-[calc(100%+1rem)] text-primary" />
-          </dd>
-        </div>
-        <div>
-          <dt className="text-sm text-muted-foreground">Statly</dt>
-          <dd className="heading-page">$0</dd>
-        </div>
-      </dl>
+        <span className="heading-card">Price for all {teams.length} teams</span>
+        <span className="heading-page tabular-nums">$0</span>
+      </p>
     </section>
   );
 }

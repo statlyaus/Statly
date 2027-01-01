@@ -4,7 +4,7 @@ const PUBLIC_APP_PAGES: ReadonlySet<string> = new Set([
   // A signed-out invitee sees a welcome card here; joining still needs a session.
   '/leagues/join',
   '/drafts/practice',
-  '/ultimate-footy',
+  '/move-your-league',
 ]);
 
 export function isPublicAppPage(pathname: string): boolean {
