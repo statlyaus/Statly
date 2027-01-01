@@ -21,7 +21,7 @@ import {
   parseLeagueCategories,
   toAutoFillPlayers,
 } from '@/server/leagues/defaultLineups';
-import { lineupBeforeAutosubs } from '@/server/leagues/lineupAutosubService';
+import { lineupBeforeAutosubs } from '@/server/leagues/lineupBeforeAutosubs';
 import { normalizeLineupSlots } from '@/server/leagues/lineupSettings';
 import { buildLeagueStandings } from '@/server/leagues/standingsReadModel';
 import {

@@ -16,7 +16,7 @@ const NO_STORE = { 'Cache-Control': 'private, no-store' };
 const MAX_NOTIFICATIONS = 25;
 const MAX_MARK_READ_IDS = 100;
 
-/** The user's notices in each league's active season, as each league's own bell shows them. */
+/** The user's notices in each of their leagues' active seasons. */
 function currentNoticesOf(userId: string) {
   return {
     recipient: { userId, isActive: true },

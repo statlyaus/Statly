@@ -13,10 +13,8 @@ vi.mock('@/server/etl/etlRoundData', () => ({
 
 import { prisma } from '@/lib/prisma';
 import { ensureDefaultLineups } from '@/server/leagues/defaultLineups';
-import {
-  lineupBeforeAutosubs,
-  resolveAndPersistLineupAutosubs,
-} from '@/server/leagues/lineupAutosubService';
+import { resolveAndPersistLineupAutosubs } from '@/server/leagues/lineupAutosubService';
+import { lineupBeforeAutosubs } from '@/server/leagues/lineupBeforeAutosubs';
 
 import { deleteLeagueFixtures } from './helpers/deleteLeagueFixtures';
 

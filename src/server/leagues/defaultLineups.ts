@@ -16,7 +16,7 @@ import {
   LeagueBusyError,
   lockLeagueRowOrBusy,
 } from '@/server/leagues/leagueRowLock';
-import { lineupBeforeAutosubs } from '@/server/leagues/lineupAutosubService';
+import { lineupBeforeAutosubs } from '@/server/leagues/lineupBeforeAutosubs';
 import {
   findPlayersInOtherLineups,
   loadLineupRoundSummaries,

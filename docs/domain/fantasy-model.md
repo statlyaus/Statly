@@ -172,9 +172,9 @@ announcements, trade discussions, or all message-board posts, which covers every
 (`src/server/leagues/social/socialNotifications.ts`). Removing a post deletes its rows. The bell
 (`/api/notifications`) lists and marks them across the user's leagues, each limited to that league's
 active season. Its footer opens the notification switches of the league on the page, or else of the
-league last opened. `/api/leagues/[id]/social/notifications` answers for one league. A reply notifies the post's author when
-"Replies to my posts" is on, never for their own reply. Removing a reply deletes its row, and removing a post deletes the rows for it
-and its replies; restoring either does not notify again.
+league last opened. A reply notifies the post's author when "Replies to my posts" is on, never for
+their own reply. Removing a reply deletes its row, and removing a post deletes the rows for it and its
+replies; restoring either does not notify again.
 
 League chat has mentions. Typing `@` and a letter in the league chat composer lists the league's
 other active members by team name, and the message stores each pick as `<@memberId>`, so old

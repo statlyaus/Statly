@@ -1,6 +1,9 @@
 import { Prisma, type PrismaClient, type TradeReviewMode } from '@prisma/client';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteLeagueFixtures } from './helpers/deleteLeagueFixtures';
+import { topBarBell } from './helpers/topBarBell';
+
+vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: vi.fn() }));
 
 const ids = {
   league: 'trade-test-league',
@@ -1898,10 +1901,9 @@ async function act(
   );
 }
 
-/** A coach's league bell, newest first: what each notice says, where it opens and if it is read. */
+/** A coach's bell, newest first: what each notice says, where it opens and if it is read. */
 async function bellOf(userId: string): Promise<Array<[string, string, 'read' | 'unread']>> {
-  const { listLeagueNotifications } = await import('@/server/leagues/social/socialNotifications');
-  const { items } = await listLeagueNotifications(ids.league, userId);
+  const { items } = await topBarBell(userId);
   return items.map((item) => [item.title, item.href, item.read ? 'read' : 'unread']);
 }
 
