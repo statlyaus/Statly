@@ -8,10 +8,9 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 import NineCategoryRankingsTable, {
   type PlayerCategoryRanking,
 } from '../NineCategoryRankingsTable';
-import { StatStrengthLegend } from '../StatStrengthLegend';
 
 // jsdom does not apply the phone's styles, so these cover what the phone layout is built from: the
-// controls it adds, what it hides until asked, and the label each stat carries in place of a heading.
+// controls it adds, what it hides until asked, and the widths its headings and numbers share.
 const player = (
   rank: number,
   playerName: string,
@@ -61,7 +60,7 @@ describe('rankings on a phone', () => {
     for (const label of ['Filter by position', 'Minimum games', 'Window', 'Season', 'Sort by']) {
       expect(inPanels(screen.getByLabelText(label))).toBe(true);
     }
-    expect(inPanels(screen.getByRole('button', { name: 'DPP only' }))).toBe(true);
+    expect(inPanels(screen.getByRole('button', { name: 'Dual position only' }))).toBe(true);
     expect(inPanels(screen.getByRole('button', { name: 'G, punt Goals' }))).toBe(true);
 
     for (const panel of panels) expect(panel).toHaveClass('max-md:hidden');
@@ -95,25 +94,24 @@ describe('rankings on a phone', () => {
     expect(reverse).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('labels each stat, reported or not, and leads with the one it is sorted by', () => {
+  it('gives each heading the width of the numbers under it, so they line up', () => {
     show();
-    const labels = () =>
-      cellsOf('Alpha')
-        .slice(-2)
-        .map((cell) => cell.querySelector('[data-label]')?.getAttribute('data-label'));
-    expect(labels()).toEqual(['G', 'T']);
-
-    const goals = () => cellsOf('Alpha').at(-2)!;
-    expect(goals()).not.toHaveClass('max-md:order-1');
-    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'goals' } });
-    expect(goals()).toHaveClass('max-md:order-1');
-    expect(goals()).not.toHaveClass('max-md:order-2');
+    const width = (element: Element) =>
+      [...element.classList].filter((name) => name.startsWith('max-md:w-'));
+    const headings = screen.getAllByRole('columnheader').slice(-2);
+    const numbers = cellsOf('Alpha').slice(-2);
+    expect(width(headings[0])).toHaveLength(1);
+    headings.forEach((heading, index) => {
+      expect(width(numbers[index])).toEqual(width(heading));
+      expect(heading).not.toHaveClass('max-md:hidden');
+    });
   });
 
   it('puts the games played beside the name, where their column is hidden', () => {
     show();
-    expect(cellsOf('Alpha')[1]).toHaveTextContent('10 games');
-    expect(cellsOf('Beta')[1]).toHaveTextContent('1 game');
+    const row = (name: string) => screen.getByRole('link', { name }).closest('th');
+    expect(row('Alpha')).toHaveTextContent('10 games');
+    expect(row('Beta')).toHaveTextContent('1 game');
   });
 
   it('prints the table, because paper is as narrow as a phone', () => {
@@ -131,14 +129,14 @@ describe('rankings on a phone', () => {
     expect(phoneClasses().length).toBeGreaterThan(0);
   });
 
-  it('opens the legend from a button and spells out the short names', () => {
-    render(<StatStrengthLegend categories={['goals', 'contestedMarks']} />);
-    const button = screen.getByRole('button', { name: 'What the stats and colours mean' });
-    const panel = document.getElementById(button.getAttribute('aria-controls')!)!;
-    expect(panel).toHaveClass('max-md:hidden');
+  it('spells out the short names from a button', () => {
+    show();
+    const button = screen.getByRole('button', { name: 'Stat names' });
+    const list = document.getElementById(button.getAttribute('aria-controls')!)!;
+    expect(list).toHaveClass('hidden');
     fireEvent.click(button);
     expect(button).toHaveAttribute('aria-expanded', 'true');
-    expect(panel).not.toHaveClass('max-md:hidden');
-    expect(within(panel).getByText('Contested Marks')).toBeInTheDocument();
+    expect(list).not.toHaveClass('hidden');
+    expect(within(list).getByText('Tackles')).toBeInTheDocument();
   });
 });

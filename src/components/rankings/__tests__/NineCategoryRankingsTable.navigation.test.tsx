@@ -147,7 +147,7 @@ describe('changing the rankings view', () => {
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'geel' } });
     choose('Filter by position', 'MID');
     choose('Minimum games', '3');
-    fireEvent.click(screen.getByRole('button', { name: /DPP only/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dual position only' }));
     fireEvent.click(screen.getByRole('button', { name: 'Z-score' }));
     fireEvent.click(screen.getByRole('button', { name: 'T, Tackles' }));
 
@@ -157,7 +157,7 @@ describe('changing the rankings view', () => {
     expect(screen.getByRole('searchbox')).toHaveValue('geel');
     expect(select('Filter by position')).toHaveValue('MID');
     expect(select('Minimum games')).toHaveValue('3');
-    expect(screen.getByRole('button', { name: /DPP only/ })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Dual position only' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );

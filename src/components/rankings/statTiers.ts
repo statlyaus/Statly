@@ -1,38 +1,25 @@
-interface StatTier {
-  /** Lowest Z-score in the tier. */
-  min: number;
-  label: string;
-  className: string;
-  legendClassName?: string;
-}
+export type StatTier = 'standout' | 'typical' | 'weak';
 
 /**
- * Strength against the league average, strongest first: the table's cells and the page's legend.
- * Better than average is bold, so the tiers do not rest on colour alone.
+ * How a stat compares with the league, from its Z-score. Only the two ends are marked, about one
+ * player in six at each, so a marked number is worth noticing. The type does it: no colour, box or
+ * icon goes with a number.
  */
-export const STAT_TIERS: readonly StatTier[] = [
-  { min: 2, label: 'Elite', className: 'bg-success font-bold text-background' },
-  { min: 1, label: 'Excellent', className: 'bg-success-soft font-bold text-success' },
-  {
-    min: 0.5,
-    label: 'Above average',
-    className: 'bg-secondary font-bold text-secondary-foreground',
-  },
-  {
-    min: -0.5,
-    label: 'Average',
-    className: 'bg-muted font-medium text-foreground',
-    // The legend panel is bg-muted too, so the chip needs an edge to show there.
-    legendClassName: 'border border-border bg-card font-medium text-muted-foreground',
-  },
-  { min: -1, label: 'Below average', className: 'bg-warning-soft font-medium text-warning-text' },
-  {
-    min: -Infinity,
-    label: 'Poor',
-    className: 'border border-foreground bg-card font-medium text-foreground',
-  },
-];
-
 export function statTierFor(zScore: number): StatTier {
-  return STAT_TIERS.find((tier) => zScore >= tier.min) ?? STAT_TIERS[STAT_TIERS.length - 1];
+  if (zScore >= 1) return 'standout';
+  return zScore < -1 ? 'weak' : 'typical';
 }
+
+/** The look of each tier, shared by the table's numbers and the key above it. */
+export const STAT_TIER_STYLES: Record<StatTier, string> = {
+  standout: 'font-bold text-foreground',
+  typical: 'text-foreground',
+  weak: 'text-muted-foreground',
+};
+
+/** What a screen reader hears after the number. Better, not higher: some leagues reward fewer turnovers. */
+export const STAT_TIER_LABELS: Record<StatTier, string | null> = {
+  standout: 'far better than average',
+  typical: null,
+  weak: 'far worse than average',
+};

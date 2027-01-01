@@ -56,7 +56,7 @@ describe('NineCategoryRankingsTable accessibility', () => {
     render(<NineCategoryRankingsTable players={[player]} />);
 
     const headers = screen.getAllByRole('columnheader').map((th) => th.textContent ?? '');
-    const categoryHeaders = headers.slice(6).map((text) => text.replace('avg/z', ''));
+    const categoryHeaders = headers.slice(4).map((text) => text.replace('avg/z', ''));
     expect(categoryHeaders).toEqual(
       REAL_DATA_NINE_CATEGORY_PRESET.map((key) => FANTASY_CATEGORIES[key].shortLabel)
     );
@@ -89,7 +89,6 @@ describe('NineCategoryRankingsTable accessibility', () => {
     const rows = screen.getAllByRole('row');
     expect(within(rows[1]).getByText('Beta')).toBeInTheDocument();
     expect(within(rows[1]).getByText('up 1')).toBeInTheDocument();
-    expect(within(rows[1]).getAllByRole('cell')[0]).toHaveTextContent('1 up 1');
     expect(within(rows[2]).getByText('Alpha')).toBeInTheDocument();
     expect(within(rows[2]).getByText('down 1')).toBeInTheDocument();
 
@@ -111,10 +110,10 @@ describe('NineCategoryRankingsTable accessibility', () => {
     expect(screen.getByText('Keep at least one active category.')).toBeInTheDocument();
   });
 
-  it('filters by DPP and minimum games, and toggles Per-game vs Z-score display', () => {
+  it('filters by dual position and minimum games, and toggles Per-game vs Z-score display', () => {
     render(<NineCategoryRankingsTable players={[player, secondPlayer]} />);
 
-    const dppButton = screen.getByRole('button', { name: /DPP only/i });
+    const dppButton = screen.getByRole('button', { name: 'Dual position only' });
     expect(dppButton).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(dppButton);
     expect(dppButton).toHaveAttribute('aria-pressed', 'true');

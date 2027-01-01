@@ -9,7 +9,6 @@ import {
   normalizeRankingsWindow,
   type RankingsWindow,
 } from '@/components/rankings/rankingsWorkbenchModel';
-import { StatStrengthLegend } from '@/components/rankings/StatStrengthLegend';
 import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
@@ -151,15 +150,12 @@ export default async function RankingsPage({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-      <header className="mb-8 max-md:mb-3">
-        <h1 className="heading-page text-foreground mb-3">Player rankings</h1>
-        <p className="text-lg text-muted-foreground max-md:text-sm">
-          {selectedLeague
-            ? `Player rankings across ${selectedLeague.name} categories`
-            : 'Player rankings across the nine league categories'}
+      <header className="mb-6 max-md:mb-4">
+        <h1 className="heading-page text-foreground mb-2">Player rankings</h1>
+        <p className="text-base text-muted-foreground max-md:text-sm">
+          Ranked by how far each player beats the league average, added up across{' '}
+          {selectedLeague ? `the ${selectedLeague.name} categories` : 'nine stats'}.
         </p>
-
-        <StatStrengthLegend categories={categories} />
       </header>
 
       {loadedSeasons === null ? (
