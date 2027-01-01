@@ -28,8 +28,14 @@ export default function PracticeDraftWorkspace({
   isAuthenticated = true,
 }: PracticeDraftWorkspaceProps) {
   const state = usePracticeDraftState(players, { leaguePresets, initialLeagueId });
-  const { setSearch, setPositionFilter, setClubFilter, setUseCheatSheetOrder, setVisibleLimit } =
-    state;
+  const {
+    setSearch,
+    setPositionFilter,
+    setClubFilter,
+    setHideUnranked,
+    setUseCheatSheetOrder,
+    setVisibleLimit,
+  } = state;
 
   const handleSearchChange = useCallback(
     (value: string) => {
@@ -52,6 +58,13 @@ export default function PracticeDraftWorkspace({
     },
     [setClubFilter, setVisibleLimit]
   );
+  const handleClearFilters = useCallback(() => {
+    setSearch('');
+    setPositionFilter('ALL');
+    setClubFilter('ALL');
+    setHideUnranked(false);
+    setVisibleLimit(80);
+  }, [setClubFilter, setHideUnranked, setPositionFilter, setSearch, setVisibleLimit]);
   const handleToggleCheatSheetOrder = useCallback(
     () => setUseCheatSheetOrder((prev) => !prev),
     [setUseCheatSheetOrder]
@@ -140,6 +153,7 @@ export default function PracticeDraftWorkspace({
             inspectedPlayer={state.inspectedPlayer}
             inspectedPlayerId={state.inspectedPlayerId}
             filteredPlayers={state.filteredPlayers}
+            availableCount={players.length - state.draftedIdSet.size}
             visibleLimit={state.visibleLimit}
             allClubs={state.allClubs}
             search={state.search}
@@ -159,6 +173,7 @@ export default function PracticeDraftWorkspace({
             onPositionFilterChange={handlePositionFilterChange}
             onClubFilterChange={handleClubFilterChange}
             onHideUnrankedChange={state.setHideUnranked}
+            onClearFilters={handleClearFilters}
             onSortKeyChange={state.setSortKey}
             onToggleUseCheatSheetOrder={handleToggleCheatSheetOrder}
             onToggleInspectPlayer={state.setInspectedPlayerId}

@@ -234,6 +234,7 @@ export function usePracticeDraftState(
     setSearch('');
     setPositionFilter('ALL');
     setClubFilter('ALL');
+    setHideUnranked(false);
     setSortKey('rank');
     setRailTab('SQUAD');
     setVisibleLimit(80);
