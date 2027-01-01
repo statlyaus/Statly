@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fetchApi = vi.hoisted(() => vi.fn());
-// Each row draws its club square once, so the clubs drawn are the rows that rendered.
+// Each row draws its club jumper once, so the clubs drawn are the rows that rendered.
 const drawnClubs = vi.hoisted(() => [] as string[]);
 
 vi.mock('@/contexts/SocketContext', () => ({
@@ -10,8 +10,8 @@ vi.mock('@/contexts/SocketContext', () => ({
   useSocketReconnectExhausted: () => false,
 }));
 vi.mock('@/lib/api', () => ({ fetchApi }));
-vi.mock('@/components/ui/ClubSquare', () => ({
-  ClubSquare: ({ club }: { club: string }) => {
+vi.mock('@/components/ui/SketchClub', () => ({
+  SketchClub: ({ club }: { club: string }) => {
     drawnClubs.push(club);
     return null;
   },

@@ -175,8 +175,8 @@ describe('PlayerGrid accessibility', () => {
     expect(screen.queryByText('Fantasy avg')).not.toBeInTheDocument();
     expect(screen.queryByText('Fantasy average')).not.toBeInTheDocument();
     expect(screen.queryByText(/\+\d+ more/)).not.toBeInTheDocument();
-    const clubSquare = playerRow.querySelector('[data-club-square]');
-    expect(clubSquare).toBeInTheDocument();
+    const clubJumper = playerRow.querySelector('svg[data-illustration]');
+    expect(clubJumper).toBeInTheDocument();
     expect(within(playerRow).getByText('WBD')).toBeInTheDocument();
 
     fireEvent.click(within(playerRow).getByRole('button', { name: 'Select Marcus Bontempelli' }));

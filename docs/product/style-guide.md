@@ -155,7 +155,8 @@ Club colour appears only in the 13px square beside the club's abbreviation, neve
 edge, page head or large fill. `ClubBadge`, `ClubSquare` and `clubSquareBackground` draw it from
 `src/lib/clubGuernseys.ts`: both guernsey colours split on the diagonal, main colour top left, inside
 a 1px ink edge. White guernseys lead with their trim. Text never sits on a club colour. Fantasy shows
-the square, not a club logo.
+the square, not a club logo, except in the draft rooms and the league Players page, which draw the club's
+jumper (`SketchClub`).
 
 ### Exceptions
 
@@ -172,6 +173,7 @@ rule still applies unless the last column says otherwise.
 | Club jumpers (`SketchJumper`)      | `data-illustration`   | Pen and coloured pencil, one drawing per club, and the only way a jumper is drawn: Rankings' top three, AFL scores, tipping, My Team, trades, club trades, the method and the move page. The name sits beside or below it, never on it |
 | Home Trades worth a look strip     | `data-illustration`   | Four round lockups with both clubs' jumpers and a cobalt PAV line. Words sit off the club colours                                                                                                                                      |
 | Move page drawings                 | `data-illustration`   | Pen and coloured pencil (`MoveSketches`): made-up team jumpers in brand colours on the clubroom's pegs, and the step scenes                                                                                                            |
+| Draft rooms, player research       | `data-illustration`   | The club's pen and pencil jumper (`SketchClub`, 20px, or 32px in the practice log) beside its abbreviation, in place of the club square                                                                                                |
 | Masthead, sign-in panel, wins deck | `data-illustration`   | Line drawings and round shapes, no club colour on text                                                                                                                                                                                 |
 | Google and Facebook marks          | `data-provider-logo`  | Their owners' colours on the mark only, not the button                                                                                                                                                                                 |
 
