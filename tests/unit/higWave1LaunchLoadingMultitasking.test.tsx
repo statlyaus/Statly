@@ -44,7 +44,7 @@ describe('Wave 1 launch, loading, progress, and multitasking helpers', () => {
     render(<RankingsLoading />);
     const status = screen.getByRole('status');
     expect(status).toHaveAttribute('aria-busy', 'true');
-    expect(status).toHaveClass('motion-reduce:animate-none');
+    expect(status.querySelector('.animate-pulse')).toHaveClass('motion-reduce:animate-none');
     expect(screen.getByText('Loading rankings')).toHaveClass('sr-only');
   });
 

@@ -14,6 +14,7 @@ import { getTeamAbbreviation } from '@/lib/teamLogos';
 import { cn } from '@/lib/utils';
 
 import type { LineupFieldSpot } from '../matchups/lineupBuilderTypes';
+import { useVisitorZone } from '@/components/aflFixture/fixtureTime';
 import { formatGameTime, type SquadPlayer } from './myTeamHelpers';
 
 export function GroupRow({
@@ -177,6 +178,7 @@ export function OpponentText({
   player: SquadPlayer;
   locked: boolean;
 }): React.JSX.Element {
+  const timeZone = useVisitorZone();
   const record = player.clubRecord ? (
     <>
       {' · '}
@@ -185,7 +187,7 @@ export function OpponentText({
   ) : null;
   if (player.bye) return <>Bye{record}</>;
   const opponent = player.opponent ? getTeamAbbreviation(player.opponent) : null;
-  const when = locked ? 'Locked' : formatGameTime(player.gameStartsAt);
+  const when = locked ? 'Locked' : formatGameTime(player.gameStartsAt, timeZone);
   if (!opponent && !when) return <>Fixture TBC{record}</>;
   return (
     <>
@@ -204,11 +206,12 @@ export function OpponentCell({
   player: SquadPlayer;
   locked: boolean;
 }): React.JSX.Element {
+  const timeZone = useVisitorZone();
   if (player.bye) {
     return <span className="text-xs font-bold text-warning-text">BYE</span>;
   }
   const opponent = player.opponent ? getTeamAbbreviation(player.opponent) : null;
-  const when = formatGameTime(player.gameStartsAt);
+  const when = formatGameTime(player.gameStartsAt, timeZone);
   if (!opponent && !when) return <span className="text-xs text-muted-foreground">TBC</span>;
   return (
     <span className="flex flex-col text-xs leading-tight">

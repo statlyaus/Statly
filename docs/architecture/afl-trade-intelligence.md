@@ -2329,7 +2329,7 @@ bundle's structure (`tradedOn`) and his card says where he went and when. His va
 with the nets, so it keeps what he was expected to add until new value lines close his stint.
 
 **Trade collage.** Every public trade page opens with `TradeCollage.tsx`, drawn only from that trade's
-story: each club's guernsey sketch in its colours (`aflStories/guernseySketch.ts`), its net on a taped
+story: each club's jumper (`ui/SketchJumper.tsx`), its net on a taped
 note, what it received, and a band of who was ahead at each checkpoint of the net line. It adds no
 facts of its own. The private page keeps the plain header.
 

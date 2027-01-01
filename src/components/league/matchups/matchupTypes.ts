@@ -18,6 +18,8 @@ export interface LeagueMatchupsPanelProps {
   bloodsucker?: { memberId: string; teamName: string } | null;
   /** The viewer's team in the league, which a phone shows on the left and first. */
   viewerMemberId?: string | null;
+  /** The round in the address, read with the page. Without it the panel asks for it. */
+  initialData?: MatchupReadModel | null;
 }
 
 export type MatchupSide = 'home' | 'away';

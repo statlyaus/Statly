@@ -9,12 +9,14 @@ import { buttonStyles } from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
 import LeagueTabs from '@/components/league/LeagueTabs';
 import type { LeagueOverviewSnapshot } from '@/components/league/overview/overviewSnapshot';
-import type { StandingsData } from '@/components/league/standings/standingsFormat';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type {
   LeagueTradeCentreSnapshot,
   LeagueTradeDigest,
 } from '@/server/leagues/trades/tradeContracts';
+import type { MatchupReadModel } from '@/components/league/matchups/matchupTypes';
+import type { MyTeamData } from '@/components/league/myteam/myTeamHelpers';
+import type { StandingsData } from '@/components/league/standings/standingsFormat';
 import type { League, LeagueMember } from '@/types/leagues';
 
 const LEAGUE_LOAD_ERROR = 'This league could not be loaded. Try again in a moment.';
@@ -29,7 +31,9 @@ interface Props {
   initialTradeCentreError?: string | null;
   initialTradeDigest?: LeagueTradeDigest | null;
   initialOverview?: LeagueOverviewSnapshot | null;
+  initialMatchups?: MatchupReadModel | null;
   initialStandings?: StandingsData | null;
+  initialLineup?: MyTeamData | null;
   initialTab?: string;
 }
 
@@ -43,7 +47,9 @@ export default function LeaguePageClient({
   initialTradeCentreError,
   initialTradeDigest,
   initialOverview,
+  initialMatchups,
   initialStandings,
+  initialLineup,
   initialTab,
 }: Props) {
   const { user, loading: authLoading } = useAuth();
@@ -215,7 +221,9 @@ export default function LeaguePageClient({
         initialTradeCentreError={initialTradeCentreError}
         initialTradeDigest={initialTradeDigest}
         initialOverview={initialOverview}
+        initialMatchups={initialMatchups}
         initialStandings={initialStandings}
+        initialLineup={initialLineup}
         initialTab={initialTab}
       />
     </div>

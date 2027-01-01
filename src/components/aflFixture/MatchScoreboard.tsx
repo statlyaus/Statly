@@ -18,7 +18,7 @@ import { STATLY_TIPPING_ORIGIN } from '@/lib/statlyOrigins';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 import { cn } from '@/lib/utils';
 
-import { ClubGuernsey } from './ClubGuernsey';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import { clubFixtureHref, matchHref } from './fixtureLinks';
 import { useFixturePreferences } from './fixturePreferences';
 import { clockTime, longDay, matchCountdown, useVisitorZone, zoneLabel } from './fixtureTime';
@@ -62,7 +62,7 @@ function Club({ club }: { readonly club: string }): ReactElement {
         focusOutline
       )}
     >
-      <ClubGuernsey
+      <SketchJumper
         club={club}
         className="w-16 [filter:drop-shadow(0_0_1px_var(--foreground))] sm:w-28"
       />

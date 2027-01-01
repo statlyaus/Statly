@@ -60,7 +60,7 @@ describe('Wave 7 inputs and accessibility', () => {
     expect(receivedBtn).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('hides ranking tier emoji from screen readers and provides sr-only tier labels', () => {
+  it('tells a screen reader which ranking stats stand out', () => {
     render(
       <NineCategoryRankingsTable
         players={[
@@ -88,10 +88,10 @@ describe('Wave 7 inputs and accessibility', () => {
       />
     );
 
-    const eliteText = screen.getByText('Elite');
-    expect(eliteText).toHaveClass('sr-only');
-    const poorText = screen.getByText('Poor');
-    expect(poorText).toHaveClass('sr-only');
+    const standoutText = screen.getByText('far better than average');
+    expect(standoutText).toHaveClass('sr-only');
+    const weakText = screen.getByText('far worse than average');
+    expect(weakText).toHaveClass('sr-only');
   });
 
   it('keeps club abbreviations visible at rest on ClubLogoRow', () => {

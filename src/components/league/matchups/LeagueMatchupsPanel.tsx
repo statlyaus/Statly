@@ -37,6 +37,7 @@ import {
 } from './matchupTypes';
 import { PhoneCategoryResults } from './PhoneCategoryResults';
 import { TeamBoxScores } from './TeamBoxScores';
+import { usePageData } from '../usePageData';
 import { useLiveRefresh } from './useLiveRefresh';
 
 const LOAD_FAILED = 'Matchups did not load. Try again in a few minutes.';
@@ -49,13 +50,17 @@ export function LeagueMatchupsPanel({
   timeZone,
   bloodsucker,
   viewerMemberId,
+  initialData: pageData,
 }: LeagueMatchupsPanelProps) {
-  const [data, setData] = useState<MatchupReadModel | null>(null);
+  const initialData = usePageData(pageData);
+  const [data, setData] = useState<MatchupReadModel | null>(initialData);
   // The numbers the last background refresh changed, shaded until the next one.
   const [changed, setChanged] = useState<ReadonlySet<string>>(NO_CHANGES);
   // The last payload shown, read by the refresh timer, whose closure would hold an older one.
-  const shownRef = useRef<MatchupReadModel | null>(null);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const shownRef = useRef<MatchupReadModel | null>(initialData);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
+    initialData ? 'ready' : 'loading'
+  );
   const [message, setMessage] = useState<string | null>(null);
   // When the scores on screen were read, and whether a background refresh has failed since, so a
   // feed that is down says how old the scores are instead of passing them off as live.
@@ -65,6 +70,8 @@ export function LeagueMatchupsPanel({
   // The address bar's round and matchup (?round=N&matchup=ID). Each choice is a new object, so making
   // the same choice again after a failure asks again.
   const [wanted, setWanted] = useState<RoundChoice>(readRoundChoice);
+  // The choice the page's own data answers; any later one is asked for.
+  const [answeredChoice] = useState(() => (initialData ? wanted : null));
   const choose = (choice: RoundChoice) => {
     setWanted(choice);
     writeRoundChoice(choice);
@@ -135,8 +142,12 @@ export function LeagueMatchupsPanel({
   );
 
   useEffect(() => {
+    if (wanted === answeredChoice) {
+      setLoadedAt((current) => current ?? new Date());
+      return;
+    }
     void loadMatchups();
-  }, [loadMatchups]);
+  }, [answeredChoice, loadMatchups, wanted]);
 
   // Refresh while a matchup is live, or is due to be: the clock is checked every minute, but nothing
   // is requested before the round starts.

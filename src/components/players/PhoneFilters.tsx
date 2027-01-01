@@ -21,7 +21,7 @@ export function PhoneFiltersButton({
       aria-expanded={open}
       aria-controls={panelId}
       onClick={onToggle}
-      className={cn(buttonStyles(), 'gap-1 px-3 md:hidden')}
+      className={cn(buttonStyles(), 'gap-1 px-3 md:hidden print:hidden')}
     >
       <DisclosureChevron open={open} />
       Filters{count > 0 ? ` (${count})` : ''}

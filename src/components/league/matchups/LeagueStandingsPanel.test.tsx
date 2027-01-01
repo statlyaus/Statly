@@ -114,6 +114,7 @@ function Standings(props: { league: League; members: LeagueMember[]; currentUser
   const standings = useLeagueStandings({
     leagueId: props.league.id,
     currentUserId: props.currentUserId,
+    activeTab: 'standings',
     initialStandings: null,
   });
   return <LeagueStandingsPanel {...props} standings={standings} />;

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import { JumperImage } from '@/components/ui/PremadeImage';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import { badgeStyles, focusOutline } from '@/components/ui/controlStyles';
 
 import { DAWSON_TRADE } from './dawsonExample';
@@ -19,7 +19,6 @@ const share = (value: number) => `${(value / got.value) * 100}%`;
 const SIDES = [
   {
     club: DAWSON_TRADE.to,
-    jumper: '/brand/jumpers/adelaide.webp',
     asset: 'Jordan Dawson',
     detail: null,
     ...got,
@@ -28,7 +27,6 @@ const SIDES = [
   },
   {
     club: DAWSON_TRADE.from,
-    jumper: '/brand/jumpers/sydney.webp',
     asset: 'A 2022 first-round pick',
     detail: `${DAWSON_TRADE.pickOutcome.club} used it on ${DAWSON_TRADE.pickOutcome.player}`,
     ...gave,
@@ -59,12 +57,7 @@ export function ResultFigure() {
             key={side.club}
             className="grid grid-cols-[2.75rem_1fr] items-center gap-x-4 gap-y-2 sm:grid-cols-[4rem_13rem_1fr] sm:gap-x-6"
           >
-            <JumperImage
-              src={side.jumper}
-              sizes="64px"
-              data-illustration=""
-              className="block h-auto w-full"
-            />
+            <SketchJumper club={side.club} className="block w-full" />
             <div>
               <p className="text-sm text-muted-foreground">{side.club} got</p>
               <p className="font-display text-base leading-tight font-bold">{side.asset}</p>

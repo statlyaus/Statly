@@ -3,7 +3,7 @@
 
 import { useRef, useState } from 'react';
 
-import { SketchJumper } from '@/components/fantasyHome/SketchJumper';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 import { cn } from '@/lib/utils';

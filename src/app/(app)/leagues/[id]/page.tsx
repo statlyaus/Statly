@@ -4,11 +4,14 @@ import LeaguePageClient from './LeaguePageClient';
 import { NotLeagueMember } from '@/components/league/NotLeagueMember';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { loadAuthorizedLeagueDetail } from '@/server/leagues/leagueDetail';
-import { loadMemberLeagueOptions } from '@/server/leagues/memberLeagueOptions';
+import { toRoundChoice } from '@/components/league/roundChoice';
 import {
-  loadAuthorizedLeagueOverview,
-  loadAuthorizedLeagueStandings,
-} from '@/server/leagues/overviewReadModel';
+  loadAuthorizedLineup,
+  loadAuthorizedMatchups,
+  loadAuthorizedStandings,
+} from '@/server/leagues/leagueTabData';
+import { loadMemberLeagueOptions } from '@/server/leagues/memberLeagueOptions';
+import { loadAuthorizedLeagueOverview } from '@/server/leagues/overviewReadModel';
 import {
   loadAuthorizedLeagueTradeCentre,
   loadAuthorizedLeagueTradeDigest,
@@ -40,6 +43,8 @@ export default async function LeaguePage({
   params: Promise<{ id: string }>;
   searchParams?: Promise<{
     tab?: string;
+    round?: string;
+    matchup?: string;
     tradeView?: string;
     tradeId?: string;
     tradeCursor?: string;
@@ -48,26 +53,59 @@ export default async function LeaguePage({
   const { id } = await params;
   const query = searchParams ? await searchParams : {};
   const userId = await getAuthenticatedUserIdFromServerContext();
+  const roundChoice = toRoundChoice(
+    new URLSearchParams({ round: String(query.round ?? ''), matchup: String(query.matchup ?? '') })
+  );
   // The database is a city away, so nothing here waits for another read. Each loader checks the
   // viewer's membership itself, and a refused viewer gets none of the results.
-  const [result, tradeCentreResult, tradeDigestResult, initialOverview, initialStandings] =
-    await Promise.all([
-      loadAuthorizedLeagueDetail(id, userId),
-      query.tab === 'trades'
-        ? loadTradeCentre({
+  const [
+    result,
+    tradeCentreResult,
+    tradeDigestResult,
+    initialOverview,
+    initialMatchups,
+    initialStandings,
+    initialLineup,
+  ] = await Promise.all([
+    loadAuthorizedLeagueDetail(id, userId),
+    query.tab === 'trades'
+      ? loadTradeCentre({
+          leagueId: id,
+          userId,
+          view: toTradeView(query.tradeView),
+          // One trade from a link, or a page of the view.
+          ...(isTradeId(query.tradeId)
+            ? { tradeId: query.tradeId }
+            : { cursor: query.tradeCursor }),
+        })
+      : { data: null, error: null },
+    loadTradeDigest(id, userId),
+    userId && (!query.tab || query.tab === 'overview')
+      ? loadTabData('overview', id, () => loadAuthorizedLeagueOverview({ leagueId: id, userId }))
+      : null,
+    userId && query.tab === 'matchups'
+      ? loadTabData('matchups', id, () =>
+          loadAuthorizedMatchups({
             leagueId: id,
             userId,
-            view: toTradeView(query.tradeView),
-            // One trade from a link, or a page of the view.
-            ...(isTradeId(query.tradeId)
-              ? { tradeId: query.tradeId }
-              : { cursor: query.tradeCursor }),
+            ...roundChoice,
           })
-        : { data: null, error: null },
-      loadTradeDigest(id, userId),
-      userId && (!query.tab || query.tab === 'overview') ? loadOverview(id, userId) : null,
-      userId ? loadStandings(id, userId) : null,
-    ]);
+        )
+      : null,
+    // On every tab, for the league's header.
+    userId
+      ? loadTabData('standings', id, () => loadAuthorizedStandings({ leagueId: id, userId }))
+      : null,
+    userId && query.tab === 'lineup'
+      ? loadTabData('lineup', id, () =>
+          loadAuthorizedLineup({
+            leagueId: id,
+            userId,
+            round: String(roundChoice.round ?? 'next'),
+          })
+        )
+      : null,
+  ]);
 
   if (!result.ok && userId && (result.status === 403 || result.status === 404)) {
     return <NotLeagueMember leagues={await loadMemberLeagueOptions(userId)} />;
@@ -97,7 +135,9 @@ export default async function LeaguePage({
       initialTradeCentreError={tradeCentreResult.error}
       initialTradeDigest={tradeDigestResult.data}
       initialOverview={initialOverview}
+      initialMatchups={initialMatchups}
       initialStandings={initialStandings}
+      initialLineup={initialLineup}
       initialTab={query.tab}
     />
   );
@@ -139,25 +179,12 @@ async function loadTradeDigest(leagueId: string, userId: string | null) {
   }
 }
 
-// Null sends the Overview tab to the API, which shows its own error and retry.
-async function loadOverview(leagueId: string, userId: string) {
+// Null sends the tab to its API, which shows its own error and retry.
+async function loadTabData<T>(tab: string, leagueId: string, load: () => Promise<T>) {
   try {
-    return await loadAuthorizedLeagueOverview({ leagueId, userId });
+    return await load();
   } catch (error) {
-    console.error('Failed to load league overview', {
-      leagueId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return null;
-  }
-}
-
-// Null leaves the league header without a score until the browser's own read.
-async function loadStandings(leagueId: string, userId: string) {
-  try {
-    return await loadAuthorizedLeagueStandings({ leagueId, userId });
-  } catch (error) {
-    console.error('Failed to load league standings', {
+    console.error(`Failed to load league ${tab}`, {
       leagueId,
       error: error instanceof Error ? error.message : String(error),
     });

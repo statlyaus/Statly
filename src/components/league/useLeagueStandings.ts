@@ -4,6 +4,9 @@ import { useLiveRefresh } from '@/components/league/matchups/useLiveRefresh';
 import type { StandingsData } from '@/components/league/standings/standingsFormat';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 
+import type { TabType } from './leagueTabModel';
+import { SELF_LOADING_TABS } from './useLeagueTabs';
+
 const LOAD_ERROR = 'Standings did not load. Try again in a few minutes.';
 
 export interface LeagueStandings {
@@ -15,6 +18,9 @@ export interface LeagueStandings {
   retry: () => void;
 }
 
+/** Page data already shown once. Back brings a page's old data again, so it is checked then. */
+const shown = new WeakSet<StandingsData>();
+
 interface Loaded {
   leagueId: string;
   data: StandingsData | null;
@@ -23,16 +29,18 @@ interface Loaded {
 
 /**
  * The league's ladder and scores for the league header, Overview and Standings. The page brings them
- * with every tab; the API answers when it could not, and each minute while a round is live. A read
- * that fails keeps what is on screen.
+ * when it loads; the API answers when it could not, when a tab opens without a new page, and each
+ * minute while a round is live. A read that fails keeps what is on screen.
  */
 export function useLeagueStandings({
   leagueId,
   currentUserId,
+  activeTab,
   initialStandings,
 }: {
   leagueId: string;
   currentUserId: string | undefined;
+  activeTab: TabType;
   initialStandings: StandingsData | null;
 }): LeagueStandings {
   const [loaded, setLoaded] = useState<Loaded>({
@@ -42,7 +50,7 @@ export function useLeagueStandings({
   });
   // Only the latest request may update the page, so a slow one cannot bring back older scores.
   const latestRequestRef = useRef(0);
-  const shownInitialRef = useRef<StandingsData | null>(null);
+  const openTabRef = useRef(activeTab);
 
   const refresh = useCallback(async () => {
     const requestId = ++latestRequestRef.current;
@@ -75,13 +83,19 @@ export function useLeagueStandings({
     // Whatever was asked for before belongs to another league or coach, or is older than this.
     latestRequestRef.current += 1;
     if (!currentUserId) return;
-    if (initialStandings && shownInitialRef.current !== initialStandings) {
-      shownInitialRef.current = initialStandings;
+    if (initialStandings && !shown.has(initialStandings)) {
+      shown.add(initialStandings);
       setLoaded({ leagueId, data: initialStandings, message: null });
       return;
     }
     void refresh();
   }, [currentUserId, initialStandings, leagueId, refresh]);
+
+  useEffect(() => {
+    if (openTabRef.current === activeTab) return;
+    openTabRef.current = activeTab;
+    if (currentUserId && SELF_LOADING_TABS.has(activeTab)) void refresh();
+  }, [activeTab, currentUserId, refresh]);
 
   const isCurrent = loaded.leagueId === leagueId;
   const data = isCurrent ? loaded.data : null;

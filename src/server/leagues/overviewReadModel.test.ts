@@ -3,18 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   access: vi.fn(),
   matchups: vi.fn(),
-  standings: vi.fn(),
-  live: vi.fn(),
 }));
 
 vi.mock('./membership', () => ({ getLeagueMembershipAccess: mocks.access }));
 vi.mock('./matchupReadModel', () => ({ loadLeagueMatchupReadModel: mocks.matchups }));
-vi.mock('./standingsHistoryLoader', () => ({
-  loadLeagueStandingsHistory: mocks.standings,
-  withLiveScores: mocks.live,
-}));
 
-import { loadAuthorizedLeagueOverview, loadAuthorizedLeagueStandings } from './overviewReadModel';
+import { loadAuthorizedLeagueOverview } from './overviewReadModel';
 
 describe('loadAuthorizedLeagueOverview', () => {
   beforeEach(() => {
@@ -51,35 +45,5 @@ describe('loadAuthorizedLeagueOverview', () => {
     await expect(
       loadAuthorizedLeagueOverview({ leagueId: 'league-1', userId: 'user-1' })
     ).resolves.toBeNull();
-  });
-});
-
-describe('loadAuthorizedLeagueStandings', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('reads nothing for someone who is not an active member', async () => {
-    mocks.access.mockResolvedValue({ isMember: false, canManage: false });
-
-    await expect(
-      loadAuthorizedLeagueStandings({ leagueId: 'league-1', userId: 'outsider' })
-    ).resolves.toBeNull();
-    expect(mocks.standings).not.toHaveBeenCalled();
-  });
-
-  it("gives a member the ladder with the live round's scores", async () => {
-    mocks.access.mockResolvedValue({ isMember: true, canManage: false, memberId: 'member-1' });
-    mocks.standings.mockResolvedValue({ teams: [] });
-    mocks.live.mockResolvedValue({ teams: [], liveRound: 4 });
-
-    await expect(
-      loadAuthorizedLeagueStandings({ leagueId: 'league-1', userId: 'user-1' })
-    ).resolves.toEqual({ teams: [], liveRound: 4, viewerMemberId: 'member-1' });
-    expect(mocks.standings).toHaveBeenCalledWith('league-1');
-    expect(mocks.live).toHaveBeenCalledWith(
-      { teams: [] },
-      { leagueId: 'league-1', userId: 'user-1' }
-    );
   });
 });

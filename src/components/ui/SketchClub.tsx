@@ -1,4 +1,4 @@
-import { SketchJumper } from '@/components/fantasyHome/SketchJumper';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 
 /**

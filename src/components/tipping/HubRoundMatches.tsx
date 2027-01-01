@@ -2,7 +2,7 @@
 
 import { useMemo, type ReactElement } from 'react';
 
-import { ClubGuernsey } from '@/components/aflFixture/ClubGuernsey';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import { isBehind, MatchStatus } from '@/components/aflFixture/matchStatus';
 import { useLiveScores } from '@/components/aflFixture/useLiveScores';
 import { badgeStyles } from '@/components/ui/controlStyles';
@@ -29,7 +29,7 @@ function Side({
         isBehind(points, opponentPoints) && 'font-medium text-muted-foreground'
       )}
     >
-      <ClubGuernsey club={club} className="w-5" />
+      <SketchJumper club={club} className="w-5" />
       <abbr title={club} className="no-underline">
         {getTeamAbbreviation(club)}
       </abbr>

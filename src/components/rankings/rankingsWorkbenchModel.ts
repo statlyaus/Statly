@@ -247,8 +247,8 @@ export function computeWorkbenchRows({
 }
 
 export function formatRankDelta(delta: number): string | null {
-  if (delta > 0) return `+${delta}`;
-  if (delta < 0) return `−${Math.abs(delta)}`;
+  if (delta > 0) return `up ${delta}`;
+  if (delta < 0) return `down ${Math.abs(delta)}`;
   return null;
 }
 

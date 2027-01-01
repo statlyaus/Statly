@@ -27,7 +27,6 @@ function track(count: number) {
     fullName: [...container.querySelectorAll('span')].find(
       ({ textContent }) => textContent === 'Geelong '
     )!,
-    jumper: container.querySelector('img')!,
   };
 }
 
@@ -52,11 +51,5 @@ describe('a chain of trades on paper', () => {
     const { links, row } = track(14);
     expect(links).toHaveClass('print:hidden');
     expect(row).toHaveClass('print:flex-wrap');
-  });
-
-  it('loads its jumpers with the page but last, so a print from the top has them', () => {
-    const { jumper } = track(2);
-    expect(jumper).toHaveAttribute('loading', 'eager');
-    expect(jumper).toHaveAttribute('fetchpriority', 'low');
   });
 });

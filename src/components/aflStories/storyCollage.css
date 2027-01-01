@@ -846,11 +846,6 @@ a.sc-line-stop:focus-visible {
   position: relative;
   flex: 0 0 clamp(5.5rem, 10vw, 8.5rem);
 }
-.tc-guernsey {
-  display: block;
-  width: 100%;
-  height: auto;
-}
 .tc-tape {
   left: 28%;
   top: -4%;

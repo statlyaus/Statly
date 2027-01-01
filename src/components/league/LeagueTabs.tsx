@@ -5,11 +5,13 @@ import { useRouter } from 'next/navigation';
 import { LEAGUE_PAGE_WIDTH, LeagueHeader } from '@/components/league/LeagueHeader';
 import { LeagueOverviewPanel } from '@/components/league/overview/LeagueOverviewPanel';
 import type { LeagueOverviewSnapshot } from '@/components/league/overview/overviewSnapshot';
-import type { StandingsData } from '@/components/league/standings/standingsFormat';
 import { useLeagueStandings } from '@/components/league/useLeagueStandings';
 import { LeagueTeamsPanel } from '@/components/league/LeagueTeamsPanel';
 import { BloodsuckerBanner } from '@/components/league/bloodsucker/BloodsuckerBanner';
 import { useBloodsuckerSummary } from '@/components/league/bloodsucker/useBloodsuckerSummary';
+import type { MatchupReadModel } from '@/components/league/matchups/matchupTypes';
+import type { MyTeamData } from '@/components/league/myteam/myTeamHelpers';
+import type { StandingsData } from '@/components/league/standings/standingsFormat';
 import type { League, LeagueMember } from '@/types/leagues';
 import { SectionErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { useLeaveGuard } from '@/components/ui/useLeaveGuard';
@@ -45,7 +47,9 @@ interface LeagueTabsProps {
   initialTradeCentreError?: string | null;
   initialTradeDigest?: LeagueTradeDigest | null;
   initialOverview?: LeagueOverviewSnapshot | null;
+  initialMatchups?: MatchupReadModel | null;
   initialStandings?: StandingsData | null;
+  initialLineup?: MyTeamData | null;
   initialTab?: string;
 }
 
@@ -58,7 +62,9 @@ export default function LeagueTabs({
   initialTradeCentreError = null,
   initialTradeDigest = null,
   initialOverview = null,
+  initialMatchups = null,
   initialStandings = null,
+  initialLineup = null,
   initialTab,
 }: LeagueTabsProps): React.JSX.Element {
   const {
@@ -121,6 +127,7 @@ export default function LeagueTabs({
   const standings = useLeagueStandings({
     leagueId: league.id,
     currentUserId,
+    activeTab,
     initialStandings,
   });
   const draftReadiness = league.draftReadiness ?? null;
@@ -222,6 +229,7 @@ export default function LeagueTabs({
 
           {activeTab === 'matchups' && (
             <LeagueMatchupsPanel
+              key={league.id}
               leagueId={league.id}
               currentUserId={currentUserId}
               categories={league.categories}
@@ -229,17 +237,20 @@ export default function LeagueTabs({
               timeZone={league.timeZone}
               bloodsucker={bloodsuckerSummary?.bloodsucker ?? null}
               viewerMemberId={bloodsuckerSummary?.viewer.memberId ?? currentMember?.id ?? null}
+              initialData={initialMatchups}
             />
           )}
 
           {activeTab === 'lineup' && (
             <LeagueMyTeamPanel
+              key={league.id}
               leagueId={league.id}
               currentUserId={currentUserId}
               timeZone={league.timeZone}
               draftCompleted={draftReadiness?.status === 'completed'}
               onNavigate={openTab}
               onUnsavedChange={setUnsavedMoves}
+              initialData={initialLineup}
             />
           )}
 

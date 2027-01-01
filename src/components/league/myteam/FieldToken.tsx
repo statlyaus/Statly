@@ -1,9 +1,8 @@
 import { Lock } from 'lucide-react';
 
 import { badgeStyles, focusOutline } from '@/components/ui/controlStyles';
-import { guernseyFor } from '@/lib/clubGuernseys';
 
-import { GuernseyIcon } from './FieldArt';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import type { TokenView } from './lineupFieldTokens';
 
 type Surface = 'grass' | 'card';
@@ -95,10 +94,10 @@ export function Token({
           // Keyed by player, so a swap or a move off the bench draws the new guernsey in rather
           // than changing it in place, and people can follow where a player went (Apple,
           // Collections). Nothing moves with reduced motion.
-          <GuernseyIcon
+          <SketchJumper
             key={view.player.playerId}
-            guernsey={guernseyFor(view.player.club)}
-            className={`h-9 w-8 drop-shadow motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-75 motion-safe:duration-200 motion-safe:transition-transform ${
+            club={view.player.club}
+            className={`w-7 drop-shadow motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-75 motion-safe:duration-200 motion-safe:transition-transform ${
               view.selected ? 'motion-safe:scale-110' : 'motion-safe:group-hover:scale-105'
             } ${dimmed ? 'opacity-40' : ''}`}
           />

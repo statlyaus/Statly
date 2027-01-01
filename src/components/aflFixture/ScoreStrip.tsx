@@ -17,7 +17,7 @@ import { getTeamAbbreviation } from '@/lib/teamLogos';
 import { cn } from '@/lib/utils';
 import type { UpcomingFixture } from '@/server/aflFixture/loadFixture';
 
-import { ClubGuernsey } from './ClubGuernsey';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import { matchHref } from './fixtureLinks';
 import { useFixturePreferences } from './fixturePreferences';
 import { daysUntil, shortDay, useVisitorZone, weekdayTime, zoneLabel } from './fixtureTime';
@@ -58,7 +58,7 @@ function Side({
         behind ? 'font-medium text-muted-foreground' : 'font-bold text-foreground'
       )}
     >
-      <ClubGuernsey club={club} className="w-5" />
+      <SketchJumper club={club} className="w-5" />
       <abbr title={club} className="no-underline">
         {getTeamAbbreviation(club)}
       </abbr>
