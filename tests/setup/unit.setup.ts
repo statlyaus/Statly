@@ -16,7 +16,6 @@ vi.mock('next/font/google', () => {
     Newsreader: font,
     Oswald: font,
     Permanent_Marker: font,
-    Saira: font,
   };
 });
 

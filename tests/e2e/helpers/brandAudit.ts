@@ -7,7 +7,7 @@ import { finishAnimations } from './animations';
  * pills, crisp card corners (<= 8px), flat static cards (soft elevation only on floating overlays),
  * red only for live, errors and destructive actions, text at 4.5:1 or better and never under 11px,
  * no side stripe but the sun one, club colour only in the 13px club square, and no typeface outside
- * the brand faces (Geist, Saira, Caveat).
+ * the brand faces (Geist, Caveat).
  *
  * Skipped: anything inside `[data-collage]` (the story collage exception and the trade page head the
  * owner is redesigning, ticket 06h), and anything inside an element matching one of `exclusions`
@@ -187,10 +187,10 @@ export function audit(exclusions: readonly string[]): AuditResult {
       out.sideStripes.push(`${name(element)} ${left}px`);
   };
 
-  // Only the three brand faces (style guide, "Type"), SVG labels included.
+  // Only the two brand faces (style guide, "Type"), SVG labels included.
   const checkFont = ({ element, style, ownText }: Ctx) => {
     const face = style.fontFamily.split(',')[0]!.replace(/["']/g, '').trim();
-    if (ownText.length > 0 && !/^(__)?(Geist|Saira|Caveat)(\b|_)/i.test(face))
+    if (ownText.length > 0 && !/^(__)?(Geist|Caveat)(\b|_)/i.test(face))
       out.offBrandFonts.push(`${name(element)} ${face}`);
   };
 
