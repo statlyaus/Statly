@@ -29,6 +29,7 @@ async function loadMatchups(request: NextRequest, { params }: RouteContext) {
     round: parseRound(request),
     matchupId: request.nextUrl.searchParams.get('matchup') || undefined,
     canManage: access.canManage,
+    includeProjection: true,
   });
   if (!data) return NextResponse.json({ error: 'League not found' }, { status: 404 });
 

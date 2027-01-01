@@ -251,7 +251,11 @@ export async function listSeasonStatPlayers(
 }
 
 /** These players' totals for the newest stored season: the lineup and trade stat columns. */
-export async function listLatestSeasonStatPlayers(ids: readonly string[]): Promise<Player[]> {
-  const [season = null] = await listStatSeasons();
+export async function listLatestSeasonStatPlayers(
+  ids: readonly string[],
+  /** Pass a read already under way to save waiting for it here. */
+  seasons: Promise<number[]> = listStatSeasons()
+): Promise<Player[]> {
+  const [season = null] = await seasons;
   return listSeasonStatPlayers({ season, ids });
 }

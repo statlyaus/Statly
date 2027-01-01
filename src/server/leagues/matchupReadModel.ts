@@ -33,6 +33,7 @@ import type { PlayerSeasonStatSource } from '@/types/players';
 
 import {
   activeSeasonIdOf,
+  activeSeasonRoundWhere,
   currentFixtureMatchupWhere,
   currentFixtureRoundWhere,
   REOPENED_MATCHUP,
@@ -391,21 +392,27 @@ export interface FinalizedCategoryScope {
   category: FantasyCategoryKey;
 }
 
+/** One member's value and ratio parts for one category in each final score, in round order. */
+export interface StoredCategoryValues {
+  memberId: string;
+  category: FantasyCategoryKey;
+  stored: Array<[homeValue: unknown, homeRatio: unknown]>;
+}
+
 /**
- * `aggregateFinalizedCategoryTotals` for one category per league season, without reading the other
- * categories: a season's stored scores are hundreds of kilobytes. The database only picks each
- * score's row for the category; its value, nulls and malformed rows are still read above. The path
- * is strict and silent, so a stored value that is not a list gives no row, as it does there. The
- * leagues share one map because a member belongs to one league.
+ * Each member's stored values for the asked categories, without reading the other categories: a
+ * season's stored scores are hundreds of kilobytes. The database only picks each score's row for the
+ * category; `aggregateFinalizedCategoryTotals` still reads its value, nulls and malformed rows. The
+ * path is strict and silent, so a stored value that is not a list gives no row, as it does there. A
+ * member's categories list the same scores in the same order. `OFFSET 0` keeps PostgreSQL from
+ * merging the subquery, which would search each score once for the value and again for the ratio.
  */
-export async function loadFinalizedCategoryTotals(
+export async function loadFinalizedCategoryValues(
   client: Pick<Prisma.TransactionClient, '$queryRaw'>,
   scopes: readonly FinalizedCategoryScope[]
-): Promise<Map<string, number | null>> {
-  if (scopes.length === 0) return new Map();
-  const rows = await client.$queryRaw<
-    Array<{ memberId: string; category: FantasyCategoryKey; stored: Array<[unknown, unknown]> }>
-  >`
+): Promise<StoredCategoryValues[]> {
+  if (scopes.length === 0) return [];
+  return client.$queryRaw<StoredCategoryValues[]>`
     SELECT picked."memberId", picked."category",
            jsonb_agg(
              jsonb_build_array(picked."row" -> 'homeValue', picked."row" -> 'homeRatio')
@@ -436,8 +443,20 @@ export async function loadFinalizedCategoryTotals(
                  ON matchup."id" = score."matchupId"
                 AND matchup."fixtureVersion" = scope."fixtureVersion"
                 AND matchup."phase" = 'REGULAR'
+             OFFSET 0
            ) AS picked
      GROUP BY picked."memberId", picked."category"`;
+}
+
+/**
+ * `aggregateFinalizedCategoryTotals` for one category per league season. The leagues share one map
+ * because a member belongs to one league.
+ */
+export async function loadFinalizedCategoryTotals(
+  client: Pick<Prisma.TransactionClient, '$queryRaw'>,
+  scopes: readonly FinalizedCategoryScope[]
+): Promise<Map<string, number | null>> {
+  const rows = await loadFinalizedCategoryValues(client, scopes);
   return new Map(
     rows.flatMap(({ memberId, category, stored }) => [
       ...aggregateFinalizedCategoryTotals(
@@ -1405,6 +1424,7 @@ export async function loadLeagueMatchupReadModel({
   round,
   matchupId,
   canManage,
+  includeProjection = false,
 }: {
   leagueId: string;
   userId: string;
@@ -1412,13 +1432,20 @@ export async function loadLeagueMatchupReadModel({
   /** Another of the round's matchups to open; ignored when it is not in the round. */
   matchupId?: string;
   canManage: boolean;
+  /** Adds the live matchup's projected finish, which costs reads of the players' season stats. */
+  includeProjection?: boolean;
 }): Promise<LeagueMatchupReadModel | null> {
-  const [settings, viewerMember] = await Promise.all([
+  const [settings, viewerMember, activeSeasonRounds] = await Promise.all([
     loadLeagueCompetitionSettings(leagueId),
     prisma.leagueMember.findFirst({
       where: { leagueId, userId },
       select: { id: true },
       orderBy: { joinedAt: 'asc' },
+    }),
+    prisma.leagueCompetitionRound.findMany({
+      where: activeSeasonRoundWhere(leagueId),
+      orderBy: { round: 'asc' },
+      include: { season: { select: { year: true } } },
     }),
   ]);
   if (!settings || !viewerMember) return null;
@@ -1433,11 +1460,10 @@ export async function loadLeagueMatchupReadModel({
   const competitionRounds =
     settings.competitionStatus === 'SETUP'
       ? []
-      : await prisma.leagueCompetitionRound.findMany({
-          where: currentFixtureRoundWhere(currentFixture),
-          orderBy: { round: 'asc' },
-          include: { season: { select: { year: true } } },
-        });
+      : activeSeasonRounds.filter(
+          ({ seasonId, fixtureVersion }) =>
+            seasonId === currentFixture.seasonId && fixtureVersion === currentFixture.fixtureVersion
+        );
   const availableRounds = competitionRounds.map((competitionRound) => competitionRound.round);
   const resolvedRound = resolveCurrentCompetitionRound(competitionRounds);
   const activeRound =
@@ -1563,7 +1589,7 @@ export async function loadLeagueMatchupReadModel({
     (match) => match.status === 'live' || match.status === 'final'
   );
   const seasonStatsByPlayerId = new Map<string, PlayerSeasonStatSource>();
-  if (liveTotals.available && liveRoundStarted) {
+  if (includeProjection && liveTotals.available && liveRoundStarted) {
     const remainingStarterIds = [
       ...new Set(
         matchups
@@ -1591,7 +1617,7 @@ export async function loadLeagueMatchupReadModel({
       }
     }
   }
-  const cardOf = (matchup: (typeof roundMatchups)[number], includeProjection = false) =>
+  const cardOf = (matchup: (typeof roundMatchups)[number], withProjection = false) =>
     buildMatchupCard({
       matchup,
       categories: settings.categories,
@@ -1604,7 +1630,7 @@ export async function loadLeagueMatchupReadModel({
         started: liveRoundStarted,
       },
       clubGames,
-      ...(includeProjection ? { seasonStatsByPlayerId } : {}),
+      ...(withProjection ? { seasonStatsByPlayerId } : {}),
       ...noLosersReadModel.cardFields(matchup.id),
     });
   const nextLineupLock = resolveNextLineupLock(settings.competitionRules, competitionRounds);
@@ -1867,8 +1893,12 @@ async function rankFinalsSeeds(
     status: 'FINAL',
     matchup: { fixtureVersion, phase: 'REGULAR' },
   } satisfies Prisma.LeagueMatchupScoreWhereInput;
-  const [finalizedScores, teams] = await Promise.all([
-    prisma.leagueMatchupScore.findMany({ where: regularScores }),
+  const { standingsTieBreakCategory } = settings.competitionRules;
+  const [finalizedScores, tieBreakCategoryTotalByMemberId, teams] = await Promise.all([
+    prisma.leagueMatchupScore.findMany({ where: regularScores, omit: { categoriesJson: true } }),
+    loadFinalizedCategoryTotals(prisma, [
+      { ...currentFixture, category: standingsTieBreakCategory },
+    ]),
     prisma.leagueMember.findMany({
       where: { leagueId, OR: [{ isActive: true }, { matchupScores: { some: regularScores } }] },
       select: {
@@ -1881,11 +1911,6 @@ async function rankFinalsSeeds(
       },
     }),
   ]);
-  const { standingsTieBreakCategory } = settings.competitionRules;
-  const tieBreakCategoryTotalByMemberId = aggregateFinalizedCategoryTotals(
-    finalizedScores,
-    standingsTieBreakCategory
-  );
   const inLadderOrder = (members: typeof teams) =>
     buildLeagueStandings({
       members,
