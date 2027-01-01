@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 import { AlertTriangle, ArrowDown, ArrowUp, Plus, Star, X } from 'lucide-react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, chipStyles } from '@/components/ui/controlStyles';
 import {
   BOT_PERSONALITY_LABELS,
   getEffectiveOverall,
@@ -16,6 +16,8 @@ import {
   type PracticeDraftState,
   type PracticeDraftTeam,
 } from '@/lib/draft/practiceDraftEngine';
+import { cn } from '@/lib/utils';
+import { PracticeDraftPickLog } from './PracticeDraftPickLog';
 import { formatByeRounds, formatOverall, type RailTab } from './practiceDraftHelpers';
 
 type RosterAllocation = ReturnType<typeof getTeamRosterAllocation>;
@@ -132,33 +134,44 @@ export function PracticeDraftRightRail({
   onClearCheatSheet,
 }: PracticeDraftRightRailProps): ReactElement {
   return (
-    <aside className="flex min-w-0 flex-col rounded-cut border border-border bg-card p-3.5 lg:col-span-4 xl:col-span-3">
-      <div className="flex flex-wrap gap-1 border-b border-border pb-2.5">
+    // On a wide screen the rail is as tall as the player list beside it, and its own list fills it.
+    <aside className="flex min-w-0 flex-col overflow-hidden rounded-cut border border-border bg-card lg:col-span-4 lg:h-[30rem] lg:min-h-full xl:col-span-3">
+      <div className="grid grid-cols-5 gap-1 border-b border-border p-2">
         {(
           [
-            { id: 'SQUAD', label: `Squad (${userTeam?.picks.length ?? 0})` },
-            { id: 'QUEUE', label: `Queue (${queuedPlayers.length})` },
-            { id: 'SHEET', label: `Sheet (${cheatSheetCount})` },
-            { id: 'LOG', label: `Log (${draftState.picks.length})` },
-            { id: 'TEAMS', label: 'Teams' },
+            { id: 'SQUAD', label: 'Squad', count: userTeam?.picks.length ?? 0 },
+            { id: 'QUEUE', label: 'Queue', count: queuedPlayers.length },
+            { id: 'SHEET', label: 'Sheet', count: cheatSheetCount },
+            { id: 'LOG', label: 'Log', count: draftState.picks.length },
+            { id: 'TEAMS', label: 'Teams', count: draftState.teams.length },
           ] as const
         ).map((tab) => (
           <button
             key={tab.id}
             type="button"
+            aria-label={`${tab.label} (${tab.count})`}
             aria-pressed={railTab === tab.id}
             onClick={() => onSelectRailTab(tab.id)}
-            className={buttonStyles({
-              variant: railTab === tab.id ? 'primary' : 'outline',
-              size: 'sm',
-            })}
+            className={cn(
+              chipStyles({ picked: railTab === tab.id, tone: 'ink' }),
+              'flex-col justify-center gap-0 px-0 py-1.5 text-xs leading-4'
+            )}
           >
             {tab.label}
+            <span className="font-black tabular-nums">{tab.count}</span>
           </button>
         ))}
       </div>
 
-      <div className="-mr-2.5 mt-3 max-h-[60vh] overflow-auto pr-3 [scrollbar-gutter:stable]">
+      <div
+        key={railTab}
+        className={cn(
+          'max-h-[60vh] overflow-auto lg:max-h-none lg:min-h-0 lg:flex-1',
+          // Room to scroll the last row clear of the chat button, which floats over this corner.
+          'lg:pb-20',
+          railTab !== 'LOG' && 'p-3.5'
+        )}
+      >
         {railTab === 'SQUAD' && (
           <div className="flex flex-col gap-3">
             <div className="grid grid-cols-5 gap-1 text-center text-xs">
@@ -388,50 +401,7 @@ export function PracticeDraftRightRail({
           </div>
         )}
 
-        {railTab === 'LOG' && (
-          <div>
-            {draftState.picks.length === 0 ? (
-              <p className="py-6 text-center text-xs text-muted-foreground">No picks made yet.</p>
-            ) : (
-              <ul className="divide-y divide-border text-xs">
-                {[...draftState.picks].reverse().map((pick) => {
-                  const team = draftState.teams.find((t) => t.id === pick.teamId);
-                  const valueDelta = pick.pickNumber - pick.player.rank;
-                  return (
-                    <li
-                      key={pick.pickNumber}
-                      className={`flex items-center justify-between gap-2 py-2 ${
-                        team?.isUser ? 'font-semibold' : ''
-                      }`}
-                    >
-                      <div className="min-w-0 truncate">
-                        <span className="mr-1 text-muted-foreground">#{pick.pickNumber}</span>
-                        <span>{team?.name}</span>
-                        <span className="mx-1 text-muted-foreground">→</span>
-                        <span>{pick.player.name}</span>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        {valueDelta >= 5 && (
-                          <span className="rounded bg-success-soft px-1.5 py-0.5 text-xs font-semibold text-success">
-                            Steal +{valueDelta}
-                          </span>
-                        )}
-                        {valueDelta <= -8 && (
-                          <span className="rounded bg-warning-soft px-1.5 py-0.5 text-xs font-semibold text-warning-text">
-                            Reach
-                          </span>
-                        )}
-                        <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold">
-                          {pick.player.position}
-                        </span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-        )}
+        {railTab === 'LOG' && <PracticeDraftPickLog draftState={draftState} />}
 
         {railTab === 'TEAMS' && (
           <div className="flex flex-col gap-2.5">
