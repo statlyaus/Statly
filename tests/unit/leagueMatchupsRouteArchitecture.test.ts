@@ -107,7 +107,10 @@ describe('league matchup API route architecture', () => {
 
     expect(lineupRoute).toContain('getAuthenticatedUserId');
     expect(lineupRoute).toContain('getLeagueMembershipAccess');
-    expect(lineupRoute).toContain('loadMemberLineup');
+    expect(lineupRoute).toContain('loadLineupPage');
+    const lineupPage = readRepoFile('src/server/leagues/lineupPage.ts');
+    expect(lineupPage).toContain('getLeagueMembershipAccess');
+    expect(lineupPage).toContain('loadMemberLineup');
     expect(lineupRoute).toContain('saveMemberLineup');
     expect(lineupRoute).not.toContain('requestedPlayers');
     expect(lineupRoute).toContain('export async function GET');

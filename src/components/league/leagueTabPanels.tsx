@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { useState, type ComponentType } from 'react';
 import { logger } from '@/lib/logger';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import { createIntentPreloader } from './leagueTabPreloader';
@@ -69,6 +70,27 @@ export function LeaguePanelError({
   );
 }
 
+/**
+ * A panel that renders at once when its code is already here. `dynamic` always suspends first, and
+ * React keeps the loading box it then shows for 300 ms, so a ready tab would still open late. A panel
+ * opened by address, or before its code arrives, goes through `dynamic`.
+ */
+function openWhenReady<Props extends object>(
+  load: () => Promise<ComponentType<Props>>,
+  Lazy: ComponentType<Props>
+) {
+  let ready: ComponentType<Props> | null = null;
+  function Panel(props: Props) {
+    // Chosen once: changing it later would remount the panel and lose its state.
+    const [Ready] = useState(() => ready);
+    return Ready ? <Ready {...props} /> : <Lazy {...props} />;
+  }
+  const preload = async () => {
+    ready = await load();
+  };
+  return [Panel, preload] as const;
+}
+
 const loadPlayersPanel = () =>
   import('./players/LeaguePlayersResearchPanel').then(
     (module) => module.LeaguePlayersResearchPanel
@@ -88,32 +110,41 @@ const loadTeamSettingsPanel = () =>
 const loadLeagueSettingsPanel = () =>
   import('./LeagueSettingsPanels').then((module) => module.LeagueSettingsPanel);
 
-export const LeaguePlayersResearchPanel = dynamic(
-  () =>
-    import('./players/LeaguePlayersResearchPanel').then(
-      (module) => module.LeaguePlayersResearchPanel
-    ),
-  {
-    loading: () => <LeaguePanelLoading label="player research" />,
-  }
+export const [LeaguePlayersResearchPanel, preloadLeaguePlayersResearchPanel] = openWhenReady(
+  loadPlayersPanel,
+  dynamic(
+    () =>
+      import('./players/LeaguePlayersResearchPanel').then(
+        (module) => module.LeaguePlayersResearchPanel
+      ),
+    {
+      loading: () => <LeaguePanelLoading label="player research" />,
+    }
+  )
 );
-export const LeagueMatchupsPanel = dynamic(
-  () => import('./matchups/LeagueMatchupsPanel').then((module) => module.LeagueMatchupsPanel),
-  {
-    loading: () => <LeaguePanelLoading label="matchups" />,
-  }
+export const [LeagueMatchupsPanel, preloadLeagueMatchupsPanel] = openWhenReady(
+  loadMatchupsPanel,
+  dynamic(
+    () => import('./matchups/LeagueMatchupsPanel').then((module) => module.LeagueMatchupsPanel),
+    {
+      loading: () => <LeaguePanelLoading label="matchups" />,
+    }
+  )
 );
-export const LeagueMyTeamPanel = dynamic(
-  () => import('./myteam/LeagueMyTeamPanel').then((module) => module.LeagueMyTeamPanel),
-  {
+export const [LeagueMyTeamPanel, preloadLeagueMyTeamPanel] = openWhenReady(
+  loadLineupPanel,
+  dynamic(() => import('./myteam/LeagueMyTeamPanel').then((module) => module.LeagueMyTeamPanel), {
     loading: () => <LeaguePanelLoading label="your lineup" />,
-  }
+  })
 );
-export const LeagueStandingsPanel = dynamic(
-  () => import('./matchups/LeagueStandingsPanel').then((module) => module.LeagueStandingsPanel),
-  {
-    loading: () => <LeaguePanelLoading label="standings" />,
-  }
+export const [LeagueStandingsPanel, preloadLeagueStandingsPanel] = openWhenReady(
+  loadStandingsPanel,
+  dynamic(
+    () => import('./matchups/LeagueStandingsPanel').then((module) => module.LeagueStandingsPanel),
+    {
+      loading: () => <LeaguePanelLoading label="standings" />,
+    }
+  )
 );
 export const LeagueTradeCentrePanel = dynamic(
   () => import('./trades/LeagueTradeCentrePanel').then((module) => module.LeagueTradeCentrePanel),
@@ -121,11 +152,11 @@ export const LeagueTradeCentrePanel = dynamic(
     loading: () => <LeaguePanelLoading label="trades" />,
   }
 );
-export const LeagueWaiversContainer = dynamic(
-  () => import('@/components/waivers/LeagueWaiversContainer'),
-  {
+export const [LeagueWaiversContainer, preloadLeagueWaiversContainer] = openWhenReady(
+  () => loadWaiversPanel().then((module) => module.default),
+  dynamic(() => import('@/components/waivers/LeagueWaiversContainer'), {
     loading: () => <LeaguePanelLoading label="waivers" />,
-  }
+  })
 );
 export const DraftManager = dynamic(() => import('./DraftManager'), {
   loading: () => <LeaguePanelLoading label="draft management" />,
@@ -144,13 +175,13 @@ export const LeagueSettingsPanel = dynamic(
 );
 
 const TAB_PANEL_PRELOADERS: Partial<Record<TabType, () => Promise<unknown>>> = {
-  players: loadPlayersPanel,
-  roster: loadLineupPanel,
-  matchups: loadMatchupsPanel,
-  lineup: loadLineupPanel,
-  standings: loadStandingsPanel,
+  players: preloadLeaguePlayersResearchPanel,
+  roster: preloadLeagueMyTeamPanel,
+  matchups: preloadLeagueMatchupsPanel,
+  lineup: preloadLeagueMyTeamPanel,
+  standings: preloadLeagueStandingsPanel,
   trades: loadTradeCentrePanel,
-  waivers: loadWaiversPanel,
+  waivers: preloadLeagueWaiversContainer,
   draft: loadDraftPanel,
   'team-settings': loadTeamSettingsPanel,
   'league-settings': loadLeagueSettingsPanel,

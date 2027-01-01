@@ -163,6 +163,27 @@ describe('LeagueMyTeamPanel', () => {
     await waitFor(() => expect(lastUrl()).toBe('/api/leagues/league-1/lineups/next'));
   });
 
+  it('shows the round sent with the page, and asks for it again after another round', async () => {
+    authenticatedFetchMock.mockImplementation(() => respond(payload()));
+    const panel = () => (
+      <LeagueMyTeamPanel
+        leagueId="league-1"
+        currentUserId="user-1"
+        initialData={payload().data as never}
+      />
+    );
+    const { rerender } = render(panel());
+    expect(screen.getByText('Round 5 · AFL Round 19 · vs Hard Ball Gets')).toBeInTheDocument();
+    expect(authenticatedFetchMock).not.toHaveBeenCalled();
+
+    const asked = () => authenticatedFetchMock.mock.calls.map(([url]) => url.split('/').at(-1));
+    fireEvent.click(screen.getByRole('button', { name: 'Previous round' }));
+    await waitFor(() => expect(asked()).toEqual(['4']));
+    window.history.replaceState(null, '', '/leagues/league-1?tab=lineup');
+    rerender(panel());
+    await waitFor(() => expect(asked().at(-1)).toBe('next'));
+  });
+
   it('opens on the next editable round with the matchup, records and fixture context', async () => {
     authenticatedFetchMock.mockImplementation(() => respond(payload()));
 

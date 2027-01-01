@@ -120,6 +120,28 @@ describe('LeagueStandingsPanel', () => {
     authenticatedFetchMock.mockImplementation(respond);
   });
 
+  it('shows the standings sent with the page, and asks for its own when opened again', async () => {
+    const { json } = await respond();
+    const { data } = await json();
+    const open = () =>
+      render(
+        <LeagueStandingsPanel
+          leagueId="league-1"
+          currentUserId="user-1"
+          initialData={data as never}
+        />
+      );
+    const { unmount } = open();
+
+    expect(screen.getByRole('region', { name: 'League ladder table' })).toBeInTheDocument();
+    expect(authenticatedFetchMock).not.toHaveBeenCalled();
+
+    // Back brings the page's old data with it.
+    unmount();
+    open();
+    await waitFor(() => expect(authenticatedFetchMock).toHaveBeenCalledTimes(1));
+  });
+
   it('offers another go when standings do not load', async () => {
     authenticatedFetchMock.mockReset();
     authenticatedFetchMock.mockRejectedValueOnce(new Error('No connection.'));
