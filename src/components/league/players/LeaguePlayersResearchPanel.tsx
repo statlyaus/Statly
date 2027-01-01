@@ -28,6 +28,7 @@ import type { DraftPlayer } from '@/types/draft';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { League } from '@/types/leagues';
 
+import { requestLeaguePlayers } from './leaguePlayersRequest';
 import { ResearchPhoneList, type ResearchPhoneListProps } from './ResearchPhoneList';
 import { shortlistNotice } from './shortlistNotice';
 
@@ -120,15 +121,10 @@ export function LeaguePlayersResearchPanel({
       setLoading(true);
       setError(null);
       try {
-        const seasonParam =
-          typeof requestedSeason === 'number'
-            ? `?statSeason=${encodeURIComponent(requestedSeason)}`
-            : '';
-        const response = await authenticatedFetch(
-          `/api/leagues/${encodeURIComponent(league.id)}/players${seasonParam}`,
-          { signal: controller.signal },
-          currentUserId
-        );
+        const response = await requestLeaguePlayers(league.id, currentUserId, {
+          statSeason: requestedSeason,
+          signal: controller.signal,
+        });
         if (controller.signal.aborted || requestId !== requestIdRef.current) {
           return;
         }
