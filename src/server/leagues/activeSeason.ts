@@ -70,6 +70,17 @@ export function inActiveSeason(leagueId: string) {
 export const IN_ACTIVE_SEASON = { season: { activeForLeague: { isNot: null } } };
 
 /**
+ * Every competition round of the league's active season, for a read that runs beside the league's own
+ * and so does not know its season or rules version yet. The caller keeps the current version's.
+ */
+export function activeSeasonRoundWhere(leagueId: string) {
+  return {
+    leagueId,
+    ...inActiveSeason(leagueId),
+  } satisfies Prisma.LeagueCompetitionRoundWhereInput;
+}
+
+/**
  * The league's current fixture: competition rounds of its active season at the league's current
  * rules version. Rounds of an older season are that season's history, never current, so a league
  * that has moved to a new season and not yet published its fixture has no current round, even though

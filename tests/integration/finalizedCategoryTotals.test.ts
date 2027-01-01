@@ -13,6 +13,11 @@ import {
   type FinalizedCategoryScope,
 } from '@/server/leagues/matchupReadModel';
 
+import {
+  buildTeamCategoryProfile,
+  loadTeamCategoryProfile,
+} from '@/server/leagues/teamCategoryProfile';
+
 import { deleteLeagueFixtures } from './helpers/deleteLeagueFixtures';
 
 const P = 'int-category-totals';
@@ -201,6 +206,50 @@ describe('loadFinalizedCategoryTotals', () => {
       expect([...totals.keys()].sort()).toEqual(membersOf(LEAGUES[0]).slice(0, 2));
     }
   );
+
+  it('gives the team category profile the same figures as the whole stored rows', async () => {
+    const [one] = LEAGUES;
+    const categories = ['goals', 'tackles', 'disposalEffPct'] as const;
+    await prisma.league.update({ where: { id: one }, data: { categoriesJson: [...categories] } });
+    await prisma.leagueSettings.update({
+      where: { id: `${one}-settings` },
+      data: { competitionRulesVersion: 2 },
+    });
+    await prisma.league.update({ where: { id: one }, data: { activeSeasonId: seasonOf(one) } });
+    const scores = await prisma.leagueMatchupScore.findMany({
+      where: {
+        leagueId: one,
+        seasonId: seasonOf(one),
+        status: 'FINAL',
+        matchup: { fixtureVersion: 2, phase: 'REGULAR' },
+      },
+      select: { memberId: true, categoriesJson: true },
+    });
+    const [viewer] = membersOf(one);
+    const firstRowPerCategory = scores.map(({ memberId, categoriesJson }) => ({
+      memberId,
+      // A repeated category counts once here too, as it does on the ladder.
+      categoriesJson: Array.isArray(categoriesJson)
+        ? categoriesJson.filter(
+            (entry, index, rows) =>
+              rows.findIndex((other) => Object(other).category === Object(entry).category) === index
+          )
+        : categoriesJson,
+    }));
+
+    const profile = await loadTeamCategoryProfile({ leagueId: one, viewerUserId: viewer });
+
+    expect(profile?.roundsPlayed).toBe(STORED.length);
+    expect(profile).toEqual(
+      buildTeamCategoryProfile({
+        viewerMemberId: viewer,
+        members: membersOf(one).map((id) => ({ id, teamName: id })),
+        categories,
+        categoryDirections: {},
+        finalizedScores: firstRowPerCategory,
+      })
+    );
+  });
 
   it('counts only the asked season, fixture version, phase and final scores', async () => {
     const [one] = LEAGUES;

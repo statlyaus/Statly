@@ -12,6 +12,7 @@ vi.mock('@/lib/prisma', () => ({ prisma: {} }));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: mocks.warn } }));
 vi.mock('@/server/players/playerPoolReadModel', () => ({
   listLatestSeasonStatPlayers: mocks.getPlayers,
+  listStatSeasons: async () => [2026],
 }));
 vi.mock('@/server/leagues/lineupService', () => ({
   findPlayersInOtherLineups: mocks.findPlayersInOtherLineups,

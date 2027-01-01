@@ -28,7 +28,7 @@ import {
 import { isCountedSlot } from '@/server/leagues/matchupScoringEngine';
 import { normalizeLineupSlots } from '@/server/leagues/lineupSettings';
 import type { LineupSlotSettings } from '@/server/leagues/scoringTypes';
-import { listLatestSeasonStatPlayers } from '@/server/players/playerPoolReadModel';
+import { listLatestSeasonStatPlayers, listStatSeasons } from '@/server/players/playerPoolReadModel';
 import { buildLeaguePlayerStatDatasetForTargets } from '@/server/players/readModels/leaguePlayerStatReadModel';
 import {
   normalizeFantasyCategoryKeys,
@@ -381,6 +381,9 @@ export async function countDefaultStarters(
   const starters = new Map<string, number>();
   if (targets.length === 0) return starters;
 
+  const statSeasons = listStatSeasons();
+  // Awaited below, where a failure is handled; this keeps an earlier failure here from being unhandled.
+  statSeasons.catch(() => undefined);
   const [rosterRows, previousLineups, injuryFor] = await Promise.all([
     client.leagueRosterPlayer.findMany({
       where: { memberId: { in: targets.map((target) => target.memberId) } },
@@ -413,12 +416,13 @@ export async function countDefaultStarters(
   const aflRoundKey = (target: UnsavedLineupTarget) => `${target.seasonYear}:${target.aflRound}`;
   const targetByAflRound = new Map(targets.map((target) => [aflRoundKey(target), target]));
   const [sourcePlayers, fixtures] = await Promise.all([
-    listLatestSeasonStatPlayers([...new Set(roster.map((player) => player.playerId))]).catch(
-      (error: unknown): SourcePlayer[] => {
-        logger.warn('Default lineup counts: player stats unavailable', { error });
-        return [];
-      }
-    ),
+    listLatestSeasonStatPlayers(
+      [...new Set(roster.map((player) => player.playerId))],
+      statSeasons
+    ).catch((error: unknown): SourcePlayer[] => {
+      logger.warn('Default lineup counts: player stats unavailable', { error });
+      return [];
+    }),
     Promise.all(
       [...targetByAflRound].map(async ([key, target]) => {
         const result = await loadRoundPlayerFixtures({
