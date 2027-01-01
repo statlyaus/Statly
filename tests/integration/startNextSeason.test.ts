@@ -350,7 +350,6 @@ async function submitManagerClaim() {
     teamId: memberOf(MANAGER!),
     playerId: `${P}-free-agent`,
     dropPlayerId: playerId,
-    priority: 1,
     bidAmount: 5,
     waiverSettings: await store.loadWaiverSettings(LEAGUE),
   });

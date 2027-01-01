@@ -471,7 +471,6 @@ describe('a league that locks the whole round on Thursday', () => {
       teamId: FIRST,
       playerId: P.freeWaiting,
       dropPlayerId: P.firstSpare,
-      priority: 1,
       waiverSettings: { system: 'PRIORITY' },
     });
     await prisma.teamAction.updateMany({

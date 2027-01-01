@@ -733,7 +733,6 @@ describe('phone notifications', () => {
         userId,
         teamId: member(userId),
         playerId: PLAYERS[0],
-        priority: 1,
         waiverSettings: { system: 'PRIORITY' },
       });
     }

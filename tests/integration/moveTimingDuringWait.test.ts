@@ -541,7 +541,7 @@ describe('a lock or first bounce that passes while a move waits for the League r
 
   describe('for a waiver run', () => {
     const store = new PrismaWaiverClaimStore(prisma);
-    const claim = async (memberId: string, priority: number, key: string, dropKey?: string) => {
+    const claim = async (memberId: string, key: string, dropKey?: string) => {
       setClock(before(SATURDAY));
       const { id: claimId } = await store.submitClaim({
         leagueId: LEAGUE,
@@ -549,7 +549,6 @@ describe('a lock or first bounce that passes while a move waits for the League r
         teamId: memberId,
         playerId: id(key),
         ...(dropKey ? { dropPlayerId: id(dropKey) } : {}),
-        priority,
         waiverSettings: { system: 'PRIORITY' },
       });
       await prisma.teamAction.update({
@@ -575,8 +574,8 @@ describe('a lock or first bounce that passes while a move waits for the League r
       (await prisma.teamAction.findUniqueOrThrow({ where: { id: claimId } })).status;
 
     it('leaves every claim on a player whose match started pending', async () => {
-      const first = await claim(ANA, 1, 'freeSaturday');
-      const second = await claim(BEN, 2, 'freeSaturday');
+      const first = await claim(ANA, 'freeSaturday');
+      const second = await claim(BEN, 'freeSaturday');
 
       expect((await run()).value).toEqual({ processed: 0, results: [] });
       expect(await ownerOf('freeSaturday')).toBeNull();
@@ -584,8 +583,8 @@ describe('a lock or first bounce that passes while a move waits for the League r
     });
 
     it('fails a claim whose drop player started, and the next claim on the player wins', async () => {
-      const failed = await claim(ANA, 1, 'freeSunday', 'anaSaturday');
-      const won = await claim(BEN, 2, 'freeSunday');
+      const failed = await claim(ANA, 'freeSunday', 'anaSaturday');
+      const won = await claim(BEN, 'freeSunday');
 
       expect((await run()).value).toMatchObject({
         results: [
@@ -602,8 +601,8 @@ describe('a lock or first bounce that passes while a move waits for the League r
     });
 
     it('keeps the turn of a claim the match does not touch', async () => {
-      const first = await claim(ANA, 1, 'freeSunday');
-      const second = await claim(BEN, 2, 'freeSunday');
+      const first = await claim(ANA, 'freeSunday');
+      const second = await claim(BEN, 'freeSunday');
 
       expect((await run()).value).toMatchObject({
         results: [

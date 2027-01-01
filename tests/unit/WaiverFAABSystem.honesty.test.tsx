@@ -143,7 +143,7 @@ describe('what the waivers page tells a coach', () => {
         playerPool={playerPool}
         budget={{ currentBalance: 100, totalBudget: 100 }}
         userClaims={[claim()]}
-        actions={{ onSubmitClaim: stored, onCancelClaim: vi.fn() }}
+        actions={{ onSubmitClaim: stored, onCancelClaim: vi.fn().mockResolvedValue({ ok: true }) }}
       />
     );
     await submitBid(user, '9');

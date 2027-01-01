@@ -29,7 +29,7 @@ export const POST = withMetrics(
       if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
       const body = await req.json().catch(() => ({}));
-      const { teamId, playerId, dropPlayerId, priority = 1, bidAmount } = body || {};
+      const { teamId, playerId, dropPlayerId, bidAmount } = body || {};
 
       if (!teamId || !playerId) {
         return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
@@ -98,7 +98,6 @@ export const POST = withMetrics(
         userId,
         teamId: String(teamId),
         playerId: canonicalPlayerId,
-        priority: Number(priority) || 1,
         waiverSettings: ws,
         ...(storedDropPlayerId ? { dropPlayerId: storedDropPlayerId } : {}),
         ...(typeof validatedBid === 'number' ? { bidAmount: validatedBid } : {}),
