@@ -1,4 +1,4 @@
-import { SketchTeamJumper } from '@/components/fantasyHome/SketchJumper';
+import { SketchTeamJumper } from '@/components/ui/SketchJumper';
 import { teamSymbolImageStyle } from '@/lib/teamSymbol';
 import { cn } from '@/lib/utils';
 import type { ManagerHomeTeam } from '@/server/dashboard/managerHome';
