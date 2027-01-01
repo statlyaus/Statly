@@ -23,6 +23,7 @@ import { assignMemberColours, memberColourIndex } from './SocialAuthor';
 import SocialComposer from './SocialComposer';
 import type { SocialComposerDraftScope } from './socialComposerDraft';
 import { isMessageContinuation, messageDay, TIMELINE_PAGE_HEIGHT } from './socialTimelineHelpers';
+import { useLinkedMessage } from './useLinkedMessage';
 import { useTimelineScroll } from './useTimelineScroll';
 
 export interface SocialMemberPermissions {
@@ -70,6 +71,8 @@ export interface LeagueChatPanelProps {
   permissions: SocialMemberPermissions;
   actions: LeagueChatActions;
   composer?: LeagueChatComposerConfig;
+  /** The message a link or notice points at: found, scrolled to and marked. */
+  linkedMessageId?: string;
   /** The viewer's league member id, so messages that mention them stand out. */
   viewerMemberId?: string | null;
   /** Who the composer's `@` picker offers. */
@@ -84,6 +87,7 @@ export default function LeagueChatPanel({
   permissions,
   actions,
   composer,
+  linkedMessageId,
   viewerMemberId,
   mentionableMembers,
   visible = true,
@@ -121,6 +125,21 @@ export default function LeagueChatPanel({
     onLatestVisibleChange,
   });
 
+  function loadEarlier(): void {
+    beforeLoadEarlier();
+    void onLoadEarlier();
+  }
+  // After the scroll above, which opens the list at its newest message.
+  const { messageRef: linkedMessageRef, notice: linkedMessageNotice } = useLinkedMessage({
+    messageId: linkedMessageId,
+    messages: visibleMessages,
+    ready: !loading && !error,
+    hasEarlier: hasEarlierMessages,
+    loadingEarlier,
+    earlierError,
+    loadEarlier,
+  });
+
   async function sendWithContext(input: Omit<CreateSocialMessageInput, 'context'>): Promise<void> {
     await onSend({
       ...input,
@@ -134,6 +153,18 @@ export default function LeagueChatPanel({
       aria-label="League chat"
       className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card text-foreground"
     >
+      {linkedMessageId ? (
+        <p
+          role="status"
+          className={
+            linkedMessageNotice
+              ? 'border-b border-border bg-secondary px-4 py-2 text-sm text-foreground'
+              : 'sr-only'
+          }
+        >
+          {linkedMessageNotice}
+        </p>
+      ) : null}
       <div className="relative min-h-0 flex-1">
         <div
           ref={scrollRef}
@@ -145,10 +176,7 @@ export default function LeagueChatPanel({
             <div className="mb-4 flex flex-col items-center gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  beforeLoadEarlier();
-                  void onLoadEarlier();
-                }}
+                onClick={loadEarlier}
                 disabled={loadingEarlier}
                 className={buttonStyles({ size: 'sm' })}
               >
@@ -205,6 +233,7 @@ export default function LeagueChatPanel({
                     day={day !== previousDay ? day : null}
                     continuation={isMessageContinuation(message, visibleMessages[index - 1])}
                     colourIndex={memberColourIndex(message.author, memberColours)}
+                    linkedRef={message.id === linkedMessageId ? linkedMessageRef : undefined}
                     viewerMemberId={viewerMemberId}
                     canManage={canManage}
                     canEdit={Boolean(onEdit && canPublish && !muted)}

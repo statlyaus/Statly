@@ -2,7 +2,7 @@
 
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 
 import { LeaguePhoneTabBar } from '@/components/league/LeaguePhoneTabBar';
 import { LeagueTabNav } from '@/components/league/LeagueTabNav';
@@ -15,11 +15,14 @@ import {
   type TabType,
 } from '@/components/league/leagueTabModel';
 import { useLeagueSocialUnread } from '@/components/league/useLeagueSocialUnread';
-import { LeagueSocialShell, type LeagueSocialView } from '@/components/league/social';
+import { DM_INBOX, LeagueSocialShell, type LeagueSocialView } from '@/components/league/social';
 import {
   activityDiscussionContext,
   useLeagueSocialWidget,
 } from '@/components/league/social/LeagueSocialWidgetProvider';
+
+/** The history entry's note of the address below it. */
+const OPENED_FROM = 'statlyOpenedFrom';
 
 const VIEW_TITLES: Record<LeagueSocialView, string> = {
   chat: 'chat',
@@ -38,7 +41,6 @@ export default function SocialPageClient({
   leagueName,
   userId,
   initialView,
-  initialPostId,
   preDraft,
   settingsAccess,
   tradeBadgeCount,
@@ -47,7 +49,6 @@ export default function SocialPageClient({
   leagueName: string;
   userId: string;
   initialView: LeagueSocialView;
-  initialPostId?: string;
   preDraft?: boolean;
   settingsAccess: LeagueSettingsAccess;
   /** Trades waiting on this coach, counted as on the league page. */
@@ -71,6 +72,26 @@ export default function SocialPageClient({
     )
   );
   const activeTab = VIEW_TO_TAB[initialView];
+  const searchParams = useSearchParams();
+
+  /**
+   * Gives a discussion or conversation its own address on top of the list it was opened from, so
+   * Back returns there. Closing it goes back to that list, or replaces the address when this page
+   * was opened straight at the thread.
+   */
+  function showPlace(view: 'board' | 'chat', key: 'post' | 'dm', value: string | null): void {
+    const query = new URLSearchParams(value ? { view, [key]: value } : { view });
+    const href = `/leagues/${encodedLeagueId}/social?${query.toString()}`;
+    const isThread = value !== null && value !== DM_INBOX;
+    if (isThread || (value && !searchParams?.has(key))) {
+      const openedFrom = window.location.pathname + window.location.search;
+      window.history.pushState({ [OPENED_FROM]: openedFrom }, '', href);
+    } else if (window.history.state?.[OPENED_FROM] === href) {
+      window.history.back();
+    } else {
+      window.history.replaceState(null, '', href);
+    }
+  }
 
   const handleTabChange = (tabId: TabType) => {
     if (tabId in SOCIAL_PAGE_VIEWS) {
@@ -106,11 +127,11 @@ export default function SocialPageClient({
           leagueId={leagueId}
           currentUserId={userId}
           view={initialView}
-          initialPostId={initialPostId}
-          onClosePost={() => {
-            if (initialPostId)
-              router.replace(getSocialTabHref(leagueId, 'posts'), { scroll: false });
-          }}
+          postId={searchParams?.get('post') ?? undefined}
+          onPostChange={(postId) => showPlace('board', 'post', postId)}
+          dm={searchParams?.get('dm') ?? undefined}
+          onDmChange={(dm) => showPlace('chat', 'dm', dm)}
+          messageId={searchParams?.get('message') ?? undefined}
           onDiscussActivity={(activity) =>
             social.open({ view: 'chat', context: activityDiscussionContext(activity) })
           }

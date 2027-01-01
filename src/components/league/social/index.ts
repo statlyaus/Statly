@@ -1,5 +1,5 @@
 export { default as LeagueChatPanel } from './LeagueChatPanel';
-export { default as LeagueSocialShell } from './LeagueSocialShell';
+export { default as LeagueSocialShell, DM_INBOX } from './LeagueSocialShell';
 export type { LeagueSocialView } from './LeagueSocialShell';
 export { default as MessageBoardPanel } from './MessageBoardPanel';
 export { default as PostThread } from './PostThread';

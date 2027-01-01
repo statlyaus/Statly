@@ -1,7 +1,7 @@
 'use client';
 
 import { AtSign, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 
 import { focusOutline } from '@/components/ui/controlStyles';
 import { mentionsToText, textToMentions } from '@/lib/socialMentions';
@@ -33,6 +33,8 @@ interface ChatMessageRowProps {
   continuation: boolean;
   /** This author's colour in the conversation (see `assignMemberColours`). */
   colourIndex: number;
+  /** Set on the message a link points at, which is marked and can take focus. */
+  linkedRef?: RefObject<HTMLElement | null>;
   /** The viewer's league member id: a message that mentions it gets the mention outline. */
   viewerMemberId?: string | null;
   canManage: boolean;
@@ -59,6 +61,7 @@ export default function ChatMessageRow({
   day,
   continuation,
   colourIndex,
+  linkedRef,
   viewerMemberId,
   canManage,
   canEdit,
@@ -173,8 +176,12 @@ export default function ChatMessageRow({
 
       <div className={`group flex items-center gap-1 ${own ? 'flex-row-reverse' : ''}`}>
         <article
+          ref={linkedRef}
+          tabIndex={linkedRef ? -1 : undefined}
           aria-label={`${mentionsViewer ? 'Message mentioning you' : 'Message'} from ${authorName}`}
-          className={`min-w-0 px-3 py-1.5 ${editing ? 'flex-1' : 'max-w-[80%]'} ${tone}`}
+          className={`min-w-0 px-3 py-1.5 ${editing ? 'flex-1' : 'max-w-[80%]'} ${tone} ${
+            linkedRef ? 'outline-2 outline-offset-2 outline-ring' : ''
+          }`}
         >
           {removed ? (
             <p className="text-sm italic text-muted-foreground">Message removed</p>

@@ -315,6 +315,7 @@ describe('league notifications', () => {
         post: null,
         reply: null,
         message: {
+          id: 'message-7',
           content: `<@member-1> and <@member-9>, ${'trade talk '.repeat(10)}`,
           authorMember: { teamName: 'Hawks' },
         },
@@ -336,7 +337,7 @@ describe('league notifications', () => {
       id: 'n-4',
       kind: 'MENTION',
       actorTeamName: 'Hawks',
-      href: '/leagues/league-1/social?view=chat',
+      href: '/leagues/league-1/social?view=chat&message=message-7',
       read: false,
     });
     expect(items[0].title.startsWith('@Cats and @former member, trade talk')).toBe(true);

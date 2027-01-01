@@ -61,7 +61,7 @@ function buildNotificationHref(row: {
     return `/leagues/${encodedLeague}/social?view=board&post=${encodeURIComponent(postId)}`;
   }
   if (row.messageId) {
-    return `/leagues/${encodedLeague}/social?view=chat`;
+    return `/leagues/${encodedLeague}/social?view=chat&message=${encodeURIComponent(row.messageId)}`;
   }
   return `/leagues/${encodedLeague}`;
 }

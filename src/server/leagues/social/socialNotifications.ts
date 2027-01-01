@@ -276,8 +276,8 @@ export function messageExcerpt(content: string, names: ReadonlyMap<string, strin
     : text;
 }
 
-function leagueChatHref(leagueId: string): string {
-  return `/leagues/${encodeURIComponent(leagueId)}/social?view=chat`;
+function chatMessageHref(leagueId: string, messageId: string): string {
+  return `/leagues/${encodeURIComponent(leagueId)}/social?view=chat&message=${encodeURIComponent(messageId)}`;
 }
 
 function boardPostHref(leagueId: string, postId: string): string {
@@ -374,7 +374,9 @@ export async function listLeagueNotifications(
             authorMember: { select: { teamName: true } },
           },
         },
-        message: { select: { content: true, authorMember: { select: { teamName: true } } } },
+        message: {
+          select: { id: true, content: true, authorMember: { select: { teamName: true } } },
+        },
         ...MOVE_NOTICE_SELECT,
       },
     }),
@@ -403,7 +405,7 @@ export async function listLeagueNotifications(
           kind: row.kind,
           title: messageExcerpt(row.message.content, mentionNames),
           actorTeamName: row.message.authorMember?.teamName ?? null,
-          href: leagueChatHref(leagueId),
+          href: chatMessageHref(leagueId, row.message.id),
           createdAt: row.createdAt.toISOString(),
           read: row.readAt !== null,
         },

@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowLeft, EyeOff, Mail, Plus, Search, UserX } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { alertStyles, buttonStyles, fieldStyles, focusInset } from '@/components/ui/controlStyles';
 import { useIsPhone } from '@/hooks/useIsPhone';
@@ -53,6 +53,9 @@ export interface DirectMessagesPanelProps {
   ) => Promise<void>;
   onReportCoach: (memberId: string, reason: SocialReportReason, details?: string) => Promise<void>;
   onBlockCoach: (coach: SocialAuthor) => Promise<void>;
+  /** The open thread, when the page keeps it in its address. */
+  conversationId?: string | null;
+  onConversationChange?: (conversationId: string | null) => void;
   compact?: boolean;
   active?: boolean;
 }
@@ -68,11 +71,19 @@ export default function DirectMessagesPanel({
   onReportMessage,
   onReportCoach,
   onBlockCoach,
+  conversationId,
+  onConversationChange,
   compact = false,
   active = true,
 }: DirectMessagesPanelProps): React.JSX.Element {
   const isPhone = useIsPhone();
-  const dm = useDirectMessages({ leagueId, currentUserId, active });
+  const dm = useDirectMessages({
+    leagueId,
+    currentUserId,
+    active,
+    linkedConversationId: conversationId,
+    onConversationChange,
+  });
   const [pickerOpen, setPickerOpen] = useState(false);
   const [coachQuery, setCoachQuery] = useState('');
   const { scrollRef, onScroll, newCount, beforeLoadEarlier, jumpToLatest } = useTimelineScroll({
@@ -85,10 +96,11 @@ export default function DirectMessagesPanel({
   const inThread = Boolean(dm.activeConversationId || dm.draftRecipient);
   const isFormerMember = dm.activeConversation?.isFormerMember ?? false;
   const muted = Boolean(mutedUntil && new Date(mutedUntil).getTime() > Date.now());
-  const canSendInThread = canPublish && !muted && !isFormerMember;
-
   const otherCoach = dm.activeConversation?.otherCoach;
   const recipientId = otherCoach?.memberId ?? dm.draftRecipient?.memberId;
+  // A thread opened from its address can show before the list says whose it is.
+  const recipientKnown = Boolean(dm.activeConversation ?? dm.draftRecipient);
+  const canSendInThread = canPublish && !muted && !isFormerMember && recipientKnown;
 
   const threadTitle = dm.activeConversation
     ? dm.activeConversation.otherCoach.teamName || dm.activeConversation.otherCoach.displayName
@@ -111,6 +123,22 @@ export default function DirectMessagesPanel({
     [dm.messages]
   );
 
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const lastConversationRef = useRef<HTMLButtonElement>(null);
+  const newMessageRef = useRef<HTMLButtonElement>(null);
+  const [lastConversationId, setLastConversationId] = useState<string | null>(null);
+  if (dm.activeConversationId && dm.activeConversationId !== lastConversationId) {
+    setLastConversationId(dm.activeConversationId);
+  }
+  // The inbox and a thread replace each other, so whatever was pressed has left the screen.
+  const wasInThreadRef = useRef(false);
+  useEffect(() => {
+    if (wasInThreadRef.current === inThread) return;
+    wasInThreadRef.current = inThread;
+    if (inThread) headingRef.current?.focus();
+    else (lastConversationRef.current ?? newMessageRef.current)?.focus();
+  }, [inThread]);
+
   if (inThread) {
     return (
       <section
@@ -130,9 +158,13 @@ export default function DirectMessagesPanel({
               <span>Inbox</span>
             </button>
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-foreground max-md:whitespace-normal max-md:break-words">
+              <h2
+                ref={headingRef}
+                tabIndex={-1}
+                className="truncate text-sm font-semibold text-foreground outline-none max-md:whitespace-normal max-md:break-words"
+              >
                 {threadTitle}
-              </p>
+              </h2>
               <p className="truncate text-xs text-muted-foreground">{threadSubtitle}</p>
             </div>
           </div>
@@ -223,11 +255,7 @@ export default function DirectMessagesPanel({
                 {dm.activeConversationId ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      if (dm.activeConversationId) {
-                        void dm.openConversation(dm.activeConversationId);
-                      }
-                    }}
+                    onClick={dm.retryMessages}
                     className={buttonStyles({
                       variant: 'outline',
                       size: 'sm',
@@ -343,6 +371,7 @@ export default function DirectMessagesPanel({
       <div className="flex items-center justify-between gap-2 border-b border-border bg-card px-3 py-2">
         <p className="text-xs text-muted-foreground">Private chats with coaches in this league.</p>
         <button
+          ref={newMessageRef}
           type="button"
           onClick={() => setPickerOpen((open) => !open)}
           aria-expanded={pickerOpen}
@@ -476,6 +505,7 @@ export default function DirectMessagesPanel({
                   className="flex items-stretch gap-1 transition-colors hover:bg-muted/60"
                 >
                   <button
+                    ref={conversation.id === lastConversationId ? lastConversationRef : undefined}
                     type="button"
                     onClick={() => void dm.openConversation(conversation.id)}
                     className={cn(

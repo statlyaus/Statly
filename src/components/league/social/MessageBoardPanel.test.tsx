@@ -60,6 +60,57 @@ function renderBoard(overrides: Partial<React.ComponentProps<typeof MessageBoard
   );
 }
 
+describe('MessageBoardPanel draft', () => {
+  it('keeps an unfinished post through a reload, and forgets it once it is posted', async () => {
+    window.localStorage.clear();
+    const trades: SocialBoardCategory = {
+      ...category,
+      id: 'category-2',
+      key: 'trades',
+      name: 'Trades',
+    };
+    const onCreatePost = vi.fn().mockResolvedValue(announcement);
+    const props: Partial<React.ComponentProps<typeof MessageBoardPanel>> = {
+      categories: [category, trades],
+      draftScope: {
+        userId: 'user-1',
+        leagueId: 'league-1',
+        leagueSeasonId: 'season-1',
+        surface: { type: 'new-post' },
+      },
+      actions: {
+        onRetry: vi.fn(),
+        onLoadMore: vi.fn(),
+        onSelectPost: vi.fn(),
+        onCreatePost,
+        onSortChange: vi.fn(),
+      },
+    };
+    const first = renderBoard(props);
+    fireEvent.click(screen.getByRole('button', { name: 'New post' }));
+    fireEvent.change(screen.getByLabelText('Post title'), { target: { value: 'Draft night' } });
+    fireEvent.change(screen.getByLabelText('Post body'), { target: { value: 'Who is hosting?' } });
+    fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'category-2' } });
+    first.unmount();
+
+    const second = renderBoard(props);
+    fireEvent.click(screen.getByRole('button', { name: 'Finish your post' }));
+    expect(screen.getByLabelText('Post title')).toHaveValue('Draft night');
+    expect(screen.getByLabelText('Post body')).toHaveValue('Who is hosting?');
+    expect(screen.getByLabelText('Category')).toHaveValue('category-2');
+
+    fireEvent.submit(screen.getByLabelText('Post title').closest('form')!);
+    expect(await screen.findByRole('button', { name: 'New post' })).toBeInTheDocument();
+    expect(onCreatePost).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Draft night', categoryId: 'category-2' })
+    );
+    second.unmount();
+
+    renderBoard(props);
+    expect(screen.getByRole('button', { name: 'New post' })).toBeInTheDocument();
+  });
+});
+
 describe('MessageBoardPanel colour hierarchy', () => {
   it('says why more discussions did not load while others are on screen', () => {
     renderBoard({

@@ -63,10 +63,16 @@ export function useDirectMessages({
   leagueId,
   currentUserId,
   active,
+  linkedConversationId = null,
+  onConversationChange,
 }: {
   leagueId: string;
   currentUserId?: string;
   active: boolean;
+  /** The thread the page's address names, followed when it changes. */
+  linkedConversationId?: string | null;
+  /** Puts the open thread in the address. With it, opening a thread waits for the address to change. */
+  onConversationChange?: (conversationId: string | null) => void;
 }) {
   const [conversations, setConversations] = useState<DirectConversationSummary[]>([]);
   const [loadingList, setLoadingList] = useState(false);
@@ -223,7 +229,7 @@ export function useDirectMessages({
     setSubmitError(null);
   }, []);
 
-  const openConversation = useCallback(
+  const showConversation = useCallback(
     async (conversationId: string) => {
       setDraftRecipient(null);
       setActiveConversationId(conversationId);
@@ -234,6 +240,36 @@ export function useDirectMessages({
     },
     [loadMessages, resetThread]
   );
+
+  const openConversation = useCallback(
+    async (conversationId: string) => {
+      if (onConversationChange) onConversationChange(conversationId);
+      else await showConversation(conversationId);
+    },
+    [onConversationChange, showConversation]
+  );
+
+  const showInbox = useCallback(() => {
+    setActiveConversationId(null);
+    setDraftRecipient(null);
+    resetThread();
+  }, [resetThread]);
+
+  const closeThread = useCallback(() => {
+    showInbox();
+    if (activeConversationIdRef.current) onConversationChange?.(null);
+  }, [onConversationChange, showInbox]);
+
+  // Back, Forward, a reload or a link changes the address without going through the functions above.
+  const followedIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (followedIdRef.current === linkedConversationId) return;
+    followedIdRef.current = linkedConversationId;
+    if (!linkedConversationId) showInbox();
+    else if (activeConversationIdRef.current !== linkedConversationId) {
+      void showConversation(linkedConversationId);
+    }
+  }, [linkedConversationId, showConversation, showInbox]);
 
   const startConversationWithCoach = useCallback(
     async (recipient: DraftDirectRecipient) => {
@@ -346,6 +382,7 @@ export function useDirectMessages({
             // The recipient stays until the list has this conversation, so the box is still theirs.
             setActiveConversationId(result.conversationId);
             setLoaded({ items: [result.message], cursor: null });
+            onConversationChange?.(result.conversationId);
           }
           void loadConversations({ silent: true });
         }
@@ -357,7 +394,14 @@ export function useDirectMessages({
         if (stillInThread()) setSending(false);
       }
     },
-    [activeConversationId, baseUrl, currentUserId, draftRecipient, loadConversations]
+    [
+      activeConversationId,
+      baseUrl,
+      currentUserId,
+      draftRecipient,
+      loadConversations,
+      onConversationChange,
+    ]
   );
 
   /** Sends a change to one message and shows the result where that message is on screen. */
@@ -420,11 +464,7 @@ export function useDirectMessages({
         setConversations((current) =>
           current.filter((conversation) => conversation.id !== conversationId)
         );
-        if (activeConversationIdRef.current === conversationId) {
-          setActiveConversationId(null);
-          setDraftRecipient(null);
-          resetThread();
-        }
+        if (activeConversationIdRef.current === conversationId) closeThread();
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('statly:social-read', { detail: { leagueId } }));
         }
@@ -434,14 +474,8 @@ export function useDirectMessages({
         setHidingConversationId(null);
       }
     },
-    [baseUrl, currentUserId, leagueId, resetThread]
+    [baseUrl, closeThread, currentUserId, leagueId]
   );
-
-  const closeThread = useCallback(() => {
-    setActiveConversationId(null);
-    setDraftRecipient(null);
-    resetThread();
-  }, [resetThread]);
 
   const totalUnread = conversations.reduce((sum, item) => sum + item.unread, 0);
   const activeConversation = conversations.find((item) => item.id === activeConversationId) ?? null;
@@ -467,6 +501,8 @@ export function useDirectMessages({
     clearSubmitError: () => setSubmitError(null),
     refreshConversations: () => loadConversations(),
     openConversation,
+    /** Loads the open thread again after it failed to load. */
+    retryMessages: () => activeConversationId && void loadMessages(activeConversationId),
     startConversationWithCoach,
     loadEarlierMessages,
     sendMessage,

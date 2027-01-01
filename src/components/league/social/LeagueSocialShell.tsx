@@ -32,14 +32,23 @@ import { useLeagueSocial } from './useLeagueSocial';
 
 export type LeagueSocialView = SocialChannel;
 
+/** The direct messages list, where a conversation's id would be. */
+export const DM_INBOX = 'inbox';
+
 export interface LeagueSocialShellProps {
   leagueId: string;
   currentUserId?: string;
   /** The one view this screen shows: league chat, the message board (Posts) or Activity. */
   view?: LeagueSocialView;
-  initialPostId?: string;
-  /** The reader went back to the list, so a page that names the post in its address can drop it. */
-  onClosePost?: () => void;
+  /** The open discussion, when the page keeps it in its address. */
+  postId?: string;
+  /** Puts the open discussion in the address, or takes it out when the reader goes back to the list. */
+  onPostChange?: (postId: string | null) => void;
+  /** `DM_INBOX` or the open conversation, when the page keeps it in its address. */
+  dm?: string;
+  onDmChange?: (dm: string | null) => void;
+  /** A league chat message to find, show and mark. */
+  messageId?: string;
   className?: string;
   title?: string;
   showHeader?: boolean;
@@ -83,8 +92,11 @@ export default function LeagueSocialShell({
   leagueId,
   currentUserId,
   view = 'chat',
-  initialPostId,
-  onClosePost,
+  postId,
+  onPostChange,
+  dm,
+  onDmChange,
+  messageId,
   className = '',
   title = 'League social',
   showHeader = true,
@@ -97,10 +109,12 @@ export default function LeagueSocialShell({
   onDiscussActivity,
 }: LeagueSocialShellProps): React.JSX.Element {
   const controller = useLeagueSocial(leagueId, currentUserId);
-  const loadedInitialPostRef = useRef<string | null>(null);
+  const followedPostRef = useRef<string | null>(null);
   const activeView = view;
-  const [chatMode, setChatMode] = useState<'league' | 'dm'>('league');
-  const [selectedPostId, setSelectedPostId] = useState<string | null>(initialPostId ?? null);
+  const [popUpChatMode, setPopUpChatMode] = useState<'league' | 'dm'>('league');
+  const chatMode = onDmChange ? (dm ? 'dm' : 'league') : popUpChatMode;
+  const [selectedPostId, setSelectedPostId] = useState<string | null>(postId ?? null);
+  const [lastPostId, setLastPostId] = useState<string | null>(null);
   const [showPreferences, setShowPreferences] = useState(false);
   const preferencesId = useId();
   const [acceptingStandards, setAcceptingStandards] = useState(false);
@@ -131,16 +145,6 @@ export default function LeagueSocialShell({
       : undefined;
   const selectedThread = selectedPostId ? controller.threads[selectedPostId] : undefined;
 
-  const { loadReplies } = controller;
-  useEffect(() => {
-    // Cleared with the address, so the same link opens the same post again.
-    if (!initialPostId) loadedInitialPostRef.current = null;
-    if (!initialPostId || loadedInitialPostRef.current === initialPostId) return;
-    loadedInitialPostRef.current = initialPostId;
-    setSelectedPostId(initialPostId);
-    void loadReplies(initialPostId);
-  }, [loadReplies, initialPostId]);
-
   useEffect(() => {
     const handleVisibilityChange = () => {
       setDocumentVisible(document.visibilityState === 'visible');
@@ -160,15 +164,40 @@ export default function LeagueSocialShell({
     );
   }, []);
 
+  const { loadReplies } = controller;
+  useEffect(() => {
+    const linkedPostId = postId ?? null;
+    if (followedPostRef.current === linkedPostId) return;
+    followedPostRef.current = linkedPostId;
+    setSelectedPostId(linkedPostId);
+    if (!linkedPostId) return;
+    // Opening one discussion is not reading the whole board.
+    handleLatestVisibleChange('board', false);
+    setLastPostId(linkedPostId);
+    void loadReplies(linkedPostId);
+  }, [handleLatestVisibleChange, loadReplies, postId]);
+
   function handleSelectPost(post: SocialPost): void {
     handleLatestVisibleChange('board', false);
+    if (onPostChange) {
+      onPostChange(post.id);
+      return;
+    }
     setSelectedPostId(post.id);
+    setLastPostId(post.id);
     void controller.loadReplies(post.id);
+  }
+
+  function showChatMode(mode: 'league' | 'dm'): void {
+    if (mode === chatMode) return;
+    if (onDmChange) onDmChange(mode === 'dm' ? DM_INBOX : null);
+    else setPopUpChatMode(mode);
   }
 
   async function blockCoach(coach: SocialAuthor): Promise<void> {
     if (!coach.memberId) return;
     await controller.blockCoach(coach.memberId);
+    if (dm && dm !== DM_INBOX) onDmChange?.(DM_INBOX);
     setBlocked(({ count }) => ({
       count: count + 1,
       name: coach.teamName || coach.displayName,
@@ -343,7 +372,7 @@ export default function LeagueSocialShell({
           <button
             type="button"
             aria-pressed={chatMode === 'league'}
-            onClick={() => setChatMode('league')}
+            onClick={() => showChatMode('league')}
             className={channelTabStyles(chatMode === 'league')}
           >
             <TabText text="League chat" />
@@ -356,7 +385,7 @@ export default function LeagueSocialShell({
           <button
             type="button"
             aria-pressed={chatMode === 'dm'}
-            onClick={() => setChatMode('dm')}
+            onClick={() => showChatMode('dm')}
             className={channelTabStyles(chatMode === 'dm')}
           >
             <TabText text="Direct messages" />
@@ -389,6 +418,8 @@ export default function LeagueSocialShell({
               controller.reportContent('member', memberId, reason, details)
             }
             onBlockCoach={blockCoach}
+            conversationId={dm === DM_INBOX ? null : dm}
+            onConversationChange={onDmChange && ((id) => onDmChange(id ?? DM_INBOX))}
             compact={compact}
             active={visible && activeView === 'chat' && chatMode === 'dm'}
           />
@@ -443,6 +474,7 @@ export default function LeagueSocialShell({
               onEdit: controller.editMessage,
               onDelete: controller.deleteMessage,
             }}
+            linkedMessageId={messageId}
             viewerMemberId={controller.summary?.memberId}
             mentionableMembers={controller.summary?.mentionableMembers}
             visible={visible && activeView === 'chat' && chatMode === 'league'}
@@ -484,7 +516,7 @@ export default function LeagueSocialShell({
               onBack: () => {
                 handleLatestVisibleChange('board', false);
                 setSelectedPostId(null);
-                onClosePost?.();
+                onPostChange?.(null);
               },
               onRetry: () => controller.loadReplies(selectedPost.id),
               onLoadMore: () => controller.loadReplies(selectedPost.id, true),
@@ -540,6 +572,8 @@ export default function LeagueSocialShell({
               onLatestVisibleChange: (isLatestVisible) =>
                 handleLatestVisibleChange('board', isLatestVisible),
             }}
+            draftScope={unsentIn && { ...unsentIn, surface: { type: 'new-post' } }}
+            returnToPostId={lastPostId}
             visible={visible && activeView === 'board'}
             compact={compact}
           />
