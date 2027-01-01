@@ -133,14 +133,28 @@ describe('rankings on a phone', () => {
     show();
     const button = screen.getByRole('button', { name: 'Key' });
     const key = document.getElementById(button.getAttribute('aria-controls')!)!;
-    expect(key).toHaveClass('hidden');
+    expect(key).toBeEmptyDOMElement();
     fireEvent.click(button);
     expect(button).toHaveAttribute('aria-expanded', 'true');
-    expect(key).not.toHaveClass('hidden');
-    for (const term of ['Bold', 'Grey', 'Blank', 'Z-score', 'Total Z', 'Leave out (punt)']) {
-      expect(within(key).getByText(term)).toBeInTheDocument();
+    for (const title of ['Bold and grey numbers', 'How Total Z adds up', 'Stat names']) {
+      expect(within(key).getByRole('heading', { name: title })).toBeInTheDocument();
     }
     expect(within(key).getByText('Tackles')).toBeInTheDocument();
+  });
+
+  it('adds up the first player on the list, without the stats left out', () => {
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Key' }));
+    const sum = () =>
+      screen.getByRole('heading', { name: 'How Total Z adds up' }).closest('section')!;
+    expect(sum()).toHaveTextContent('Alpha');
+    expect(sum()).toHaveTextContent('+0.2');
+
+    fireEvent.click(screen.getByRole('button', { name: 'G, punt Goals' }));
+    expect(within(sum()).getByText('left out')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Search rankings'), { target: { value: 'beta' } });
+    expect(sum()).toHaveTextContent('Beta');
   });
 
   it('keeps the choice of numbers with the table, not the filters', () => {

@@ -80,7 +80,7 @@ export const RankingsTableRow = memo(function RankingsTableRow({
         className={cn(
           tableStyles.td,
           tableStyles.number,
-          'w-16 whitespace-nowrap px-3 py-2 text-muted-foreground',
+          'w-16 whitespace-nowrap px-3 py-2 md:max-lg:px-2 text-muted-foreground',
           phone?.rank
         )}
       >
@@ -90,7 +90,7 @@ export const RankingsTableRow = memo(function RankingsTableRow({
         scope="row"
         className={cn(
           tableStyles.td,
-          'sticky left-0 z-[1] bg-card px-3 py-2 text-left font-normal group-hover:bg-muted',
+          'sticky left-0 z-[1] bg-card px-3 py-2 md:max-lg:px-2 text-left font-normal group-hover:bg-muted',
           phone?.player
         )}
       >
@@ -129,7 +129,7 @@ export const RankingsTableRow = memo(function RankingsTableRow({
         className={cn(
           tableStyles.td,
           tableStyles.number,
-          'px-3 py-2 text-muted-foreground',
+          'px-3 py-2 md:max-lg:px-2 text-muted-foreground',
           phone?.hidden
         )}
       >
@@ -139,7 +139,7 @@ export const RankingsTableRow = memo(function RankingsTableRow({
         className={cn(
           tableStyles.td,
           tableStyles.number,
-          'px-3 py-2 text-base font-bold text-foreground',
+          'px-3 py-2 md:max-lg:px-2 text-base font-bold text-foreground',
           phone?.overall
         )}
       >

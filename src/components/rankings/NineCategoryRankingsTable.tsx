@@ -240,7 +240,7 @@ function NineCategoryRankingsTable({
       onClick={() => sortBy(key)}
       aria-label={label}
       className={cn(
-        'inline-flex min-h-11 items-center gap-1 font-semibold hover:text-foreground',
+        'inline-flex min-h-11 items-center gap-1 whitespace-nowrap font-semibold hover:text-foreground',
         tight ? 'w-full justify-end px-1.5' : '-mx-2 px-2',
         tight && !isPrinting && 'max-md:min-h-[44px] max-md:px-0.5',
         key === sortKey && 'text-foreground',
@@ -502,7 +502,7 @@ function NineCategoryRankingsTable({
             )}
           </p>
           <div
-            className="flex items-center gap-2 max-md:mr-auto"
+            className="flex items-center gap-2 max-md:mr-auto print:hidden"
             role="group"
             aria-label="Numbers in the table"
           >
@@ -534,7 +534,15 @@ function NineCategoryRankingsTable({
             Key
           </button>
         </div>
-        <RankingsKey id={keyId} open={keyOpen} categories={categories} />
+        <div id={keyId}>
+          {keyOpen || isPrinting ? (
+            <RankingsKey
+              categoryColumns={categoryColumns}
+              puntedSet={puntedSet}
+              example={filteredRows[0]}
+            />
+          ) : null}
+        </div>
       </div>
 
       {filteredRows.length === 0 ? (
@@ -590,7 +598,7 @@ function NineCategoryRankingsTable({
                       aria-sort={ariaSort(key)}
                       className={cn(
                         tableStyles.th,
-                        'bg-muted px-3 py-0 align-middle',
+                        'bg-muted px-3 py-0 align-middle md:max-lg:px-2',
                         key === 'playerName' ? 'sticky left-0 z-20' : tableStyles.number,
                         !isPrinting && rankingsPhoneLayout.hidden
                       )}
