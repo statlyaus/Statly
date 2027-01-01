@@ -5,6 +5,7 @@ import { buttonStyles } from '@/components/ui/controlStyles';
 import { LineupField } from './LineupField';
 import { MatchupComparisonDisclosure, MatchupStrip, ReadinessRow } from './MyTeamSummary';
 
+import type { MyTeamData } from './myTeamHelpers';
 import { MyTeamBenchTable } from './MyTeamBenchTable';
 import { MyTeamHeader } from './MyTeamHeader';
 import { MyTeamLineupTable } from './MyTeamLineupTable';
@@ -23,6 +24,8 @@ export function LeagueMyTeamPanel(props: {
   draftCompleted?: boolean;
   onNavigate?: (tab: 'draft' | 'waivers') => void;
   onUnsavedChange?: (changes: number) => void;
+  /** The round in the address, read with the page. Without it the panel asks for it. */
+  initialData?: MyTeamData | null;
 }): React.JSX.Element {
   const { draftCompleted = false, onNavigate } = props;
   const lineup = useMyTeamLineup(props);

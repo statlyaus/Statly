@@ -165,7 +165,8 @@ export function normalizeSlots(input: unknown): LineupSlotSettings {
   };
 }
 
-export function formatGameTime(value: string | null | undefined): string | null {
+/** In the coach's own time zone, unlike the league times beside it. */
+export function formatGameTime(value: string | null | undefined, timeZone?: string): string | null {
   if (!value) return null;
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return null;
@@ -173,6 +174,7 @@ export function formatGameTime(value: string | null | undefined): string | null 
     weekday: 'short',
     hour: 'numeric',
     minute: '2-digit',
+    timeZone,
   }).format(date);
 }
 
