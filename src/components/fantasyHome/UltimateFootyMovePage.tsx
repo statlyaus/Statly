@@ -1,7 +1,6 @@
 'use client';
 
 // cspell:words Ballers Bayside Bazza Georgie Lachie Priya Tommo Torp
-import Image from 'next/image';
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import { ArrowRight, Check, Minus } from 'lucide-react';
@@ -107,17 +106,9 @@ export function UltimateFootyMovePage({ homeHref }: { readonly homeHref: string 
       />
 
       <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
-        <section aria-labelledby="move-heading" className="ground-ink relative overflow-hidden">
-          {/* The same picture, blurred, carries the sky and grass to the edges of a wide screen. */}
-          <Image
-            src="/Assets/fantasy/scoreboard.webp"
-            alt=""
-            fill
-            unoptimized
-            className="hidden scale-110 object-cover blur-3xl min-[1500px]:block"
-          />
-          <div className="mx-auto grid max-w-6xl items-center px-4 pt-10 sm:px-6 lg:grid-cols-2 lg:gap-14 lg:px-10 lg:pb-28 lg:pt-32">
-            <div className="relative z-10">
+        <section aria-labelledby="move-heading" className="ground-cobalt">
+          <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-8 px-4 py-10 sm:px-6 lg:grid-cols-2 lg:gap-14 lg:px-10 lg:py-14">
+            <div>
               <h1 id="move-heading" className="heading-hub">
                 move your ultimate footy league.
               </h1>
@@ -252,31 +243,13 @@ export function UltimateFootyMovePage({ homeHref }: { readonly homeHref: string 
               </div>
             ))}
           </div>
-        </section>
-
-        <section
-          aria-labelledby="start-heading"
-          className="ground-ink relative flex min-h-[30rem] overflow-hidden lg:items-center"
-        >
-          <Image
-            src="/Assets/fantasy/oval.webp"
-            alt=""
-            fill
-            unoptimized
-            className="object-cover object-[78%_50%]"
-          />
-          <div className="relative mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 lg:px-10">
-            <h2 id="start-heading" className="heading-hub max-w-lg">
-              bring the league across.
-            </h2>
-            <Link
-              href={registerHref}
-              className={cn(buttonStyles({ variant: 'primary', size: 'lg' }), 'mt-6')}
-            >
-              {createLabel}
-              <ArrowRight className="size-5" aria-hidden="true" />
-            </Link>
-          </div>
+          <Link
+            href={registerHref}
+            className={cn(buttonStyles({ variant: 'primary', size: 'lg' }), 'mt-8')}
+          >
+            {createLabel}
+            <ArrowRight className="size-5" aria-hidden="true" />
+          </Link>
         </section>
       </main>
 
