@@ -9,7 +9,7 @@ import {
   normalizeRankingsWindow,
   type RankingsWindow,
 } from '@/components/rankings/rankingsWorkbenchModel';
-import { STAT_TIERS } from '@/components/rankings/statTiers';
+import { StatStrengthLegend } from '@/components/rankings/StatStrengthLegend';
 import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
@@ -138,6 +138,8 @@ export default async function RankingsPage({
     ? (memberLeagues.find((league) => league.id === query.league) ?? null)
     : null;
 
+  const categories = selectedLeague?.categories ?? REAL_DATA_NINE_CATEGORY_PRESET;
+
   const { players } = selectedLeague
     ? await getCategoryRankings({
         season,
@@ -149,35 +151,15 @@ export default async function RankingsPage({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-      <header className="mb-8">
+      <header className="mb-8 max-md:mb-3">
         <h1 className="heading-page text-foreground mb-3">Player rankings</h1>
-        <p className="text-lg text-muted-foreground">
+        <p className="text-lg text-muted-foreground max-md:text-sm">
           {selectedLeague
             ? `Player rankings across ${selectedLeague.name} categories`
             : 'Player rankings across the nine league categories'}
         </p>
 
-        {/* Legend */}
-        <div className="mt-4 p-4 bg-muted">
-          <h2 className="text-sm font-medium text-foreground mb-2">Stat strength legend</h2>
-          <div className="flex flex-wrap gap-4 text-xs">
-            {STAT_TIERS.map(({ label, range, Icon, className, legendClassName }) => (
-              <div key={label} className="flex items-center gap-1">
-                <span
-                  className={`inline-flex items-center gap-1 px-2 py-1 rounded ${legendClassName ?? className}`}
-                >
-                  <Icon aria-hidden="true" className="size-3.5" />
-                  {label} ({range})
-                </span>
-              </div>
-            ))}
-          </div>
-          <p className="text-xs text-muted-foreground mt-2">
-            Numbers show per-game averages over the games that reported the stat; a dash means the
-            stat was not reported. Icons and colours indicate strength relative to league average
-            (Z-score), adjusted for how many games the player has played.
-          </p>
-        </div>
+        <StatStrengthLegend categories={categories} />
       </header>
 
       {loadedSeasons === null ? (
@@ -210,7 +192,7 @@ export default async function RankingsPage({
         seasons={seasons}
         season={season}
         period={period}
-        categories={selectedLeague ? selectedLeague.categories : REAL_DATA_NINE_CATEGORY_PRESET}
+        categories={categories}
         categoryDirections={selectedLeague?.categoryDirections}
         leagueOptions={memberLeagues.map(({ id, name }) => ({ id, name }))}
         selectedLeagueId={selectedLeague?.id ?? null}

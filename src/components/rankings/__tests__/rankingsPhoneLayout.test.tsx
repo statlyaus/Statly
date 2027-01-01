@@ -1,0 +1,144 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import { describe, expect, it, vi } from 'vitest';
+
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
+
+import NineCategoryRankingsTable, {
+  type PlayerCategoryRanking,
+} from '../NineCategoryRankingsTable';
+import { StatStrengthLegend } from '../StatStrengthLegend';
+
+// jsdom does not apply the phone's styles, so these cover what the phone layout is built from: the
+// controls it adds, what it hides until asked, and the label each stat carries in place of a heading.
+const player = (
+  rank: number,
+  playerName: string,
+  goals: number,
+  extra: Partial<PlayerCategoryRanking> = {}
+): PlayerCategoryRanking => ({
+  playerId: `p${rank}`,
+  playerName,
+  team: 'Geelong',
+  position: 'MID',
+  games: 10,
+  overall: 5 - rank,
+  rank,
+  categories: {
+    goals: { perGame: goals, zScore: goals },
+    tackles: { perGame: null, zScore: null },
+  },
+  ...extra,
+});
+
+const show = () =>
+  render(
+    <NineCategoryRankingsTable
+      players={[player(1, 'Alpha', 0.2), player(2, 'Beta', 1.4, { games: 1 })]}
+      categories={['goals', 'tackles']}
+      seasons={[2026, 2025]}
+      season={2026}
+    />
+  );
+const filters = () => screen.getByRole('button', { name: /^Filters/u });
+const names = () => screen.getAllByRole('link').map((link) => link.textContent);
+const cellsOf = (name: string) =>
+  within(screen.getByRole('link', { name }).closest('tr')!).getAllByRole('cell');
+
+describe('rankings on a phone', () => {
+  it('keeps every choice but the search behind Filters', () => {
+    show();
+    expect(filters()).toHaveAttribute('aria-expanded', 'false');
+    const panels = filters()
+      .getAttribute('aria-controls')!
+      .split(' ')
+      .map((id) => document.getElementById(id)!);
+    expect(panels).toHaveLength(2);
+
+    const inPanels = (element: HTMLElement) => panels.some((panel) => panel.contains(element));
+    expect(inPanels(screen.getByLabelText('Search rankings'))).toBe(false);
+    for (const label of ['Filter by position', 'Minimum games', 'Window', 'Season', 'Sort by']) {
+      expect(inPanels(screen.getByLabelText(label))).toBe(true);
+    }
+    expect(inPanels(screen.getByRole('button', { name: 'DPP only' }))).toBe(true);
+    expect(inPanels(screen.getByRole('button', { name: 'G, punt Goals' }))).toBe(true);
+
+    for (const panel of panels) expect(panel).toHaveClass('max-md:hidden');
+    fireEvent.click(filters());
+    expect(filters()).toHaveAttribute('aria-expanded', 'true');
+    for (const panel of panels) expect(panel).not.toHaveClass('max-md:hidden');
+  });
+
+  it('counts the choices that are set, so none is forgotten out of sight', () => {
+    show();
+    expect(filters()).toHaveTextContent(/^Filters$/u);
+    fireEvent.change(screen.getByLabelText('Filter by position'), { target: { value: 'MID' } });
+    fireEvent.click(screen.getByRole('button', { name: 'G, punt Goals' }));
+    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'games' } });
+    expect(filters()).toHaveTextContent('Filters (3)');
+  });
+
+  it('sorts from the list, best first, and reverses', () => {
+    show();
+    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'goals' } });
+    expect(names()).toEqual(['Beta', 'Alpha']);
+
+    const reverse = screen.getByRole('button', { name: 'Reverse order' });
+    expect(reverse).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(reverse);
+    expect(reverse).toHaveAttribute('aria-pressed', 'true');
+    expect(names()).toEqual(['Alpha', 'Beta']);
+
+    // Choosing another order starts it the right way round.
+    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'rank' } });
+    expect(reverse).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('labels each stat, reported or not, and leads with the one it is sorted by', () => {
+    show();
+    const labels = () =>
+      cellsOf('Alpha')
+        .slice(-2)
+        .map((cell) => cell.querySelector('[data-label]')?.getAttribute('data-label'));
+    expect(labels()).toEqual(['G', 'T']);
+
+    const goals = () => cellsOf('Alpha').at(-2)!;
+    expect(goals()).not.toHaveClass('max-md:order-1');
+    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'goals' } });
+    expect(goals()).toHaveClass('max-md:order-1');
+    expect(goals()).not.toHaveClass('max-md:order-2');
+  });
+
+  it('puts the games played beside the name, where their column is hidden', () => {
+    show();
+    expect(cellsOf('Alpha')[1]).toHaveTextContent('10 games');
+    expect(cellsOf('Beta')[1]).toHaveTextContent('1 game');
+  });
+
+  it('prints the table, because paper is as narrow as a phone', () => {
+    const { container } = show();
+    const phoneClasses = () =>
+      [...container.querySelectorAll('table, table *')].filter((element) =>
+        element.getAttribute('class')?.includes('max-md:')
+      );
+    expect(phoneClasses().length).toBeGreaterThan(0);
+    window.dispatchEvent(new Event('beforeprint'));
+    expect(phoneClasses()).toEqual([]);
+    act(() => {
+      window.dispatchEvent(new Event('afterprint'));
+    });
+    expect(phoneClasses().length).toBeGreaterThan(0);
+  });
+
+  it('opens the legend from a button and spells out the short names', () => {
+    render(<StatStrengthLegend categories={['goals', 'contestedMarks']} />);
+    const button = screen.getByRole('button', { name: 'What the stats and colours mean' });
+    const panel = document.getElementById(button.getAttribute('aria-controls')!)!;
+    expect(panel).toHaveClass('max-md:hidden');
+    fireEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(panel).not.toHaveClass('max-md:hidden');
+    expect(within(panel).getByText('Contested Marks')).toBeInTheDocument();
+  });
+});

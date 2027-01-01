@@ -88,7 +88,11 @@ describe('rankings stat tiers', () => {
         />
       );
       const chip = screen.getByText(tier.label).parentElement?.parentElement;
-      expect(classes(chip)).toBe(sorted(`rounded px-1 py-1 text-xs ${tier.cell}`));
+      // `max-md:` lays the same cell out as a labelled pair on phones.
+      const wide = classes(chip)
+        .split(' ')
+        .filter((name) => !name.startsWith('max-md:'));
+      expect(wide.join(' ')).toBe(sorted(`rounded px-1 py-1 text-xs ${tier.cell}`));
       expect(chip?.querySelector('svg')).toHaveClass(tier.icon, 'mx-auto', 'size-3.5');
       unmount();
     }

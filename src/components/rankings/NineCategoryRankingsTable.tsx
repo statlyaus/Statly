@@ -3,6 +3,7 @@
 import React, {
   startTransition,
   useEffect,
+  useId,
   useMemo,
   useOptimistic,
   useRef,
@@ -14,6 +15,12 @@ import { useRouter } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { flushSync } from 'react-dom';
 
+import {
+  categoryOptionLabel,
+  PhoneFiltersButton,
+  ReverseOrderChip,
+} from '@/components/players/PhoneFilters';
+import { phoneRow } from '@/components/players/phonePlayerRow';
 import {
   buttonStyles,
   chipStyles,
@@ -115,6 +122,9 @@ function NineCategoryRankingsTable({
   const [puntedCategories, setPuntedCategories] = useState<FantasyCategoryKey[]>([]);
   const [chosenSort, setSort] = useState<{ key: RankingsSortKey; dir: RankingsSortDir }>(RANK_SORT);
 
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersId = useId();
+
   // These choices outlive a change of window or league, so use each only where it still fits.
   const minGamesOptions = minGamesOptionsFor(period);
   const minGames = Math.min(chosenMinGames, minGamesOptions[minGamesOptions.length - 1].value);
@@ -197,17 +207,26 @@ function NineCategoryRankingsTable({
     return () => observer.disconnect();
   }, [filteredRows, hasMore, shownCount]);
 
+  const firstDir = (key: RankingsSortKey): RankingsSortDir =>
+    key === 'rank' || key === 'playerName' ? 'asc' : 'desc';
+
   const sortBy = (key: RankingsSortKey) => {
-    const nextDir: RankingsSortDir =
-      key === sortKey
-        ? sortDir === 'asc'
-          ? 'desc'
-          : 'asc'
-        : key === 'rank' || key === 'playerName'
-          ? 'asc'
-          : 'desc';
-    setSort({ key, dir: nextDir });
+    const reversedDir = sortDir === 'asc' ? 'desc' : 'asc';
+    setSort({ key, dir: key === sortKey ? reversedDir : firstDir(key) });
   };
+
+  // What the phone's Filters button says is set while the choices are out of sight.
+  const filtersSet = [
+    positionFilter !== 'ALL',
+    minGames > 0,
+    dppOnly,
+    puntedSet.size > 0,
+    displayMode !== 'perGame',
+    sortKey !== RANK_SORT.key || sortDir !== RANK_SORT.dir,
+    view.period !== 'season',
+    seasons.length > 0 && view.season !== null && view.season !== seasons[0],
+    view.leagueId !== null,
+  ].filter(Boolean).length;
 
   const ariaSort = (key: RankingsSortKey) =>
     key === sortKey ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined;
@@ -234,7 +253,7 @@ function NineCategoryRankingsTable({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_repeat(auto-fit,minmax(140px,1fr))] sm:items-end">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 max-md:gap-x-2 md:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_repeat(auto-fit,minmax(140px,1fr))]">
         <label className={fieldLabelStyles}>
           <span>Search rankings</span>
           <span className="relative block">
@@ -248,177 +267,219 @@ function NineCategoryRankingsTable({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search player or club"
-              className={cn(fieldStyles(), 'pl-10')}
+              className={cn(fieldStyles(), 'pl-10 max-md:pr-1')}
             />
           </span>
         </label>
 
-        <label className={fieldLabelStyles}>
-          <span>Filter by position</span>
-          <select
-            value={positionFilter}
-            onChange={(event) => setPositionFilter(event.target.value)}
-            className={fieldStyles()}
-          >
-            <option value="ALL">All positions</option>
-            {PLAYER_POSITION_OPTIONS.map((position) => (
-              <option key={position} value={position}>
-                {position}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className={fieldLabelStyles}>
-          <span>Minimum games</span>
-          <select
-            value={minGames}
-            onChange={(event) => setMinGames(Number(event.target.value))}
-            className={fieldStyles()}
-          >
-            {minGamesOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className={fieldLabelStyles}>
-          <span>Window</span>
-          <select
-            value={view.period}
-            onChange={(event) => navigateWith({ period: event.target.value as RankingsWindow })}
-            className={fieldStyles()}
-          >
-            {RANKINGS_WINDOW_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        {seasons.length > 0 ? (
+        <PhoneFiltersButton
+          open={filtersOpen}
+          count={filtersSet}
+          panelId={`${filtersId}-lists ${filtersId}-chips`}
+          onToggle={() => setFiltersOpen((open) => !open)}
+        />
+        <div
+          id={`${filtersId}-lists`}
+          className={cn(
+            'md:contents',
+            filtersOpen
+              ? 'max-md:col-span-2 max-md:grid max-md:grid-cols-2 max-md:items-end max-md:gap-3'
+              : 'max-md:hidden'
+          )}
+        >
           <label className={fieldLabelStyles}>
-            <span>Season</span>
+            <span>Filter by position</span>
             <select
-              value={view.season ?? seasons[0]}
-              onChange={(event) => navigateWith({ season: Number(event.target.value) })}
+              value={positionFilter}
+              onChange={(event) => setPositionFilter(event.target.value)}
               className={fieldStyles()}
             >
-              {seasons.map((option) => (
-                <option key={option} value={option}>
-                  {option}
+              <option value="ALL">All positions</option>
+              {PLAYER_POSITION_OPTIONS.map((position) => (
+                <option key={position} value={position}>
+                  {position}
                 </option>
               ))}
             </select>
           </label>
-        ) : null}
 
-        {leagueOptions.length > 0 ? (
           <label className={fieldLabelStyles}>
-            <span>League categories</span>
+            <span>Minimum games</span>
             <select
-              value={view.leagueId ?? ''}
-              onChange={(event) => navigateWith({ leagueId: event.target.value || null })}
+              value={minGames}
+              onChange={(event) => setMinGames(Number(event.target.value))}
               className={fieldStyles()}
             >
-              <option value="">Statly 9-cat standard</option>
-              {leagueOptions.map((league) => (
-                <option key={league.id} value={league.id}>
-                  {league.name}
+              {minGamesOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
                 </option>
               ))}
             </select>
           </label>
-        ) : null}
+
+          <label className={fieldLabelStyles}>
+            <span>Window</span>
+            <select
+              value={view.period}
+              onChange={(event) => navigateWith({ period: event.target.value as RankingsWindow })}
+              className={fieldStyles()}
+            >
+              {RANKINGS_WINDOW_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {seasons.length > 0 ? (
+            <label className={fieldLabelStyles}>
+              <span>Season</span>
+              <select
+                value={view.season ?? seasons[0]}
+                onChange={(event) => navigateWith({ season: Number(event.target.value) })}
+                className={fieldStyles()}
+              >
+                {seasons.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+
+          {leagueOptions.length > 0 ? (
+            <label className={fieldLabelStyles}>
+              <span>League categories</span>
+              <select
+                value={view.leagueId ?? ''}
+                onChange={(event) => navigateWith({ leagueId: event.target.value || null })}
+                className={fieldStyles()}
+              >
+                <option value="">Statly 9-cat standard</option>
+                {leagueOptions.map((league) => (
+                  <option key={league.id} value={league.id}>
+                    {league.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <div className="col-span-2 flex flex-wrap items-end gap-3 md:hidden">
+            <label className={cn(fieldLabelStyles, 'min-w-32 flex-1')}>
+              <span>Sort by</span>
+              <select
+                value={sortKey}
+                onChange={(event) => sortBy(event.target.value as RankingsSortKey)}
+                className={fieldStyles()}
+              >
+                <option value="rank">Rank</option>
+                <option value="playerName">Name</option>
+                <option value="games">Games played</option>
+                <option value="overall">Overall</option>
+                {categories.map((key) => (
+                  <option key={key} value={key}>
+                    {categoryOptionLabel(key)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <ReverseOrderChip
+              reversed={sortDir !== firstDir(sortKey)}
+              onToggle={() => sortBy(sortKey)}
+            />
+          </div>
+        </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            aria-pressed={dppOnly}
-            onClick={() => setDppOnly((current) => !current)}
-            className={chipStyles({ picked: dppOnly, tone: 'ink' })}
-          >
-            <span>
-              <abbr title="Dual-position player" className="no-underline">
-                DPP
-              </abbr>{' '}
-              only
-            </span>
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Display">
-          <span className="text-sm font-medium text-muted-foreground">Display</span>
-          <button
-            type="button"
-            aria-pressed={displayMode === 'perGame'}
-            onClick={() => setDisplayMode('perGame')}
-            className={chipStyles({ picked: displayMode === 'perGame', tone: 'ink' })}
-          >
-            Per-game
-          </button>
-          <button
-            type="button"
-            aria-pressed={displayMode === 'zScore'}
-            onClick={() => setDisplayMode('zScore')}
-            className={chipStyles({ picked: displayMode === 'zScore', tone: 'ink' })}
-          >
-            Z-score
-          </button>
-        </div>
-      </div>
-
-      <fieldset className="space-y-2 border-0 p-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <legend className="text-sm font-medium text-foreground">Punt categories</legend>
-          {puntedSet.size > 0 ? (
+      <div id={`${filtersId}-chips`} className={cn('space-y-4', !filtersOpen && 'max-md:hidden')}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setPuntedCategories([])}
-              className={buttonStyles({ variant: 'ghost', size: 'sm' })}
+              aria-pressed={dppOnly}
+              onClick={() => setDppOnly((current) => !current)}
+              className={chipStyles({ picked: dppOnly, tone: 'ink' })}
             >
-              Reset punts
+              <span>
+                <abbr title="Dual-position player" className="no-underline">
+                  DPP
+                </abbr>{' '}
+                only
+              </span>
             </button>
-          ) : null}
-          {activeCategoryCount === 1 ? (
-            <span className="text-xs text-muted-foreground">
-              Keep at least one active category.
-            </span>
-          ) : null}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Display">
+            <span className="text-sm font-medium text-muted-foreground">Display</span>
+            <button
+              type="button"
+              aria-pressed={displayMode === 'perGame'}
+              onClick={() => setDisplayMode('perGame')}
+              className={chipStyles({ picked: displayMode === 'perGame', tone: 'ink' })}
+            >
+              Per-game
+            </button>
+            <button
+              type="button"
+              aria-pressed={displayMode === 'zScore'}
+              onClick={() => setDisplayMode('zScore')}
+              className={chipStyles({ picked: displayMode === 'zScore', tone: 'ink' })}
+            >
+              Z-score
+            </button>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {categoryColumns.map(({ key, label, shortLabel }) => {
-            const isPunted = puntedSet.has(key);
-            const isLastActive = !isPunted && activeCategoryCount <= 1;
-            return (
+
+        <fieldset className="space-y-2 border-0 p-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <legend className="text-sm font-medium text-foreground">Punt categories</legend>
+            {puntedSet.size > 0 ? (
               <button
-                key={key}
                 type="button"
-                aria-pressed={isPunted}
-                aria-label={`${shortLabel}, punt ${label}`}
-                disabled={isLastActive}
-                onClick={() =>
-                  setPuntedCategories((current) => togglePuntedCategory(current, key, categories))
-                }
-                className={cn(
-                  chipStyles({ picked: isPunted }),
-                  isLastActive &&
-                    'cursor-not-allowed border-dashed border-muted-foreground text-muted-foreground'
-                )}
+                onClick={() => setPuntedCategories([])}
+                className={buttonStyles({ variant: 'ghost', size: 'sm' })}
               >
-                <abbr title={label} className={cn('no-underline', isPunted && 'line-through')}>
-                  {shortLabel}
-                </abbr>
+                Reset punts
               </button>
-            );
-          })}
-        </div>
-      </fieldset>
+            ) : null}
+            {activeCategoryCount === 1 ? (
+              <span className="text-xs text-muted-foreground">
+                Keep at least one active category.
+              </span>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {categoryColumns.map(({ key, label, shortLabel }) => {
+              const isPunted = puntedSet.has(key);
+              const isLastActive = !isPunted && activeCategoryCount <= 1;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={isPunted}
+                  aria-label={`${shortLabel}, punt ${label}`}
+                  disabled={isLastActive}
+                  onClick={() =>
+                    setPuntedCategories((current) => togglePuntedCategory(current, key, categories))
+                  }
+                  className={cn(
+                    chipStyles({ picked: isPunted }),
+                    isLastActive &&
+                      'cursor-not-allowed border-dashed border-muted-foreground text-muted-foreground'
+                  )}
+                >
+                  <abbr title={label} className={cn('no-underline', isPunted && 'line-through')}>
+                    {shortLabel}
+                  </abbr>
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      </div>
 
       <p className="text-sm font-medium text-muted-foreground" aria-live="polite">
         {isLoading ? (
@@ -453,14 +514,19 @@ function NineCategoryRankingsTable({
             aria-label="Category player rankings"
             className="overflow-x-auto [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2 lg:max-h-[80vh] lg:overflow-auto print:max-h-none print:overflow-visible"
           >
-            <div className="relative w-max min-w-full print:w-auto">
+            <div className="relative w-max min-w-full max-md:w-full print:w-auto">
               <table
                 aria-busy={isLoading}
                 aria-rowcount={filteredRows.length + 1}
-                className={cn(tableStyles.table, 'min-w-full')}
+                className={cn(tableStyles.table, 'min-w-full', !isPrinting && phoneRow.table)}
               >
                 <caption className="sr-only">Category player rankings table</caption>
-                <thead className="sticky top-0 z-10 border-b-[1.5px] border-foreground bg-muted print:static">
+                <thead
+                  className={cn(
+                    'sticky top-0 z-10 border-b-[1.5px] border-foreground bg-muted print:static',
+                    !isPrinting && phoneRow.head
+                  )}
+                >
                   <tr
                     className={cn(
                       tableStyles.headRow,
@@ -551,7 +617,7 @@ function NineCategoryRankingsTable({
                   </tr>
                 </thead>
 
-                <tbody className="bg-card">
+                <tbody className={cn('bg-card', !isPrinting && phoneRow.body)}>
                   {shownRows.map((row) => (
                     <RankingsTableRow
                       key={row.player.playerId}
@@ -562,6 +628,8 @@ function NineCategoryRankingsTable({
                       categoryColumns={categoryColumns}
                       puntedSet={puntedSet}
                       displayMode={displayMode}
+                      sortKey={sortKey}
+                      isPrinting={isPrinting}
                     />
                   ))}
                 </tbody>
