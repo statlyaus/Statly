@@ -364,8 +364,8 @@ hairlines separate the groups inside. A whole form or page is never one card. A 
   it opens something.
 - Tiles, buttons and fields in one row or stack are the same size, and controls sit at least 8px apart.
 - A team shows its own symbol and a person their sign-in picture. Initials are only for those without
-  one, always white on ink through `TeamMark`. In a matchup the first side turns cobalt. On the leagues
-  page a team without a symbol wears a drawn jumper instead (`TeamJumper`).
+  one, always white on ink through `TeamMark`. In a matchup the first side turns cobalt. The leagues
+  page shows only symbols coaches uploaded.
 
 ### Chat
 

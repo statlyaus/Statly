@@ -20,12 +20,12 @@ export function LeagueActivityRail({ league }: { league: ManagerHomeLeague }) {
   const headingId = `activity-${league.leagueId}`;
 
   return (
-    <section aria-labelledby={headingId} className="overflow-hidden rounded-cut bg-card">
+    <section aria-labelledby={headingId} className="overflow-hidden border border-border bg-card">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
         <h2 id={headingId} className="heading-card text-foreground">
           League activity
         </h2>
-        <span className="text-xs font-medium text-muted-foreground">{league.leagueName}</span>
+        <span className="text-xs font-medium text-foreground">{league.leagueName}</span>
       </div>
 
       {relevantEvents.length > 0 ? (
@@ -54,7 +54,7 @@ export function LeagueActivityRail({ league }: { league: ManagerHomeLeague }) {
       ) : null}
 
       {visible.length === 0 ? (
-        <p className="px-4 py-4 text-sm text-muted-foreground">
+        <p className="px-4 py-4 text-sm text-foreground">
           No league activity yet. Draft picks, waiver claims and trades appear here.
         </p>
       ) : (
@@ -77,10 +77,7 @@ export function LeagueActivityRail({ league }: { league: ManagerHomeLeague }) {
                       <span className={badgeStyles({ tone: 'brand', size: 'xs' })}>Opponent</span>
                     ) : null}
                   </div>
-                  <time
-                    dateTime={event.createdAt}
-                    className="text-xs tabular-nums text-muted-foreground"
-                  >
+                  <time dateTime={event.createdAt} className="text-xs tabular-nums text-foreground">
                     {formatLeagueTime(event.createdAt, league.timeZone)}
                   </time>
                 </div>

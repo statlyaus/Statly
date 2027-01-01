@@ -7,24 +7,19 @@ import Link from 'next/link';
 
 import type { AuthUser } from '@/contexts/AuthContext';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { buttonStyles, tableStyles, textLinkStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
 import { fetchJson } from '@/lib/api';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
-import type { ManagerHome, ManagerHomeLeague } from '@/server/dashboard/managerHome';
+import type { ManagerHome } from '@/server/dashboard/managerHome';
 
-import {
-  focusRing,
-  NeedsYouStrip,
-  RailSection,
-  SecondaryLink,
-} from '@/components/dashboard/DashboardCards';
-import { LeagueCard } from '@/components/dashboard/LeagueCard';
+import { LadderCard } from '@/components/dashboard/LadderCard';
 import { LeagueActivityRail } from '@/components/dashboard/LeagueActivityRail';
-import { buildNeedsYou, sortLeagues } from '@/components/dashboard/dashboardModel';
-import { LeagueCardsSkeleton } from '@/components/dashboard/DashboardLoading';
-import { TeamJumper } from '@/components/dashboard/TeamJumper';
+import { LeagueList } from '@/components/dashboard/LeagueList';
+import { LeaguesBand, pageEdge } from '@/components/dashboard/LeaguesBand';
+import { sortLeagues } from '@/components/dashboard/dashboardModel';
+import { LeagueListSkeleton } from '@/components/dashboard/DashboardLoading';
 
 interface ModularDashboardProps {
   user?: AuthUser | null;
@@ -42,108 +37,6 @@ async function loadHome(userId: string, signal: AbortSignal): Promise<ManagerHom
     signal,
   });
   return response.data;
-}
-
-function LadderRail({ league }: { league: ManagerHomeLeague }) {
-  if (!league.ladder || league.ladder.length === 0) return null;
-  const rows = league.ladder;
-  return (
-    <RailSection id={`ladder-${league.leagueId}`} title="Ladder">
-      <table className={cn(tableStyles.table, 'table-fixed')}>
-        <caption className="sr-only">{league.leagueName} ladder</caption>
-        <colgroup>
-          <col className="w-11" />
-          <col />
-          <col className="w-16" />
-          <col className="w-16" />
-        </colgroup>
-        <thead>
-          <tr className={tableStyles.headRow}>
-            <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'px-3 py-2')}>
-              <abbr title="Ladder position" className="no-underline">
-                Pos
-              </abbr>
-            </th>
-            <th scope="col" className={cn(tableStyles.th, 'px-2 py-2')}>
-              Team
-            </th>
-            <th
-              scope="col"
-              className={cn(
-                tableStyles.th,
-                tableStyles.number,
-                'bg-muted px-2 py-2 text-foreground'
-              )}
-            >
-              <abbr title="Wins, losses, draws" className="no-underline">
-                W–L
-              </abbr>
-            </th>
-            <th scope="col" className={cn(tableStyles.th, tableStyles.number, 'px-3 py-2')}>
-              <abbr title="Category record, won–lost" className="no-underline">
-                Cats
-              </abbr>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => {
-            const gap = index > 0 && row.position - rows[index - 1].position > 1;
-            return (
-              <tr
-                key={row.position}
-                className={cn(
-                  tableStyles.row,
-                  'h-11',
-                  row.isYou ? 'ground-sun font-semibold' : 'text-foreground',
-                  gap && 'border-t-2 border-t-border'
-                )}
-              >
-                <td className={cn(tableStyles.td, tableStyles.number, 'px-3 py-0')}>
-                  {row.position}
-                </td>
-                <td className={cn(tableStyles.td, 'px-2 py-0')}>
-                  <span className="flex items-center gap-2">
-                    <TeamJumper team={row} size="sm" />
-                    <span className="min-w-0 break-words py-1 leading-snug">
-                      {row.teamName}
-                      {row.isYou ? <span className="sr-only"> (your team)</span> : null}
-                    </span>
-                  </span>
-                </td>
-                <td
-                  className={cn(
-                    tableStyles.td,
-                    tableStyles.number,
-                    'px-2 py-0 font-bold',
-                    !row.isYou && 'bg-muted/70'
-                  )}
-                >
-                  {row.wins}–{row.losses}
-                  {row.draws > 0 ? `–${row.draws}` : ''}
-                </td>
-                <td
-                  className={cn(
-                    tableStyles.td,
-                    tableStyles.number,
-                    'whitespace-nowrap py-0 pl-0 pr-3 text-muted-foreground'
-                  )}
-                >
-                  {row.categoryWins}–{row.categoryLosses}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <Link
-        href={`/leagues/${encodeURIComponent(league.leagueId)}?tab=standings`}
-        className={`flex min-h-11 items-center justify-center border-t border-border text-sm font-semibold text-foreground hover:bg-muted ${focusRing}`}
-      >
-        Full ladder
-      </Link>
-    </RailSection>
-  );
 }
 
 export default function ModularDashboard({
@@ -232,27 +125,24 @@ export default function ModularDashboard({
     state.kind === 'ready'
       ? new Date(new Date(state.home.generatedAt).getTime() + clockOffsetMs)
       : new Date(0);
-  const needsYou = state.kind === 'ready' ? buildNeedsYou(leagues, generatedAt) : [];
-  // One league's ladder beside several leagues' cards would be a league the page picked for you.
+  // One league's ladder under several leagues would be a league the page picked for you.
   const onlyLeague = leagues.length === 1 ? leagues[0] : null;
 
   return (
     <div className="min-h-screen bg-muted">
-      <div className="mx-auto flex max-w-[var(--app-shell-max-width)] flex-col gap-5 px-4 pb-12 pt-6 sm:px-6 lg:px-8 2xl:px-10">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <h1 className="heading-page text-foreground">Your leagues</h1>
-          {state.kind !== 'ready' || leagues.length > 0 ? (
-            <div className="flex gap-2">
-              <SecondaryLink href="/leagues/join">Join league</SecondaryLink>
-              <SecondaryLink href="/leagues/new">Create league</SecondaryLink>
-            </div>
-          ) : null}
-        </header>
-
+      <LeaguesBand>
+        <Link href="/leagues/new" className={buttonStyles({ variant: 'primary' })}>
+          Create league
+        </Link>
+        <Link href="/leagues/join" className={buttonStyles()}>
+          Join league
+        </Link>
+      </LeaguesBand>
+      <div className={`${pageEdge} flex flex-col gap-6 pb-12 max-sm:px-0 sm:pt-6`}>
         {state.kind === 'loading' ? (
-          <div role="status" aria-busy="true" className="space-y-4">
-            <p className="text-sm text-muted-foreground">Loading your leagues…</p>
-            <LeagueCardsSkeleton />
+          <div role="status" aria-busy="true">
+            <span className="sr-only">Loading your leagues</span>
+            <LeagueListSkeleton />
           </div>
         ) : null}
 
@@ -269,26 +159,20 @@ export default function ModularDashboard({
         ) : null}
 
         {state.kind === 'ready' && leagues.length === 0 ? (
-          <section aria-labelledby="no-leagues-heading" className="border border-border bg-card">
+          <section
+            aria-labelledby="no-leagues-heading"
+            className="border border-border bg-card max-sm:border-x-0"
+          >
             <EmptyState
+              className="[&_p]:text-foreground"
               title="You are not in a league yet"
               headingLevel={2}
               titleId="no-leagues-heading"
               message="Join a league with an invite code, or create one and invite your friends."
               action={
-                <div className="mt-2 flex flex-col items-center gap-3">
-                  <div className="flex flex-wrap items-center justify-center gap-3">
-                    <Link href="/leagues/join" className={buttonStyles({ variant: 'primary' })}>
-                      Join league
-                    </Link>
-                    <Link href="/leagues/new" className={buttonStyles()}>
-                      Create league
-                    </Link>
-                  </div>
-                  <Link href="/help" className={textLinkStyles}>
-                    How Statly works
-                  </Link>
-                </div>
+                <Link href="/help" className={cn(textLinkStyles, 'mt-2')}>
+                  How Statly works
+                </Link>
               }
             />
           </section>
@@ -296,27 +180,20 @@ export default function ModularDashboard({
 
         {state.kind === 'ready' && leagues.length > 0 ? (
           <>
-            <NeedsYouStrip items={needsYou} />
-            <section
-              id="leagues"
-              aria-labelledby="leagues-heading"
-              // One league shares the row with its ladder and activity, which are taller than it.
-              className={cn(
-                'grid scroll-mt-24 gap-5 md:grid-cols-2 xl:grid-cols-3',
-                onlyLeague && 'items-start'
-              )}
-            >
+            <section id="leagues" aria-labelledby="leagues-heading" className="scroll-mt-24">
               <h2 id="leagues-heading" className="sr-only">
                 My teams
               </h2>
-              {leagues.map((league) => (
-                <LeagueCard key={league.leagueId} league={league} now={generatedAt} />
-              ))}
-              {onlyLeague ? <LadderRail league={onlyLeague} /> : null}
-              {onlyLeague && (onlyLeague.recentActivity?.length ?? 0) > 0 ? (
-                <LeagueActivityRail league={onlyLeague} />
-              ) : null}
+              <LeagueList leagues={leagues} now={generatedAt} />
             </section>
+            {onlyLeague ? (
+              <div className="grid items-start gap-6 max-sm:px-4 md:auto-cols-fr md:grid-flow-col">
+                <LadderCard league={onlyLeague} />
+                {(onlyLeague.recentActivity?.length ?? 0) > 0 ? (
+                  <LeagueActivityRail league={onlyLeague} />
+                ) : null}
+              </div>
+            ) : null}
           </>
         ) : null}
       </div>

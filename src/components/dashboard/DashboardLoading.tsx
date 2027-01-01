@@ -1,12 +1,13 @@
-/** The league cards' places, as tall as the cards that replace them. */
-export function LeagueCardsSkeleton() {
+import { LeaguesBand, pageEdge } from './LeaguesBand';
+
+/** The leagues' places, as tall as the rows that replace them. */
+export function LeagueListSkeleton() {
   return (
-    <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+    <div className="divide-y divide-border border-border bg-card max-sm:border-b sm:border">
       {['first', 'second', 'third'].map((place) => (
-        <div
-          key={place}
-          className="h-72 animate-pulse rounded-cut bg-card motion-reduce:animate-none"
-        />
+        <div key={place} className="h-56 px-4 py-7 md:px-6 lg:h-[8.5rem]">
+          <div className="size-full animate-pulse bg-muted motion-reduce:animate-none" />
+        </div>
       ))}
     </div>
   );
@@ -18,21 +19,11 @@ export default function DashboardLoading() {
       {/* As tall as the Ink product bar (45px) and the white app header (4rem) that replace it. */}
       <div className="ground-ink h-[45px] w-full" aria-hidden="true" />
       <div className="ground-white h-16 w-full border-b border-border" aria-hidden="true" />
-      <main
-        className="mx-auto flex max-w-[var(--app-shell-max-width)] flex-col gap-5 px-4 pb-12 pt-6 sm:px-6 lg:px-8 2xl:px-10"
-        role="main"
-        aria-busy="true"
-      >
-        <div role="status" className="space-y-5">
+      <main role="main" aria-busy="true">
+        <LeaguesBand />
+        <div role="status" className={`${pageEdge} pb-12 max-sm:px-0 sm:pt-6`}>
           <span className="sr-only">Loading your leagues</span>
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="h-9 w-48 animate-pulse motion-reduce:animate-none bg-card" />
-            <div className="flex gap-2">
-              <div className="h-11 w-28 animate-pulse motion-reduce:animate-none bg-card" />
-              <div className="h-11 w-32 animate-pulse motion-reduce:animate-none bg-card" />
-            </div>
-          </div>
-          <LeagueCardsSkeleton />
+          <LeagueListSkeleton />
         </div>
       </main>
     </div>

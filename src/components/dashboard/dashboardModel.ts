@@ -1,118 +1,15 @@
-import { lineupHref } from '@/components/league/roundChoice';
-import type { ManagerHomeLeague, ManagerHomeLeagueStatus } from '@/server/dashboard/managerHome';
-
-export interface NeedsYouItem {
-  key: string;
-  priority: number;
-  title: string;
-  league: ManagerHomeLeague;
-  href: string;
-}
+import { ordinal } from '@/lib/formatters';
+import { formatLeagueDate, formatLeagueTime } from '@/lib/leagueTime';
+import { viewerForfeitLine } from '@/lib/leagues/forfeit';
+import type {
+  ManagerHomeLeague,
+  ManagerHomeLeagueStatus,
+  ManagerHomeMatchup,
+  ManagerHomeRecord,
+} from '@/server/dashboard/managerHome';
 
 export function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
-}
-
-export { ordinal } from '@/lib/formatters';
-
-/** A draft further off than this is on its card's countdown, and is not yet a job for today. */
-const DRAFT_SOON_MS = 7 * 24 * 60 * 60 * 1000;
-
-/** Rank the real, actionable decisions across every league. Nothing here is estimated. */
-export function buildNeedsYou(leagues: ManagerHomeLeague[], now: Date): NeedsYouItem[] {
-  const items: NeedsYouItem[] = [];
-
-  for (const league of leagues) {
-    const base = `/leagues/${encodeURIComponent(league.leagueId)}`;
-    const { status } = league;
-
-    if (status.kind === 'draft_live') {
-      items.push({
-        key: `${league.leagueId}:draft-live`,
-        priority: 0,
-        title: 'Your draft is live',
-        league,
-        href: `/drafts/${encodeURIComponent(status.draftId)}`,
-      });
-    }
-
-    if (league.tradeOffersAwaitingYou.count > 0) {
-      items.push({
-        key: `${league.leagueId}:trades`,
-        priority: 1,
-        title: plural(league.tradeOffersAwaitingYou.count, 'trade offer', 'trade offers'),
-        league,
-        href: `${base}?tab=trades`,
-      });
-    }
-
-    if (league.lineup && league.lineup.filled < league.lineup.required) {
-      const empty = league.lineup.required - league.lineup.filled;
-      items.push({
-        key: `${league.leagueId}:lineup`,
-        priority: 2,
-        title: plural(empty, 'empty lineup spot', 'empty lineup spots'),
-        league,
-        href: lineupHref(league.leagueId, league.lineup.round),
-      });
-    }
-
-    if (
-      status.kind === 'draft_scheduled' &&
-      status.startsAt &&
-      league.role === 'commissioner' &&
-      new Date(status.startsAt).getTime() <= now.getTime()
-    ) {
-      items.push({
-        key: `${league.leagueId}:draft-overdue`,
-        priority: 3,
-        title: 'Your draft has not started',
-        league,
-        href: status.draftId
-          ? `/drafts/${encodeURIComponent(status.draftId)}`
-          : `${base}?tab=draft`,
-      });
-    }
-
-    if (
-      status.kind === 'draft_scheduled' &&
-      status.startsAt &&
-      new Date(status.startsAt).getTime() > now.getTime() &&
-      new Date(status.startsAt).getTime() - now.getTime() <= DRAFT_SOON_MS
-    ) {
-      items.push({
-        key: `${league.leagueId}:draft-scheduled`,
-        priority: 4,
-        title: 'Prepare for your draft',
-        league,
-        href: status.draftId
-          ? `/drafts/${encodeURIComponent(status.draftId)}`
-          : `${base}?tab=draft`,
-      });
-    }
-
-    if (status.kind === 'draft_paused') {
-      items.push({
-        key: `${league.leagueId}:draft-paused`,
-        priority: 5,
-        title: 'Your draft is paused',
-        league,
-        href: `/drafts/${encodeURIComponent(status.draftId)}`,
-      });
-    }
-
-    if (league.pendingWaiverClaims > 0) {
-      items.push({
-        key: `${league.leagueId}:waivers`,
-        priority: 6,
-        title: plural(league.pendingWaiverClaims, 'waiver claim', 'waiver claims'),
-        league,
-        href: `${base}?tab=waivers`,
-      });
-    }
-  }
-
-  return items.sort((a, b) => a.priority - b.priority);
 }
 
 export const statusOrder: Record<ManagerHomeLeagueStatus['kind'], number> = {
@@ -144,4 +41,120 @@ export function formatCountdown(isoDate: string | null, now: Date): string | nul
   if (days >= 1) return plural(days, 'day', 'days');
   if (hours >= 1) return `${hours}h ${minutes}m`;
   return `${Math.max(1, minutes)}m`;
+}
+
+/** One part of the bar under a league: yours (or filled), nobody's yet, or theirs. */
+export type BarPart = 'yours' | 'open' | 'theirs';
+
+/** What a league's row says, whatever the league is up to, so every row keeps the same columns. */
+export interface Scoreboard {
+  status: string;
+  live: boolean;
+  final: boolean;
+  /** Categories won, yours then theirs. */
+  score: readonly [number, number] | null;
+  /** The large words in the score's place when there is no score. */
+  headline: string;
+  yourDetail: string | null;
+  /** The other team, or the fact about the league that stands in its place. */
+  other: { title: string; detail: string | null } | null;
+  bar: BarPart[];
+  /** A sentence in the bar's place. */
+  note: string | null;
+}
+
+function recordLine(record: ManagerHomeRecord | null): string | null {
+  if (!record) return null;
+  const draws = record.draws > 0 ? `–${record.draws}` : '';
+  return `${record.wins}–${record.losses}${draws}, ${ordinal(record.rank)}`;
+}
+
+function parts(yours: number, open: number, theirs = 0): BarPart[] {
+  const run = (part: BarPart, count: number) => Array<BarPart>(Math.max(0, count)).fill(part);
+  return [...run('yours', yours), ...run('open', open), ...run('theirs', theirs)];
+}
+
+function startOf(startsAt: string, timeZone: string) {
+  return {
+    title: formatLeagueDate(startsAt, timeZone),
+    detail: formatLeagueTime(startsAt, timeZone, 'time'),
+  };
+}
+
+function matchupScoreboard(league: ManagerHomeLeague, matchup: ManagerHomeMatchup): Scoreboard {
+  const { opponent, yourCategoryWins: yours, opponentCategoryWins: theirs } = matchup;
+  const scheduled = matchup.status === 'scheduled';
+  const scored = Boolean(opponent) && !scheduled && !matchup.scoreUnavailable;
+  const note = !opponent
+    ? null
+    : matchup.scoreUnavailable
+      ? 'Score didn’t load'
+      : scheduled
+        ? matchup.startsAt && formatLeagueTime(matchup.startsAt, league.timeZone)
+        : matchup.forfeit && viewerForfeitLine(matchup.forfeit, 'home');
+  return {
+    status: matchup.roundLabel,
+    live: matchup.status === 'live',
+    final: matchup.status === 'final',
+    score: scored ? [yours, theirs] : null,
+    headline: opponent ? 'v' : 'Bye',
+    yourDetail: recordLine(league.record),
+    other: opponent && { title: opponent.teamName, detail: recordLine(opponent.record) },
+    bar: scored && !note ? parts(yours, matchup.categories.length - yours - theirs, theirs) : [],
+    note: note || null,
+  };
+}
+
+export function buildScoreboard(league: ManagerHomeLeague, now: Date): Scoreboard {
+  const { status, record, memberCount, maxTeams, timeZone } = league;
+  const teams = `${memberCount} of ${maxTeams} teams`;
+  const places = parts(memberCount, maxTeams - memberCount);
+  const row = { live: false, final: false, score: null, other: null, bar: [], note: null };
+
+  switch (status.kind) {
+    case 'draft_live':
+      return {
+        ...row,
+        status: 'Draft',
+        live: true,
+        headline: `Pick ${status.currentPick}`,
+        yourDetail: null,
+        other: { title: `of ${status.totalPicks}`, detail: null },
+      };
+    case 'draft_paused':
+      return { ...row, status: 'Draft', headline: 'Paused', yourDetail: null };
+    case 'draft_scheduled':
+      return {
+        ...row,
+        status: 'Draft',
+        headline: status.startsAt
+          ? (formatCountdown(status.startsAt, now) ?? 'Overdue')
+          : 'No date',
+        yourDetail: teams,
+        other: status.startsAt ? startOf(status.startsAt, timeZone) : null,
+        bar: places,
+      };
+  }
+  if (league.matchup) return matchupScoreboard(league, league.matchup);
+
+  const yourDetail = recordLine(record);
+  const startsAt = status.kind === 'round_upcoming' ? status.startsAt : null;
+  const countdown = formatCountdown(startsAt, now);
+  const label =
+    'roundLabel' in status
+      ? status.roundLabel
+      : status.kind === 'season_complete'
+        ? 'Season complete'
+        : 'Season setup';
+  const season = { ...row, status: label, live: status.kind === 'round_live', yourDetail };
+  if (startsAt && countdown) {
+    return { ...season, headline: countdown, other: startOf(startsAt, timeZone) };
+  }
+  return record
+    ? {
+        ...season,
+        headline: ordinal(record.rank),
+        other: { title: `of ${record.teams} teams`, detail: null },
+      }
+    : { ...season, headline: plural(memberCount, 'team', 'teams') };
 }

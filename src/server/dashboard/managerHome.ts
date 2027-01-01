@@ -69,8 +69,6 @@ export interface ManagerHomeTeam {
   logoUrl: string | null;
   /** Only when the owner moved or zoomed the symbol in team settings. */
   logoFraming?: TeamSymbolFraming;
-  /** Which drawn jumper the team wears without a picture: its turn in joining the league, from 0. */
-  jumper: number;
 }
 
 export interface ManagerHomeRecord {
@@ -147,8 +145,7 @@ export interface ManagerHomeLeague extends ManagerHomeTeam {
     required: number;
     locksAt: string | null;
   } | null;
-  /** Most recent first, finalised matchups only. */
-  /** Read only by pages opened before 2027-01-01, whose minute refresh fails without it. */
+  /** Most recent first. Read only by pages opened before 2027-01-01, whose refresh needs it. */
   form: FormResult[];
   /** Top four plus your row when you are outside it. */
   ladder: ManagerHomeLadderRow[] | null;
@@ -297,7 +294,6 @@ export async function loadManagerHome(
                 ...TEAM_SYMBOL_FRAMING_SELECT,
                 isActive: true,
                 status: true,
-                joinedAt: true,
               },
             },
           },
@@ -663,12 +659,6 @@ export async function loadManagerHome(
     const league = membership.league;
     const draft = activeSeasonDraftOf(league);
     const activeMembers = league.members.filter(isActivePrismaMembership);
-    // Everyone who ever joined counts, so a team keeps its jumper when another one leaves.
-    const jumpers = new Map(
-      [...league.members]
-        .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime() || (a.id < b.id ? -1 : 1))
-        .map((member, turn) => [member.id, turn])
-    );
 
     let status: ManagerHomeLeagueStatus;
     let record: ManagerHomeLeague['record'] = null;
@@ -727,7 +717,6 @@ export async function loadManagerHome(
             position: position + 1,
             teamName: row.teamName,
             logoUrl: row.teamLogoUrl,
-            jumper: jumpers.get(row.memberId) ?? 0,
             ...(row.teamLogoFraming ? { logoFraming: row.teamLogoFraming } : {}),
             wins: row.wins,
             losses: row.losses,
@@ -786,7 +775,6 @@ export async function loadManagerHome(
                   teamName: opponent.teamName,
                   logoUrl: opponent.teamLogoUrl,
                   ...logoFramingFields(opponent),
-                  jumper: jumpers.get(opponent.id) ?? 0,
                   record: recordByMember.get(opponent.id) ?? null,
                 }
               : null,
@@ -854,14 +842,12 @@ export async function loadManagerHome(
         involvesOpponent: opponentMatcher ? opponentMatcher.test(event.content) : false,
       })
     );
-    // The draft's own order. A member's `draftSlot` is set on joining, before any order exists.
     return {
       leagueId: league.id,
       leagueName: league.name,
       teamName: membership.teamName,
       logoUrl: membership.teamLogoUrl,
       ...logoFramingFields(membership),
-      jumper: jumpers.get(membership.id) ?? 0,
       role: membership.role === 'OWNER' ? 'commissioner' : 'manager',
       memberCount: activeMembers.length,
       maxTeams: league.settings.maxTeams,

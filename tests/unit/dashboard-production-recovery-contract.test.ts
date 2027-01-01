@@ -73,7 +73,7 @@ describe('dashboard production recovery route contract', () => {
     const dashboard =
       readRepoFile('src/components/dashboard/ModularDashboard.tsx') +
       '\n' +
-      readRepoFile('src/components/dashboard/DashboardCards.tsx');
+      readRepoFile('src/components/dashboard/LeaguesBand.tsx');
     const navigation =
       readRepoFile('src/components/navigation/MainNavigation.tsx') +
       '\n' +
@@ -85,7 +85,6 @@ describe('dashboard production recovery route contract', () => {
 
     expect(dashboard).toContain("'/api/dashboard/home'");
     expect(dashboard).toContain('Your leagues');
-    expect(dashboard).toContain('Needs you now');
     expect(dashboard).toContain('id="leagues"');
     expect(dashboard).not.toContain('League command center');
     expect(dashboard).not.toContain('statly-stadium-hero');

@@ -8,17 +8,11 @@ const LEAGUE_TIME_OPTIONS = {
   day: { weekday: 'short', hour: 'numeric', minute: '2-digit' },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 
-/** Format an instant in the league's timezone, e.g. "Sat, 3 Oct, 7:30 pm AEST" or "7:30 pm AEST". */
-export function formatLeagueTime(
-  value: string | Date,
+function formatIn(
+  date: Date,
   timeZone: string | undefined,
-  style: keyof typeof LEAGUE_TIME_OPTIONS = 'full'
+  options: Intl.DateTimeFormatOptions
 ): string {
-  const date = new Date(value);
-  const options: Intl.DateTimeFormatOptions = {
-    ...LEAGUE_TIME_OPTIONS[style],
-    timeZoneName: 'short',
-  };
   try {
     return new Intl.DateTimeFormat('en-AU', { ...options, timeZone }).format(date);
   } catch {
@@ -26,16 +20,28 @@ export function formatLeagueTime(
   }
 }
 
+/** Format an instant in the league's timezone, e.g. "Sat, 3 Oct, 7:30 pm AEST" or "7:30 pm AEST". */
+export function formatLeagueTime(
+  value: string | Date,
+  timeZone: string | undefined,
+  style: keyof typeof LEAGUE_TIME_OPTIONS = 'full'
+): string {
+  return formatIn(new Date(value), timeZone, {
+    ...LEAGUE_TIME_OPTIONS[style],
+    timeZoneName: 'short',
+  });
+}
+
+/** The day alone, e.g. "Sat 3 Oct", for a page that puts the time and its zone on the next line. */
+export function formatLeagueDate(value: string | Date, timeZone: string | undefined): string {
+  const options = { weekday: 'short', day: 'numeric', month: 'short' } as const;
+  return formatIn(new Date(value), timeZone, options).replace(',', '');
+}
+
 /** A league time inside a sentence: "Saturday 6 March at 7:30 pm AEDT", "Sunday 7 March at midday AEDT". */
 export function formatLeagueDayAndTime(value: string | Date, timeZone = 'UTC'): string {
   const date = new Date(value);
-  const options = { weekday: 'long', day: 'numeric', month: 'long' } as const;
-  let day: string;
-  try {
-    day = new Intl.DateTimeFormat('en-AU', { ...options, timeZone }).format(date);
-  } catch {
-    day = new Intl.DateTimeFormat('en-AU', { ...options, timeZone: 'UTC' }).format(date);
-  }
+  const day = formatIn(date, timeZone, { weekday: 'long', day: 'numeric', month: 'long' });
   const time = formatLeagueTime(date, timeZone, 'time')
     .replace(/^12:00\sam/, 'midnight')
     .replace(/^12:00\spm/, 'midday');
