@@ -53,7 +53,7 @@ export const rankingsPhoneLayout = {
  * The heading already says it is a percentage, so the number does not repeat the sign. From 100 up a
  * decimal says nothing and crowds the column.
  */
-export function statText(category: FantasyCategoryKey, perGame: number): string {
+function statText(category: FantasyCategoryKey, perGame: number): string {
   if (Number(perGame.toFixed(1)) >= 100) return perGame.toFixed(0);
   return formatStatValue(perGame, FANTASY_CATEGORIES[category]).replace('%', '');
 }

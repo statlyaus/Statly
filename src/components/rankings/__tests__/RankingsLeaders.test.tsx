@@ -47,15 +47,15 @@ describe('the top three above the rankings', () => {
   it('follows the position and the stat in view', () => {
     show();
     expect(leaders('Top three players by total Z')).toEqual([
-      '1AnnGEE MID9.0',
-      '2BeaGEE FWD7.0',
-      '3CatGEE MID5.0',
+      'AnnGEE MID',
+      'BeaGEE FWD',
+      'CatGEE MID',
     ]);
     press('Midfielders');
-    expect(leaders('Top three midfielders by total Z')[2]).toBe('3DotGEE MID3.0');
+    expect(leaders('Top three midfielders by total Z')[2]).toBe('DotGEE MID');
     press('All');
     press('G, Goals');
-    expect(leaders('Top three players by goals').map((text) => text?.slice(1, 4))).toEqual([
+    expect(leaders('Top three players by goals').map((text) => text?.slice(0, 3))).toEqual([
       'Bea',
       'Dot',
       'Cat',
@@ -78,7 +78,7 @@ describe('the top three above the rankings', () => {
     expect(screen.queryByRole('region', { name: /^Top three/u })).not.toBeInTheDocument();
   });
 
-  it('says fewest where a low number wins, and shows Z-scores when the table does', () => {
+  it('says fewest where a low number wins', () => {
     render(
       <NineCategoryRankingsTable
         players={players}
@@ -87,13 +87,12 @@ describe('the top three above the rankings', () => {
       />
     );
     press('G, Goals');
-    press('Z-scores');
-    expect(leaders('Top three players by fewest goals')[0]).toBe('1BeaGEE FWD+3.0');
+    expect(leaders('Top three players by fewest goals')[0]).toBe('BeaGEE FWD');
   });
 
   it('ranks without a punted stat, like the table', () => {
     show();
     press('T, punt Tackles');
-    expect(leaders('Top three players by total Z')[0]).toBe('1BeaGEE FWD3.0');
+    expect(leaders('Top three players by total Z')[0]).toBe('BeaGEE FWD');
   });
 });

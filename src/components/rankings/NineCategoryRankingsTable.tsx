@@ -40,7 +40,6 @@ import {
   activePunts,
   buildRankingsHref,
   computeWorkbenchRows,
-  formatZScore,
   minGamesOptionsFor,
   RANKINGS_WINDOW_OPTIONS,
   togglePuntedCategory,
@@ -52,7 +51,7 @@ import {
 } from './rankingsWorkbenchModel';
 import { RankingsKey } from './RankingsKey';
 import { RankingsLeaders } from './RankingsLeaders';
-import { RankingsTableRow, rankingsPhoneLayout, statText } from './RankingsTableRow';
+import { RankingsTableRow, rankingsPhoneLayout } from './RankingsTableRow';
 
 export type PlayerCategoryRanking = RankingsWorkbenchPlayer;
 
@@ -298,14 +297,6 @@ function NineCategoryRankingsTable({
         .slice(0, 3),
     [categories, dppOnly, minGames, players, positionFilter, puntedCategories, statInView]
   );
-  const leaderValue = (row: (typeof leaders)[number]): string => {
-    if (!statInView) return row.effectiveOverall.toFixed(1);
-    const stat = row.player.categories[statInView];
-    if (stat?.perGame == null || stat.zScore === null) return '';
-    return displayMode === 'zScore'
-      ? formatZScore(stat.zScore)
-      : statText(statInView, stat.perGame);
-  };
   const positionName = PLAYER_POSITION_OPTIONS.find((option) => option === positionFilter);
   const leadersTitle = `Top three ${positionName ? POSITION_NAMES[positionName].toLowerCase() : 'players'} by ${
     statInView
@@ -343,12 +334,7 @@ function NineCategoryRankingsTable({
           )}
         >
           {intro}
-          {leaders.length > 0 ? (
-            <RankingsLeaders
-              title={leadersTitle}
-              leaders={leaders.map((row) => ({ row, value: leaderValue(row) }))}
-            />
-          ) : null}
+          {leaders.length > 0 ? <RankingsLeaders title={leadersTitle} leaders={leaders} /> : null}
         </div>
       </div>
 

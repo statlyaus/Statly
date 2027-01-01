@@ -161,8 +161,7 @@ export default async function RankingsPage({
                 ? `${season} season`
                 : `${windowLabel} of each player’s ${season} season`}
               , ranked by total Z-score across{' '}
-              {selectedLeague ? `the ${selectedLeague.name} categories` : 'nine stats'}. 0 is an
-              average player.
+              {selectedLeague ? `the ${selectedLeague.name} categories` : 'nine stats'}.
             </p>
           </header>
         }
