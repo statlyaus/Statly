@@ -1,17 +1,25 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Bell } from 'lucide-react';
 
-import type { GlobalNotificationList } from '@/app/api/notifications/route';
+import type { GlobalNotificationItem, GlobalNotificationList } from '@/app/api/notifications/route';
 import {
   formatWhen,
   KIND_LABEL,
   useNotificationFeed,
   type MarkReadRequest,
 } from '@/components/league/social/useNotificationFeed';
-import { buttonStyles, focusInset } from '@/components/ui/controlStyles';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { buttonStyles, focusInset, textLinkStyles } from '@/components/ui/controlStyles';
+import { EmptyState } from '@/components/ui/EmptyState';
+import {
+  HEADER_POPOVER_GAP,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import { LAST_LEAGUE_ID_COOKIE, readCookieValue } from '@/lib/uiPreferences';
 
 function applyRead(list: GlobalNotificationList, request: MarkReadRequest): GlobalNotificationList {
   const isRead = (id: string) => 'all' in request || request.ids.includes(id);
@@ -24,11 +32,55 @@ function applyRead(list: GlobalNotificationList, request: MarkReadRequest): Glob
   };
 }
 
+/** The league whose switches the footer opens: the one on the page, then the one last opened. */
+function settingsLeague(leagues: GlobalNotificationList['leagues'], pathname: string | null) {
+  const onPage = pathname?.match(/^\/leagues\/([^/]+)/)?.[1];
+  return (
+    leagues.find(({ id }) => id === onPage) ??
+    leagues.find(({ id }) => id === readCookieValue(document.cookie, LAST_LEAGUE_ID_COOKIE)) ??
+    leagues[0]
+  );
+}
+
+function NotificationRow({ item, onOpen }: { item: GlobalNotificationItem; onOpen: () => void }) {
+  return (
+    <li>
+      <Link
+        href={item.href}
+        onClick={onOpen}
+        className={`flex gap-3 px-4 py-3 hover:bg-muted ${focusInset}`}
+      >
+        <span
+          aria-hidden="true"
+          className={`mt-1.5 size-2 shrink-0 rounded-full ${item.read ? '' : 'bg-primary'}`}
+        />
+        <span className="min-w-0 flex-1">
+          <span
+            className={`line-clamp-2 text-sm ${item.read ? 'text-muted-foreground' : 'font-semibold text-foreground'}`}
+          >
+            {item.read ? null : <span className="sr-only">Unread. </span>}
+            {item.title}
+          </span>
+          <span className="mt-0.5 flex gap-2 text-xs text-muted-foreground">
+            <span className="min-w-0 truncate">
+              {KIND_LABEL[item.kind]}
+              {item.actorTeamName ? ` from ${item.actorTeamName}` : ''} · {item.leagueName}
+            </span>
+            <span className="ml-auto shrink-0">{formatWhen(item.createdAt)}</span>
+          </span>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+/** The one bell: every league's notices, in the top bar on every signed-in Fantasy page. */
 export function GlobalNotificationBell({
   currentUserId,
 }: {
   currentUserId: string;
 }): React.JSX.Element {
+  const pathname = usePathname();
   const { open, onOpenChange, list, failed, load, markRead } = useNotificationFeed({
     url: '/api/notifications',
     currentUserId,
@@ -37,7 +89,8 @@ export function GlobalNotificationBell({
   });
   const unread = list ? list.unread + list.toReview : 0;
   const items = list ? [...list.reports, ...list.items] : [];
-  const label = unread > 0 ? `All notifications, ${unread} unread` : 'All notifications';
+  const label = unread > 0 ? `Notifications, ${unread} unread` : 'Notifications';
+  const league = open && list ? settingsLeague(list.leagues, pathname) : undefined;
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
@@ -46,7 +99,8 @@ export function GlobalNotificationBell({
         className={buttonStyles({
           variant: 'ghost',
           size: 'md',
-          className: 'relative size-11 px-0 text-foreground no-underline hover:bg-muted',
+          className:
+            'relative size-11 px-0 text-foreground no-underline hover:bg-muted aria-expanded:bg-muted',
         })}
       >
         <Bell className="size-5" aria-hidden="true" />
@@ -61,15 +115,16 @@ export function GlobalNotificationBell({
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        aria-label="All notifications"
-        className="w-[min(22rem,calc(100vw-2rem))] bg-card p-3 text-foreground"
+        gap={HEADER_POPOVER_GAP}
+        aria-label="Notifications"
+        className="flex max-h-[min(36rem,calc(100dvh-9rem))] w-96 max-w-[calc(100vw-1rem)] flex-col overflow-hidden p-0 text-foreground"
       >
-        <div className="flex items-center justify-between gap-2 pb-2">
+        <div className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-border px-4">
           <h2 className="heading-card">Notifications</h2>
           {list && list.unread > 0 ? (
             <button
               type="button"
-              className={buttonStyles({ variant: 'ghost', size: 'sm' })}
+              className={`${textLinkStyles} min-h-11 text-sm`}
               onClick={() => void markRead({ all: true })}
             >
               Mark all read
@@ -77,7 +132,7 @@ export function GlobalNotificationBell({
           ) : null}
         </div>
         {failed && !list ? (
-          <div role="alert" className="space-y-2 py-4 text-sm text-muted-foreground">
+          <div role="alert" className="space-y-3 p-4 text-sm text-muted-foreground">
             <p>Could not load notifications right now.</p>
             <button
               type="button"
@@ -88,38 +143,39 @@ export function GlobalNotificationBell({
             </button>
           </div>
         ) : !list ? (
-          <p role="status" className="py-4 text-sm text-muted-foreground">
+          <p role="status" className="p-4 text-sm text-muted-foreground">
             Loading notifications…
           </p>
         ) : items.length === 0 ? (
-          <p className="py-4 text-sm text-muted-foreground">You are all caught up.</p>
+          <EmptyState
+            className="py-8"
+            title="No notifications yet"
+            headingLevel={3}
+            message="Announcements, trade offers, waiver results, mentions and replies will show up here."
+          />
         ) : (
-          <ul className="max-h-80 divide-y divide-border overflow-y-auto">
+          <ul className="min-h-0 divide-y divide-border overflow-y-auto overscroll-contain">
             {items.map((item) => (
-              <li key={item.id}>
-                <Link
-                  href={item.href}
-                  onClick={() => {
-                    if (!item.read && item.kind !== 'REPORT') void markRead({ ids: [item.id] });
-                    onOpenChange(false);
-                  }}
-                  className={`block rounded-cut px-2 py-2.5 text-sm transition-colors hover:bg-secondary ${focusInset} ${
-                    item.read ? 'text-muted-foreground' : 'font-medium text-foreground'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span className="truncate font-semibold text-foreground">
-                      {item.read ? null : <span className="sr-only">Unread. </span>}
-                      {item.leagueName} · {KIND_LABEL[item.kind]}
-                    </span>
-                    <span className="shrink-0">{formatWhen(item.createdAt)}</span>
-                  </div>
-                  <p className="mt-0.5 line-clamp-2">{item.title}</p>
-                </Link>
-              </li>
+              <NotificationRow
+                key={item.id}
+                item={item}
+                onOpen={() => {
+                  if (!item.read && item.kind !== 'REPORT') void markRead({ ids: [item.id] });
+                  onOpenChange(false);
+                }}
+              />
             ))}
           </ul>
         )}
+        {league ? (
+          <Link
+            href={`/leagues/${encodeURIComponent(league.id)}?tab=team-settings`}
+            onClick={() => onOpenChange(false)}
+            className={`flex min-h-11 shrink-0 items-center border-t border-border px-4 text-sm font-semibold text-foreground hover:bg-muted ${focusInset}`}
+          >
+            <span className="truncate">Notification settings for {league.name}</span>
+          </Link>
+        ) : null}
       </PopoverContent>
     </Popover>
   );

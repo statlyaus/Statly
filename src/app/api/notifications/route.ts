@@ -30,6 +30,8 @@ export interface GlobalNotificationItem {
   leagueName: string;
   kind: LeagueNotificationKind;
   title: string;
+  /** Who posted, replied or mentioned. A trade names the other team in its title. */
+  actorTeamName?: string | null;
   href: string;
   createdAt: string;
   read: boolean;
@@ -43,6 +45,8 @@ export interface GlobalNotificationList {
   toReview: number;
   /** One entry for each league with reports in `toReview`. */
   reports: GlobalNotificationItem[];
+  /** The user's leagues by name. Each has its own notification switches. */
+  leagues: { id: string; name: string }[];
 }
 
 function buildNotificationHref(row: {
@@ -86,7 +90,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
 
   const recipientWhere = currentNoticesOf(userId);
-  const [unread, rows, review] = await Promise.all([
+  const [unread, rows, review, leagues] = await Promise.all([
     prisma.leagueNotification.count({
       where: { ...recipientWhere, readAt: null },
     }),
@@ -103,13 +107,24 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         readAt: true,
         createdAt: true,
         league: { select: { name: true } },
-        post: { select: { title: true } },
-        reply: { select: { postId: true, post: { select: { title: true } } } },
-        message: { select: { content: true } },
+        post: { select: { title: true, authorMember: { select: { teamName: true } } } },
+        reply: {
+          select: {
+            postId: true,
+            post: { select: { title: true } },
+            authorMember: { select: { teamName: true } },
+          },
+        },
+        message: { select: { content: true, authorMember: { select: { teamName: true } } } },
         ...MOVE_NOTICE_SELECT,
       },
     }),
     listReportsToReview(userId),
+    prisma.league.findMany({
+      where: { members: { some: { userId, isActive: true } } },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      select: { id: true, name: true },
+    }),
   ]);
 
   // Names resolve within one league at a time, as they do in that league's chat.
@@ -135,6 +150,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     title:
       moves.get(row.id)?.title ??
       buildNotificationTitle(row, mentionNames.get(row.leagueId) ?? new Map()),
+    actorTeamName: (row.message ?? row.post ?? row.reply)?.authorMember?.teamName ?? null,
     href: moves.get(row.id)?.href ?? buildNotificationHref(row),
     createdAt: row.createdAt.toISOString(),
     read: row.readAt !== null,
@@ -148,6 +164,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         items,
         toReview: review.count,
         reports: review.items,
+        leagues,
       } satisfies GlobalNotificationList,
     },
     { headers: NO_STORE }

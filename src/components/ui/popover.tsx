@@ -20,6 +20,8 @@ import { cn } from '@/lib/utils';
 
 const VIEWPORT_MARGIN = 8;
 const POPOVER_GAP = 8;
+/** The gap for a 44px control in the 64px app header, which lands the panel 8px below the header. */
+export const HEADER_POPOVER_GAP = 18;
 
 const FOCUSABLE_SELECTOR = [
   'input:not([disabled]):not([type="hidden"])',
@@ -125,6 +127,8 @@ type PopoverContentProps = HTMLAttributes<HTMLDivElement> & {
   className?: string;
   align?: 'start' | 'end';
   side?: 'bottom' | 'top';
+  /** Space between the trigger and the panel, in pixels. */
+  gap?: number;
   children: ReactNode;
 };
 
@@ -132,13 +136,14 @@ function computePopoverPosition(
   triggerRect: DOMRect,
   contentRect: DOMRect,
   align: 'start' | 'end',
-  side: 'bottom' | 'top'
+  side: 'bottom' | 'top',
+  gap: number
 ): { top: number; left: number } {
   const viewportWidth = window.innerWidth;
   const viewportHeight = window.innerHeight;
 
-  const belowTop = triggerRect.bottom + POPOVER_GAP;
-  const aboveTop = triggerRect.top - contentRect.height - POPOVER_GAP;
+  const belowTop = triggerRect.bottom + gap;
+  const aboveTop = triggerRect.top - contentRect.height - gap;
 
   let top: number;
   if (side === 'top') {
@@ -165,6 +170,7 @@ export function PopoverContent({
   className,
   align = 'start',
   side = 'bottom',
+  gap = POPOVER_GAP,
   style,
   children,
   ...props
@@ -186,10 +192,11 @@ export function PopoverContent({
         trigger.getBoundingClientRect(),
         content.getBoundingClientRect(),
         align,
-        side
+        side,
+        gap
       )
     );
-  }, [align, contentRef, side, triggerRef]);
+  }, [align, contentRef, gap, side, triggerRef]);
 
   useLayoutEffect(() => {
     if (!open) {

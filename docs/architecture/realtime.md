@@ -137,8 +137,8 @@ resolving one answers `NOT_FOUND`; if no other manager exists the case stays ope
 the report ids. Resolving closes the open reports first and then removes the content, or leaves it
 up, in one transaction: a second manager gets `CONFLICT`, and so does a removal of something already
 taken down, which leaves the report open to dismiss. A manager removing content directly closes its
-open reports too; an author deleting their own does not. No event announces a report. The league
-header's bell counts the cases for managers each time it loads (on opening the page or the bell, and
+open reports too; an author deleting their own does not. No event announces a report. The top-bar
+bell counts the cases for managers each time it loads (on each new page, on opening the bell, and
 when the tab becomes visible again).
 
 Direct messages have their own routes under `/social/conversations`, served by

@@ -84,8 +84,8 @@ describe('lockups: room to grow', () => {
     expect(read('src/components/league/social/ChatMessageRow.tsx')).toContain(
       'mt-1 flex flex-wrap gap-2 '
     );
-    const bell = read('src/components/league/social/LeagueNotificationBell.tsx');
-    expect(bell).toContain('hover:bg-secondary ${focusInset}');
+    const bell = read('src/components/navigation/GlobalNotificationBell.tsx');
+    expect(bell).toContain('hover:bg-muted ${focusInset}');
     expect(bell).not.toContain('focus-visible:ring-2');
   });
 

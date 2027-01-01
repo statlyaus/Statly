@@ -18,9 +18,12 @@ import { useLeagueSwitcher } from './useLeagueSwitcher';
 
 export default function LeagueSwitcher({
   triggerClassName,
+  panelGap,
 }: {
   /** The header bar passes its own hover fill; the white menu keeps the button's. */
   readonly triggerClassName?: string;
+  /** The header bar passes its own, which clears the bar. */
+  readonly panelGap?: number;
 } = {}) {
   const {
     leagues,
@@ -52,6 +55,7 @@ export default function LeagueSwitcher({
         </PopoverTrigger>
         <PopoverContent
           aria-label="Select league"
+          gap={panelGap}
           className="w-[min(20rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] min-w-0 p-0"
         >
           <Command>

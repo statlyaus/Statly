@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type { LeagueNotificationKind } from '@/types/social';
@@ -25,7 +26,7 @@ export function formatWhen(iso: string): string {
   });
 }
 
-/** A notification bell's list: loaded on mount, on opening and on return to the tab. */
+/** The bell's list: loaded on each new page, on opening and on return to the tab. */
 export function useNotificationFeed<List extends { items: unknown[] }>({
   url,
   currentUserId,
@@ -41,6 +42,7 @@ export function useNotificationFeed<List extends { items: unknown[] }>({
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<List | null>(null);
   const [failed, setFailed] = useState(false);
+  const pathname = usePathname();
 
   const load = useCallback(async () => {
     try {
@@ -55,8 +57,12 @@ export function useNotificationFeed<List extends { items: unknown[] }>({
     }
   }, [url, cache, currentUserId]);
 
+  // The bar outlives each page, and a page can settle what a notice is about.
   useEffect(() => {
     void load();
+  }, [load, pathname]);
+
+  useEffect(() => {
     const refreshWhenVisible = () => {
       if (document.visibilityState === 'visible') void load();
     };

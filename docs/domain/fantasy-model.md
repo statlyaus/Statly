@@ -166,13 +166,13 @@ members see who came and went. An account deletion posts only when it withdrew a
 coach left the league" because the team name is erased. A failed post is logged and leaves the
 membership change in place.
 
-New board posts reach members through the bell in the league header. The post's transaction writes
+New board posts reach members through the bell in the top bar. The post's transaction writes
 one `LeagueNotification` row per other active member whose switch is on in social notifications:
 announcements, trade discussions, or all message-board posts, which covers every category
 (`src/server/leagues/social/socialNotifications.ts`). Removing a post deletes its rows. The bell
-reads and marks them through `/api/leagues/[id]/social/notifications`, scoped to the member's
-league and season. The top-bar bell (`/api/notifications`) lists the same rows across the user's
-leagues, each limited to that league's active season. A reply notifies the post's author when
+(`/api/notifications`) lists and marks them across the user's leagues, each limited to that league's
+active season. Its footer opens the notification switches of the league on the page, or else of the
+league last opened. `/api/leagues/[id]/social/notifications` answers for one league. A reply notifies the post's author when
 "Replies to my posts" is on, never for their own reply. Removing a reply deletes its row, and removing a post deletes the rows for it
 and its replies; restoring either does not notify again.
 
@@ -201,11 +201,10 @@ Each row points at exactly one source: a post, a reply, a message, a trade event
 A coach who has blocked another gets none of these notices for what that coach writes; see
 [blocks](../architecture/realtime.md#reports-blocks-and-refused-words).
 
-For the owner and co-commissioners the league header's bell also shows one item for the reports
+For the owner and co-commissioners the bell also shows one item for each league with reports
 waiting for them ("2 reports to review"), which opens the reports page. It is counted from the open
 `SocialReport` rows and has no `LeagueNotification` row, so marking everything read leaves it; it
-goes when the reports are handled. Reports about something the manager wrote are not counted. The
-top-bar bell shows the same item for each league the coach manages. The phone app does not list them.
+goes when the reports are handled. Reports about something the manager wrote are not counted. The phone app does not list them.
 
 ## League creation defaults
 
