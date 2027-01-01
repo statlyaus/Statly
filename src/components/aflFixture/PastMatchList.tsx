@@ -10,7 +10,7 @@ import { getTeamName } from '@/lib/teamLogos';
 import { cn } from '@/lib/utils';
 import type { PastMatch } from '@/server/aflFixture/loadMatch';
 
-import { ClubGuernsey } from './ClubGuernsey';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import { matchHref } from './fixtureLinks';
 import { useFixturePreferences } from './fixturePreferences';
 import { pastRoundName } from './roundNames';
@@ -78,7 +78,7 @@ export function PastMatchList({
                 <span />
               )
             ) : (
-              <ClubGuernsey club={drawn} className={cn('w-8', meetings && held)} />
+              <SketchJumper club={drawn} className={cn('w-8', meetings && held)} />
             )}
             <span className="min-w-0">
               <span

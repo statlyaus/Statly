@@ -6,7 +6,7 @@ import { clubStyle, nameList } from '@/components/aflTradeStory/tradePageModel';
 import { focusInset } from '@/components/ui/controlStyles';
 import { preferredScrollBehavior } from '@/lib/motionPreference';
 
-import { ClubJumper } from './ClubJumper';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import type { ClubChain, ClubTrade } from './clubTradesModel';
 
 /**
@@ -108,10 +108,9 @@ export function ChainTrack({
                     className={`mt-2 flex justify-center motion-safe:transition-[scale] motion-safe:duration-300 ${on ? 'scale-110' : ''}`}
                   >
                     {names.slice(0, 2).map((name, jumper) => (
-                      <ClubJumper
+                      <SketchJumper
                         key={name}
-                        clubName={name}
-                        sizes="64px"
+                        club={name}
                         className={`w-8 sm:w-16 ${small ? 'print:w-8' : ''} ${jumper > 0 ? `-ml-5 sm:-ml-8 ${small ? 'print:-ml-5' : ''}` : ''}`}
                       />
                     ))}

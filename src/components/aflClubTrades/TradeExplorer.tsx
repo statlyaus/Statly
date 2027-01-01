@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { nameList } from '@/components/aflTradeStory/tradePageModel';
 import { buttonStyles, chipStyles, focusOutline } from '@/components/ui/controlStyles';
 
-import { ClubJumper } from './ClubJumper';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import {
   byYear,
   netText,
@@ -157,10 +157,9 @@ function TradeDetail({
         </div>
         <div className="flex flex-none">
           {names.slice(0, 3).map((name, at) => (
-            <ClubJumper
+            <SketchJumper
               key={name}
-              clubName={name}
-              sizes="96px"
+              club={name}
               className={`${names.length > 1 ? 'w-14' : 'w-16 sm:w-24'} ${at > 0 ? '-ml-4' : ''}`}
             />
           ))}

@@ -47,12 +47,12 @@ Put every item in one of three groups, and drop items that need nothing from any
 
 ```
 <The answer in one sentence: what is done or where it stands.>
-- <at most 5 short bullets, one fact each, numbers checked in step 2>
+- <at most 3 short bullets, one fact each, numbers checked in step 2>
 Waiting on: <the blocker and who holds it, or "nothing">
 Next: <You: or Me:> <the next concrete step>
 ```
 
-- Under 150 words. One line per pull request at most: number, what it does in plain words, its
+- At most 80 words, the limit `.claude/hooks/concise-reply.mjs` enforces. One line per pull request at most: number, what it does in plain words, its
   state. Link pull requests as `[statlyaus/Statly#1637](https://github.com/statlyaus/Statly/pull/1637)`.
 - No narration of what you checked. No history unless he asks why.
 - `Waiting on:` names a holder: You, Me, CI, a named session, Google. Your own running work reads

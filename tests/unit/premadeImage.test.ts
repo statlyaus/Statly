@@ -21,16 +21,16 @@ const pictures = (folder: string) =>
 
 describe('ready-sized pictures', () => {
   it('picks the smallest copy that is wide enough, then the widest there is', () => {
-    const load = (width: number) => premadeSrc('jumper', '/brand/jumpers/geelong.webp', width);
+    const load = (width: number) =>
+      premadeSrc('market', '/Assets/stories/market/stadium.webp', width);
 
-    expect(load(64)).toBe('/brand/jumpers/128/geelong.webp');
-    expect(load(128)).toBe('/brand/jumpers/128/geelong.webp');
-    expect(load(129)).toBe('/brand/jumpers/256/geelong.webp');
-    expect(load(3840)).toBe('/brand/jumpers/584/geelong.webp');
+    expect(load(320)).toBe('/Assets/stories/market/640/stadium.webp');
+    expect(load(640)).toBe('/Assets/stories/market/640/stadium.webp');
+    expect(load(641)).toBe('/Assets/stories/market/828/stadium.webp');
+    expect(load(3840)).toBe('/Assets/stories/market/1264/stadium.webp');
   });
 
   it.each([
-    ['jumper', pictures('brand/jumpers'), 18],
     [
       'market',
       ['/Assets/stories/market/stadium.webp', ...pictures('Assets/stories/market/layers')],

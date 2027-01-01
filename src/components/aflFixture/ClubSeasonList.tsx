@@ -9,7 +9,7 @@ import { venueLabel, withoutPoints } from '@/lib/aflFixtureView';
 import { cn } from '@/lib/utils';
 import type { ClubSeasonMatch } from '@/server/aflFixture/loadMatch';
 
-import { ClubGuernsey } from './ClubGuernsey';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import { matchHref } from './fixtureLinks';
 import { useFixturePreferences } from './fixturePreferences';
 import { clockTime, shortDay, useVisitorZone } from './fixtureTime';
@@ -53,7 +53,7 @@ export function ClubSeasonList({
               <span className="font-display text-sm font-semibold tabular-nums text-muted-foreground">
                 {shortRoundName(match)}
               </span>
-              <ClubGuernsey club={opponent} className="w-8 sm:w-9" />
+              <SketchJumper club={opponent} className="w-8 sm:w-9" />
               <span className="min-w-0">
                 <span className="block font-display text-base font-bold leading-tight text-foreground">
                   v&nbsp;{opponent}

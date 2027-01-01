@@ -5,14 +5,14 @@ import { badgeStyles, focusInset } from '@/components/ui/controlStyles';
 import { venueLabel, type FixtureMatchView, type MatchScore } from '@/lib/aflFixtureView';
 import { cn } from '@/lib/utils';
 
-import { ClubGuernsey } from './ClubGuernsey';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import { matchHref } from './fixtureLinks';
 import { isBehind } from './matchStatus';
 
 function Club({ club }: { readonly club: string }): ReactElement {
   return (
     <span className="flex min-w-0 flex-col items-center gap-2 text-center font-display text-xs font-bold leading-tight sm:text-xl">
-      <ClubGuernsey
+      <SketchJumper
         club={club}
         className="w-13 [filter:drop-shadow(0_0_1px_var(--foreground))] sm:w-21"
       />

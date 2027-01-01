@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 
-import { SketchJumper, SketchTeamJumper } from '@/components/fantasyHome/SketchJumper';
+import { SketchJumper, SketchTeamJumper } from '@/components/ui/SketchJumper';
 import { cn } from '@/lib/utils';
 
 const HATCH = Array.from({ length: 92 }, (_, stroke) => {

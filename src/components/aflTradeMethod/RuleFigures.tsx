@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { JumperImage } from '@/components/ui/PremadeImage';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import { cn } from '@/lib/utils';
 
 import { DAWSON_TRADE } from './dawsonExample';
@@ -17,12 +17,7 @@ const dashed = 'border-2 border-dashed border-foreground/60';
 function Jumper({ club }: { club: string }) {
   return (
     <span className="grid justify-items-center gap-1 text-sm leading-tight font-semibold">
-      <JumperImage
-        src={`/brand/jumpers/${club.toLowerCase()}.webp`}
-        sizes="64px"
-        data-illustration=""
-        className="block h-20 w-auto"
-      />
+      <SketchJumper club={club} className="w-16 [filter:drop-shadow(0_0_1px_var(--foreground))]" />
       {club}
     </span>
   );

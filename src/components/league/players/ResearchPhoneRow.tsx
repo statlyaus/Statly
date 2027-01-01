@@ -9,7 +9,7 @@ import {
   type StatDisplayBasis,
 } from '@/components/draft/playerResearchModel';
 import { phoneRow } from '@/components/players/phonePlayerRow';
-import { ClubSquare } from '@/components/ui/ClubSquare';
+import { SketchClub } from '@/components/ui/SketchClub';
 import { badgeStyles, buttonStyles, focusInset } from '@/components/ui/controlStyles';
 import { describeClubChange, describePositionChange } from '@/lib/players/positionChange';
 import { formatByeRoundsBadge, formatInjurySummary } from '@/lib/players/positionalVorp';
@@ -85,7 +85,7 @@ export function ResearchPhoneRow({
         </button>
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
           <span className={badgeStyles({ size: 'xs' })}>{player.position}</span>
-          <ClubSquare club={player.club} />
+          <SketchClub club={player.club} />
           {badges.map((label) => (
             <span key={label} className={badgeStyles({ tone: 'brand', size: 'xs', caps: false })}>
               {label}

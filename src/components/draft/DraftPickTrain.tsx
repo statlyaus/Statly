@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { CheckCircle, Circle, Clock } from 'lucide-react';
 
-import { ClubSquare } from '@/components/ui/ClubSquare';
+import { SketchClub } from '@/components/ui/SketchClub';
 import { cn } from '@/lib/utils';
 import type { DraftPickTrainState, DraftPickTrainSlot } from '@/lib/mappers/draftUiMappers';
 
@@ -214,7 +214,7 @@ export default function DraftPickTrain({
                     <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
                       <span>{slot.player.position}</span>
                       <span aria-hidden="true">/</span>
-                      <ClubSquare club={slot.player.club} />
+                      <SketchClub club={slot.player.club} />
                     </p>
                   </div>
                 </div>

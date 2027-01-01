@@ -1,4 +1,4 @@
-import { JumperImage } from '@/components/ui/PremadeImage';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import { cn } from '@/lib/utils';
 
 import { DAWSON_TRADE, type DawsonSeason, type Pool } from './dawsonExample';
@@ -90,25 +90,15 @@ export function ClubRatings({ d }: { d: DawsonSeason }) {
 
 /** Adelaide's jumper, filled from the hem up to the chance he is still wearing it. */
 function FadingJumper({ chance }: { chance: number }) {
-  const jumper = 'block h-auto w-full';
+  const jumper = 'block w-full';
   return (
     <span className="relative block w-14 lg:w-20" aria-hidden="true">
-      <JumperImage
-        src="/brand/jumpers/adelaide.webp"
-        sizes="80px"
-        data-illustration=""
-        className={cn(jumper, 'opacity-20 grayscale')}
-      />
+      <SketchJumper club="Adelaide" className={cn(jumper, 'opacity-20 grayscale')} />
       <span
         className="absolute inset-0"
         style={{ clipPath: `inset(${(1 - chance) * 100}% 0 0 0)` }}
       >
-        <JumperImage
-          src="/brand/jumpers/adelaide.webp"
-          sizes="80px"
-          data-illustration=""
-          className={jumper}
-        />
+        <SketchJumper club="Adelaide" className={jumper} />
       </span>
     </span>
   );

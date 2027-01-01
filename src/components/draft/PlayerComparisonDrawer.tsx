@@ -4,7 +4,7 @@ import React, { useEffect, useId, useMemo, useState } from 'react';
 import { Columns2, ListCheck, ListPlus, Star, X } from 'lucide-react';
 
 import { PhoneComparisonTable, phonePlayerName } from '@/components/players/PhoneComparisonTable';
-import { ClubSquare } from '@/components/ui/ClubSquare';
+import { SketchClub } from '@/components/ui/SketchClub';
 import { formatSignedZ } from '@/lib/formatters';
 import {
   badgeStyles,
@@ -302,7 +302,7 @@ export function PlayerComparisonDrawer({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <ClubSquare club={player.club} />
+          <SketchClub club={player.club} />
           <span className={badgeStyles({ tone: 'neutral', size: 'xs', caps: false })}>
             {player.position}
           </span>
