@@ -10,6 +10,8 @@ function renderGrandFinal(champion: SeasonChampion | null, winnerMemberId: strin
   const data = {
     teams: [],
     finalsTeams: 4,
+    completedRounds: [1],
+    liveRound: null,
     champion,
     finalsMatchups: [
       {
@@ -32,6 +34,30 @@ function renderGrandFinal(champion: SeasonChampion | null, winnerMemberId: strin
 }
 
 describe('StandingsFinalsBracket', () => {
+  it('calls the bracket projected, with no links, while the finals fixture has no teams', () => {
+    const data = {
+      teams: [{ memberId: 'me', teamName: 'My FC', rank: 1, wins: 2, losses: 0, draws: 0 }],
+      viewerMemberId: 'me',
+      finalsTeams: 4,
+      completedRounds: [1],
+      liveRound: null,
+      finalsMatchups: ['SF_1_V_4', 'SF_2_V_3', 'GF'].map((bracketKey) => ({
+        id: bracketKey,
+        round: 11,
+        bracketKey,
+        status: 'SCHEDULED',
+        homeMemberId: null,
+        awayMemberId: null,
+        winnerMemberId: null,
+      })),
+    } as unknown as StandingsData;
+    render(<StandingsFinalsBracket data={data} leagueId="league-1" />);
+
+    expect(screen.getByRole('heading', { name: 'Projected finals' })).toBeInTheDocument();
+    expect(screen.getByText('My FC')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('puts your team on sun among the projected qualifiers', () => {
     const data = {
       teams: [
@@ -40,14 +66,15 @@ describe('StandingsFinalsBracket', () => {
       ],
       viewerMemberId: 'me',
       finalsTeams: 2,
+      completedRounds: [1],
+      liveRound: null,
       finalsMatchups: [],
       regularSeasonRounds: 10,
     } as unknown as StandingsData;
     render(<StandingsFinalsBracket data={data} leagueId="league-1" />);
 
-    const [mine, theirs] = screen.getAllByRole('listitem');
-    expect(mine).toHaveClass('ground-sun');
-    expect(theirs).not.toHaveClass('ground-sun');
+    expect(screen.getByText('My FC').parentElement).toHaveClass('ground-sun');
+    expect(screen.getByText('Their FC').parentElement).not.toHaveClass('ground-sun');
   });
 
   it('names the higher seed as premier of a drawn Grand Final and says why', () => {

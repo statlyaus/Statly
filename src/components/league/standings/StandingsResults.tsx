@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 
 import { ResultChip, TeamMark } from '@/components/scores/MatchupScore';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { focusInset, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
+import { LiveTag } from './LiveTag';
 import {
   describeResult,
   matchCentreHref,
@@ -16,9 +17,7 @@ import {
   type TeamRoundResult,
 } from './standingsFormat';
 
-const DEFAULT_READOUT = 'Hover over, tap or focus a result to see the match.';
-
-/** Every team's result in every round. Matches with a score open in the Match Centre. */
+/** Who every team played each round and how it went. Matches with a score open in the Match Centre. */
 export function StandingsResults({
   data,
   leagueId,
@@ -26,7 +25,6 @@ export function StandingsResults({
   data: StandingsData;
   leagueId: string;
 }): React.JSX.Element {
-  const [readout, setReadout] = useState(DEFAULT_READOUT);
   const teamsById = useMemo(
     () => new Map(data.teams.map((team) => [team.memberId, team])),
     [data.teams]
@@ -43,12 +41,6 @@ export function StandingsResults({
 
   return (
     <div className="overflow-hidden">
-      <p
-        aria-live="polite"
-        className="min-h-10 border-b border-border px-4 py-2.5 text-sm text-foreground first-letter:uppercase"
-      >
-        {readout}
-      </p>
       <div
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Scrollable table needs a keyboard-scroll target.
         tabIndex={0}
@@ -65,12 +57,12 @@ export function StandingsResults({
         >
           <caption className="sr-only">Results by round for every team, in ladder order</caption>
           <thead>
-            <tr className={cn(tableStyles.headRow, 'bg-muted')}>
+            <tr className={'h-10 border-b border-border'}>
               <th
                 scope="col"
                 className={cn(
                   tableStyles.th,
-                  'sticky left-0 z-10 w-60 bg-muted py-2 pl-4 pr-2 max-md:w-36 max-md:pl-3 text-left shadow-[1px_0_0_0_var(--border)]'
+                  'sticky left-0 z-10 w-60 bg-card py-0 pl-4 pr-2 align-middle max-md:w-36 max-md:pl-3 text-left shadow-[1px_0_0_0_var(--border)]'
                 )}
               >
                 Team
@@ -79,16 +71,18 @@ export function StandingsResults({
                 <th
                   key={round.round}
                   scope="col"
-                  className={cn(tableStyles.th, 'px-1 py-2 text-center')}
+                  className={cn(tableStyles.th, 'px-1 py-0 text-center align-middle')}
                 >
-                  R{round.round}
                   {round.status === 'LIVE' ? (
-                    <span className="block text-[0.6875rem] font-bold uppercase text-status-live">
-                      Live
+                    <span className="inline-flex items-center gap-1.5">
+                      R{round.round}
+                      <LiveTag className="text-xs" />
                     </span>
                   ) : round.phase === 'FINALS' ? (
-                    <span className="block text-[0.6875rem] font-bold uppercase">Final</span>
-                  ) : null}
+                    `R${round.round} Final`
+                  ) : (
+                    `R${round.round}`
+                  )}
                 </th>
               ))}
             </tr>
@@ -99,7 +93,7 @@ export function StandingsResults({
               const rowBg = isYou ? 'ground-sun' : 'bg-card';
               const byRound = new Map(team.results.map((result) => [result.round, result]));
               return (
-                <tr key={team.memberId} className={cn(tableStyles.row, 'h-12', rowBg)}>
+                <tr key={team.memberId} className={cn(tableStyles.row, 'h-16', rowBg)}>
                   <th
                     scope="row"
                     className={cn(
@@ -108,8 +102,8 @@ export function StandingsResults({
                       rowBg
                     )}
                   >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className="w-5 text-right text-sm font-bold max-md:shrink-0 tabular-nums text-foreground">
+                    <span className="flex min-w-0 items-center gap-3 max-md:gap-2">
+                      <span className="w-5 text-right text-sm font-medium max-md:shrink-0 tabular-nums text-muted-foreground">
                         {team.rank}
                       </span>
                       <span className="max-md:hidden md:contents">
@@ -117,7 +111,7 @@ export function StandingsResults({
                           teamName={team.teamName}
                           logoUrl={team.teamLogoUrl}
                           logoFraming={team.teamLogoFraming}
-                          size="sm"
+                          size="list"
                         />
                       </span>
                       <span className="min-w-0 break-words font-semibold text-foreground max-md:leading-tight md:truncate">
@@ -132,7 +126,6 @@ export function StandingsResults({
                       <td key={round.round} className={cn(tableStyles.td, 'px-1 py-0 text-center')}>
                         {result ? (
                           <ResultCell
-                            isYou={isYou}
                             result={result}
                             label={`Round ${round.round}: ${team.teamName} ${describeResult(result, opponent?.teamName ?? null)}`}
                             opponent={opponent ?? null}
@@ -141,8 +134,6 @@ export function StandingsResults({
                                 ? matchCentreHref(leagueId, round.round, result.matchupId)
                                 : null
                             }
-                            onShow={setReadout}
-                            onHide={() => setReadout(DEFAULT_READOUT)}
                           />
                         ) : (
                           <span className="text-muted-foreground">–</span>
@@ -156,87 +147,59 @@ export function StandingsResults({
           </tbody>
         </table>
       </div>
-      <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">
-        Scores are categories won–lost. Each result opens in the Match Centre.
-      </p>
     </div>
   );
 }
 
 function ResultCell({
-  isYou,
   result,
   label,
   opponent,
   href,
-  onShow,
-  onHide,
 }: {
-  isYou: boolean;
   result: TeamRoundResult;
   label: string;
   opponent: StandingsData['teams'][number] | null;
   href: string | null;
-  onShow: (text: string) => void;
-  onHide: () => void;
 }) {
-  const content =
-    result.status === 'BYE' ? (
-      <span className="text-xs text-muted-foreground">Bye</span>
-    ) : result.result ? (
-      <span className="flex flex-col items-center gap-0.5">
-        <ResultChip result={RESULT_TO_CHIP[result.result]} className="size-5" />
-        <span className="text-[0.6875rem] tabular-nums text-muted-foreground">
-          {result.categoriesFor}–{result.categoriesAgainst}
-        </span>
-      </span>
-    ) : result.status === 'LIVE' ? (
-      <span className="flex flex-col items-center gap-0.5">
-        <span className="text-xs font-bold tabular-nums text-foreground">
-          {result.categoriesFor}–{result.categoriesAgainst}
-        </span>
-        <span className={cn('text-[0.6875rem] font-bold uppercase', !isYou && 'text-status-live')}>
-          Live
-        </span>
-      </span>
-    ) : (
-      <span className="text-xs text-muted-foreground">
-        {opponent ? (
-          // The opponent's own symbol when it has one, initials only when not (Apple, Lockups:
-          // monograms).
-          <span className="inline-flex items-center gap-1">
-            v
-            <TeamMark
-              teamName={opponent.teamName}
-              logoUrl={opponent.teamLogoUrl}
-              logoFraming={opponent.teamLogoFraming}
-              size="sm"
+  const isScored = result.result !== null || result.status === 'LIVE';
+  const content = (
+    <span aria-hidden="true" className="flex flex-col items-center gap-1 text-xs">
+      {opponent ? (
+        <TeamMark
+          teamName={opponent.teamName}
+          logoUrl={opponent.teamLogoUrl}
+          logoFraming={opponent.teamLogoFraming}
+          size="sm"
+        />
+      ) : (
+        <span className="text-muted-foreground">{result.status === 'BYE' ? 'Bye' : 'TBC'}</span>
+      )}
+      {isScored ? (
+        <span className="flex items-center gap-1 font-semibold tabular-nums text-foreground">
+          {result.result ? (
+            <ResultChip
+              result={RESULT_TO_CHIP[result.result]}
+              className="size-4 text-[0.6875rem]"
             />
-          </span>
-        ) : (
-          'TBC'
-        )}
-      </span>
-    );
-  const common = {
-    'aria-label': label,
-    onPointerEnter: () => onShow(label),
-    // A tap also fires pointerleave; only a mouse leaving clears the readout.
-    onPointerLeave: (event: React.PointerEvent) => {
-      if (event.pointerType === 'mouse') onHide();
-    },
-    onFocus: () => onShow(label),
-    onBlur: onHide,
-    className: `mx-auto flex min-h-10 w-full max-w-16 max-md:min-h-11 items-center justify-center rounded-md hover:bg-muted ${focusInset}`,
-  };
+          ) : null}
+          {result.categoriesFor}–{result.categoriesAgainst}
+        </span>
+      ) : null}
+    </span>
+  );
   return href ? (
-    <Link href={href} {...common}>
+    <Link
+      href={href}
+      aria-label={label}
+      className={`mx-auto flex min-h-14 w-full max-w-20 items-center justify-center rounded-cut hover:bg-muted ${focusInset}`}
+    >
       {content}
     </Link>
   ) : (
-    // Tapping shows the match in the readout (touch has no hover).
-    <button type="button" onClick={() => onShow(label)} {...common}>
+    <>
       {content}
-    </button>
+      <span className="sr-only">{label}</span>
+    </>
   );
 }

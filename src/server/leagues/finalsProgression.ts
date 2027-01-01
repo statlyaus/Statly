@@ -44,7 +44,7 @@ type ParticipantSource =
   | { type: 'WINNER'; bracketKey: FinalsBracketKey }
   | { type: 'LOSER'; bracketKey: FinalsBracketKey };
 
-interface BracketDefinition {
+export interface BracketDefinition {
   bracketKey: FinalsBracketKey;
   home: ParticipantSource;
   away: ParticipantSource;
@@ -65,7 +65,7 @@ const loser = (bracketKey: FinalsBracketKey): ParticipantSource => ({
   bracketKey,
 });
 
-const BRACKETS: Record<FinalsTeamCount, readonly BracketDefinition[]> = {
+export const BRACKETS: Record<FinalsTeamCount, readonly BracketDefinition[]> = {
   4: [
     { bracketKey: 'SF_1_V_4', home: seed(1), away: seed(4) },
     { bracketKey: 'SF_2_V_3', home: seed(2), away: seed(3) },

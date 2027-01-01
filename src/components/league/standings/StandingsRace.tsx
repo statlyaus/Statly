@@ -1,30 +1,17 @@
-'use client';
-
-import { useState } from 'react';
-
 import { TeamMark } from '@/components/scores/MatchupScore';
-import { focusOutline } from '@/components/ui/controlStyles';
+import { tableStyles } from '@/components/ui/controlStyles';
+import { cn } from '@/lib/utils';
 
-import { RaceReadout } from './RaceReadout';
-import { FinalsChance, FinalsDivider } from './StandingsBits';
-import { formatChance, ordinal, winsAfter, winsLabel, winsOf } from './raceFormat';
+import { FINALS_LINE, FinalsKey } from './StandingsBits';
+import { formatChance, winsOf } from './raceFormat';
 import { formatRecord, type StandingsData } from './standingsFormat';
 
 const GRID =
-  'grid grid-cols-[1.5rem_minmax(0,6.5rem)_minmax(0,1fr)_3.5rem] gap-x-2 px-2 sm:grid-cols-[2rem_minmax(0,12rem)_minmax(0,1fr)_6rem] sm:gap-x-3';
+  'grid grid-cols-[1.25rem_2rem_minmax(0,1fr)_3rem] items-center gap-x-3 px-4 md:grid-cols-[1.25rem_2rem_11rem_4rem_minmax(0,1fr)_3.5rem] md:px-5';
 
-/**
- * Race to finals: every team's wins on one scale, in ladder order, with the finals cut-off, the
- * range of final wins the simulations expect, and each team's chance of making finals. Plotting
- * wins (not ladder position) shows the real gaps between teams.
- */
+/** Every team's wins on one scale, in ladder order, with the average it finishes on in the finals simulations. */
 export function StandingsRace({ data }: { data: StandingsData }): React.JSX.Element {
-  const [activeId, setActiveId] = useState<string | null>(data.viewerMemberId);
-  const rounds = data.completedRounds;
-  const latest = rounds.at(-1) ?? null;
-  const previous = rounds.at(-2) ?? null;
-
-  if (latest === null) {
+  if (data.completedRounds.length === 0) {
     return (
       <p className="px-5 py-6 text-sm text-muted-foreground">
         The race to finals starts once the first round is final.
@@ -34,226 +21,120 @@ export function StandingsRace({ data }: { data: StandingsData }): React.JSX.Elem
 
   const scaleMax = Math.max(
     data.regularSeasonRounds,
-    ...data.teams.map((team) => team.finals?.winsHigh ?? winsOf(team)),
+    ...data.teams.map((team) => team.finals?.projectedWins ?? winsOf(team)),
     1
   );
-  const step = scaleMax <= 8 ? 2 : scaleMax <= 25 ? 5 : 10;
+  const step = scaleMax <= 8 ? 1 : scaleMax <= 25 ? 5 : 10;
   const ticks = Array.from({ length: Math.floor(scaleMax / step) + 1 }, (_, index) => index * step);
-  const position = (value: number) => `${(value / scaleMax) * 100}%`;
-  const cutoffTeam = data.finalsTeams > 0 ? data.teams[data.finalsTeams - 1] : null;
-  const cutoffWins = cutoffTeam ? winsOf(cutoffTeam) : null;
-  const roundsLeft = Math.max(0, data.regularSeasonRounds - rounds.length);
-  const teamsById = new Map(data.teams.map((team) => [team.memberId, team]));
-  const active = data.teams.find((team) => team.memberId === activeId) ?? null;
+  const share = (value: number) => `${(value / scaleMax) * 100}%`;
   const hasOdds = data.teams.some((team) => team.finals !== null);
+  const hasLikelyWins = data.teams.some((team) => (team.finals?.projectedWins ?? 0) > winsOf(team));
+  const hasFinalsLine = data.finalsTeams > 0 && data.finalsTeams < data.teams.length;
+  const heading = cn(tableStyles.th, 'p-0');
 
   return (
-    <section aria-labelledby="standings-race-heading" className="overflow-hidden">
-      <header className="border-b border-border px-4 py-3">
-        <h3 id="standings-race-heading" className="heading-card text-foreground">
-          Race to finals
-        </h3>
-        <p className="text-sm text-muted-foreground">
-          Wins after round {latest}
-          {data.finalsTeams > 0 ? ` · top ${data.finalsTeams} make finals` : ''}
-          {roundsLeft > 0 ? ` · ${roundsLeft} ${roundsLeft === 1 ? 'round' : 'rounds'} left` : ''}
-        </p>
-      </header>
-
-      <p
-        aria-live="polite"
-        className="min-h-11 border-b border-border bg-muted px-4 py-2.5 text-sm text-foreground"
-      >
-        {active ? (
-          <RaceReadout team={active} data={data} teamsById={teamsById} />
-        ) : (
-          'Select a team to see its race.'
-        )}
-      </p>
-
-      <div className="px-2 py-3 sm:px-4">
-        <div className={`${GRID} items-end pb-1`}>
-          <span className="text-right text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            #
-          </span>
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Team
-          </span>
-          <span className="relative h-5" aria-hidden="true">
-            {ticks.map((tick) => (
-              <span
-                key={tick}
-                className="absolute -translate-x-1/2 text-xs font-semibold tabular-nums text-muted-foreground"
-                style={{ left: position(tick) }}
-              >
-                {tick}
-              </span>
-            ))}
-          </span>
-          <span className="text-right text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {hasOdds ? 'Finals' : 'W–L'}
-          </span>
-        </div>
-
-        <ol>
-          {data.teams.map((team) => {
-            const wins = winsOf(team);
-            const before = previous !== null ? winsAfter(team, previous) : null;
-            const isYou = team.memberId === data.viewerMemberId;
-            const isActive = team.memberId === activeId;
-            const finals = team.finals;
-            const record = formatRecord(team.wins, team.losses, team.draws);
-            const chance = formatChance(finals);
-            const dotColour = isActive ? 'bg-foreground' : 'bg-muted-foreground';
-            const bandColour = isYou || isActive ? 'bg-foreground/20' : 'bg-foreground/10';
-            return (
-              <li key={team.memberId}>
-                {data.finalsTeams > 0 && team.rank === data.finalsTeams + 1 ? (
-                  <FinalsDivider className="py-1.5" />
-                ) : null}
-                <button
-                  type="button"
-                  aria-pressed={isActive}
-                  aria-label={`${team.rank}. ${team.teamName}${isYou ? ' (your team)' : ''}, ${winsLabel(wins)}, ${record}${finals ? `, finals chance ${chance}` : ''}`}
-                  onClick={() => setActiveId(team.memberId)}
-                  onFocus={() => setActiveId(team.memberId)}
-                  className={`${GRID} min-h-12 w-full items-center rounded-md text-left ${focusOutline} ${
-                    isYou
-                      ? `ground-sun ${isActive ? 'ring-2 ring-inset ring-foreground' : ''}`
-                      : isActive
-                        ? 'bg-accent'
-                        : 'hover:bg-muted'
-                  }`}
-                >
-                  <span className="text-right font-sans text-base font-bold tabular-nums text-foreground">
-                    {team.rank}
-                  </span>
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className="hidden sm:inline-flex">
-                      <TeamMark
-                        teamName={team.teamName}
-                        logoUrl={team.teamLogoUrl}
-                        logoFraming={team.teamLogoFraming}
-                        size="sm"
-                      />
-                    </span>
-                    <span className="min-w-0">
-                      <span
-                        className={`block break-words text-sm md:truncate text-foreground ${isYou || isActive ? 'font-semibold' : ''}`}
-                      >
-                        {team.teamName}
-                      </span>
-                      <span className="block text-xs tabular-nums text-muted-foreground">
-                        {record}
-                      </span>
-                    </span>
-                  </span>
-                  <span className="relative min-h-8 self-stretch" aria-hidden="true">
-                    {ticks.map((tick) => (
-                      <span
-                        key={tick}
-                        className="absolute inset-y-0 w-px bg-border"
-                        style={{ left: position(tick) }}
-                      />
-                    ))}
-                    {cutoffWins !== null ? (
-                      <span
-                        className="absolute inset-y-0 -translate-x-1/2 border-l-2 border-dashed border-foreground"
-                        style={{ left: position(cutoffWins) }}
-                      />
-                    ) : null}
-                    {/* Where the simulations expect this team to finish, in wins */}
-                    {finals && finals.gamesLeft > 0 && finals.winsHigh > wins ? (
-                      <>
-                        <span
-                          className={`absolute top-1/2 h-2.5 -translate-y-1/2 ${bandColour}`}
-                          style={{
-                            left: position(wins),
-                            width: `${((finals.winsHigh - wins) / scaleMax) * 100}%`,
-                          }}
-                        />
-                        <span
-                          className="absolute top-1/2 h-3.5 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground/45"
-                          style={{ left: position(finals.projectedWins) }}
-                        />
-                      </>
-                    ) : null}
-                    {before !== null && before !== wins ? (
-                      <>
-                        <span
-                          className="absolute top-1/2 h-0.5 -translate-y-1/2 bg-foreground/30"
-                          style={{
-                            left: position(Math.min(before, wins)),
-                            width: `${(Math.abs(wins - before) / scaleMax) * 100}%`,
-                          }}
-                        />
-                        <span
-                          className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-foreground/35 bg-card"
-                          style={{ left: position(before) }}
-                        />
-                      </>
-                    ) : null}
-                    <span
-                      className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 ${
-                        isYou
-                          ? 'size-3.5 rotate-45 border-2 border-foreground bg-foreground ring-2 ring-card'
-                          : `size-4 rounded-full ring-2 ring-card ${dotColour}`
-                      }`}
-                      style={{ left: position(wins) }}
-                    />
-                  </span>
-                  {finals ? (
-                    <FinalsChance finals={finals} />
-                  ) : (
-                    <span className="text-right text-sm font-semibold tabular-nums text-foreground">
-                      {record}
-                    </span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
+    <div>
+      <div aria-hidden="true" className={cn(GRID, 'h-10 border-b border-border')}>
+        <span className={cn(heading, 'text-right')}>#</span>
+        <span className={cn(heading, 'col-span-2')}>Team</span>
+        <span className={cn(heading, 'text-right max-md:hidden')}>W–L–D</span>
+        <span className="relative mx-3 h-4 max-md:hidden">
+          {ticks.map((tick) => (
+            <span
+              key={tick}
+              className={cn(heading, 'absolute -translate-x-1/2 tabular-nums')}
+              style={{ left: share(tick) }}
+            >
+              {tick}
+            </span>
+          ))}
+        </span>
+        {hasOdds ? <span className={cn(heading, 'text-right')}>Finals</span> : null}
       </div>
 
-      <footer className="space-y-1.5 border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
-        <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className="size-2.5 rotate-45 border border-foreground bg-foreground"
-            />
-            Your team
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className="size-2.5 rounded-full border-2 border-foreground/35 bg-card"
-            />
-            {previous !== null ? `After round ${previous}` : 'Previous round'}
-          </span>
-          {hasOdds && roundsLeft > 0 ? (
-            <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="relative h-2.5 w-6 bg-foreground/10">
-                <span className="absolute inset-y-[-2px] left-1/2 w-0.5 rounded-full bg-foreground/45" />
+      <ol>
+        {data.teams.map((team) => {
+          const wins = winsOf(team);
+          const isYou = team.memberId === data.viewerMemberId;
+          const likely = team.finals?.projectedWins ?? wins;
+          return (
+            <li
+              key={team.memberId}
+              className={cn(
+                GRID,
+                tableStyles.row,
+                'min-h-12 py-2 text-sm text-foreground md:py-0',
+                isYou && 'ground-sun',
+                hasFinalsLine && team.rank === data.finalsTeams && FINALS_LINE
+              )}
+            >
+              <span className="text-right font-medium tabular-nums text-muted-foreground max-md:row-span-2">
+                {team.rank}
               </span>
-              Likely final wins (tick: average)
-            </span>
-          ) : null}
-          {cutoffWins !== null ? (
-            <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="h-3 border-l-2 border-dashed border-foreground" />
-              {ordinal(data.finalsTeams)} place now ({winsLabel(cutoffWins)})
-            </span>
-          ) : null}
-        </p>
-        {hasOdds ? (
-          <p>
-            Finals chances come from simulating the remaining games 5,000 times, weighting each game
-            by the teams&apos; category win rates. A draw counts as half a win.
-          </p>
+              <span className="max-md:row-span-2">
+                <TeamMark
+                  teamName={team.teamName}
+                  logoUrl={team.teamLogoUrl}
+                  logoFraming={team.teamLogoFraming}
+                  size="list"
+                />
+              </span>
+              <span className="min-w-0 font-semibold leading-tight wrap-anywhere">
+                {team.teamName}
+                {isYou ? <span className="sr-only"> (your team)</span> : null}
+              </span>
+              <span className="text-right font-semibold tabular-nums max-md:sr-only">
+                <span className="sr-only">Record </span>
+                {formatRecord(team.wins, team.losses, team.draws)}
+              </span>
+              <span
+                aria-hidden="true"
+                className="relative h-3 max-md:col-start-3 max-md:row-start-2 max-md:mt-1.5 md:mx-3 md:h-12"
+              >
+                {ticks.map((tick) => (
+                  <span
+                    key={tick}
+                    className="absolute inset-y-0 w-px bg-border max-md:hidden"
+                    style={{ left: share(tick) }}
+                  />
+                ))}
+                <span
+                  className="absolute left-0 top-1/2 h-3 -translate-y-1/2 bg-primary/25 md:h-5"
+                  style={{ width: share(likely) }}
+                />
+                <span
+                  className="absolute left-0 top-1/2 h-3 -translate-y-1/2 bg-primary md:h-5"
+                  style={{ width: share(wins) }}
+                />
+              </span>
+              {hasOdds ? (
+                <span className="text-right font-semibold tabular-nums max-md:col-start-4 max-md:row-span-2 max-md:row-start-1">
+                  <span className="sr-only">Finals chance </span>
+                  {formatChance(team.finals)}
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+
+      <p className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-border px-4 py-3 text-xs text-muted-foreground md:px-5">
+        <span className="flex items-center gap-2">
+          <span aria-hidden="true" className="size-2.5 bg-primary" />
+          Wins
+        </span>
+        {hasLikelyWins ? (
+          <span className="flex items-center gap-2">
+            <span aria-hidden="true" className="size-2.5 bg-primary/25" />
+            Likely wins
+          </span>
         ) : null}
-      </footer>
-    </section>
+        {hasFinalsLine ? (
+          <span>
+            <FinalsKey teams={data.finalsTeams} />
+          </span>
+        ) : null}
+      </p>
+    </div>
   );
 }

@@ -71,8 +71,8 @@ export function LeagueStandingsPanel({
         leagueId={leagueId}
       />
     ) : null;
-  // These two are made of their own cards, so they sit under the views instead of inside the card.
-  const hasOwnCards = view === 'finals' || view === 'past';
+  // Past seasons is made of its own cards, so they sit under the views instead of inside the card.
+  const hasOwnCards = view === 'past';
 
   return (
     <section className="space-y-4" aria-labelledby="league-standings-heading">

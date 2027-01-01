@@ -422,57 +422,44 @@ describe('LeagueStandingsPanel', () => {
     expect(document.getElementById(rows[1]!.getAttribute('aria-controls')!)).toBeInTheDocument();
   });
 
-  it('shows the race to finals on a wins scale, with a readout per team', async () => {
+  it('shows every team in the race with its finals chance and no explaining text', async () => {
     render(<Standings league={league} members={members} currentUserId="user-1" />);
     await ladderTable();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Race' }));
 
-    expect(screen.getByRole('heading', { name: 'Race to finals' })).toBeInTheDocument();
-    const you = screen.getByRole('button', { name: /Robbo Rockers \(your team\), 1 win/ });
-    expect(you).toHaveAttribute('aria-pressed', 'true');
-    expect(you).toHaveAccessibleName(/finals chance (\d+%|In|Out|>99%|<1%)$/);
-    expect(
-      screen.getByText(/chance of finals|finals place clinched|out of the finals race/, {
-        selector: 'p[aria-live] span',
-      })
-    ).toBeInTheDocument();
-
-    const delta = screen.getByRole('button', { name: /Delta Dogs, 0 wins/ });
-    fireEvent.click(delta);
-    expect(delta).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText(/Delta Dogs/, { selector: 'p[aria-live] span' })).toBeInTheDocument();
-    expect(screen.queryByText(/behind 2nd|in the finals places/)).not.toBeInTheDocument();
+    const teams = within(screen.getByRole('tabpanel')).getAllByRole('listitem');
+    expect(teams).toHaveLength(history.teams.length);
+    const you = teams.find((row) => row.textContent?.includes('Robbo Rockers'))!;
+    expect(you).toHaveClass('ground-sun');
+    expect(you).toHaveTextContent(/\(your team\)Record 1–1Finals chance (\d+%|In|Out|>99%|<1%)$/);
+    expect(screen.queryByText(/behind|in the finals places|simulating/)).not.toBeInTheDocument();
   });
 
-  it('shows every result in the results grid with a readout', async () => {
+  it('shows every result with the opponent, and opens it in the Match Centre', async () => {
     render(<Standings league={league} members={members} currentUserId="user-1" />);
     await ladderTable();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Results' }));
 
-    const cell = screen.getByRole('link', {
-      name: 'Round 1: Gamma United won 5–4 v Delta Dogs',
-    });
-    fireEvent.focus(cell);
     expect(
-      screen.getByText('Round 1: Gamma United won 5–4 v Delta Dogs', { selector: 'p' })
-    ).toBeInTheDocument();
+      screen.getByRole('link', { name: 'Round 1: Gamma United won 5–4 v Delta Dogs' })
+    ).toHaveTextContent(/^W.*5–4$/);
     expect(
       screen.getByRole('link', { name: 'Round 1: Robbo Rockers lost 3–6 v Alpha FC' })
     ).toHaveAttribute('href', '/leagues/league-1?tab=matchups&round=1');
+    expect(screen.queryByText(/Hover over|Each result opens/)).not.toBeInTheDocument();
   });
 
-  it('shows projected finals qualifiers before finals start and the bracket + Premier once finals are played', async () => {
+  it('shows the projected bracket before finals start, then the results and the Premier', async () => {
     render(<Standings league={league} members={members} currentUserId="user-1" />);
     await ladderTable();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Finals' }));
-    expect(
-      screen.getByRole('heading', { name: 'Projected top 2 finals qualifiers' })
-    ).toBeInTheDocument();
-    expect(screen.getByText('#1 Alpha FC')).toBeInTheDocument();
-    expect(screen.getByText('#2 Robbo Rockers')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Projected finals' })).toBeInTheDocument();
+    const semis = within(screen.getByRole('list', { name: 'Semi Finals' }));
+    expect(semis.getByText('Alpha FC')).toBeInTheDocument();
+    expect(semis.getByText('Robbo Rockers')).toBeInTheDocument();
 
     authenticatedFetchMock.mockImplementationOnce(() =>
       Promise.resolve({
@@ -512,10 +499,10 @@ describe('LeagueStandingsPanel', () => {
     fireEvent.click(finalsTabs[1]!);
 
     expect(screen.getByText('League Premier')).toBeInTheDocument();
-    expect(screen.getByText('Grand Final')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open round' })).toHaveAttribute(
+    const grandFinals = screen.getAllByRole('list', { name: 'Grand Final' });
+    expect(within(grandFinals[1]!).getByRole('link')).toHaveAttribute(
       'href',
-      '/leagues/league-2?tab=matchups&round=12'
+      '/leagues/league-2?tab=matchups&round=12&matchup=gf-1'
     );
   });
 

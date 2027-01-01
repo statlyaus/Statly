@@ -54,8 +54,7 @@ describe('StandingsResults', () => {
         '/leagues/league-1?tab=matchups&round=1&matchup=m-1'
       );
     }
-    expect(
-      screen.getByRole('button', { name: 'Round 2: Alpha plays v Bravo' })
-    ).toBeInTheDocument();
+    expect(screen.getByText('Round 2: Alpha plays v Bravo')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Round 2/ })).not.toBeInTheDocument();
   });
 });
