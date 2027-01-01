@@ -1,10 +1,11 @@
 'use client';
 
-import { memo, useMemo, useState, type ReactElement } from 'react';
+import { memo, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Search, Star, X } from 'lucide-react';
 
 import { ClubSquare } from '@/components/ui/ClubSquare';
 import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { cn } from '@/lib/utils';
 import {
   getEffectiveOverall,
@@ -30,6 +31,8 @@ interface PracticeDraftPlayerPoolProps {
   inspectedPlayer: PracticeDraftPlayer | null;
   inspectedPlayerId: string | null;
   filteredPlayers: PracticeDraftPlayer[];
+  /** Players nobody has drafted yet, before any filter. */
+  availableCount: number;
   visibleLimit: number;
   allClubs: string[];
   search: string;
@@ -49,6 +52,7 @@ interface PracticeDraftPlayerPoolProps {
   onPositionFilterChange: (pos: PositionFilter) => void;
   onClubFilterChange: (club: string) => void;
   onHideUnrankedChange: (hide: boolean) => void;
+  onClearFilters: () => void;
   onSortKeyChange: (key: SortKey) => void;
   onToggleUseCheatSheetOrder: () => void;
   onToggleInspectPlayer: (playerId: string | null) => void;
@@ -63,6 +67,7 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
   inspectedPlayer,
   inspectedPlayerId,
   filteredPlayers,
+  availableCount,
   visibleLimit,
   allClubs,
   search,
@@ -82,6 +87,7 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
   onPositionFilterChange,
   onClubFilterChange,
   onHideUnrankedChange,
+  onClearFilters,
   onSortKeyChange,
   onToggleUseCheatSheetOrder,
   onToggleInspectPlayer,
@@ -94,6 +100,15 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
   const [sortReversed, setSortReversed] = useState(false);
   const isCheatSheetOrder = useCheatSheetOrder && cheatSheetIds.length > 0 && sortKey === 'rank';
   const isReversed = sortReversed && !isCheatSheetOrder;
+
+  const hasFilters =
+    search.trim() !== '' || positionFilter !== 'ALL' || clubFilter !== 'ALL' || hideUnranked;
+  const countRef = useRef<HTMLParagraphElement>(null);
+  const handleClearFilters = () => {
+    onClearFilters();
+    // The button goes once nothing is filtered, so keyboard focus moves to the new count.
+    countRef.current?.focus();
+  };
 
   const totalLabel = `${categories.length}-Cat Z`;
   // Hitouts get a column of their own unless the league scores them.
@@ -290,214 +305,244 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
         </button>
       </div>
 
-      {/* Sortable player table, one column a category */}
-      <div className="-mr-3 mt-3 max-h-[60vh] overflow-auto [scrollbar-gutter:stable]">
-        <table className="w-full min-w-[840px] text-left text-xs">
-          <thead className="sticky top-0 z-10 border-b border-border bg-card text-xs text-muted-foreground">
-            <tr>
-              <th scope="col" className="py-2 pr-2">
-                #
-              </th>
-              <th scope="col" className="py-2 pr-2">
-                Player
-              </th>
-              <th scope="col" className="py-2 pr-2">
-                Pos
-              </th>
-              <th scope="col" className="py-2 pr-2">
-                Bye
-              </th>
-              {columns.map((col) => {
-                const isPuntedCol = puntedCategories.includes(col.key as PracticeCategoryKey);
-                const isSorted = sortKey === col.key && !isCheatSheetOrder;
-                // Best first is lowest first where the lowest wins.
-                const isAscending = isReversed !== Boolean(col.lowWins);
-                return (
-                  <th
-                    key={col.key}
-                    scope="col"
-                    aria-sort={isSorted ? (isAscending ? 'ascending' : 'descending') : undefined}
-                    className="py-2 pr-1.5 text-right"
-                  >
-                    <button
-                      type="button"
-                      title={`Sort by ${col.title}`}
-                      onClick={() => handleSort(col.key)}
-                      className={buttonStyles({
-                        variant: 'outline',
-                        size: 'sm',
-                        className: `h-auto gap-1 whitespace-nowrap border-0 bg-transparent px-1 py-0.5 text-xs ${
-                          sortKey === col.key
-                            ? 'font-bold text-foreground underline'
-                            : 'font-normal text-muted-foreground'
-                        } ${isPuntedCol ? 'line-through' : ''}`,
-                      })}
+      <div className="mt-2 flex min-h-8 items-center gap-3 text-xs text-muted-foreground max-md:min-h-11">
+        <p ref={countRef} tabIndex={-1} className="tabular-nums">
+          {hasFilters
+            ? `${filteredPlayers.length} of ${availableCount} players`
+            : `${availableCount} players`}
+        </p>
+        {hasFilters && filteredPlayers.length > 0 ? (
+          <button
+            type="button"
+            onClick={handleClearFilters}
+            className={buttonStyles({ size: 'sm' })}
+          >
+            <X className="size-4" aria-hidden="true" />
+            Clear filters
+          </button>
+        ) : null}
+      </div>
+
+      {hasFilters && filteredPlayers.length === 0 ? (
+        <EmptyState
+          message="No players match your filters."
+          action={
+            <button type="button" onClick={handleClearFilters} className={buttonStyles()}>
+              Clear filters
+            </button>
+          }
+        />
+      ) : (
+        <div className="-mr-3 mt-2 max-h-[60vh] overflow-auto [scrollbar-gutter:stable]">
+          <table className="w-full min-w-[840px] text-left text-xs">
+            <thead className="sticky top-0 z-10 border-b border-border bg-card text-xs text-muted-foreground">
+              <tr>
+                <th scope="col" className="py-2 pr-2">
+                  #
+                </th>
+                <th scope="col" className="py-2 pr-2">
+                  Player
+                </th>
+                <th scope="col" className="py-2 pr-2">
+                  Pos
+                </th>
+                <th scope="col" className="py-2 pr-2">
+                  Bye
+                </th>
+                {columns.map((col) => {
+                  const isPuntedCol = puntedCategories.includes(col.key as PracticeCategoryKey);
+                  const isSorted = sortKey === col.key && !isCheatSheetOrder;
+                  // Best first is lowest first where the lowest wins.
+                  const isAscending = isReversed !== Boolean(col.lowWins);
+                  return (
+                    <th
+                      key={col.key}
+                      scope="col"
+                      aria-sort={isSorted ? (isAscending ? 'ascending' : 'descending') : undefined}
+                      className="py-2 pr-1.5 text-right"
                     >
-                      {col.label}
-                      {isSorted ? <span aria-hidden="true">{isAscending ? '▲' : '▼'}</span> : null}
-                    </button>
-                  </th>
-                );
-              })}
-              <th
-                scope="col"
-                className="sticky right-0 z-20 bg-card py-2 pl-2 pr-4 text-right shadow-[-1px_0_0_0_var(--border)]"
-              >
-                Action
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {orderedPlayers.slice(0, visibleLimit).map((player) => {
-              const fitCheck = checkUserRosterFit(player.position);
-              const isQueued = queueIds.includes(player.id);
-              const isInspected = inspectedPlayerId === player.id;
-              const effZ = getEffectiveOverall(player, puntedCategories);
-              const overallColor =
-                effZ === null
-                  ? 'text-muted-foreground'
-                  : effZ >= 6
-                    ? 'font-bold text-success'
-                    : effZ >= 0
-                      ? 'font-semibold text-foreground'
-                      : 'text-muted-foreground';
-              return (
-                <tr
-                  key={player.id}
-                  className={`group ${isInspected ? 'bg-muted' : 'hover:bg-muted'} ${
-                    !fitCheck.allowed ? 'opacity-50' : ''
-                  }`}
+                      <button
+                        type="button"
+                        title={`Sort by ${col.title}`}
+                        onClick={() => handleSort(col.key)}
+                        className={buttonStyles({
+                          variant: 'outline',
+                          size: 'sm',
+                          className: `h-auto gap-1 whitespace-nowrap border-0 bg-transparent px-1 py-0.5 text-xs ${
+                            sortKey === col.key
+                              ? 'font-bold text-foreground underline'
+                              : 'font-normal text-muted-foreground'
+                          } ${isPuntedCol ? 'line-through' : ''}`,
+                        })}
+                      >
+                        {col.label}
+                        {isSorted ? (
+                          <span aria-hidden="true">{isAscending ? '▲' : '▼'}</span>
+                        ) : null}
+                      </button>
+                    </th>
+                  );
+                })}
+                <th
+                  scope="col"
+                  className="sticky right-0 z-20 bg-card py-2 pl-2 pr-4 text-right shadow-[-1px_0_0_0_var(--border)]"
                 >
-                  <td className="py-2 pr-2 tabular-nums text-muted-foreground">{player.rank}</td>
-                  <td className="py-2 pr-2">
-                    <button
-                      type="button"
-                      onClick={() => onToggleInspectPlayer(isInspected ? null : player.id)}
-                      className={buttonStyles({
-                        variant: 'outline',
-                        size: 'sm',
-                        className: 'h-auto border-0 bg-transparent p-0 text-left',
-                      })}
-                    >
-                      <ClubSquare club={player.club} />
-                      <span className="font-semibold text-foreground hover:underline">
-                        {player.name}
-                      </span>
-                    </button>
-                  </td>
-                  <td className="py-2 pr-2">
-                    <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold">
-                      {player.position}
-                    </span>
-                  </td>
-                  <td className="py-2 pr-2 text-xs tabular-nums text-muted-foreground">
-                    {formatByeRounds(player.byeRounds)}
-                  </td>
-                  <td className={`py-2 pr-1.5 text-right tabular-nums ${overallColor}`}>
-                    {formatOverall(effZ)}
-                  </td>
-                  <td className="py-2 pr-1.5 text-right tabular-nums text-muted-foreground">
-                    {player.games || '—'}
-                  </td>
-                  <td className="py-2 pr-1.5 text-right font-medium tabular-nums">
-                    {formatStat(player.perGame?.disposals)}
-                  </td>
-                  {categories.map((cat) => {
-                    const isPunted = puntedCategories.includes(cat.key);
-                    return (
-                      <td key={cat.key} className="py-2 pr-1.5 text-right tabular-nums">
-                        <span className={zBadgeClass(player.categoryZ?.[cat.key], isPunted)}>
-                          {formatStat(player.perGame?.[cat.key])}
-                        </span>
-                      </td>
-                    );
-                  })}
-                  {showHitouts ? (
-                    <td className="py-2 pr-1.5 text-right tabular-nums text-muted-foreground">
-                      {formatStat(player.perGame?.hitouts)}
-                    </td>
-                  ) : null}
-                  <td
-                    className={`sticky right-0 z-[1] py-2 pl-2 pr-4 text-right shadow-[-1px_0_0_0_var(--border)] ${
-                      isInspected ? 'bg-muted' : 'bg-card group-hover:bg-muted'
+                  Action
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {orderedPlayers.slice(0, visibleLimit).map((player) => {
+                const fitCheck = checkUserRosterFit(player.position);
+                const isQueued = queueIds.includes(player.id);
+                const isInspected = inspectedPlayerId === player.id;
+                const effZ = getEffectiveOverall(player, puntedCategories);
+                const overallColor =
+                  effZ === null
+                    ? 'text-muted-foreground'
+                    : effZ >= 6
+                      ? 'font-bold text-success'
+                      : effZ >= 0
+                        ? 'font-semibold text-foreground'
+                        : 'text-muted-foreground';
+                return (
+                  <tr
+                    key={player.id}
+                    className={`group ${isInspected ? 'bg-muted' : 'hover:bg-muted'} ${
+                      !fitCheck.allowed ? 'opacity-50' : ''
                     }`}
                   >
-                    <div className="inline-flex items-center gap-1">
+                    <td className="py-2 pr-2 tabular-nums text-muted-foreground">{player.rank}</td>
+                    <td className="py-2 pr-2">
                       <button
                         type="button"
-                        onClick={() => onToggleCheatSheet(player.id)}
-                        aria-label={
-                          cheatSheetIds.includes(player.id)
-                            ? `Remove ${player.name} from cheat sheet`
-                            : `Save ${player.name} to cheat sheet`
-                        }
-                        title={
-                          cheatSheetIds.includes(player.id)
-                            ? 'Saved on your Cheat Sheet'
-                            : 'Save to your Cheat Sheet'
-                        }
+                        onClick={() => onToggleInspectPlayer(isInspected ? null : player.id)}
                         className={buttonStyles({
-                          variant: cheatSheetIds.includes(player.id) ? 'primary' : 'outline',
+                          variant: 'outline',
                           size: 'sm',
+                          className: 'h-auto border-0 bg-transparent p-0 text-left',
                         })}
                       >
-                        <Star className="size-3.5" aria-hidden="true" />
+                        <ClubSquare club={player.club} />
+                        <span className="font-semibold text-foreground hover:underline">
+                          {player.name}
+                        </span>
                       </button>
-                      <button
-                        type="button"
-                        disabled={!isQueued && !fitCheck.allowed}
-                        onClick={() => onToggleQueue(player.id)}
-                        title={
-                          isQueued
-                            ? 'Remove from queue'
-                            : !fitCheck.allowed
+                    </td>
+                    <td className="py-2 pr-2">
+                      <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold">
+                        {player.position}
+                      </span>
+                    </td>
+                    <td className="py-2 pr-2 text-xs tabular-nums text-muted-foreground">
+                      {formatByeRounds(player.byeRounds)}
+                    </td>
+                    <td className={`py-2 pr-1.5 text-right tabular-nums ${overallColor}`}>
+                      {formatOverall(effZ)}
+                    </td>
+                    <td className="py-2 pr-1.5 text-right tabular-nums text-muted-foreground">
+                      {player.games || '—'}
+                    </td>
+                    <td className="py-2 pr-1.5 text-right font-medium tabular-nums">
+                      {formatStat(player.perGame?.disposals)}
+                    </td>
+                    {categories.map((cat) => {
+                      const isPunted = puntedCategories.includes(cat.key);
+                      return (
+                        <td key={cat.key} className="py-2 pr-1.5 text-right tabular-nums">
+                          <span className={zBadgeClass(player.categoryZ?.[cat.key], isPunted)}>
+                            {formatStat(player.perGame?.[cat.key])}
+                          </span>
+                        </td>
+                      );
+                    })}
+                    {showHitouts ? (
+                      <td className="py-2 pr-1.5 text-right tabular-nums text-muted-foreground">
+                        {formatStat(player.perGame?.hitouts)}
+                      </td>
+                    ) : null}
+                    <td
+                      className={`sticky right-0 z-[1] py-2 pl-2 pr-4 text-right shadow-[-1px_0_0_0_var(--border)] ${
+                        isInspected ? 'bg-muted' : 'bg-card group-hover:bg-muted'
+                      }`}
+                    >
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => onToggleCheatSheet(player.id)}
+                          aria-label={
+                            cheatSheetIds.includes(player.id)
+                              ? `Remove ${player.name} from cheat sheet`
+                              : `Save ${player.name} to cheat sheet`
+                          }
+                          title={
+                            cheatSheetIds.includes(player.id)
+                              ? 'Saved on your Cheat Sheet'
+                              : 'Save to your Cheat Sheet'
+                          }
+                          className={buttonStyles({
+                            variant: cheatSheetIds.includes(player.id) ? 'primary' : 'outline',
+                            size: 'sm',
+                          })}
+                        >
+                          <Star className="size-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!isQueued && !fitCheck.allowed}
+                          onClick={() => onToggleQueue(player.id)}
+                          title={
+                            isQueued
+                              ? 'Remove from queue'
+                              : !fitCheck.allowed
+                                ? fitCheck.reason
+                                : 'Add to queue'
+                          }
+                          className={buttonStyles({
+                            variant: isQueued ? 'primary' : 'outline',
+                            size: 'sm',
+                          })}
+                        >
+                          {isQueued ? 'Queued' : '+Q'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!isUserTurn || !fitCheck.allowed}
+                          title={
+                            !fitCheck.allowed
                               ? fitCheck.reason
-                              : 'Add to queue'
-                        }
-                        className={buttonStyles({
-                          variant: isQueued ? 'primary' : 'outline',
-                          size: 'sm',
-                        })}
-                      >
-                        {isQueued ? 'Queued' : '+Q'}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!isUserTurn || !fitCheck.allowed}
-                        title={
-                          !fitCheck.allowed
-                            ? fitCheck.reason
-                            : !isUserTurn
-                              ? 'Wait for your turn'
-                              : userRosterAllocation?.benchFull &&
-                                  userRosterAllocation.unfilledPositions.length > 0 &&
-                                  !userRosterAllocation.unfilledPositions.some((pos) =>
-                                    positionSuitsSlot(player.position, pos)
-                                  )
-                                ? `Draft ${player.name} (shifts a dual-position player to open a spot)`
-                                : `Draft ${player.name}`
-                        }
-                        onClick={() => onDraftPlayer(player)}
-                        className={buttonStyles({ variant: 'primary', size: 'sm' })}
-                      >
-                        {fitCheck.allowed ? 'Draft' : 'No spot'}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                              : !isUserTurn
+                                ? 'Wait for your turn'
+                                : userRosterAllocation?.benchFull &&
+                                    userRosterAllocation.unfilledPositions.length > 0 &&
+                                    !userRosterAllocation.unfilledPositions.some((pos) =>
+                                      positionSuitsSlot(player.position, pos)
+                                    )
+                                  ? `Draft ${player.name} (shifts a dual-position player to open a spot)`
+                                  : `Draft ${player.name}`
+                          }
+                          onClick={() => onDraftPlayer(player)}
+                          className={buttonStyles({ variant: 'primary', size: 'sm' })}
+                        >
+                          {fitCheck.allowed ? 'Draft' : 'No spot'}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
 
-        {filteredPlayers.length > visibleLimit && (
-          <div className="mt-3 text-center">
-            <button type="button" onClick={onShowMore} className={buttonStyles()}>
-              Show more ({filteredPlayers.length - visibleLimit} remaining)
-            </button>
-          </div>
-        )}
-      </div>
+          {filteredPlayers.length > visibleLimit && (
+            <div className="mt-3 text-center">
+              <button type="button" onClick={onShowMore} className={buttonStyles()}>
+                Show more ({filteredPlayers.length - visibleLimit} remaining)
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 });

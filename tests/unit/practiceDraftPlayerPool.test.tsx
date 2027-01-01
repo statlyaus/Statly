@@ -58,6 +58,45 @@ describe('practice draft player pool', () => {
     expect(draftButton('Player 5')).toBeDisabled();
   });
 
+  it('clears every filter at once and keeps the sort', () => {
+    render(<PracticeDraftWorkspace players={players} statsSeason={2026} />);
+    fireEvent.change(screen.getByLabelText('Your draft position'), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start practice draft' }));
+    const clear = () => screen.queryByRole('button', { name: 'Clear filters' });
+    const count = () => screen.getByText(/^(\d+ of )?\d+ players$/);
+    expect(clear()).not.toBeInTheDocument();
+    expect(count()).toHaveTextContent('200 players');
+
+    fireEvent.click(screen.getByRole('button', { name: 'G' }));
+    fireEvent.click(screen.getByRole('button', { name: 'RUC' }));
+    fireEvent.change(screen.getByLabelText('Filter by AFL club'), { target: { value: 'Carlton' } });
+    fireEvent.click(screen.getByLabelText('Ranked only'));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Player 2' } });
+    expect(count()).toHaveTextContent('3 of 200 players');
+
+    fireEvent.click(clear()!);
+    expect(count()).toHaveTextContent('200 players');
+    expect(count()).toHaveFocus();
+    expect(clear()).not.toBeInTheDocument();
+    expect(screen.getByRole('searchbox')).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'ALL' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('Filter by AFL club')).toHaveValue('ALL');
+    expect(screen.getByLabelText('Ranked only')).not.toBeChecked();
+    expect(screen.getByRole('columnheader', { name: 'G' })).toHaveAttribute('aria-sort');
+  });
+
+  it('offers the way back when no player matches', () => {
+    render(<PracticeDraftWorkspace players={players} statsSeason={2026} />);
+    fireEvent.change(screen.getByLabelText('Your draft position'), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start practice draft' }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'nobody' } });
+    expect(screen.getByText('No players match your filters.')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(poolRow('Player 50')).toBeInTheDocument();
+  });
+
   it('marks a position full once the squad has no room for it', () => {
     render(<PracticeDraftWorkspace players={players} statsSeason={2026} />);
     fireEvent.change(screen.getByLabelText('Your draft position'), { target: { value: '1' } });
@@ -143,6 +182,14 @@ describe('practice draft player pool', () => {
       start();
       expect(order()).toEqual(['Ash', 'Bo', 'Cam', 'Dee']);
       expect(sorted()).toEqual([['9-Cat Z▼', 'descending']]);
+    });
+
+    it('starts the next draft with every player showing', () => {
+      fireEvent.click(screen.getByLabelText('Ranked only'));
+      expect(order()).toEqual(['Ash', 'Bo', 'Cam']);
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      start();
+      expect(order()).toEqual(['Ash', 'Bo', 'Cam', 'Dee']);
     });
 
     it('never reverses your own cheat sheet', () => {
