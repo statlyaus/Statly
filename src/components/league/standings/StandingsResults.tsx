@@ -39,7 +39,7 @@ export function StandingsResults({
     <section aria-labelledby="results-round-heading">
       <header className="flex items-center justify-between gap-4 border-b border-border px-6 py-3.5 max-md:px-3 max-md:py-2.5">
         <div className="flex items-center gap-3" aria-live="polite">
-          <h3 id="results-round-heading" className="heading-card text-[1.375rem] text-foreground">
+          <h3 id="results-round-heading" className="heading-card text-foreground">
             Round {shown.round}
           </h3>
           {shown.status === 'LIVE' ? <LiveTag /> : null}

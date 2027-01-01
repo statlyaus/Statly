@@ -1,8 +1,8 @@
 'use client';
 
-import { ChevronDown } from 'lucide-react';
 import { useId, useState } from 'react';
 
+import { DisclosureChevron } from '@/components/ui/Disclosure';
 import { buttonStyles, focusInset } from '@/components/ui/controlStyles';
 import { ordinal } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
@@ -89,12 +89,9 @@ export function StandingsResultRow({
           className={cn(ROW, 'cursor-pointer text-left hover:bg-muted/50', focusInset)}
         >
           {teams}
-          <ChevronDown
-            aria-hidden="true"
-            className={cn(
-              'size-5 max-md:col-start-2 max-md:size-4 max-md:justify-self-center',
-              isOpen && 'rotate-180'
-            )}
+          <DisclosureChevron
+            open={isOpen}
+            className="size-5 max-md:col-start-2 max-md:size-4 max-md:justify-self-center"
           />
         </button>
       ) : (
