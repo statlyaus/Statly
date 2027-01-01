@@ -7,7 +7,6 @@ import Image, { type ImageProps } from 'next/image';
  * as the original. Scripts/design/premade-image-sizes.mjs makes them; a test holds the two together.
  */
 export const PREMADE_WIDTHS = {
-  jumper: [128, 256, 384, 584],
   market: [640, 828, 1080, 1264],
 } as const;
 
@@ -29,24 +28,4 @@ export function PremadeImage({
   ...props
 }: Omit<ImageProps, 'src' | 'alt' | 'loader'> & { set: PremadeSet; src: string }) {
   return <Image {...props} loader={({ src, width }) => premadeSrc(set, src, width)} alt="" />;
-}
-
-/**
- * A painted jumper from /public/brand/jumpers. It hangs beside its club's name, so it has no alt text.
- * It loads with the page, not on scroll, so a page printed from the top has every jumper. It loads
- * last, at low priority, which also stops React from preloading each one.
- */
-export function JumperImage(
-  props: Omit<ImageProps, 'src' | 'alt' | 'width' | 'height' | 'loader'> & { src: string }
-) {
-  return (
-    <PremadeImage
-      loading="eager"
-      fetchPriority={props.preload ? undefined : 'low'}
-      {...props}
-      set="jumper"
-      width={584}
-      height={1058}
-    />
-  );
 }

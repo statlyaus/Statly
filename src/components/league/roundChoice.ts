@@ -10,7 +10,11 @@ export interface RoundChoice {
 /** The round and matchup in the address bar. None is the current round and the viewer's own matchup. */
 export function readRoundChoice(): RoundChoice {
   if (typeof window === 'undefined') return {};
-  const params = new URLSearchParams(window.location.search);
+  return toRoundChoice(new URLSearchParams(window.location.search));
+}
+
+/** The same choice from any address, such as the one the server was asked for. */
+export function toRoundChoice(params: Pick<URLSearchParams, 'get'>): RoundChoice {
   const round = Number(params.get('round'));
   if (!Number.isSafeInteger(round) || round <= 0) return {};
   const matchupId = params.get('matchup');

@@ -18,6 +18,17 @@ import {
 } from './leagueTabModel';
 import { useLeagueSocialUnread } from './useLeagueSocialUnread';
 
+const SELF_LOADING_TABS: ReadonlySet<TabType> = new Set([
+  'matchups',
+  'lineup',
+  'standings',
+  'players',
+  'waivers',
+]);
+
+/** Longer than this and the tab opens anyway, with its loading box. */
+const PANEL_CODE_WAIT_MS = 200;
+
 interface UseLeagueTabsOptions {
   league: League;
   members: LeagueMember[];
@@ -48,10 +59,19 @@ export function useLeagueTabs({
   const { isAdmin, canAccessCompetitionRules } = access;
   const [activeTab, setActiveTab] = useState<TabType>(
     () =>
-      getLeagueTabFromSearch(initialTab ?? requestedTab, canAccessCompetitionRules) ?? 'overview'
+      getLeagueTabFromSearch(requestedTab ?? initialTab ?? null, canAccessCompetitionRules) ??
+      'overview'
   );
   const socialUnread = useLeagueSocialUnread(league.id, currentUserId);
   const hasReconciledUrl = useRef(false);
+  // The tab asked for last, so a slower one does not open over it.
+  const requestedTabRef = useRef<TabType | null>(null);
+  useEffect(
+    () => () => {
+      requestedTabRef.current = null;
+    },
+    []
+  );
 
   const selectedPlayerId = searchParams?.get('playerId') ?? null;
   const selectedPlayerOwnerMemberId = searchParams?.get('ownerMemberId') ?? null;
@@ -69,16 +89,33 @@ export function useLeagueTabs({
   }, [canAccessCompetitionRules, initialTab, requestedTab]);
 
   const handleTabChange = (tabId: TabType) => {
-    void preloadLeagueTab(tabId);
+    requestedTabRef.current = tabId;
+    const preloaded = preloadLeagueTab(tabId);
+    const newUrl = `${pathname}?tab=${tabId}`;
     // Chat, Posts and Activity live on the league social page, one view each.
     const socialView = SOCIAL_PAGE_VIEWS[tabId as keyof typeof SOCIAL_PAGE_VIEWS];
     if (socialView !== undefined) {
       router.push(getSocialTabHref(league.id, tabId as keyof typeof SOCIAL_PAGE_VIEWS));
       return;
     }
-    setActiveTab(tabId);
-    const newUrl = `${pathname}?tab=${tabId}`;
-    router.push(newUrl, { scroll: false });
+    if (!SELF_LOADING_TABS.has(tabId)) {
+      setActiveTab(tabId);
+      router.push(newUrl, { scroll: false });
+      return;
+    }
+    const open = () => {
+      const { pathname: openPage, search } = window.location;
+      if (requestedTabRef.current !== tabId || openPage !== pathname) return;
+      setActiveTab(tabId);
+      // The open tab again is not another step for Back.
+      if (`${openPage}${search}` === newUrl) window.history.replaceState(null, '', newUrl);
+      else window.history.pushState(null, '', newUrl);
+    };
+    // Waits briefly for the panel's code, so the tab opens without a loading box in between.
+    void Promise.race([
+      preloaded,
+      new Promise((resolve) => setTimeout(resolve, PANEL_CODE_WAIT_MS)),
+    ]).then(open);
   };
 
   const [tradeBadgeCount, setTradeBadgeCount] = useState<number>(() =>

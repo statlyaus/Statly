@@ -4,9 +4,8 @@ import { AlertTriangle } from 'lucide-react';
 import { useId } from 'react';
 import type React from 'react';
 
-import { GuernseyIcon } from '@/components/league/myteam/FieldArt';
+import { SketchJumper } from '@/components/ui/SketchJumper';
 import { alertStyles, buttonStyles, focusOutline } from '@/components/ui/controlStyles';
-import { guernseyFor } from '@/lib/clubGuernseys';
 import { getTeamAbbreviation } from '@/lib/teamLogos';
 import type { TradePlayerDto, TradeRulesDto } from '@/server/leagues/trades/tradeContracts';
 
@@ -167,7 +166,7 @@ function PlayerList({
       <ul className="space-y-1.5">
         {players.map((player) => (
           <li key={player.id} className="flex min-w-0 items-center gap-2">
-            <GuernseyIcon guernsey={guernseyFor(player.club)} className="h-6 w-5 shrink-0" />
+            <SketchJumper club={player.club} className="w-5" />
             <span className="min-w-0">
               <span className="block truncate font-bold max-md:whitespace-normal max-md:break-words">
                 {player.name}

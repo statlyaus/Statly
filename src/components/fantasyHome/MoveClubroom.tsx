@@ -5,7 +5,7 @@ import {
   PremiershipCup,
   WoodenSpoon,
 } from '@/components/fantasyHome/MoveSketches';
-import { SketchTeamJumper } from '@/components/fantasyHome/SketchJumper';
+import { SketchTeamJumper } from '@/components/ui/SketchJumper';
 import type { ParsedMigrationSlot } from '@/lib/leagues/migrationImport';
 import { cn } from '@/lib/utils';
 

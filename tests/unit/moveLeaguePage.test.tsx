@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { metadata } from '@/app/move-your-league/page';
 import { NEW_LEAGUE_TEAM_COUNTS } from '@/app/(app)/leagues/new/useNewLeagueForm';
-import { SketchTeamJumper } from '@/components/fantasyHome/SketchJumper';
+import { SketchTeamJumper } from '@/components/ui/SketchJumper';
 import { MOST_TEAMS, MoveLeaguePage } from '@/components/fantasyHome/MoveLeaguePage';
 import { decodeMigrationImportHash } from '@/lib/leagues/migrationImportHash';
 

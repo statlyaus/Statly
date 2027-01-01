@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type SVGProps } from 'react';
 
 import { guernseyFor, type Guernsey } from '@/lib/clubGuernseys';
 import { getTeamName } from '@/lib/teamLogos';
@@ -102,16 +102,23 @@ const TEAM_COLOURS = [
   ['var(--brand-tint)', 'var(--brand-cobalt)'],
 ] as const;
 
-/** A club's jumper in pen and coloured pencil, beside the club's name. Give it a width. */
+/**
+ * A club's jumper in pen and coloured pencil: the one way Statly draws a club's jumper (owner,
+ * 2027-01-01). It always sits beside the club's written name, so a screen reader skips it. Give it a
+ * width, and `--jumper-pen` below 1 for a finer line where it is drawn poster size. A name that is no
+ * AFL club gets a plain grey one.
+ */
 export function SketchJumper({
   club,
-  className,
-}: {
-  readonly club: string;
-  readonly className: string;
-}) {
-  const marks = DESIGNS[getTeamName(club)] ?? DESIGNS[club] ?? [];
-  return <PencilJumper colours={guernseyFor(club)} marks={marks} className={className} />;
+  ...props
+}: SVGProps<SVGSVGElement> & { readonly club: string | null | undefined }) {
+  return (
+    <PencilJumper
+      {...props}
+      colours={guernseyFor(club)}
+      marks={DESIGNS[getTeamName(club ?? '')] ?? []}
+    />
+  );
 }
 
 /** A fantasy team's jumper. No two places in a league of up to 18 share one. */
@@ -134,21 +141,22 @@ function PencilJumper({
   colours,
   marks,
   className,
-}: {
+  ...props
+}: SVGProps<SVGSVGElement> & {
   readonly colours: Pick<Guernsey, 'base' | 'trim' | 'accent'>;
   readonly marks: readonly Mark[];
-  readonly className: string;
 }) {
   const id = useId();
   return (
     <svg
+      {...props}
       viewBox="0 0 40 52"
       aria-hidden="true"
       data-illustration=""
       fill="none"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={cn('h-auto flex-none text-foreground', className)}
+      className={cn('h-auto flex-none', className)}
     >
       <clipPath id={`${id}-body`}>
         <path d={BODY} />
@@ -160,6 +168,8 @@ function PencilJumper({
       {/* The colour sits a touch off the line, as it does when it is put down by hand. */}
       <g transform="translate(0.5 0.4)">
         <g clipPath={`url(#${id}-body)`}>
+          {/* Its own paper, so it is the same jumper on cobalt, grass and white. */}
+          <rect width="40" height="52" fill="var(--brand-stone)" />
           <g mask={`url(#${id}-pencil)`}>
             <rect width="40" height="52" fill={colours.base} />
             {marks.map(([colour, path, width]) => {
@@ -173,8 +183,18 @@ function PencilJumper({
           </g>
         </g>
       </g>
-      <path d={PEN} stroke="currentColor" strokeWidth="1.1" strokeLinecap="butt" />
-      <path d={SECOND_PASS} stroke="currentColor" strokeWidth="0.7" opacity="0.6" />
+      <path
+        d={PEN}
+        stroke="var(--brand-ink)"
+        strokeLinecap="butt"
+        style={{ strokeWidth: 'calc(1.1px * var(--jumper-pen, 1))' }}
+      />
+      <path
+        d={SECOND_PASS}
+        stroke="var(--brand-ink)"
+        opacity="0.6"
+        style={{ strokeWidth: 'calc(0.7px * var(--jumper-pen, 1))' }}
+      />
     </svg>
   );
 }

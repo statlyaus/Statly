@@ -19,11 +19,14 @@ import { buttonStyles, focusInset } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { ordinal } from '@/lib/formatters';
 
+import { usePageData } from '../usePageData';
 import { useLiveRefresh } from './useLiveRefresh';
 
 interface LeagueStandingsPanelProps {
   leagueId: string;
   currentUserId?: string;
+  /** The standings read with the page. Without them the panel asks. */
+  initialData?: StandingsData | null;
 }
 
 const VIEWS: Array<{ id: StandingsView; label: string }> = [
@@ -39,8 +42,13 @@ function scrollTabIntoView(tab: HTMLElement) {
   tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
-export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStandingsPanelProps) {
-  const [data, setData] = useState<StandingsData | null>(null);
+export function LeagueStandingsPanel({
+  leagueId,
+  currentUserId,
+  initialData: pageData,
+}: LeagueStandingsPanelProps) {
+  const initialData = usePageData(pageData);
+  const [data, setData] = useState<StandingsData | null>(initialData);
   const [message, setMessage] = useState<string | null>(null);
   const chosenView = readStandingsView(useSearchParams());
   // Only the latest request may update the page, so a slow one cannot bring back older scores.
@@ -77,8 +85,8 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
     [leagueId, currentUserId]
   );
   useEffect(() => {
-    void loadStandings();
-  }, [loadStandings]);
+    if (!initialData) void loadStandings();
+  }, [initialData, loadStandings]);
   useLiveRefresh(Boolean(data?.liveRound), () => void loadStandings({ background: true }));
 
   // The panel can move to a league that has no past seasons.

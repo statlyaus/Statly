@@ -37,7 +37,7 @@ describe('LeagueTabs deferred panel architecture', () => {
     expect(source).toContain('onPointerEnter={() => void preloadLeagueTab(tab.id)}');
     expect(source).toContain('onPointerDown={() => void preloadLeagueTab(tab.id)}');
     expect(source).toContain("event.key === 'Enter' || event.key === ' '");
-    expect(source).toContain('void preloadLeagueTab(tabId);');
+    expect(source).toContain('const preloaded = preloadLeagueTab(tabId);');
     expect(source).not.toContain('onFocus={() => void preloadLeagueTab');
   });
 

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type { LineupAssignment } from '../matchups/lineupBuilderTypes';
+import { usePageData } from '../usePageData';
 import { readRoundChoice, writeRoundChoice } from '../roundChoice';
 import {
   FIELD_COLLAPSED_KEY,
@@ -33,6 +34,15 @@ const toPlacement = ({ playerId, slot, slotIndex }: LineupAssignment) => ({
   slotIndex,
 });
 
+function readFieldCollapsed(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(FIELD_COLLAPSED_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 const roundInUrl = () => String(readRoundChoice().round ?? 'next');
 
 const isOpen = (data: MyTeamData | null): boolean =>
@@ -44,38 +54,39 @@ export function useMyTeamLineup({
   currentUserId,
   timeZone,
   onUnsavedChange,
+  initialData: pageData,
 }: {
   leagueId: string;
   currentUserId?: string;
   timeZone?: string;
   /** Told how many changes are not confirmed, so the league page can ask before leaving. */
   onUnsavedChange?: (changes: number) => void;
+  /** The round in the address, read with the page. Without it the panel asks for it. */
+  initialData?: MyTeamData | null;
 }) {
+  const initialData = usePageData(pageData);
   const [requestedRound, setRequestedRound] = useState<string>(roundInUrl);
   // A link or Back can change the address while the panel stays open. The league page has already asked
   // about unconfirmed changes by then.
   const search = useSearchParams()?.toString();
   useEffect(() => setRequestedRound(roundInUrl()), [search]);
-  const [data, setData] = useState<MyTeamData | null>(null);
+  const [data, setData] = useState<MyTeamData | null>(initialData);
+  // The round the page's own data answers, until another is asked for.
+  const answeredRoundRef = useRef(initialData ? requestedRound : null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [assignments, setAssignments] = useState<LineupAssignment[]>([]);
+  const [isLoading, setIsLoading] = useState(initialData === null);
+  const [assignments, setAssignments] = useState<LineupAssignment[]>(() =>
+    toAssignments(initialData?.players ?? [])
+  );
   const [selection, setSelection] = useState<Selection | null>(null);
   const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' });
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [reloadKey, setReloadKey] = useState(0);
-  // Phones can fold the field away; remembered per browser. The panel renders client-side after
-  // loading, so reading storage up front cannot cause a hydration mismatch.
-  const [fieldCollapsed, setFieldCollapsed] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      return window.localStorage.getItem(FIELD_COLLAPSED_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  });
+  // Phones can fold the field away; remembered per browser, which the server cannot read.
+  const [fieldCollapsed, setFieldCollapsed] = useState(() => !initialData && readFieldCollapsed());
+  useEffect(() => setFieldCollapsed(readFieldCollapsed()), []);
   /** The lineup as saved, or the default the team gets if nothing changes. */
-  const [baseline, setBaseline] = useState<LineupAssignment[]>([]);
+  const [baseline, setBaseline] = useState<LineupAssignment[]>(assignments);
   const saveControllerRef = useRef<AbortController | null>(null);
   /** Unconfirmed moves as they stand now, for a reload that must not lose them. */
   const movesRef = useRef<{
@@ -96,6 +107,8 @@ export function useMyTeamLineup({
   }, [data]);
 
   useEffect(() => {
+    if (answeredRoundRef.current === requestedRound && reloadKey === 0) return;
+    answeredRoundRef.current = null;
     const controller = new AbortController();
     setIsLoading(true);
     setLoadError(null);
