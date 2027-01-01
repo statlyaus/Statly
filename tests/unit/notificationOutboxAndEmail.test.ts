@@ -23,11 +23,8 @@ vi.mock('@/lib/firebaseAdmin', () => ({
 }));
 
 import { markPostNotificationsRead } from '@/server/leagues/social/socialNotifications';
-import {
-  dispatchPendingEmailNotifications,
-  enqueueEmailNotification,
-  renderStatlyEmail,
-} from '@/server/notifications/emailDispatcher';
+import { dispatchPendingEmailNotifications } from '@/server/notifications/emailDispatcher';
+import { enqueueEmailNotification, renderStatlyEmail } from '@/server/notifications/emailOutbox';
 import {
   createUnsubscribeToken,
   verifyUnsubscribeToken,

@@ -80,6 +80,20 @@ describe('describeMoveNotices', () => {
     });
   });
 
+  it.each([
+    ['PENDING_ADMIN_REVIEW', 'Pies and Cats agreed to a trade. It needs your decision', 'review'],
+    ['REJECTED', 'The trade between Pies and Cats no longer needs your decision', 'history'],
+  ] as const)('tells a commissioner outside a %s trade: %s', async (status, title, view) => {
+    const row = tradeRow(
+      { eventType: 'ACCEPTED', nextStatus: 'PENDING_ADMIN_REVIEW' },
+      { status, currentOffer: { recipientMemberId: 'me' } }
+    );
+    expect(await describeOne({ ...row, recipientMemberId: 'commissioner' })).toEqual({
+      title,
+      href: `/leagues/league%201?tab=trades&tradeView=${view}&tradeId=trade-1`,
+    });
+  });
+
   it('says how a waiver claim ended, with the reason when it missed', async () => {
     const href = '/leagues/league%201?tab=waivers';
     expect(

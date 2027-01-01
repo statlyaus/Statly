@@ -4,7 +4,7 @@ import type { LeagueNotificationKind } from '@/types/social';
 
 import type { NotificationItem } from './notificationsTypes';
 
-export const KIND_LABELS: Record<LeagueNotificationKind, string> = {
+const KIND_LABELS: Record<LeagueNotificationKind, string> = {
   ANNOUNCEMENT: 'Announcement',
   TRADE_TALK: 'New trade post',
   BOARD_POST: 'New post',
@@ -14,6 +14,10 @@ export const KIND_LABELS: Record<LeagueNotificationKind, string> = {
   WAIVER: 'Waivers',
   REPORT: 'Report to review',
 };
+
+/** The server can name a kind added after this build was made. */
+export const kindLabel = (kind: string): string =>
+  KIND_LABELS[kind as LeagueNotificationKind] ?? 'League update';
 
 /** Where a notice opens in the app. The server names the page on the site. */
 export function noticeHref({ href }: Pick<NotificationItem, 'href'>): Href {

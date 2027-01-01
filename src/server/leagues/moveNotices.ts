@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { isPushEnabledForSettings, notifyOrSkip } from '@/server/notifications/pushOutbox';
 
-import { isActivePrismaMembership } from './activeMembership';
+import { isActivePrismaMembership, leagueManagerUserIds } from './activeMembership';
 
 // No `server-only` import: the waiver run imports this, and the browser-test fixtures load the
 // waiver run outside Next.
@@ -12,6 +12,8 @@ import { isActivePrismaMembership } from './activeMembership';
 
 const RECIPIENT_SELECT = {
   id: true,
+  userId: true,
+  isCoCommissioner: true,
   isActive: true,
   status: true,
   notificationSettingsJson: true,
@@ -25,9 +27,10 @@ const wantsNotice = (member: Recipient, key: 'tradePush' | 'waiverPush'): boolea
   isPushEnabledForSettings(member.notificationSettingsJson, key);
 
 /**
- * Tells the two teams of a trade about each new step in it, never the coach who took the step. Runs
- * in the transaction that writes the events, and never fails it. The coach who acted has seen the
- * trade, so their own unread notices for it are marked read.
+ * Tells the two teams of a trade about each new step in it, never the coach who took the step, and
+ * the commissioners when it starts to wait for their decision. Runs in the transaction that writes
+ * the events, and never fails it. The coach who acted has seen the trade, so their own unread
+ * notices for it are marked read, as are the commissioners' once the decision is made.
  */
 export async function writeTradeNotices(
   tx: Prisma.TransactionClient,
@@ -50,11 +53,16 @@ async function insertTradeNotices(
       threadId: true,
       actorMemberId: true,
       eventType: true,
+      previousStatus: true,
+      nextStatus: true,
       reasonCode: true,
       thread: {
         select: {
           leagueId: true,
           seasonId: true,
+          memberOneId: true,
+          memberTwoId: true,
+          league: { select: { ownerId: true } },
           memberOne: { select: RECIPIENT_SELECT },
           memberTwo: { select: RECIPIENT_SELECT },
         },
@@ -62,30 +70,65 @@ async function insertTradeNotices(
     },
   });
 
-  for (const { actorMemberId, threadId } of events) {
-    if (!actorMemberId) continue;
+  for (const { actorMemberId, threadId, previousStatus, thread } of events) {
+    const done: Prisma.LeagueNotificationWhereInput[] = [
+      ...(actorMemberId ? [{ recipientMemberId: actorMemberId }] : []),
+      ...(previousStatus === 'PENDING_ADMIN_REVIEW'
+        ? [{ recipientMemberId: { notIn: [thread.memberOneId, thread.memberTwoId] } }]
+        : []),
+    ];
+    if (done.length === 0) continue;
     await tx.leagueNotification.updateMany({
-      where: { recipientMemberId: actorMemberId, readAt: null, tradeEvent: { threadId } },
+      where: { OR: done, readAt: null, tradeEvent: { threadId } },
       data: { readAt: new Date() },
     });
   }
 
-  const data = events.flatMap(({ id, actorMemberId, eventType, reasonCode, thread }) => {
+  const data: Prisma.LeagueNotificationCreateManyInput[] = [];
+  for (const event of events) {
+    const { id, actorMemberId, eventType, reasonCode, thread } = event;
     // One veto of several changes nothing for the two teams, and nor does the vote replacing a
     // commissioner who cannot decide their own trade. The bell shows only the active season.
-    if (eventType === 'VETO_CAST') return [];
-    if (reasonCode === 'REVIEW_MOVED_TO_VETO' || reasonCode === 'SEASON_ENDED') return [];
-    return [thread.memberOne, thread.memberTwo]
-      .filter((member) => member.id !== actorMemberId && wantsNotice(member, 'tradePush'))
-      .map((member) => ({
+    if (eventType === 'VETO_CAST') continue;
+    if (reasonCode === 'REVIEW_MOVED_TO_VETO' || reasonCode === 'SEASON_ENDED') continue;
+    const recipients: Recipient[] = [thread.memberOne, thread.memberTwo];
+    if (eventType === 'ACCEPTED' && event.nextStatus === 'PENDING_ADMIN_REVIEW') {
+      recipients.push(...(await listTradeReviewers(tx, thread)));
+    }
+    for (const member of recipients) {
+      if (member.id === actorMemberId || !wantsNotice(member, 'tradePush')) continue;
+      data.push({
         leagueId: thread.leagueId,
         seasonId: thread.seasonId,
         recipientMemberId: member.id,
-        kind: 'TRADE' as const,
+        kind: 'TRADE',
         tradeEventId: id,
-      }));
-  });
+      });
+    }
+  }
   if (data.length > 0) await tx.leagueNotification.createMany({ data, skipDuplicates: true });
+}
+
+/** The commissioners who can decide the trade: a team in it never decides its own. */
+export async function listTradeReviewers(
+  tx: Pick<Prisma.TransactionClient, 'leagueMember'>,
+  thread: {
+    leagueId: string;
+    memberOneId: string;
+    memberTwoId: string;
+    league: { ownerId: string };
+  }
+): Promise<Recipient[]> {
+  const members = await tx.leagueMember.findMany({
+    where: {
+      leagueId: thread.leagueId,
+      id: { notIn: [thread.memberOneId, thread.memberTwoId] },
+      OR: [{ userId: thread.league.ownerId }, { isCoCommissioner: true }],
+    },
+    select: RECIPIENT_SELECT,
+  });
+  const managers = new Set(leagueManagerUserIds({ ownerId: thread.league.ownerId, members }));
+  return members.filter((member) => managers.has(member.userId));
 }
 
 /**
@@ -187,6 +230,14 @@ function tradeTitle(event: TradeEvent, other: string): string {
   }
 }
 
+/** What a commissioner outside the trade reads. Once it is decided there is nothing left to do. */
+function reviewTitle({ thread }: TradeEvent): string {
+  const teams = `${thread.memberOne.teamName} and ${thread.memberTwo.teamName}`;
+  return thread.status === 'PENDING_ADMIN_REVIEW'
+    ? `${teams} agreed to a trade. It needs your decision`
+    : `The trade between ${teams} no longer needs your decision`;
+}
+
 /** The Trades view the trade is in now, which may be a later one than the step the notice is about. */
 function tradeView({ thread }: TradeEvent, recipientMemberId: string): string {
   if (thread.status === 'OPEN') {
@@ -224,9 +275,10 @@ export async function describeMoveNotices(
     const league = `/leagues/${encodeURIComponent(leagueId)}`;
     if (tradeEvent) {
       const { thread } = tradeEvent;
+      const inTrade = [thread.memberOne.id, thread.memberTwo.id].includes(recipientMemberId);
       const other = thread.memberOne.id === recipientMemberId ? thread.memberTwo : thread.memberOne;
       described.set(id, {
-        title: tradeTitle(tradeEvent, other.teamName),
+        title: inTrade ? tradeTitle(tradeEvent, other.teamName) : reviewTitle(tradeEvent),
         href: `${league}?tab=trades&tradeView=${tradeView(tradeEvent, recipientMemberId)}&tradeId=${encodeURIComponent(thread.id)}`,
       });
     } else if (waiverClaim) {

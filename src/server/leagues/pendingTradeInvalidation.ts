@@ -1,5 +1,7 @@
 import type { Prisma } from '@prisma/client';
 
+import { queueTradeOutcome } from '@/server/notifications/fantasyEmailEvents';
+
 import { writeTradeNotices } from './moveNotices';
 
 // No `server-only` import: the waiver run imports this, and the browser-test fixtures load the
@@ -80,7 +82,7 @@ async function closePendingTrades(
       seasonId: input.seasonId,
       status: { in: [...activeTradeStatuses] },
     },
-    select: { id: true, currentOfferId: true, status: true },
+    select: { id: true, currentOfferId: true, status: true, version: true },
   });
   if (!conflicts.length) return 0;
 
@@ -112,6 +114,12 @@ async function closePendingTrades(
     tx,
     events.map((event) => event.id)
   );
+  // A season that ends closes every offer at once, which is no news to anyone.
+  if (input.reasonCode !== 'SEASON_ENDED') {
+    for (const { id, version } of conflicts) {
+      await queueTradeOutcome(tx, { leagueId, tradeId: id, status, version: version + 1 });
+    }
+  }
   // Same outbox row a trade event writes, so clients and notifications hear about the invalidation.
   await tx.leagueTradeOutboxEvent.createMany({
     data: conflicts.map((conflict) => ({

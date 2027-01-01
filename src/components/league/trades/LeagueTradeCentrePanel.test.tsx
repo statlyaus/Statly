@@ -6,7 +6,7 @@ import type { LeagueTradeCentreSnapshot } from '@/server/leagues/trades/tradeCon
 
 import { LeagueTradeCentrePanel } from './LeagueTradeCentrePanel';
 
-const { replace, refresh, authenticatedFetch, fakeSocket } = vi.hoisted(() => {
+const { replace, refresh, authenticatedFetch, fakeSocket, address } = vi.hoisted(() => {
   const handlers = new Map<string, Set<(payload?: unknown) => void>>();
   const fakeSocket = {
     connected: true,
@@ -22,13 +22,19 @@ const { replace, refresh, authenticatedFetch, fakeSocket } = vi.hoisted(() => {
       handlers.get(event)?.forEach((handler) => handler(payload));
     },
   };
-  return { replace: vi.fn(), refresh: vi.fn(), authenticatedFetch: vi.fn(), fakeSocket };
+  return {
+    replace: vi.fn(),
+    refresh: vi.fn(),
+    authenticatedFetch: vi.fn(),
+    fakeSocket,
+    address: { search: '' },
+  };
 });
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace, refresh }),
   usePathname: () => '/leagues/league-1',
-  useSearchParams: () => new URLSearchParams('tab=trades&playerId=player-2'),
+  useSearchParams: () => new URLSearchParams(address.search),
 }));
 
 vi.mock('@/lib/authenticatedFetch', () => ({ authenticatedFetch }));
@@ -154,6 +160,7 @@ const snapshot: LeagueTradeCentreSnapshot = {
 describe('LeagueTradeCentrePanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    address.search = 'tab=trades&playerId=player-2';
     authenticatedFetch.mockResolvedValue(
       new Response(JSON.stringify({ threadId: 'trade-2', status: 'OPEN' }), { status: 201 })
     );
@@ -383,6 +390,60 @@ describe('LeagueTradeCentrePanel', () => {
       'false',
       'true',
     ]);
+  });
+
+  describe('one trade from a link', () => {
+    const focused = (id: string, trades = snapshot.trades): LeagueTradeCentreSnapshot => ({
+      ...snapshot,
+      focusedTradeId: id,
+      trades: trades.map((trade) => ({ ...trade, id })),
+    });
+
+    it('shows that trade open, outside the views, with a way back to all of them', async () => {
+      address.search = 'tab=trades&tradeView=inbox&tradeId=trade-1';
+      renderOffersPanel(focused('trade-1'));
+
+      expect(screen.getByRole('button', { name: 'Accept' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Inbox/ })).not.toHaveAttribute('aria-current');
+      await userEvent.click(screen.getByRole('button', { name: 'Show all trades' }));
+      expect(replace).toHaveBeenCalledWith('/leagues/league-1?tab=trades&tradeView=inbox', {
+        scroll: false,
+      });
+    });
+
+    it('opens the trade of the next link, over an open composer', async () => {
+      const closed = { requestedPlayerId: null, ownerMemberId: null };
+      const rendered = renderOffersPanel();
+      await userEvent.click(screen.getByRole('button', { name: 'Propose trade' }));
+      rendered.rerender(createPanel(focused('trade-8'), closed));
+      expect(screen.getByRole('button', { name: 'Accept' })).toBeInTheDocument();
+      rendered.rerender(createPanel(focused('trade-9'), closed));
+      expect(screen.getByRole('button', { name: 'Accept' })).toBeInTheDocument();
+    });
+
+    it('says so when the viewer cannot see the trade', () => {
+      renderOffersPanel(focused('trade-1', []));
+      expect(screen.getByText(/This trade is not in your lists/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Show all trades' })).toBeInTheDocument();
+    });
+
+    it('says what a commissioner decided once the trade leaves their lists, and only for it', async () => {
+      const closed = { requestedPlayerId: null, ownerMemberId: null };
+      authenticatedFetch.mockResolvedValue(
+        new Response(JSON.stringify({ status: 'COMPLETED' }), { status: 200 })
+      );
+      const review = [{ ...snapshot.trades[0], allowedActions: ['approve' as const] }];
+      const rendered = renderOffersPanel(focused('trade-1', review));
+      await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Approve trade' }));
+      await waitFor(() => expect(refresh).toHaveBeenCalled());
+
+      rendered.rerender(createPanel(focused('trade-1', []), closed));
+      expect(screen.getAllByText('Trade approved and completed.')).not.toHaveLength(0);
+      rendered.rerender(createPanel(focused('trade-2', []), closed));
+      expect(screen.queryByText('Trade approved and completed.')).not.toBeInTheDocument();
+      expect(screen.getByText(/This trade is not in your lists/)).toBeInTheDocument();
+    });
   });
 
   it('keeps the unavailable state title and warning surface in the approved hierarchy', () => {

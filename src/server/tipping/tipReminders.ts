@@ -10,7 +10,7 @@ import { ensureAccountRow } from '@/server/account/accountRow';
 import {
   buildUnsubscribePageUrl,
   enqueueEmailNotification,
-} from '@/server/notifications/emailDispatcher';
+} from '@/server/notifications/emailOutbox';
 import { resolveEmailRecipients, UNVERIFIED_ADDRESS } from '@/server/notifications/emailRecipients';
 
 import { eventKeyFor, TIP_REMINDER_EVENT, untippedCounts, upcomingRound } from './tipReminderRound';

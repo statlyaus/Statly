@@ -2,6 +2,7 @@ import 'server-only';
 
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
+import { enqueueEmailNotification } from '@/server/notifications/emailOutbox';
 import { MODERATION_REPORT_EVENT } from '@/server/notifications/moderationEmail';
 
 /** Enough to judge most reports by; the report row keeps the whole text. */
@@ -37,8 +38,6 @@ export async function queueModerationReportEmail(reportId: string): Promise<void
       },
     });
     if (!report) return;
-    // Loaded here, so email or Firebase setup that is missing cannot stop chat from loading.
-    const { enqueueEmailNotification } = await import('@/server/notifications/emailDispatcher');
     const thing =
       report.conversation && report.conversation.kind !== 'LEAGUE'
         ? 'private message'

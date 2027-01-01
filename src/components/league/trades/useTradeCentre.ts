@@ -53,6 +53,20 @@ export function useTradeCentre({
   const { confirm, requestText, dialog: confirmDialog } = useConfirmDialog();
   const [announcement, setAnnouncement] = useState('');
   const [cursorHistory, setCursorHistory] = useState<Array<string | undefined>>([]);
+  // The panel stays mounted when a notice opens another trade, so what was said about the last one
+  // goes, and an open composer gives way. Its draft is kept.
+  const focusedTradeId = snapshot?.focusedTradeId;
+  const [lastFocusedTradeId, setLastFocusedTradeId] = useState(focusedTradeId);
+  if (focusedTradeId !== lastFocusedTradeId) {
+    setLastFocusedTradeId(focusedTradeId);
+    if (focusedTradeId) {
+      setAnnouncement('');
+      setMutationError(null);
+      setCursorHistory([]);
+      setCounterTrade(null);
+      setWorkspaceMode('offers');
+    }
+  }
   const composerHeadingRef = useRef<HTMLHeadingElement>(null);
   const offersHeadingRef = useRef<HTMLHeadingElement>(null);
   const commandKeysRef = useRef(new Map<string, string>());
@@ -82,6 +96,7 @@ export function useTradeCentre({
     const next = new URLSearchParams(searchParams?.toString());
     next.set('tab', 'trades');
     next.set('tradeView', view);
+    next.delete('tradeId');
     if (cursor) next.set('tradeCursor', cursor);
     else next.delete('tradeCursor');
     if (options?.direction === 'next') {
@@ -182,6 +197,8 @@ export function useTradeCentre({
         commandKeysRef.current.delete(commandSignature);
         clearTradeComposerDraft(leagueId);
         showOffers();
+        // The new offer is not the one trade that a link opened.
+        if (focusedTradeId) navigateToView('sent');
       }
       return saved;
     } finally {

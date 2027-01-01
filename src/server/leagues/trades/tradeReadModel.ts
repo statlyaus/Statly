@@ -208,6 +208,7 @@ export async function loadAuthorizedLeagueTradeCentre({
     }),
     counts,
     activeView: view,
+    ...(tradeId ? { focusedTradeId: tradeId } : {}),
     nextCursor:
       hasNextPage && last
         ? encodeCursor({ updatedAt: last.updatedAt.toISOString(), id: last.id })

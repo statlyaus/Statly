@@ -135,7 +135,7 @@ describe('swapRosterPlayers', () => {
 
   it("invalidates pending trades for the swapped players in the swap's season (NFR-4) with the caller reason", async () => {
     const tx = makeTx({ from: 1, to: 1 }, [
-      { id: 'thread-b', currentOfferId: 'offer-b', status: 'OPEN' },
+      { id: 'thread-b', currentOfferId: 'offer-b', status: 'OPEN', version: 2 },
     ]);
 
     await swapRosterPlayers(tx as never, bite);
@@ -149,7 +149,7 @@ describe('swapRosterPlayers', () => {
           players: { some: { playerId: { in: ['player-taken', 'player-given'] } } },
         },
       },
-      select: { id: true, currentOfferId: true, status: true },
+      select: { id: true, currentOfferId: true, status: true, version: true },
     });
     expect(tx.leagueTradeEvent.createManyAndReturn).toHaveBeenCalledWith({
       data: [expect.objectContaining({ threadId: 'thread-b', reasonCode: 'PLAYER_BITTEN' })],

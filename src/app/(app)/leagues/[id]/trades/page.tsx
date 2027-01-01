@@ -9,6 +9,7 @@ export default async function LeagueTradesPage({
     playerId?: string;
     ownerMemberId?: string;
     tradeView?: string;
+    tradeId?: string;
   }>;
 }): Promise<never> {
   const { id } = await params;
@@ -18,6 +19,7 @@ export default async function LeagueTradesPage({
   if (query.playerId) target.set('playerId', query.playerId);
   if (query.ownerMemberId) target.set('ownerMemberId', query.ownerMemberId);
   if (query.tradeView) target.set('tradeView', query.tradeView);
+  if (query.tradeId) target.set('tradeId', query.tradeId);
 
   redirect(`/leagues/${encodeURIComponent(id)}?${target.toString()}`);
 }
