@@ -4,9 +4,29 @@ import { ResultChip } from '@/components/scores/MatchupScore';
 import { badgeStyles } from '@/components/ui/controlStyles';
 
 import { formatChance } from './raceFormat';
-import { RESULT_TO_CHIP, type StandingsTeam } from './standingsFormat';
+import { RESULT_TO_CHIP, type LadderSpot, type StandingsTeam } from './standingsFormat';
 
 /** Pieces shared by the Standings ladder, the Overview ladder and the Race view. */
+
+/** An empty logo square beside "Open spot", or the imported team that holds the place. */
+export function OpenSpotName({ spot }: { spot: LadderSpot }): React.JSX.Element {
+  return (
+    <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground sm:gap-2.5">
+      <span
+        aria-hidden="true"
+        className="size-7 shrink-0 rounded border border-dashed border-muted-foreground"
+      />
+      {spot.teamName ? (
+        <span className="min-w-0">
+          <span className="block break-words font-semibold leading-tight">{spot.teamName}</span>
+          <span className="block text-xs">Not claimed yet</span>
+        </span>
+      ) : (
+        'Open spot'
+      )}
+    </span>
+  );
+}
 
 export function Movement({ value }: { value: number | null }): React.JSX.Element {
   if (value === null || value === 0) {

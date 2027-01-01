@@ -3,12 +3,12 @@
 import { useSearchParams } from 'next/navigation';
 import { Fragment, useMemo, useState, type CSSProperties } from 'react';
 
-import { badgeStyles, tableStyles } from '@/components/ui/controlStyles';
+import { tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 import { readLadderSort, writeLadderSort } from './standingsAddress';
-import type { StandingsData } from './standingsFormat';
-import { SortHeader } from './StandingsLadderParts';
+import { openSpotsOf, type StandingsData } from './standingsFormat';
+import { FinalsLineRow, OpenSpotRow, SortHeader } from './StandingsLadderParts';
 import { StandingsLadderRow } from './StandingsLadderRow';
 import { StandingsPhoneLadder } from './StandingsPhoneLadder';
 import { StandingsTeamDetail } from './StandingsTeamDetail';
@@ -155,22 +155,19 @@ export function StandingsLadder({
                     </tr>
                   ) : null}
                   {showFinalsLine && team.rank === data.finalsTeams ? (
-                    <tr aria-hidden="true" className={tableStyles.row}>
-                      <td colSpan={columnCount} className="bg-card p-0">
-                        <div className="flex h-8 items-center gap-3">
-                          <span className="sticky left-0 z-20 flex h-full items-center bg-card pl-4 pr-1">
-                            <span className={badgeStyles({ tone: 'brand', size: 'md' })}>
-                              Finals
-                            </span>
-                          </span>
-                          <span className="h-0.5 flex-1 bg-primary" />
-                        </div>
-                      </td>
-                    </tr>
+                    <FinalsLineRow columnCount={columnCount} />
                   ) : null}
                 </Fragment>
               );
             })}
+            {openSpotsOf(data).map((spot) => (
+              <Fragment key={spot.rank}>
+                <OpenSpotRow spot={spot} columnCount={columnCount} />
+                {showFinalsLine && spot.rank === data.finalsTeams ? (
+                  <FinalsLineRow columnCount={columnCount} />
+                ) : null}
+              </Fragment>
+            ))}
           </tbody>
         </table>
       </div>

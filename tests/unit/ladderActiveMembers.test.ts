@@ -33,6 +33,8 @@ const league = {
   id: 'league-1',
   activeSeasonId: 'season-1',
   _count: { seasons: 1 },
+  drafts: [],
+  migrationSlots: [],
   categoriesJson: ['goals'],
   settings: {
     scoringMode: 'H2H_EACH_CATEGORY',

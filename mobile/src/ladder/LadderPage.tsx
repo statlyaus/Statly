@@ -52,6 +52,7 @@ function Ladder({ data }: { data: StandingsAnswer }) {
   const wide = useWindowDimensions().width >= WIDE;
   const eachCategory = data.scoringMode === 'H2H_EACH_CATEGORY';
   const finals = data.finalsMatchups ?? [];
+  const spots = data.openSpots ?? [];
   return (
     <>
       <View>
@@ -89,15 +90,41 @@ function Ladder({ data }: { data: StandingsAnswer }) {
                 eachCategory={eachCategory}
                 wide={wide}
               />
-              {team.rank === data.finalsTeams && team.rank < data.teams.length ? (
-                <View style={styles.finalsLine}>
-                  <Text variant="label" tone="link">
-                    Top {data.finalsTeams} make finals
-                  </Text>
-                </View>
+              {team.rank === data.finalsTeams && team.rank < data.teams.length + spots.length ? (
+                <FinalsLine teams={data.finalsTeams} />
               ) : null}
             </Fragment>
           ))}
+          {spots.map(({ teamName }, index) => {
+            const rank = data.teams.length + index + 1;
+            return (
+              <Fragment key={rank}>
+                <View style={[styles.row, styles.rule]} accessible>
+                  <Text
+                    variant="strong"
+                    tone="secondary"
+                    maxFontSizeMultiplier={maxDenseFontScale}
+                    style={styles.rank}
+                  >
+                    {rank}
+                  </Text>
+                  <View style={styles.team}>
+                    <Text tone="secondary" style={styles.nameText}>
+                      {teamName ?? 'Open spot'}
+                    </Text>
+                    {teamName ? (
+                      <Text variant="caption" tone="secondary">
+                        Not claimed yet
+                      </Text>
+                    ) : null}
+                  </View>
+                </View>
+                {rank === data.finalsTeams && index < spots.length - 1 ? (
+                  <FinalsLine teams={data.finalsTeams} />
+                ) : null}
+              </Fragment>
+            );
+          })}
         </View>
         <Text variant="caption" tone="secondary" style={styles.note}>
           {eachCategory
@@ -126,6 +153,16 @@ function Ladder({ data }: { data: StandingsAnswer }) {
         </Section>
       ) : null}
     </>
+  );
+}
+
+function FinalsLine({ teams }: { teams: number }) {
+  return (
+    <View style={styles.finalsLine}>
+      <Text variant="label" tone="link">
+        Top {teams} make finals
+      </Text>
+    </View>
   );
 }
 

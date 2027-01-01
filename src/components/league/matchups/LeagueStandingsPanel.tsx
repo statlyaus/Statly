@@ -89,6 +89,9 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
   const summary = data
     ? [
         latestCompleted ? `After round ${latestCompleted}` : 'No rounds completed yet',
+        data.openSpots?.length
+          ? `${data.teams.length} of ${data.teams.length + data.openSpots.length} teams joined`
+          : null,
         data.liveRound ? `Round ${data.liveRound} live` : null,
         data.finalsTeams > 0 ? `Top ${data.finalsTeams} make finals` : null,
       ]

@@ -4,12 +4,13 @@ import { focusInset } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 import { formatChance } from './raceFormat';
-import { FinalsDivider, FormChips, Movement } from './StandingsBits';
+import { FinalsDivider, FormChips, Movement, OpenSpotName } from './StandingsBits';
 import {
   formatGamesBack,
   formatPct,
   formatRecord,
   formatStreak,
+  openSpotsOf,
   type StandingsData,
   type StandingsTeam,
 } from './standingsFormat';
@@ -107,6 +108,21 @@ export function StandingsPhoneLadder({
             </li>
           );
         })}
+        {openSpotsOf(data).map((spot) => (
+          <li key={spot.rank}>
+            <div className="flex min-h-14 items-center px-3 py-2">
+              <span className="w-[3.75rem] shrink-0">
+                <span className="block w-5 text-right text-lg font-bold tabular-nums text-muted-foreground">
+                  {spot.rank}
+                </span>
+              </span>
+              <OpenSpotName spot={spot} />
+            </div>
+            {spot.rank === data.finalsTeams ? (
+              <FinalsDivider className="h-8 border-t border-border px-3" />
+            ) : null}
+          </li>
+        ))}
       </ol>
     </div>
   );

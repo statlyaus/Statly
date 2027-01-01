@@ -157,6 +157,40 @@ describe('LeagueStandingsPanel', () => {
     ).toBeInTheDocument();
   });
 
+  it('keeps a blank place for every team still to join', async () => {
+    const filling = buildStandingsHistory({
+      ladder: [team('you', 'Robbo Rockers', 0, 0)],
+      matchups: [],
+      finalsTeams: 1,
+      scoringMode: 'H2H_MOST_CATEGORIES',
+      categoryCount: 9,
+    });
+    authenticatedFetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          ...filling,
+          finalsTeams: 2,
+          openSpots: [{ teamName: 'Imported FC' }, { teamName: null }, { teamName: null }],
+          regularSeasonRounds: 11,
+          viewerMemberId: 'you',
+        },
+      }),
+    });
+    render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
+
+    const table = await ladderTable();
+    expect(table.getByRole('row', { name: '2 Imported FC Not claimed yet' })).toBeInTheDocument();
+    expect(table.getByRole('row', { name: '3 Open spot' })).toBeInTheDocument();
+    expect(table.getByRole('row', { name: '4 Open spot' })).toBeInTheDocument();
+    expect(table.getByText('Finals', { selector: 'span' })).toBeInTheDocument();
+    expect(phoneLadder().getAllByRole('listitem')).toHaveLength(4);
+    expect(
+      screen.getByText('No rounds completed yet · 1 of 4 teams joined · Top 2 make finals')
+    ).toBeInTheDocument();
+  });
+
   it('sorts by a column and hides the finals line while sorted', async () => {
     render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
     const table = await ladderTable();

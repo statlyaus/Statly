@@ -1,10 +1,13 @@
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
+import { ACTIVE_SEASON_DRAFT, activeSeasonDraftOf } from '@/server/draft/activeSeasonDraft';
 import { activeSeasonIdOf } from '@/server/leagues/activeSeason';
 import type { LeagueScoringMode } from '@/server/leagues/scoringTypes';
 
 import { loadDepartedFinalists } from './departedFinalists';
+import { DRAFT_STARTED_SELECT } from './draftStarted';
 import { loadFrozenFinalsSeeds } from './finalsSeeds';
+import { leagueJoinStatus, leagueMaxTeams } from './joinStatus';
 import {
   FALLBACK_TEAM_NAME,
   isDrawnGrandFinal,
@@ -35,7 +38,15 @@ export interface StandingsFinalsMatchup {
   winnerMemberId: string | null;
 }
 
+/** A place on the ladder that no team has taken yet. */
+export interface OpenLadderSpot {
+  /** An imported team that holds the spot until its manager claims it. */
+  teamName: string | null;
+}
+
 export interface LeagueStandingsHistory extends StandingsHistory {
+  /** The places still to fill, up to the league size, while new teams can join. */
+  openSpots?: OpenLadderSpot[];
   regularSeasonRounds: number;
   scoringMode?: LeagueScoringMode;
   finalsMatchups?: StandingsFinalsMatchup[];
@@ -54,7 +65,16 @@ export async function loadLeagueStandingsHistory(
 ): Promise<LeagueStandingsHistory | null> {
   const league = await prisma.league.findUnique({
     where: { id: leagueId },
-    include: { settings: true, _count: { select: { seasons: true } } },
+    include: {
+      settings: true,
+      drafts: { ...ACTIVE_SEASON_DRAFT, select: DRAFT_STARTED_SELECT },
+      migrationSlots: {
+        where: { status: 'UNCLAIMED' },
+        orderBy: [{ prevFinishRank: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+        select: { teamName: true },
+      },
+      _count: { select: { seasons: true } },
+    },
   });
   if (!league?.settings) return null;
 
@@ -110,6 +130,18 @@ export async function loadLeagueStandingsHistory(
         )
       : null;
 
+  const canJoin =
+    leagueJoinStatus({
+      draft: activeSeasonDraftOf(league),
+      settings: league.settings,
+      activeMemberCount: ladder.length,
+    }) === 'open';
+  const openSpots: OpenLadderSpot[] = canJoin
+    ? Array.from({ length: leagueMaxTeams(league.settings) - ladder.length }, (_, index) => ({
+        teamName: league.migrationSlots[index]?.teamName ?? null,
+      }))
+    : [];
+
   return {
     ...buildStandingsHistory({
       ladder,
@@ -118,6 +150,9 @@ export async function loadLeagueStandingsHistory(
       scoringMode: rules.scoringMode,
       categoryCount: rules.categories.length,
     }),
+    // The finals line sits where it will be once the league is full.
+    finalsTeams: Math.min(Math.max(0, rules.finalsTeams), ladder.length + openSpots.length),
+    openSpots,
     regularSeasonRounds: rules.regularSeasonRounds,
     scoringMode: rules.scoringMode,
     finalsMatchups,
