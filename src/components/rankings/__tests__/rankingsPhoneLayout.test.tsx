@@ -129,14 +129,27 @@ describe('rankings on a phone', () => {
     expect(phoneClasses().length).toBeGreaterThan(0);
   });
 
-  it('spells out the short names from a button', () => {
+  it('explains the numbers from a Key button, not on the page', () => {
     show();
-    const button = screen.getByRole('button', { name: 'Stat names' });
-    const list = document.getElementById(button.getAttribute('aria-controls')!)!;
-    expect(list).toHaveClass('hidden');
+    const button = screen.getByRole('button', { name: 'Key' });
+    const key = document.getElementById(button.getAttribute('aria-controls')!)!;
+    expect(key).toHaveClass('hidden');
     fireEvent.click(button);
     expect(button).toHaveAttribute('aria-expanded', 'true');
-    expect(list).not.toHaveClass('hidden');
-    expect(within(list).getByText('Tackles')).toBeInTheDocument();
+    expect(key).not.toHaveClass('hidden');
+    for (const term of ['Bold', 'Grey', 'Blank', 'Z-score', 'Total Z', 'Leave out (punt)']) {
+      expect(within(key).getByText(term)).toBeInTheDocument();
+    }
+    expect(within(key).getByText('Tackles')).toBeInTheDocument();
+  });
+
+  it('keeps the choice of numbers with the table, not the filters', () => {
+    show();
+    const choice = screen.getByRole('group', { name: 'Numbers in the table' });
+    for (const id of filters().getAttribute('aria-controls')!.split(' ')) {
+      expect(document.getElementById(id)).not.toContainElement(choice);
+    }
+    fireEvent.click(within(choice).getByRole('button', { name: 'Z-scores' }));
+    expect(filters()).toHaveTextContent(/^Filters$/u);
   });
 });

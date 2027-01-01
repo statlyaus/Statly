@@ -148,7 +148,7 @@ describe('changing the rankings view', () => {
     choose('Filter by position', 'MID');
     choose('Minimum games', '3');
     fireEvent.click(screen.getByRole('button', { name: 'Dual position only' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Z-score' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Z-scores' }));
     fireEvent.click(screen.getByRole('button', { name: 'T, Tackles' }));
 
     rerender(<NineCategoryRankingsTable {...base} players={players} period="last5" />);
@@ -161,7 +161,10 @@ describe('changing the rankings view', () => {
       'aria-pressed',
       'true'
     );
-    expect(screen.getByRole('button', { name: 'Z-score' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Z-scores' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
     expect(heading('T, Tackles')).toHaveAttribute('aria-sort', 'descending');
     expect(names()).toEqual(['Beta', 'Alpha']);
   });

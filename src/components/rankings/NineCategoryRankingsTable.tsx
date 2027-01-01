@@ -21,7 +21,6 @@ import {
   PhoneFiltersButton,
   ReverseOrderChip,
 } from '@/components/players/PhoneFilters';
-import { CategoryLegend } from '@/components/players/phonePlayerRow';
 import {
   buttonStyles,
   chipStyles,
@@ -54,8 +53,8 @@ import {
   type RankingsWindow,
   type RankingsWorkbenchPlayer,
 } from './rankingsWorkbenchModel';
+import { RankingsKey } from './RankingsKey';
 import { RankingsTableRow, rankingsPhoneLayout } from './RankingsTableRow';
-import { STAT_TIER_STYLES } from './statTiers';
 
 export type PlayerCategoryRanking = RankingsWorkbenchPlayer;
 
@@ -127,8 +126,8 @@ function NineCategoryRankingsTable({
 
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersId = useId();
-  const [namesOpen, setNamesOpen] = useState(false);
-  const namesId = useId();
+  const [keyOpen, setKeyOpen] = useState(false);
+  const keyId = useId();
 
   // These choices outlive a change of window or league, so use each only where it still fits.
   const minGamesOptions = minGamesOptionsFor(period);
@@ -226,7 +225,6 @@ function NineCategoryRankingsTable({
     minGames > 0,
     dppOnly,
     puntedSet.size > 0,
-    displayMode !== 'perGame',
     sortKey !== RANK_SORT.key || sortDir !== RANK_SORT.dir,
     view.period !== 'season',
     seasons.length > 0 && view.season !== null && view.season !== seasons[0],
@@ -482,66 +480,61 @@ function NineCategoryRankingsTable({
           >
             Dual position only
           </button>
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Display">
-            <span className="text-sm font-medium text-foreground">Show</span>
-            <button
-              type="button"
-              aria-pressed={displayMode === 'perGame'}
-              onClick={() => setDisplayMode('perGame')}
-              className={chipStyles({ picked: displayMode === 'perGame', tone: 'ink' })}
-            >
-              Per-game
-            </button>
-            <button
-              type="button"
-              aria-pressed={displayMode === 'zScore'}
-              onClick={() => setDisplayMode('zScore')}
-              className={chipStyles({ picked: displayMode === 'zScore', tone: 'ink' })}
-            >
-              Z-score
-            </button>
-          </div>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-        <p className="text-sm font-medium text-muted-foreground" aria-live="polite">
-          {isLoading ? (
-            'Loading rankings…'
-          ) : (
-            <>
-              Showing {filteredRows.length} of {players.length}{' '}
-              {players.length === 1 ? 'player' : 'players'}
-              {puntedSet.size > 0
-                ? ` (${activeCategoryCount} of ${categories.length} categories active)`
-                : ''}
-            </>
-          )}
-        </p>
-        <button
-          type="button"
-          aria-expanded={namesOpen}
-          aria-controls={namesId}
-          onClick={() => setNamesOpen((open) => !open)}
-          className={cn(
-            buttonStyles({ variant: 'ghost' }),
-            '-mr-3 gap-1 px-3 md:hidden print:hidden'
-          )}
-        >
-          <DisclosureChevron open={namesOpen} />
-          Stat names
-        </button>
-        <div
-          id={namesId}
-          className={cn('w-full pb-2 md:hidden print:hidden', !namesOpen && 'hidden')}
-        >
-          <CategoryLegend categories={categories} />
+      <div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p
+            className="mr-auto text-sm font-medium text-muted-foreground max-md:w-full"
+            aria-live="polite"
+          >
+            {isLoading ? (
+              'Loading rankings…'
+            ) : (
+              <>
+                Showing {filteredRows.length} of {players.length}{' '}
+                {players.length === 1 ? 'player' : 'players'}
+                {puntedSet.size > 0
+                  ? ` (${activeCategoryCount} of ${categories.length} categories active)`
+                  : ''}
+              </>
+            )}
+          </p>
+          <div
+            className="flex items-center gap-2 max-md:mr-auto"
+            role="group"
+            aria-label="Numbers in the table"
+          >
+            {(
+              [
+                ['perGame', 'Averages'],
+                ['zScore', 'Z-scores'],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={displayMode === mode}
+                onClick={() => setDisplayMode(mode)}
+                className={chipStyles({ picked: displayMode === mode, tone: 'ink' })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            aria-expanded={keyOpen}
+            aria-controls={keyId}
+            onClick={() => setKeyOpen((open) => !open)}
+            className={cn(buttonStyles(), 'gap-1 px-3 print:hidden')}
+          >
+            <DisclosureChevron open={keyOpen} />
+            Key
+          </button>
         </div>
-        {/* The key. Each part is in the look it describes. */}
-        <p className="text-xs text-foreground max-md:w-full">
-          <span className={STAT_TIER_STYLES.standout}>Bold</span> far better than average,{' '}
-          <span className={STAT_TIER_STYLES.weak}>grey</span> far worse, blank no data
-        </p>
+        <RankingsKey id={keyId} open={keyOpen} categories={categories} />
       </div>
 
       {filteredRows.length === 0 ? (

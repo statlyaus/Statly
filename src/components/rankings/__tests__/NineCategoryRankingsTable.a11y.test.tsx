@@ -129,7 +129,7 @@ describe('NineCategoryRankingsTable accessibility', () => {
     expect(screen.getByText('Alpha')).toBeInTheDocument();
 
     // Switch display to Z-score
-    const zScoreBtn = screen.getByRole('button', { name: 'Z-score' });
+    const zScoreBtn = screen.getByRole('button', { name: 'Z-scores' });
     fireEvent.click(zScoreBtn);
     expect(zScoreBtn).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('+0.5')).toBeInTheDocument();

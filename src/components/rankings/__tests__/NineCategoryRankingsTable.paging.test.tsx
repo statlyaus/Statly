@@ -144,7 +144,7 @@ describe('rankings past the first 50 players', () => {
   it('keeps the players shown when only the display changes', () => {
     show(120);
     nearEnd();
-    fireEvent.click(button('Z-score'));
+    fireEvent.click(button('Z-scores'));
     expect(names()).toHaveLength(100);
   });
 
