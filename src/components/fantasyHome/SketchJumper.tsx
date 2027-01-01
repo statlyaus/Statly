@@ -1,6 +1,7 @@
 import { useId } from 'react';
 
 import { guernseyFor, type Guernsey } from '@/lib/clubGuernseys';
+import { getTeamName } from '@/lib/teamLogos';
 import { cn } from '@/lib/utils';
 
 /** One pass of the pencil: a stroke of this width, or a filled shape when it has none. */
@@ -109,9 +110,8 @@ export function SketchJumper({
   readonly club: string;
   readonly className: string;
 }) {
-  return (
-    <PencilJumper colours={guernseyFor(club)} marks={DESIGNS[club] ?? []} className={className} />
-  );
+  const marks = DESIGNS[getTeamName(club)] ?? DESIGNS[club] ?? [];
+  return <PencilJumper colours={guernseyFor(club)} marks={marks} className={className} />;
 }
 
 /** A fantasy team's jumper. No two places in a league of up to 18 share one. */

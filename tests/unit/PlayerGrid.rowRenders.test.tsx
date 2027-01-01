@@ -4,10 +4,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import PlayerGrid, { type PlayerGridProps } from '@/components/draft/PlayerGrid';
 import type { DraftPlayer } from '@/types/draft';
 
-// Each row draws its club square once, so the clubs drawn are the rows that rendered.
+// Each row draws its club jumper once, so the clubs drawn are the rows that rendered.
 const drawnClubs = vi.hoisted(() => [] as string[]);
-vi.mock('@/components/ui/ClubSquare', () => ({
-  ClubSquare: ({ club }: { club: string }) => {
+vi.mock('@/components/ui/SketchClub', () => ({
+  SketchClub: ({ club }: { club: string }) => {
     drawnClubs.push(club);
     return null;
   },

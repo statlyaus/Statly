@@ -3,7 +3,7 @@
 import { memo, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Search, Star, X } from 'lucide-react';
 
-import { ClubSquare } from '@/components/ui/ClubSquare';
+import { SketchClub } from '@/components/ui/SketchClub';
 import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { cn } from '@/lib/utils';
@@ -16,7 +16,6 @@ import {
 } from '@/lib/draft/practiceDraftEngine';
 import { positionSuitsSlot } from '@/lib/leagues/lineupAutoFill';
 import {
-  formatByeRounds,
   formatOverall,
   formatStat,
   POSITION_FILTERS,
@@ -159,7 +158,7 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
         <div className="mb-3 rounded-cut border border-foreground bg-muted p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2.5">
-              <ClubSquare club={inspectedPlayer.club} />
+              <SketchClub club={inspectedPlayer.club} />
               <span className="font-semibold">
                 #{inspectedPlayer.rank} {inspectedPlayer.name}
               </span>
@@ -346,9 +345,6 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
                 <th scope="col" className="py-2 pr-2">
                   Pos
                 </th>
-                <th scope="col" className="py-2 pr-2">
-                  Bye
-                </th>
                 {columns.map((col) => {
                   const isPuntedCol = puntedCategories.includes(col.key as PracticeCategoryKey);
                   const isSorted = sortKey === col.key && !isCheatSheetOrder;
@@ -423,7 +419,7 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
                           className: 'h-auto border-0 bg-transparent p-0 text-left',
                         })}
                       >
-                        <ClubSquare club={player.club} />
+                        <SketchClub club={player.club} />
                         <span className="font-semibold text-foreground hover:underline">
                           {player.name}
                         </span>
@@ -433,9 +429,6 @@ export const PracticeDraftPlayerPool = memo(function PracticeDraftPlayerPool({
                       <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold">
                         {player.position}
                       </span>
-                    </td>
-                    <td className="py-2 pr-2 text-xs tabular-nums text-muted-foreground">
-                      {formatByeRounds(player.byeRounds)}
                     </td>
                     <td className={`py-2 pr-1.5 text-right tabular-nums ${overallColor}`}>
                       {formatOverall(effZ)}

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Columns2, ExternalLink, ListCheck, ListPlus, Pin, Star, X } from 'lucide-react';
 
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { ClubSquare } from '@/components/ui/ClubSquare';
+import { SketchClub } from '@/components/ui/SketchClub';
 import { formatSignedZ } from '@/lib/formatters';
 import {
   alertStyles,
@@ -227,7 +227,7 @@ export function PlayerResearchDrawer({
           <header className="flex items-start justify-between gap-4 border-b border-border px-4 py-4 sm:px-6">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <ClubSquare club={player.club} />
+                <SketchClub club={player.club} />
                 <span className={badgeStyles({ tone: 'neutral', caps: false })}>
                   {player.position}
                 </span>

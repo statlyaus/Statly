@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 import { ArrowLeft, Check, Copy, LayoutGrid, RotateCcw, Trophy } from 'lucide-react';
 
 import PracticeDraftBoardModal from '@/components/draft/PracticeDraftBoardModal';
-import { ClubSquare } from '@/components/ui/ClubSquare';
+import { SketchClub } from '@/components/ui/SketchClub';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import {
   BOT_PERSONALITY_LABELS,
@@ -214,7 +214,7 @@ export function PracticeDraftReportCard({
                     <span className="w-10 text-xs tabular-nums text-muted-foreground">
                       R{pick.round}.{pick.pickInRound}
                     </span>
-                    <ClubSquare club={pick.player.club} />
+                    <SketchClub club={pick.player.club} />
                     <span className="font-medium">{pick.player.name}</span>
                   </div>
                   <div className="flex items-center gap-2 text-xs">
