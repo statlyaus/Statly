@@ -12,6 +12,7 @@ import { LeagueChatLauncherSlot } from '@/components/league/social/LeagueSocialW
 import PlayerSearch from '@/components/players/PlayerSearch';
 import { AlertContainer, useAlert } from '@/components/ui/Alert';
 import { buttonStyles, focusInset, noTilt } from '@/components/ui/controlStyles';
+import { HEADER_POPOVER_GAP } from '@/components/ui/popover';
 import { logger } from '@/lib/logger';
 import { cn } from '@/lib/utils';
 
@@ -176,7 +177,7 @@ export default function MainNavigation({
 
             {showLeagueSwitcher ? (
               <div className={cn('hidden', barFrom.show)}>
-                <LeagueSwitcher />
+                <LeagueSwitcher panelGap={HEADER_POPOVER_GAP} />
               </div>
             ) : null}
 

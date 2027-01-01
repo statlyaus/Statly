@@ -8,11 +8,16 @@ vi.mock('@/lib/authenticatedFetch', () => ({
   authenticatedFetch: authenticatedFetchMock,
 }));
 
+const address = vi.hoisted(() => ({ pathname: '/dashboard' }));
+vi.mock('next/navigation', () => ({ usePathname: () => address.pathname }));
+
 import { GlobalNotificationBell } from './GlobalNotificationBell';
 
 describe('GlobalNotificationBell', () => {
   beforeEach(() => {
     authenticatedFetchMock.mockReset();
+    address.pathname = '/dashboard';
+    document.cookie = 'statly_last_league_id=; max-age=0; path=/';
   });
 
   it('loads cross-league notifications, displays unread badge, and marks all read', async () => {
@@ -26,6 +31,7 @@ describe('GlobalNotificationBell', () => {
               unread: 2,
               toReview: 0,
               reports: [],
+              leagues: [],
               items: [
                 {
                   id: 'n-1',
@@ -54,11 +60,11 @@ describe('GlobalNotificationBell', () => {
 
     render(<GlobalNotificationBell currentUserId="user-1" />);
 
-    const trigger = await screen.findByRole('button', { name: 'All notifications, 2 unread' });
+    const trigger = await screen.findByRole('button', { name: 'Notifications, 2 unread' });
     await user.click(trigger);
 
     expect(await screen.findByText('Draft starts tonight')).toBeInTheDocument();
-    expect(screen.getByText(/AFL Legends · Announcement/)).toBeInTheDocument();
+    expect(screen.getByText('Announcement · AFL Legends')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Mark all read' }));
 
@@ -69,7 +75,7 @@ describe('GlobalNotificationBell', () => {
         'user-1'
       );
     });
-    expect(screen.getByRole('button', { name: 'All notifications' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
   });
 
   const notice = (id: string, read = false) => ({
@@ -78,13 +84,14 @@ describe('GlobalNotificationBell', () => {
     leagueName: 'AFL Legends',
     kind: 'REPLY',
     title: `Notice ${id}`,
+    actorTeamName: 'Hard Ball Gets',
     href: '/leagues/league-1/social',
     createdAt: '2026-04-10T10:00:00.000Z',
     read,
   });
-  const listed = (unread: number, items: unknown[]) =>
+  const listed = (unread: number, items: unknown[], leagues: unknown[] = []) =>
     new Response(
-      JSON.stringify({ success: true, data: { unread, items, toReview: 0, reports: [] } }),
+      JSON.stringify({ success: true, data: { unread, items, toReview: 0, reports: [], leagues } }),
       { status: 200 }
     );
   const refused = () => new Response('{}', { status: 503 });
@@ -95,7 +102,7 @@ describe('GlobalNotificationBell', () => {
       init?.method === 'PATCH' ? listed(0, []) : listed(1, [notice('a'), notice('b')])
     );
     render(<GlobalNotificationBell currentUserId="user-1" />);
-    await user.click(await screen.findByRole('button', { name: 'All notifications, 1 unread' }));
+    await user.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
     expect(authenticatedFetchMock).toHaveBeenCalledWith(
       '/api/notifications',
       { cache: 'no-store' },
@@ -116,7 +123,7 @@ describe('GlobalNotificationBell', () => {
         'user-1'
       );
       expect(screen.queryByRole('link', { name: /Notice/ })).not.toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'All notifications' }));
+      await user.click(screen.getByRole('button', { name: 'Notifications' }));
     }
   });
 
@@ -126,12 +133,12 @@ describe('GlobalNotificationBell', () => {
       init?.method === 'PATCH' ? refused() : listed(1, [notice('a')])
     );
     render(<GlobalNotificationBell currentUserId="user-1" />);
-    await user.click(await screen.findByRole('button', { name: 'All notifications, 1 unread' }));
+    await user.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
 
     await user.click(screen.getByRole('button', { name: 'Mark all read' }));
 
     expect(
-      await screen.findByRole('button', { name: 'All notifications, 1 unread' })
+      await screen.findByRole('button', { name: 'Notifications, 1 unread' })
     ).toBeInTheDocument();
   });
 
@@ -139,14 +146,14 @@ describe('GlobalNotificationBell', () => {
     const user = userEvent.setup();
     authenticatedFetchMock.mockImplementation(async () => listed(1, [notice('a')]));
     render(<GlobalNotificationBell currentUserId="user-1" />);
-    await user.click(await screen.findByRole('button', { name: 'All notifications, 1 unread' }));
+    await user.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
     await act(async () => {});
 
     authenticatedFetchMock.mockImplementation(async () => refused());
     await user.click(screen.getByRole('button', { name: 'Mark all read' }));
 
     expect(
-      await screen.findByRole('button', { name: 'All notifications, 1 unread' })
+      await screen.findByRole('button', { name: 'Notifications, 1 unread' })
     ).toBeInTheDocument();
   });
 
@@ -156,7 +163,7 @@ describe('GlobalNotificationBell', () => {
     authenticatedFetchMock.mockImplementation(async () => refused());
     render(<GlobalNotificationBell currentUserId="user-1" />);
 
-    await user.click(await screen.findByRole('button', { name: 'All notifications, 1 unread' }));
+    await user.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
     await waitFor(() => expect(authenticatedFetchMock).toHaveBeenCalledTimes(2));
     await act(async () => {});
 
@@ -173,7 +180,7 @@ describe('GlobalNotificationBell', () => {
       })
     );
     render(<GlobalNotificationBell currentUserId="user-1" />);
-    await user.click(screen.getByRole('button', { name: 'All notifications' }));
+    await user.click(screen.getByRole('button', { name: 'Notifications' }));
 
     expect(screen.getByRole('status')).toHaveTextContent('Loading notifications…');
     await act(async () => answer(refused()));
@@ -186,10 +193,10 @@ describe('GlobalNotificationBell', () => {
       listed(1, [notice('a'), notice('b', true)])
     );
     render(<GlobalNotificationBell currentUserId="user-1" />);
-    await user.click(await screen.findByRole('button', { name: 'All notifications, 1 unread' }));
+    await user.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
 
     expect(screen.getByRole('link', { name: /Notice a/ })).toHaveTextContent(
-      'Unread. AFL Legends · Reply'
+      'Unread. Notice aReply from Hard Ball Gets · AFL Legends'
     );
     expect(screen.getByRole('link', { name: /Notice b/ })).not.toHaveTextContent('Unread');
   });
@@ -203,6 +210,7 @@ describe('GlobalNotificationBell', () => {
           unread: 0,
           items: [],
           toReview: 2,
+          leagues: [],
           reports: [
             {
               id: 'reports-to-review:league-1',
@@ -220,7 +228,7 @@ describe('GlobalNotificationBell', () => {
     );
     render(<GlobalNotificationBell currentUserId="user-1" />);
 
-    await user.click(await screen.findByRole('button', { name: 'All notifications, 2 unread' }));
+    await user.click(await screen.findByRole('button', { name: 'Notifications, 2 unread' }));
     const link = await screen.findByRole('link', { name: /2 reports to review/ });
     expect(link).toHaveAttribute('href', '/leagues/league-1/social/reports');
     expect(screen.queryByRole('button', { name: 'Mark all read' })).not.toBeInTheDocument();
@@ -230,5 +238,54 @@ describe('GlobalNotificationBell', () => {
     expect(authenticatedFetchMock.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(
       false
     );
+  });
+
+  it('says what will show up here when there are no notices', async () => {
+    const user = userEvent.setup();
+    authenticatedFetchMock.mockImplementation(async () => listed(0, []));
+    render(<GlobalNotificationBell currentUserId="user-1" />);
+    await user.click(screen.getByRole('button', { name: 'Notifications' }));
+
+    expect(
+      await screen.findByText(
+        'Announcements, trade offers, waiver results, mentions and replies will show up here.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Notification settings/ })).not.toBeInTheDocument();
+  });
+
+  it('opens the switches of the league on the page, then of the one last opened', async () => {
+    const user = userEvent.setup();
+    const leagues = [
+      { id: 'league-a', name: 'Anzac' },
+      { id: 'league-b', name: 'Bush footy' },
+      { id: 'league-c', name: 'Coast' },
+    ];
+    authenticatedFetchMock.mockImplementation(async () => listed(0, [], leagues));
+    document.cookie = 'statly_last_league_id=league-b; path=/';
+    const { rerender } = render(<GlobalNotificationBell currentUserId="user-1" />);
+    await user.click(screen.getByRole('button', { name: 'Notifications' }));
+
+    expect(
+      await screen.findByRole('link', { name: 'Notification settings for Bush footy' })
+    ).toHaveAttribute('href', '/leagues/league-b?tab=team-settings');
+
+    address.pathname = '/leagues/league-c/social';
+    rerender(<GlobalNotificationBell currentUserId="user-1" />);
+    expect(
+      await screen.findByRole('link', { name: 'Notification settings for Coast' })
+    ).toHaveAttribute('href', '/leagues/league-c?tab=team-settings');
+  });
+
+  it('asks again on a new page, which may have settled what a notice is about', async () => {
+    authenticatedFetchMock.mockImplementation(async () => listed(1, [notice('a')]));
+    const { rerender } = render(<GlobalNotificationBell currentUserId="user-1" />);
+    await screen.findByRole('button', { name: 'Notifications, 1 unread' });
+
+    authenticatedFetchMock.mockImplementation(async () => listed(0, [notice('a', true)]));
+    address.pathname = '/leagues/league-1';
+    rerender(<GlobalNotificationBell currentUserId="user-1" />);
+
+    expect(await screen.findByRole('button', { name: 'Notifications' })).toBeInTheDocument();
   });
 });

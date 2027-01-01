@@ -63,7 +63,7 @@ export function AccountMenu({
         anchor="bottom end"
         className={cn(
           floatingStyles(),
-          'z-[120] w-56 origin-top-right overflow-hidden [--anchor-gap:0.5rem] focus:outline-none'
+          'z-[120] w-56 origin-top-right overflow-hidden [--anchor-gap:1.125rem] focus:outline-none'
         )}
       >
         <div className="border-b border-border bg-muted px-4 py-3 text-sm">

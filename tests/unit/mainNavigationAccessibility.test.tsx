@@ -112,7 +112,7 @@ describe('MainNavigation accessibility', () => {
   it('keeps notifications in the bar below xl, where the menu has none', () => {
     render(<MainNavigation />);
 
-    const bell = screen.getByRole('button', { name: 'All notifications' });
+    const bell = screen.getByRole('button', { name: 'Notifications' });
     expect(bell.closest('.hidden')).toBeNull();
   });
 

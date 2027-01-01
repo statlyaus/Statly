@@ -159,6 +159,14 @@ describe('league notifications', () => {
     expect(await noticesFor(BEN)).toHaveLength(1);
   });
 
+  it('names the leagues the coach is still in, for their notification switches', async () => {
+    const mine = ({ leagues }: GlobalNotificationList) => leagues.map(({ id }) => id);
+    expect(mine(await topBarBell(BEN))).toEqual([LEAGUE]);
+
+    await prisma.leagueMember.update({ where: { id: member(BEN) }, data: { isActive: false } });
+    expect(mine(await topBarBell(BEN))).toEqual([]);
+  });
+
   it("tells the post's author about a reply", async () => {
     const post = await annPost();
     const reply = await createSocialReply(LEAGUE, BEN, post.id, {
@@ -168,6 +176,9 @@ describe('league notifications', () => {
 
     expect(await noticesFor(ANN)).toEqual([
       expect.objectContaining({ kind: 'REPLY', replyId: reply.id, postId: null }),
+    ]);
+    expect((await topBarBell(ANN)).items).toEqual([
+      expect.objectContaining({ kind: 'REPLY', actorTeamName: `${BEN} team` }),
     ]);
     // Ben's own reply does not tell Ben; his board post notice is the only one.
     expect((await noticesFor(BEN)).map((notice) => notice.kind)).toEqual(['BOARD_POST']);
@@ -244,7 +255,11 @@ describe('league notifications', () => {
     });
 
     expect((await topBarBell(BEN)).items).toEqual([
-      expect.objectContaining({ kind: 'MENTION', title: `@${BEN} team beat @former member` }),
+      expect.objectContaining({
+        kind: 'MENTION',
+        title: `@${BEN} team beat @former member`,
+        actorTeamName: `${ANN} team`,
+      }),
     ]);
   });
 
@@ -283,7 +298,12 @@ describe('league notifications', () => {
   it("leaves an earlier season's notices out of the top-bar bell and its mark-read", async () => {
     await annPost('Last season');
     await activateLeagueSeason(prisma, LEAGUE, 2027);
-    expect(await topBarBell(BEN)).toEqual({ unread: 0, items: [], toReview: 0, reports: [] });
+    expect(await topBarBell(BEN)).toMatchObject({
+      unread: 0,
+      items: [],
+      toReview: 0,
+      reports: [],
+    });
 
     await annPost('This season');
     expect(await topBarBell(BEN)).toMatchObject({ unread: 1, items: [{ title: 'This season' }] });
