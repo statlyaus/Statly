@@ -21,8 +21,15 @@ vi.mock('@/server/aflTradeIntelligence/publication/publicTradeStoryReads', () =>
 // Satori needs Next's runtime to load its WebAssembly; the card's drawing is checked by its model.
 vi.mock('next/og', () => ({
   ImageResponse: class extends Response {
-    constructor(element: unknown, options: unknown) {
-      super('png', { headers: { 'content-type': 'image/png' } });
+    constructor(element: unknown, options?: { headers?: HeadersInit }) {
+      const headers = new Headers({
+        'content-type': 'image/png',
+        'cache-control': 'public, max-age=0, must-revalidate',
+      });
+      if (options?.headers) {
+        new Headers(options.headers).forEach((value, key) => headers.set(key, value));
+      }
+      super('png', { headers });
       imageResponseMock(element, options);
     }
   },
@@ -47,6 +54,9 @@ describe('trade share card', () => {
     const response = await card(encodeURIComponent(first.tradeId));
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('image/png');
+    expect(response.headers.get('cache-control')).toBe(
+      'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800'
+    );
     const [, options] = imageResponseMock.mock.calls[0]!;
     expect(options).toMatchObject({ width: 1200, height: 630 });
     expect(
