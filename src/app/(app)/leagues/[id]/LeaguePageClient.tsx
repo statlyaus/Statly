@@ -15,6 +15,7 @@ import type {
   LeagueTradeDigest,
 } from '@/server/leagues/trades/tradeContracts';
 import type { MatchupReadModel } from '@/components/league/matchups/matchupTypes';
+import type { WaiverBootstrapResponse } from '@/components/waivers/useLeagueWaivers';
 import type { MyTeamData } from '@/components/league/myteam/myTeamHelpers';
 import type { StandingsData } from '@/components/league/standings/standingsFormat';
 import type { League, LeagueMember } from '@/types/leagues';
@@ -34,6 +35,7 @@ interface Props {
   initialMatchups?: MatchupReadModel | null;
   initialStandings?: StandingsData | null;
   initialLineup?: MyTeamData | null;
+  initialWaivers?: WaiverBootstrapResponse | null;
   initialTab?: string;
 }
 
@@ -50,6 +52,7 @@ export default function LeaguePageClient({
   initialMatchups,
   initialStandings,
   initialLineup,
+  initialWaivers,
   initialTab,
 }: Props) {
   const { user, loading: authLoading } = useAuth();
@@ -224,6 +227,7 @@ export default function LeaguePageClient({
         initialMatchups={initialMatchups}
         initialStandings={initialStandings}
         initialLineup={initialLineup}
+        initialWaivers={initialWaivers}
         initialTab={initialTab}
       />
     </div>

@@ -5,10 +5,12 @@ import { NotLeagueMember } from '@/components/league/NotLeagueMember';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { loadAuthorizedLeagueDetail } from '@/server/leagues/leagueDetail';
 import { toRoundChoice } from '@/components/league/roundChoice';
+import { opensOnFirstWaiverQuery } from '@/components/waivers/waiverFirstQuery';
 import {
   loadAuthorizedLineup,
   loadAuthorizedMatchups,
   loadAuthorizedStandings,
+  loadAuthorizedWaivers,
 } from '@/server/leagues/leagueTabData';
 import { loadMemberLeagueOptions } from '@/server/leagues/memberLeagueOptions';
 import { loadAuthorizedLeagueOverview } from '@/server/leagues/overviewReadModel';
@@ -45,6 +47,7 @@ export default async function LeaguePage({
     tab?: string;
     round?: string;
     matchup?: string;
+    playerId?: string;
     tradeView?: string;
     tradeId?: string;
     tradeCursor?: string;
@@ -66,6 +69,7 @@ export default async function LeaguePage({
     initialMatchups,
     initialStandings,
     initialLineup,
+    initialWaivers,
   ] = await Promise.all([
     loadAuthorizedLeagueDetail(id, userId),
     query.tab === 'trades'
@@ -105,6 +109,11 @@ export default async function LeaguePage({
           })
         )
       : null,
+    userId && query.tab === 'waivers' && opensOnFirstWaiverQuery(query)
+      ? loadTabData('waivers', id, () =>
+          loadAuthorizedWaivers({ leagueId: id, userId, playerId: query.playerId })
+        )
+      : null,
   ]);
 
   if (!result.ok && userId && (result.status === 403 || result.status === 404)) {
@@ -138,6 +147,7 @@ export default async function LeaguePage({
       initialMatchups={initialMatchups}
       initialStandings={initialStandings}
       initialLineup={initialLineup}
+      initialWaivers={initialWaivers}
       initialTab={query.tab}
     />
   );

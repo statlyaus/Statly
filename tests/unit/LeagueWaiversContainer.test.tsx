@@ -183,6 +183,45 @@ describe('LeagueWaiversContainer', () => {
     });
   });
 
+  it('shows the answer sent with the page without asking, and asks when opened again', async () => {
+    const initialData = {
+      claims: [],
+      activity: [],
+      remainingFAAB: 91,
+      availablePlayers: [
+        { id: 'player-1', name: 'Darcy Cameron', team: 'COL', position: 'RUC' as const },
+      ],
+      nextPlayersCursor: 'player-1',
+    };
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ...initialData, remainingFAAB: 40 }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const tab = (
+      <LeagueWaiversContainer leagueId="league-1" membersIndex={{}} initialData={initialData} />
+    );
+
+    const { unmount } = render(tab);
+    expect(screen.getByText('1 players')).toBeTruthy();
+    expect(waiverSystemSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        playerPool: expect.objectContaining({ hasMorePlayers: true }),
+        budget: expect.objectContaining({ currentBalance: 91, balanceStatus: 'loaded' }),
+      })
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    unmount();
+    render(tab);
+    await waitFor(() =>
+      expect(waiverSystemSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ budget: expect.objectContaining({ currentBalance: 40 }) })
+      )
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('passes on a cancelled claim as cancelled, the day a pending one is decided, and the pool counts', async () => {
     const claim = {
       userId: 'statly-dev-tester',
