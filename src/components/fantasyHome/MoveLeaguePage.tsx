@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useId, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 
-import { MoveSettings } from '@/components/fantasyHome/MoveSettings';
 import { COLUMNS, MoveDraftBoard } from '@/components/fantasyHome/MoveDraftBoard';
 import { MoveScoreboard, SHEET_FOOT, SHEET_HEAD } from '@/components/fantasyHome/MoveScoreboard';
 import { MoveSteps } from '@/components/fantasyHome/MoveSteps';
@@ -154,16 +153,7 @@ export function MoveLeaguePage({ homeHref }: { readonly homeHref: string }) {
           </div>
         </section>
 
-        <div className="mx-auto max-w-6xl space-y-16 px-4 py-12 sm:px-6 lg:space-y-20 lg:px-10 lg:py-16">
-          <section aria-labelledby="settings-heading">
-            <h2 id="settings-heading" className="heading-section">
-              League settings
-            </h2>
-            <p className="mt-2 mb-6 text-base text-pretty text-muted-foreground">
-              New leagues start with the circled settings. The commissioner can change them.
-            </p>
-            <MoveSettings />
-          </section>
+        <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-10 lg:py-16">
           <section aria-labelledby="steps-heading">
             <h2 id="steps-heading" className="heading-section mb-8">
               Moving your league

@@ -8,9 +8,6 @@ import { metadata } from '@/app/move-your-league/page';
 import { NEW_LEAGUE_TEAM_COUNTS } from '@/app/(app)/leagues/new/useNewLeagueForm';
 import { SketchTeamJumper } from '@/components/fantasyHome/SketchJumper';
 import { MOST_TEAMS, MoveLeaguePage } from '@/components/fantasyHome/MoveLeaguePage';
-import { MOVE_SETTINGS } from '@/components/fantasyHome/MoveSettings';
-import { DEFAULT_COMPETITION_RULES } from '@/server/leagues/competitionRules';
-import { REAL_DATA_NINE_CATEGORY_PRESET } from '@/types/fantasyCategories';
 import { decodeMigrationImportHash } from '@/lib/leagues/migrationImportHash';
 
 const pasteLadder = (text: string) =>
@@ -148,20 +145,6 @@ describe('the page for leagues moving to Statly', () => {
       renderToStaticMarkup(<SketchTeamJumper place={place} className="w-7" />)
     );
     expect(new Set(jumpers).size).toBe(MOST_TEAMS);
-  });
-
-  it('circles the settings a new league really starts with', () => {
-    render(<MoveLeaguePage homeHref="/" />);
-    const circled = within(screen.getByRole('region', { name: 'League settings' }))
-      .getAllByText(/\(to start with\)/)
-      .map((note) => note.parentElement!.firstChild!.textContent);
-    expect(circled).toHaveLength(REAL_DATA_NINE_CATEGORY_PRESET.length + MOVE_SETTINGS.length - 1);
-
-    expect(DEFAULT_COMPETITION_RULES).toMatchObject({
-      finalsTeams: 0,
-      fixtureGenerationMode: 'AUTOMATIC',
-    });
-    expect(circled).toEqual(expect.arrayContaining(['No finals', 'Made for you', '2 minutes']));
   });
 
   it('names no other fantasy site', () => {
