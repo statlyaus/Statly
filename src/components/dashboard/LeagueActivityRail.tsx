@@ -25,7 +25,7 @@ export function LeagueActivityRail({ league }: { league: ManagerHomeLeague }) {
         <h2 id={headingId} className="heading-card text-foreground">
           League activity
         </h2>
-        <span className="text-xs font-medium text-muted-foreground">{league.leagueName}</span>
+        <span className="text-xs font-medium text-foreground">{league.leagueName}</span>
       </div>
 
       {relevantEvents.length > 0 ? (
@@ -38,7 +38,7 @@ export function LeagueActivityRail({ league }: { league: ManagerHomeLeague }) {
             type="button"
             aria-pressed={filter === 'all'}
             onClick={() => setFilter('all')}
-            className={chipStyles({ picked: filter === 'all' })}
+            className={chipStyles({ picked: filter === 'all', tone: 'ink' })}
           >
             All ({events.length})
           </button>
@@ -46,7 +46,7 @@ export function LeagueActivityRail({ league }: { league: ManagerHomeLeague }) {
             type="button"
             aria-pressed={filter === 'yours'}
             onClick={() => setFilter('yours')}
-            className={chipStyles({ picked: filter === 'yours' })}
+            className={chipStyles({ picked: filter === 'yours', tone: 'ink' })}
           >
             Your team ({relevantEvents.length})
           </button>
@@ -54,7 +54,7 @@ export function LeagueActivityRail({ league }: { league: ManagerHomeLeague }) {
       ) : null}
 
       {visible.length === 0 ? (
-        <p className="px-4 py-4 text-sm text-muted-foreground">
+        <p className="px-4 py-4 text-sm text-foreground">
           No league activity yet. Draft picks, waiver claims and trades appear here.
         </p>
       ) : (
@@ -69,7 +69,7 @@ export function LeagueActivityRail({ league }: { league: ManagerHomeLeague }) {
                       {presentation.label}
                     </span>
                     {event.involvesYourTeam ? (
-                      <span className={badgeStyles({ tone: 'warning', size: 'xs' })}>
+                      <span className={badgeStyles({ tone: 'neutral', size: 'xs' })}>
                         Your team
                       </span>
                     ) : null}
@@ -77,10 +77,7 @@ export function LeagueActivityRail({ league }: { league: ManagerHomeLeague }) {
                       <span className={badgeStyles({ tone: 'brand', size: 'xs' })}>Opponent</span>
                     ) : null}
                   </div>
-                  <time
-                    dateTime={event.createdAt}
-                    className="text-xs tabular-nums text-muted-foreground"
-                  >
+                  <time dateTime={event.createdAt} className="text-xs tabular-nums text-foreground">
                     {formatLeagueTime(event.createdAt, league.timeZone)}
                   </time>
                 </div>

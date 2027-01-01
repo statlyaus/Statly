@@ -366,6 +366,7 @@ hairlines separate the groups inside. A whole form or page is never one card. A 
 - A team shows the picture its coach uploaded. A team without one gets a white symbol on a colour, both
   picked from its name by `teamSymbolOf` and drawn by `TeamMark`, so it looks the same on every page.
   The colours are `--team-1` to `--team-9` in `src/index.css`. Never use a team's initials.
+  The leagues page shows only pictures coaches uploaded.
 - A person shows their sign-in picture, or their initials in white on ink.
 
 ### League pages

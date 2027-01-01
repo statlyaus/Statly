@@ -34,7 +34,7 @@ const fantasyTables = [
   'src/app/(app)/drafts/history/[id]/DraftHistoryDetailViews.tsx',
   'src/app/(app)/players/PlayersPageClient.tsx',
   'src/components/matchLogs/MatchLogGrid.tsx',
-  'src/components/dashboard/ModularDashboard.tsx',
+  'src/components/dashboard/LadderCard.tsx',
   'src/components/commissioner/CommissionerWorkspace.tsx',
   'src/components/draft/PlayerGridTable.tsx',
   'src/components/league/LeagueTeamsPanel.tsx',

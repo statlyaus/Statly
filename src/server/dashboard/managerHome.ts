@@ -27,7 +27,6 @@ import {
   type LeagueSeasonStateRound,
 } from '@/server/leagues/seasonState';
 import { buildLeagueStandings } from '@/server/leagues/standingsReadModel';
-import { getLeagueRosterCapacity } from '@/server/rosters/rosterCapacity';
 import {
   FANTASY_CATEGORIES,
   normalizeFantasyCategoryKeys,
@@ -72,6 +71,14 @@ export interface ManagerHomeTeam {
   logoFraming?: TeamSymbolFraming;
 }
 
+export interface ManagerHomeRecord {
+  wins: number;
+  losses: number;
+  draws: number;
+  rank: number;
+  teams: number;
+}
+
 export type CategoryResult = 'won' | 'lost' | 'drawn' | 'pending';
 
 export interface ManagerHomeMatchup {
@@ -83,7 +90,7 @@ export interface ManagerHomeMatchup {
   opponentCategoryWins: number;
   /** The live score could not be read: the wins above are not a score. */
   scoreUnavailable?: true;
-  opponent: ManagerHomeTeam | null;
+  opponent: (ManagerHomeTeam & { record: ManagerHomeRecord | null }) | null;
   /** Final matchups only. The viewer is always `home` here, whichever side they played on. */
   forfeit?: ForfeitSide;
   categories: Array<{
@@ -99,39 +106,14 @@ export interface ManagerHomeMatchup {
 
 export type FormResult = 'W' | 'L' | 'D';
 
-export interface ManagerHomeLadderRow {
+export interface ManagerHomeLadderRow extends ManagerHomeTeam {
   position: number;
-  teamName: string;
-  logoUrl: string | null;
-  logoFraming?: TeamSymbolFraming;
   wins: number;
   losses: number;
   draws: number;
   categoryWins: number;
   categoryLosses: number;
   isYou: boolean;
-}
-
-export interface ManagerHomeMember {
-  teamName: string;
-  logoUrl: string | null;
-  logoFraming?: TeamSymbolFraming;
-  draftSlot: number | null;
-  isYou: boolean;
-}
-
-export interface ManagerHomeCategory {
-  key: FantasyCategoryKey;
-  label: string;
-  shortLabel: string;
-}
-
-export interface ManagerHomeDraftSettings {
-  draftType: string;
-  pickSeconds: number;
-  /** Every spot on a roster, bench included. */
-  rosterSize: number;
-  scoringMode: string;
 }
 
 export interface ManagerHomeActivityItem {
@@ -142,19 +124,15 @@ export interface ManagerHomeActivityItem {
   involvesOpponent: boolean;
 }
 
-export interface ManagerHomeLeague {
+export interface ManagerHomeLeague extends ManagerHomeTeam {
   leagueId: string;
   leagueName: string;
-  teamName: string;
-  logoUrl: string | null;
-  logoFraming?: TeamSymbolFraming;
   role: 'commissioner' | 'manager';
   memberCount: number;
   maxTeams: number;
   timeZone: string;
-  seasonLabel: string | null;
   status: ManagerHomeLeagueStatus;
-  record: { wins: number; losses: number; draws: number; rank: number; teams: number } | null;
+  record: ManagerHomeRecord | null;
   matchup: ManagerHomeMatchup | null;
   /**
    * The next round's team. Until the coach saves one, `filled` counts the default he will get. Null
@@ -167,7 +145,7 @@ export interface ManagerHomeLeague {
     required: number;
     locksAt: string | null;
   } | null;
-  /** Most recent first, finalised matchups only. */
+  /** Most recent first. Read only by pages opened before 2027-01-01, whose refresh needs it. */
   form: FormResult[];
   /** Top four plus your row when you are outside it. */
   ladder: ManagerHomeLadderRow[] | null;
@@ -175,10 +153,6 @@ export interface ManagerHomeLeague {
   pendingWaiverClaims: number;
   /** Null once no new team can join, so no page offers a code the join command would refuse. */
   inviteCode?: string | null;
-  yourDraftSlot?: number | null;
-  categories?: ManagerHomeCategory[];
-  draftSettings?: ManagerHomeDraftSettings;
-  members?: ManagerHomeMember[];
   recentActivity?: ManagerHomeActivityItem[];
 }
 
@@ -292,11 +266,6 @@ export async function loadManagerHome(
                 maxTeams: true,
                 timeZone: true,
                 startAt: true,
-                draftType: true,
-                pickSeconds: true,
-                rosterSize: true,
-                benchSize: true,
-                scoringMode: true,
                 lineupSlotsJson: true,
                 competitionStatus: true,
                 competitionPublishedAt: true,
@@ -314,7 +283,6 @@ export async function loadManagerHome(
                 id: true,
                 currentPick: true,
                 totalPicks: true,
-                orders: { select: { memberId: true, slot: true } },
                 ...DRAFT_STARTED_SELECT,
               },
             },
@@ -721,6 +689,7 @@ export async function loadManagerHome(
       const round = focusRoundByLeague.get(league.id) ?? null;
       const standingRows = standingsByLeague.get(league.id) ?? [];
 
+      const recordByMember = new Map<string, ManagerHomeRecord>();
       if (standingRows.length > 0) {
         const categories = parseCategories(league.categoriesJson);
         const categoryDirections = normalizeCategoryDirections(
@@ -733,17 +702,16 @@ export async function loadManagerHome(
           tieBreakCategoryTotalByMemberId: tieBreakTotals,
           tieBreakDirection: categoryDirections[tieBreakCategoryOf(league)],
         });
-        const index = table.findIndex((row) => row.memberId === membership.id);
-        if (index >= 0) {
-          const row = table[index];
-          record = {
+        table.forEach((row, index) =>
+          recordByMember.set(row.memberId, {
             wins: row.wins,
             losses: row.losses,
             draws: row.draws,
             rank: index + 1,
             teams: table.length,
-          };
-        }
+          })
+        );
+        record = recordByMember.get(membership.id) ?? null;
         ladder = table
           .map((row, position) => ({
             position: position + 1,
@@ -807,6 +775,7 @@ export async function loadManagerHome(
                   teamName: opponent.teamName,
                   logoUrl: opponent.teamLogoUrl,
                   ...logoFramingFields(opponent),
+                  record: recordByMember.get(opponent.id) ?? null,
                 }
               : null,
             ...(forfeit ? { forfeit } : {}),
@@ -856,15 +825,6 @@ export async function loadManagerHome(
     }
 
     const offerEntry = offersByLeague.get(league.id);
-    const categoryKeys = parseCategories(league.categoriesJson);
-    const categories: ManagerHomeCategory[] = categoryKeys.map((key) => {
-      const category = FANTASY_CATEGORIES[key];
-      return {
-        key,
-        label: category.label,
-        shortLabel: category.shortLabel ?? category.label,
-      };
-    });
     const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const buildTeamMatcher = (name: string | null | undefined): RegExp | null => {
       const trimmed = name?.trim() ?? '';
@@ -882,18 +842,6 @@ export async function loadManagerHome(
         involvesOpponent: opponentMatcher ? opponentMatcher.test(event.content) : false,
       })
     );
-    // The draft's own order. A member's `draftSlot` is set on joining, before any order exists.
-    const draftSlots = new Map(
-      (activeSeasonDraftOf(league)?.orders ?? []).map((order) => [order.memberId, order.slot])
-    );
-    const members: ManagerHomeMember[] = activeMembers.map((member) => ({
-      teamName: member.teamName,
-      logoUrl: member.teamLogoUrl,
-      ...logoFramingFields(member),
-      draftSlot: draftSlots.get(member.id) ?? null,
-      isYou: member.id === membership.id,
-    }));
-
     return {
       leagueId: league.id,
       leagueName: league.name,
@@ -904,7 +852,6 @@ export async function loadManagerHome(
       memberCount: activeMembers.length,
       maxTeams: league.settings.maxTeams,
       timeZone: league.settings.timeZone,
-      seasonLabel: league.activeSeason?.label ?? null,
       status,
       record,
       matchup,
@@ -924,15 +871,6 @@ export async function loadManagerHome(
         }) === 'open'
           ? league.inviteCode
           : null,
-      yourDraftSlot: draftSlots.get(membership.id) ?? null,
-      categories,
-      draftSettings: {
-        draftType: league.settings.draftType ?? 'SNAKE',
-        pickSeconds: league.settings.pickSeconds ?? 90,
-        rosterSize: getLeagueRosterCapacity(league.settings),
-        scoringMode: league.settings.scoringMode ?? 'H2H_EACH_CATEGORY',
-      },
-      members,
       recentActivity,
     };
   });
