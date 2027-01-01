@@ -110,8 +110,11 @@ export function WoodenSpoon({ className }: { readonly className: string }) {
   );
 }
 
-/** How far apart the rails hang. The clubroom's rows are this tall. */
-const RAIL_GAP = 216;
+/**
+ * How far apart the rails hang. The clubroom's rows are this tall. In rem, so the rails stay behind
+ * the pegs when the reader's text is larger.
+ */
+const RAIL_GAP = '13.5rem';
 
 /** Timber rails from wall to wall, one behind each row of pegs. */
 export function PegRails({ className }: { readonly className: string }) {
@@ -126,10 +129,10 @@ export function PegRails({ className }: { readonly className: string }) {
         <path d="M-2 40L11 0M-11 40L2 0M7 40L20 0" stroke="white" strokeWidth="2" opacity="0.35" />
       </pattern>
       <pattern id={`${id}-rails`} width="100%" height={RAIL_GAP} patternUnits="userSpaceOnUse">
-        <rect y="16" width="100%" height="20" fill="var(--brand-sun)" />
-        <rect y="16" width="100%" height="20" fill={`url(#${id}-grain)`} />
-        <rect y="15" width="100%" height="2.2" fill="currentColor" />
-        <rect y="35" width="100%" height="2.2" fill="currentColor" />
+        <rect y="1rem" width="100%" height="1.25rem" fill="var(--brand-sun)" />
+        <rect y="1rem" width="100%" height="1.25rem" fill={`url(#${id}-grain)`} />
+        <rect y="0.9375rem" width="100%" height="2.2" fill="currentColor" />
+        <rect y="2.1875rem" width="100%" height="2.2" fill="currentColor" />
       </pattern>
       <g filter={`url(#${id}-hand)`}>
         <rect x="-2%" width="104%" height="100%" fill={`url(#${id}-rails)`} />

@@ -120,17 +120,34 @@ describe('the page for leagues moving to Statly', () => {
     expect(screen.getByRole('heading', { name: 'Third Man Up to pick' })).toHaveFocus();
   });
 
-  it('counts down a ladder without places, and sends those places', () => {
+  it('counts down a ladder without places, and shows and sends those places', () => {
     render(<MoveLeaguePage homeHref="/" />);
     const places = () => {
       const { hash } = new URL(createLinks()[0]!.getAttribute('href')!, 'https://statly.test');
       return decodeMigrationImportHash(hash)?.slots.map((slot) => slot.prevFinishRank);
     };
+    const shown = () =>
+      within(screen.getByRole('region', { name: 'Your teams' }))
+        .getAllByRole('listitem')
+        .map((team) => team.textContent);
+    const inOrder = ['Premier: BallersLachie', 'Third ManTommo', 'Wooden spoon: SpoonersBazza'];
     pasteLadder('Ballers - Lachie\nThird Man - Tommo\nSpooners - Bazza');
     expect(places()).toEqual([1, 2, 3]);
+    expect(shown()).toEqual(inOrder);
 
     pasteLadder('Ballers - Lachie\n1. Third Man - Tommo\nSpooners - Bazza');
     expect(places()).toEqual([1, 2, 3]);
+    expect(shown()).toEqual(inOrder);
+
+    pasteLadder('3. Spooners - Bazza\n1. Ballers - Lachie\n2. Third Man - Tommo');
+    expect(shown()).toEqual(inOrder);
+
+    // Too many teams, from the bottom up: the top 18 stay.
+    pasteLadder(
+      Array.from({ length: 20 }, (_, index) => `${20 - index}. Team ${20 - index}`).join('\n')
+    );
+    expect(shown()).toHaveLength(18);
+    expect(shown()[0]).toBe('Premier: Team 1');
   });
 
   it('drafts for a league of two', () => {

@@ -40,14 +40,16 @@ function toImportHash(ladder: readonly ParsedMigrationSlot[]) {
   // A ladder is in finishing order, so places that are missing or repeated are counted down instead.
   const places = new Set(ladder.map((team) => team.prevFinishRank));
   const isNumbered = places.size === ladder.length && !places.has(null);
-  return encodeMigrationImportHash({
-    teams: ladder.slice(0, MOST_TEAMS).map((team, index) => ({
-      rank: isNumbered ? team.prevFinishRank : index + 1,
-      teamName: team.teamName,
-      coachName: team.placeholderCoach,
-    })),
-  });
+  const teams = ladder.map((team, index) => ({
+    rank: (isNumbered && team.prevFinishRank) || index + 1,
+    teamName: team.teamName,
+    coachName: team.placeholderCoach,
+  }));
+  // Sorted before the cut, so a ladder pasted from the bottom up keeps its top teams.
+  teams.sort((left, right) => left.rank - right.rank);
+  return encodeMigrationImportHash({ teams: teams.slice(0, MOST_TEAMS) });
 }
+
 /** Read back from the link, so the page shows the teams the new league form will get. */
 const teamsIn = (importHash: string) => decodeMigrationImportHash(importHash)?.slots ?? [];
 const SAMPLE_TEAMS = teamsIn(toImportHash(parseMigrationPaste(SAMPLE_LADDER)));
