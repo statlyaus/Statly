@@ -12,7 +12,7 @@ import { Screen } from '~/ui/Screen';
 import { Empty, errorMessage, QueryView } from '~/ui/States';
 
 import { getNotifications, markNotificationsRead, notificationsQueryKey } from './notificationsApi';
-import { KIND_LABELS, noticeHref } from './notificationsModel';
+import { kindLabel, noticeHref } from './notificationsModel';
 import type { NotificationItem } from './notificationsTypes';
 
 /** Notices from every league. Opening one also moves the app to its league. */
@@ -61,7 +61,7 @@ export default function NotificationsPage() {
                 const timeZone = home.data?.leagues.find(
                   (league) => league.leagueId === item.leagueId
                 )?.timeZone;
-                const about = `${KIND_LABELS[item.kind]} · ${item.leagueName} · ${formatLeagueTime(item.createdAt, timeZone)}`;
+                const about = `${kindLabel(item.kind)} · ${item.leagueName} · ${formatLeagueTime(item.createdAt, timeZone)}`;
                 return (
                   <Row
                     key={item.id}

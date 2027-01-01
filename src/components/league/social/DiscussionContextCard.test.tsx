@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import DiscussionContextCard from './DiscussionContextCard';
 
 it.each([
-  ['trade', '/leagues/league-1?tab=trades'],
+  ['trade', '/leagues/league-1?tab=trades&tradeId=42'],
   ['player', '/players/42'],
 ] as const)('links a sent %s card to its page, without its raw values', (type, href) => {
   render(

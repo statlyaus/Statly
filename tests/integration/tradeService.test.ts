@@ -51,6 +51,7 @@ describe.sequential('league trade service transactions', () => {
   });
 
   beforeEach(async () => {
+    vi.unstubAllEnvs();
     await resetTradeState();
   });
 
@@ -611,6 +612,96 @@ describe.sequential('league trade service transactions', () => {
     expect((await bellOf(ids.secondUser)).map(([title]) => title)).toEqual([
       'First Team sent you a trade offer',
     ]);
+  });
+
+  it('queues a phone alert and an email for both coaches when a drop ends their trade', async () => {
+    vi.stubEnv('NOTIFICATION_UNSUBSCRIBE_SECRET', 'test-secret');
+    const { threadId } = await createTrade();
+    await addPhones(ids.firstUser, ids.secondUser);
+    await dropFirstPlayer();
+
+    const key = `trade:${threadId}:v1`;
+    expect(await queuedMessages()).toEqual([
+      ['EMAIL', ids.firstUser, `${key}:${ids.firstUser}`, 'PENDING'],
+      ['EMAIL', ids.secondUser, `${key}:${ids.secondUser}`, 'PENDING'],
+      ['PUSH', ids.firstUser, key, 'PENDING'],
+      ['PUSH', ids.secondUser, key, 'PENDING'],
+    ]);
+  });
+
+  it('keeps the drop and the phone alerts when the emails cannot be queued', async () => {
+    vi.stubEnv('NOTIFICATION_UNSUBSCRIBE_SECRET', '');
+    vi.stubEnv('CRON_SECRET', '');
+    const { threadId } = await createTrade();
+    await addPhones(ids.firstUser);
+    await dropFirstPlayer();
+
+    await expect(statusOf(threadId)).resolves.toBe('INVALIDATED');
+    expect((await queuedMessages()).map(([channel]) => channel)).toEqual(['PUSH']);
+  });
+
+  it('leaves out a coach who has left and one who turned trade messages off', async () => {
+    vi.stubEnv('NOTIFICATION_UNSUBSCRIBE_SECRET', 'test-secret');
+    await createTrade();
+    await addPhones(ids.firstUser, ids.secondUser);
+    await deactivateMember(ids.secondMember);
+    await prisma.leagueMember.update({
+      where: { id: ids.firstMember },
+      data: { notificationSettingsJson: { tradePush: false, tradeAlerts: false } },
+    });
+    await dropFirstPlayer();
+
+    expect(await queuedMessages()).toEqual([]);
+  });
+
+  it('tells each commissioner a trade needs their decision, until it is made', async () => {
+    await setReviewMode('ADMIN');
+    const helper = await addTeam('co-commissioner');
+    const quiet = await addTeam('quiet-commissioner');
+    const coach = await addTeam('coach');
+    await prisma.leagueMember.updateMany({
+      where: { id: { in: [helper.memberId, quiet.memberId] } },
+      data: { isCoCommissioner: true },
+    });
+    await prisma.leagueMember.update({
+      where: { id: quiet.memberId },
+      data: { notificationSettingsJson: { tradePush: false } },
+    });
+
+    const { threadId, version } = await createTrade();
+    expect(await bellOf(ids.commissionerUser)).toEqual([]);
+    await act(ids.secondUser, threadId, 'accept', version, 'accept-commissioner-01');
+
+    const link = (view: string) =>
+      `/leagues/${ids.league}?tab=trades&tradeView=${view}&tradeId=${threadId}`;
+    const waiting = [
+      'First Team and Second Team agreed to a trade. It needs your decision',
+      link('review'),
+      'unread',
+    ];
+    expect(await bellOf(ids.commissionerUser)).toEqual([waiting]);
+    expect(await bellOf(helper.userId)).toEqual([waiting]);
+    expect(await bellOf(quiet.userId)).toEqual([]);
+    expect(await bellOf(coach.userId)).toEqual([]);
+
+    await act(ids.commissionerUser, threadId, 'approve', version + 1, 'approve-commissioner-1');
+    const decided = [
+      'The trade between First Team and Second Team no longer needs your decision',
+      link('history'),
+      'read',
+    ];
+    expect(await bellOf(ids.commissionerUser)).toEqual([decided]);
+    expect(await bellOf(helper.userId)).toEqual([decided]);
+  });
+
+  it('clears the notice when the review time ends with no decision', async () => {
+    await setReviewMode('ADMIN');
+    const { threadId, version } = await createTrade();
+    await act(ids.secondUser, threadId, 'accept', version, 'accept-undecided-01');
+    await service.processDueLeagueTrades(new Date(now.getTime() + 25 * 60 * 60 * 1000));
+
+    await expect(statusOf(threadId)).resolves.toBe('COMPLETED');
+    expect((await bellOf(ids.commissionerUser)).map(([, , read]) => read)).toEqual(['read']);
   });
 
   it('tells both coaches what the commissioner decided', async () => {
@@ -1675,7 +1766,42 @@ async function grantBite(victimMemberId: string): Promise<void> {
   });
 }
 
+const everyUser = { userId: { startsWith: 'trade-test-' } };
+
+async function addPhones(...userIds: string[]): Promise<void> {
+  await prisma.pushDevice.createMany({
+    data: userIds.map((userId) => ({
+      userId,
+      token: `ExponentPushToken[${userId}]`,
+      platform: 'IOS' as const,
+    })),
+  });
+}
+
+async function dropFirstPlayer(): Promise<void> {
+  const { dropRosterPlayerInTransaction } = await import('@/server/rosters/rosterDrop');
+  await prisma.$transaction((tx) =>
+    dropRosterPlayerInTransaction(tx, {
+      leagueId: ids.league,
+      memberId: ids.firstMember,
+      playerId: ids.firstPlayer,
+      earlierRounds: [],
+      now,
+    })
+  );
+}
+
+/** What is waiting to be sent: how, to whom, under which key, and its state. */
+async function queuedMessages(): Promise<string[][]> {
+  const rows = await prisma.notificationDelivery.findMany({ where: everyUser });
+  return rows
+    .map(({ channel, userId, eventKey, status }) => [channel, userId, eventKey, status])
+    .sort((a, b) => a.join().localeCompare(b.join()));
+}
+
 async function resetTradeState(): Promise<void> {
+  await prisma.notificationDelivery.deleteMany({ where: everyUser });
+  await prisma.pushDevice.deleteMany({ where: everyUser });
   await prisma.leagueBite.deleteMany({ where: { leagueId: ids.league } });
   await prisma.leagueTradeCommand.deleteMany({ where: { leagueId: ids.league } });
   await prisma.leagueTradeThread.deleteMany({ where: { leagueId: ids.league } });

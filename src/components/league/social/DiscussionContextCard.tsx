@@ -6,9 +6,11 @@ import Link from 'next/link';
 import { buttonStyles, textLinkStyles } from '@/components/ui/controlStyles';
 import type { SocialDiscussionContext } from '@/types/social';
 
-/** The trade is on the league's Trades tab; a player has a page of their own. */
+/** The trade opens on the league's Trades tab; a player has a page of their own. */
 function contextHref(context: SocialDiscussionContext, leagueId: string): string | null {
-  if (context.type === 'trade') return `/leagues/${encodeURIComponent(leagueId)}?tab=trades`;
+  if (context.type === 'trade') {
+    return `/leagues/${encodeURIComponent(leagueId)}?tab=trades&tradeId=${encodeURIComponent(context.id)}`;
+  }
   if (context.type === 'player') return `/players/${encodeURIComponent(context.id)}`;
   return null;
 }

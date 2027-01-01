@@ -35,7 +35,12 @@ export default async function LeaguePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams?: Promise<{ tab?: string; tradeView?: string; tradeCursor?: string }>;
+  searchParams?: Promise<{
+    tab?: string;
+    tradeView?: string;
+    tradeId?: string;
+    tradeCursor?: string;
+  }>;
 }): Promise<React.ReactElement> {
   const { id } = await params;
   const query = searchParams ? await searchParams : {};
@@ -45,7 +50,15 @@ export default async function LeaguePage({
   const [result, tradeCentreResult, tradeDigestResult, initialOverview] = await Promise.all([
     loadAuthorizedLeagueDetail(id, userId),
     query.tab === 'trades'
-      ? loadTradeCentre(id, userId, toTradeView(query.tradeView), query.tradeCursor)
+      ? loadTradeCentre({
+          leagueId: id,
+          userId,
+          view: toTradeView(query.tradeView),
+          // One trade from a link, or a page of the view.
+          ...(isTradeId(query.tradeId)
+            ? { tradeId: query.tradeId }
+            : { cursor: query.tradeCursor }),
+        })
       : { data: null, error: null },
     loadTradeDigest(id, userId),
     userId && (!query.tab || query.tab === 'overview') ? loadOverview(id, userId) : null,
@@ -88,23 +101,18 @@ function toTradeView(value: string | undefined): TradeView {
   return TRADE_VIEWS.includes(value as TradeView) ? (value as TradeView) : 'inbox';
 }
 
-async function loadTradeCentre(
-  leagueId: string,
-  userId: string | null,
-  view: TradeView,
-  cursor?: string
-) {
+const isTradeId = (value: unknown): value is string =>
+  typeof value === 'string' && /^[\w-]{1,128}$/.test(value);
+
+async function loadTradeCentre(input: Parameters<typeof loadAuthorizedLeagueTradeCentre>[0]) {
   try {
-    return {
-      data: await loadAuthorizedLeagueTradeCentre({ leagueId, userId, view, cursor }),
-      error: null,
-    };
+    return { data: await loadAuthorizedLeagueTradeCentre(input), error: null };
   } catch (error) {
     if (error instanceof TradeServiceError) {
       return { data: null, error: error.message };
     }
     console.error('Failed to load league trade centre', {
-      leagueId,
+      leagueId: input.leagueId,
       error: error instanceof Error ? error.message : String(error),
     });
     return { data: null, error: 'The Trade Centre is temporarily unavailable.' };

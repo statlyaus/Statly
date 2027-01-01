@@ -1,13 +1,23 @@
-import 'server-only';
+import type { Prisma } from '@prisma/client';
 
+import { formatLeagueDayAndTime } from '@/lib/leagueTime';
 import { logger } from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
 import { STATLY_FANTASY_ORIGIN } from '@/lib/statlyOrigins';
+import { isActivePrismaMembership } from '@/server/leagues/activeMembership';
+import { listTradeReviewers } from '@/server/leagues/moveNotices';
 
-import { buildUnsubscribePageUrl, enqueueEmailNotification } from './emailDispatcher';
+import {
+  buildUnsubscribePageUrl,
+  enqueueEmailNotification,
+  type EnqueueEmailNotificationInput,
+} from './emailOutbox';
 import { isEmailEnabledForSettings, type LeagueEmailPreferenceKey } from './emailPreferences';
 import { sendPushesNow } from './pushDispatcher';
-import { enqueuePush, type PushNotice, type TradePushEventType } from './pushOutbox';
+import { enqueuePush, notifyOrSkip, type PushNotice, type TradePushEventType } from './pushOutbox';
+
+// No `server-only` import: the waiver run imports this, and the browser-test fixtures load the
+// waiver run outside Next.
 
 function resolveAppBaseUrl(): string {
   return (
@@ -28,6 +38,21 @@ export interface EnqueueLeagueEventEmailInput {
   bodyLines: readonly string[];
   ctaLabel?: string;
   ctaPath?: string;
+}
+
+/** The email row for a league event, with its links made absolute. */
+function buildLeagueEventEmail(input: EnqueueLeagueEventEmailInput): EnqueueEmailNotificationInput {
+  const { preferenceKey: _preferenceKey, ctaPath, ...email } = input;
+  const baseUrl = resolveAppBaseUrl();
+  return {
+    ...email,
+    ctaUrl: ctaPath ? `${baseUrl}${ctaPath.startsWith('/') ? '' : '/'}${ctaPath}` : undefined,
+    unsubscribeUrl: buildUnsubscribePageUrl({
+      baseUrl,
+      userId: input.userId,
+      leagueId: input.leagueId,
+    }),
+  };
 }
 
 /**
@@ -52,28 +77,7 @@ export async function enqueueLeagueEventEmail(
       return false;
     }
 
-    const baseUrl = resolveAppBaseUrl();
-    const ctaUrl = input.ctaPath
-      ? `${baseUrl}${input.ctaPath.startsWith('/') ? '' : '/'}${input.ctaPath}`
-      : undefined;
-    const unsubscribeUrl = buildUnsubscribePageUrl({
-      baseUrl,
-      userId: input.userId,
-      leagueId: input.leagueId,
-    });
-
-    await enqueueEmailNotification(prisma, {
-      userId: input.userId,
-      leagueId: input.leagueId,
-      eventKey: input.eventKey,
-      eventType: input.eventType,
-      subject: input.subject,
-      heading: input.heading,
-      bodyLines: input.bodyLines,
-      ctaLabel: input.ctaLabel,
-      ctaUrl,
-      unsubscribeUrl,
-    });
+    await enqueueEmailNotification(prisma, buildLeagueEventEmail(input));
     return true;
   } catch (error) {
     logger.warn?.('Failed to enqueue league event email', {
@@ -86,31 +90,37 @@ export async function enqueueLeagueEventEmail(
   }
 }
 
+type TradePushNotice = Pick<
+  PushNotice,
+  'leagueId' | 'userIds' | 'eventKey' | 'eventType' | 'title' | 'body'
+> & { tradeId: string };
+
+const tradePush = ({ tradeId, ...notice }: TradePushNotice): PushNotice => ({
+  ...notice,
+  preferenceKey: 'tradePush',
+  path: `/trades/${encodeURIComponent(tradeId)}`,
+});
+
 /**
  * Queues a trade's phone notification and tries it at once. Best effort, like the emails: the trade
  * has already been saved. Never throws.
  */
-async function pushTradeNotice(
-  notice: Pick<PushNotice, 'leagueId' | 'userIds' | 'eventKey' | 'eventType' | 'title' | 'body'> & {
-    tradeId: string;
-  }
-): Promise<void> {
-  const { tradeId, ...rest } = notice;
+async function pushTradeNotice(notice: TradePushNotice): Promise<void> {
   try {
-    await enqueuePush(prisma, {
-      ...rest,
-      preferenceKey: 'tradePush',
-      path: `/trades/${encodeURIComponent(tradeId)}`,
-    });
+    await enqueuePush(prisma, tradePush(notice));
     await sendPushesNow([notice.eventKey]);
   } catch (error) {
     logger.warn?.('Failed to queue a trade phone notification', {
       leagueId: notice.leagueId,
-      tradeId,
+      tradeId: notice.tradeId,
       error: error instanceof Error ? error.message : String(error),
     });
   }
 }
+
+/** The site's page for one trade. */
+const tradePath = (leagueId: string, tradeId: string) =>
+  `/leagues/${encodeURIComponent(leagueId)}?tab=trades&tradeId=${encodeURIComponent(tradeId)}`;
 
 /** Tells a coach about a new trade offer, by email and on their phone. Never throws. */
 export async function notifyTradeProposal(input: {
@@ -148,7 +158,7 @@ export async function notifyTradeProposal(input: {
         'Review the players involved to accept, counter, or decline before the offer expires.',
       ],
       ctaLabel: 'Review trade offer',
-      ctaPath: `/leagues/${encodeURIComponent(input.leagueId)}?tab=trades&tradeView=inbox`,
+      ctaPath: tradePath(input.leagueId, input.tradeId),
     });
     await pushTradeNotice({
       leagueId: input.leagueId,
@@ -279,66 +289,147 @@ function describeTradeOutcome(input: {
   }
 }
 
-/**
- * Tells the two teams how their trade ended up, by email and on their phones. The coach who acted is
- * left out; when nobody acted (the scheduled run settled it) both hear. Never throws.
- */
-export async function notifyTradeOutcome(input: {
+interface TradeOutcomeInput {
   leagueId: string;
   tradeId: string;
   status: string;
   version: number;
   actorUserId: string | null;
   action: string | null;
-}): Promise<void> {
+}
+
+const PARTY_SELECT = {
+  id: true,
+  userId: true,
+  teamName: true,
+  isActive: true,
+  status: true,
+  notificationSettingsJson: true,
+} satisfies Prisma.LeagueMemberSelect;
+
+const TRADE_SELECT = {
+  leagueId: true,
+  memberOneId: true,
+  memberTwoId: true,
+  reviewEndsAt: true,
+  league: {
+    select: { name: true, ownerId: true, settings: { select: { timeZone: true } } },
+  },
+  memberOne: { select: PARTY_SELECT },
+  memberTwo: { select: PARTY_SELECT },
+} satisfies Prisma.LeagueTradeThreadSelect;
+
+type OutcomeTrade = Prisma.LeagueTradeThreadGetPayload<{ select: typeof TRADE_SELECT }>;
+
+interface TradeMessage<Recipient extends { userId: string }> {
+  /** Unique to this step of the trade, so telling the same coach twice sends once. */
+  eventKey: string;
+  copy: TradeOutcomeCopy;
+  recipients: Recipient[];
+}
+
+const teamNames = (trade: OutcomeTrade) =>
+  `${trade.memberOne.teamName} and ${trade.memberTwo.teamName}`;
+
+/** What the two teams are told, and which of them, or null when there is nothing to tell. */
+function describePartyMessage(
+  trade: OutcomeTrade,
+  input: TradeOutcomeInput
+): TradeMessage<OutcomeTrade['memberOne']> | null {
+  const parties = [trade.memberOne, trade.memberTwo];
+  const copy = describeTradeOutcome({
+    status: input.status,
+    action: input.action,
+    actorTeam:
+      parties.find((party) => party.userId === input.actorUserId)?.teamName ?? 'The other coach',
+    teams: teamNames(trade),
+    leagueName: trade.league.name,
+  });
+  return (
+    copy && {
+      eventKey: `trade:${input.tradeId}:v${input.version}`,
+      copy,
+      recipients: parties.filter((party) => party.userId !== input.actorUserId),
+    }
+  );
+}
+
+/** What the commissioners are told when an accepted trade starts to wait for their decision. */
+async function describeReviewMessage(
+  trade: OutcomeTrade,
+  input: TradeOutcomeInput
+): Promise<TradeMessage<{ userId: string }> | null> {
+  if (input.status !== 'PENDING_ADMIN_REVIEW' || input.action !== 'accept') return null;
+  const ends =
+    trade.reviewEndsAt &&
+    formatLeagueDayAndTime(trade.reviewEndsAt, trade.league.settings?.timeZone);
+  return {
+    eventKey: `trade:${input.tradeId}:v${input.version}:review`,
+    copy: {
+      eventType: 'TRADE_ACCEPTED',
+      subject: `A trade needs your decision in ${trade.league.name}`,
+      heading: 'Trade to review',
+      detail: `${teamNames(trade)} agreed to a trade. Approve or reject it${ends ? ` by ${ends}. If you do neither, it goes through` : ''}.`,
+    },
+    recipients: await listTradeReviewers(prisma, trade),
+  };
+}
+
+const tradeOutcomeEmail = (
+  input: TradeOutcomeInput,
+  { eventKey, copy }: TradeMessage<{ userId: string }>,
+  userId: string
+): EnqueueLeagueEventEmailInput => ({
+  leagueId: input.leagueId,
+  userId,
+  preferenceKey: 'tradeAlerts',
+  eventKey: `${eventKey}:${userId}`,
+  eventType: copy.eventType,
+  subject: copy.subject,
+  heading: copy.heading,
+  bodyLines: [copy.detail],
+  ctaLabel: 'Open trade',
+  ctaPath: tradePath(input.leagueId, input.tradeId),
+});
+
+const tradeOutcomePush = (
+  input: TradeOutcomeInput,
+  { eventKey, copy, recipients }: TradeMessage<{ userId: string }>
+): TradePushNotice => ({
+  leagueId: input.leagueId,
+  tradeId: input.tradeId,
+  userIds: recipients.map(({ userId }) => userId),
+  eventKey,
+  eventType: copy.eventType,
+  title: copy.heading,
+  body: () => copy.detail,
+});
+
+/**
+ * Tells the two teams how their trade ended up, by email and on their phones, and the commissioners
+ * when it now waits for them. The coach who acted is left out; when nobody acted (the scheduled run
+ * settled it) both teams hear. Never throws.
+ */
+export async function notifyTradeOutcome(input: TradeOutcomeInput): Promise<void> {
   try {
     const trade = await prisma.leagueTradeThread.findFirst({
       where: { id: input.tradeId, leagueId: input.leagueId },
-      select: {
-        league: { select: { name: true } },
-        memberOne: { select: { userId: true, teamName: true } },
-        memberTwo: { select: { userId: true, teamName: true } },
-      },
+      select: TRADE_SELECT,
     });
     if (!trade) return;
 
-    const parties = [trade.memberOne, trade.memberTwo];
-    const copy = describeTradeOutcome({
-      status: input.status,
-      action: input.action,
-      actorTeam:
-        parties.find((party) => party.userId === input.actorUserId)?.teamName ?? 'The other coach',
-      teams: `${trade.memberOne.teamName} and ${trade.memberTwo.teamName}`,
-      leagueName: trade.league.name,
-    });
-    if (!copy) return;
-
-    const recipients = parties.filter((party) => party.userId !== input.actorUserId);
-    await Promise.all([
-      ...recipients.map((recipient) =>
-        enqueueLeagueEventEmail({
-          leagueId: input.leagueId,
-          userId: recipient.userId,
-          preferenceKey: 'tradeAlerts',
-          eventKey: `trade:${input.tradeId}:v${input.version}:${recipient.userId}`,
-          eventType: copy.eventType,
-          subject: copy.subject,
-          heading: copy.heading,
-          bodyLines: [copy.detail],
-          ctaLabel: 'Open Trade Centre',
-          ctaPath: `/leagues/${encodeURIComponent(input.leagueId)}?tab=trades`,
-        })
-      ),
-      pushTradeNotice({
-        leagueId: input.leagueId,
-        tradeId: input.tradeId,
-        userIds: recipients.map((recipient) => recipient.userId),
-        eventKey: `trade:${input.tradeId}:v${input.version}`,
-        eventType: copy.eventType,
-        title: copy.heading,
-        body: () => copy.detail,
-      }),
-    ]);
+    const messages = [
+      describePartyMessage(trade, input),
+      await describeReviewMessage(trade, input),
+    ].filter((message) => message !== null);
+    await Promise.all(
+      messages.flatMap((message) => [
+        ...message.recipients.map(({ userId }) =>
+          enqueueLeagueEventEmail(tradeOutcomeEmail(input, message, userId))
+        ),
+        pushTradeNotice(tradeOutcomePush(input, message)),
+      ])
+    );
   } catch (error) {
     logger.warn?.('Failed to prepare trade outcome notifications', {
       leagueId: input.leagueId,
@@ -347,4 +438,46 @@ export async function notifyTradeOutcome(input: {
       error: error instanceof Error ? error.message : String(error),
     });
   }
+}
+
+/**
+ * `notifyTradeOutcome` for a trade that another change closed, such as a dropped player. Queues the
+ * messages in that change's transaction, for the scheduled run to send, and never fails it. Each
+ * step has its own savepoint and every query waits for the last one: a query still running when a
+ * savepoint is rolled back could end the transaction.
+ */
+export async function queueTradeOutcome(
+  tx: Prisma.TransactionClient,
+  input: Pick<TradeOutcomeInput, 'leagueId' | 'tradeId' | 'status' | 'version'>
+): Promise<void> {
+  const outcome = { ...input, actorUserId: null, action: null };
+  const failure = { leagueId: input.leagueId, tradeId: input.tradeId };
+  let message: ReturnType<typeof describePartyMessage> = null;
+
+  await notifyOrSkip(
+    tx,
+    async () => {
+      const trade = await tx.leagueTradeThread.findFirstOrThrow({
+        where: { id: input.tradeId, leagueId: input.leagueId },
+        select: TRADE_SELECT,
+      });
+      message = describePartyMessage(trade, outcome);
+      if (message) await enqueuePush(tx, tradePush(tradeOutcomePush(outcome, message)));
+    },
+    { message: 'Failed to queue phone notifications for a closed trade', ...failure }
+  );
+  await notifyOrSkip(
+    tx,
+    async () => {
+      for (const party of message?.recipients ?? []) {
+        if (!message || !isActivePrismaMembership(party)) continue;
+        if (!isEmailEnabledForSettings(party.notificationSettingsJson, 'tradeAlerts')) continue;
+        await enqueueEmailNotification(
+          tx,
+          buildLeagueEventEmail(tradeOutcomeEmail(outcome, message, party.userId))
+        );
+      }
+    },
+    { message: 'Failed to queue emails for a closed trade', ...failure }
+  );
 }

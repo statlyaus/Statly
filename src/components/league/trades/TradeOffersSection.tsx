@@ -2,6 +2,7 @@ import { TRADE_VIEWS } from '@/lib/trades/tradeViews';
 import type { LeagueTradeCentreSnapshot } from '@/server/leagues/trades/tradeContracts';
 
 import { alertStyles, buttonStyles, focusInset, focusOutline } from '@/components/ui/controlStyles';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 import { TradeCards } from './TradeCards';
 import { VIEW_LABELS } from './tradeCentreCommands';
@@ -29,6 +30,17 @@ export function TradeOffersSection({
     handleAction,
     startCounter,
   } = centre;
+  const { focusedTradeId } = snapshot;
+  const showAll = (
+    <button
+      type="button"
+      disabled={isNavigating}
+      onClick={() => navigateToView(snapshot.activeView)}
+      className={buttonStyles({ variant: 'outline' })}
+    >
+      Show all trades
+    </button>
+  );
 
   return (
     <section aria-labelledby="trade-offers-heading" className="space-y-4">
@@ -47,7 +59,8 @@ export function TradeOffersSection({
         >
           <div className="flex max-md:min-w-max max-md:justify-between">
             {TRADE_VIEWS.map((view) => {
-              const isActive = snapshot.activeView === view;
+              // One trade from a link is shown apart from the views, so none of them is open.
+              const isActive = !focusedTradeId && snapshot.activeView === view;
               const count = snapshot.counts[view];
               return (
                 <button
@@ -90,17 +103,30 @@ export function TradeOffersSection({
       <p aria-live="polite" className="sr-only">
         {isNavigating ? 'Loading offers.' : announcement}
       </p>
+      {focusedTradeId && snapshot.trades.length > 0 ? showAll : null}
       <div aria-busy={isNavigating} className={isNavigating ? 'opacity-60' : undefined}>
-        <TradeCards
-          trades={snapshot.trades}
-          teams={snapshot.teams}
-          playerStats={snapshot.playerStats}
-          rules={snapshot.rules}
-          leagueId={leagueId}
-          pendingTradeId={pendingTradeId}
-          onAction={(trade, action) => void handleAction(trade, action)}
-          onCounter={startCounter}
-        />
+        {focusedTradeId && snapshot.trades.length === 0 ? (
+          <EmptyState
+            message={
+              announcement ||
+              'This trade is not in your lists. It may be settled, or between two other teams.'
+            }
+            action={showAll}
+            className="border border-border bg-card"
+          />
+        ) : (
+          <TradeCards
+            key={focusedTradeId ?? 'view'}
+            trades={snapshot.trades}
+            teams={snapshot.teams}
+            playerStats={snapshot.playerStats}
+            rules={snapshot.rules}
+            leagueId={leagueId}
+            pendingTradeId={pendingTradeId}
+            onAction={(trade, action) => void handleAction(trade, action)}
+            onCounter={startCounter}
+          />
+        )}
       </div>
       {(hasPreviousPage || snapshot.nextCursor) && (
         <div className="mt-3 flex flex-wrap items-center gap-2">

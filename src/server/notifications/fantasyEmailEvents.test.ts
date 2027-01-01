@@ -3,13 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   findThread: vi.fn(),
   findMember: vi.fn(),
+  findManagers: vi.fn(),
   createMany: vi.fn(),
 }));
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     leagueTradeThread: { findFirst: mocks.findThread },
-    leagueMember: { findFirst: mocks.findMember },
+    leagueMember: { findFirst: mocks.findMember, findMany: mocks.findManagers },
     notificationDelivery: { createMany: mocks.createMany, findMany: async () => [] },
     pushDevice: { findMany: async () => [] },
   },
@@ -48,11 +49,17 @@ describe('notifyTradeOutcome', () => {
     vi.clearAllMocks();
     vi.stubEnv('NOTIFICATION_UNSUBSCRIBE_SECRET', 'test-secret');
     mocks.findThread.mockResolvedValue({
-      league: { name: 'Sunday Footy' },
+      league: {
+        name: 'Sunday Footy',
+        ownerId: 'user-commissioner',
+        settings: { timeZone: 'Australia/Melbourne' },
+      },
+      reviewEndsAt: new Date('2027-01-02T08:30:00.000Z'),
       memberOne: OFFERED_BY,
       memberTwo: OFFERED_TO,
     });
     mocks.findMember.mockResolvedValue({ notificationSettingsJson: null });
+    mocks.findManagers.mockResolvedValue([]);
   });
 
   it('says nothing when a veto vote leaves the trade under review', async () => {
@@ -99,6 +106,24 @@ describe('notifyTradeOutcome', () => {
     expect(queued()).toHaveLength(1);
     expect(queued()[0].subject).toBe('Cats Pyjamas accepted your trade in Sunday Footy');
     expect(queued()[0].text).toContain(words);
+  });
+
+  it('tells the commissioner an accepted trade waits for them, and when it goes through', async () => {
+    mocks.findManagers.mockResolvedValue([
+      { userId: 'user-commissioner', isCoCommissioner: false, isActive: true, status: 'ACTIVE' },
+      { userId: 'user-left', isCoCommissioner: true, isActive: false, status: 'LEFT' },
+    ]);
+    await notify('PENDING_ADMIN_REVIEW', 'accept', OFFERED_TO.userId);
+
+    expect(queued().map(({ to }) => to)).toEqual([OFFERED_BY.userId, 'user-commissioner']);
+    expect(queued()[1]).toMatchObject({
+      key: 'trade:trade-1:v4:review:user-commissioner',
+      subject: 'A trade needs your decision in Sunday Footy',
+    });
+    expect(queued()[1].text).toContain(
+      'Hawks Nest and Cats Pyjamas agreed to a trade. Approve or reject it by Saturday 2 January at 7:30 pm AEDT. If you do neither, it goes through.'
+    );
+    expect(queued()[1].text).toContain('/leagues/league-1?tab=trades&tradeId=trade-1');
   });
 
   it('tells the other coach when an offer is withdrawn', async () => {

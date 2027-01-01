@@ -186,11 +186,14 @@ mentions. The two in-app badge switches are not wired yet.
 The bell also covers a coach's own trades and waiver claims (`src/server/leagues/moveNotices.ts`).
 The transaction that records a trade event writes one row for each team in the trade except the
 coach who acted, including when a roster change or a bite ends the trade; a single veto that does not
-end it writes none. Acting on a trade marks the coach's own notices for it read. The transaction that
+end it writes none. When an accepted trade starts to wait for a commissioner, each commissioner gets a
+row too, which is marked read once the trade leaves that review, whoever or whatever decided it. Acting
+on a trade marks the coach's own notices for it read. The transaction that
 settles a waiver claim writes one row for the coach who made it, won or missed with the reason, and
 nobody else's claim is mentioned. The league's "Trade offers" and "Waiver updates" switches turn these
 off along with the phone notification. The words and the link are built when the bell is read, so a
-trade opens in the view it is in now.
+trade link opens that one trade (`tradeId`), or says it is not in the coach's lists: a commissioner
+cannot see another pair's trade once it is settled.
 
 Each row points at exactly one source: a post, a reply, a message, a trade event or a waiver claim
 (CHECK-enforced).

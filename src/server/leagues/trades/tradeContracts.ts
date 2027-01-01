@@ -109,6 +109,8 @@ export interface LeagueTradeCentreSnapshot {
   trades: LeagueTradeDto[];
   counts: Record<TradeView, number>;
   activeView: TradeView;
+  /** Set when one trade was asked for by id. `trades` is empty when the viewer cannot see it. */
+  focusedTradeId?: string;
   nextCursor: string | null;
   /**
    * Changes whenever a trade the viewer can see changes. Read before the rest of the snapshot, so a

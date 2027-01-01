@@ -56,8 +56,11 @@ helper that accepts the scheduler's Google OIDC token as well as `CRON_SECRET`. 
 Trade offers and trade results queue a `NotificationDelivery` row (`src/server/notifications`) for
 each coach who has not turned that email off. The words follow where the trade ended up, so an accept
 that finds the trade no longer possible says it fell through, and a veto vote below the threshold sends
-nothing. Trades settled by the scheduled run (`/api/cron/trades`) email both teams. The hourly
-`/api/cron/reminders` run queues draft and lineup reminders the same way.
+nothing. Trades settled by the scheduled run (`/api/cron/trades`) email both teams, and an accepted
+trade that waits for a commissioner emails every commissioner too. When another change ends a trade, such
+as a dropped player or a deleted account, the rows are queued in that change's transaction
+(`queueTradeOutcome`) and go out with the next five-minute run. A season that ends queues none.
+The hourly `/api/cron/reminders` run queues draft and lineup reminders the same way.
 `/api/cron/notifications/email` runs every five minutes and sends what is queued through Resend. The row never holds the coach's address: `User.email` is a
 `@statly.local` placeholder, so the sender asks Firebase Authentication for the address at send time.
 
@@ -106,7 +109,7 @@ coach. `path` is the page of the app that a tap opens. A coach with no phone get
 
 | Notification                                | Switched off by                                  |
 | ------------------------------------------- | ------------------------------------------------ |
-| Trade offers and trade results              | "Trade offers" in Team settings                  |
+| Trade offers, results and trades to review  | "Trade offers" in Team settings                  |
 | Waiver claim won or missed                  | "Waiver updates" in Team settings                |
 | Draft reminders and your turn at the draft  | "Draft reminders" in Team settings               |
 | Lineup reminders                            | "Lineup reminders" in Team settings              |
@@ -119,9 +122,9 @@ phone's settings: `drafts`, `lineups`, `trades` (trades and waivers) or `chat` (
 A coach is never told about anything written by somebody they have blocked. The words name the other
 team and the league, never what was written, because a phone shows them on its lock screen.
 
-Social, draft and waiver rows are written in the transaction that saves the event. Trade rows are
-written just after it, like the trade emails, so a process that stops in between loses the notice and
-keeps the trade. A draft pick or a waiver claim is saved even if its row cannot be written.
+Social, draft and waiver rows, and the rows for a trade that another change ended, are written in the
+transaction that saves the event. Rows for a step a coach takes in a trade are written just after it,
+like the trade emails, so a process that stops in between loses the notice and keeps the trade. A draft pick or a waiver claim is saved even if its row cannot be written.
 
 The request that caused the event tries the send at once and waits at most two seconds for it (one
 second for a draft pick). `/api/cron/notifications/email` finishes the rest every five minutes. Its answer
