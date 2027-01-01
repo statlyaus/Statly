@@ -20,5 +20,29 @@
       "mcp__ccd_session_mgmt__search_session_transcripts",
       "mcp__ccd_session_mgmt__get_session"
     ]
+  },
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/concise-reply.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/concise-reply.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
   }
 }
