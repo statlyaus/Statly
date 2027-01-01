@@ -9,9 +9,11 @@ export function PhoneFiltersButton({
   count,
   panelId,
   onToggle,
+  disabled,
 }: {
   open: boolean;
   count: number;
+  disabled?: boolean;
   panelId: string;
   onToggle: () => void;
 }): React.JSX.Element {
@@ -20,6 +22,7 @@ export function PhoneFiltersButton({
       type="button"
       aria-expanded={open}
       aria-controls={panelId}
+      disabled={disabled}
       onClick={onToggle}
       className={cn(buttonStyles(), 'gap-1 px-3 md:hidden print:hidden')}
     >

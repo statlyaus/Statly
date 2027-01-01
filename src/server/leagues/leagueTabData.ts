@@ -1,11 +1,17 @@
 import 'server-only';
 
+import type { LeaguePlayersApiPayload } from '@/components/league/players/LeaguePlayersResearchPanel';
+import {
+  buildResearchPreview,
+  type LeaguePlayersPreview,
+} from '@/components/league/players/researchPreview';
 import type { MyTeamData } from '@/components/league/myteam/myTeamHelpers';
 
 import { firstWaiverQuery } from '@/components/waivers/waiverFirstQuery';
 import type { WaiverBootstrapResponse } from '@/components/waivers/useLeagueWaivers';
 import { loadWaiverPage } from '@/server/waivers/waiverPage';
 
+import { loadLeaguePlayerResearchSnapshot } from './leaguePlayerResearchReadModel';
 import { loadLineupPage } from './lineupPage';
 import { loadLeagueMatchupReadModel } from './matchupReadModel';
 import { getLeagueMembershipAccess } from './membership';
@@ -62,4 +68,14 @@ export async function loadAuthorizedWaivers({
 }: Viewer & { playerId?: string }): Promise<WaiverBootstrapResponse | null> {
   const page = await loadWaiverPage({ ...viewer, query: firstWaiverQuery(playerId) });
   return page ? (JSON.parse(JSON.stringify(page)) as WaiverBootstrapResponse) : null;
+}
+
+/** A phone's first screen of Players. Refuses with an error, as its loader does, a viewer outside the league. */
+export async function loadAuthorizedPlayersPreview(
+  viewer: Viewer
+): Promise<LeaguePlayersPreview | null> {
+  const snapshot = await loadLeaguePlayerResearchSnapshot(viewer);
+  return snapshot
+    ? buildResearchPreview(JSON.parse(JSON.stringify(snapshot)) as LeaguePlayersApiPayload)
+    : null;
 }

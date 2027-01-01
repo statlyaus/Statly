@@ -11,6 +11,7 @@ import { opensOnFirstWaiverQuery } from '@/components/waivers/waiverFirstQuery';
 import {
   loadAuthorizedLineup,
   loadAuthorizedMatchups,
+  loadAuthorizedPlayersPreview,
   loadAuthorizedStandings,
   loadAuthorizedWaivers,
 } from '@/server/leagues/leagueTabData';
@@ -25,6 +26,7 @@ import {
   TradeServiceError,
   type TradeView,
 } from '@/server/leagues/trades/tradeContracts';
+import { isPhoneRequest } from '@/server/phoneRequest';
 
 export const dynamic = 'force-dynamic';
 
@@ -69,6 +71,12 @@ export default async function LeaguePage({
       crossOrigin: 'anonymous',
     });
   }
+  // Not waited for: the page goes out first, and this follows in the same response.
+  // Only phones show it, and a wrong guess only brings back the loading message.
+  const initialPlayers =
+    userId && query.tab === 'players' && (await isPhoneRequest())
+      ? loadTabData('players', id, () => loadAuthorizedPlayersPreview({ leagueId: id, userId }))
+      : null;
   // The database is a city away, so nothing here waits for another read. Each loader checks the
   // viewer's membership itself, and a refused viewer gets none of the results.
   const [
@@ -158,6 +166,7 @@ export default async function LeaguePage({
       initialStandings={initialStandings}
       initialLineup={initialLineup}
       initialWaivers={initialWaivers}
+      initialPlayers={initialPlayers}
       initialTab={query.tab}
     />
   );

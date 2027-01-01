@@ -14,7 +14,9 @@ import type { ByeRoundFilter } from '@/lib/players/positionalVorp';
 import { getTeamName } from '@/lib/teamLogos';
 import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 
-const PAGE_SIZE = 25;
+import { PHONE_PAGE_SIZE, type ResearchListPreview } from './researchPreview';
+
+const PAGE_SIZE = PHONE_PAGE_SIZE;
 
 /**
  * The research filters a phone keeps behind its Filters button, and the rows they leave. The rules
@@ -27,7 +29,8 @@ export function useResearchPhoneList({
   vorpConfig,
   selection,
   filters,
-}: PlayerGridProps) {
+  preview,
+}: PlayerGridProps & { preview?: ResearchListPreview | null }) {
   const { searchQuery, positionFilter, sortBy, statSeason, statSeasons = [] } = filters;
   const { onSearchChange, onPositionFilterChange, onSortChange, onStatSeasonChange } = filters;
   const { ownershipFilter = 'ALL', onOwnershipFilterChange } = filters;
@@ -65,16 +68,18 @@ export function useResearchPhoneList({
 
   const pool = useMemo(
     () =>
+      preview?.rows ??
       projectPlayersForResearch(allPlayers, {
         statSeason: season,
         puntedCategories: punted,
         vorpConfig,
       }),
-    [allPlayers, punted, season, vorpConfig]
+    [allPlayers, preview, punted, season, vorpConfig]
   );
   const watchedIds = useMemo(() => new Set(watchedPlayerIds), [watchedPlayerIds]);
   const queuedIds = useMemo(() => new Set(queuedPlayerIds), [queuedPlayerIds]);
   const matches = useMemo(() => {
+    if (preview) return preview.rows;
     const searched = new Set(players.map((player) => player.id));
     const narrowed = filterResearchPlayers(
       pool.filter((player) => searched.has(player.id)),
@@ -97,6 +102,7 @@ export function useResearchPhoneList({
     movement,
     players,
     pool,
+    preview,
     queuedIds,
     reversed,
     shortlist,
@@ -139,6 +145,8 @@ export function useResearchPhoneList({
     setCachedSeason(isSeasonCachedLocally(allPlayers, next, statSeasons) ? next : null);
     onStatSeasonChange?.(next);
   };
+
+  const matchCount = preview?.total ?? matches.length;
 
   return {
     club,
@@ -191,9 +199,9 @@ export function useResearchPhoneList({
     pool,
     watchedIds,
     queuedIds,
-    matches,
+    matchCount,
     rows: matches.slice(0, rowCount),
-    nextRows: Math.min(PAGE_SIZE, Math.max(0, matches.length - rowCount)),
+    nextRows: Math.min(PAGE_SIZE, Math.max(0, matchCount - rowCount)),
     showMore: () =>
       setPaging((current) => ({
         key: pagingResetKey,

@@ -7,6 +7,10 @@ const mocks = vi.hoisted(() => ({
   live: vi.fn(),
   lineup: vi.fn(),
   waivers: vi.fn(),
+  players: vi.fn(),
+}));
+vi.mock('./leaguePlayerResearchReadModel', () => ({
+  loadLeaguePlayerResearchSnapshot: mocks.players,
 }));
 vi.mock('./membership', () => ({ getLeagueMembershipAccess: mocks.access }));
 vi.mock('./matchupReadModel', () => ({ loadLeagueMatchupReadModel: mocks.matchups }));
@@ -20,6 +24,7 @@ vi.mock('@/server/waivers/waiverPage', () => ({ loadWaiverPage: mocks.waivers })
 import {
   loadAuthorizedLineup,
   loadAuthorizedMatchups,
+  loadAuthorizedPlayersPreview,
   loadAuthorizedStandings,
   loadAuthorizedWaivers,
 } from './leagueTabData';
@@ -74,5 +79,13 @@ describe('league tab data sent with the page', () => {
     const [{ query, ...rest }] = mocks.waivers.mock.calls[0];
     expect(rest).toEqual(viewer);
     expect(String(query)).toBe('playersLimit=100&activityLimit=50&playerId=p1');
+  });
+
+  it('sends no players when the league is missing or the viewer is refused', async () => {
+    mocks.players.mockResolvedValueOnce(null);
+    expect(await loadAuthorizedPlayersPreview(viewer)).toBeNull();
+    mocks.players.mockRejectedValueOnce(new Error('League membership required'));
+    await expect(loadAuthorizedPlayersPreview(viewer)).rejects.toThrow('membership');
+    expect(mocks.players).toHaveBeenCalledWith(viewer);
   });
 });
