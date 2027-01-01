@@ -251,33 +251,6 @@ export type LeagueNotificationKind =
   /** Reports waiting for a commissioner. Counted when the bell loads, never a stored notice. */
   | 'REPORT';
 
-export interface LeagueNotificationItem {
-  id: string;
-  kind: LeagueNotificationKind;
-  /**
-   * The post's title (for a reply, the title of the post replied to; for a mention, the start of
-   * the message; for a trade or a waiver claim, what happened).
-   */
-  title: string;
-  /**
-   * The team that posted, replied or mentioned, or null once that member is gone. Null for a trade
-   * or a waiver claim.
-   */
-  actorTeamName: string | null;
-  /** The view the notice opens. */
-  href: string;
-  createdAt: string;
-  read: boolean;
-}
-
-export interface LeagueNotificationList {
-  /** Unread notices plus `toReview`. */
-  unread: number;
-  /** Reported items waiting for this commissioner; they clear when handled, not when read. */
-  toReview: number;
-  items: LeagueNotificationItem[];
-}
-
 /** Where reported content was posted; `coach` when the report is about a coach, not something posted. */
 export type SocialReportPlace =
   'league-chat' | 'direct-message' | 'group' | 'post' | 'reply' | 'coach';

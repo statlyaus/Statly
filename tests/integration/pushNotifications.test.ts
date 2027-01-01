@@ -6,6 +6,7 @@ import { DraftDirection, DraftStatus } from '@prisma/client';
 import { afterEach, afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/lib/serverAuth', () => ({ getAuthenticatedUserId: vi.fn() }));
 vi.mock('@/lib/firebaseAdmin', () => ({
   adminAuth: {},
   adminDb: {},
@@ -23,7 +24,6 @@ import {
   sendConversationMessage,
   sendDirectMessage,
 } from '@/server/leagues/social/socialConversationCommands';
-import { listLeagueNotifications } from '@/server/leagues/social/socialNotifications';
 import { getLeagueSocialSummary } from '@/server/leagues/social/socialQueries';
 import { notifyTradeProposal } from '@/server/notifications/fantasyEmailEvents';
 import { DraftApplicationService } from '@/server/draft/services/DraftApplicationService';
@@ -48,6 +48,7 @@ import { pushTarget } from '../../mobile/src/push/pushModel';
 
 import { deleteLeagueFixtures } from './helpers/deleteLeagueFixtures';
 import { activateLeagueSeason } from './helpers/leagueSeason';
+import { topBarBell } from './helpers/topBarBell';
 
 const ID = 'int-push';
 const LEAGUE = `${ID}-league`;
@@ -754,11 +755,10 @@ describe('phone notifications', () => {
     ]);
 
     // The bell says the same, each coach seeing only their own claim, and the loser is told why.
-    const bells = await Promise.all(
-      USERS.map(async (userId) =>
-        (await listLeagueNotifications(LEAGUE, userId)).items.map((item) => [item.title, item.href])
-      )
-    );
+    const bells: string[][][] = [];
+    for (const userId of USERS) {
+      bells.push((await topBarBell(userId)).items.map((item) => [item.title, item.href]));
+    }
     const link = `/leagues/${LEAGUE}?tab=waivers`;
     expect(bells.sort()).toEqual([
       [[`You won ${PLAYERS[0]} on waivers`, link]],
