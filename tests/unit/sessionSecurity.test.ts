@@ -159,14 +159,17 @@ describe('session request security', () => {
     }
   );
 
-  it.each(['/help', '/leagues/join?code=ABCD2345', '/drafts/practice?season=2025', '/fantasy'])(
-    'still shows %s to a signed-out visitor',
-    (path) => {
-      const response = proxy(new NextRequest(`https://statly.test${path}`));
+  it.each([
+    '/help',
+    '/leagues/join?code=ABCD2345',
+    '/drafts/practice?season=2025',
+    '/fantasy',
+    '/ultimate-footy',
+  ])('still shows %s to a signed-out visitor', (path) => {
+    const response = proxy(new NextRequest(`https://statly.test${path}`));
 
-      expect(response.headers.get('x-middleware-next')).toBe('1');
-    }
-  );
+    expect(response.headers.get('x-middleware-next')).toBe('1');
+  });
 
   it('covers every page under the app layout, so none is built for a signed-out visitor', () => {
     const sections = readdirSync(join(process.cwd(), 'src/app/(app)'), { withFileTypes: true })

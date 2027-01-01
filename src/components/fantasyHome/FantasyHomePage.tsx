@@ -169,6 +169,7 @@ export function FantasyHomePage({ homeHref = '/' }: { readonly homeHref?: string
           { label: 'Sign in', href: SIGN_IN_HREF },
           { label: 'Create account', href: '/register' },
           { label: 'Join league', href: '/leagues/join' },
+          { label: 'Move from Ultimate Footy', href: '/ultimate-footy' },
           { label: 'Statly home', href: STATLY_PUBLIC_ORIGIN },
           { label: 'AFL Trades', href: `${STATLY_PUBLIC_ORIGIN}/afl` },
           { label: 'Statly Tipping', href: STATLY_TIPPING_ORIGIN },

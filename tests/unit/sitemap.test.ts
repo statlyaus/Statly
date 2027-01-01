@@ -10,6 +10,7 @@ import sitemap from '@/app/sitemap';
 const otherSites = [
   'https://fantasy.statly.com.au/',
   'https://fantasy.statly.com.au/drafts/practice',
+  'https://fantasy.statly.com.au/ultimate-footy',
   'https://tipping.statly.com.au/',
 ];
 
