@@ -76,21 +76,34 @@ function toIso(value: Date | null | undefined): string | null {
  * Everything My Team shows for one round: the member's lineup, squad, fixtures, locks, stats and
  * opponent. `round` is a number, `next` or `current`. Reading a round that has started stores the
  * member's default lineup and lock times, so locks and scoring see the lineup the coach saw.
+ *
+ * `memberId` reads another team in the league instead. Every member may see every lineup, but looking
+ * at one must never write to it.
  */
 export async function loadLineupPage({
   leagueId: id,
   userId,
   round,
+  memberId: requestedMemberId,
 }: {
   leagueId: string;
   userId: string;
   round: string;
+  memberId?: string | null;
 }) {
   const access = await getLeagueMembershipAccess(id, userId);
   if (!access.isMember) {
     return { ok: false as const, status: 403, error: 'Forbidden' };
   }
-  const memberId = access.memberId;
+  const memberId = requestedMemberId || access.memberId;
+  const ownTeam = memberId === access.memberId;
+  if (!ownTeam) {
+    const viewed = await prisma.leagueMember.findFirst({
+      where: { id: memberId, leagueId: id, isActive: true, status: 'ACTIVE' },
+      select: { id: true },
+    });
+    if (!viewed) return { ok: false as const, status: 404, error: 'Team not found' };
+  }
 
   const now = new Date();
   // "next" is picked from the same rounds the page lists, so they are read once for both.
@@ -99,7 +112,7 @@ export async function loadLineupPage({
   if (roundNumber === null) return { ok: false as const, status: 400, error: 'Invalid round' };
 
   const [initialLineup, league, rosterPlayers, context, roundSummaries] = await Promise.all([
-    loadMemberLineup({ leagueId: id, memberId, round: roundNumber }),
+    loadMemberLineup({ leagueId: id, memberId, round: roundNumber, persist: ownTeam }),
     prisma.league.findUnique({
       where: { id },
       include: { settings: true },
@@ -125,7 +138,7 @@ export async function loadLineupPage({
     (effectiveContext.lockState === 'LOCKED' ||
       (effectiveContext.startsAt && effectiveContext.startsAt <= now))
   );
-  if (!lineup && roundHasStarted) {
+  if (!lineup && roundHasStarted && ownTeam) {
     const created = await ensureDefaultLineups({
       leagueId: id,
       round: roundNumber,
@@ -138,7 +151,9 @@ export async function loadLineupPage({
 
   const seasonId = activeSeasonIdOf(league);
   // Set while there is still an opponent's team to preview: before the round starts.
-  const previewOpponentId = roundHasStarted ? null : (effectiveContext?.opponent?.id ?? null);
+  // The comparison is between the viewer and their opponent, so another team's page has none.
+  const comparedOpponentId = ownTeam ? (effectiveContext?.opponent?.id ?? null) : null;
+  const previewOpponentId = roundHasStarted ? null : comparedOpponentId;
   const [carriedLineup, opponentRoster] = await Promise.all([
     lineup
       ? null
@@ -218,11 +233,12 @@ export async function loadLineupPage({
         : await synchronizeLineupPlayerLocks({
             players: normalizedPlayers,
             gameStartsByPlayerId,
+            persist: ownTeam,
           });
     return { timingResult, gameStartsByPlayerId, effectiveLocksByPlayerId };
   };
   // Two groups, not one: together they would ask for more connections than a server's pool holds.
-  const opponentMemberId = effectiveContext?.opponent?.id ?? null;
+  const opponentMemberId = comparedOpponentId;
   // The opponent's lineup for this round and the one before it. Read directly: `loadMemberLineup`
   // rewrites old BENCH rows, and viewing your own team must never change someone else's.
   const loadOpponentLineups = async () => {
@@ -382,7 +398,7 @@ export async function loadLineupPage({
       : null,
     // A coach planning the next round can still have players in the round being played. Once
     // this round has started, its own game times lock them.
-    roundHasStarted
+    roundHasStarted || !ownTeam
       ? null
       : loadDropLocks().catch((error: unknown) => {
           logger.warn('Lineup drop locks unavailable', { leagueId: id, error });
@@ -620,6 +636,8 @@ export async function loadLineupPage({
           injuryFor,
           scores,
           now,
+          // Close to what the round start picks for them, which looking here does not save.
+          ignoreGameStarts: !ownTeam,
         }),
         previous: normalizedPlayers.map((player) => ({
           playerId: player.playerId,
@@ -707,7 +725,7 @@ export async function loadLineupPage({
     interchangeSlots: rules.interchangeSlots,
     lockPolicy: rules.lockPolicy,
     setupRequired,
-    canManageCompetition: access.canManage,
+    canManageCompetition: ownTeam && access.canManage,
     context: effectiveContext
       ? {
           ...effectiveContext,

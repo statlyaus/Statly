@@ -1,9 +1,10 @@
 'use client';
 
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 
-import { buttonStyles, floatingStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, floatingStyles, focusOutline } from '@/components/ui/controlStyles';
 import { mentionsToText, textToMentions } from '@/lib/socialMentions';
 import { cn } from '@/lib/utils';
 import {
@@ -21,7 +22,7 @@ import { destructiveMenuItem, menuItem } from './chatButtonStyles';
 import { MessageReactions, ReactionPicker, useMessageReactions } from './MessageReactions';
 import { MessageDeleteConfirm, MessageEditForm } from './OwnMessageControls';
 import SafeSocialText from './SafeSocialText';
-import { ChatAvatar, formatSocialTime } from './SocialAuthor';
+import { ChatAvatar, coachTeamHref, formatSocialTime } from './SocialAuthor';
 import SocialBlockButton from './SocialBlockButton';
 import SocialRemoveButton from './SocialRemoveButton';
 import SocialReportButton from './SocialReportButton';
@@ -150,6 +151,21 @@ export default function ChatMessageRow({
   const canOpen = hasOptions && !editing;
   const displayName = message.author?.displayName || 'Former member';
   const teamName = message.author?.teamName || 'Team unavailable';
+  const teamHref = coachTeamHref(message.leagueId, message.author);
+  const avatar = <ChatAvatar author={message.author} colourIndex={colourIndex} />;
+  const coachName = (
+    <>
+      <span
+        className={cn(
+          'truncate font-display text-[0.8125rem] font-bold text-foreground decoration-transparent underline-offset-2 transition-colors group-hover/coach:underline group-hover/coach:decoration-current',
+          !named && 'sr-only'
+        )}
+      >
+        {displayName}
+      </span>
+      {!named || teamName === displayName ? null : <span className="truncate">{teamName}</span>}
+    </>
+  );
 
   return (
     <li className={cn('relative', day || !continuation ? 'mt-5 first:mt-0' : 'mt-1')}>
@@ -162,8 +178,18 @@ export default function ChatMessageRow({
       <div className={cn('group/row flex gap-2.5', own && 'justify-end')}>
         {own ? null : continuation ? (
           <span className="w-8 shrink-0" />
+        ) : teamHref ? (
+          // The name beside it, or the thread's header, is the same link for a keyboard.
+          <Link
+            href={teamHref}
+            tabIndex={-1}
+            aria-hidden="true"
+            className="relative size-8 shrink-0 after:absolute after:-inset-1.5 active:opacity-80"
+          >
+            {avatar}
+          </Link>
         ) : (
-          <ChatAvatar author={message.author} colourIndex={colourIndex} />
+          avatar
         )}
         <div
           className={cn(
@@ -187,20 +213,19 @@ export default function ChatMessageRow({
           >
             {own ? (
               <span className="sr-only">You</span>
-            ) : continuation ? null : (
-              <>
-                <span
-                  className={cn(
-                    'truncate font-display text-[0.8125rem] font-bold text-foreground',
-                    !named && 'sr-only'
-                  )}
-                >
-                  {displayName}
-                </span>
-                {!named || teamName === displayName ? null : (
-                  <span className="truncate">{teamName}</span>
+            ) : continuation ? null : named && teamHref ? (
+              <Link
+                href={teamHref}
+                title={`${teamName} team page`}
+                className={cn(
+                  'group/coach relative flex min-w-0 items-baseline gap-x-1.5 rounded-sm after:absolute after:-top-3 after:bottom-0 after:inset-x-0',
+                  focusOutline
                 )}
-              </>
+              >
+                {coachName}
+              </Link>
+            ) : (
+              coachName
             )}
             <time className="shrink-0 tabular-nums" dateTime={message.createdAt}>
               {formatSocialTime(message.createdAt)}

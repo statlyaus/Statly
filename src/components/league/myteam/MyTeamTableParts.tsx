@@ -25,10 +25,10 @@ export function GroupRow({
   statCount: number;
 }): React.JSX.Element {
   // One row per breakpoint, each spanning exactly the visible columns (the opponent column
-  // appears from sm), so the fixed table layout gains no phantom columns.
+  // appears from xl), so the fixed table layout gains no phantom columns.
   const variants = [
-    { className: 'bg-muted sm:hidden', span: 3 + statCount },
-    { className: 'hidden bg-muted sm:table-row', span: 4 + statCount },
+    { className: 'bg-muted xl:hidden', span: 3 + statCount },
+    { className: 'hidden bg-muted xl:table-row', span: 4 + statCount },
   ];
   return (
     <>
@@ -93,7 +93,7 @@ export function PlayerCell({
             <Tag
               tone="warn"
               label="Left squad"
-              title="He was locked in when he left your team, so he keeps this spot for the round"
+              title="He was locked in when he left the team, so he keeps this spot for the round"
             />
           ) : null}
           {player.bye ? <Tag tone="warn" label="BYE" title="Club has a bye this round" /> : null}
@@ -128,9 +128,9 @@ export function PlayerCell({
             {player.injury.label}
           </span>
         ) : null}
-        {/* Phones have no opponent column: the fixture (and a No Losers club record) gets its own
+        {/* Below xl there is no opponent column: the fixture (and a No Losers club record) gets its own
             line so it wraps instead of being cut off at 375 px (issue 1296, NFR-8). */}
-        <span className="text-xs text-muted-foreground sm:hidden">
+        <span className="text-xs text-muted-foreground xl:hidden">
           <OpponentText player={player} locked={locked} />
         </span>
       </span>
@@ -246,6 +246,28 @@ export function FindPlayerLink({
   );
 }
 
+/** Opens a new trade with this player already asked for. */
+export function TradeLink({
+  leagueId,
+  ownerMemberId,
+  player,
+}: {
+  leagueId: string;
+  ownerMemberId: string;
+  player: SquadPlayer;
+}): React.JSX.Element {
+  const query = new URLSearchParams({ playerId: player.playerId, ownerMemberId });
+  return (
+    <Link
+      href={`/leagues/${encodeURIComponent(leagueId)}/trades?${query.toString()}`}
+      aria-label={`Trade for ${player.name}`}
+      className={buttonStyles({ variant: 'outline', size: 'sm', className: 'min-w-[4.25rem]' })}
+    >
+      Trade
+    </Link>
+  );
+}
+
 export function ActionButton({
   label,
   ariaLabel,
@@ -265,7 +287,7 @@ export function ActionButton({
       className={buttonStyles({
         variant: tone === 'target' ? 'primary' : 'outline',
         size: 'sm',
-        className: 'min-w-16',
+        className: 'min-w-[4.25rem]',
       })}
     >
       {label}

@@ -244,15 +244,18 @@ function scoresFromCategoryValues(values: readonly StoredCategoryValues[]) {
 }
 
 /**
- * The viewer's category profile in one league. Only an active member of the league gets a
- * profile; everyone else gets null, so the page cannot read another league's scores.
+ * A team's category profile in one league: the viewer's own, or `memberId`'s. Only an active member
+ * of the league gets a profile; everyone else gets null, so the page cannot read another league's
+ * scores.
  */
 export async function loadTeamCategoryProfile({
   leagueId,
   viewerUserId,
+  memberId,
 }: {
   leagueId: string;
   viewerUserId: string;
+  memberId?: string;
 }): Promise<TeamCategoryProfile | null> {
   const league = await prisma.league.findUnique({
     where: { id: leagueId },
@@ -268,6 +271,8 @@ export async function loadTeamCategoryProfile({
   const members = league.members.filter(isActivePrismaMembership);
   const viewer = members.find((member) => member.userId === viewerUserId);
   if (!viewer) return null;
+  const team = memberId ? members.find((member) => member.id === memberId) : viewer;
+  if (!team) return null;
 
   const categories = parseLeagueCategories(league.categoriesJson);
   const fixture = {
@@ -283,7 +288,7 @@ export async function loadTeamCategoryProfile({
   );
 
   let rostersByMemberId: Map<string, PlayerSeasonStatSource[]> | undefined;
-  if (!finalizedScores.some((score) => score.memberId === viewer.id)) {
+  if (!finalizedScores.some((score) => score.memberId === team.id)) {
     const activeMemberIds = new Set(members.map((member) => member.id));
     const rosterRows = await prisma.leagueRosterPlayer.findMany({
       where: { leagueId },
@@ -312,7 +317,7 @@ export async function loadTeamCategoryProfile({
   }
 
   return buildTeamCategoryProfile({
-    viewerMemberId: viewer.id,
+    viewerMemberId: team.id,
     members,
     categories,
     categoryDirections: normalizeCategoryDirections(

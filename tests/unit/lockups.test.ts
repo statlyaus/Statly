@@ -119,7 +119,8 @@ describe('lockups: room to grow', () => {
   });
 
   it('the lineup action column fits Bench and Cancel without sliding under the player column', () => {
-    expect(read('src/components/league/myteam/MyTeamTableHead.tsx')).toMatch(/'w-44 [^']*'/);
+    // 148px inside its padding: Bench, 8px and Cancel, measured side by side.
+    expect(read('src/components/league/myteam/MyTeamTableHead.tsx')).toContain("'w-[10.25rem] ");
   });
 });
 

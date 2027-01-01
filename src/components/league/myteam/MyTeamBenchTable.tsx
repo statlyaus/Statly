@@ -1,6 +1,6 @@
 'use client';
 
-import { focusOutline, tableStyles } from '@/components/ui/controlStyles';
+import { tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import { formatStat } from './myTeamHelpers';
 import { hasGameStarted } from './myTeamLineup';
@@ -24,7 +24,7 @@ export function MyTeamBenchTable({
     round,
     bench,
     statColumns,
-    handleDrop,
+    dropAction,
     tableMinWidthStyle,
     statsById,
     benchAction,
@@ -37,7 +37,7 @@ export function MyTeamBenchTable({
       aria-labelledby="my-team-bench-heading"
       className="overflow-hidden border border-border bg-card"
     >
-      <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-4 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border min-h-[3.25rem] px-4 py-2">
         <h3 id="my-team-bench-heading" className="heading-card text-foreground">
           Bench
         </h3>
@@ -60,7 +60,7 @@ export function MyTeamBenchTable({
           <table
             className={cn(
               tableStyles.table,
-              'min-w-[var(--table-min)] table-fixed sm:min-w-[var(--table-min-sm)]'
+              'min-w-[var(--table-min)] table-fixed sm:min-w-[var(--table-min-sm)] xl:min-w-[var(--table-min-xl)]'
             )}
             style={tableMinWidthStyle}
           >
@@ -87,7 +87,7 @@ export function MyTeamBenchTable({
                     <td
                       className={cn(
                         tableStyles.td,
-                        'sticky left-0 z-10 py-0 pl-4 pr-2',
+                        'sticky left-0 z-10 bg-clip-padding py-0 pl-4 pr-2',
                         isSelected ? 'bg-accent' : 'bg-card'
                       )}
                     >
@@ -98,7 +98,7 @@ export function MyTeamBenchTable({
                     <td
                       className={cn(
                         tableStyles.td,
-                        'sticky left-[4.5rem] z-10 py-1.5 pl-0 pr-2 shadow-[1px_0_0_0_var(--border)]',
+                        'sticky left-[4.5rem] z-10 bg-clip-padding py-1.5 pl-0 pr-2 shadow-[1px_0_0_0_var(--border)]',
                         isSelected ? 'bg-accent' : 'bg-card'
                       )}
                     >
@@ -107,30 +107,13 @@ export function MyTeamBenchTable({
                     <td className={cn(tableStyles.td, 'whitespace-nowrap px-2 py-0 max-sm:px-1')}>
                       <span className="flex items-center gap-1">
                         {benchAction(player, locked)}
-                        {!selection && editable && !locked && player.dropLockedReason ? (
-                          <span
-                            title={player.dropLockedReason}
-                            className="w-[4.5rem] whitespace-normal px-2 text-xs leading-tight text-muted-foreground"
-                          >
-                            <span aria-hidden="true">Can’t drop yet</span>
-                            <span className="sr-only">{player.dropLockedReason}</span>
-                          </span>
-                        ) : !selection && editable && !locked ? (
-                          <button
-                            type="button"
-                            onClick={() => void handleDrop(player)}
-                            aria-label={`Drop ${player.name}`}
-                            className={`inline-flex min-h-11 items-center rounded-cut px-2 text-xs font-semibold text-destructive-text hover:bg-muted ${focusOutline}`}
-                          >
-                            Drop
-                          </button>
-                        ) : null}
+                        {dropAction(player, locked)}
                       </span>
                     </td>
                     <td
                       className={cn(
                         tableStyles.td,
-                        'hidden whitespace-nowrap px-3 py-0 sm:table-cell'
+                        'hidden whitespace-nowrap px-2 py-0 xl:table-cell'
                       )}
                     >
                       <OpponentCell player={player} locked={locked} />
@@ -141,7 +124,7 @@ export function MyTeamBenchTable({
                         className={cn(
                           tableStyles.td,
                           tableStyles.number,
-                          'whitespace-nowrap px-3 py-0 text-sm text-foreground last:pr-4'
+                          'whitespace-nowrap px-1.5 py-0 text-sm text-foreground last:pr-4'
                         )}
                       >
                         {formatStat(statsById[player.playerId]?.values[column.key])}

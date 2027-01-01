@@ -45,19 +45,24 @@ vi.mock('./LeagueSocialShell', () => ({
     composerLabel?: string;
     composerSurface?: { type: 'league-chat' } | { type: 'draft-chat'; draftId: string };
   }) => (
-    <button
-      type="button"
-      data-testid="social-shell-control"
-      data-visible={visible ? 'true' : 'false'}
-      data-show-header={showHeader ? 'true' : 'false'}
-      data-compact={compact ? 'true' : 'false'}
-      data-class-name={className}
-      data-composer-label={composerLabel}
-      data-composer-surface={composerSurface?.type}
-      data-draft-id={composerSurface?.type === 'draft-chat' ? composerSurface.draftId : undefined}
-    >
-      {composerContext?.title ?? 'Composer control'}
-    </button>
+    <>
+      <a href="/leagues/league-1/teams/member-2" onClick={(event) => event.preventDefault()}>
+        A team page
+      </a>
+      <button
+        type="button"
+        data-testid="social-shell-control"
+        data-visible={visible ? 'true' : 'false'}
+        data-show-header={showHeader ? 'true' : 'false'}
+        data-compact={compact ? 'true' : 'false'}
+        data-class-name={className}
+        data-composer-label={composerLabel}
+        data-composer-surface={composerSurface?.type}
+        data-draft-id={composerSurface?.type === 'draft-chat' ? composerSurface.draftId : undefined}
+      >
+        {composerContext?.title ?? 'Composer control'}
+      </button>
+    </>
   ),
 }));
 
@@ -104,7 +109,7 @@ describe('LeagueSocialWidget', () => {
       'size-14',
       'rounded-cut-float',
       'shadow-hard',
-      'bottom-[calc(1.5rem+env(safe-area-inset-bottom))]',
+      'bottom-[calc(1.5rem+env(safe-area-inset-bottom)+var(--page-bar))]',
       'right-[calc(1.5rem+env(safe-area-inset-right))]',
       'bg-product-accent'
     );
@@ -127,7 +132,7 @@ describe('LeagueSocialWidget', () => {
       'sm:w-[clamp(26.25rem,32vw,30rem)]',
       'sm:h-[clamp(36.25rem,76dvh,45rem)]',
       'sm:max-w-[calc(100vw-3rem)]',
-      'sm:max-h-[calc(100dvh-3rem-var(--phone-tab-bar))]'
+      'sm:max-h-[calc(100dvh-3rem-var(--phone-tab-bar)-var(--page-bar))]'
     );
     expect(shellControl).toHaveAttribute('data-visible', 'true');
     expect(shellControl).toHaveAttribute('data-show-header', 'false');
@@ -248,6 +253,34 @@ describe('LeagueSocialWidget', () => {
       ([url]) => url === '/api/leagues/league-a/social/summary'
     );
     expect((leagueASummaryCall?.[1] as RequestInit).signal).toMatchObject({ aborted: true });
+  });
+
+  it.each([
+    { screenName: 'a phone, where it covers the page', phone: true },
+    { screenName: 'a wider screen, where it does not', phone: false },
+  ])('follows a link from the chat on $screenName', async ({ phone }) => {
+    const user = userEvent.setup();
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: phone && query.includes('width'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      render(
+        <LeagueSocialWidgetProvider>
+          <LeagueSocialWidget currentUserId="user-1" />
+        </LeagueSocialWidgetProvider>
+      );
+      await user.click(await screen.findByRole('button', { name: /open league chat/i }));
+      await user.click(screen.getByText('A team page'));
+      expect(screen.getByTestId('social-shell-control')).toHaveAttribute(
+        'data-visible',
+        phone ? 'false' : 'true'
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('moves the chat button into the app header on phones and returns focus to it', async () => {

@@ -3,7 +3,7 @@
 import { tableStyles } from '@/components/ui/controlStyles';
 import { formatCategoryMargin } from '@/lib/leagues/matchupPlayers';
 import { cn } from '@/lib/utils';
-import { formatCategoryValue } from '@/types/fantasyCategories';
+import { FANTASY_CATEGORIES, formatCategoryValue } from '@/types/fantasyCategories';
 import { formatStat } from './myTeamHelpers';
 import { findAssignment, positionSuitsSlot, SLOT_GROUP_NAMES } from './myTeamLineup';
 import { GroupRow, OpponentCell, PlayerCell, SlotBadge } from './MyTeamTableParts';
@@ -14,48 +14,31 @@ import type { MyTeamPanelState } from './LeagueMyTeamPanel';
 export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
   const {
     assignments,
-    data,
     selection,
     squadById,
     editable,
     round,
     statColumns,
     isPlayerLocked,
-    selectionName,
+    movingHint,
     fieldGroups,
     tableMinWidthStyle,
     statsById,
     onFieldTotals,
     onFieldDeltas,
     spotAction,
+    autosubTagByPlayerId,
     tapSpot,
     handleRowClick,
     lineupHeadingRef,
   } = team;
-
-  const autosubTagByPlayerId = new Map<
-    string,
-    { tone: 'warn' | 'bad'; label: string; title: string }
-  >();
-  for (const sub of data?.autosubs ?? []) {
-    autosubTagByPlayerId.set(sub.replacementPlayerId, {
-      tone: 'warn',
-      label: sub.outgoingPlayerName ? `Autosub for ${sub.outgoingPlayerName}` : 'Autosub',
-      title: `Stepped in from INT ${sub.interchangeSlotIndex + 1} for ${sub.outgoingPlayerName ?? 'starter'}`,
-    });
-    autosubTagByPlayerId.set(sub.outgoingPlayerId, {
-      tone: 'bad',
-      label: sub.replacementPlayerName ? `Subbed → ${sub.replacementPlayerName}` : 'Subbed off',
-      title: `Replaced by ${sub.replacementPlayerName ?? 'interchange'} (INT ${sub.interchangeSlotIndex + 1})`,
-    });
-  }
 
   return (
     <section
       aria-labelledby="my-team-lineup-heading"
       className="overflow-hidden border border-border bg-card"
     >
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border min-h-[3.25rem] px-4 py-2">
         <h3
           id="my-team-lineup-heading"
           ref={lineupHeadingRef}
@@ -64,13 +47,9 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
         >
           Round {round} lineup
         </h3>
-        {selection ? (
+        {movingHint ? (
           <p aria-live="polite" className="text-xs font-semibold text-foreground">
-            {selection.kind === 'bench'
-              ? `Placing ${selectionName ?? 'player'}: choose Here or Swap.`
-              : selection.playerId
-                ? `Moving ${selectionName ?? 'player'}: choose Here, Swap or Bench. Only spots they can play are offered.`
-                : `Filling ${selection.spot.label}: choose a bench player who can play ${selection.spot.slot}.`}
+            {movingHint}
           </p>
         ) : null}
       </header>
@@ -84,7 +63,7 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
         <table
           className={cn(
             tableStyles.table,
-            'min-w-[var(--table-min)] table-fixed sm:min-w-[var(--table-min-sm)]'
+            'min-w-[var(--table-min)] table-fixed sm:min-w-[var(--table-min-sm)] xl:min-w-[var(--table-min-xl)]'
           )}
           style={tableMinWidthStyle}
         >
@@ -94,7 +73,7 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
             <tbody
               key={slot}
               aria-label={SLOT_GROUP_NAMES[slot]}
-              className={groupIndex > 0 ? 'border-t-2 border-border' : undefined}
+              className={groupIndex > 0 ? 'border-t border-border' : undefined}
             >
               {slot === 'INTERCHANGE' ? (
                 <GroupRow
@@ -123,7 +102,7 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
                     <td
                       className={cn(
                         tableStyles.td,
-                        'sticky left-0 z-10 py-0 pl-4 pr-2',
+                        'sticky left-0 z-10 bg-clip-padding py-0 pl-4 pr-2',
                         isSelected ? 'bg-accent' : 'bg-card'
                       )}
                     >
@@ -132,7 +111,7 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
                     <td
                       className={cn(
                         tableStyles.td,
-                        'sticky left-[4.5rem] z-10 py-1.5 pl-0 pr-2 shadow-[1px_0_0_0_var(--border)]',
+                        'sticky left-[4.5rem] z-10 bg-clip-padding py-1.5 pl-0 pr-2 shadow-[1px_0_0_0_var(--border)]',
                         isSelected ? 'bg-accent' : 'bg-card'
                       )}
                     >
@@ -159,7 +138,7 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
                     <td
                       className={cn(
                         tableStyles.td,
-                        'hidden whitespace-nowrap px-3 py-0 sm:table-cell'
+                        'hidden whitespace-nowrap px-2 py-0 xl:table-cell'
                       )}
                     >
                       {player ? <OpponentCell player={player} locked={locked} /> : null}
@@ -170,7 +149,7 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
                         className={cn(
                           tableStyles.td,
                           tableStyles.number,
-                          'whitespace-nowrap px-3 py-0 text-sm text-foreground last:pr-4'
+                          'whitespace-nowrap px-1.5 py-0 text-sm text-foreground last:pr-4'
                         )}
                       >
                         {player ? formatStat(statsById[player.playerId]?.values[column.key]) : ''}
@@ -183,7 +162,7 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
           ))}
           {statColumns.length > 0 ? (
             <tfoot>
-              <tr className="border-t-2 border-border bg-muted text-sm">
+              <tr className="border-t border-border bg-muted text-sm">
                 <th
                   scope="row"
                   colSpan={2}
@@ -195,10 +174,11 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
                   On-field total
                 </th>
                 <td />
-                <td className="hidden sm:table-cell" />
+                <td className="hidden xl:table-cell" />
                 {onFieldTotals.map((total, index) => {
                   const column = statColumns[index];
                   const delta = onFieldDeltas?.[index] ?? null;
+                  const isPercentage = FANTASY_CATEGORIES[column.key]?.format === 'percentage';
                   const rounded = total === null ? null : Math.round(total * 10) / 10;
                   return (
                     <td
@@ -206,10 +186,12 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
                       className={cn(
                         tableStyles.td,
                         tableStyles.number,
-                        'whitespace-nowrap px-3 py-2.5 font-bold text-foreground last:pr-4'
+                        'whitespace-nowrap px-1.5 py-2.5 font-bold text-foreground last:pr-4'
                       )}
                     >
-                      {formatCategoryValue(rounded, column.key)}
+                      {isPercentage
+                        ? formatCategoryValue(rounded, column.key)
+                        : formatStat(rounded)}
                       {delta !== null ? (
                         <span className="block text-xs font-normal tabular-nums text-muted-foreground">
                           {formatCategoryMargin(delta, column.key)}

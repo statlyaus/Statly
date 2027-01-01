@@ -1,189 +1,67 @@
 'use client';
 
-import { DisclosureChevron } from '@/components/ui/Disclosure';
-import { focusOutline } from '@/components/ui/controlStyles';
-import { cn } from '@/lib/utils';
+import type { FieldLayout } from './fieldLayout';
+import { FieldOval, frameStyle, groundStyle, placeStyle } from './FieldArt';
+import { Token } from './FieldToken';
+import type { TokenView } from './lineupFieldTokens';
+import type { LineupFieldSpot } from '../matchups/lineupBuilderTypes';
 
-import type { LineupAssignment, LineupFieldSpot } from '../matchups/lineupBuilderTypes';
-import { FieldOval } from './FieldArt';
-import { StripRow, Token } from './FieldToken';
-import { layoutField, type FieldLine } from './fieldLayout';
-import {
-  createTokenViews,
-  type FieldPlayer,
-  type FieldTarget,
-  type TokenView,
-} from './lineupFieldTokens';
-
-export type { FieldPlayer, FieldTarget } from './lineupFieldTokens';
-
-export interface LineupFieldProps {
-  spots: readonly LineupFieldSpot[];
-  assignments: readonly LineupAssignment[];
-  squadById: ReadonlyMap<string, FieldPlayer>;
-  bench: readonly FieldPlayer[];
-  editable: boolean;
-  /** The spot or bench player being moved, shared with the table. */
-  selectedSpotId: string | null;
-  selectedBenchId: string | null;
-  isLocked: (playerId: string) => boolean;
-  spotTarget: (spot: LineupFieldSpot) => FieldTarget;
-  benchTarget: (player: FieldPlayer) => FieldTarget;
-  onSpot: (spot: LineupFieldSpot) => void;
-  onBench: (player: FieldPlayer) => void;
-  /** Phones can shrink the oval to a slim strip to reach the table sooner. */
-  collapsed: boolean;
-  onToggleCollapsed: () => void;
-}
-
-const ZONE_SHORT: Record<FieldLine['zone'], string> = { FWD: 'Fwd', CENTRE: 'Mid', DEF: 'Def' };
-
-/**
- * Your lineup on an AFL oval, line by line from full-forward to full-back, beside (or above) the
- * lineup table. Utility, interchange and bench sit on a board under the oval. Selection is shared
- * with the table, so a tap here lights up targets there and the other way round.
- */
-export function LineupField(props: LineupFieldProps): React.JSX.Element {
-  const { spots, bench, editable, collapsed } = props;
-  const layout = layoutField(spots);
-  const selecting =
-    props.selectedSpotId !== null ||
-    props.selectedBenchId !== null ||
-    spots.some((spot) => props.spotTarget(spot) !== null);
-  const { spotView, benchView } = createTokenViews(props);
-
-  const dim = (view: TokenView) => selecting && !view.target && !view.selected;
-
+/** The players on the ground, each where a team sheet puts them, attacking end at the top. */
+export function LineupField({
+  layout,
+  spotView,
+  moving,
+  headingRef,
+}: {
+  layout: FieldLayout;
+  spotView: (spot: LineupFieldSpot) => TokenView;
+  /** A player is being moved, so everyone they cannot swap with steps back. */
+  moving: boolean;
+  headingRef?: React.Ref<HTMLHeadingElement>;
+}): React.JSX.Element {
   return (
-    // The field is an illustration (owner 2026-11-21): guernseys may carry club colours here, but no
-    // text ever sits on a club colour. The squad list beside it uses the 13px club square.
+    // The field is an illustration (owner 2026-11-21): jumpers may carry club colours here, but no
+    // text ever sits on a club colour. The lists beside it use the 13px club square.
     <section
       aria-labelledby="my-team-field-heading"
       data-illustration=""
-      className="overflow-hidden border border-border bg-card"
+      className="flex items-start justify-center border border-border bg-card px-1 py-2 sm:px-4 sm:py-3"
     >
-      <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-        <h3 id="my-team-field-heading" className="heading-card text-foreground">
-          On the field
-        </h3>
-        <button
-          type="button"
-          aria-expanded={!collapsed}
-          aria-controls="my-team-field-oval"
-          onClick={props.onToggleCollapsed}
-          className={cn(
-            'inline-flex min-h-11 items-center gap-1 rounded-cut px-2 text-sm font-semibold text-foreground hover:bg-muted lg:hidden',
-            focusOutline
-          )}
-        >
-          <DisclosureChevron open={!collapsed} />
-          {collapsed ? 'Expand field' : 'Collapse field'}
-        </button>
-        <p className="hidden text-xs text-muted-foreground lg:block">Attacking end at the top</p>
-      </header>
-
-      {/* Collapsed on phones: the same lines as one slim strip. */}
-      {collapsed ? (
-        <div className="overflow-x-auto bg-[#2f7a31] px-3 py-2 lg:hidden">
+      <h3
+        id="my-team-field-heading"
+        ref={headingRef}
+        tabIndex={-1}
+        className="sr-only outline-none"
+      >
+        On the field
+      </h3>
+      <div className="@container w-full max-w-[56.25rem]">
+        <div className="relative" style={frameStyle}>
           <div
             role="group"
             aria-label="Players on the ground"
-            className="flex w-max items-end gap-4"
+            className="absolute"
+            style={groundStyle}
           >
-            {(['FWD', 'CENTRE', 'DEF'] as const).map((zone) => {
-              const zoneSpots = layout.lines
-                .filter((line) => line.zone === zone)
-                .flatMap((line) => line.spots);
-              if (zoneSpots.length === 0) return null;
-              return (
-                <div key={zone} className="flex items-end gap-1.5">
-                  <span className="pb-1 text-[0.6875rem] font-bold uppercase tracking-wide text-background">
-                    {ZONE_SHORT[zone]}
-                  </span>
-                  <ul className="flex gap-1">
-                    {zoneSpots.map((spot) => {
-                      const view = spotView(spot);
-                      return (
-                        <li key={view.key} className="w-16">
-                          <Token view={view} surface="grass" dimmed={dim(view)} />
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              );
-            })}
+            <FieldOval places={layout.zones.flatMap((zone) => zone.places)} />
+            {layout.zones.map((zone) => (
+              <ul key={zone.key} aria-label={zone.label}>
+                {zone.places.map((place) => {
+                  const view = spotView(place.spot);
+                  return (
+                    <li
+                      key={view.key}
+                      className="absolute -translate-x-1/2 -translate-y-1/2 has-aria-pressed:z-10"
+                      style={placeStyle(place)}
+                    >
+                      <Token view={view} dimmed={moving && !view.target && !view.selected} />
+                    </li>
+                  );
+                })}
+              </ul>
+            ))}
           </div>
         </div>
-      ) : null}
-
-      <div id="my-team-field-oval" className={`px-3 py-4 ${collapsed ? 'hidden lg:block' : ''}`}>
-        {/* A gutter on the left carries each line's team-sheet position (FF, HF, C, FOL, HB, FB). */}
-        <div className="relative mx-auto w-full max-w-[27rem] py-[12%] pl-10 sm:pl-12">
-          <div className="absolute inset-y-0 left-10 right-0 sm:left-12">
-            <FieldOval />
-          </div>
-          <div
-            role="group"
-            aria-label={collapsed ? undefined : 'Players on the ground'}
-            className="relative"
-          >
-            {layout.lines.map((line, index) => {
-              const newZone = index > 0 && layout.lines[index - 1].zone !== line.zone;
-              return (
-                <ul
-                  key={line.key}
-                  aria-label={line.label}
-                  className={`relative grid ${index > 0 ? (newZone ? 'mt-4' : 'mt-1.5') : ''}`}
-                  style={{
-                    gridTemplateColumns: `repeat(${line.spots.length}, minmax(0, 1fr))`,
-                    paddingInline: `${line.inset + 6}%`,
-                  }}
-                >
-                  <li
-                    aria-hidden="true"
-                    title={line.label}
-                    className="absolute -left-10 bottom-0 flex h-[1.125rem] w-8 items-center sm:-left-12 sm:w-9 justify-center bg-foreground text-[0.6875rem] font-bold tracking-wide text-background"
-                  >
-                    {line.short}
-                  </li>
-                  {line.spots.map((spot) => {
-                    const view = spotView(spot);
-                    return (
-                      <li key={view.key} className="flex justify-center px-1 max-md:px-0.5">
-                        <div className="w-full max-w-[5.25rem]">
-                          <Token view={view} surface="grass" dimmed={dim(view)} />
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      <div className="divide-y divide-border border-t border-border">
-        <StripRow title="Utility" note="Scores" views={layout.utility.map(spotView)} dim={dim} />
-        <StripRow
-          title="Interchange"
-          note="Covers a late out"
-          views={layout.interchange.map(spotView)}
-          dim={dim}
-        />
-        <StripRow
-          title="Bench"
-          note="No score"
-          views={bench.map(benchView)}
-          dim={dim}
-          empty="Every squad player is picked."
-        />
-        <p className="px-3 py-2 text-xs text-muted-foreground">
-          {editable
-            ? 'Select a player, then a highlighted spot here or in the table.'
-            : 'This lineup is locked for the round.'}
-        </p>
       </div>
     </section>
   );
