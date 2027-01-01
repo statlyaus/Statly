@@ -10,7 +10,6 @@ import {
   floatingStyles,
   focusInset,
 } from '@/components/ui/controlStyles';
-import { useIsPhone } from '@/hooks/useIsPhone';
 import { cn } from '@/lib/utils';
 import {
   SOCIAL_MESSAGE_MAX_LENGTH,
@@ -102,7 +101,6 @@ export default function DirectMessagesPanel({
   compact = false,
   active = true,
 }: DirectMessagesPanelProps): React.JSX.Element {
-  const isPhone = useIsPhone();
   const dm = useDirectMessages({
     leagueId,
     currentUserId,
@@ -420,6 +418,7 @@ export default function DirectMessagesPanel({
             )}
           >
             <SocialComposer
+              emoji
               label={`Message ${threadTitle}`}
               placeholder={
                 muted
@@ -431,14 +430,14 @@ export default function DirectMessagesPanel({
               submitLabel="Send"
               maxLength={SOCIAL_MESSAGE_MAX_LENGTH}
               submitOnEnter
-              compact={compact || isPhone}
+              compact
               draftScope={draftScope}
               disabled={!canSendInThread}
               queued
               leadingAction={
                 GIPHY_WEB_SDK_KEY ? (
                   <GiphyPicker
-                    compact={compact || isPhone}
+                    compact
                     disabled={!canSendInThread || dm.sending}
                     onSelect={async (gif, idempotencyKey) => {
                       try {

@@ -106,6 +106,25 @@ export function useMentionPicker({
     onValueChange(value.slice(0, query.start) + inserted + value.slice(query.end));
   }
 
+  /** Puts text where the caret is, over any selection, and gives the box its focus back. Past the limit it puts nothing. */
+  function insert(text: string, maxLength: number): void {
+    const input = inputRef.current;
+    if (!input) return;
+    const { selectionStart: start, selectionEnd: end } = input;
+    const next = value.slice(0, start) + text + value.slice(end);
+    input.focus();
+    if (next.length > maxLength) return;
+    const nextCaret = start + text.length;
+    setCaret(nextCaret);
+    if (next === value) {
+      // Nothing renders, so the caret moves now.
+      input.setSelectionRange(nextCaret, nextCaret);
+      return;
+    }
+    pendingCaretRef.current = nextCaret;
+    onValueChange(next);
+  }
+
   /** Handles the picker's keys; true when it used the key, so the composer leaves it alone. */
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): boolean {
     if (!open || !query || isImeComposing(event)) return false;
@@ -178,6 +197,7 @@ export function useMentionPicker({
         }
       : {},
     trackCaret,
+    insert,
     handleKeyDown,
     encode: (text: string) => textToMentions(text, picked),
     reset: () => setPicked([]),
