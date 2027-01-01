@@ -78,17 +78,19 @@ export default function ModularDashboard({
   }, [attempt, effectiveUserId, initialHome]);
 
   const leagues = state.kind === 'ready' ? sortLeagues(state.home.leagues) : [];
-  const hasUpcomingDraft = leagues.some(
-    (league) => league.status.kind === 'draft_scheduled' && Boolean(league.status.startsAt)
+  const hasCountdown = leagues.some(
+    ({ status }) =>
+      (status.kind === 'draft_scheduled' || status.kind === 'round_upcoming') &&
+      Boolean(status.startsAt)
   );
   const hasLiveEvent = leagues.some(
     (league) => league.status.kind === 'round_live' || league.status.kind === 'draft_live'
   );
 
-  // Gently advance the displayed clock once a minute after mount so draft countdowns stay fresh
+  // Gently advance the displayed clock once a minute after mount so countdowns stay fresh
   // without causing hydration mismatches or flashing digits.
   useEffect(() => {
-    if (!hasUpcomingDraft || state.kind !== 'ready') return;
+    if (!hasCountdown || state.kind !== 'ready') return;
     const startedAt = Date.now();
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
@@ -96,7 +98,7 @@ export default function ModularDashboard({
       }
     }, 60_000);
     return () => window.clearInterval(timer);
-  }, [hasUpcomingDraft, state.kind]);
+  }, [hasCountdown, state.kind]);
 
   // Quietly refresh live rounds and live drafts every minute while the tab is visible.
   useEffect(() => {

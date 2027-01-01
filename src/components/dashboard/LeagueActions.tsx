@@ -40,7 +40,11 @@ function InviteButton({ inviteCode }: { inviteCode: string }) {
       </button>
       <span
         role="status"
-        className={copy.status === 'error' ? 'text-xs text-destructive-text' : 'sr-only'}
+        className={
+          copy.status === 'error'
+            ? 'max-w-40 text-right text-xs text-destructive-text lg:text-left'
+            : 'sr-only'
+        }
       >
         {copy.status === 'copied'
           ? 'Invite link copied to clipboard.'
@@ -70,9 +74,8 @@ export function LeagueJobs({ league }: { league: ManagerHomeLeague }) {
           {plural(pendingWaiverClaims, 'waiver claim', 'waiver claims')}
         </Link>
       ) : null}
-      {invites ? (
-        <InviteButton inviteCode={inviteCode} />
-      ) : waiting || status.kind === 'draft_paused' ? (
+      {invites ? <InviteButton inviteCode={inviteCode} /> : null}
+      {waiting || status.kind === 'draft_paused' ? (
         <Link
           href={`/drafts/practice?leagueId=${encodeURIComponent(leagueId)}`}
           className={jobStyles}

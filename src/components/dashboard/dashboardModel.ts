@@ -63,6 +63,12 @@ export interface Scoreboard {
   note: string | null;
 }
 
+/** The categories a row can open: none before there is a score, and none when nobody won. */
+export function shownCategories({ matchup }: ManagerHomeLeague): ManagerHomeMatchup['categories'] {
+  const scored = matchup?.opponent && matchup.status !== 'scheduled' && !matchup.scoreUnavailable;
+  return scored && matchup.forfeit !== 'both' ? matchup.categories : [];
+}
+
 function recordLine(record: ManagerHomeRecord | null): string | null {
   if (!record) return null;
   const draws = record.draws > 0 ? `–${record.draws}` : '';

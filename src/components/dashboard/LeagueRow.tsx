@@ -6,7 +6,7 @@ import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 import type { ManagerHomeLeague, ManagerHomeTeam } from '@/server/dashboard/managerHome';
 
-import { buildScoreboard, plural, type BarPart } from './dashboardModel';
+import { buildScoreboard, plural, shownCategories, type BarPart } from './dashboardModel';
 import { LeagueJobs, LeagueMainAction } from './LeagueActions';
 import { LeagueCategories } from './LeagueCategories';
 
@@ -51,7 +51,7 @@ function Side({
   return (
     <div className={cn('flex min-w-0 items-start gap-3', right && 'flex-row-reverse text-right')}>
       <div className="min-w-0 flex-1">
-        <p className={cn(nameStyles, 'line-clamp-2 break-words lg:line-clamp-1')}>{title}</p>
+        <p className={cn(nameStyles, 'break-words')}>{title}</p>
         {detail ? <p className={cn(detailStyles, 'mt-1')}>{detail}</p> : null}
       </div>
       {team?.logoUrl ? (
@@ -84,7 +84,7 @@ export function LeagueRow({
   const panelId = `categories-${league.leagueId}`;
   const base = `/leagues/${encodeURIComponent(league.leagueId)}`;
   const { matchup } = league;
-  const categories = board.score && matchup?.opponent ? matchup.categories : [];
+  const categories = shownCategories(league);
 
   return (
     <article

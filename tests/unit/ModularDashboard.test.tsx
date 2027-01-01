@@ -151,7 +151,10 @@ describe('ModularDashboard', () => {
           ],
         },
       });
-    render(<LeagueList leagues={[live('a', 'League A'), live('b', 'League B')]} now={now} />);
+    const bye = live('bye', 'Bye League');
+    bye.matchup = { ...bye.matchup!, opponent: null };
+    render(<LeagueList leagues={[bye, live('a', 'League A'), live('b', 'League B')]} now={now} />);
+    expect(screen.queryByRole('button', { name: 'Bye League categories' })).toBeNull();
     const a = screen.getByRole('button', { name: 'League A categories' });
     const b = screen.getByRole('button', { name: 'League B categories' });
     const panelOf = (button: HTMLElement) =>
@@ -223,6 +226,7 @@ describe('ModularDashboard', () => {
     );
     // The winner of each category is filled, and no number on the page is greyed out.
     expect(within(card).getByText('12').closest('dd')).toHaveClass('bg-accent');
+    expect(within(card).getByText('12').closest('dd')).toHaveTextContent('Ball Magnets 12 won');
     expect(within(card).getByText('9').closest('dd')).not.toHaveClass('bg-muted');
     expect(within(card).getByText('70').closest('dd')).toHaveClass('bg-muted');
     expect(card.querySelector('.text-muted-foreground')).toBeNull();
@@ -337,6 +341,7 @@ describe('ModularDashboard', () => {
     expect(within(card).getByText(/^Sat,? 3 Oct/)).toBeVisible();
     expect(within(card).getByText('3 of 12 teams')).toBeVisible();
     expect(within(card).getByRole('button', { name: 'Invite' })).toBeVisible();
+    expect(within(card).getByRole('link', { name: 'Practice draft' })).toBeVisible();
     expect(within(card).getByRole('link', { name: 'Draft room' })).toHaveAttribute(
       'href',
       '/drafts/draft-1'
@@ -467,7 +472,7 @@ describe('ModularDashboard', () => {
     ).toBeVisible();
   });
 
-  it('offers a practice draft in place of the invite once no more teams can join', () => {
+  it('offers a practice draft, and no invite once no more teams can join', () => {
     render(
       <LeagueList
         leagues={[
@@ -740,6 +745,8 @@ describe('ModularDashboard', () => {
       />
     );
     expect(screen.getByText('Both teams lost by forfeit')).toBeVisible();
+    // Nobody won a category, so there are none to open.
+    expect(screen.queryByText('Goals')).toBeNull();
   });
 
   it('puts the bye, or the final ladder place, where the opponent would be', () => {

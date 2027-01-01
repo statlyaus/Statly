@@ -51,6 +51,7 @@ export function LeagueCategories({
             >
               <span className="sr-only">{teamName} </span>
               {yours}
+              {result === 'won' ? <span className="sr-only"> won</span> : null}
             </dd>
             <dd
               key={`theirs ${theirs}`}
@@ -58,6 +59,7 @@ export function LeagueCategories({
             >
               <span className="sr-only">{opponentName} </span>
               {theirs}
+              {result === 'lost' ? <span className="sr-only"> won</span> : null}
             </dd>
           </dl>
         );
