@@ -159,7 +159,7 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
                     <td
                       className={cn(
                         tableStyles.td,
-                        'hidden whitespace-nowrap px-2 py-0 sm:table-cell'
+                        'hidden whitespace-nowrap px-2 py-0 min-[108rem]:table-cell'
                       )}
                     >
                       {player ? <OpponentCell player={player} locked={locked} /> : null}
@@ -195,7 +195,7 @@ export function MyTeamLineupTable({ team }: { team: MyTeamPanelState }) {
                   On-field total
                 </th>
                 <td />
-                <td className="hidden sm:table-cell" />
+                <td className="hidden min-[108rem]:table-cell" />
                 {onFieldTotals.map((total, index) => {
                   const column = statColumns[index];
                   const delta = onFieldDeltas?.[index] ?? null;

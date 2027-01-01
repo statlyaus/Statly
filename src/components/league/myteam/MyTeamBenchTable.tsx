@@ -35,7 +35,8 @@ export function MyTeamBenchTable({
   return (
     <section
       aria-labelledby="my-team-bench-heading"
-      className="overflow-hidden border border-border bg-card"
+      // Takes up the slack when the field beside it is taller.
+      className="grow overflow-hidden border border-border bg-card"
     >
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border min-h-[3.25rem] px-4 py-2">
         <h3 id="my-team-bench-heading" className="heading-card text-foreground">
@@ -130,7 +131,7 @@ export function MyTeamBenchTable({
                     <td
                       className={cn(
                         tableStyles.td,
-                        'hidden whitespace-nowrap px-2 py-0 sm:table-cell'
+                        'hidden whitespace-nowrap px-2 py-0 min-[108rem]:table-cell'
                       )}
                     >
                       <OpponentCell player={player} locked={locked} />

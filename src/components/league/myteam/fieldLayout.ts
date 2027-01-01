@@ -20,22 +20,26 @@ export interface FieldLayout {
   interchange: LineupFieldSpot[];
 }
 
-/** Lines of at most three (5 → 3 + 2, 4 → 2 + 2). */
+/** The most players side by side: any more and their names no longer fit the ground. */
+export const MAX_IN_LINE = 4;
+
+/**
+ * As few lines as read like a team sheet: threes up to six (5 → 3 + 2, 4 → 2 + 2), then fours too, so
+ * a big side stays on the ground (7 → 4 + 3, 10 → 4 + 3 + 3). The fuller lines come first.
+ */
 export function splitIntoLines(count: number): number[] {
-  const lines: number[] = [];
-  let left = Math.max(0, count);
-  while (left > 0) {
-    const size = left === 4 ? 2 : Math.min(3, left);
-    lines.push(size);
-    left -= size;
-  }
-  return lines;
+  const total = Math.max(0, count);
+  if (total === 0) return [];
+  const lines = Math.ceil(total / (total > 6 ? MAX_IN_LINE : 3));
+  const size = Math.floor(total / lines);
+  return Array.from({ length: lines }, (_, index) => size + (index < total % lines ? 1 : 0));
 }
 
-/** Lines closer to goal, and lines of two, sit further in. */
+/** Lines closer to goal, and lines of two, sit further in. A line of four needs the width. */
 function insetFor(fromGoal: number, size: number): number {
   const base = fromGoal === 0 ? 12 : fromGoal === 1 ? 6 : 3;
-  return size === 2 ? base + 10 : base;
+  if (size === 2) return base + 10;
+  return size > 3 ? base / 2 : base;
 }
 
 function endLines(
@@ -65,6 +69,31 @@ function endLines(
  */
 function centreLines(mids: LineupFieldSpot[], rucks: LineupFieldSpot[]): FieldLine[] {
   const lines: FieldLine[] = [];
+  const addLines = (
+    spots: LineupFieldSpot[],
+    key: string,
+    name: (index: number) => readonly [string, string],
+    inset: number
+  ) => {
+    let next = 0;
+    // The ruck and his followers stay together where one line holds them.
+    const sizes =
+      key === 'CENTRE-F' && spots.length <= MAX_IN_LINE
+        ? [spots.length]
+        : splitIntoLines(spots.length);
+    sizes.forEach((size, index) => {
+      const [label, short] = name(index);
+      lines.push({
+        key: `${key}-${index}`,
+        label,
+        short,
+        zone: 'CENTRE',
+        spots: spots.slice(next, next + size),
+        inset: size <= 2 ? 16 : inset,
+      });
+      next += size;
+    });
+  };
   const centre = rucks.length > 0 ? mids.slice(0, 3) : [];
   const rest = mids.slice(centre.length);
   if (centre.length > 0) {
@@ -78,29 +107,15 @@ function centreLines(mids: LineupFieldSpot[], rucks: LineupFieldSpot[]): FieldLi
     });
   }
   if (rucks.length > 0) {
-    const half = Math.floor(rest.length / 2);
-    const followers = [...rest.slice(0, half), ...rucks, ...rest.slice(half)];
-    lines.push({
-      key: 'CENTRE-1',
-      label: 'Followers',
-      short: 'FOL',
-      zone: 'CENTRE',
-      spots: followers,
-      inset: followers.length <= 2 ? 16 : 4,
-    });
+    const roving = rest.slice(0, Math.max(0, MAX_IN_LINE - rucks.length));
+    const others = rest.slice(roving.length);
+    const half = Math.floor(roving.length / 2);
+    const followers = [...roving.slice(0, half), ...rucks, ...roving.slice(half)];
+    addLines(followers, 'CENTRE-F', () => ['Followers', 'FOL'], 4);
+    addLines(others, 'CENTRE-M', () => ['Midfield', 'M'], 2);
     return lines;
   }
-  splitIntoLines(rest.length).reduce((start, size, index) => {
-    lines.push({
-      key: `CENTRE-${index}`,
-      label: index === 0 ? 'Centre line' : 'Midfield',
-      short: index === 0 ? 'C' : 'M',
-      zone: 'CENTRE',
-      spots: rest.slice(start, start + size),
-      inset: size === 2 ? 16 : 0,
-    });
-    return start + size;
-  }, 0);
+  addLines(rest, 'CENTRE', (index) => (index === 0 ? ['Centre line', 'C'] : ['Midfield', 'M']), 0);
   return lines;
 }
 

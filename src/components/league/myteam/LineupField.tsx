@@ -63,7 +63,7 @@ export function LineupField(props: LineupFieldProps): React.JSX.Element {
       aria-labelledby="my-team-field-heading"
       data-illustration=""
       // Ends level with the lineup beside it when that is short; a long one scrolls past.
-      className="flex flex-col overflow-hidden border border-border bg-card lg:sticky lg:top-20 lg:min-h-[min(100%,56rem)]"
+      className="flex flex-col overflow-hidden border border-border bg-card xl:sticky xl:top-20 xl:min-h-[min(100%,60rem)] min-[108rem]:min-h-[min(100%,66rem)]"
     >
       <header className="flex min-h-[3.25rem] items-center justify-between gap-2 border-b border-border px-4 py-1">
         <h3 id="my-team-field-heading" className="heading-card text-foreground">
@@ -75,19 +75,19 @@ export function LineupField(props: LineupFieldProps): React.JSX.Element {
           aria-controls="my-team-field-oval"
           onClick={props.onToggleCollapsed}
           className={cn(
-            'inline-flex min-h-11 items-center gap-1 rounded-cut px-2 text-sm font-semibold text-foreground hover:bg-muted lg:hidden',
+            'inline-flex min-h-11 items-center gap-1 rounded-cut px-2 text-sm font-semibold text-foreground hover:bg-muted xl:hidden',
             focusOutline
           )}
         >
           <DisclosureChevron open={!collapsed} />
           {collapsed ? 'Expand field' : 'Collapse field'}
         </button>
-        <p className="hidden text-xs text-muted-foreground lg:block">Attacking end at the top</p>
+        <p className="hidden text-xs text-muted-foreground xl:block">Attacking end at the top</p>
       </header>
 
-      {/* Collapsed on phones: the same lines as one slim strip. */}
+      {/* Collapsed while the field is stacked above the table: the same lines as one slim strip. */}
       {collapsed ? (
-        <div className="overflow-x-auto bg-[#2f7a31] px-3 py-2 lg:hidden">
+        <div className="overflow-x-auto bg-[#2f7a31] px-3 py-2 xl:hidden">
           <div
             role="group"
             aria-label="Players on the ground"
@@ -122,17 +122,17 @@ export function LineupField(props: LineupFieldProps): React.JSX.Element {
 
       <div
         id="my-team-field-oval"
-        className={`flex grow flex-col justify-center px-4 py-4 ${collapsed ? 'max-lg:hidden' : ''}`}
+        className={`flex grow flex-col px-4 py-4 ${collapsed ? 'max-xl:hidden' : ''}`}
       >
         {/* A gutter on the left carries each line's team-sheet position (FF, HF, C, FOL, HB, FB). */}
-        <div className="relative mx-auto w-full max-w-[27rem] py-[12%] pl-10 sm:pl-12">
+        <div className="@container relative mx-auto flex w-full max-w-[36rem] grow flex-col py-[11%] pl-10 sm:pl-12">
           <div className="absolute inset-y-0 left-10 right-0 sm:left-12">
             <FieldOval />
           </div>
           <div
             role="group"
             aria-label={collapsed ? undefined : 'Players on the ground'}
-            className="relative"
+            className="relative flex grow flex-col justify-evenly"
           >
             {layout.lines.map((line, index) => {
               const newZone = index > 0 && layout.lines[index - 1].zone !== line.zone;
@@ -140,7 +140,7 @@ export function LineupField(props: LineupFieldProps): React.JSX.Element {
                 <ul
                   key={line.key}
                   aria-label={line.label}
-                  className={`relative grid ${index > 0 ? (newZone ? 'mt-4' : 'mt-1.5') : ''}`}
+                  className={`relative grid ${index > 0 ? (newZone ? 'mt-4 @lg:mt-5' : 'mt-1.5 @lg:mt-3') : ''}`}
                   style={{
                     gridTemplateColumns: `repeat(${line.spots.length}, minmax(0, 1fr))`,
                     paddingInline: `${line.inset + 3}%`,
@@ -157,7 +157,7 @@ export function LineupField(props: LineupFieldProps): React.JSX.Element {
                     const view = spotView(spot);
                     return (
                       <li key={view.key} className="flex justify-center px-1 max-md:px-0.5">
-                        <div className="w-full max-w-[5.25rem]">
+                        <div className="w-full max-w-[5.25rem] @lg:max-w-[7rem]">
                           <Token view={view} surface="grass" dimmed={dim(view)} />
                         </div>
                       </li>

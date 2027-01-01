@@ -217,14 +217,14 @@ export function useMyTeamFieldActions(lineup: MyTeamLineupState) {
 
   const fieldGroups = groupSpots(spots);
   // Minimum table widths; narrower screens scroll the stats while slot and player stay pinned.
-  // Phones: slot 4.5rem, player 8.5rem, action 9rem. From sm: player 10.5rem, action 10.25rem and the
-  // 5.25rem opponent column. The stat columns have no width, so they share what is left evenly and
-  // never drop under 3.375rem; the last is a little wider for the card's edge. The player column only widens from 108rem, where
-  // there is room to spare. The action column fits Bench and Cancel side by side, so neither
-  // slides under the pinned player column (Apple, Lockups: room to grow).
+  // Phones: slot 4.5rem, player 8.5rem, action 9rem. From sm: player 10.5rem and action 10.25rem,
+  // which fits Bench and Cancel side by side, so neither slides under the pinned player column
+  // (Apple, Lockups: room to grow). The stat columns have no width, so they share what is left and
+  // never drop under 3.375rem; the last is a little wider for the card's edge. The 5.25rem opponent
+  // column and a wider player column come in only where there is room to spare.
   const tableMinWidthStyle = {
     '--table-min': `${4.5 + 8.5 + 9 + 0.625 + statColumns.length * 3.375}rem`,
-    '--table-min-sm': `${4.5 + 10.5 + 10.25 + 5.25 + 0.625 + statColumns.length * 3.375}rem`,
+    '--table-min-sm': `${4.5 + 10.5 + 10.25 + 0.625 + statColumns.length * 3.375}rem`,
   } as CSSProperties;
   const statsById = data?.playerStats?.playersById ?? {};
   const onFieldTotals = sumOnFieldAverages(statColumns, assignments, statsById);

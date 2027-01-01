@@ -37,7 +37,7 @@ export function StripRow({
       {views.length === 0 ? (
         <p className="text-sm text-muted-foreground">{empty}</p>
       ) : (
-        <ul className="grid grid-cols-4 gap-1 max-md:grid-cols-[repeat(auto-fill,minmax(3.25rem,1fr))]">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] gap-1 max-md:grid-cols-[repeat(auto-fill,minmax(3.25rem,1fr))]">
           {views.map((view) => (
             <li key={view.key}>
               <Token view={view} surface="card" dimmed={dim(view)} />
@@ -90,7 +90,9 @@ export function Token({
           className={`absolute left-1/2 top-0 z-10 -translate-x-1/2 before:content-[attr(data-glyph)] ${badgeStyles({ tone: 'brand', size: 'xs' })}`}
         />
       ) : null}
-      <span className="relative flex h-9 items-center justify-center">
+      <span
+        className={`relative flex h-9 items-center justify-center ${onGrass ? '@lg:h-12' : ''}`}
+      >
         {view.player ? (
           // Keyed by player, so a swap or a move off the bench draws the new guernsey in rather
           // than changing it in place, and people can follow where a player went (Apple,
@@ -98,7 +100,7 @@ export function Token({
           <GuernseyIcon
             key={view.player.playerId}
             guernsey={guernseyFor(view.player.club)}
-            className={`h-9 w-8 drop-shadow motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-75 motion-safe:duration-200 motion-safe:transition-transform ${
+            className={`h-9 w-8 ${onGrass ? '@lg:h-12 @lg:w-[2.67rem]' : ''} drop-shadow motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-75 motion-safe:duration-200 motion-safe:transition-transform ${
               view.selected ? 'motion-safe:scale-110' : 'motion-safe:group-hover:scale-105'
             } ${dimmed ? 'opacity-40' : ''}`}
           />
@@ -129,10 +131,10 @@ export function Token({
         ) : null}
       </span>
       <span
-        className={`mt-0.5 flex w-full min-w-0 items-center justify-center gap-0.5 rounded-sm px-1 max-md:px-0 text-[0.6875rem] font-semibold leading-[1.125rem] ${pill}`}
+        className={`mt-0.5 flex w-full min-w-0 items-center justify-center gap-0.5 rounded-sm px-1 max-md:px-0 text-[0.6875rem] font-semibold leading-[1.125rem] ${onGrass ? '@lg:text-[0.8125rem] @lg:leading-5' : ''} ${pill}`}
       >
         {view.locked ? <Lock aria-hidden="true" className="size-2.5 shrink-0" /> : null}
-        <span className="truncate max-md:whitespace-normal max-md:text-center max-md:[overflow-wrap:anywhere] max-[22.4rem]:tracking-tighter">
+        <span className="min-w-0 text-center [overflow-wrap:anywhere] max-[22.4rem]:tracking-tighter">
           {view.player ? surname(view.player.name) : 'Empty'}
         </span>
       </span>

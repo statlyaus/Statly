@@ -214,8 +214,9 @@ export function roundStateLabel(summary: RoundSummary, now: Date): string {
   return 'Open';
 }
 
+/** Only where the table sits beside the field: below that it would scroll the field away. */
 export function revealRow(selector: string) {
-  if (typeof window === 'undefined' || !window.matchMedia?.('(min-width: 1024px)').matches) return;
+  if (typeof window === 'undefined' || !window.matchMedia?.('(min-width: 1280px)').matches) return;
   window.requestAnimationFrame(() => {
     document
       .querySelector(selector)

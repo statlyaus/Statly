@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { layoutField, splitIntoLines } from './fieldLayout';
+import { layoutField, MAX_IN_LINE, splitIntoLines } from './fieldLayout';
 import { buildMyTeamSpots } from './myTeamLineup';
 
 const shape = (spots: Array<{ slot: string }>) => spots.map((spot) => spot.slot).join(' ');
@@ -12,6 +12,8 @@ describe('fieldLayout', () => {
     expect(splitIntoLines(6)).toEqual([3, 3]);
     expect(splitIntoLines(1)).toEqual([1]);
     expect(splitIntoLines(0)).toEqual([]);
+    expect(splitIntoLines(7)).toEqual([4, 3]);
+    expect(splitIntoLines(10)).toEqual([4, 3, 3]);
   });
 
   it('lays a standard lineup out from full-forward to full-back', () => {
@@ -34,12 +36,22 @@ describe('fieldLayout', () => {
     expect(layout.interchange).toHaveLength(3);
   });
 
+  it.each([
+    ['a full side of 22', { DEF: 6, MID: 7, RUC: 2, FWD: 6, UTIL: 1 }, 21],
+    ['the most of everything', { DEF: 20, MID: 20, RUC: 20, FWD: 20, UTIL: 0 }, 80],
+  ])('never puts more than four side by side: %s', (_name, slots, onGround) => {
+    const { lines } = layoutField(buildMyTeamSpots(slots, 0));
+    expect(Math.max(...lines.map((line) => line.spots.length))).toBeLessThanOrEqual(MAX_IN_LINE);
+    const placed = lines.flatMap((line) => line.spots.map((spot) => spot.id));
+    expect(new Set(placed).size).toBe(onGround);
+    expect(new Set(lines.map((line) => line.key)).size).toBe(lines.length);
+  });
+
   it('copes with lineups without a ruck or with unusual counts', () => {
     const layout = layoutField(buildMyTeamSpots({ DEF: 2, MID: 4, RUC: 0, FWD: 7, UTIL: 0 }, 0));
     expect(layout.lines.map((line) => shape(line.spots))).toEqual([
+      'FWD FWD FWD FWD',
       'FWD FWD FWD',
-      'FWD FWD',
-      'FWD FWD',
       'MID MID',
       'MID MID',
       'DEF DEF',

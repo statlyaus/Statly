@@ -159,7 +159,7 @@ export function LeagueMyTeamPanel(props: {
             />
           ) : (
             <>
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,23.5rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,27rem)_minmax(0,1fr)]">
+              <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,28.75rem)_minmax(0,1fr)] min-[108rem]:grid-cols-[minmax(0,38rem)_minmax(0,1fr)]">
                 <div className="min-w-0">
                   <LineupField
                     spots={spots}
@@ -179,7 +179,7 @@ export function LeagueMyTeamPanel(props: {
                     onToggleCollapsed={toggleField}
                   />
                 </div>
-                <div className="min-w-0 space-y-4">
+                <div className="flex min-w-0 flex-col gap-4">
                   <MyTeamLineupTable team={team} />
                   {data.departedPlayers?.length ? (
                     <p className="text-sm text-muted-foreground">
