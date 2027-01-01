@@ -25,6 +25,7 @@ import { FANTASY_CATEGORIES } from '@/types/fantasyCategories';
 
 import { ResearchPhoneFilters } from './ResearchPhoneFilters';
 import { ResearchPhoneRow } from './ResearchPhoneRow';
+import type { ResearchListPreview } from './researchPreview';
 import { useResearchPhoneList } from './useResearchPhoneList';
 
 export type ResearchPhoneListProps = PlayerGridProps &
@@ -41,6 +42,8 @@ export type ResearchPhoneListProps = PlayerGridProps &
     isYourTurn?: boolean;
     /** Another view has the screen: only the player's sheet and the pinned players stay up. */
     listHidden?: boolean;
+    /** The first screen, shown until the players themselves arrive. */
+    preview?: ResearchListPreview | null;
   };
 
 /** The player grid as a list the page scrolls, for phones: research, and the live draft room. */
@@ -63,6 +66,7 @@ export function ResearchPhoneList(props: ResearchPhoneListProps): React.JSX.Elem
     emptyStateMessage,
     isYourTurn = false,
     listHidden = false,
+    preview,
   } = props;
   const list = useResearchPhoneList(props);
   // The rows carry the chosen season's numbers, so an action hands back the player as it was loaded.
@@ -99,7 +103,10 @@ export function ResearchPhoneList(props: ResearchPhoneListProps): React.JSX.Elem
     () => comparedPlayerIds.flatMap((id) => list.pool.find((player) => player.id === id) ?? []),
     [comparedPlayerIds, list.pool]
   );
-  const inspected = list.pool.find((player) => player.id === inspectedPlayerId) ?? null;
+  // A preview row has no past seasons to open, so the sheet waits for the player himself.
+  const inspected = preview
+    ? null
+    : (list.pool.find((player) => player.id === inspectedPlayerId) ?? null);
   const toggleCompare = (playerId: string) => {
     const next = toggleComparisonPlayerId([...comparedPlayerIds], playerId);
     onComparedPlayerIdsChange(next);
@@ -158,6 +165,7 @@ export function ResearchPhoneList(props: ResearchPhoneListProps): React.JSX.Elem
               open={filtersOpen}
               count={list.setCount}
               panelId={filtersId}
+              disabled={Boolean(preview)}
               onToggle={() => setFiltersOpen((open) => !open)}
             />
           </div>
@@ -174,8 +182,8 @@ export function ResearchPhoneList(props: ResearchPhoneListProps): React.JSX.Elem
           ) : null}
           <div className="-my-2 flex items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground" aria-live="polite">
-              Showing {list.rows.length} of {list.matches.length}{' '}
-              {list.matches.length === 1 ? 'player' : 'players'}
+              Showing {list.rows.length} of {list.matchCount}{' '}
+              {list.matchCount === 1 ? 'player' : 'players'}
               {list.season
                 ? `, ${list.season} ${list.statBasis === 'totals' ? 'season totals' : 'per game'}`
                 : ''}
@@ -199,7 +207,9 @@ export function ResearchPhoneList(props: ResearchPhoneListProps): React.JSX.Elem
                   isQueued={list.queuedIds.has(player.id)}
                   isWatched={list.watchedIds.has(player.id)}
                   isCompared={comparedPlayerIds.includes(player.id)}
-                  actionPending={action === 'watch' && pendingWatchlistIds.has(player.id)}
+                  actionPending={
+                    Boolean(preview) || (action === 'watch' && pendingWatchlistIds.has(player.id))
+                  }
                   onInspect={onInspectedPlayerIdChange}
                   onToggleQueue={actions.onToggleQueue}
                   onToggleWatchlist={actions.onToggleWatchlist}
@@ -211,6 +221,7 @@ export function ResearchPhoneList(props: ResearchPhoneListProps): React.JSX.Elem
                 <button
                   type="button"
                   onClick={list.showMore}
+                  disabled={Boolean(preview)}
                   className={buttonStyles({ className: 'w-full' })}
                 >
                   Show {list.nextRows} more {list.nextRows === 1 ? 'player' : 'players'}
