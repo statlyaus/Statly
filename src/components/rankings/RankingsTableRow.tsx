@@ -50,13 +50,12 @@ const phoneLayout = {
     'max-md:block max-md:w-19 max-md:p-0 max-md:pr-6 max-md:before:block max-md:before:text-xs max-md:before:text-muted-foreground max-md:before:content-[attr(data-label)]',
   stat: 'max-md:order-2 max-md:block max-md:w-[calc((100%-1rem)/3)] max-md:min-w-23 max-md:p-0',
   /** The label and the value sit at the two ends, so the numbers line up down the list. */
-  chip: 'max-md:flex max-md:items-center max-md:gap-1 max-md:px-1.5 max-md:before:mr-auto max-md:before:content-[attr(data-label)]',
-  delta: 'max-md:ml-0 max-md:block',
+  chip: 'max-md:flex max-md:items-center max-md:gap-1 max-md:px-1.5 max-md:before:mr-auto max-md:before:font-medium max-md:before:content-[attr(data-label)]',
+  delta: 'max-md:ml-0 max-md:block max-md:whitespace-normal',
   /** Stretched over the row, so a tap anywhere opens the player. */
   link: 'max-md:text-base max-md:font-semibold max-md:after:absolute max-md:after:inset-0',
   /** Team, position and games, which sit under the name instead. */
   hidden: 'max-md:hidden',
-  icon: 'max-md:mt-0',
 } as const;
 
 /**
@@ -80,7 +79,7 @@ export const RankingsTableRow = memo(function RankingsTableRow({
   return (
     <tr className={cn(tableStyles.row, 'hover:bg-muted', list?.row, phone?.row)}>
       <td className={cn(tableStyles.td, tableStyles.number, 'whitespace-nowrap px-3', phone?.rank)}>
-        <span className="text-sm font-bold text-foreground">{effectiveRank}</span>
+        <span className="text-sm font-bold text-foreground">{effectiveRank}</span>{' '}
         {deltaText ? (
           <span
             className={cn(
@@ -89,10 +88,7 @@ export const RankingsTableRow = memo(function RankingsTableRow({
               rankDelta > 0 ? 'text-success' : 'text-destructive-text'
             )}
           >
-            <span aria-hidden="true">{deltaText}</span>
-            <span className="sr-only">
-              {rankDelta > 0 ? ` up ${rankDelta}` : ` down ${Math.abs(rankDelta)}`}
-            </span>
+            {deltaText}
           </span>
         ) : null}
       </td>
@@ -156,15 +152,17 @@ export const RankingsTableRow = memo(function RankingsTableRow({
         );
 
         if (perGame === null || z === null) {
-          // A stat the player never reported is missing, not zero.
+          // A stat the player never reported is missing, not zero: an empty box, which the legend explains.
           return (
             <td key={cat} className={cellClass}>
               <div
                 data-label={shortLabel}
-                className={cn('text-xs text-muted-foreground', phone && 'max-md:py-1', phone?.chip)}
+                className={cn(
+                  'rounded border border-border px-1 py-1 text-xs text-muted-foreground',
+                  phone?.chip
+                )}
               >
-                <span aria-hidden="true">–</span>
-                <span className="sr-only">{label} not reported</span>
+                &nbsp;<span className="sr-only">{label} not recorded</span>
               </div>
             </td>
           );
@@ -197,13 +195,14 @@ export const RankingsTableRow = memo(function RankingsTableRow({
           <td key={cat} className={cellClass}>
             <div
               data-label={shortLabel}
-              className={cn('rounded px-1 py-1 text-xs', tier.className, phone?.chip)}
+              className={cn(
+                'rounded px-1 py-1 text-xs [print-color-adjust:exact]',
+                tier.className,
+                phone?.chip
+              )}
             >
-              <div className="font-bold">{formattedValue}</div>
-              <div className={cn('mt-0.5', phone?.icon)}>
-                <tier.Icon aria-hidden="true" className="mx-auto size-3.5" />
-                <span className="sr-only"> {tier.label}</span>
-              </div>
+              {formattedValue}
+              <span className="sr-only"> {tier.label}</span>
             </div>
           </td>
         );

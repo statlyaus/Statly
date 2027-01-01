@@ -25,51 +25,39 @@ const TIERS = [
   {
     zScores: [2, 9],
     label: 'Elite',
-    range: 'Z ≥ 2.0',
-    icon: 'lucide-flame',
-    cell: 'bg-success text-background',
+    cell: 'bg-success font-bold text-background',
   },
   {
     zScores: [1, 1.99],
     label: 'Excellent',
-    range: 'Z ≥ 1.0',
-    icon: 'lucide-star',
-    cell: 'bg-success-soft text-success',
+    cell: 'bg-success-soft font-bold text-success',
   },
   {
     zScores: [0.5, 0.99],
     label: 'Above average',
-    range: 'Z ≥ 0.5',
-    icon: 'lucide-trending-up',
-    cell: 'bg-secondary text-secondary-foreground',
+    cell: 'bg-secondary font-bold text-secondary-foreground',
   },
   {
     zScores: [-0.5, 0, 0.49],
     label: 'Average',
-    range: 'Z ≥ -0.5',
-    icon: 'lucide-minus',
-    cell: 'bg-muted text-foreground',
+    cell: 'bg-muted font-medium text-foreground',
     // The legend panel is bg-muted, so its chip needs an edge.
-    legend: 'border border-border bg-card text-muted-foreground',
+    legend: 'border border-border bg-card font-medium text-muted-foreground',
   },
   {
     zScores: [-1, -0.51],
     label: 'Below average',
-    range: 'Z ≥ -1.0',
-    icon: 'lucide-trending-down',
-    cell: 'bg-warning-soft text-warning-text',
+    cell: 'bg-warning-soft font-medium text-warning-text',
   },
   {
     zScores: [-1.01, -9],
     label: 'Poor',
-    range: 'Z < -1.0',
-    icon: 'lucide-arrow-down',
-    cell: 'border border-foreground bg-card text-foreground',
+    cell: 'border border-foreground bg-card font-medium text-foreground',
   },
 ];
 
 describe('rankings stat tiers', () => {
-  it.each(TIERS)('$label cells keep their thresholds, look, icon and label', (tier) => {
+  it.each(TIERS)('$label cells keep their thresholds, look and label, with no icon', (tier) => {
     for (const zScore of tier.zScores) {
       const { unmount } = render(
         <NineCategoryRankingsTable
@@ -87,13 +75,15 @@ describe('rankings stat tiers', () => {
           ]}
         />
       );
-      const chip = screen.getByText(tier.label).parentElement?.parentElement;
+      const chip = screen.getByText(tier.label).parentElement;
       // `max-md:` lays the same cell out as a labelled pair on phones.
       const wide = classes(chip)
         .split(' ')
         .filter((name) => !name.startsWith('max-md:'));
-      expect(wide.join(' ')).toBe(sorted(`rounded px-1 py-1 text-xs ${tier.cell}`));
-      expect(chip?.querySelector('svg')).toHaveClass(tier.icon, 'mx-auto', 'size-3.5');
+      expect(wide.join(' ')).toBe(
+        sorted(`rounded px-1 py-1 text-xs [print-color-adjust:exact] ${tier.cell}`)
+      );
+      expect(chip?.querySelector('svg')).toBeNull();
       unmount();
     }
   });
@@ -101,18 +91,15 @@ describe('rankings stat tiers', () => {
   it('lists every tier in the legend, strongest first', async () => {
     render(await RankingsPage());
     const panel = screen.getByRole('heading', { name: 'Stat strength legend' }).parentElement!;
-    const chips = within(panel).getAllByText(/\(Z [≥<]/u);
+    const chips = within(within(panel).getAllByRole('list')[0]).getAllByRole('listitem');
 
-    expect(chips.map((chip) => chip.textContent)).toEqual(
-      TIERS.map((tier) => `${tier.label} (${tier.range})`)
-    );
+    expect(chips.map((chip) => chip.textContent)).toEqual(TIERS.map((tier) => tier.label));
     chips.forEach((chip, index) => {
       const tier = TIERS[index];
       expect(classes(chip)).toBe(
-        sorted(`inline-flex items-center gap-1 px-2 py-1 rounded ${tier.legend ?? tier.cell}`)
+        sorted(`rounded px-2 py-1 [print-color-adjust:exact] ${tier.legend ?? tier.cell}`)
       );
-      expect(chip.querySelector('svg')).toHaveClass(tier.icon, 'size-3.5');
-      expect(chip.querySelector('svg')).not.toHaveClass('mx-auto');
     });
+    expect(panel.querySelector('svg')).toBeNull();
   });
 });

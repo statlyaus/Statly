@@ -378,9 +378,12 @@ hairlines separate the groups inside. A whole form or page is never one card. A 
 - Numbers are right-aligned under matching headers, with fixed decimals per column. Nothing is centred.
 - The header sticks past one screen, the identity column sticks on sideways scroll, and the overflow
   has a visible cue.
+- A stat box holds its number and nothing else, apart from its short label on phones. A missing stat is
+  an empty box, never a dash or a word, and the legend says so. A change in place reads "up 3" or
+  "down 2" beside the rank, not a plus or minus sign.
 - Short headers use `<abbr title="…">`. The default sort is the most important value. A sortable header
   is a button, only the sorted column has `aria-sort` and an arrow, and a second press reverses it.
-- Leaders are tinted, not bold. Your row is `ground-sun`.
+- Leaders are tinted, not bold, except in the Rankings stat boxes, where better than average is bold. Your row is `ground-sun`.
 - Names wrap instead of being cut. An ID that must be cut keeps both ends.
 - Text people read in turn is a list or table, not a grid of cards. A row that opens a page ends with
   `RowChevron`.
@@ -406,7 +409,8 @@ hairlines separate the groups inside. A whole form or page is never one card. A 
 Navigation icons come from `StatlyIcon`, and other controls use Lucide at the same 24px grid.
 Outline only and one colour: 16px inline, 20px in buttons, 24px in navigation, inside a 44px tap
 area. Icons sit beside words in navigation and primary buttons and never carry meaning alone. No
-filled or duotone icons, emoji, or club and AFL logos.
+filled or duotone icons, emoji, or club and AFL logos. No stars, flames, trend lines or arrows beside
+a number to say how good it is: colour and weight do that, with the scale in a legend.
 
 ## Content
 

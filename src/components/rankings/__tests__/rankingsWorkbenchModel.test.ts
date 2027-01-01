@@ -276,8 +276,8 @@ describe('rankingsWorkbenchModel', () => {
   });
 
   it('formats signed rank deltas and z-scores cleanly', () => {
-    expect(formatRankDelta(14)).toBe('+14');
-    expect(formatRankDelta(-8)).toBe('−8');
+    expect(formatRankDelta(14)).toBe('up 14');
+    expect(formatRankDelta(-8)).toBe('down 8');
     expect(formatRankDelta(0)).toBeNull();
 
     expect(formatZScore(1.24)).toBe('+1.2');

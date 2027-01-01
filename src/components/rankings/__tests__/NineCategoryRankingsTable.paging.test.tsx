@@ -119,7 +119,7 @@ describe('rankings past the first 50 players', () => {
     // Goals alone puts the last player first.
     const [first] = screen.getAllByRole('row').slice(1);
     expect(within(first).getByRole('link')).toHaveTextContent('Player 120');
-    expect(within(first).getByText('+119')).toBeInTheDocument();
+    expect(within(first).getByText('up 119')).toBeInTheDocument();
   });
 
   it('counts every matching player, and loads only those', () => {
