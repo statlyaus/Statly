@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { TeamMark } from './MatchupScore';
@@ -28,11 +28,18 @@ describe('TeamMark', () => {
     expect(container.querySelector('img')).not.toHaveAttribute('style');
   });
 
-  it('puts initials on ink everywhere, and on cobalt only for the first side of a matchup', () => {
-    const { rerender } = render(<TeamMark teamName="Robbo Rockers" logoUrl={null} />);
-    expect(screen.getByText('RR')).toHaveClass('ground-ink');
+  it('gives a team with no picture the same symbol and colour everywhere, and no initials', () => {
+    const { container } = render(
+      <>
+        <TeamMark teamName="Punt Road Pirates" logoUrl={null} size="sm" />
+        <TeamMark teamName=" punt road pirates" logoUrl={null} size="xl" />
+      </>
+    );
 
-    rerender(<TeamMark teamName="Robbo Rockers" logoUrl={null} side="cobalt" />);
-    expect(screen.getByText('RR')).toHaveClass('ground-cobalt');
+    const [small, large] = container.querySelectorAll('[data-illustration]');
+    expect(small?.querySelector('svg')).toHaveClass('lucide-skull');
+    expect(large?.querySelector('svg')).toHaveClass('lucide-skull');
+    expect(large?.getAttribute('style')).toBe(small?.getAttribute('style'));
+    expect(container).toHaveTextContent(/^$/);
   });
 });

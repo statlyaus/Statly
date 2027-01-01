@@ -40,6 +40,9 @@ export interface LeagueOverviewPanelProps {
   faabRemaining?: number;
   onRetryWaivers: () => void;
   onNavigate: (target: OverviewTarget) => void;
+  /** The ladder, from the Standings read model. Null until it loads. */
+  standings?: StandingsData | null;
+  onRefreshStandings?: () => void;
   /** Read with the page. Missing when the page opened on another tab or could not read it. */
   initialOverview?: LeagueOverviewSnapshot | null;
   /** Commissioners get a first-run checklist while the league is not ready to start. */
@@ -101,7 +104,6 @@ export interface RoundSnapshot {
 /** What the server reads for the Overview tab, so its cards do not wait for the browser to ask. */
 export interface LeagueOverviewSnapshot {
   round: RoundSnapshot;
-  standings: StandingsData;
 }
 
 /** The league's next lineup lock: the whole round's, or its first game when players lock one by one. */

@@ -38,16 +38,11 @@ export function StandingsResults({
   } as CSSProperties;
 
   if (data.rounds.length === 0) {
-    return (
-      <EmptyState
-        message="Results appear once the fixture is published."
-        className="border border-border bg-card"
-      />
-    );
+    return <EmptyState message="Results appear once the fixture is published." />;
   }
 
   return (
-    <div className={cn(tableStyles.frame, 'overflow-hidden')}>
+    <div className="overflow-hidden">
       <p
         aria-live="polite"
         className="min-h-10 border-b border-border px-4 py-2.5 text-sm text-foreground first-letter:uppercase"

@@ -5,7 +5,10 @@ import { NotLeagueMember } from '@/components/league/NotLeagueMember';
 import { getAuthenticatedUserIdFromServerContext } from '@/lib/serverAuth';
 import { loadAuthorizedLeagueDetail } from '@/server/leagues/leagueDetail';
 import { loadMemberLeagueOptions } from '@/server/leagues/memberLeagueOptions';
-import { loadAuthorizedLeagueOverview } from '@/server/leagues/overviewReadModel';
+import {
+  loadAuthorizedLeagueOverview,
+  loadAuthorizedLeagueStandings,
+} from '@/server/leagues/overviewReadModel';
 import {
   loadAuthorizedLeagueTradeCentre,
   loadAuthorizedLeagueTradeDigest,
@@ -47,22 +50,24 @@ export default async function LeaguePage({
   const userId = await getAuthenticatedUserIdFromServerContext();
   // The database is a city away, so nothing here waits for another read. Each loader checks the
   // viewer's membership itself, and a refused viewer gets none of the results.
-  const [result, tradeCentreResult, tradeDigestResult, initialOverview] = await Promise.all([
-    loadAuthorizedLeagueDetail(id, userId),
-    query.tab === 'trades'
-      ? loadTradeCentre({
-          leagueId: id,
-          userId,
-          view: toTradeView(query.tradeView),
-          // One trade from a link, or a page of the view.
-          ...(isTradeId(query.tradeId)
-            ? { tradeId: query.tradeId }
-            : { cursor: query.tradeCursor }),
-        })
-      : { data: null, error: null },
-    loadTradeDigest(id, userId),
-    userId && (!query.tab || query.tab === 'overview') ? loadOverview(id, userId) : null,
-  ]);
+  const [result, tradeCentreResult, tradeDigestResult, initialOverview, initialStandings] =
+    await Promise.all([
+      loadAuthorizedLeagueDetail(id, userId),
+      query.tab === 'trades'
+        ? loadTradeCentre({
+            leagueId: id,
+            userId,
+            view: toTradeView(query.tradeView),
+            // One trade from a link, or a page of the view.
+            ...(isTradeId(query.tradeId)
+              ? { tradeId: query.tradeId }
+              : { cursor: query.tradeCursor }),
+          })
+        : { data: null, error: null },
+      loadTradeDigest(id, userId),
+      userId && (!query.tab || query.tab === 'overview') ? loadOverview(id, userId) : null,
+      userId ? loadStandings(id, userId) : null,
+    ]);
 
   if (!result.ok && userId && (result.status === 403 || result.status === 404)) {
     return <NotLeagueMember leagues={await loadMemberLeagueOptions(userId)} />;
@@ -92,6 +97,7 @@ export default async function LeaguePage({
       initialTradeCentreError={tradeCentreResult.error}
       initialTradeDigest={tradeDigestResult.data}
       initialOverview={initialOverview}
+      initialStandings={initialStandings}
       initialTab={query.tab}
     />
   );
@@ -139,6 +145,19 @@ async function loadOverview(leagueId: string, userId: string) {
     return await loadAuthorizedLeagueOverview({ leagueId, userId });
   } catch (error) {
     console.error('Failed to load league overview', {
+      leagueId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
+}
+
+// Null leaves the league header without a score until the browser's own read.
+async function loadStandings(leagueId: string, userId: string) {
+  try {
+    return await loadAuthorizedLeagueStandings({ leagueId, userId });
+  } catch (error) {
+    console.error('Failed to load league standings', {
       leagueId,
       error: error instanceof Error ? error.message : String(error),
     });

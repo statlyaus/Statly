@@ -9,6 +9,7 @@ import { buttonStyles } from '@/components/ui/controlStyles';
 import { Spinner } from '@/components/ui/Spinner';
 import LeagueTabs from '@/components/league/LeagueTabs';
 import type { LeagueOverviewSnapshot } from '@/components/league/overview/overviewSnapshot';
+import type { StandingsData } from '@/components/league/standings/standingsFormat';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type {
   LeagueTradeCentreSnapshot,
@@ -28,6 +29,7 @@ interface Props {
   initialTradeCentreError?: string | null;
   initialTradeDigest?: LeagueTradeDigest | null;
   initialOverview?: LeagueOverviewSnapshot | null;
+  initialStandings?: StandingsData | null;
   initialTab?: string;
 }
 
@@ -41,6 +43,7 @@ export default function LeaguePageClient({
   initialTradeCentreError,
   initialTradeDigest,
   initialOverview,
+  initialStandings,
   initialTab,
 }: Props) {
   const { user, loading: authLoading } = useAuth();
@@ -202,20 +205,19 @@ export default function LeaguePageClient({
   }
 
   return (
-    <div className="min-h-screen bg-muted px-4 py-3 text-foreground sm:px-6 md:py-6 lg:px-8">
-      <div className="mx-auto max-w-[var(--app-shell-max-width)]">
-        <LeagueTabs
-          league={curLeague}
-          members={curMembers}
-          currentUserId={currentUserId}
-          onMembersChange={handleMembersChange}
-          initialTradeCentre={initialTradeCentre}
-          initialTradeCentreError={initialTradeCentreError}
-          initialTradeDigest={initialTradeDigest}
-          initialOverview={initialOverview}
-          initialTab={initialTab}
-        />
-      </div>
+    <div className="min-h-screen bg-muted text-foreground">
+      <LeagueTabs
+        league={curLeague}
+        members={curMembers}
+        currentUserId={currentUserId}
+        onMembersChange={handleMembersChange}
+        initialTradeCentre={initialTradeCentre}
+        initialTradeCentreError={initialTradeCentreError}
+        initialTradeDigest={initialTradeDigest}
+        initialOverview={initialOverview}
+        initialStandings={initialStandings}
+        initialTab={initialTab}
+      />
     </div>
   );
 }

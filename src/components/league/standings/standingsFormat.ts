@@ -32,6 +32,11 @@ export function openSpotsOf(data: Pick<StandingsData, 'teams' | 'openSpots'>): L
   }));
 }
 
+/** Whether the ladder has a finished or live round, so places and records mean something. */
+export function seasonStarted(data: Pick<StandingsData, 'completedRounds' | 'liveRound'>): boolean {
+  return data.completedRounds.length > 0 || data.liveRound !== null;
+}
+
 /** ".750" style, as ladders print it. */
 export function formatPct(value: number | null): string {
   if (value === null) return '–';

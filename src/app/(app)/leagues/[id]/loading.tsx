@@ -1,21 +1,22 @@
+import { LEAGUE_PAGE_WIDTH } from '@/components/league/LeagueHeader';
+
+/** The league page's band, tabs and first cards, at the heights they arrive at. */
 export default function LeagueLoading() {
   return (
-    <div className="mx-auto max-w-[var(--app-shell-max-width)] px-4 py-6 sm:px-6 lg:px-8">
-      <div role="status" aria-busy="true" className="space-y-5">
-        <p className="text-sm text-muted-foreground">Loading league…</p>
-        <div className="animate-pulse motion-reduce:animate-none space-y-5">
-          <div className="h-10 w-64 bg-muted" />
-          <div className="flex gap-2">
-            <div className="h-10 w-24 bg-muted" />
-            <div className="h-10 w-24 bg-muted" />
-            <div className="h-10 w-24 bg-muted" />
-            <div className="h-10 w-24 bg-muted" />
-          </div>
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-            <div className="h-64 bg-muted" />
-            <div className="h-64 bg-muted" />
-          </div>
-        </div>
+    <div role="status" aria-busy="true" className="min-h-screen bg-muted">
+      <div className="ground-cobalt">
+        <p
+          className={`${LEAGUE_PAGE_WIDTH} min-h-64 py-5 text-sm font-semibold md:min-h-72 md:py-9`}
+        >
+          Loading league…
+        </p>
+      </div>
+      <div className="h-12 border-b border-border bg-card max-md:hidden" />
+      <div
+        className={`${LEAGUE_PAGE_WIDTH} grid animate-pulse gap-6 py-4 motion-reduce:animate-none md:py-7 xl:grid-cols-[minmax(0,1fr)_19.5rem]`}
+      >
+        <div className="h-96 rounded-cut-float border border-border bg-card" />
+        <div className="h-64 rounded-cut-float border border-border bg-card" />
       </div>
     </div>
   );

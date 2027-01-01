@@ -125,6 +125,17 @@
   --brand-stone: #e8e6e1;
   --brand-secondary-text: #55534e;
   --brand-hairline: #c9c5bc;
+  /* A team with no picture gets a white symbol on one of these (style guide, "Lockups"). Each is
+     at least 4.7:1 under white. None is red, which means live or an error, or close to cobalt. */
+  --team-1: #15703a;
+  --team-2: #b55b00;
+  --team-3: #7e22ce;
+  --team-4: #0f766e;
+  --team-5: #a3266f;
+  --team-6: #475569;
+  --team-7: #0e7490;
+  --team-8: #6b2d5c;
+  --team-9: #4d7c0f;
   --brand-red: #c81e1e;
   /* Paper surface mode only (data-surface="paper"): the warm page and its quiet panels. */
   --brand-paper: #fbfaf7;

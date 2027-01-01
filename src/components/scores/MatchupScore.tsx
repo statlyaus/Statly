@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import type React from 'react';
 
-import { getTeamInitials } from '@/components/league/leagueTabPanelUtils';
 import { resultTone, tableStyles, textLinkStyles } from '@/components/ui/controlStyles';
 import { teamSymbolImageStyle, type TeamSymbolFraming } from '@/lib/teamSymbol';
 import { cn } from '@/lib/utils';
 import { formatCategoryValue } from '@/types/fantasyCategories';
+
+import { teamSymbolOf } from './teamSymbols';
 
 /** Shared score presentation for category head-to-head matchups (manager home, public homepage). */
 
@@ -39,38 +40,35 @@ export const resultStyle: Record<
   pending: { letter: '–', label: 'not started', className: 'bg-muted text-muted-foreground' },
 };
 
+const MARK_SIZES = {
+  sm: 'size-7 rounded',
+  list: 'size-8 rounded-cut',
+  md: 'size-10 rounded-cut',
+  lg: 'size-12 rounded-cut-float',
+  xl: 'size-16 rounded-cut-float md:size-[5.5rem]',
+  fill: 'size-full',
+} as const;
+
 /**
- * One tile for a team everywhere: its symbol, or its initials in white on ink. Only a matchup sets
- * `side`, where the first side's initials sit on cobalt (style guide, "Two sides").
+ * One tile for a team everywhere: the picture its coach uploaded, or a white symbol on a colour,
+ * both picked from the team's name (style guide, "Lockups").
  */
 export function TeamMark({
   teamName,
   logoUrl,
   logoFraming,
   size = 'md',
-  side = 'ink',
-}: ScoreTeam & {
-  size?: 'sm' | 'md';
-  /** `plain` is for a list of teams, where a column of solid squares would outweigh the names. */
-  side?: 'cobalt' | 'ink' | 'plain';
-}) {
-  const box =
-    size === 'md' ? 'size-10 rounded-md text-sm' : 'size-7 rounded text-[0.6875rem] tracking-tight';
-  return (
-    <span
-      className={`${box} flex shrink-0 items-center justify-center overflow-hidden font-display font-bold leading-none ${
-        logoUrl
-          ? 'bg-muted'
-          : side === 'plain'
-            ? 'bg-muted text-foreground'
-            : side === 'cobalt'
-              ? 'ground-cobalt'
-              : 'ground-ink'
-      }`}
-      aria-hidden="true"
-    >
-      {logoUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
+  className,
+}: ScoreTeam & { size?: keyof typeof MARK_SIZES; className?: string }) {
+  const box = cn(
+    'flex shrink-0 items-center justify-center overflow-hidden',
+    MARK_SIZES[size],
+    className
+  );
+  if (logoUrl) {
+    return (
+      <span className={cn(box, 'bg-muted')} aria-hidden="true">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={logoUrl}
           alt=""
@@ -78,9 +76,18 @@ export function TeamMark({
           style={teamSymbolImageStyle(logoFraming)}
           className="h-full w-full object-cover"
         />
-      ) : (
-        getTeamInitials(teamName)
-      )}
+      </span>
+    );
+  }
+  const { Icon, colour } = teamSymbolOf(teamName);
+  return (
+    <span
+      className={box}
+      style={{ backgroundColor: colour, color: 'white' }}
+      data-illustration=""
+      aria-hidden="true"
+    >
+      <Icon className="size-3/5" fill="currentColor" fillOpacity={0.2} />
     </span>
   );
 }
@@ -150,7 +157,7 @@ export function MatchupScoreLine({
             stackOnPhones && 'max-md:flex-col max-md:items-start'
           )}
         >
-          <TeamMark {...you} side="cobalt" />
+          <TeamMark {...you} />
           <span
             className={cn(
               nameClamp,

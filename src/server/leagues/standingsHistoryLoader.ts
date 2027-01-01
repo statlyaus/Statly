@@ -186,7 +186,7 @@ export async function withLiveScores(
     const live = model.leagueMatchups.filter((matchup) => matchup.status === 'LIVE');
     const liveById = new Map(live.map((matchup) => [matchup.id, matchup]));
     return {
-      ...overlayLiveMatchups(history, current.round, live),
+      ...overlayLiveMatchups(history, current.round, live, model.categories.length),
       finalsMatchups: history.finalsMatchups?.map((matchup) => {
         const score = liveById.get(matchup.id);
         return score

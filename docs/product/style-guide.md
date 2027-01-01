@@ -362,8 +362,20 @@ hairlines separate the groups inside. A whole form or page is never one card. A 
 - A tile with a picture, title and caption is one link or button. It lights up on hover only when all of
   it opens something.
 - Tiles, buttons and fields in one row or stack are the same size, and controls sit at least 8px apart.
-- A team shows its own symbol and a person their sign-in picture. Initials are only for those without
-  one, always white on ink through `TeamMark`. In a matchup the first side turns cobalt.
+- A team shows the picture its coach uploaded. A team without one gets a white symbol on a colour, both
+  picked from its name by `teamSymbolOf` and drawn by `TeamMark`, so it looks the same on every page.
+  The colours are `--team-1` to `--team-9` in `src/index.css`. Never use a team's initials.
+- A person shows their sign-in picture, or their initials in white on ink.
+
+### League pages
+
+- Every league tab opens with a full-width `ground-cobalt` band: the league, your team's symbol and name,
+  its ladder position and record, and a white card with this round's score. The section tabs sit under it
+  in a full-width white bar.
+- Views of one table, such as Ladder, Race, Results and Finals, are tabs on top of that table's card.
+- Ladder rows are 48px and one line each, with a 32px symbol. A cobalt line sits under the last finals
+  place.
+- Show the team, its numbers and nothing else. No sentences about where a team stands.
 
 ### Chat
 

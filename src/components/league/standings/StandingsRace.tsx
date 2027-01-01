@@ -26,7 +26,7 @@ export function StandingsRace({ data }: { data: StandingsData }): React.JSX.Elem
 
   if (latest === null) {
     return (
-      <p className="border border-border bg-card px-4 py-6 text-sm text-muted-foreground">
+      <p className="px-5 py-6 text-sm text-muted-foreground">
         The race to finals starts once the first round is final.
       </p>
     );
@@ -48,10 +48,7 @@ export function StandingsRace({ data }: { data: StandingsData }): React.JSX.Elem
   const hasOdds = data.teams.some((team) => team.finals !== null);
 
   return (
-    <section
-      aria-labelledby="standings-race-heading"
-      className="overflow-hidden border border-border bg-card"
-    >
+    <section aria-labelledby="standings-race-heading" className="overflow-hidden">
       <header className="border-b border-border px-4 py-3">
         <h3 id="standings-race-heading" className="heading-card text-foreground">
           Race to finals
@@ -68,7 +65,7 @@ export function StandingsRace({ data }: { data: StandingsData }): React.JSX.Elem
         className="min-h-11 border-b border-border bg-muted px-4 py-2.5 text-sm text-foreground"
       >
         {active ? (
-          <RaceReadout team={active} data={data} cutoffWins={cutoffWins} teamsById={teamsById} />
+          <RaceReadout team={active} data={data} teamsById={teamsById} />
         ) : (
           'Select a team to see its race.'
         )}

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useLiveRefresh } from '@/components/league/matchups/useLiveRefresh';
-import type { StandingsData } from '@/components/league/standings/standingsFormat';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 
 import {
@@ -18,21 +17,23 @@ interface LeagueOverviewDataOptions {
   currentUserId: string | undefined;
   currentMemberId: string | undefined;
   initialOverview: LeagueOverviewSnapshot | null;
+  /** A round is being played, so its scores refresh. */
+  standingsLive: boolean;
+  /** The round has started since the page opened, and the ladder does not know yet. */
+  onRoundStart?: () => void;
 }
 
-/** The viewer's round and the league ladder: what came with the page first, the API after that. */
+/** The viewer's round: what came with the page first, the API after that. */
 export function useLeagueOverviewData({
   leagueId,
   currentUserId,
   currentMemberId,
   initialOverview,
+  standingsLive,
+  onRoundStart,
 }: LeagueOverviewDataOptions) {
   const [state, setState] = useState<SnapshotState>(() =>
     initialOverview ? { status: 'ready', snapshot: initialOverview.round } : { status: 'loading' }
-  );
-  // The ladder comes from the Standings read model, so it matches the Standings tab exactly.
-  const [standings, setStandings] = useState<StandingsData | null>(
-    initialOverview?.standings ?? null
   );
   // Only the latest request may update the page.
   const latestRequestRef = useRef(0);
@@ -42,32 +43,16 @@ export function useLeagueOverviewData({
     ({ background = false }: { background?: boolean } = {}) => {
       const requestId = ++latestRequestRef.current;
       const isLatest = () => requestId === latestRequestRef.current;
-      const leaguePath = `/api/leagues/${encodeURIComponent(leagueId)}`;
       const showRound = (snapshot: ReturnType<typeof parseRoundSnapshot>) => {
         if (!isLatest() || (background && !snapshot)) return;
         setState(snapshot ? { status: 'ready', snapshot } : { status: 'failed', retrying: false });
       };
-      const showStandings = (data: StandingsData | null) => {
-        if (isLatest() && (data || !background)) setStandings(data);
-      };
-      authenticatedFetch(`${leaguePath}/matchups`, {}, currentUserId)
+      authenticatedFetch(`/api/leagues/${encodeURIComponent(leagueId)}/matchups`, {}, currentUserId)
         .then(async (response) => {
           const payload = (await response.json().catch(() => null)) as unknown;
           showRound(response.ok ? parseRoundSnapshot(payload, currentMemberId) : null);
         })
         .catch(() => showRound(null));
-      authenticatedFetch(`${leaguePath}/standings`, {}, currentUserId)
-        .then(async (response) => {
-          const payload = (await response.json().catch(() => null)) as {
-            success?: boolean;
-            data?: StandingsData;
-          } | null;
-          const data = payload?.data;
-          showStandings(
-            response.ok && payload?.success && Array.isArray(data?.teams) ? data : null
-          );
-        })
-        .catch(() => showStandings(null));
     },
     [leagueId, currentUserId, currentMemberId]
   );
@@ -81,13 +66,11 @@ export function useLeagueOverviewData({
     latestRequestRef.current += 1;
     if (!currentUserId) {
       setState({ status: 'signed-out' });
-      setStandings(null);
       return;
     }
     if (initialOverview && !shownOverviews.has(initialOverview)) {
       shownOverviews.add(initialOverview);
       setState({ status: 'ready', snapshot: initialOverview.round });
-      setStandings(initialOverview.standings);
       return;
     }
     if (!initialOverview) setState({ status: 'loading' });
@@ -95,8 +78,7 @@ export function useLeagueOverviewData({
   }, [currentUserId, initialOverview, load]);
 
   const isLive =
-    Boolean(standings?.liveRound) ||
-    (state.status === 'ready' && state.snapshot.matchup?.status === 'LIVE');
+    standingsLive || (state.status === 'ready' && state.snapshot.matchup?.status === 'LIVE');
   // A page opened before the round starts turns live by itself; nothing is requested until then.
   // A bye stays SCHEDULED for good.
   const matchup = state.status === 'ready' ? state.snapshot.matchup : null;
@@ -104,8 +86,9 @@ export function useLeagueOverviewData({
   useLiveRefresh((isLive || startsAt !== null) && Boolean(currentUserId), () => {
     if (isLive || (startsAt !== null && Date.now() >= Date.parse(startsAt))) {
       load({ background: true });
+      if (!standingsLive) onRoundStart?.();
     }
   });
 
-  return { state, standings, retry };
+  return { state, retry };
 }

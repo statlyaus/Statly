@@ -103,7 +103,7 @@ dashboard patterns.
 - Scores lead: a quiet round and status line (Live, Final, start time), team marks on either side,
   large tabular numerals, one plain-language result line, and a box score with the real category
   values. Restraint over decoration: no hanging tabs, glows or oversized badges.
-- Identity beside every team name: logo or initials, and the record where it is known.
+- Identity beside every team name: its picture or symbol, and the record where it is known.
 - Tables and ladders: fixed row heights, a position column, the user's row highlighted, the key
   column emphasised, and short section titles.
 - LIVE status uses the `status-live` token, never a result token, so a live match is not read as a loss.

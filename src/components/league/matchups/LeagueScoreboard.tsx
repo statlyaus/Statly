@@ -40,7 +40,7 @@ export function LeagueScoreboard({
       {viewerBye ? (
         <ScoreboardItem shown={viewerBye.id === shownId} onPick={() => onPick()}>
           <span className="block text-right text-xs text-muted-foreground">Your bye</span>
-          <TeamName team={viewerBye} side="cobalt" />
+          <TeamName team={viewerBye} />
         </ScoreboardItem>
       ) : null}
       {matchups.map((matchup) => (
@@ -123,23 +123,21 @@ function ScoreboardTeams({
 }) {
   return (
     <>
-      <ScoreboardTeam team={first} side="cobalt" status={status} />
-      <ScoreboardTeam team={second} side="ink" status={status} />
+      <ScoreboardTeam team={first} status={status} />
+      <ScoreboardTeam team={second} status={status} />
     </>
   );
 }
 
 function ScoreboardTeam({
   team,
-  side,
   status,
 }: {
   team: LeagueMatchupSummaryTeam;
-  side: 'cobalt' | 'ink';
   status: LeagueMatchupSummary['status'];
 }) {
   return (
-    <TeamName team={team} side={side}>
+    <TeamName team={team}>
       <span className="ml-auto font-sans font-bold tabular-nums">
         {status === 'SCHEDULED' ? '' : team.categoryWins}
       </span>
@@ -149,11 +147,9 @@ function ScoreboardTeam({
 
 function TeamName({
   team,
-  side,
   children,
 }: {
   team: Pick<LeagueMatchupSummaryTeam, 'teamName' | 'teamLogoUrl' | 'teamLogoFraming'>;
-  side: 'cobalt' | 'ink';
   children?: ReactNode;
 }) {
   return (
@@ -163,7 +159,6 @@ function TeamName({
         logoUrl={team.teamLogoUrl}
         logoFraming={team.teamLogoFraming}
         size="sm"
-        side={side}
       />
       <span className="min-w-0 break-words">{team.teamName}</span>
       {children}

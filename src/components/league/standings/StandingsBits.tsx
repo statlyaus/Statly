@@ -83,23 +83,14 @@ export function FinalsChance({ finals }: { finals: StandingsTeam['finals'] }): R
 }
 
 /** The cobalt line under the last finals place; `FinalsKey` says what it is. */
-export const FINALS_LINE = 'border-b-2 border-b-primary';
-
-/** Marks the viewer's own row. */
-export function YouTag(): React.JSX.Element {
-  return (
-    <span className="shrink-0 rounded-sm bg-product-accent px-1 text-[0.6875rem] font-bold leading-4 text-product-accent-foreground">
-      YOU
-    </span>
-  );
-}
+export const FINALS_LINE = 'border-b-2 border-b-(--brand-cobalt)';
 
 /** What the cobalt line across the ladder means. */
 export function FinalsKey({ teams }: { teams: number }): React.JSX.Element {
   return (
     <>
       <span aria-hidden="true" className="mr-2 inline-block h-0.5 w-5 bg-primary align-middle" />
-      Top {teams} make finals
+      Top {teams} play finals
     </>
   );
 }

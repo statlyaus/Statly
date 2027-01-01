@@ -2,9 +2,11 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { LeagueHeader } from '@/components/league/LeagueHeader';
+import { LEAGUE_PAGE_WIDTH, LeagueHeader } from '@/components/league/LeagueHeader';
 import { LeagueOverviewPanel } from '@/components/league/overview/LeagueOverviewPanel';
 import type { LeagueOverviewSnapshot } from '@/components/league/overview/overviewSnapshot';
+import type { StandingsData } from '@/components/league/standings/standingsFormat';
+import { useLeagueStandings } from '@/components/league/useLeagueStandings';
 import { LeagueTeamsPanel } from '@/components/league/LeagueTeamsPanel';
 import { BloodsuckerBanner } from '@/components/league/bloodsucker/BloodsuckerBanner';
 import { useBloodsuckerSummary } from '@/components/league/bloodsucker/useBloodsuckerSummary';
@@ -43,6 +45,7 @@ interface LeagueTabsProps {
   initialTradeCentreError?: string | null;
   initialTradeDigest?: LeagueTradeDigest | null;
   initialOverview?: LeagueOverviewSnapshot | null;
+  initialStandings?: StandingsData | null;
   initialTab?: string;
 }
 
@@ -55,6 +58,7 @@ export default function LeagueTabs({
   initialTradeCentreError = null,
   initialTradeDigest = null,
   initialOverview = null,
+  initialStandings = null,
   initialTab,
 }: LeagueTabsProps): React.JSX.Element {
   const {
@@ -114,188 +118,200 @@ export default function LeagueTabs({
     categoryLabels,
     waiverMembersIndex,
   } = useLeagueOverviewFacts(league, members, currentMember);
+  const standings = useLeagueStandings({
+    leagueId: league.id,
+    currentUserId,
+    initialStandings,
+  });
   const draftReadiness = league.draftReadiness ?? null;
   const isPreDraft = isLeaguePreDraft(league);
 
   return (
-    <div className="space-y-6">
+    <div>
       {leaveDialog}
-      <div className="space-y-4 md:space-y-5">
-        <LeagueHeader league={league} members={members} currentUserId={currentUserId} />
-        <LeagueTabNav
-          activeTab={activeTab}
-          tabGroups={tabGroups}
-          onTabChange={openTab}
-          preDraft={isPreDraft}
-        />
-        <LeaguePhoneTabBar
-          activeTab={activeTab}
-          tabGroups={tabGroups}
-          onTabChange={openTab}
-          preDraft={isPreDraft}
-        />
+      <LeagueHeader
+        league={league}
+        members={members}
+        currentUserId={currentUserId}
+        standings={standings.data}
+      />
+      <LeagueTabNav
+        fullWidth
+        activeTab={activeTab}
+        tabGroups={tabGroups}
+        onTabChange={openTab}
+        preDraft={isPreDraft}
+      />
+      <LeaguePhoneTabBar
+        activeTab={activeTab}
+        tabGroups={tabGroups}
+        onTabChange={openTab}
+        preDraft={isPreDraft}
+      />
 
-        {/* Tab Content */}
-        <div>
-          <SectionErrorBoundary
-            name={`League ${activeTab} panel`}
-            resetKeys={[activeTab]}
-            maxRetries={2}
-            fallback={({ error, resetError, retryCount, maxRetries }) => (
-              <LeaguePanelError
-                error={error}
-                resetError={resetError}
-                retryCount={retryCount}
-                maxRetries={maxRetries}
-                onReturnToOverview={() => openTab('overview')}
-              />
-            )}
-          >
-            {/* #1343: on every tab, so a granted bite is seen wherever the manager is. */}
-            {isBloodsuckerLeague ? (
-              <div className="mb-4 empty:hidden">
-                <BloodsuckerBanner
-                  leagueId={league.id}
-                  summary={bloodsuckerSummary}
-                  failed={bloodsuckerFailed}
-                  compact={activeTab !== 'overview'}
-                />
-              </div>
-            ) : null}
-            {activeTab === 'overview' && (
-              <LeagueOverviewPanel
-                league={league}
-                activeMembers={activeMembers}
-                currentUserId={currentUserId}
-                currentMember={currentMember}
-                draftStatusLabel={getDraftStatusLabel(draftReadiness?.status)}
-                waiverPriorityIndex={waiverPriorityIndex}
-                waiverPriorityLabel={waiverPriorityLabel}
-                waiverPolicyLabel={waiverPolicyLabel}
-                categoryLabels={categoryLabels}
-                tradeDigest={initialTradeDigest}
-                onRetryTrades={() => startTradesRetry(() => router.refresh())}
-                retryingTrades={retryingTrades}
-                waiverClaims={overviewWaiverClaims}
-                waiversStatus={overviewWaiversStatus}
-                faabRemaining={overviewFaabRemaining}
-                onRetryWaivers={retryOverviewWaivers}
-                onNavigate={openTab}
-                initialOverview={initialOverview}
-                isCommissioner={isAdmin}
-                draftBlockers={draftReadiness?.blockers ?? []}
-              />
-            )}
-
-            {activeTab === 'players' && (
-              <LeaguePlayersResearchPanel
-                league={league}
-                currentUserId={currentUserId}
-                onOpenDraft={() => openTab('draft')}
-              />
-            )}
-
-            {activeTab === 'teams' && (
-              <LeagueTeamsPanel
-                league={league}
-                members={members}
-                currentUserId={currentUserId}
-                onMembersChange={onMembersChange}
-              />
-            )}
-
-            {activeTab === 'matchups' && (
-              <LeagueMatchupsPanel
+      {/* Tab Content */}
+      <div className={`${LEAGUE_PAGE_WIDTH} py-4 md:py-7`}>
+        <SectionErrorBoundary
+          name={`League ${activeTab} panel`}
+          resetKeys={[activeTab]}
+          maxRetries={2}
+          fallback={({ error, resetError, retryCount, maxRetries }) => (
+            <LeaguePanelError
+              error={error}
+              resetError={resetError}
+              retryCount={retryCount}
+              maxRetries={maxRetries}
+              onReturnToOverview={() => openTab('overview')}
+            />
+          )}
+        >
+          {/* #1343: on every tab, so a granted bite is seen wherever the manager is. */}
+          {isBloodsuckerLeague ? (
+            <div className="mb-4 empty:hidden">
+              <BloodsuckerBanner
                 leagueId={league.id}
-                currentUserId={currentUserId}
-                categories={league.categories}
-                onOpenSettings={() => openTab('league-settings')}
-                timeZone={league.timeZone}
-                bloodsucker={bloodsuckerSummary?.bloodsucker ?? null}
-                viewerMemberId={bloodsuckerSummary?.viewer.memberId ?? currentMember?.id ?? null}
+                summary={bloodsuckerSummary}
+                failed={bloodsuckerFailed}
+                compact={activeTab !== 'overview'}
               />
-            )}
+            </div>
+          ) : null}
+          {activeTab === 'overview' && (
+            <LeagueOverviewPanel
+              league={league}
+              activeMembers={activeMembers}
+              currentUserId={currentUserId}
+              currentMember={currentMember}
+              draftStatusLabel={getDraftStatusLabel(draftReadiness?.status)}
+              waiverPriorityIndex={waiverPriorityIndex}
+              waiverPriorityLabel={waiverPriorityLabel}
+              waiverPolicyLabel={waiverPolicyLabel}
+              categoryLabels={categoryLabels}
+              tradeDigest={initialTradeDigest}
+              onRetryTrades={() => startTradesRetry(() => router.refresh())}
+              retryingTrades={retryingTrades}
+              waiverClaims={overviewWaiverClaims}
+              waiversStatus={overviewWaiversStatus}
+              faabRemaining={overviewFaabRemaining}
+              onRetryWaivers={retryOverviewWaivers}
+              onNavigate={openTab}
+              standings={standings.data}
+              onRefreshStandings={standings.refresh}
+              initialOverview={initialOverview}
+              isCommissioner={isAdmin}
+              draftBlockers={draftReadiness?.blockers ?? []}
+            />
+          )}
 
-            {activeTab === 'lineup' && (
-              <LeagueMyTeamPanel
-                leagueId={league.id}
-                currentUserId={currentUserId}
-                timeZone={league.timeZone}
-                draftCompleted={draftReadiness?.status === 'completed'}
-                onNavigate={openTab}
-                onUnsavedChange={setUnsavedMoves}
-              />
-            )}
+          {activeTab === 'players' && (
+            <LeaguePlayersResearchPanel
+              league={league}
+              currentUserId={currentUserId}
+              onOpenDraft={() => openTab('draft')}
+            />
+          )}
 
-            {activeTab === 'standings' && (
-              <LeagueStandingsPanel
-                league={league}
-                members={members}
-                currentUserId={currentUserId}
-              />
-            )}
+          {activeTab === 'teams' && (
+            <LeagueTeamsPanel
+              league={league}
+              members={members}
+              currentUserId={currentUserId}
+              onMembersChange={onMembersChange}
+            />
+          )}
 
-            {activeTab === 'trades' && (
-              <LeagueTradeCentrePanel
-                leagueId={league.id}
-                currentUserId={currentUserId}
-                initialSnapshot={initialTradeCentre}
-                initialError={initialTradeCentreError}
-                requestedPlayerId={selectedPlayerId}
-                ownerMemberId={selectedPlayerOwnerMemberId}
-              />
-            )}
+          {activeTab === 'matchups' && (
+            <LeagueMatchupsPanel
+              leagueId={league.id}
+              currentUserId={currentUserId}
+              categories={league.categories}
+              onOpenSettings={() => openTab('league-settings')}
+              timeZone={league.timeZone}
+              bloodsucker={bloodsuckerSummary?.bloodsucker ?? null}
+              viewerMemberId={bloodsuckerSummary?.viewer.memberId ?? currentMember?.id ?? null}
+            />
+          )}
 
-            {activeTab === 'waivers' && (
-              <LeagueWaiversContainer
-                leagueId={league.id}
-                currentUserId={currentUserId}
-                membersIndex={waiverMembersIndex}
-                selectedCategories={league.categories}
-                initialPlayerId={selectedPlayerId}
-                initialPosition={selectedPosition}
-                timeZone={league.timeZone}
-                isCommissioner={isAdmin}
-              />
-            )}
+          {activeTab === 'lineup' && (
+            <LeagueMyTeamPanel
+              leagueId={league.id}
+              currentUserId={currentUserId}
+              timeZone={league.timeZone}
+              draftCompleted={draftReadiness?.status === 'completed'}
+              onNavigate={openTab}
+              onUnsavedChange={setUnsavedMoves}
+            />
+          )}
 
-            {activeTab === 'draft' && (
-              <LeagueDraftTab
-                league={league}
-                members={members}
-                currentUserId={currentUserId}
-                onOpenPlayersResearch={() => openTab('players')}
-              />
-            )}
+          {activeTab === 'standings' && (
+            <LeagueStandingsPanel
+              league={league}
+              members={members}
+              currentUserId={currentUserId}
+              standings={standings}
+            />
+          )}
 
-            {activeTab === 'team-settings' && (
-              <TeamSettingsPanel
-                league={league}
-                currentUserId={currentUserId}
-                currentMember={currentMember}
-                onMemberChange={(nextMember) => {
-                  const nextMembers = members.map((member) =>
-                    member.id === nextMember.id ? { ...member, ...nextMember } : member
-                  );
-                  onMembersChange?.(nextMembers);
-                }}
-                onUnsavedChange={setUnsavedSettings}
-              />
-            )}
+          {activeTab === 'trades' && (
+            <LeagueTradeCentrePanel
+              leagueId={league.id}
+              currentUserId={currentUserId}
+              initialSnapshot={initialTradeCentre}
+              initialError={initialTradeCentreError}
+              requestedPlayerId={selectedPlayerId}
+              ownerMemberId={selectedPlayerOwnerMemberId}
+            />
+          )}
 
-            {activeTab === 'league-settings' && (
-              <LeagueSettingsPanel
-                league={league}
-                memberCount={members.length}
-                isAdmin={isAdmin}
-                canAccessCompetitionRules={canAccessCompetitionRules}
-                isActive
-                currentUserId={currentUserId}
-                onUnsavedChange={setUnsavedSettings}
-              />
-            )}
-          </SectionErrorBoundary>
-        </div>
+          {activeTab === 'waivers' && (
+            <LeagueWaiversContainer
+              leagueId={league.id}
+              currentUserId={currentUserId}
+              membersIndex={waiverMembersIndex}
+              selectedCategories={league.categories}
+              initialPlayerId={selectedPlayerId}
+              initialPosition={selectedPosition}
+              timeZone={league.timeZone}
+              isCommissioner={isAdmin}
+            />
+          )}
+
+          {activeTab === 'draft' && (
+            <LeagueDraftTab
+              league={league}
+              members={members}
+              currentUserId={currentUserId}
+              onOpenPlayersResearch={() => openTab('players')}
+            />
+          )}
+
+          {activeTab === 'team-settings' && (
+            <TeamSettingsPanel
+              league={league}
+              currentUserId={currentUserId}
+              currentMember={currentMember}
+              onMemberChange={(nextMember) => {
+                const nextMembers = members.map((member) =>
+                  member.id === nextMember.id ? { ...member, ...nextMember } : member
+                );
+                onMembersChange?.(nextMembers);
+              }}
+              onUnsavedChange={setUnsavedSettings}
+            />
+          )}
+
+          {activeTab === 'league-settings' && (
+            <LeagueSettingsPanel
+              league={league}
+              memberCount={members.length}
+              isAdmin={isAdmin}
+              canAccessCompetitionRules={canAccessCompetitionRules}
+              isActive
+              currentUserId={currentUserId}
+              onUnsavedChange={setUnsavedSettings}
+            />
+          )}
+        </SectionErrorBoundary>
       </div>
     </div>
   );

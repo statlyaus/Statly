@@ -9,7 +9,11 @@ export const SORTS: Record<
 > = {
   rank: { label: 'Ladder position', value: (team) => team.rank, highFirst: false },
   winPct: { label: 'Win percentage', value: (team) => team.winPct ?? -1, highFirst: true },
-  gamesBack: { label: 'Games back', value: (team) => team.gamesBack, highFirst: false },
+  gamesBack: {
+    label: 'Games back',
+    value: (team) => team.gamesBack,
+    highFirst: false,
+  },
   finals: {
     label: 'Finals chance',
     value: (team) => team.finals?.chance ?? -1,

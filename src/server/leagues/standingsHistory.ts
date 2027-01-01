@@ -310,13 +310,19 @@ export interface LiveMatchupScore {
 export function overlayLiveMatchups<History extends StandingsHistory>(
   history: History,
   round: number,
-  live: readonly LiveMatchupScore[]
+  live: readonly LiveMatchupScore[],
+  categoryCount: number
 ): History {
   if (live.length === 0) return history;
+  const scoreOf = (won: number, lost: number) => ({
+    categoriesFor: won,
+    categoriesAgainst: lost,
+    categoriesDrawn: Math.max(0, categoryCount - won - lost),
+  });
   const scoreByMember = new Map(
     live.flatMap(({ home, away }) => [
-      [home.id, { categoriesFor: home.categoryWins, categoriesAgainst: away.categoryWins }],
-      [away.id, { categoriesFor: away.categoryWins, categoriesAgainst: home.categoryWins }],
+      [home.id, scoreOf(home.categoryWins, away.categoryWins)],
+      [away.id, scoreOf(away.categoryWins, home.categoryWins)],
     ])
   );
   const rounds = history.rounds.map((entry) =>
