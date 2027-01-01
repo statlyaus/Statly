@@ -90,6 +90,16 @@ test('league chat sends a message and shows another member’s message without a
   await expect(otherMessage.getByRole('button', { name: 'Edit' })).toHaveCount(0);
   await expect(otherMessage.getByRole('button', { name: /report/i })).toBeVisible();
 
+  // React to it, and the reaction is there after a reload; then take it back.
+  // The chip shows before the server answers, so wait for the answer before reloading.
+  const saved = page.waitForResponse((response) => response.url().endsWith('/reactions'));
+  await otherMessage.getByRole('button', { name: 'Fire' }).click();
+  await expect(otherMessage.getByRole('button', { name: 'Fire: You' })).toBeVisible();
+  expect((await saved).ok()).toBe(true);
+  await page.reload();
+  await otherMessage.getByRole('button', { name: 'Fire: You' }).click();
+  await expect(otherMessage.getByRole('button', { name: /^Fire/ })).toHaveCount(0);
+
   const editedMessage = messages.getByRole('listitem').filter({ hasText: editedText });
   await editedMessage.getByRole('button', { name: 'Message options for your message' }).click();
   await editedMessage.getByRole('button', { name: 'Delete' }).click();

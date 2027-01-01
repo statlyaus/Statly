@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useSocket } from '@/contexts/SocketContext';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
+import { applyReaction, keepReactions } from '@/lib/socialReactions';
 import type {
   CreateSocialMessageInput,
   CreateSocialPostInput,
@@ -16,6 +17,8 @@ import type {
   SocialNotificationPreferences,
   SocialPost,
   SocialPostThread,
+  SocialReactionChange,
+  SocialReactionEmoji,
   SocialRealtimeEnvelope,
   SocialReportContentType,
   SocialReportReason,
@@ -117,6 +120,11 @@ function sortPosts(posts: SocialPost[]): SocialPost[] {
 
 function upsertById<T extends { id: string }>(items: T[], item: T): T[] {
   return [...items.filter((candidate) => candidate.id !== item.id), item];
+}
+
+function upsertMessage(messages: SocialMessage[], message: SocialMessage): SocialMessage[] {
+  const current = messages.find((candidate) => candidate.id === message.id);
+  return sortMessages(upsertById(messages, keepReactions(message, current)));
 }
 
 /**
@@ -274,7 +282,7 @@ export interface LeagueSocialController extends LeagueSocialState {
   loadEarlierMessages: () => Promise<void>;
   loadEarlierActivity: () => Promise<void>;
   loadMorePosts: () => Promise<void>;
-  sendMessage: (input: CreateSocialMessageInput) => Promise<void>;
+  sendMessage: (input: CreateSocialMessageInput) => Promise<SocialMessage>;
   createPost: (input: Omit<CreateSocialPostInput, 'idempotencyKey'>) => Promise<SocialPost>;
   updatePost: (
     postId: string,
@@ -289,6 +297,12 @@ export interface LeagueSocialController extends LeagueSocialState {
   editMessage: (messageId: string, content: string) => Promise<void>;
   /** Deletes the member's own chat message; the league sees "Message removed". */
   deleteMessage: (messageId: string) => Promise<void>;
+  /** Adds or takes back the coach's reaction to a chat message. */
+  reactToMessage: (
+    messageId: string,
+    emoji: SocialReactionEmoji,
+    reacted: boolean
+  ) => Promise<void>;
   reportContent: (
     contentType: SocialReportContentType,
     contentId: string,
@@ -558,7 +572,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
       setState((current) => ({
         ...current,
         summary: updateRealtimeSummary(current.summary, 'chat', sequence, isOwn),
-        messages: sortMessages(upsertById(current.messages, message)),
+        messages: upsertMessage(current.messages, message),
       }));
     };
     const handleActivity = (value: SocialMessage | SocialRealtimeEnvelope) => {
@@ -629,7 +643,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
           current.messages.some((message) => message.id === payload.id)
             ? {
                 ...current,
-                messages: sortMessages(upsertById(current.messages, { ...payload, isOwn })),
+                messages: upsertMessage(current.messages, { ...payload, isOwn }),
               }
             : current
         );
@@ -646,6 +660,11 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
         );
       }
       void loadInitialRef.current();
+    };
+    const handleReaction = (value: SocialRealtimeEnvelope) => {
+      const change = payloadOf<SocialReactionChange>(value);
+      if (!change?.messageId || !isLeagueChatEvent(value)) return;
+      setState((current) => ({ ...current, messages: applyReaction(current.messages, change) }));
     };
     const handleReadState = (value: SocialRealtimeEnvelope) => {
       const readState = payloadOf<{
@@ -677,6 +696,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
     socket.on('social:post', handlePost);
     socket.on('social:reply', handleReply);
     socket.on('social:moderation', handleModeration);
+    socket.on('social:reaction', handleReaction);
     socket.on('social:read-state', handleReadState);
     // The room is shared with the unread badge and the Trade Centre, so it is left only when the
     // last of them unsubscribes.
@@ -690,6 +710,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
       socket.off('social:post', handlePost);
       socket.off('social:reply', handleReply);
       socket.off('social:moderation', handleModeration);
+      socket.off('social:reaction', handleReaction);
       socket.off('social:read-state', handleReadState);
       leaveRoom();
     };
@@ -793,7 +814,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
   }, [apiRequest, postSort, state.loadingMorePosts, state.postsCursor]);
 
   const sendMessage = useCallback(
-    async (input: CreateSocialMessageInput): Promise<void> => {
+    async (input: CreateSocialMessageInput): Promise<SocialMessage> => {
       setState((current) => ({ ...current, sendingMessage: true, submitError: null }));
       try {
         const message = await apiRequest<SocialMessage>('/messages', {
@@ -804,9 +825,10 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
         followSeason(message.seasonId);
         setState((current) => ({
           ...current,
-          messages: sortMessages(upsertById(current.messages, message)),
+          messages: upsertMessage(current.messages, message),
           sendingMessage: false,
         }));
+        return message;
       } catch (error) {
         setState((current) => ({
           ...current,
@@ -938,7 +960,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
       );
       setState((current) => ({
         ...current,
-        messages: sortMessages(upsertById(current.messages, message)),
+        messages: upsertMessage(current.messages, message),
       }));
     },
     [apiRequest]
@@ -952,8 +974,23 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
       );
       setState((current) => ({
         ...current,
-        messages: sortMessages(upsertById(current.messages, message)),
+        messages: upsertMessage(current.messages, message),
       }));
+    },
+    [apiRequest]
+  );
+
+  const reactToMessage = useCallback(
+    async (messageId: string, emoji: SocialReactionEmoji, reacted: boolean): Promise<void> => {
+      const change = await apiRequest<SocialReactionChange>(
+        `/messages/${encodeURIComponent(messageId)}/reactions`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ emoji, reacted }),
+        }
+      );
+      setState((current) => ({ ...current, messages: applyReaction(current.messages, change) }));
     },
     [apiRequest]
   );
@@ -1231,6 +1268,7 @@ export function useLeagueSocial(leagueId: string, currentUserId?: string): Leagu
     acceptStandards,
     editMessage,
     deleteMessage,
+    reactToMessage,
     reportContent,
     blockCoach,
     moderateContent,

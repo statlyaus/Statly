@@ -555,6 +555,50 @@ describe('loadManagerHome', () => {
     });
   });
 
+  it('counts unsaved lineups without waiting for the live score', async () => {
+    const client = buildClient({
+      memberships: [
+        membership({
+          league: {
+            activeSeasonId: 'season-1',
+            drafts: [{ id: 'draft-1', status: 'COMPLETED', currentPick: 1, totalPicks: 1 }],
+          },
+        }),
+      ],
+      matchup: {
+        competitionRoundId: 'round-2',
+        homeMemberId: 'member-1',
+        awayMemberId: 'member-2',
+        byeMemberId: null,
+        homeCategoryWins: 0,
+        awayCategoryWins: 0,
+        scores: [],
+      },
+    });
+    let finishLive = (_card: null) => {};
+    const loadLive = vi.fn(() => new Promise<null>((resolve) => (finishLive = resolve)));
+    // Settles the live score only once the count has started: waiting for one first would hang.
+    const countUnsaved = vi.fn(async () => {
+      finishLive(null);
+      return new Map([['member-1', 15]]);
+    });
+
+    const home = await loadManagerHome(
+      { userId: 'user-1', now },
+      client as never,
+      vi
+        .fn()
+        .mockResolvedValue(
+          seasonState({ schedule: [round('in_progress', 2), round('scheduled', 3)] })
+        ),
+      loadLive,
+      countUnsaved
+    );
+
+    expect(loadLive).toHaveBeenCalledTimes(1);
+    expect(home.leagues[0].lineup?.filled).toBe(15);
+  });
+
   it("splits level teams by each league's own tie-break category", async () => {
     const client = buildClient({
       memberships: [
