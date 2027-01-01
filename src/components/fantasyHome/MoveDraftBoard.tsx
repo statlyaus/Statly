@@ -1,7 +1,6 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import Link from 'next/link';
 
 import { SketchJumper } from '@/components/fantasyHome/SketchJumper';
 import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
@@ -142,18 +141,13 @@ export function MoveDraftBoard({ teams }: { readonly teams: readonly string[] })
             ))}
           </ul>
         ) : (
-          <div className="flex flex-wrap gap-3">
-            <Link href="/drafts/practice" className={buttonStyles({ variant: 'primary' })}>
-              Try a practice draft
-            </Link>
-            <button
-              type="button"
-              onClick={() => choose([])}
-              className={buttonStyles({ variant: 'outline' })}
-            >
-              Start again
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => choose([])}
+            className={cn(buttonStyles({ variant: 'outline' }), 'ground-white max-lg:self-start')}
+          >
+            Start again
+          </button>
         )}
       </div>
 

@@ -1,10 +1,12 @@
 // cspell:words Ballers Bayside Bazza Lachie Tommo
 import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { metadata } from '@/app/ultimate-footy/page';
 import { NEW_LEAGUE_TEAM_COUNTS } from '@/app/(app)/leagues/new/useNewLeagueForm';
+import { SketchTeamJumper } from '@/components/fantasyHome/SketchJumper';
 import { MOST_TEAMS, UltimateFootyMovePage } from '@/components/fantasyHome/UltimateFootyMovePage';
 import { decodeMigrationImportHash } from '@/lib/leagues/migrationImportHash';
 
@@ -14,7 +16,7 @@ const pasteLadder = (text: string) =>
   });
 const createLinks = () =>
   within(screen.getByRole('main')).getAllByRole('link', {
-    name: /^(Create your league|Create a league with these \d+ teams)$/,
+    name: /^(Create your league|Create this \d+-team league)$/,
   });
 
 describe('the page for leagues moving from Ultimate Footy', () => {
@@ -32,7 +34,7 @@ describe('the page for leagues moving from Ultimate Footy', () => {
     expect(screen.getByText(/Older results stay on Ultimate Footy/)).toBeVisible();
     // What the league would pay, worked out from its own team count.
     expect(screen.getByRole('region', { name: 'Sample league' })).toHaveTextContent(
-      'Ultimate Footy, 8 teams at $20$160Statly$0'
+      'Ultimate Footy at $20 a team$160Statly$0'
     );
   });
 
@@ -49,7 +51,9 @@ describe('the page for leagues moving from Ultimate Footy', () => {
         .map((row) => row.childElementCount)
     ).toEqual([3, 3, 3, 3]);
     expect(within(sheet).getByRole('row', { name: /^1 .*Ballers Premier Lachie$/ })).toBeVisible();
-    expect(within(sheet).getByRole('row', { name: /^3 .*Spooners Spoon Bazza$/ })).toBeVisible();
+    expect(
+      within(sheet).getByRole('row', { name: /^3 .*Spooners Wooden spoon Bazza$/ })
+    ).toBeVisible();
     const board = screen.getByRole('table', { name: /Sample draft board/ });
     expect(
       within(board)
@@ -85,8 +89,7 @@ describe('the page for leagues moving from Ultimate Footy', () => {
     expect(sheet).toHaveTextContent('and 9 more');
     expect(screen.getByText(/up to 18 teams/)).toBeVisible();
     expect(screen.getByText(/These are your first 8 teams/)).toBeVisible();
-    for (const link of createLinks())
-      expect(link).toHaveTextContent('Create a league with these 18 teams');
+    for (const link of createLinks()) expect(link).toHaveTextContent('Create this 18-team league');
   });
 
   it('lets the visitor make two draft picks, with the snake coming back to them', () => {
@@ -139,11 +142,21 @@ describe('the page for leagues moving from Ultimate Footy', () => {
     expect(screen.getByRole('heading', { name: /^Spooners took / })).toBeVisible();
   });
 
+  it('gives every team in the biggest league its own jumper', () => {
+    const jumpers = Array.from({ length: MOST_TEAMS }, (_, place) =>
+      renderToStaticMarkup(<SketchTeamJumper place={place} className="w-7" />)
+    );
+    expect(new Set(jumpers).size).toBe(MOST_TEAMS);
+  });
+
   it('says what a league gives up as well as what it gets', () => {
     render(<UltimateFootyMovePage homeHref="/" />);
     const table = screen.getByRole('table', { name: /Ultimate Footy and Statly/ });
-    expect(within(table).getByRole('row', { name: 'Price $20 a team Free' })).toBeVisible();
+    expect(within(table).getByRole('row', { name: 'Price a team $20 $0' })).toBeVisible();
     expect(within(table).getByRole('row', { name: 'Captains Yes No' })).toBeVisible();
+    expect(
+      within(table).getByRole('row', { name: 'Keepers Yes Yes Up to 22 a team' })
+    ).toBeVisible();
     expect(screen.getByText(/ultimatefooty\.com\.au, 1 January 2027/)).toBeVisible();
   });
 });

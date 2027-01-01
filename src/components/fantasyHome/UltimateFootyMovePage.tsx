@@ -7,12 +7,12 @@ import { ArrowRight } from 'lucide-react';
 
 import { MoveComparison } from '@/components/fantasyHome/MoveComparison';
 import { COLUMNS, MoveDraftBoard } from '@/components/fantasyHome/MoveDraftBoard';
-import { MoveScoreboard } from '@/components/fantasyHome/MoveScoreboard';
+import { MoveScoreboard, SHEET_FOOT, SHEET_HEAD } from '@/components/fantasyHome/MoveScoreboard';
 import { MoveSteps } from '@/components/fantasyHome/MoveSteps';
 import { ProductFrontFooter, ProductFrontHeader } from '@/components/navigation/ProductFrontPage';
 import { SkipToContentLink } from '@/components/navigation/SkipToContentLink';
 import { StatlyProductBar } from '@/components/navigation/StatlyProductNav';
-import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
+import { buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { parseMigrationPaste } from '@/lib/leagues/migrationImport';
 import {
   decodeMigrationImportHash,
@@ -60,9 +60,7 @@ export function UltimateFootyMovePage({ homeHref }: { readonly homeHref: string 
   const importHash = isSample ? '' : pastedHash;
   const registerHref = `${REGISTER_HREF}${importHash}`;
   const signInHref = `${SIGN_IN_HREF}${importHash}`;
-  const createLabel = isSample
-    ? 'Create your league'
-    : `Create a league with these ${teams.length} teams`;
+  const createLabel = isSample ? 'Create your league' : `Create this ${teams.length}-team league`;
 
   return (
     <div data-product="fantasy" className="flex min-h-dvh flex-col bg-muted text-foreground">
@@ -78,81 +76,85 @@ export function UltimateFootyMovePage({ homeHref }: { readonly homeHref: string 
 
       <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
         <section aria-labelledby="move-heading" className="ground-cobalt">
-          <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-14 lg:px-10 lg:py-14">
-            <div>
-              <h1 id="move-heading" className="heading-hub">
-                move your ultimate footy league.
-              </h1>
-              <p className="mt-4 text-base leading-relaxed text-pretty sm:text-lg">
-                Paste your ladder and your teams and coaches are already in the league when you
-                create it.
-              </p>
+          <div className="mx-auto max-w-6xl px-4 pt-10 pb-12 sm:px-6 lg:px-10 lg:pt-14 lg:pb-16">
+            <h1 id="move-heading" className="heading-hub">
+              move your ultimate footy league.
+            </h1>
+            <p className="mt-4 max-w-3xl text-base leading-relaxed text-pretty sm:text-lg">
+              Paste your ladder and your teams and coaches are already in the league when you create
+              it.
+            </p>
 
-              <label htmlFor={ladderId} className="mt-8 block font-display text-sm font-bold">
-                Last season’s ladder
-              </label>
-              <p id={hintId} className="mt-1 text-sm text-muted-foreground">
-                One team a line, with the coach after a dash.
-              </p>
-              <textarea
-                id={ladderId}
-                aria-describedby={hintId}
-                value={ladder}
-                onChange={(event) => setLadder(event.target.value)}
-                rows={6}
-                spellCheck={false}
-                placeholder={SAMPLE_LADDER.split('\n').slice(0, 5).join('\n')}
-                className={cn(fieldStyles({ size: 'area' }), 'mt-2 block text-base')}
-              />
-              <p role="status" className="text-sm not-empty:mt-2">
-                {pasted.length > MOST_TEAMS
-                  ? `Statly leagues have up to ${MOST_TEAMS} teams, so only the first ${MOST_TEAMS} are here.`
-                  : null}
-              </p>
-
-              <div className="mt-5 flex flex-wrap items-center gap-3">
-                <Link
-                  href={registerHref}
-                  className={buttonStyles({
-                    variant: 'primary',
-                    size: 'lg',
-                    className: 'max-sm:w-full',
-                  })}
-                >
-                  {createLabel}
-                  <ArrowRight className="size-5" aria-hidden="true" />
-                </Link>
-                <Link
-                  href="/drafts/practice"
-                  className={buttonStyles({
-                    variant: 'outline',
-                    size: 'lg',
-                    className: 'max-sm:w-full',
-                  })}
-                >
-                  Try a practice draft
-                </Link>
+            <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-6 lg:mt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+              <div className="ground-white flex flex-col">
+                <div className={cn(SHEET_HEAD, 'flex flex-col justify-center')}>
+                  <label htmlFor={ladderId} className="heading-card">
+                    Last season’s ladder
+                  </label>
+                  <p id={hintId} className="text-sm text-muted-foreground">
+                    One team a line, with the coach after a dash.
+                  </p>
+                </div>
+                {/* Ruled at the table's row height, so each line sits level with its team. */}
+                <textarea
+                  id={ladderId}
+                  aria-describedby={hintId}
+                  value={ladder}
+                  onChange={(event) => setLadder(event.target.value)}
+                  rows={6}
+                  wrap="off"
+                  spellCheck={false}
+                  placeholder={SAMPLE_LADDER}
+                  className={cn(
+                    'block field-sizing-content max-h-110 min-h-66 w-full flex-1 resize-none bg-[linear-gradient(transparent_calc(100%-1px),var(--border)_0)] bg-local bg-size-[100%_2.75rem] px-4 text-base leading-11 text-foreground placeholder:text-field-placeholder sm:px-5',
+                    focusOutline
+                  )}
+                />
+                <div className={cn(SHEET_FOOT, 'flex items-center')}>
+                  <Link
+                    href={registerHref}
+                    className={cn(
+                      buttonStyles({ variant: 'primary', size: 'lg' }),
+                      'w-full max-sm:px-3'
+                    )}
+                  >
+                    {createLabel}
+                    <ArrowRight className="size-5" aria-hidden="true" />
+                  </Link>
+                </div>
               </div>
-            </div>
 
-            <MoveScoreboard teams={teams} isSample={isSample} />
+              <MoveScoreboard teams={teams} isSample={isSample} />
+            </div>
+            <p role="status" className="text-sm not-empty:mt-4">
+              {pasted.length > MOST_TEAMS
+                ? `Statly leagues have up to ${MOST_TEAMS} teams, so only the first ${MOST_TEAMS} are here.`
+                : null}
+            </p>
           </div>
         </section>
 
         <section aria-labelledby="draft-heading" className="ground-white border-b border-border">
           <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-10 lg:py-16">
-            <h2 id="draft-heading" className="heading-section">
-              Keeper draft
-            </h2>
-            <p className="mt-2 text-base text-pretty text-muted-foreground">
-              Kept players use up a team’s first picks.
-              {teams.length > COLUMNS ? ` These are your first ${COLUMNS} teams.` : ''}
-            </p>
+            <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+              <div>
+                <h2 id="draft-heading" className="heading-section">
+                  Keeper draft
+                </h2>
+                <p className="mt-2 text-base text-pretty text-muted-foreground">
+                  Kept players use up a team’s first picks.
+                  {teams.length > COLUMNS ? ` These are your first ${COLUMNS} teams.` : ''}
+                </p>
+              </div>
+              <Link href="/drafts/practice" className={buttonStyles({ variant: 'outline' })}>
+                Try a practice draft
+              </Link>
+            </div>
             <MoveDraftBoard teams={teams.map((team) => team.teamName)} />
           </div>
         </section>
 
-        <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-12 px-4 py-12 sm:px-6 lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] lg:gap-14 lg:px-10 lg:py-16">
+        <div className="mx-auto max-w-6xl space-y-16 px-4 py-12 sm:px-6 lg:space-y-20 lg:px-10 lg:py-16">
           <section aria-labelledby="comparison-heading">
             <h2 id="comparison-heading" className="heading-section mb-6">
               League settings compared
@@ -160,13 +162,17 @@ export function UltimateFootyMovePage({ homeHref }: { readonly homeHref: string 
             <MoveComparison />
           </section>
           <section aria-labelledby="steps-heading">
-            <h2 id="steps-heading" className="heading-section mb-6">
+            <h2 id="steps-heading" className="heading-section mb-8">
               Moving your league
             </h2>
             <MoveSteps />
             <Link
               href={registerHref}
-              className={buttonStyles({ variant: 'primary', size: 'lg', className: 'mt-4 w-full' })}
+              className={buttonStyles({
+                variant: 'primary',
+                size: 'lg',
+                className: 'mt-10 max-sm:w-full',
+              })}
             >
               {createLabel}
               <ArrowRight className="size-5" aria-hidden="true" />

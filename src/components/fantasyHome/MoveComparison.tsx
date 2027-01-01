@@ -1,5 +1,5 @@
 import { ULTIMATE_FOOTY_TEAM_PRICE } from '@/components/fantasyHome/MoveScoreboard';
-import { tableStyles } from '@/components/ui/controlStyles';
+import { PencilAnswer } from '@/components/fantasyHome/MoveSketches';
 import { MAX_KEEPER_COUNT } from '@/lib/keeperRules';
 import { cn } from '@/lib/utils';
 import { LEAGUE_CONSTRAINTS } from '@/types/leagues';
@@ -14,60 +14,102 @@ const categoryCount = (Object.keys(FANTASY_CATEGORIES) as FantasyCategoryKey[]).
 ).length;
 const { min: minCategories, max: maxCategories } = LEAGUE_CONSTRAINTS.categories;
 
-/** The Ultimate Footy column is the feature list on its own site, dated under the table. */
-const ROWS = [
-  ['Price', `$${ULTIMATE_FOOTY_TEAM_PRICE} a team`, 'Free'],
-  ['Finals settings', '$99.95 upgrade', 'Top 4, 6 or 8'],
-  ['Custom fixture', '$99.95 upgrade', 'Yes'],
-  [
-    'Scoring',
-    'Categories',
-    `${minCategories} to ${maxCategories} categories from ${categoryCount}`,
-  ],
-  ['Drafts', 'Live, slow, autopick or offline', 'Live or slow'],
-  ['Keepers', 'Yes', `Up to ${MAX_KEEPER_COUNT} a team`],
-  ['Captains', 'Yes', 'No'],
-  ['Custom scoring formula', 'Yes', 'No'],
-] as const;
+const UPGRADE = '$99.95 upgrade';
 
-const CELL = 'px-3 py-3 align-baseline sm:px-5';
+type Answer = { readonly yes?: boolean; readonly detail?: string };
+const YES: Answer = { yes: true };
+const NO: Answer = { yes: false };
+
+/** The Ultimate Footy column is the feature list on its own site, dated under the table. */
+const ROWS: readonly (readonly [setting: string, ultimateFooty: Answer, statly: Answer])[] = [
+  ['Custom finals', { detail: UPGRADE }, { yes: true, detail: 'Top 4, 6 or 8' }],
+  ['Custom fixture', { detail: UPGRADE }, YES],
+  ['Keepers', YES, { yes: true, detail: `Up to ${MAX_KEEPER_COUNT} a team` }],
+  [
+    'Category scoring',
+    YES,
+    { yes: true, detail: `${minCategories} to ${maxCategories} from ${categoryCount}` },
+  ],
+  ['Live and slow drafts', YES, YES],
+  ['Autopick and offline drafts', YES, NO],
+  ['Captains', YES, NO],
+  ['Custom scoring formula', YES, NO],
+];
+
+const CELL = 'px-3 py-3.5 align-middle sm:px-6';
+
+function AnswerCell({ answer: { yes, detail } }: { readonly answer: Answer }) {
+  return (
+    <span className="flex items-center gap-2 sm:gap-3">
+      {yes === undefined ? null : (
+        <>
+          <PencilAnswer yes={yes} className="size-5 sm:size-6" />
+          <span className="sr-only">{yes ? 'Yes' : 'No'} </span>
+        </>
+      )}
+      {detail ? <span className="text-balance">{detail}</span> : null}
+    </span>
+  );
+}
 
 /** Setting by setting, including what a league gives up. */
 export function MoveComparison() {
   return (
     <div>
-      <div className="ground-white border border-border">
-        <table className={cn(tableStyles.table, 'table-fixed')}>
-          <caption className="sr-only">Ultimate Footy and Statly league settings</caption>
-          <colgroup>
-            <col className="w-[30%]" />
-            <col className="w-[33%]" />
-            <col />
-          </colgroup>
-          <thead>
-            <tr className="border-b-2 border-foreground">
-              <td />
-              {['Ultimate Footy', 'Statly'].map((site) => (
-                <th key={site} scope="col" className={cn(CELL, 'font-display font-bold')}>
-                  {site}
-                </th>
-              ))}
+      <table className="w-full table-fixed border-collapse text-left text-sm sm:text-base">
+        <caption className="sr-only">Ultimate Footy and Statly league settings</caption>
+        <colgroup>
+          <col className="w-[34%] sm:w-[40%]" />
+          <col className="w-[31%] sm:w-[30%]" />
+          <col />
+        </colgroup>
+        <thead>
+          <tr>
+            <td />
+            <th scope="col" className={cn(CELL, 'pt-5 pb-0 align-bottom font-display font-bold')}>
+              Ultimate Footy
+            </th>
+            <th
+              scope="col"
+              className={cn(CELL, 'ground-cobalt pt-5 pb-0 align-bottom font-display font-bold')}
+            >
+              Statly
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr className="border-b-2 border-foreground">
+            <th scope="row" className={cn(CELL, 'pl-0 align-baseline font-semibold sm:pl-0')}>
+              Price a team
+            </th>
+            <td className={cn(CELL, 'heading-hub pt-1 pb-5 align-baseline tabular-nums')}>
+              ${ULTIMATE_FOOTY_TEAM_PRICE}
+            </td>
+            <td
+              className={cn(
+                CELL,
+                'ground-cobalt heading-hub pt-1 pb-5 align-baseline tabular-nums'
+              )}
+            >
+              $0
+            </td>
+          </tr>
+          {ROWS.map(([setting, ultimateFooty, statly]) => (
+            <tr key={setting} className="border-b border-input/40">
+              <th scope="row" className={cn(CELL, 'pl-0 font-medium text-balance sm:pl-0')}>
+                {setting}
+              </th>
+              <td className={CELL}>
+                <AnswerCell answer={ultimateFooty} />
+              </td>
+              <td className={cn(CELL, 'ground-cobalt font-display font-semibold')}>
+                <AnswerCell answer={statly} />
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {ROWS.map(([setting, ultimateFooty, statly]) => (
-              <tr key={setting} className={tableStyles.row}>
-                <th scope="row" className={cn(CELL, 'font-normal text-muted-foreground')}>
-                  {setting}
-                </th>
-                <td className={cn(CELL, 'text-balance')}>{ultimateFooty}</td>
-                <td className={cn(CELL, 'font-display font-semibold text-balance')}>{statly}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="mt-3 text-sm text-muted-foreground">
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-4 text-sm text-muted-foreground">
         Ultimate Footy’s prices and features come from ultimatefooty.com.au, 1 January 2027.
       </p>
     </div>

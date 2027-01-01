@@ -76,6 +76,31 @@ const DESIGNS: Readonly<Record<string, readonly Mark[]>> = {
   ],
 };
 
+/** Made-up strips, kept clear of the real clubs', for teams that are not AFL clubs. */
+const TEAM_DESIGNS: readonly (readonly Mark[])[] = [
+  [
+    ['trim', 'M20 0H40V26Q30 26.6 20 26Z'],
+    ['trim', 'M0 26.4Q10 25.6 20 26V52H0Z'],
+  ],
+  [6, 15, 24, 33].flatMap((x, column) =>
+    [14, 24, 34, 44].map((y): Mark => [
+      'trim',
+      `M${x + (y % 20 ? 2 : 0)} ${y + column * 0.3}h0.1`,
+      4.4,
+    ])
+  ),
+  [['trim', 'M0 21Q20 22.2 40 20.8V35.2Q20 36.6 0 35.4Z']],
+  [['trim', 'M20 0H40V52H20.4Q19.6 26 20 0Z']],
+  [['trim', 'M20.2 15L32.4 29.8L20 45L7.8 30.2Z']],
+  [['trim', 'M3 34Q12 27.6 20 22Q28.4 28 37 34.2', 4.6]],
+];
+const TEAM_COLOURS = [
+  ['var(--brand-cobalt)', 'var(--brand-sun)'],
+  ['var(--brand-sun)', 'var(--brand-ink)'],
+  ['var(--brand-ink)', 'var(--brand-tint)'],
+  ['var(--brand-tint)', 'var(--brand-cobalt)'],
+] as const;
+
 /** A club's jumper in pen and coloured pencil, beside the club's name. Give it a width. */
 export function SketchJumper({
   club,
@@ -84,8 +109,37 @@ export function SketchJumper({
   readonly club: string;
   readonly className: string;
 }) {
+  return (
+    <PencilJumper colours={guernseyFor(club)} marks={DESIGNS[club] ?? []} className={className} />
+  );
+}
+
+/** A fantasy team's jumper. No two places in a league of up to 18 share one. */
+export function SketchTeamJumper({
+  place,
+  className,
+}: {
+  readonly place: number;
+  readonly className: string;
+}) {
+  const [base, trim] = TEAM_COLOURS[place % TEAM_COLOURS.length]!;
+  // The designs run out of step with the colours, so neighbours differ in both.
+  const design = (place + Math.floor(place / 12)) % TEAM_DESIGNS.length;
+  return (
+    <PencilJumper colours={{ base, trim }} marks={TEAM_DESIGNS[design]!} className={className} />
+  );
+}
+
+function PencilJumper({
+  colours,
+  marks,
+  className,
+}: {
+  readonly colours: Pick<Guernsey, 'base' | 'trim' | 'accent'>;
+  readonly marks: readonly Mark[];
+  readonly className: string;
+}) {
   const id = useId();
-  const guernsey: Guernsey = guernseyFor(club);
   return (
     <svg
       viewBox="0 0 40 52"
@@ -107,9 +161,9 @@ export function SketchJumper({
       <g transform="translate(0.5 0.4)">
         <g clipPath={`url(#${id}-body)`}>
           <g mask={`url(#${id}-pencil)`}>
-            <rect width="40" height="52" fill={guernsey.base} />
-            {DESIGNS[club]?.map(([colour, path, width]) => {
-              const paint = guernsey[colour] ?? guernsey.trim;
+            <rect width="40" height="52" fill={colours.base} />
+            {marks.map(([colour, path, width]) => {
+              const paint = colours[colour] ?? colours.trim;
               return width ? (
                 <path key={path} d={path} stroke={paint} strokeWidth={width} />
               ) : (
