@@ -44,6 +44,10 @@ it('lists the newest pick first under its round, and marks yours', () => {
     expect.stringContaining('Pick 2Player 2Daicos Dynasty'),
     expect.stringContaining('Pick 1Player 1Your Squad'),
   ]);
+  for (const row of rows) {
+    expect(row.querySelectorAll('svg[data-illustration]')).toHaveLength(1);
+    expect(within(row).getByTitle('Carlton')).toHaveTextContent('CAR');
+  }
   expect(rows[0]).not.toHaveClass('ground-sun');
   expect(rows[1]).toHaveClass('ground-sun');
 });

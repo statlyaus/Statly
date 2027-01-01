@@ -3,7 +3,7 @@
 import React from 'react';
 import { BarChart3, CheckCircle2, ListCheck, ListPlus, Star, X } from 'lucide-react';
 
-import { ClubSquare } from '@/components/ui/ClubSquare';
+import { SketchClub } from '@/components/ui/SketchClub';
 import {
   badgeStyles,
   buttonStyles,
@@ -119,7 +119,7 @@ function PlayerIdentityCell({
             <span className="border border-border bg-field px-2 py-0.5 font-semibold text-foreground">
               {player.position}
             </span>
-            <ClubSquare club={player.club} />
+            <SketchClub club={player.club} />
             {positionChange.hasChanged && positionChange.badgeLabel ? (
               <span className={badgeStyles({ tone: 'brand', size: 'xs', caps: false })}>
                 {positionChange.badgeLabel}

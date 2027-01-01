@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { Clock3, Sparkles, User, Star } from 'lucide-react';
 
-import { ClubSquare } from '@/components/ui/ClubSquare';
+import { SketchClub } from '@/components/ui/SketchClub';
 import { buttonStyles, chipStyles } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { cn } from '@/lib/utils';
@@ -293,7 +293,7 @@ export default function PickFeed({
                               {pick.player.name}
                             </h4>
                             <span className="shrink-0 text-xs text-muted-foreground">
-                              <ClubSquare club={pick.player.club} />
+                              <SketchClub club={pick.player.club} />
                             </span>
                           </div>
                           <span className="bg-muted px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">

@@ -1,12 +1,13 @@
 import type { ReactElement } from 'react';
 
-import { ClubSquare } from '@/components/ui/ClubSquare';
+import { SketchJumper } from '@/components/fantasyHome/SketchJumper';
 import { badgeStyles } from '@/components/ui/controlStyles';
 import type {
   PracticeDraftPick,
   PracticeDraftState,
   PracticeDraftTeam,
 } from '@/lib/draft/practiceDraftEngine';
+import { getTeamAbbreviation } from '@/lib/teamLogos';
 import { cn } from '@/lib/utils';
 
 /** A player who went well after his rank, or well before it. */
@@ -45,7 +46,7 @@ function PickRow({
   return (
     <li
       className={cn(
-        'grid grid-cols-[2rem_minmax(0,1fr)_auto_4rem] items-center gap-x-2 border-b border-border px-3.5 py-2.5',
+        'grid grid-cols-[2rem_auto_minmax(0,1fr)_auto] items-center gap-x-2.5 border-b border-border px-3.5 py-2.5',
         team?.isUser && 'ground-sun'
       )}
     >
@@ -53,18 +54,19 @@ function PickRow({
         <span className="sr-only">Pick </span>
         {pick.pickNumber}
       </span>
+      <SketchJumper club={pick.player.club} className="w-8" />
       <span className="min-w-0">
         <span className="block break-words text-sm font-bold leading-5">{pick.player.name}</span>
-        <span className="block break-words text-xs leading-4 text-muted-foreground">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs leading-5 text-muted-foreground">
           {team?.name}
+          <ValueBadge pick={pick} />
         </span>
       </span>
-      <ValueBadge pick={pick} />
-      <span className="col-start-4 text-xs">
-        <span className="block font-bold leading-5">{pick.player.position}</span>
-        <span className="block leading-4 text-muted-foreground">
-          <ClubSquare club={pick.player.club} />
-        </span>
+      <span className="w-14 text-xs leading-5">
+        <span className="block font-bold">{pick.player.position}</span>
+        <abbr title={pick.player.club} className="block text-muted-foreground no-underline">
+          {getTeamAbbreviation(pick.player.club)}
+        </abbr>
       </span>
     </li>
   );

@@ -3,7 +3,7 @@
 import type { ReactElement } from 'react';
 import { AlertTriangle, ArrowDown, ArrowUp, Plus, Star, X } from 'lucide-react';
 
-import { ClubSquare } from '@/components/ui/ClubSquare';
+import { SketchClub } from '@/components/ui/SketchClub';
 import { buttonStyles, chipStyles } from '@/components/ui/controlStyles';
 import {
   BOT_PERSONALITY_LABELS,
@@ -73,7 +73,7 @@ function OrderedPlayerRow({
     >
       <div className="flex items-center gap-1.5">
         <span className="text-muted-foreground">{index + 1}.</span>
-        <ClubSquare club={player.club} />
+        <SketchClub club={player.club} />
         <div>
           <div className="font-medium">{player.name}</div>
           <div className="text-xs text-muted-foreground">
@@ -315,7 +315,7 @@ export function PracticeDraftRightRail({
                     <li key={pick.pickNumber} className="flex items-center justify-between py-2">
                       <div className="flex items-center gap-1.5">
                         <span className="w-6 text-muted-foreground">R{pick.round}</span>
-                        <ClubSquare club={pick.player.club} />
+                        <SketchClub club={pick.player.club} />
                         <span className="font-medium">{pick.player.name}</span>
                       </div>
                       <div className="flex items-center gap-1">
