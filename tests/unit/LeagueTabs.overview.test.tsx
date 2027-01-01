@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 import LeagueTabs from '@/components/league/LeagueTabs';
 import type { LeagueTradeDigest } from '@/server/leagues/trades/tradeContracts';
@@ -98,6 +98,8 @@ const waiverBids = (...playerNames: string[]) => ({
 });
 
 describe('LeagueTabs overview snapshot', () => {
+  beforeEach(() => window.history.replaceState(null, '', '/leagues/league-1'));
+
   it('shows teams, waiver priority, pending trades, and league context at a glance', async () => {
     const initialTradeDigest: LeagueTradeDigest = {
       actionRequired: 1,
@@ -233,7 +235,8 @@ describe('LeagueTabs overview snapshot', () => {
     const phoneTabs = screen.getByRole('navigation', { name: 'League tabs' });
     fireEvent.click(within(phoneTabs).getByRole('button', { name: 'Waivers' }));
 
-    expect(routerPushMock).toHaveBeenCalledWith('/leagues/league-1?tab=waivers', { scroll: false });
+    await waitFor(() => expect(window.location.search).toBe('?tab=waivers'));
+    expect(routerPushMock).not.toHaveBeenCalled();
   });
 
   it('presents room-open, commissioner, and unassigned waiver states without raw or repeated copy', async () => {
@@ -335,6 +338,7 @@ describe('LeagueTabs overview snapshot', () => {
       expect(readWaivers).toHaveBeenCalledTimes(1);
 
       fireEvent.click(nav.getByRole('button', { name: 'Standings' }));
+      await waitFor(() => expect(screen.queryByText('Caleb Serong')).not.toBeInTheDocument());
       fireEvent.click(nav.getByRole('button', { name: 'Overview' }));
       expect(readWaivers).toHaveBeenCalledTimes(2);
       expect(screen.getByText('Caleb Serong')).toBeInTheDocument();

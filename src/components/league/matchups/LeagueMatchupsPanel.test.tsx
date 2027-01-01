@@ -73,6 +73,30 @@ async function livePollingStarted(setIntervalSpy: ReturnType<typeof vi.spyOn>) {
 beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('LeagueMatchupsPanel failed load', () => {
+  it('shows the round sent with the page, and asks only for another one', async () => {
+    const { data } = await (await respond('FINAL')()).json();
+    authenticatedFetchMock.mockImplementation(respond('FINAL'));
+    render(
+      <LeagueMatchupsPanel
+        leagueId="league-1"
+        currentUserId="user-1"
+        initialData={{ ...data, availableRounds: [2, 3] } as never}
+      />
+    );
+
+    expect(screen.queryByText('Loading matchups…')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Ball Magnets').length).toBeGreaterThan(0);
+    expect(authenticatedFetchMock).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Round' }), { target: { value: '2' } });
+    await waitFor(() =>
+      expect(authenticatedFetchMock.mock.lastCall?.[0]).toBe(
+        '/api/leagues/league-1/matchups?round=2'
+      )
+    );
+    window.history.replaceState(null, '', '/');
+  });
+
   it('says so in plain words when the reply has no body', async () => {
     authenticatedFetchMock.mockReset().mockResolvedValue(new Response(null, { status: 500 }));
     render(<LeagueMatchupsPanel leagueId="league-1" currentUserId="user-1" />);

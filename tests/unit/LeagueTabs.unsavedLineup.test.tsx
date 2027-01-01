@@ -53,9 +53,18 @@ const openMatchups = () =>
     })
   );
 
+/** Every address opened, by the server or in place. */
+let addresses: unknown[] = [];
+const opened = () => addresses;
+
 describe('leaving My Team with unconfirmed changes', () => {
   beforeEach(() => {
     push.mockClear();
+    addresses = [];
+    window.history.replaceState(null, '', '/leagues/league-1');
+    vi.spyOn(window.history, 'pushState').mockImplementation((_state, _unused, url) => {
+      addresses.push(url);
+    });
     render(<LeagueTabs league={league} members={members} currentUserId="user-1" />);
   });
 
@@ -66,13 +75,13 @@ describe('leaving My Team with unconfirmed changes', () => {
     expect(dialog).toHaveTextContent('2 lineup changes are not confirmed yet and will be lost.');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
-    expect(push).not.toHaveBeenCalled();
+    expect(opened()).toEqual([]);
 
     openMatchups();
     fireEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }));
-    await waitFor(() =>
-      expect(push).toHaveBeenCalledWith('/leagues/league-1?tab=matchups', { scroll: false })
-    );
+    await waitFor(() => expect(opened()).toEqual(['/leagues/league-1?tab=matchups']));
+    // Matchups asks for its own data, so the server is not asked for the page again.
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('asks before the My Team tab drops the round being edited, and only then', async () => {
@@ -84,20 +93,38 @@ describe('leaving My Team with unconfirmed changes', () => {
       );
     fireEvent.click(screen.getByRole('button', { name: 'Move two players' }));
     openMyTeam();
-    expect(push).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(opened()).toHaveLength(1));
 
     window.history.replaceState(null, '', '/leagues/league-1?tab=lineup&round=5');
     openMyTeam();
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
-    expect(push).toHaveBeenCalledTimes(1);
+    expect(opened()).toHaveLength(1);
     window.history.replaceState(null, '', '/');
   });
 
-  it('does not ask once the changes are confirmed', () => {
+  it('opens the tab asked for last when two are asked for quickly', async () => {
+    const nav = within(screen.getByRole('navigation', { name: 'League sections' }));
+    fireEvent.click(nav.getByRole('button', { name: 'Standings' }));
+    fireEvent.click(nav.getByRole('button', { name: 'Matchups' }));
+
+    await waitFor(() => expect(opened().at(-1)).toBe('/leagues/league-1?tab=matchups'));
+    expect(opened()).not.toContain('/leagues/league-1?tab=standings');
+  });
+
+  it('adds no step for Back when the open tab is chosen again', async () => {
+    window.history.replaceState(null, '', '/leagues/league-1?tab=lineup');
+    const replaced = vi.spyOn(window.history, 'replaceState');
+    const nav = within(screen.getByRole('navigation', { name: 'League sections' }));
+    fireEvent.click(nav.getByRole('button', { name: 'My Team' }));
+    await waitFor(() => expect(replaced).toHaveBeenCalled());
+    expect(opened()).toEqual([]);
+  });
+
+  it('does not ask once the changes are confirmed', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move two players' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm them' }));
     openMatchups();
-    expect(push).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(opened()).toHaveLength(1));
   });
 
   it('asks when a control outside the page, such as the league switcher, leaves it', async () => {
