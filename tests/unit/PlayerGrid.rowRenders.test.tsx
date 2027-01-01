@@ -42,7 +42,7 @@ const gridProps: PlayerGridProps = {
     sortBy: 'statlyZ',
     onSortChange: vi.fn(),
   },
-  actions: { onPlayerSelect: vi.fn(), onAddToQueue: vi.fn(), onToggleWatchlist: vi.fn() },
+  actions: { onPlayerSelect: vi.fn(), onToggleQueue: vi.fn(), onToggleWatchlist: vi.fn() },
 };
 
 const queueButton = (name: string) =>

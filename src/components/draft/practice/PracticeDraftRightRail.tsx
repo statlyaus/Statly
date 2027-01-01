@@ -253,10 +253,10 @@ export function PracticeDraftRightRail({
                       >
                         {cat.short}
                       </span>
-                      <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-card">
+                      <div className="relative h-2 flex-1 overflow-hidden bg-card">
                         <div className="absolute left-1/2 top-0 h-full w-px bg-border" />
                         <div
-                          className={`h-full rounded-full transition-all ${
+                          className={`h-full transition-all ${
                             isPunted
                               ? 'bg-border'
                               : currentZ >= 1.5

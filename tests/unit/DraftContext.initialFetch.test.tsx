@@ -88,7 +88,7 @@ function DraftStateProbe() {
   async function updateMixedQueue(): Promise<void> {
     setQueueMutationStatus('pending');
     try {
-      await draft.updateQueue(['picked-player', 'progressive-player']);
+      await draft.updateQueue(['picked-player', 'progressive-player'], []);
       setQueueMutationStatus('resolved');
     } catch (error) {
       setQueueMutationStatus(`rejected:${error instanceof Error ? error.message : String(error)}`);

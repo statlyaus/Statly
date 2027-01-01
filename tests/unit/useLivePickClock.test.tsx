@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useLivePickClock } from '@/components/draft/useLivePickClock';
@@ -61,5 +61,30 @@ describe('useLivePickClock', () => {
     expect(new Set(renders.map(({ phase, timeLeft }) => `${phase} ${timeLeft}`))).toEqual(
       new Set(['PAUSED 40'])
     );
+  });
+
+  it('sounds when each of your picks starts and at ten seconds left, once each', () => {
+    const onAudioAlert = vi.fn();
+    const startingNow = (currentPick: number) => ({
+      ...live,
+      currentPick,
+      pickDeadlineAt: new Date(Date.now() + 12_000).toISOString(),
+    });
+    const { rerender } = renderHook(
+      (props: { draftData: LivePickHeaderData; isYourTurn: boolean }) =>
+        useLivePickClock({ ...props, timePerPick: 12, onAudioAlert }),
+      { initialProps: { draftData: startingNow(1), isYourTurn: false } }
+    );
+    act(() => vi.advanceTimersByTime(4_000));
+    expect(onAudioAlert).not.toHaveBeenCalled();
+
+    // Back-to-back picks, as on either side of a snake turn.
+    for (const pick of [2, 3]) {
+      onAudioAlert.mockClear();
+      rerender({ draftData: startingNow(pick), isYourTurn: true });
+      expect(onAudioAlert.mock.calls).toEqual([['your-turn']]);
+      act(() => vi.advanceTimersByTime(4_000));
+      expect(onAudioAlert.mock.calls).toEqual([['your-turn'], ['ten-seconds']]);
+    }
   });
 });

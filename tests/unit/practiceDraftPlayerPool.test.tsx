@@ -148,6 +148,11 @@ describe('practice draft player pool', () => {
     const start = () =>
       fireEvent.click(screen.getByRole('button', { name: 'Start practice draft' }));
 
+    const reset = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Reset draft' })));
+    };
+
     beforeEach(() => {
       render(<PracticeDraftWorkspace players={pool} statsSeason={2026} />);
       fireEvent.change(screen.getByLabelText('Your draft position'), { target: { value: '1' } });
@@ -176,18 +181,18 @@ describe('practice draft player pool', () => {
       expect(order()).toEqual(['Cam', 'Dee', 'Ash', 'Bo']);
     });
 
-    it('starts the next draft best first after a reset', () => {
+    it('starts the next draft best first after a reset', async () => {
       press('9-Cat Z');
-      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      await reset();
       start();
       expect(order()).toEqual(['Ash', 'Bo', 'Cam', 'Dee']);
       expect(sorted()).toEqual([['9-Cat Z▼', 'descending']]);
     });
 
-    it('starts the next draft with every player showing', () => {
+    it('starts the next draft with every player showing', async () => {
       fireEvent.click(screen.getByLabelText('Ranked only'));
       expect(order()).toEqual(['Ash', 'Bo', 'Cam']);
-      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      await reset();
       start();
       expect(order()).toEqual(['Ash', 'Bo', 'Cam', 'Dee']);
     });

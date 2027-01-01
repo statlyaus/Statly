@@ -233,7 +233,7 @@ export function useDraftCommands({
   );
 
   const updateQueue = useCallback(
-    async (queue: string[]) => {
+    async (queue: string[], basePlayerIds: string[]): Promise<string[]> => {
       if (!Array.isArray(queue)) {
         throw new Error('Queue must be an array');
       }
@@ -264,7 +264,7 @@ export function useDraftCommands({
           body: JSON.stringify({
             queue: queuePayload,
             // Lets the server keep players queued on another device since this list loaded.
-            basePlayerIds: toArray<string>(me?.queue).map(String),
+            basePlayerIds,
           }),
         });
 
@@ -285,6 +285,7 @@ export function useDraftCommands({
         // mutation must invalidate that older read before its queue is committed locally.
         invalidatePrivateStateHydration();
         dispatch({ type: 'APPLY_DELTAS', deltas: [delta] });
+        return persistedQueue;
       } catch (err: unknown) {
         if (isMounted.current) {
           await hydratePrivateDraftState(targetMemberId);
@@ -397,12 +398,8 @@ export function useDraftCommands({
 
       if (watchlistItems.some((item) => String(item.playerId) === String(playerId))) return;
 
-      try {
-        await saveWatchlistItem(playerId);
-      } catch (err: unknown) {
-        // Never dispatch fatal SET_ERROR for a watchlist failure (that would unmount the live draft room).
-        console.warn('Failed to add player to watchlist', err);
-      }
+      // The room shows a failure. Never dispatch SET_ERROR for one: it would unmount the live room.
+      await saveWatchlistItem(playerId);
     },
     [memberId, saveWatchlistItem, stateRef]
   );
@@ -445,9 +442,8 @@ export function useDraftCommands({
           method: 'DELETE',
         });
       } catch (err: unknown) {
-        // Never dispatch fatal SET_ERROR for a watchlist failure (that would unmount the live draft room).
-        console.warn('Failed to remove player from watchlist', err);
         dispatch({ type: 'MERGE_WATCHLIST_ITEM', item: existingItem });
+        throw err;
       } finally {
         if (isMounted.current) {
           dispatch({
