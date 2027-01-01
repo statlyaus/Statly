@@ -5,13 +5,14 @@ import { useId, type CSSProperties } from 'react';
  * lowercase "statly" in Geist 900 with the hand-drawn Sherrin tilted −14° resting on the tip of the
  * y. One source for the app bar, the public header, the footer, the home masthead and the sign-in
  * pages. In `bar` and `mast` the ball takes the text colour (white on cobalt, ink on light grounds);
+ * `inline` sets the logo as a word in a heading, at the heading's size, and leaves room for the ball.
  * `lockup` is the brand board's hero lockup: ink word, cobalt ball filled white, on a light ground.
  */
 export function StatlyWordmark({
   size = 'bar',
   className = '',
 }: {
-  size?: 'bar' | 'mast' | 'lockup';
+  size?: 'bar' | 'inline' | 'mast' | 'lockup';
   className?: string;
 }) {
   const { text, ball } = SIZES[size];
@@ -27,9 +28,20 @@ export function StatlyWordmark({
   );
 }
 
-const SIZES: Record<'bar' | 'mast' | 'lockup', { text: CSSProperties; ball: CSSProperties }> = {
+const SIZES: Record<
+  'bar' | 'inline' | 'mast' | 'lockup',
+  { text: CSSProperties; ball: CSSProperties }
+> = {
   bar: {
     text: { font: '900 1.6rem/0.85 var(--font-display)', letterSpacing: '-0.045em' },
+    ball: { width: '1.15em', left: 'calc(100% - 0.3em)', bottom: '52%' },
+  },
+  inline: {
+    text: {
+      font: '900 1em/0.85 var(--font-display)',
+      letterSpacing: '-0.045em',
+      marginRight: '0.85em',
+    },
     ball: { width: '1.15em', left: 'calc(100% - 0.3em)', bottom: '52%' },
   },
   mast: {

@@ -15,7 +15,7 @@ export function ClockSoundButton({
       type="button"
       onClick={onToggle}
       aria-label={soundEnabled ? 'Mute clock sound' : 'Enable clock sound'}
-      title={soundEnabled ? 'Mute clock chime' : 'Enable clock chime'}
+      title={soundEnabled ? 'Mute clock sound' : 'Enable clock sound'}
       className={buttonStyles()}
     >
       <Icon className="size-4" aria-hidden="true" />

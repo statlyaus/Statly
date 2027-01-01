@@ -81,29 +81,6 @@ export function zBadgeClass(z: number | null | undefined, punted = false): strin
   return 'text-muted-foreground';
 }
 
-export function playClockChime(frequency = 660, durationSec = 0.14): void {
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = frequency;
-    gain.gain.setValueAtTime(0.08, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + durationSec);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + durationSec);
-    window.setTimeout(() => void ctx.close(), 250);
-  } catch {
-    // Ignore autoplay restrictions or environments without Web Audio.
-  }
-}
-
 export function makeFreshSeed(): number {
   return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
 }

@@ -39,6 +39,7 @@ describe('the Fantasy and Tipping front pages', () => {
       ['Sign in', '/login?next=%2Fdashboard'],
       ['Create account', '/register'],
       ['Join league', '/leagues/join'],
+      ['Move your league', '/move-your-league'],
       ['Statly home', 'https://statly.com.au'],
       ['AFL Trades', 'https://statly.com.au/afl'],
       ['Statly Tipping', 'https://tipping.statly.com.au'],

@@ -41,6 +41,8 @@ const PAGES: ReadonlyArray<{
     ready: text(WAIVER_SCENARIO.freeAgentName),
   },
   { path: '/players', ready: heading(1) },
+  // Public, but on the fantasy site and in the same brand.
+  { path: '/move-your-league', ready: heading(1) },
   { path: `/players/${E2E_PLAYER_ID}`, ready: heading(1) },
   // League social (ticket 09): chat, the message board and activity.
   { path: `/leagues/${E2E_LEAGUE_ID}/social`, ready: heading(1) },

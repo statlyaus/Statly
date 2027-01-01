@@ -186,7 +186,7 @@ failed save falls back to the queue the server holds. A player's Queue button ad
 off, and presses made while a save is under way go in the next one (`useQueueChanges`). A watchlist
 change that fails is undone and the room offers Try again. Taking off a watched player who has a note
 asks first, because the note is deleted with the entry, and so does closing the player card with an
-unsaved note. On the coach's turn the room chimes, again at ten seconds left, and puts "Your pick" in
+unsaved note. On the coach's turn the room sounds a footy siren, twice more at ten seconds left, and puts "Your pick" in
 the tab title; the mute choice is remembered on that device. Shared room snapshots,
 state broadcasts, and Pub/Sub events never contain queue contents or queue size. The authenticated
 actor-scoped queue and watchlist APIs are the only browser hydration boundaries for that private
