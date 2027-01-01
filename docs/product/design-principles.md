@@ -103,7 +103,13 @@ dashboard patterns.
 - Scores lead: a quiet round and status line (Live, Final, start time), team marks on either side,
   large tabular numerals, one plain-language result line, and a box score with the real category
   values. Restraint over decoration: no hanging tabs, glows or oversized badges.
-- Identity beside every team name: logo or initials, and the record where it is known.
+- The list of a manager's leagues opens with a cobalt band, then one white list with a row per league.
+  Every row uses the same columns whatever the league is up to: the league and its jobs, your team,
+  the score, the other team, and one button. A bar under the score has one part per category, and the
+  first live league opens with every category and its winner. A league still to draft shows the
+  countdown, and its bar counts the teams in. Scores, bars and categories move when they change.
+- Identity beside every team name: logo or initials, and the record where it is known. On that list
+  only an uploaded logo is shown, and no text is grey.
 - Tables and ladders: fixed row heights, a position column, the user's row highlighted, the key
   column emphasised, and short section titles.
 - LIVE status uses the `status-live` token, never a result token, so a live match is not read as a loss.
@@ -118,7 +124,8 @@ dashboard patterns.
   surface is the warm paper mode on public trade pages (owner, 2026-11-19), which redefines the core
   roles rather than adding a palette.
 - Section navigation is one row of underlined tabs with a thin divider between groups, never pills
-  or uppercase group labels. Each page opens with a plain heading, not a coloured hero block.
+  or uppercase group labels. Each page opens with a plain heading, not a coloured hero block, except
+  Rankings and the list of leagues, which open with a cobalt band.
 
 ## Review evidence
 

@@ -56,9 +56,7 @@ describe('collections', () => {
     )?.[1];
     expect(tile).toContain('${focusInset}');
     expect(picker).not.toMatch(/(?<!motion-safe:)group-hover:scale-/);
-    expect(read('components/dashboard/DashboardCards.tsx')).toContain(
-      'export const focusRing = focusInset;'
-    );
+    expect(read('components/dashboard/LadderCard.tsx')).toContain('${focusInset}');
   });
 
   it('the draft pick train stays one sideways row and never wraps mid-draft', () => {
