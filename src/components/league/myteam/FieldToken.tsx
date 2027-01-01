@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import type { TokenView } from './lineupFieldTokens';
 import { gameText } from './myTeamHelpers';
 
-/** "L. Orr-Whitford": short enough for the ground, and tells two players with one surname apart. */
+/** "L. Half-Back": short enough for the ground, and tells two players with one surname apart. */
 function shortName(name: string): { initial: string; surname: string } {
   const [first, ...rest] = name.trim().split(/\s+/);
   return rest.length > 0
