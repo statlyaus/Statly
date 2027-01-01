@@ -148,7 +148,14 @@ export function audit(exclusions: readonly string[]): AuditResult {
       box.width > box.height * 1.4;
     if (pill) out.pills.push(name(element));
     // Editorial utility geometry allows crisp 0–8px corners; anything larger on a card/panel fails.
-    else if (!handCut && !isControl && radius > 8 && box.width > 120 && box.height > 60)
+    // The move page's boxes (`data-rounded`, owner 2027-01-01) go to 16px.
+    else if (
+      !handCut &&
+      !isControl &&
+      radius > (element.closest('[data-rounded]') ? 16 : 8) &&
+      box.width > 120 &&
+      box.height > 60
+    )
       out.roundedBlocks.push(`${name(element)} r=${radius}`);
   };
 

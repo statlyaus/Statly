@@ -155,25 +155,28 @@ Club colour appears only in the 13px square beside the club's abbreviation, neve
 edge, page head or large fill. `ClubBadge`, `ClubSquare` and `clubSquareBackground` draw it from
 `src/lib/clubGuernseys.ts`: both guernsey colours split on the diagonal, main colour top left, inside
 a 1px ink edge. White guernseys lead with their trim. Text never sits on a club colour. Fantasy shows
-the square, not a club logo.
+the square, not a club logo, except in the draft rooms and the league Players page, which draw the club's
+jumper (`SketchClub`).
 
 ### Exceptions
 
 The owner approved each of these. The marker tells the brand audit what to allow, and every other
 rule still applies unless the last column says otherwise.
 
-| Where                              | Marker                | What it may do                                                                                                                                                   |
-| ---------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Home hero and `/afl/stories`       | `data-collage`, `.sc` | Its own paper, fonts and art colours, named at the top of `storyCollage.css` and `marketHero.css`. Paper, ink and grey text use the brand tokens. Audit skips it |
-| Trade page head and scarf          | `data-collage`        | Club colours, until the owner's redesign. Audit skips it                                                                                                         |
-| My Team field                      | `data-illustration`   | Guernseys in club colours and round drawings                                                                                                                     |
-| Home club badges (`ClubLogoRow`)   | `data-illustration`   | Large round club squares under "Pick your club", linking to the club pages. The abbreviation sits beneath in ink, on hover, and always on touch                  |
-| Home Season by season chart        | `data-illustration`   | Bars in the winning club's guernsey with a 2px ink edge. A projected year keeps full colour, with a dashed cobalt edge and the word "projected"                  |
-| AFL scores (`ClubGuernsey`)        | `data-illustration`   | The club's drawn guernsey beside its name on the fixture pages, the home score strip and the tipping hub's round. Words sit off the club colours                 |
-| Home Trades worth a look strip     | `data-illustration`   | Four round lockups with both clubs' guernseys and a cobalt PAV line. Words sit off the club colours                                                              |
-| Club trades and method jumpers     | `data-illustration`   | Rendered guernseys of all 18 clubs (`public/brand/jumpers`), with no logo or text on them. A club's name or net always sits beside its jumper, never on it       |
-| Masthead, sign-in panel, wins deck | `data-illustration`   | Line drawings and round shapes, no club colour on text                                                                                                           |
-| Google and Facebook marks          | `data-provider-logo`  | Their owners' colours on the mark only, not the button                                                                                                           |
+| Where                              | Marker                | What it may do                                                                                                                                                                              |
+| ---------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home hero and `/afl/stories`       | `data-collage`, `.sc` | Its own paper, fonts and art colours, named at the top of `storyCollage.css` and `marketHero.css`. Paper, ink and grey text use the brand tokens. Audit skips it                            |
+| Trade page head and scarf          | `data-collage`        | Club colours, until the owner's redesign. Audit skips it                                                                                                                                    |
+| My Team field                      | `data-illustration`   | Guernseys in club colours and round drawings                                                                                                                                                |
+| Home club badges (`ClubLogoRow`)   | `data-illustration`   | Large round club squares under "Pick your club", linking to the club pages. The abbreviation sits beneath in ink, on hover, and always on touch                                             |
+| Home Season by season chart        | `data-illustration`   | Bars in the winning club's guernsey with a 2px ink edge. A projected year keeps full colour, with a dashed cobalt edge and the word "projected"                                             |
+| AFL scores (`ClubGuernsey`)        | `data-illustration`   | The club's drawn guernsey beside its name on the fixture pages, the home score strip and the tipping hub's round. Words sit off the club colours                                            |
+| Home Trades worth a look strip     | `data-illustration`   | Four round lockups with both clubs' guernseys and a cobalt PAV line. Words sit off the club colours                                                                                         |
+| Club trades, method jumpers        | `data-illustration`   | Rendered guernseys of all 18 clubs (`public/brand/jumpers`), with no logo or text on them. A club's name or net always sits beside its jumper, never on it                                  |
+| Move page drawings                 | `data-illustration`   | Pen and coloured pencil (`SketchJumper`, `MoveSketches`): club jumpers beside the player's name and club, made-up team jumpers in brand colours on the clubroom's pegs, and the step scenes |
+| Draft rooms, player research       | `data-illustration`   | The club's pen and pencil jumper (`SketchClub`, 20px, or 32px in the practice log) beside its abbreviation, in place of the club square                                                     |
+| Masthead, sign-in panel, wins deck | `data-illustration`   | Line drawings and round shapes, no club colour on text                                                                                                                                      |
+| Google and Facebook marks          | `data-provider-logo`  | Their owners' colours on the mark only, not the button                                                                                                                                      |
 
 Each jumper and home hero picture also has ready-sized copies in numbered folders beside it, which
 `PremadeImage` loads instead of having the server shrink the original. After adding or changing one,
@@ -211,7 +214,8 @@ A heading takes one of four sizes from `src/index.css` and never sets its own at
   the trade pages' four sizes in `tradeStory.css`.
 - Every heading is Geist, except in the story collage.
 - Mastheads, posters, social images and the public hero set display lines in lowercase with a full
-  stop. Headings everywhere else are sentence case with no full stop.
+  stop. Headings everywhere else are sentence case with no full stop. That includes the move page's
+  headline, where the logo stands in for the word Statly (`StatlyWordmark size="inline"`).
 - `uppercase` is only for labels and badges, never navigation or group headings.
 - Numerals are tabular. Table numbers are right-aligned, never centred.
 - No display line leaves one word alone on its last line.
@@ -226,8 +230,10 @@ A heading takes one of four sizes from `src/index.css` and never sets its own at
 - **Shape:** Editorial utility geometry. Cards, panels and tables stay crisp and quiet (0 to 6px
   corners). Interactive controls (`rounded-cut` on buttons, chips, toggles, pagination and fields)
   use a clean 6px corner; floating overlays (`rounded-cut-float` on menus, dialogs, popovers,
-  toasts and tooltips) use 8px. Never pills on text buttons or oversized card radii above 8px.
-  Hand-drawn wobble stays in the Sherrin wordmark, MCG art, marker accents and story collages, not
+  toasts and tooltips) use 8px. Never pills on text buttons or oversized card radii above 8px. The
+  move page's boxes (`data-rounded`) are the exception: 16px, and 12px on the draft tiles.
+  Hand-drawn wobble stays in the Sherrin wordmark, MCG art, marker accents, story collages and sketch
+  jumpers, not
   form controls.
 - **Elevation:** Page cards stay flat. Floating overlays lift cleanly with soft editorial elevation
   (`shadow-hard` under light panels, `shadow-hard-cobalt` under ink panels). Dialogs sit on a 60%

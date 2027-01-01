@@ -3,12 +3,12 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 import { useTurnAlerts } from '@/components/draft/useTurnAlerts';
 
-const playClockChime = vi.hoisted(() => vi.fn());
-vi.mock('@/components/draft/practice/practiceDraftHelpers', () => ({ playClockChime }));
+const playPickAlertSound = vi.hoisted(() => vi.fn());
+vi.mock('@/components/draft/pickAlertSound', () => ({ playPickAlertSound }));
 
 beforeEach(() => {
   window.localStorage.clear();
-  playClockChime.mockClear();
+  playPickAlertSound.mockClear();
   document.title = 'Draft room | Statly';
 });
 
@@ -29,12 +29,12 @@ it('puts your pick in the tab title only while you are on the clock', () => {
 it('remembers that the clock sound is muted', () => {
   const first = renderHook(() => useTurnAlerts(false));
   act(() => first.result.current.playPickAlert('your-turn'));
-  expect(playClockChime).toHaveBeenCalledTimes(1);
+  expect(playPickAlertSound).toHaveBeenCalledTimes(1);
   act(() => first.result.current.toggleSound());
   first.unmount();
 
   const later = renderHook(() => useTurnAlerts(false));
   expect(later.result.current.soundEnabled).toBe(false);
   act(() => later.result.current.playPickAlert('your-turn'));
-  expect(playClockChime).toHaveBeenCalledTimes(1);
+  expect(playPickAlertSound).toHaveBeenCalledTimes(1);
 });

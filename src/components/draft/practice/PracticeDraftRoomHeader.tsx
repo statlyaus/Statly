@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 
 import { ClockSoundButton } from '@/components/draft/ClockSoundButton';
-import { ClubSquare } from '@/components/ui/ClubSquare';
+import { SketchClub } from '@/components/ui/SketchClub';
 import { buttonStyles } from '@/components/ui/controlStyles';
 import {
   getEffectiveOverall,
@@ -290,7 +290,7 @@ export function PracticeDraftRoomHeader({
                         'h-auto min-w-0 flex-1 justify-start border-0 bg-transparent p-0 text-left',
                     })}
                   >
-                    <ClubSquare club={rec.player.club} />
+                    <SketchClub club={rec.player.club} />
                     <span className="min-w-0 truncate">
                       <span className="block truncate font-semibold">
                         #{rec.player.rank} {rec.player.name} ({rec.player.position})
