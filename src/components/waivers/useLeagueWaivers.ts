@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { usePageData } from '@/components/league/usePageData';
 import { readRefusal } from '@/lib/readRefusal';
+import { ACTIVITY_PAGE_SIZE, PLAYERS_PAGE_SIZE } from '@/components/waivers/waiverFirstQuery';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type { FreeAgentCategoryDirection } from '@/lib/waivers/freeAgentOrder';
 import type {
@@ -25,6 +27,8 @@ export interface LeagueWaiversProps {
   /** The position the list opens on. */
   initialPosition?: string | null;
   timeZone?: string;
+  /** The tab's first answer, read with the page. Without it the tab asks. */
+  initialData?: WaiverBootstrapResponse | null;
 }
 
 /** 'list' means a move was saved but the player list on screen is from before it. */
@@ -55,7 +59,7 @@ interface SerializedWaiverClaim {
   reason?: string;
 }
 
-interface WaiverBootstrapResponse {
+export interface WaiverBootstrapResponse {
   claims?: SerializedWaiverClaim[];
   roster?: SerializedLeagueRoster | null;
   activity?: SerializedLeagueActivityItem[];
@@ -78,8 +82,6 @@ interface WaiverBootstrapResponse {
   closedReason?: string;
   error?: string;
 }
-
-const ACTIVITY_PAGE_SIZE = 50;
 
 function parseDate(value: Date | string | undefined, fallback = new Date()): Date {
   if (value instanceof Date) return value;
@@ -125,6 +127,12 @@ function mapActivity(item: SerializedLeagueActivityItem): LeagueActivityItem {
     timestamp: parseDate(item.timestamp),
   };
 }
+
+const toActivityPage = (data: WaiverBootstrapResponse): ActivityPage => ({
+  items: Array.isArray(data.activity) ? data.activity.map(mapActivity) : [],
+  nextCursor: data.activityNextCursor ?? null,
+  hasMore: Boolean(data.activityHasMore),
+});
 
 interface ActivityPage {
   items: LeagueActivityItem[];
@@ -199,33 +207,44 @@ function waiverSnapshotUrl(
 
 export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: string | null) {
   const { leagueId, membersIndex, initialPlayerId } = props;
+  // Counts as the first request, already answered.
+  const first = usePageData(props.initialData);
+  const answered = first ? 1 : 0;
 
   // Player paging state
-  const [availablePlayers, setAvailablePlayers] = useState<PlayerOption[]>([]);
-  const [playersIdx, setPlayersIdx] = useState<Record<string, PlayerOption>>({});
-  const [playersCursor, setPlayersCursor] = useState<string | null>(null);
-  const [hasMorePlayers, setHasMorePlayers] = useState<boolean>(false);
-  const [playerPool, setPlayerPool] = useState<WaiverBootstrapResponse['playerPool']>();
+  const [availablePlayers, setAvailablePlayers] = useState<PlayerOption[]>(
+    first?.availablePlayers ?? []
+  );
+  const [playersIdx, setPlayersIdx] = useState<Record<string, PlayerOption>>(
+    first?.playersIndex ?? {}
+  );
+  const [playersCursor, setPlayersCursor] = useState<string | null>(
+    first?.nextPlayersCursor ?? null
+  );
+  const [hasMorePlayers, setHasMorePlayers] = useState(Boolean(first?.nextPlayersCursor));
+  const [playerPool, setPlayerPool] = useState(first?.playerPool);
   const [loadingMorePlayers, setLoadingMorePlayers] = useState<boolean>(false);
 
   // League waiver state
-  const [claims, setClaims] = useState<LeagueWaiverClaim[]>([]);
+  const [claims, setClaims] = useState<LeagueWaiverClaim[]>(() =>
+    (first?.claims ?? []).map((claim) => mapClaim(leagueId, claim))
+  );
   // The row each claim made here was for, by claim id: the server may store it under another
   // player id, and the claim is not in `claims` until a refresh brings it.
   const [claimedRows, setClaimedRows] = useState<Record<string, string>>({});
   const [selectedCategories, setSelectedCategories] = useState<FantasyCategoryKey[]>(
-    props.selectedCategories ?? []
+    first?.selectedCategories ?? props.selectedCategories ?? []
   );
   const [categoryDirections, setCategoryDirections] = useState<
     Partial<Record<FantasyCategoryKey, FreeAgentCategoryDirection>> | undefined
-  >();
+  >(first?.categoryDirections);
   const [teamCategoryProfile, setTeamCategoryProfile] = useState<
     WaiverTeamCategoryProfile | null | undefined
-  >();
-  const [roster, setRoster] = useState<LeagueRoster | null>(null);
-  const [settings, setSettings] = useState<WaiverBootstrapResponse['initialSettings']>();
-  const [remainingFAAB, setRemainingFAAB] = useState<number | undefined>(undefined);
-  const [waiverPriority, setWaiverPriority] = useState<number | undefined>(undefined);
+  >(first?.teamCategoryProfile);
+  const [roster, setRoster] = useState<LeagueRoster | null>(() => mapRoster(first?.roster));
+  const [settings, setSettings] = useState(first?.initialSettings);
+  const [remainingFAAB, setRemainingFAAB] = useState(first?.remainingFAAB);
+  const [waiverPriority, setWaiverPriority] = useState(first?.waiverPriority);
   const [waiverLoadErrors, setWaiverLoadErrors] = useState<
     Partial<Record<WaiverLoadSource, string>>
   >({});
@@ -233,17 +252,13 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
     () => Object.values(waiverLoadErrors)[0] ?? null,
     [waiverLoadErrors]
   );
-  const [snapshotLoaded, setSnapshotLoaded] = useState(false);
+  const [snapshotLoaded, setSnapshotLoaded] = useState(first !== null);
   const [retryingWaiverSnapshot, setRetryingWaiverSnapshot] = useState(false);
-  const [closedReason, setClosedReason] = useState<string | null>(null);
+  const [closedReason, setClosedReason] = useState<string | null>(first?.closedReason ?? null);
 
   // Activity paging state
-  const [activityPage, setActivityPage] = useState<ActivityPage>({
-    items: [],
-    nextCursor: null,
-    hasMore: false,
-  });
-  const activityLoaded = useRef(false);
+  const [activityPage, setActivityPage] = useState(() => toActivityPage(first ?? {}));
+  const activityLoaded = useRef(first !== null);
   const [loadingMoreActivity, setLoadingMoreActivity] = useState<boolean>(false);
 
   // Player search, position and order, as one query. `wanted` is what the controls say; `shown` is
@@ -256,12 +271,12 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
   const wantedPlayersQuery = useRef('');
   const shownPlayersQuery = useRef('');
   const playersQueryRunning = useRef(false);
-  const lastPlayerRequest = useRef(0);
-  const shownPlayerRequest = useRef(0);
+  const lastPlayerRequest = useRef(answered);
+  const shownPlayerRequest = useRef(answered);
   // Requests are numbered as they are sent, so an answer read before a newer one, or before a saved
   // move, never puts the coach's old claims and balance back.
-  const lastRequest = useRef(0);
-  const shownRequest = useRef(0);
+  const lastRequest = useRef(answered);
+  const shownRequest = useRef(answered);
   const lastRequestBeforeSave = useRef(0);
   const markSaved = useCallback(() => {
     shownRequest.current = lastRequest.current;
@@ -304,7 +319,7 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
       const wantsActivity = includeActivity || !activityLoaded.current;
 
       const url = waiverSnapshotUrl(leagueId, {
-        playersLimit: includePlayers ? 100 : 0,
+        playersLimit: includePlayers ? PLAYERS_PAGE_SIZE : 0,
         activityLimit: wantsActivity ? ACTIVITY_PAGE_SIZE : 0,
         activityCursor: cursor,
         playersCursor: nextPlayersCursorParam,
@@ -338,11 +353,7 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
         );
       }
       if (wantsActivity) {
-        const incoming: ActivityPage = {
-          items: Array.isArray(data.activity) ? data.activity.map(mapActivity) : [],
-          nextCursor: data.activityNextCursor ?? null,
-          hasMore: Boolean(data.activityHasMore),
-        };
+        const incoming = toActivityPage(data);
         activityLoaded.current = true;
         setActivityPage((prev) => mergeActivity(prev, incoming, cursor));
       }
@@ -457,8 +468,11 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
     return () => document.removeEventListener('visibilitychange', refreshWhenVisible);
   }, [effectiveUserId, leagueId, loadWaiverSnapshot]);
 
+  // The request the page already answered; asking about another player or league is a new one.
+  const answeredRequest = useRef(first ? loadWaiverSnapshot : null);
   useEffect(() => {
-    if (!effectiveUserId) return;
+    if (!effectiveUserId || answeredRequest.current === loadWaiverSnapshot) return;
+    answeredRequest.current = null;
 
     const controller = new AbortController();
 
