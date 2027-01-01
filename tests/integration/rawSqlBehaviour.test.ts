@@ -134,7 +134,6 @@ const submit = (index: number, bidAmount?: number) =>
     userId: users[index],
     teamId: members[index],
     playerId: players[index],
-    priority: 1,
     bidAmount,
     waiverSettings: bidAmount === undefined ? { system: 'PRIORITY' } : FAAB,
   });

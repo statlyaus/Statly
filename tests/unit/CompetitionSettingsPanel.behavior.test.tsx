@@ -291,6 +291,48 @@ describe('CompetitionSettingsPanel fixture editing', () => {
     authenticatedFetchMock.mockReset();
   });
 
+  it('shows a refusal in its own row, and swaps the two teams from there', async () => {
+    const round = (first: Pairing, second: Pairing) =>
+      publishedPayload([{ status: 'SCHEDULED', matchups: [first, second] }]);
+    let server = round(pairing('m1'), pairing('m2', 'c', 'd'));
+    const sent: unknown[] = [];
+    authenticatedFetchMock.mockImplementation((_url: string, init?: RequestInit) => {
+      if (!isWrite(init)) return Promise.resolve(response(server));
+      const body = JSON.parse(String(init?.body));
+      sent.push(body);
+      if (body.action === 'SAVE_FIXTURE') {
+        return Promise.resolve(
+          response({ error: 'Team C v Team D is already set for Round 1.' }, false)
+        );
+      }
+      server = round(pairing('m1', 'c', 'b'), pairing('m2', 'a', 'd'));
+      return Promise.resolve(response({ success: true }));
+    });
+    render(<Harness leagueId="league-1" />);
+    await screen.findByLabelText('Round');
+    const row = () => within(screen.getAllByRole('group', { name: 'Round 1, fixture' })[0]);
+
+    fireEvent.change(row().getByLabelText('Home team'), { target: { value: 'c' } });
+    expect(row().queryByRole('button', { name: /Swap/ })).not.toBeInTheDocument();
+    fireEvent.click(row().getByRole('button', { name: 'Save fixture' }));
+
+    const refusal = await row().findByRole('alert');
+    expect(refusal).toHaveTextContent('Team C v Team D is already set for Round 1.');
+    await waitFor(() => expect(refusal).toHaveFocus());
+
+    fireEvent.click(row().getByRole('button', { name: 'Swap Team A and Team C' }));
+    expect(await row().findByRole('status')).toHaveTextContent('Teams swapped.');
+    expect(sent.at(-1)).toEqual({
+      action: 'SWAP_TEAMS',
+      round: 1,
+      matchupId: 'm1',
+      outgoingMemberId: 'a',
+      incomingMemberId: 'c',
+    });
+    const other = within(screen.getAllByRole('group', { name: 'Round 1, fixture' })[1]);
+    await waitFor(() => expect(other.getByLabelText('Home team')).toHaveValue('a'));
+  });
+
   it('keeps the picked round and unsaved changes to other rounds while one fixture saves', async () => {
     let server = twoRounds();
     let finishReload: () => void = () => {};

@@ -173,7 +173,7 @@ function createSubmitDbMock() {
     },
     teamAction: {
       create: vi.fn().mockResolvedValue({ id: 'action-1' }),
-      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
       update: vi.fn().mockResolvedValue({ id: 'action-1' }),
     },
     waiverPriority: {
@@ -1158,7 +1158,6 @@ describe('PrismaWaiverClaimStore', () => {
       teamId: 'member-1',
       playerId: 'free-player',
       dropPlayerId: 'old-player',
-      priority: 2,
       bidAmount: 7,
       waiverSettings: { system: 'FAAB', faabBudget: 100 },
     });
@@ -1197,7 +1196,6 @@ describe('PrismaWaiverClaimStore', () => {
         userId: 'user-1',
         teamId: 'member-1',
         playerId: 'free-player',
-        priority: 1,
         bidAmount: 7,
         waiverSettings: { system: 'FAAB', faabBudget: 100 },
       })
@@ -1211,7 +1209,6 @@ describe('PrismaWaiverClaimStore', () => {
     userId: 'user-1',
     teamId: 'member-1',
     playerId: 'free-player',
-    priority: 1,
   };
   const FAAB_SETTINGS = { system: 'FAAB', faabBudget: 100 };
 
@@ -1286,22 +1283,23 @@ describe('PrismaWaiverClaimStore', () => {
 
   it('refuses a second pending claim for the same player by the same member this season', async () => {
     const db = createSubmitDbMock();
-    db.teamAction.findFirst.mockResolvedValue({ id: 'earlier-claim' });
+    db.teamAction.findMany.mockResolvedValue([
+      { id: 'earlier-claim', details: { playerId: 'free-player', priority: 1 } },
+    ]);
     const store = new PrismaWaiverClaimStore(db as never);
 
     await expect(
       store.submitClaim({ ...SUBMIT, waiverSettings: { system: 'PRIORITY' } })
     ).rejects.toMatchObject({ code: 'DUPLICATE_CLAIM' });
-    expect(db.teamAction.findFirst).toHaveBeenCalledWith({
+    expect(db.teamAction.findMany).toHaveBeenCalledWith({
       where: {
         leagueId: 'league-1',
-        seasonId: 'season-1',
+        ...ACTIVE_SEASON,
         memberId: 'member-1',
         actionType: 'WAIVER_CLAIM',
         status: 'PENDING',
-        details: { path: ['playerId'], equals: 'free-player' },
       },
-      select: { id: true },
+      select: { id: true, details: true },
     });
     expect(db.teamAction.create).not.toHaveBeenCalled();
   });
@@ -1318,7 +1316,7 @@ describe('PrismaWaiverClaimStore', () => {
       data: { pendingBidTotal: { increment: 0 } },
     });
     expect(db.waiverPriority.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
-      db.teamAction.findFirst.mock.invocationCallOrder[0]
+      db.teamAction.findMany.mock.invocationCallOrder[0]
     );
   });
 
@@ -1357,7 +1355,7 @@ describe('PrismaWaiverClaimStore', () => {
       },
       teamAction: {
         create: vi.fn().mockResolvedValue({ id: 'action-1' }),
-        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
         update: vi.fn().mockResolvedValue({ id: 'action-1' }),
       },
       waiverPriority: {
@@ -1386,7 +1384,6 @@ describe('PrismaWaiverClaimStore', () => {
       userId: 'user-2',
       teamId: 'member-2',
       playerId: 'free-player',
-      priority: 1,
       waiverSettings: { system: 'PRIORITY' },
     });
 

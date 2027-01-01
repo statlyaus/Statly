@@ -2,7 +2,7 @@
 
 import type React from 'react';
 
-import { buttonStyles } from '@/components/ui/controlStyles';
+import { alertStyles, buttonStyles } from '@/components/ui/controlStyles';
 
 import { VERDICT_TONE_CLASS } from './TradeVerdictStrip';
 import type { TradeVerdict } from './tradeVerdict';
@@ -10,6 +10,8 @@ import type { TradeVerdict } from './tradeVerdict';
 export interface TradeSelectionTrayProps {
   selectedCount: number;
   selectionComplete: boolean;
+  /** Why the trade cannot be sent as it stands. Shown in place of Ready, and Review waits for it. */
+  problem?: string | null;
   disabled: boolean;
   reviewButtonRef: React.RefObject<HTMLButtonElement | null>;
   onClear: () => void;
@@ -22,6 +24,7 @@ export interface TradeSelectionTrayProps {
 export function TradeSelectionTray({
   selectedCount,
   selectionComplete,
+  problem,
   disabled,
   reviewButtonRef,
   onClear,
@@ -39,7 +42,18 @@ export function TradeSelectionTray({
       <div className="flex flex-col gap-2.5">
         <div role="status" aria-live="polite" aria-atomic="true" className="min-w-0">
           <p className="text-sm font-semibold tabular-nums text-foreground">{selectedLabel}</p>
-          <p className="text-xs text-muted-foreground">{statusLabel}</p>
+          {problem ? (
+            <p
+              className={alertStyles({
+                tone: 'deadline',
+                className: 'my-1.5 px-3 py-2 text-sm font-semibold',
+              })}
+            >
+              {problem}
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">{statusLabel}</p>
+          )}
           {selectionComplete && verdict ? (
             // Repeated for phones, where the panel above is folded away.
             <p className={`text-sm font-bold lg:hidden ${VERDICT_TONE_CLASS[verdict.tone]}`}>
@@ -61,7 +75,7 @@ export function TradeSelectionTray({
           <button
             ref={reviewButtonRef}
             type="button"
-            disabled={!selectionComplete || disabled}
+            disabled={!selectionComplete || Boolean(problem) || disabled}
             onClick={onReview}
             className={buttonStyles({ variant: 'primary', className: 'w-full sm:w-auto' })}
           >

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -37,9 +37,17 @@ export default function CommissionerWorkspace({
   const router = useRouter();
   const { confirm, dialog } = useConfirmDialog();
   const [feedback, setFeedback] = useState<Feedback>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const alertRef = useRef<HTMLParagraphElement>(null);
   const [pendingUserId, setPendingUserId] = useState<string | null>(null);
   const [isStartingSeason, setIsStartingSeason] = useState(false);
   const [isChangingCode, setIsChangingCode] = useState(false);
+
+  // The button that was pressed was switched off while the change saved, or went with its row, and
+  // either drops its focus.
+  useEffect(() => {
+    if (feedback) (feedback.kind === 'status' ? statusRef : alertRef).current?.focus();
+  }, [feedback]);
 
   const league = leagues.find((candidate) => candidate.id === selectedLeagueId) ?? leagues[0];
 
@@ -241,20 +249,24 @@ export default function CommissionerWorkspace({
 
       {/* Both live regions stay mounted so screen readers announce each outcome when it arrives. */}
       <p
+        ref={statusRef}
         role="status"
+        tabIndex={-1}
         className={
           feedback?.kind === 'status'
-            ? `p-3 text-sm font-medium ${alertStyles({ tone: 'success' })}`
+            ? `outline-none p-3 text-sm font-medium ${alertStyles({ tone: 'success' })}`
             : 'sr-only'
         }
       >
         {feedback?.kind === 'status' ? feedback.message : ''}
       </p>
       <p
+        ref={alertRef}
         role="alert"
+        tabIndex={-1}
         className={
           feedback?.kind === 'alert'
-            ? `p-3 text-sm font-medium ${alertStyles({ tone: 'error' })}`
+            ? `outline-none p-3 text-sm font-medium ${alertStyles({ tone: 'error' })}`
             : 'sr-only'
         }
       >

@@ -55,7 +55,6 @@ async function claimDropping(userId: string, teamId: string, dropPlayerId: strin
     teamId,
     playerId: F1,
     dropPlayerId,
-    priority: 1,
     waiverSettings: { system: 'PRIORITY' },
   });
 }

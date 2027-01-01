@@ -15,8 +15,8 @@ import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import type { TradeComposerSubmission } from './TradeComposer';
 import { clearTradeComposerDraft } from './tradeComposerState';
 import { useTradeCentreLiveRefresh } from './useTradeCentreLiveRefresh';
-import { getTradeAcceptanceSummary } from './tradeRulePresentation';
-import { createIdempotencyKey, describeTradeOutcome } from './tradeCentreCommands';
+import { getTradeAcceptanceSummary, getTradeRulesForOffer } from './tradeRulePresentation';
+import { createIdempotencyKey, toTradeOutcome, type TradeOutcome } from './tradeCentreCommands';
 
 interface UseTradeCentreOptions {
   leagueId: string;
@@ -28,7 +28,7 @@ interface UseTradeCentreOptions {
 
 /**
  * Trade centre state: offers or composer, the view tabs in the URL, and every trade command,
- * each sent once with an idempotency key and announced by the status the server stored.
+ * each sent once with an idempotency key and answered with the status the server stored.
  */
 export function useTradeCentre({
   leagueId,
@@ -51,8 +51,15 @@ export function useTradeCentre({
   const [composerError, setComposerError] = useState<string | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
   const { confirm, requestText, dialog: confirmDialog } = useConfirmDialog();
-  const [announcement, setAnnouncement] = useState('');
-  const [cursorHistory, setCursorHistory] = useState<Array<string | undefined>>([]);
+  const [outcome, setOutcome] = useState<TradeOutcome | null>(null);
+  // The pages before this one, for the view they belong to: Back can return to another view.
+  const [pageTrail, setPageTrail] = useState<{
+    view: TradeView | null;
+    cursors: Array<string | undefined>;
+  }>({ view: null, cursors: [] });
+  // The link that opened the composer fills it once. After that the saved draft does.
+  const composerLink = `${requestedPlayerId ?? ''}|${ownerMemberId ?? ''}`;
+  const [usedComposerLink, setUsedComposerLink] = useState<string | null>(null);
   // The panel stays mounted when a notice opens another trade, so what was said about the last one
   // goes, and an open composer gives way. Its draft is kept.
   const focusedTradeId = snapshot?.focusedTradeId;
@@ -60,9 +67,9 @@ export function useTradeCentre({
   if (focusedTradeId !== lastFocusedTradeId) {
     setLastFocusedTradeId(focusedTradeId);
     if (focusedTradeId) {
-      setAnnouncement('');
+      setOutcome(null);
       setMutationError(null);
-      setCursorHistory([]);
+      setPageTrail({ view: null, cursors: [] });
       setCounterTrade(null);
       setWorkspaceMode('offers');
     }
@@ -86,33 +93,42 @@ export function useTradeCentre({
   }, [composerFocusRequest, workspaceMode]);
 
   const currentCursor = searchParams?.get('tradeCursor') ?? undefined;
-  const hasPreviousPage = Boolean(currentCursor) || cursorHistory.length > 0;
+  const hasPreviousPage = Boolean(currentCursor);
 
   function navigateToView(
     view: TradeView,
     cursor?: string,
-    options?: { direction?: 'next' | 'previous' }
+    options?: { direction?: 'next' | 'previous'; keepOutcome?: boolean }
   ): void {
     const next = new URLSearchParams(searchParams?.toString());
     next.set('tab', 'trades');
     next.set('tradeView', view);
-    next.delete('tradeId');
+    // The links that open one trade or start one; left in, a reload would open it again.
+    for (const key of ['tradeId', 'playerId', 'ownerMemberId']) next.delete(key);
     if (cursor) next.set('tradeCursor', cursor);
     else next.delete('tradeCursor');
+    const trail = pageTrail.view === view ? pageTrail.cursors : [];
     if (options?.direction === 'next') {
-      setCursorHistory((history) => [...history, currentCursor]);
+      setPageTrail({ view, cursors: [...trail, currentCursor] });
     } else if (options?.direction === 'previous') {
-      setCursorHistory((history) => history.slice(0, -1));
+      setPageTrail({ view, cursors: trail.slice(0, -1) });
     } else {
-      setCursorHistory([]);
+      setPageTrail({ view, cursors: [] });
     }
     setComposerError(null);
     setMutationError(null);
-    startNavigation(() => router.replace(`${pathname}?${next.toString()}`, { scroll: false }));
+    if (!options?.keepOutcome) setOutcome(null);
+    const href = `${pathname}?${next.toString()}`;
+    // A view is a place Back returns to. A page of one is not.
+    startNavigation(() =>
+      options?.direction
+        ? router.replace(href, { scroll: false })
+        : router.push(href, { scroll: false })
+    );
   }
 
   function navigateToPreviousPage(view: TradeView): void {
-    const previousCursor = cursorHistory.at(-1);
+    const previousCursor = pageTrail.view === view ? pageTrail.cursors.at(-1) : undefined;
     navigateToView(view, previousCursor, { direction: 'previous' });
   }
 
@@ -123,6 +139,7 @@ export function useTradeCentre({
     setRequestError: (message: string | null) => void = setMutationError
   ): Promise<boolean> {
     setRequestError(null);
+    setOutcome(null);
     try {
       const response = await authenticatedFetch(
         path,
@@ -140,7 +157,7 @@ export function useTradeCentre({
       if (!response.ok) {
         throw new Error(payload?.error || REQUEST_FAILED_MESSAGE);
       }
-      setAnnouncement(describeTradeOutcome(action, payload?.status));
+      setOutcome(toTradeOutcome(action, payload?.status));
       router.refresh();
       return true;
     } catch (error) {
@@ -179,6 +196,7 @@ export function useTradeCentre({
           commandKeysRef.current.delete(commandSignature);
           setCounterTrade(null);
           showOffers();
+          navigateToView('sent', undefined, { keepOutcome: true });
         }
         return saved;
       }
@@ -197,8 +215,8 @@ export function useTradeCentre({
         commandKeysRef.current.delete(commandSignature);
         clearTradeComposerDraft(leagueId);
         showOffers();
-        // The new offer is not the one trade that a link opened.
-        if (focusedTradeId) navigateToView('sent');
+        // Where the new offer is listed.
+        navigateToView('sent', undefined, { keepOutcome: true });
       }
       return saved;
     } finally {
@@ -215,7 +233,9 @@ export function useTradeCentre({
         action === 'accept'
           ? {
               title: 'Accept this trade?',
-              description: snapshot ? getTradeAcceptanceSummary(snapshot.rules) : undefined,
+              description: snapshot
+                ? getTradeAcceptanceSummary(acceptanceRules(snapshot, trade))
+                : undefined,
               confirmLabel: 'Accept trade',
             }
           : {
@@ -296,13 +316,18 @@ export function useTradeCentre({
         },
         action
       );
-      if (saved) commandKeysRef.current.delete(commandSignature);
+      if (saved) {
+        commandKeysRef.current.delete(commandSignature);
+        // The card, and the button that had focus, may leave this view.
+        requestWorkspaceHeadingFocus();
+      }
     } finally {
       setPendingTradeId(null);
     }
   }
 
   function startCounter(trade: LeagueTradeDto): void {
+    setOutcome(null);
     setComposerError(null);
     setMutationError(null);
     setCounterTrade(trade);
@@ -317,6 +342,7 @@ export function useTradeCentre({
   }
 
   function openComposer(): void {
+    setOutcome(null);
     setComposerError(null);
     setMutationError(null);
     setCounterTrade(null);
@@ -324,8 +350,9 @@ export function useTradeCentre({
     requestWorkspaceHeadingFocus();
   }
 
+  /** Back to the list. A half-built trade stays saved: Clear is what throws one away. */
   function showOffers(): void {
-    clearTradeComposerDraft(leagueId);
+    setUsedComposerLink(composerLink);
     setComposerError(null);
     setCounterTrade(null);
     setWorkspaceMode('offers');
@@ -362,7 +389,8 @@ export function useTradeCentre({
     composerError,
     mutationError,
     confirmDialog,
-    announcement,
+    outcome,
+    composerLinkUsed: usedComposerLink === composerLink,
     composerHeadingRef,
     offersHeadingRef,
     hasPreviousPage,
@@ -375,6 +403,26 @@ export function useTradeCentre({
     openComposer,
     showOffers,
   };
+}
+
+/** The review this offer gets if it is accepted now: its own terms and its own two teams. */
+function acceptanceRules(snapshot: LeagueTradeCentreSnapshot, trade: LeagueTradeDto) {
+  const offer = trade.currentOffer;
+  const parties = [trade.memberOne.memberId, trade.memberTwo.memberId];
+  return getTradeRulesForOffer(
+    {
+      ...snapshot.rules,
+      reviewMode: offer.reviewMode,
+      reviewHours: offer.reviewHours,
+      vetoThreshold: offer.vetoThreshold,
+    },
+    {
+      commissionerIsParty: snapshot.teams.some(
+        (team) => team.isCommissioner && parties.includes(team.memberId)
+      ),
+      eligibleVoters: snapshot.teams.filter((team) => !parties.includes(team.memberId)).length,
+    }
+  );
 }
 
 export type TradeCentreState = ReturnType<typeof useTradeCentre>;

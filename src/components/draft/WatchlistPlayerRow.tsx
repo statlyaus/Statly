@@ -1,4 +1,4 @@
-import { AlertCircle, Clock, ListPlus, Pin, Trash2, X, Zap } from 'lucide-react';
+import { AlertCircle, Clock, ListCheck, ListPlus, Pin, Trash2, X, Zap } from 'lucide-react';
 
 import {
   badgeStyles,
@@ -110,11 +110,10 @@ interface WatchlistRowActionsProps {
   canDraft: boolean;
   hasSpot: (player: DraftPlayer) => boolean;
   isLoading: boolean;
-  isQueueMutationPending: boolean;
   isWatchlistPending: boolean;
   isArmed: boolean;
   onArm: (playerId: string | null) => void;
-  onAddToQueue?: (player: DraftPlayer) => void | Promise<void>;
+  onToggleQueue?: (player: DraftPlayer) => void | Promise<void>;
   onDraftPlayer: (player: DraftPlayer) => void | Promise<void>;
   onRemoveFromWatchlist: (playerId: string) => void | Promise<void>;
 }
@@ -128,16 +127,16 @@ function WatchlistRowActions({
   canDraft,
   hasSpot,
   isLoading,
-  isQueueMutationPending,
   isWatchlistPending,
   isArmed,
   onArm,
-  onAddToQueue,
+  onToggleQueue,
   onDraftPlayer,
   onRemoveFromWatchlist,
 }: WatchlistRowActionsProps) {
   // A drafted player is gone whatever your team needs, so only one you could still take reads "No spot".
   const noSpot = canActOnPlayer && Boolean(row.draftablePlayer) && !hasSpot(row.draftablePlayer!);
+  const QueueIcon = row.isQueued ? ListCheck : ListPlus;
   const draftDisabled = !canActOnPlayer || !canDraft || isLoading || noSpot;
 
   return (
@@ -154,22 +153,19 @@ function WatchlistRowActions({
           <X className="size-4" aria-hidden="true" />
           Cancel
         </button>
-      ) : onAddToQueue ? (
+      ) : onToggleQueue ? (
         <button
           type="button"
           onClick={() => {
-            if (row.draftablePlayer) void onAddToQueue(row.draftablePlayer);
+            if (row.draftablePlayer) void onToggleQueue(row.draftablePlayer);
           }}
-          disabled={!canActOnPlayer || row.isQueued || isQueueMutationPending}
+          disabled={!canActOnPlayer}
           className={cn(buttonStyles({ size: 'sm' }), slotButton)}
-          aria-label={
-            row.isQueued
-              ? `${row.player.name} is already in your draft queue`
-              : `Add ${row.player.name} to draft queue`
-          }
+          aria-pressed={row.isQueued}
+          aria-label={`Queue ${row.player.name}`}
         >
-          <ListPlus className="size-4" aria-hidden="true" />
-          {row.isQueued ? 'Queued' : 'Queue'}
+          <QueueIcon className="size-4" aria-hidden="true" />
+          Queue
         </button>
       ) : null}
 
@@ -204,9 +200,9 @@ function WatchlistRowActions({
       <button
         type="button"
         onClick={() => {
-          void onRemoveFromWatchlist(String(row.item.playerId));
+          if (!isWatchlistPending) void onRemoveFromWatchlist(String(row.item.playerId));
         }}
-        disabled={isWatchlistPending}
+        aria-disabled={isWatchlistPending || undefined}
         className={cn(buttonStyles(), 'col-start-3 size-11 px-0')}
         aria-label={`Remove ${row.player.name} from watchlist`}
       >
@@ -221,11 +217,10 @@ export interface WatchlistPlayerRowProps {
   canDraft: boolean;
   hasSpot: (player: DraftPlayer) => boolean;
   isLoading: boolean;
-  isQueueMutationPending: boolean;
   pendingWatchlistIds: ReadonlySet<string>;
   armedPlayerId: string | null;
   onArm: (playerId: string | null) => void;
-  onAddToQueue?: (player: DraftPlayer) => void | Promise<void>;
+  onToggleQueue?: (player: DraftPlayer) => void | Promise<void>;
   onDraftPlayer: (player: DraftPlayer) => void | Promise<void>;
   onRemoveFromWatchlist: (playerId: string) => void | Promise<void>;
   onInspectPlayer?: (playerId: string) => void;
@@ -239,11 +234,10 @@ export function WatchlistPlayerRow({
   canDraft,
   hasSpot,
   isLoading,
-  isQueueMutationPending,
   pendingWatchlistIds,
   armedPlayerId,
   onArm,
-  onAddToQueue,
+  onToggleQueue,
   onDraftPlayer,
   onRemoveFromWatchlist,
   onInspectPlayer,
@@ -325,11 +319,10 @@ export function WatchlistPlayerRow({
             canDraft={canDraft}
             hasSpot={hasSpot}
             isLoading={isLoading}
-            isQueueMutationPending={isQueueMutationPending}
             isWatchlistPending={isWatchlistPending}
             isArmed={canActOnPlayer && armedPlayerId === String(row.item.playerId)}
             onArm={onArm}
-            onAddToQueue={onAddToQueue}
+            onToggleQueue={onToggleQueue}
             onDraftPlayer={onDraftPlayer}
             onRemoveFromWatchlist={onRemoveFromWatchlist}
           />

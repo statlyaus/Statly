@@ -362,6 +362,38 @@ export async function publishCompetition({
   return { ok: true, fixtureVersion, roundCount: schedule.length };
 }
 
+/** Takes the League row lock, then finds a round of the published fixture that can still change. */
+async function lockEditableRound(
+  tx: Prisma.TransactionClient,
+  { leagueId, round }: { leagueId: string; round: number }
+) {
+  await lockLeagueRow(tx, leagueId);
+  const league = await tx.league.findUnique({
+    where: { id: leagueId },
+    select: {
+      activeSeasonId: true,
+      settings: { select: { competitionRulesVersion: true, scoringMode: true } },
+    },
+  });
+  const fixtureVersion = league?.settings.competitionRulesVersion ?? 0;
+  const scoringMode = league?.settings.scoringMode as LeagueScoringMode | undefined;
+  if (!league || !fixtureVersion || !scoringMode) {
+    return { ok: false as const, error: 'Publish competition rules before editing fixtures.' };
+  }
+  const seasonId = activeSeasonIdOf({ id: leagueId, activeSeasonId: league.activeSeasonId });
+
+  const competitionRound = await tx.leagueCompetitionRound.findFirst({
+    where: { ...currentFixtureRoundWhere({ leagueId, seasonId, fixtureVersion }), round },
+  });
+  if (!competitionRound || competitionRound.status === 'NO_MATCHUP') {
+    return { ok: false as const, error: 'The selected round cannot contain fixtures.' };
+  }
+  if (competitionRound.status === 'FINAL') {
+    return { ok: false as const, error: 'Finalized rounds cannot be edited.' };
+  }
+  return { ok: true as const, seasonId, fixtureVersion, scoringMode, competitionRound };
+}
+
 export async function saveCompetitionFixture({
   leagueId,
   round,
@@ -391,30 +423,9 @@ export async function saveCompetitionFixture({
   }
 
   const result = await prisma.$transaction(async (tx) => {
-    await lockLeagueRow(tx, leagueId);
-    const league = await tx.league.findUnique({
-      where: { id: leagueId },
-      select: {
-        activeSeasonId: true,
-        settings: { select: { competitionRulesVersion: true, scoringMode: true } },
-      },
-    });
-    const fixtureVersion = league?.settings.competitionRulesVersion ?? 0;
-    const scoringMode = league?.settings.scoringMode as LeagueScoringMode | undefined;
-    if (!league || !fixtureVersion || !scoringMode) {
-      return { ok: false as const, error: 'Publish competition rules before editing fixtures.' };
-    }
-    const seasonId = activeSeasonIdOf({ id: leagueId, activeSeasonId: league.activeSeasonId });
-
-    const competitionRound = await tx.leagueCompetitionRound.findFirst({
-      where: { ...currentFixtureRoundWhere({ leagueId, seasonId, fixtureVersion }), round },
-    });
-    if (!competitionRound || competitionRound.status === 'NO_MATCHUP') {
-      return { ok: false as const, error: 'The selected round cannot contain fixtures.' };
-    }
-    if (competitionRound.status === 'FINAL') {
-      return { ok: false as const, error: 'Finalized rounds cannot be edited.' };
-    }
+    const editable = await lockEditableRound(tx, { leagueId, round });
+    if (!editable.ok) return editable;
+    const { seasonId, fixtureVersion, scoringMode, competitionRound } = editable;
 
     const participantIds = [homeMemberId, awayMemberId, byeMemberId].filter(
       (memberId): memberId is string => Boolean(memberId)
@@ -464,10 +475,20 @@ export async function saveCompetitionFixture({
           ]),
         },
       },
-      select: { id: true },
+      select: {
+        homeMember: { select: { teamName: true } },
+        awayMember: { select: { teamName: true } },
+        byeMember: { select: { teamName: true } },
+      },
     });
     if (collision) {
-      return { ok: false as const, error: 'A selected team already has a fixture in this round.' };
+      const { homeMember, awayMember, byeMember } = collision;
+      return {
+        ok: false as const,
+        error: byeMember
+          ? `${byeMember.teamName} already has the bye in Round ${round}.`
+          : `${homeMember?.teamName ?? 'To be decided'} v ${awayMember?.teamName ?? 'To be decided'} is already set for Round ${round}.`,
+      };
     }
 
     const previousFixture = existingFixture
@@ -555,6 +576,84 @@ export async function saveCompetitionFixture({
   if (!result.ok) return result;
 
   return result;
+}
+
+/**
+ * Exchanges one team in a fixture with a team playing, or on the bye, elsewhere in the same round,
+ * so a full round can change without deleting anything.
+ */
+export async function swapCompetitionFixtureTeams({
+  leagueId,
+  round,
+  actorMemberId,
+  matchupId,
+  outgoingMemberId,
+  incomingMemberId,
+}: {
+  leagueId: string;
+  round: number;
+  actorMemberId: string;
+  matchupId: string;
+  outgoingMemberId: string;
+  incomingMemberId: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  return prisma.$transaction(async (tx) => {
+    const editable = await lockEditableRound(tx, { leagueId, round });
+    if (!editable.ok) return editable;
+    const { seasonId, fixtureVersion, competitionRound } = editable;
+    const { status, phase, startsAt } = competitionRound;
+    if (status === 'LOCKED' || (startsAt && startsAt <= new Date())) {
+      return { ok: false, error: `Round ${round} has started, so its teams cannot be swapped.` };
+    }
+    if (phase === 'FINALS') {
+      return {
+        ok: false,
+        error: 'Finals bracket participants are assigned automatically from results.',
+      };
+    }
+
+    const fixtures = await tx.leagueMatchup.findMany({
+      where: { ...currentFixtureMatchupWhere({ leagueId, seasonId, fixtureVersion }), round },
+      select: { id: true, homeMemberId: true, awayMemberId: true, byeMemberId: true },
+    });
+    const holds = (fixture: (typeof fixtures)[number], memberId: string) =>
+      [fixture.homeMemberId, fixture.awayMemberId, fixture.byeMemberId].includes(memberId);
+    const edited = fixtures.find(({ id }) => id === matchupId);
+    const other = fixtures.find(
+      (fixture) => fixture.id !== matchupId && holds(fixture, incomingMemberId)
+    );
+    // Someone else may have changed the round since the commissioner's page loaded.
+    if (!edited || !holds(edited, outgoingMemberId) || !other) {
+      return {
+        ok: false,
+        error: `Round ${round} has changed since this page loaded. Reload it, then try again.`,
+      };
+    }
+
+    const exchange = (memberId: string | null) =>
+      memberId === outgoingMemberId
+        ? incomingMemberId
+        : memberId === incomingMemberId
+          ? outgoingMemberId
+          : memberId;
+    for (const { id, ...previousFixture } of [edited, other]) {
+      const fixture = {
+        homeMemberId: exchange(previousFixture.homeMemberId),
+        awayMemberId: exchange(previousFixture.awayMemberId),
+        byeMemberId: exchange(previousFixture.byeMemberId),
+      };
+      await tx.leagueMatchup.update({ where: { id }, data: fixture });
+      await tx.leagueCompetitionAudit.create({
+        data: {
+          leagueId,
+          actorMemberId,
+          eventType: 'FIXTURE_EDITED',
+          payloadJson: { round, fixtureId: id, previousFixture, fixture, swapped: true },
+        },
+      });
+    }
+    return { ok: true };
+  });
 }
 
 export async function deleteCompetitionFixture({

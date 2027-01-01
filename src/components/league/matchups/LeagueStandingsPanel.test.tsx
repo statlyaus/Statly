@@ -1,12 +1,39 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const authenticatedFetchMock = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/authenticatedFetch', () => ({ authenticatedFetch: authenticatedFetchMock }));
+// Next's hook follows the browser's own history calls, as well as Back.
+vi.mock('next/navigation', async () => {
+  const { useMemo, useSyncExternalStore } = await import('react');
+  const listeners = new Set<() => void>();
+  for (const method of ['pushState', 'replaceState'] as const) {
+    const original = window.history[method].bind(window.history);
+    window.history[method] = (...args) => {
+      original(...args);
+      listeners.forEach((listener) => listener());
+    };
+  }
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    window.addEventListener('popstate', listener);
+    return () => {
+      listeners.delete(listener);
+      window.removeEventListener('popstate', listener);
+    };
+  };
+  return {
+    useSearchParams: () => {
+      const search = useSyncExternalStore(subscribe, () => window.location.search);
+      return useMemo(() => new URLSearchParams(search), [search]);
+    },
+  };
+});
 
 import { buildStandingsHistory } from '@/server/leagues/standingsHistory';
 
 import { LeagueStandingsPanel } from './LeagueStandingsPanel';
+import { LIVE_SCORING_REFRESH_MS } from './useLiveRefresh';
 
 function team(memberId: string, teamName: string, wins: number, losses: number) {
   return {
@@ -86,6 +113,7 @@ describe('LeagueStandingsPanel', () => {
     Element.prototype.scrollIntoView = originalScrollIntoView;
   });
   beforeEach(() => {
+    window.history.replaceState(null, '', '/leagues/league-1?tab=standings');
     Element.prototype.scrollIntoView = scrollIntoViewMock;
     scrollIntoViewMock.mockReset();
     authenticatedFetchMock.mockReset();
@@ -143,6 +171,62 @@ describe('LeagueStandingsPanel', () => {
     expect(header).toHaveAttribute('aria-sort', 'descending');
     const rows = screen.getAllByRole('row').filter((row) => row.getAttribute('aria-label'));
     expect(rows[0]).toHaveAccessibleName('4. Delta Dogs');
+  });
+
+  it('keeps the view and sort in the address, and Back returns to the last view', async () => {
+    window.history.replaceState(null, '', '/leagues/league-1?tab=standings&sort=-gamesBack');
+    render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
+    await ladderTable();
+    expect(screen.getByRole('columnheader', { name: /GB/ })).toHaveAttribute(
+      'aria-sort',
+      'descending'
+    );
+    const entries = window.history.length;
+    fireEvent.click(screen.getByRole('button', { name: /Streak\s*, sort by streak/ }));
+    expect(window.location.search).toBe('?tab=standings&sort=streak');
+    expect(window.history.length).toBe(entries);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Results' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Finals' }));
+    expect(window.location.search).toBe('?tab=standings&sort=streak&view=finals');
+
+    act(() => window.history.back());
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'Results' })).toHaveAttribute('aria-selected', 'true')
+    );
+  });
+
+  it('refreshes every minute while a round is live, keeping the ladder if a refresh fails', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const setIntervalSpy = vi.spyOn(window, 'setInterval');
+    try {
+      render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
+      await ladderTable();
+      await waitFor(() =>
+        expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), LIVE_SCORING_REFRESH_MS)
+      );
+      authenticatedFetchMock.mockRejectedValueOnce(new Error('offline'));
+      await act(async () => vi.advanceTimersByTime(LIVE_SCORING_REFRESH_MS));
+      expect(authenticatedFetchMock).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'League ladder table' })).toBeInTheDocument();
+
+      // The round ends: the next answer shows it, and nothing is asked for after that.
+      authenticatedFetchMock.mockImplementation(async () => ({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: { ...history, liveRound: null, regularSeasonRounds: 11, viewerMemberId: 'you' },
+        }),
+      }));
+      await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+      expect(screen.getByText('After round 2 · Top 2 make finals')).toBeInTheDocument();
+      await act(async () => vi.advanceTimersByTime(LIVE_SCORING_REFRESH_MS * 2));
+      expect(authenticatedFetchMock).toHaveBeenCalledTimes(3);
+    } finally {
+      setIntervalSpy.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it('expands a team to show its results, linking your matches to the Match Centre', async () => {

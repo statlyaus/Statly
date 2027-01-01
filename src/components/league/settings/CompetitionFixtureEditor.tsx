@@ -5,7 +5,8 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { buttonStyles, fieldStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
-import type { CompetitionSnapshot } from './competitionSettingsModel';
+import { CompetitionResultMessage } from './CompetitionResultMessage';
+import { findFixtureSwap, type CompetitionSnapshot } from './competitionSettingsModel';
 import type { CompetitionSettingsState } from './useCompetitionSettings';
 
 /** "QUALIFYING_FINAL_1" reads as "Qualifying final 1". */
@@ -57,7 +58,16 @@ export function CompetitionFixtureEditor({
   settings: CompetitionSettingsState;
   snapshot: CompetitionSnapshot;
 }) {
-  const { isSaving, fixtureDrafts, editFixture, canManage, saveFixture, deleteFixture } = settings;
+  const {
+    isSaving,
+    fixtureDrafts,
+    editFixture,
+    canManage,
+    result,
+    saveFixture,
+    swapTeams,
+    deleteFixture,
+  } = settings;
   const { confirm, dialog } = useConfirmDialog();
   // A phone shows one round, starting at the first still to be finalised. The rest are only hidden,
   // so an unsaved change to another round is kept.
@@ -153,6 +163,7 @@ export function CompetitionFixtureEditor({
                 <span className="text-xs font-semibold uppercase">{competitionRound.phase}</span>
               </div>
               <div className="mt-3 space-y-3">
+                <CompetitionResultMessage at={`round-${competitionRound.round}`} result={result} />
                 {rows.map(({ key, matchup }) => {
                   const draft = fixtureDrafts[key];
                   if (!draft) return null;
@@ -176,6 +187,7 @@ export function CompetitionFixtureEditor({
                     );
                   }
 
+                  const swap = result?.isError ? findFixtureSwap(competitionRound, draft) : null;
                   return (
                     <fieldset
                       key={key}
@@ -250,6 +262,23 @@ export function CompetitionFixtureEditor({
                             <Trash2 aria-hidden="true" className="size-5" />
                           </button>
                         ) : null}
+                      </div>
+                      <div className="empty:hidden md:col-span-4">
+                        <CompetitionResultMessage at={key} result={result}>
+                          {matchup && swap ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void swapTeams(competitionRound.round, matchup.id, swap)
+                              }
+                              disabled={isSaving}
+                              className={cn(buttonStyles(), 'h-auto min-h-11 whitespace-normal')}
+                            >
+                              Swap {teamName(swap.outgoingMemberId)} and{' '}
+                              {teamName(swap.incomingMemberId)}
+                            </button>
+                          ) : null}
+                        </CompetitionResultMessage>
                       </div>
                     </fieldset>
                   );

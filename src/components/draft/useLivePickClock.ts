@@ -17,11 +17,11 @@ import {
   TIME_UP,
 } from './livePickHeaderCopy';
 
-export type PickAlert = 'warning' | 'your-turn' | 'next-up';
+export type PickAlert = 'your-turn' | 'ten-seconds';
 
 /**
- * The live pick clock: the displayed countdown, the next-up and your-turn alerts, and the screen
- * reader announcements. Expiry stays server-owned; this only interpolates the persisted deadline.
+ * The live pick clock: the displayed countdown, the sounds for your turn and its last ten seconds,
+ * and the screen reader announcements. Expiry stays server-owned; this only interpolates the persisted deadline.
  */
 export function useLivePickClock({
   draftData,
@@ -39,7 +39,6 @@ export function useLivePickClock({
   const [timeLeft, setTimeLeft] = useState(timePerPick);
   // The clock keeps ticking through finalizing so the room notices when the pick becomes overdue.
   const [, setTickedPhase] = useState<string>();
-  const [hasAlerted, setHasAlerted] = useState(false);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const onAudioAlertRef = useRef(onAudioAlert);
 
@@ -133,23 +132,6 @@ export function useLivePickClock({
     setTimeLeft(getTimerState().remainingSeconds);
   }, [getTimerState]);
 
-  // Alert effects for upcoming turn
-  useEffect(() => {
-    if (timerState.phase !== 'LIVE') return;
-
-    if (picksUntilYourTurn === 1 && !hasAlerted) {
-      setHasAlerted(true);
-      onAudioAlertRef.current?.('next-up');
-    } else if (isYourTurn && !hasAlerted) {
-      setHasAlerted(true);
-      onAudioAlertRef.current?.('your-turn');
-    } else if (!isYourTurn && picksUntilYourTurn > 1) {
-      // The on-clock flag and the pick sequence can briefly disagree; resetting while still on the
-      // clock would re-alert and reset on every render.
-      setHasAlerted(false);
-    }
-  }, [picksUntilYourTurn, isYourTurn, hasAlerted, timerState.phase]);
-
   // Screen readers hear the clock when the turn starts and as it crosses 30, 10 and 0 seconds,
   // never every tick. A milestone that passed before the turn was observed is not announced.
   const [clockAnnouncement, setClockAnnouncement] = useState('');
@@ -168,12 +150,16 @@ export function useLivePickClock({
     const { lastRemaining } = announcedRef.current;
     announcedRef.current = { ...announcedRef.current, lastRemaining: remaining };
     if (lastRemaining === undefined) {
+      if (remaining > 0) onAudioAlertRef.current?.('your-turn');
       setClockAnnouncement(
         remaining === 0
           ? `Your turn to pick. ${TIME_UP}`
           : `Your turn to pick. ${formatClock(remaining)} remaining.`
       );
       return;
+    }
+    if (lastRemaining > 10 && remaining <= 10 && remaining > 0) {
+      onAudioAlertRef.current?.('ten-seconds');
     }
     const crossed = getCrossedClockMilestone(lastRemaining, remaining);
     if (crossed) setClockAnnouncement(crossed);

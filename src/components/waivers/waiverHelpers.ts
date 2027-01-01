@@ -7,6 +7,10 @@ import {
 import type { LeagueActivityItem } from '@/types/waivers';
 import {
   defaultFreeAgentSortDir,
+  parseFocusCategories,
+  readFreeAgentAvailability,
+  readFreeAgentSort,
+  readFreeAgentSortDir,
   type FreeAgentAvailability,
   type FreeAgentCategoryDirection,
   type FreeAgentSort,
@@ -102,6 +106,12 @@ export type WaiverClaimSubmitResult =
     }
   | { ok: false; error: string };
 
+export type WaiverClaimUpdateResult = { ok: true } | { ok: false; error: string };
+
+/** A change to the coach's pending claims: who one of them drops, or the order of all of them. */
+export type WaiverClaimChange =
+  { claimId: string; dropPlayerId: string | null } | { order: string[] };
+
 export type ActivityFeedItem = LeagueActivityItem & {
   playerName?: string;
   dropPlayerName?: string;
@@ -153,7 +163,8 @@ export interface WaiverClaimActions {
     dropPlayerId?: string;
     dropPlayerName?: string;
   }) => Promise<WaiverClaimSubmitResult>;
-  onCancelClaim?: (id: string) => void;
+  onCancelClaim?: (id: string) => Promise<WaiverClaimUpdateResult>;
+  onUpdateClaims?: (change: WaiverClaimChange) => Promise<WaiverClaimUpdateResult>;
 }
 
 export interface WaiverFAABSystemProps {
@@ -197,6 +208,44 @@ export function waiverPlayersQuery(list: {
     query.set('playersFocus', list.focusCategories.join(','));
   }
   return query.toString();
+}
+
+/** The coach's pending claims in the order a waiver run takes them: higher bid, then their own order. */
+export function pendingClaimsInOrder(claims: readonly WaiverClaim[]): WaiverClaim[] {
+  return claims
+    .filter((claim) => claim.status === 'pending')
+    .sort(
+      (a, b) =>
+        (b.bidAmount ?? 0) - (a.bidAmount ?? 0) ||
+        a.priority - b.priority ||
+        a.submittedAt.getTime() - b.submittedAt.getTime()
+    );
+}
+
+/** The filters and order `waiverPlayersQuery` wrote, read back from the page's address. */
+export function readWaiverPlayersQuery(params: Pick<URLSearchParams, 'get'> | null) {
+  const sortBy = readFreeAgentSort(params?.get('playersSort'));
+  return {
+    search: params?.get('playersSearch') ?? '',
+    position: params?.get('playersPosition') || null,
+    availability: readFreeAgentAvailability(params?.get('playersAvailability')),
+    minGames: Math.max(0, Number.parseInt(params?.get('playersMinGames') ?? '', 10) || 0),
+    sortBy,
+    sortDir: readFreeAgentSortDir(params?.get('playersSortDir'), sortBy),
+    focusCategories: parseFocusCategories(params?.get('playersFocus')),
+  };
+}
+
+/** Puts the list's filters in the address, so Back and a reload return to the same list. */
+export function writeWaiverPlayersQuery(query: string): void {
+  const params = new URLSearchParams(window.location.search);
+  for (const key of [...params.keys()]) if (key.startsWith('players')) params.delete(key);
+  // The position a link opened the page with is now one of the filters.
+  params.delete('position');
+  for (const [key, value] of new URLSearchParams(query)) params.set(key, value);
+  const next = params.toString();
+  if (next === new URLSearchParams(window.location.search).toString()) return;
+  window.history.replaceState(null, '', `${window.location.pathname}${next ? `?${next}` : ''}`);
 }
 
 export const PLAYER_COLUMN_WIDTH = 340;

@@ -115,6 +115,37 @@ export function DraftStartFeedbackBanner({
   );
 }
 
+export function WatchlistFeedbackBanner({
+  onRetry,
+  onDismiss,
+}: {
+  onRetry: () => void;
+  onDismiss: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      aria-label="Watchlist status"
+      className="mt-4 max-md:mt-0 flex flex-col gap-3 border border-destructive-text bg-destructive-soft px-4 py-3 text-sm text-foreground sm:flex-row sm:items-center sm:justify-between"
+    >
+      <p>Watchlist not updated. Check your connection and try again.</p>
+      <div className="flex gap-2">
+        <button type="button" onClick={onRetry} className={buttonStyles({ className: 'shrink-0' })}>
+          Try again
+        </button>
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss watchlist message"
+          className={buttonStyles({ className: 'shrink-0' })}
+        >
+          Dismiss
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function DraftQueueFeedbackBanner({
   feedback,
   isPending,
@@ -165,12 +196,7 @@ export function DraftQueueFeedbackBanner({
 
   if (isPending) {
     return (
-      <div
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        className="mt-4 border border-border bg-card px-4 py-3 text-sm font-medium text-foreground max-md:sr-only"
-      >
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         Saving queue…
       </div>
     );

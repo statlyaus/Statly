@@ -14,6 +14,8 @@ import {
 } from '@/components/draft/playerResearchModel';
 import { sortDraftPlayers, type CategoryDirections } from '@/components/draft/sortDraftPlayers';
 import { filterDraftPlayers } from '@/components/draft/unifiedDraftRoomHelpers';
+import { useConfirmUnwatch } from '@/components/draft/useConfirmUnwatch';
+import { useQueueChanges } from '@/components/draft/useQueueChanges';
 import { disclosureSummary } from '@/components/ui/Disclosure';
 import { Spinner } from '@/components/ui/Spinner';
 import { alertStyles, badgeStyles, buttonStyles } from '@/components/ui/controlStyles';
@@ -84,13 +86,12 @@ export function LeaguePlayersResearchPanel({
   const [ownershipFilter, setOwnershipFilter] = useState<OwnershipFilter>('ALL');
   const [sortBy, setSortBy] = useState<PlayerGridSortKey>('statlyZ');
 
-  const [queuePlayerIds, setQueuePlayerIds] = useState<string[]>([]);
+  const [savedQueuePlayerIds, setSavedQueuePlayerIds] = useState<string[]>([]);
   const [watchedPlayerIds, setWatchedPlayerIds] = useState<string[]>([]);
   const [watchlistItems, setWatchlistItems] = useState<
     Array<{ playerId: string; priority: number; notes: string | null }>
   >([]);
   const [pendingWatchlistIds, setPendingWatchlistIds] = useState<string[]>([]);
-  const [isQueuePending, setIsQueuePending] = useState<boolean>(false);
   const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(null);
   const [comparedPlayerIds, setComparedPlayerIds] = useState<string[]>([]);
   const [puntedCategories, setPuntedCategories] = useState<FantasyCategoryKey[]>([]);
@@ -147,7 +148,7 @@ export function LeaguePlayersResearchPanel({
         }
 
         setSnapshot(body.data);
-        setQueuePlayerIds(body.data.queuePlayerIds);
+        setSavedQueuePlayerIds(body.data.queuePlayerIds);
         setWatchedPlayerIds(body.data.watchedPlayerIds);
         setWatchlistItems(
           body.data.watchlistItems ??
@@ -200,10 +201,13 @@ export function LeaguePlayersResearchPanel({
     [loadResearchPool, snapshot]
   );
 
+  const { confirmUnwatch, confirmUnwatchDialog } = useConfirmUnwatch();
   const handleToggleWatchlist = useCallback(
     async (player: DraftPlayer) => {
       if (!draft || !currentUserId || !canManageShortlist) return;
       const isWatched = watchedPlayerIds.includes(player.id);
+      const note = watchlistItems.find((item) => item.playerId === player.id)?.notes;
+      if (!(await confirmUnwatch(player.name, note))) return;
       const previousItems = watchlistItems;
       const nextPriority =
         watchlistItems.reduce((max, item) => Math.max(max, item.priority), 0) + 1;
@@ -246,7 +250,7 @@ export function LeaguePlayersResearchPanel({
         setPendingWatchlistIds((current) => current.filter((id) => id !== player.id));
       }
     },
-    [canManageShortlist, currentUserId, draft, watchedPlayerIds, watchlistItems]
+    [canManageShortlist, confirmUnwatch, currentUserId, draft, watchedPlayerIds, watchlistItems]
   );
 
   const handleSaveWatchlistNote = useCallback(
@@ -301,56 +305,61 @@ export function LeaguePlayersResearchPanel({
     [canManageShortlist, currentUserId, draft, watchedPlayerIds, watchlistItems]
   );
 
-  const persistQueue = useCallback(
-    async (nextQueueIds: string[]): Promise<boolean> => {
-      if (!draft || !currentUserId || !canManageQueue) return false;
-      const previousQueue = queuePlayerIds;
-      setMutationFeedback(null);
-      setIsQueuePending(true);
-      setQueuePlayerIds(nextQueueIds);
-
-      try {
-        const response = await authenticatedFetch(
-          `/api/drafts/${encodeURIComponent(draft.id)}/pre-queue`,
-          {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              queue: nextQueueIds.map((playerId, index) => ({
-                playerId,
-                rank: index + 1,
-              })),
-              // Lets the server keep players queued on another device since this list loaded.
-              basePlayerIds: previousQueue,
-            }),
-          },
-          currentUserId
-        );
-        if (!response.ok) {
-          throw new Error('Pre-draft queue could not be saved.');
-        }
-        const saved = (await response.json().catch(() => null)) as {
-          data?: { queue?: { playerId: string }[] };
-        } | null;
-        if (saved?.data?.queue) setQueuePlayerIds(saved.data.queue.map((item) => item.playerId));
-        return true;
-      } catch {
-        setQueuePlayerIds(previousQueue);
-        setMutationFeedback('Pre-draft queue not saved. Check your connection and try again.');
-        return false;
-      } finally {
-        setIsQueuePending(false);
+  const saveQueue = useCallback(
+    async (nextQueueIds: string[], basePlayerIds: string[]): Promise<string[]> => {
+      if (!draft || !currentUserId) throw new Error('The queue is not open yet.');
+      const response = await authenticatedFetch(
+        `/api/drafts/${encodeURIComponent(draft.id)}/pre-queue`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            queue: nextQueueIds.map((playerId, index) => ({
+              playerId,
+              rank: index + 1,
+            })),
+            // Lets the server keep players queued on another device since this list loaded.
+            basePlayerIds,
+          }),
+        },
+        currentUserId
+      );
+      if (!response.ok) {
+        throw new Error('Pre-draft queue could not be saved.');
       }
+      const body = (await response.json().catch(() => null)) as {
+        data?: { queue?: { playerId: string }[] };
+      } | null;
+      const savedQueueIds = body?.data?.queue?.map((item) => item.playerId) ?? nextQueueIds;
+      setSavedQueuePlayerIds(savedQueueIds);
+      return savedQueueIds;
     },
-    [canManageQueue, currentUserId, draft, queuePlayerIds]
+    [currentUserId, draft]
+  );
+  const {
+    queue: queuePlayerIds,
+    isSaving: isQueuePending,
+    changeQueue,
+    togglePlayer,
+  } = useQueueChanges(savedQueuePlayerIds, saveQueue);
+
+  const reportQueueSave = useCallback(async (saving: Promise<boolean>): Promise<boolean> => {
+    setMutationFeedback(null);
+    const saved = await saving;
+    if (!saved) {
+      setMutationFeedback('Pre-draft queue not saved. Check your connection and try again.');
+    }
+    return saved;
+  }, []);
+
+  const handleQueueUpdate = useCallback(
+    (nextQueueIds: string[]) => reportQueueSave(changeQueue(() => nextQueueIds)),
+    [changeQueue, reportQueueSave]
   );
 
-  const handleAddToQueue = useCallback(
-    (player: DraftPlayer) => {
-      if (queuePlayerIds.includes(player.id)) return;
-      void persistQueue([...queuePlayerIds, player.id]);
-    },
-    [persistQueue, queuePlayerIds]
+  const handleToggleQueue = useCallback(
+    (player: DraftPlayer) => void reportQueueSave(togglePlayer(player.id)),
+    [reportQueueSave, togglePlayer]
   );
 
   const allPlayers = useMemo(() => snapshot?.players ?? [], [snapshot?.players]);
@@ -487,7 +496,6 @@ export function LeaguePlayersResearchPanel({
       pendingWatchlistPlayerIds: pendingWatchlistIds,
       notesByPlayerId,
       isLoading: loading,
-      isQueueMutationPending: isQueuePending,
     },
     filters: {
       searchQuery,
@@ -504,7 +512,7 @@ export function LeaguePlayersResearchPanel({
     },
     actions: {
       onPlayerSelect: ignorePlayerSelect,
-      onAddToQueue: handleAddToQueue,
+      onToggleQueue: handleToggleQueue,
       onToggleWatchlist: handleToggleWatchlist,
       onSaveWatchlistNote: canManageShortlist
         ? (playerId, notes) => handleSaveWatchlistNote(playerId, notes)
@@ -519,6 +527,7 @@ export function LeaguePlayersResearchPanel({
 
   return (
     <div className="space-y-4 max-md:space-y-3">
+      {confirmUnwatchDialog}
       <section className="border border-border bg-card px-4 py-4 max-md:p-3 md:px-6">
         <div className="flex flex-col gap-3 max-md:flex-row max-md:flex-wrap max-md:items-center max-md:justify-between lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
@@ -591,7 +600,7 @@ export function LeaguePlayersResearchPanel({
               <DraftQueue
                 queue={queuePlayerIds}
                 availablePlayers={allPlayers}
-                onQueueUpdate={persistQueue}
+                onQueueUpdate={handleQueueUpdate}
                 isLoading={isQueuePending}
                 showAvailableList={false}
                 onInspectPlayer={setInspectedPlayerId}

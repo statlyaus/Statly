@@ -214,7 +214,6 @@ async function submitRivalClaim(): Promise<void> {
     userId: rival.userId,
     teamId: rival.memberId,
     playerId: WAIVER_SCENARIO.freeAgentId,
-    priority: 1,
     bidAmount: rival.bid,
     waiverSettings: (await store.loadWaiverSettings(leagueId)) ?? {},
   });

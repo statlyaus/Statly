@@ -6,7 +6,7 @@ import type { LeagueTradeCentreSnapshot } from '@/server/leagues/trades/tradeCon
 
 import { LeagueTradeCentrePanel } from './LeagueTradeCentrePanel';
 
-const { replace, refresh, authenticatedFetch, fakeSocket, address } = vi.hoisted(() => {
+const { push, replace, refresh, authenticatedFetch, fakeSocket, address } = vi.hoisted(() => {
   const handlers = new Map<string, Set<(payload?: unknown) => void>>();
   const fakeSocket = {
     connected: true,
@@ -23,6 +23,7 @@ const { replace, refresh, authenticatedFetch, fakeSocket, address } = vi.hoisted
     },
   };
   return {
+    push: vi.fn(),
     replace: vi.fn(),
     refresh: vi.fn(),
     authenticatedFetch: vi.fn(),
@@ -32,7 +33,7 @@ const { replace, refresh, authenticatedFetch, fakeSocket, address } = vi.hoisted
 });
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace, refresh }),
+  useRouter: () => ({ push, replace, refresh }),
   usePathname: () => '/leagues/league-1',
   useSearchParams: () => new URLSearchParams(address.search),
 }));
@@ -61,6 +62,8 @@ const snapshot: LeagueTradeCentreSnapshot = {
     reviewHours: 24,
     vetoThreshold: 3,
   },
+  rosterCapacity: 22,
+  deadlinePassed: false,
   playerStats: {
     context: {
       basis: 'PER_GAME',
@@ -117,6 +120,7 @@ const snapshot: LeagueTradeCentreSnapshot = {
         message: 'A fair swap',
         expiresAt: '2026-07-24T10:00:00.000Z',
         reviewMode: 'admin',
+        reviewHours: 24,
         reviewEndsAt: null,
         vetoThreshold: 3,
         vetoCount: 0,
@@ -406,7 +410,7 @@ describe('LeagueTradeCentrePanel', () => {
       expect(screen.getByRole('button', { name: 'Accept' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Inbox/ })).not.toHaveAttribute('aria-current');
       await userEvent.click(screen.getByRole('button', { name: 'Show all trades' }));
-      expect(replace).toHaveBeenCalledWith('/leagues/league-1?tab=trades&tradeView=inbox', {
+      expect(push).toHaveBeenCalledWith('/leagues/league-1?tab=trades&tradeView=inbox', {
         scroll: false,
       });
     });
@@ -460,16 +464,15 @@ describe('LeagueTradeCentrePanel', () => {
     expect(screen.getByRole('alert')).toHaveClass('ground-sun');
   });
 
-  it('keeps offer filters in the canonical league tab URL', async () => {
+  it('puts the offer list in the address without the player that opened the composer', async () => {
     const user = userEvent.setup();
     renderOffersPanel();
 
     await user.click(screen.getByRole('button', { name: /History/ }));
 
-    expect(replace).toHaveBeenCalledWith(
-      '/leagues/league-1?tab=trades&playerId=player-2&tradeView=history',
-      { scroll: false }
-    );
+    expect(push).toHaveBeenCalledWith('/leagues/league-1?tab=trades&tradeView=history', {
+      scroll: false,
+    });
   });
 
   it('takes the link that opened the composer out of the address, so a reload shows the offers', async () => {
@@ -678,6 +681,41 @@ describe('LeagueTradeCentrePanel', () => {
     await user.click(reviewButton);
     expect(screen.getByRole('textbox', { name: 'Note (optional)' })).toHaveValue('Keep this draft');
     expect(authenticatedFetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps a half-built trade when the coach goes back to check the offers', async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getByRole('button', { name: 'Back to offers' }));
+    await user.click(screen.getByRole('button', { name: 'Propose trade' }));
+
+    expect(screen.getByRole('checkbox', { name: /Bailey Beta/ })).toBeChecked();
+  });
+
+  it('says which squad would be too big before the trade can be reviewed', async () => {
+    const user = userEvent.setup();
+    renderPanel({
+      ...snapshot,
+      rosterCapacity: 1,
+      teams: snapshot.teams.map((team) =>
+        team.isViewer
+          ? team
+          : {
+              ...team,
+              players: [
+                ...team.players,
+                { id: 'player-3', name: 'Casey Beta', club: 'BBB', position: 'MID' },
+              ],
+            }
+      ),
+    });
+
+    await user.click(screen.getByRole('checkbox', { name: /Casey Beta/ }));
+    await user.click(screen.getByRole('button', { name: /You give/ }));
+    await user.click(screen.getByRole('checkbox', { name: /Alex Alpha/ }));
+
+    expect(screen.getByText(/You would have 2 players and the limit is 1/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Review trade' })).toBeDisabled();
   });
 
   it('keeps the trade panel beside the rosters and clears partial selections', async () => {
@@ -912,6 +950,56 @@ describe('LeagueTradeCentrePanel', () => {
     expect(screen.queryByText('Trade accepted.')).not.toBeInTheDocument();
   });
 
+  it('shows the result to everyone, warns when the offer was closed instead, and keeps focus', async () => {
+    const user = userEvent.setup();
+    authenticatedFetch.mockResolvedValue(
+      new Response(JSON.stringify({ threadId: 'trade-1', status: 'EXPIRED' }), { status: 200 })
+    );
+    renderOffersPanel();
+
+    await user.click(screen.getByRole('button', { name: 'Accept' }));
+    await user.click(screen.getByRole('button', { name: 'Accept trade' }));
+
+    const message = await screen.findByText('This offer had expired, so it was closed.');
+    expect(message).toHaveClass('ground-sun');
+    expect(message.closest('.sr-only')).toBeNull();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Offers' })).toHaveFocus());
+  });
+
+  it("describes this offer's own review when accepting, not the league's current rules", async () => {
+    const user = userEvent.setup();
+    renderOffersPanel({
+      ...snapshot,
+      teams: createSnapshotWithThirdTeam().teams.map((team) => ({
+        ...team,
+        isCommissioner: team.memberId === 'member-2',
+      })),
+      trades: snapshot.trades.map((trade) => ({
+        ...trade,
+        currentOffer: { ...trade.currentOffer, reviewHours: 48 },
+      })),
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Accept' }));
+
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('The league has 48 hours to veto.');
+  });
+
+  it('says when a trade under review goes through on its own', () => {
+    renderOffersPanel({
+      ...snapshot,
+      trades: snapshot.trades.map((trade) => ({
+        ...trade,
+        status: 'ACCEPTED_PENDING_REVIEW',
+        allowedActions: [],
+        currentOffer: { ...trade.currentOffer, reviewEndsAt: '2026-07-23T10:00:00.000Z' },
+      })),
+    });
+
+    expect(screen.getByText('Goes through unless rejected by')).toBeInTheDocument();
+  });
+
   it('does not report a decline when the server expired the offer instead', async () => {
     const user = userEvent.setup();
     authenticatedFetch.mockResolvedValue(
@@ -969,6 +1057,17 @@ describe('LeagueTradeCentrePanel while trades are closed', () => {
     expect(screen.getByText(closedReason)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Propose trade' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Offers' })).toBeInTheDocument();
+  });
+
+  it('says the trade deadline has passed and does not offer a new trade', () => {
+    renderOffersPanel({
+      ...snapshot,
+      deadlinePassed: true,
+      rules: { ...snapshot.rules, deadline: '2026-07-20T10:00:00.000Z' },
+    });
+
+    expect(screen.getByText(/^The trade deadline was 20 July 2026/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Propose trade' })).not.toBeInTheDocument();
   });
 });
 

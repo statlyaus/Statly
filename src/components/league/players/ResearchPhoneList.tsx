@@ -6,6 +6,7 @@ import {
   PlayerComparisonBar,
   PlayerComparisonDrawer,
 } from '@/components/draft/PlayerComparisonDrawer';
+import { closeOnConfirm, type RowPick } from '@/components/draft/PickButton';
 import type { PlayerGridProps } from '@/components/draft/PlayerGrid';
 import { PlayerGridEmptyState } from '@/components/draft/PlayerGridControls';
 import {
@@ -71,12 +72,12 @@ export function ResearchPhoneList(props: ResearchPhoneListProps): React.JSX.Elem
       act(loaded.get(player.id) ?? player);
     return {
       onPlayerSelect: withLoaded(props.actions.onPlayerSelect),
-      onAddToQueue: withLoaded(props.actions.onAddToQueue),
+      onToggleQueue: withLoaded(props.actions.onToggleQueue),
       onToggleWatchlist: withLoaded(props.actions.onToggleWatchlist),
     };
   }, [allPlayers, props.actions]);
   const pick = usePlayerPickSelection(
-    list.rows,
+    allPlayers,
     selection.canMakePick,
     actions.onPlayerSelect,
     selection.hasSpot
@@ -108,26 +109,30 @@ export function ResearchPhoneList(props: ResearchPhoneListProps): React.JSX.Elem
     onComparedPlayerIdsChange([]);
     setComparisonOpen(false);
   };
+  const rowPick: RowPick = {
+    controls: pick.pickControls,
+    enabled: selection.canMakePick && !selection.isLoading && !pick.selectionInFlight,
+    pendingPlayerId: pick.pendingSelectionId,
+  };
+  const closeCard = () => {
+    pick.disarm();
+    onInspectedPlayerIdChange(null);
+    setComparisonOpen(false);
+  };
   const drawerProps = {
     visibleCategories: categories,
     categoryDirections,
     puntedCategories: list.punted,
     initialStatBasis: list.statBasis,
     referenceYear: referenceYear ?? filters.statSeasons?.[0] ?? null,
-    isQueueMutationPending: selection.isQueueMutationPending,
     canManageShortlist,
     canManageQueue,
+    pick: closeOnConfirm(rowPick, closeCard),
     onToggleWatchlist: actions.onToggleWatchlist,
-    onAddToQueue: actions.onAddToQueue,
+    onToggleQueue: actions.onToggleQueue,
   };
   const action = isYourTurn
-    ? {
-        draft: {
-          controls: pick.pickControls,
-          enabled: selection.canMakePick && !selection.isLoading && !pick.selectionInFlight,
-          pendingPlayerId: pick.pendingSelectionId,
-        },
-      }
+    ? { draft: rowPick }
     : canManageQueue
       ? 'queue'
       : canManageShortlist
@@ -194,13 +199,9 @@ export function ResearchPhoneList(props: ResearchPhoneListProps): React.JSX.Elem
                   isQueued={list.queuedIds.has(player.id)}
                   isWatched={list.watchedIds.has(player.id)}
                   isCompared={comparedPlayerIds.includes(player.id)}
-                  actionPending={
-                    action === 'queue'
-                      ? Boolean(selection.isQueueMutationPending)
-                      : action === 'watch' && pendingWatchlistIds.has(player.id)
-                  }
+                  actionPending={action === 'watch' && pendingWatchlistIds.has(player.id)}
                   onInspect={onInspectedPlayerIdChange}
-                  onAddToQueue={actions.onAddToQueue}
+                  onToggleQueue={actions.onToggleQueue}
                   onToggleWatchlist={actions.onToggleWatchlist}
                 />
               ))}
@@ -243,7 +244,7 @@ export function ResearchPhoneList(props: ResearchPhoneListProps): React.JSX.Elem
       <PlayerResearchDrawer
         {...drawerProps}
         player={inspected}
-        onClose={() => onInspectedPlayerIdChange(null)}
+        onClose={closeCard}
         isWatched={list.watchedIds.has(inspected?.id ?? '')}
         isQueued={list.queuedIds.has(inspected?.id ?? '')}
         isWatchlistPending={pendingWatchlistIds.has(inspected?.id ?? '')}
@@ -259,7 +260,7 @@ export function ResearchPhoneList(props: ResearchPhoneListProps): React.JSX.Elem
         {...drawerProps}
         isOpen={comparisonOpen}
         players={compared}
-        onClose={() => setComparisonOpen(false)}
+        onClose={closeCard}
         onRemovePlayer={toggleCompare}
         onClearAll={clearCompared}
         onInspectPlayer={onInspectedPlayerIdChange}

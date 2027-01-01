@@ -105,6 +105,8 @@ export function ReadinessRow({
   firstEditableRound,
   onFill,
   canFill,
+  onReplace,
+  canReplace,
   noFitSlots,
   onGoToRound,
   timeZone,
@@ -118,6 +120,8 @@ export function ReadinessRow({
   dirty: boolean;
   outOfPosition: number;
   canFill: boolean;
+  onReplace: () => void;
+  canReplace: boolean;
   noFitSlots: readonly string[];
   firstEditableRound: number | null;
   onFill: () => void;
@@ -216,7 +220,7 @@ export function ReadinessRow({
             </div>
           </dl>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {saveText ? (
             <p
               role="status"
@@ -224,6 +228,11 @@ export function ReadinessRow({
             >
               {saveText}
             </p>
+          ) : null}
+          {editable && canReplace ? (
+            <button type="button" onClick={onReplace} className={buttonStyles()}>
+              Replace bye and injured
+            </button>
           ) : null}
           {editable && canFill ? (
             <button type="button" onClick={onFill} className={buttonStyles({ variant: 'primary' })}>

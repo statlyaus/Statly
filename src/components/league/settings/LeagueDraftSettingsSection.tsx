@@ -138,7 +138,23 @@ export function LeagueDraftSettingsSection({
           Time zone
           <select
             value={settings.draft.timeZone}
-            onChange={(event) => updateDraftSettings({ timeZone: event.target.value })}
+            onChange={(event) => {
+              const timeZone = event.target.value;
+              const { draftDate, keeperLockAt, timeZone: previousZone } = settings.draft;
+              // Dates are stored as instants, so a time on screen is read again in the new zone.
+              const sameClockTime = (instant: string) =>
+                fromDateTimeLocalValue(toDateTimeLocalValue(instant, previousZone), timeZone);
+              updateDraftSettings({
+                timeZone,
+                // A draft that has started keeps the time it started.
+                ...(draftStructureLock
+                  ? {}
+                  : {
+                      draftDate: sameClockTime(draftDate),
+                      ...(keeperLockAt ? { keeperLockAt: sameClockTime(keeperLockAt) } : {}),
+                    }),
+              });
+            }}
             className={fieldStyles()}
           >
             {timeZoneOptions.map((option) => (

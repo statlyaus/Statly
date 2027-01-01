@@ -136,10 +136,13 @@ export interface SubmitWaiverClaimInput {
   teamId: string;
   playerId: string;
   dropPlayerId?: string;
-  priority: number;
   bidAmount?: number;
   waiverSettings: WaiverSettings;
 }
+
+/** A coach's change to their own pending claims: who one of them drops, or the order of them all. */
+export type PendingClaimChange =
+  { claimId: string; dropPlayerId: string | null } | { order: string[] };
 
 export interface CancelWaiverClaimInput {
   leagueId: string;
@@ -154,6 +157,8 @@ export class WaiverClaimStoreError extends Error {
       | 'INSUFFICIENT_FAAB'
       | 'FAAB_BALANCE_UNAVAILABLE'
       | 'CLAIM_NOT_PENDING'
+      | 'CLAIMS_CHANGED'
+      | 'WAIVERS_RUNNING'
       | 'DROP_NOT_ON_ROSTER'
       | 'ROSTER_FULL'
       | 'DUPLICATE_CLAIM'
@@ -270,6 +275,9 @@ export function sortWaiverClaims(
     return a.createdAt.getTime() - b.createdAt.getTime();
   });
 }
+
+const claimNoLongerPending = () =>
+  new WaiverClaimStoreError('CLAIM_NOT_PENDING', 'This claim is no longer pending.');
 
 /**
  * The rolling order after `winningUserId` wins a claim: the winner goes last and everyone below it
@@ -973,7 +981,7 @@ export class PrismaWaiverClaimStore implements ClaimStore {
   // Refused up front so a manager is not told a day later; settlement checks again.
   private async assertClaimFitsRoster(
     tx: PrismaWaiverStoreTransaction,
-    input: SubmitWaiverClaimInput,
+    input: Pick<SubmitWaiverClaimInput, 'leagueId' | 'dropPlayerId'>,
     memberId: string
   ): Promise<void> {
     const [league, activePlayers] = await Promise.all([
@@ -1031,7 +1039,6 @@ export class PrismaWaiverClaimStore implements ClaimStore {
     const processingAt = calculateProcessingAt(input.waiverSettings);
     const details = {
       playerId: input.playerId,
-      priority: input.priority,
       source: 'league-waivers-v2',
       ...(input.dropPlayerId ? { dropPlayerId: input.dropPlayerId } : {}),
       ...(typeof input.bidAmount === 'number' ? { bidAmount: input.bidAmount } : {}),
@@ -1068,18 +1075,10 @@ export class PrismaWaiverClaimStore implements ClaimStore {
         });
       }
 
-      const duplicate = await tx.teamAction.findFirst({
-        where: {
-          leagueId: input.leagueId,
-          seasonId,
-          memberId: member.id,
-          actionType: 'WAIVER_CLAIM',
-          status: 'PENDING',
-          details: { path: ['playerId'], equals: input.playerId },
-        },
-        select: { id: true },
-      });
-      if (duplicate) {
+      const pending = (await this.loadOwnPendingClaims(tx, input.leagueId, member.id)).map(
+        (claim) => claim.details
+      );
+      if (pending.some((claim) => claim.playerId === input.playerId)) {
         throw new WaiverClaimStoreError(
           'DUPLICATE_CLAIM',
           'You already have a pending claim for this player'
@@ -1093,7 +1092,11 @@ export class PrismaWaiverClaimStore implements ClaimStore {
           memberId: member.id,
           actionType: 'WAIVER_CLAIM',
           status: 'PENDING',
-          details,
+          // Behind the claims already waiting; the coach can move it up.
+          details: {
+            ...details,
+            priority: Math.max(0, ...pending.map((claim) => Number(claim.priority) || 0)) + 1,
+          },
           processingAt,
         },
         select: { id: true },
@@ -1101,6 +1104,89 @@ export class PrismaWaiverClaimStore implements ClaimStore {
     }, INTERACTIVE_LEAGUE_LOCK.transaction);
 
     return { id: action.id, processingAt };
+  }
+
+  private async loadOwnPendingClaims(
+    tx: PrismaWaiverStoreTransaction,
+    leagueId: string,
+    memberId: string
+  ) {
+    const actions = await tx.teamAction.findMany({
+      where: {
+        leagueId,
+        ...inActiveSeason(leagueId),
+        memberId,
+        actionType: 'WAIVER_CLAIM',
+        status: 'PENDING',
+      },
+      select: { id: true, details: true },
+    });
+    // A row with no player never reaches the coach's list, so it is not theirs to order.
+    return actions
+      .map(({ id, details }) => ({ id, details: parseActionDetails(details) as Prisma.JsonObject }))
+      .filter((claim) => readOptionalString(claim.details.playerId));
+  }
+
+  /**
+   * Changes who a pending claim drops, or the order the coach's claims are taken in. The claim keeps
+   * its bid and the run that decides it. Refused while a run is settling the league: it loaded the
+   * claims as they were, and the League row lock keeps the next run waiting for this change.
+   */
+  async updatePendingClaims(input: {
+    leagueId: string;
+    memberId: string;
+    change: PendingClaimChange;
+  }): Promise<void> {
+    const { leagueId, memberId, change } = input;
+    await this.db.$transaction(async (tx) => {
+      await lockLeagueRowOrBusy(tx, leagueId, INTERACTIVE_LEAGUE_LOCK.waitMs);
+      const league = await tx.league.findUnique({
+        where: { id: leagueId },
+        select: { waiverRunStartedAt: true },
+      });
+      const runStartedAt = league?.waiverRunStartedAt?.getTime() ?? 0;
+      if (runStartedAt >= Date.now() - WAIVER_RUN_LEASE_MS) {
+        throw new WaiverClaimStoreError(
+          'WAIVERS_RUNNING',
+          'Waivers are being decided now. Try again in a minute.'
+        );
+      }
+
+      const pending = await this.loadOwnPendingClaims(tx, leagueId, memberId);
+      const detailsById = new Map(pending.map((claim) => [claim.id, claim.details]));
+      const changes: Array<[string, Prisma.JsonObject]> = [];
+      if ('order' in change) {
+        const sameClaims =
+          change.order.length === pending.length &&
+          new Set(change.order).size === pending.length &&
+          change.order.every((id) => detailsById.has(id));
+        if (!sameClaims) {
+          throw new WaiverClaimStoreError(
+            'CLAIMS_CHANGED',
+            'Your pending claims have changed. Check them and try again.'
+          );
+        }
+        change.order.forEach((id, index) =>
+          changes.push([id, { ...detailsById.get(id), priority: index + 1 }])
+        );
+      } else {
+        const details = detailsById.get(change.claimId);
+        if (!details) throw claimNoLongerPending();
+        const dropPlayerId = change.dropPlayerId ?? undefined;
+        await this.assertClaimFitsRoster(tx, { leagueId, dropPlayerId }, memberId);
+        const { dropPlayerId: _replaced, ...kept } = details;
+        changes.push([change.claimId, { ...kept, ...(dropPlayerId ? { dropPlayerId } : {}) }]);
+      }
+
+      for (const [id, details] of changes) {
+        // A cancel takes no League lock, so the write checks the claim is still waiting.
+        const { count } = await tx.teamAction.updateMany({
+          where: { id, status: 'PENDING' },
+          data: { details },
+        });
+        if (count !== 1) throw claimNoLongerPending();
+      }
+    }, INTERACTIVE_LEAGUE_LOCK.transaction);
   }
 
   // Takes the claim inside the settling transaction. The status is provisional until the commit

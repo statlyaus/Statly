@@ -197,33 +197,42 @@ export function TeamSettingsPanel({
         <section
           aria-labelledby="leave-league-heading"
           className={cn(
-            'border border-destructive-text/30 bg-card p-5 max-md:p-4',
+            'border bg-card p-5 max-md:p-4',
+            league.memberRemovalOpen === false ? 'border-border' : 'border-destructive-text/30',
             sectionClass('team-details')
           )}
         >
           <h3 id="leave-league-heading" className="heading-card text-foreground">
             Leave league
           </h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Leave this league before the draft starts or fixtures are published.
-          </p>
-          {leaveError ? (
-            <p role="alert" className="mt-3 text-sm font-medium text-destructive-text">
-              {leaveError}
+          {league.memberRemovalOpen === false ? (
+            <p className="mt-1 text-sm text-muted-foreground">
+              You can’t leave once the draft has started or the fixtures are published.
             </p>
-          ) : null}
-          <button
-            type="button"
-            disabled={leavingLeague}
-            onClick={() => void handleLeaveLeague()}
-            className={buttonStyles({
-              variant: 'danger',
-              size: 'sm',
-              className: 'mt-4',
-            })}
-          >
-            {leavingLeague ? 'Leaving…' : 'Leave league'}
-          </button>
+          ) : (
+            <>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Leave this league before the draft starts or fixtures are published.
+              </p>
+              {leaveError ? (
+                <p role="alert" className="mt-3 text-sm font-medium text-destructive-text">
+                  {leaveError}
+                </p>
+              ) : null}
+              <button
+                type="button"
+                disabled={leavingLeague}
+                onClick={() => void handleLeaveLeague()}
+                className={buttonStyles({
+                  variant: 'danger',
+                  size: 'sm',
+                  className: 'mt-4',
+                })}
+              >
+                {leavingLeague ? 'Leaving…' : 'Leave league'}
+              </button>
+            </>
+          )}
         </section>
       ) : null}
 

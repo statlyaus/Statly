@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactElement } from 'react';
-import { Check, Copy, LayoutGrid, RotateCcw, Trophy } from 'lucide-react';
+import { ArrowLeft, Check, Copy, LayoutGrid, RotateCcw, Trophy } from 'lucide-react';
 
 import PracticeDraftBoardModal from '@/components/draft/PracticeDraftBoardModal';
 import { ClubSquare } from '@/components/ui/ClubSquare';
@@ -27,6 +27,7 @@ interface PracticeDraftReportCardProps {
   onCloseBoard: () => void;
   onCopiedRecapChange: (copied: boolean) => void;
   onStartDraft: () => void;
+  onBackToSetup: () => void;
 }
 
 export function PracticeDraftReportCard({
@@ -39,6 +40,7 @@ export function PracticeDraftReportCard({
   onCloseBoard,
   onCopiedRecapChange,
   onStartDraft,
+  onBackToSetup,
 }: PracticeDraftReportCardProps): ReactElement {
   const summaries = buildPracticeDraftSummary(draftState);
   const reportCard = buildPracticeDraftReportCard(draftState);
@@ -101,6 +103,10 @@ export function PracticeDraftReportCard({
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={onBackToSetup} className={buttonStyles()}>
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              Back to setup
+            </button>
             <button type="button" onClick={onOpenBoard} className={buttonStyles()}>
               <LayoutGrid className="size-4" aria-hidden="true" />
               Full board
