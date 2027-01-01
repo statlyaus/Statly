@@ -4,7 +4,7 @@ const STEPS = [
   {
     Scene: LadderScene,
     title: 'Paste your ladder',
-    body: 'Statly keeps your team names, coaches and last season’s finishing order. Older results don’t come across.',
+    body: 'Your team names come across. Each team waiting for its coach shows where it finished last season. Older results stay behind.',
   },
   {
     Scene: InviteScene,
@@ -14,7 +14,7 @@ const STEPS = [
   {
     Scene: SquadScene,
     title: 'Paste last season’s squads',
-    body: 'Keeper leagues only. Do it on the Draft tab once your coaches have claimed their teams.',
+    body: 'Keeper leagues only. Set the keepers per team when you create the league, then paste the squads on the Draft tab once your coaches have claimed their teams.',
   },
 ] as const;
 

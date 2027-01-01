@@ -212,7 +212,8 @@ A heading takes one of four sizes from `src/index.css` and never sets its own at
   the trade pages' four sizes in `tradeStory.css`.
 - Every heading is Geist, except in the story collage.
 - Mastheads, posters, social images and the public hero set display lines in lowercase with a full
-  stop. Headings everywhere else are sentence case with no full stop.
+  stop. Headings everywhere else are sentence case with no full stop. That includes the move page's
+  headline, where the logo stands in for the word Statly (`StatlyWordmark size="inline"`).
 - `uppercase` is only for labels and badges, never navigation or group headings.
 - Numerals are tabular. Table numbers are right-aligned, never centred.
 - No display line leaves one word alone on its last line.

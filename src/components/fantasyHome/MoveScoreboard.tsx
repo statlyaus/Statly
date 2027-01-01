@@ -27,8 +27,6 @@ export function MoveScoreboard({
 }) {
   const shown = teams.length > LINES ? teams.slice(0, LINES - 1) : teams;
   const hidden = teams.length - shown.length;
-  // A ladder with only some places numbered would repeat a number, so it is counted down instead.
-  const isRanked = teams.every((team) => team.prevFinishRank !== null);
 
   return (
     <section aria-labelledby="scoreboard-heading" className="ground-white flex flex-col">
@@ -61,7 +59,7 @@ export function MoveScoreboard({
               <tr key={index} className={ROW}>
                 <td className="pl-4 sm:pl-5">
                   <span className="flex items-center gap-3 font-display text-lg font-black tabular-nums sm:gap-4">
-                    <span className="w-6">{isRanked ? team.prevFinishRank : index + 1}</span>
+                    <span className="w-6">{team.prevFinishRank}</span>
                     <SketchTeamJumper place={index} className="w-7" />
                   </span>
                 </td>

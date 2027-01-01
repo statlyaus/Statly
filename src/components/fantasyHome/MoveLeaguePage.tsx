@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useId, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 
+import { StatlyWordmark } from '@/components/brand/StatlyWordmark';
 import { COLUMNS, MoveDraftBoard } from '@/components/fantasyHome/MoveDraftBoard';
 import { MoveScoreboard, SHEET_FOOT, SHEET_HEAD } from '@/components/fantasyHome/MoveScoreboard';
 import { MoveSteps } from '@/components/fantasyHome/MoveSteps';
@@ -44,9 +45,12 @@ export function MoveLeaguePage({ homeHref }: { readonly homeHref: string }) {
   const ladderId = useId();
   const hintId = useId();
   const pasted = parseMigrationPaste(ladder);
+  // A ladder is in finishing order, so places that are missing or repeated are counted down instead.
+  const places = new Set(pasted.map((team) => team.prevFinishRank));
+  const isNumbered = places.size === pasted.length && !places.has(null);
   const pastedHash = encodeMigrationImportHash({
-    teams: pasted.slice(0, MOST_TEAMS).map((team) => ({
-      rank: team.prevFinishRank,
+    teams: pasted.slice(0, MOST_TEAMS).map((team, index) => ({
+      rank: isNumbered ? team.prevFinishRank : index + 1,
       teamName: team.teamName,
       coachName: team.placeholderCoach,
     })),
@@ -59,7 +63,6 @@ export function MoveLeaguePage({ homeHref }: { readonly homeHref: string }) {
   const importHash = isSample ? '' : pastedHash;
   const registerHref = `${REGISTER_HREF}${importHash}`;
   const signInHref = `${SIGN_IN_HREF}${importHash}`;
-  const createLabel = isSample ? 'Create your league' : `Create this ${teams.length}-team league`;
 
   return (
     <div data-product="fantasy" className="flex min-h-dvh flex-col bg-muted text-foreground">
@@ -77,12 +80,8 @@ export function MoveLeaguePage({ homeHref }: { readonly homeHref: string }) {
         <section aria-labelledby="move-heading" className="ground-cobalt">
           <div className="mx-auto max-w-6xl px-4 pt-10 pb-12 sm:px-6 lg:px-10 lg:pt-14 lg:pb-16">
             <h1 id="move-heading" className="heading-hub">
-              bring your league to statly.
+              Bring your league to <StatlyWordmark size="inline" />
             </h1>
-            <p className="mt-4 max-w-3xl text-base leading-relaxed text-pretty sm:text-lg">
-              Paste your ladder and your teams and coaches are already in the league when you create
-              it.
-            </p>
 
             <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-6 lg:mt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
               <div className="ground-white flex flex-col">
@@ -117,7 +116,7 @@ export function MoveLeaguePage({ homeHref }: { readonly homeHref: string }) {
                       'w-full max-sm:px-3'
                     )}
                   >
-                    {createLabel}
+                    Create your league
                     <ArrowRight className="size-5" aria-hidden="true" />
                   </Link>
                 </div>
@@ -167,7 +166,7 @@ export function MoveLeaguePage({ homeHref }: { readonly homeHref: string }) {
                 className: 'mt-10 max-sm:w-full',
               })}
             >
-              {createLabel}
+              Create your league
               <ArrowRight className="size-5" aria-hidden="true" />
             </Link>
           </section>

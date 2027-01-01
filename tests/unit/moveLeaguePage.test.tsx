@@ -16,7 +16,7 @@ const pasteLadder = (text: string) =>
   });
 const createLinks = () =>
   within(screen.getByRole('main')).getAllByRole('link', {
-    name: /^(Create your league|Create this \d+-team league)$/,
+    name: 'Create your league',
   });
 
 describe('the page for leagues moving to Statly', () => {
@@ -26,11 +26,14 @@ describe('the page for leagues moving to Statly', () => {
 
   it('opens on a sample league and links to sign-up with no teams to import', () => {
     render(<MoveLeaguePage homeHref="/" />);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName(
+      'Bring your league to statly'
+    );
     expect(screen.getByRole('region', { name: 'Sample league' })).toHaveTextContent('8 teams');
     for (const link of createLinks()) {
       expect(link).toHaveAttribute('href', '/register?next=%2Fleagues%2Fnew');
     }
-    expect(screen.getByText(/Older results don’t come across/)).toBeVisible();
+    expect(screen.getByText(/Older results stay behind/)).toBeVisible();
     expect(screen.getByRole('region', { name: 'Sample league' })).toHaveTextContent(
       'Price for all 8 teams$0'
     );
@@ -87,7 +90,6 @@ describe('the page for leagues moving to Statly', () => {
     expect(sheet).toHaveTextContent('and 9 more');
     expect(screen.getByText(/up to 18 teams/)).toBeVisible();
     expect(screen.getByText(/These are your first 8 teams/)).toBeVisible();
-    for (const link of createLinks()) expect(link).toHaveTextContent('Create this 18-team league');
   });
 
   it('lets the visitor make two draft picks, with the snake coming back to them', () => {
@@ -121,9 +123,17 @@ describe('the page for leagues moving to Statly', () => {
     expect(screen.getByRole('heading', { name: 'Third Man Up to pick' })).toHaveFocus();
   });
 
-  it('counts a part-numbered ladder down instead of repeating a place', () => {
+  it('counts down a ladder without places, and sends the places it shows', () => {
     render(<MoveLeaguePage homeHref="/" />);
+    const places = () => {
+      const { hash } = new URL(createLinks()[0]!.getAttribute('href')!, 'https://statly.test');
+      return decodeMigrationImportHash(hash)?.slots.map((slot) => slot.prevFinishRank);
+    };
+    pasteLadder('Ballers - Lachie\nThird Man - Tommo\nSpooners - Bazza');
+    expect(places()).toEqual([1, 2, 3]);
+
     pasteLadder('Ballers - Lachie\n1. Third Man - Tommo\nSpooners - Bazza');
+    expect(places()).toEqual([1, 2, 3]);
     const rows = within(screen.getByRole('region', { name: 'Your league' })).getAllByRole('row');
     expect(rows.slice(1).map((row) => within(row).getAllByRole('cell')[0]!.textContent)).toEqual([
       '1',

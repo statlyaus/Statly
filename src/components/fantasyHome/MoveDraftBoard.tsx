@@ -1,3 +1,4 @@
+// cspell:words Bontempelli Cluggage Connor Daicos Georgiades Kysaiah Larkey Naughton Newcombe Redman Rozee Serong Sheezel Xerri
 'use client';
 
 import { useRef, useState } from 'react';
