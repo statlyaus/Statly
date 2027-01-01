@@ -16,8 +16,8 @@ import ModularDashboard, {
   leagueStatusLabel,
   matchupResultLine,
 } from '@/components/dashboard/ModularDashboard';
-import { TeamCard } from '@/components/dashboard/DashboardCards';
-import { closestCategories } from '@/components/dashboard/dashboardModel';
+import { LeagueCard } from '@/components/dashboard/LeagueCard';
+import { categoriesBySide, leadLeagueId, streakLabel } from '@/components/dashboard/dashboardModel';
 import { formatLeagueTime } from '@/lib/leagueTime';
 
 const now = new Date('2026-09-26T10:00:00.000Z');
@@ -32,7 +32,6 @@ function league(overrides: Partial<ManagerHomeLeague> = {}): ManagerHomeLeague {
     maxTeams: 10,
     logoUrl: null,
     timeZone: 'Australia/Melbourne',
-    seasonLabel: '2026 Season',
     status: { kind: 'season_setup' },
     record: null,
     matchup: null,
@@ -91,6 +90,16 @@ describe('buildNeedsYou', () => {
         (item) => item.title
       )
     ).toEqual(['Your draft has not started']);
+  });
+
+  it('asks you to prepare for a draft only in its last week', () => {
+    const titles = (startsAt: string) =>
+      buildNeedsYou(
+        [league({ status: { kind: 'draft_scheduled', draftId: 'd', startsAt } })],
+        now
+      ).map((item) => item.title);
+    expect(titles('2026-10-03T10:00:00.000Z')).toEqual(['Prepare for your draft']);
+    expect(titles('2026-10-03T10:01:00.000Z')).toEqual([]);
   });
 
   it('ignores drafts that have no start time or already started', () => {
@@ -250,7 +259,7 @@ describe('ModularDashboard', () => {
           league({
             status: { kind: 'round_live', roundLabel: 'Round 4', endsAt: null },
             record: { wins: 2, losses: 1, draws: 0, rank: 3, teams: 10 },
-            form: ['W', 'L'],
+            form: ['W', 'W', 'L'],
             matchup: {
               roundLabel: 'Round 4',
               status: 'live',
@@ -258,7 +267,11 @@ describe('ModularDashboard', () => {
               endsAt: null,
               yourCategoryWins: 5,
               opponentCategoryWins: 4,
-              opponent: { teamName: 'Hard Ball Gets', logoUrl: null },
+              opponent: {
+                teamName: 'Hard Ball Gets',
+                logoUrl: null,
+                record: { wins: 3, losses: 0, draws: 0, rank: 1, teams: 10 },
+              },
               categories: [
                 {
                   key: 'goals',
@@ -285,22 +298,20 @@ describe('ModularDashboard', () => {
 
     render(<ModularDashboard user={user} />);
 
-    const card = await screen.findByRole('article', { name: 'Ball Magnets' });
-    expect(within(card).getByText('2–1')).toBeVisible();
-    expect(within(card).getByText('3rd of 10')).toBeVisible();
-    expect(within(card).getByLabelText('You lead by 1 category. 5 categories to 4.')).toBeVisible();
+    const card = await screen.findByRole('article', { name: 'Friday Night League' });
+    expect(within(card).getByText('2–1 · 3rd · Won 2')).toBeVisible();
+    expect(within(card).getByText('3–0 · 1st')).toBeVisible();
+    expect(within(card).getByText('You lead by 1 category')).toHaveTextContent(
+      'You lead by 1 category, 5 categories to 4'
+    );
     expect(within(card).getByText('Goals: won')).toBeInTheDocument();
-    expect(
-      within(card).getByRole('list', { name: 'Last results, most recent first' })
-    ).toHaveTextContent(/W.*won.*L.*lost/);
     expect(within(card).getByText('Tackles: lost')).toBeInTheDocument();
-    const boxScore = within(card).getByRole('table', { name: /Round 4 category box score/ });
-    expect(
-      within(boxScore).getByRole('row', { name: /You 12 \(won Goals\) 61/ })
-    ).toBeInTheDocument();
-    expect(
-      within(boxScore).getByRole('row', { name: /Opp 9 70 \(won Tackles\)/ })
-    ).toBeInTheDocument();
+    const [goals, tackles] = within(
+      within(card).getByRole('list', { name: 'Categories' })
+    ).getAllByRole('listitem');
+    expect(within(goals).getByText('W')).toBeVisible();
+    expect(within(tackles).getByText('L')).toBeVisible();
+    expect(within(card).queryByRole('table')).toBeNull();
     expect(within(card).getByRole('link', { name: 'Match centre' })).toHaveAttribute(
       'href',
       '/leagues/league-1?tab=matchups'
@@ -331,7 +342,7 @@ describe('ModularDashboard', () => {
 
     render(<ModularDashboard user={user} />);
 
-    const card = await screen.findByRole('article', { name: 'Ball Magnets' });
+    const card = await screen.findByRole('article', { name: 'Friday Night League' });
     const liveBadge = within(card)
       .getAllByText('Draft live')
       .find((element) => element.classList.contains('uppercase'));
@@ -382,7 +393,7 @@ describe('ModularDashboard', () => {
     });
     render(<ModularDashboard user={user} />);
 
-    const card = await screen.findByRole('article', { name: 'Ball Magnets' });
+    const card = await screen.findByRole('article', { name: 'Friday Night League' });
     expect(within(card).getByRole('link', { name })).toHaveAttribute(
       'href',
       '/leagues/league-1?tab=draft'
@@ -390,7 +401,7 @@ describe('ModularDashboard', () => {
     expect(screen.queryByRole('link', { name: /Open (draft )?lobby/ })).toBeNull();
   });
 
-  it('shows pre-draft countdown, fill progress, invite action and categories for a scheduled draft', async () => {
+  it('shows pre-draft countdown, fill progress and invite action for a scheduled draft', async () => {
     fetchJsonMock.mockResolvedValue({
       success: true,
       data: {
@@ -407,20 +418,6 @@ describe('ModularDashboard', () => {
               draftId: 'draft-1',
               startsAt: '2026-10-03T10:00:00.000Z',
             },
-            draftSettings: {
-              draftType: 'SNAKE',
-              pickSeconds: 90,
-              rosterSize: 22,
-              scoringMode: 'H2H_EACH_CATEGORY',
-            },
-            members: [
-              { teamName: 'Ball Magnets', logoUrl: null, draftSlot: 4, isYou: true },
-              { teamName: 'Hard Ball Gets', logoUrl: null, draftSlot: 1, isYou: false },
-            ],
-            categories: [
-              { key: 'goals', label: 'Goals', shortLabel: 'G' },
-              { key: 'tackles', label: 'Tackles', shortLabel: 'T' },
-            ],
           }),
         ],
       },
@@ -428,7 +425,7 @@ describe('ModularDashboard', () => {
 
     render(<ModularDashboard user={user} />);
 
-    const card = await screen.findByRole('article', { name: 'Ball Magnets' });
+    const card = await screen.findByRole('article', { name: 'Friday Night League' });
     expect(within(card).getByText('7d 0h')).toBeVisible();
     expect(within(card).getByRole('progressbar', { name: 'League fill progress' })).toHaveAttribute(
       'aria-valuenow',
@@ -443,16 +440,56 @@ describe('ModularDashboard', () => {
       'href',
       '/drafts/practice?leagueId=league-1'
     );
-    const shortcuts = within(card).getByRole('navigation', { name: 'Ball Magnets shortcuts' });
-    expect(within(shortcuts).getByRole('link', { name: 'Players' })).toHaveAttribute(
+    const shortcuts = within(card).getByRole('navigation', {
+      name: 'Friday Night League shortcuts',
+    });
+    expect(within(shortcuts).getAllByRole('link')).toHaveLength(2);
+    expect(within(card).getByRole('link', { name: 'Friday Night League' })).toHaveAttribute(
       'href',
-      '/leagues/league-1?tab=players'
+      '/leagues/league-1'
     );
-    expect(within(shortcuts).getByRole('link', { name: 'Draft' })).toHaveAttribute(
-      'href',
-      '/leagues/league-1?tab=draft'
+  });
+
+  it('shows a ladder and activity for one league, and for none of several', () => {
+    const ladder = [
+      {
+        position: 1,
+        teamName: 'Ball Magnets',
+        logoUrl: null,
+        wins: 2,
+        losses: 1,
+        draws: 0,
+        categoryWins: 15,
+        categoryLosses: 12,
+        isYou: true,
+      },
+    ];
+    const recentActivity = [
+      {
+        id: 'a1',
+        content: 'Ball Magnets claimed Errol Gulden from waivers.',
+        createdAt: now.toISOString(),
+        involvesYourTeam: true,
+        involvesOpponent: false,
+      },
+    ];
+    const first = league({ ladder, recentActivity });
+    const home = (leagues: ManagerHomeLeague[]) => ({ generatedAt: now.toISOString(), leagues });
+
+    const { unmount } = render(<ModularDashboard user={user} initialHome={home([first])} />);
+    expect(screen.getByRole('region', { name: 'Ladder' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'League activity' })).toBeVisible();
+    unmount();
+
+    render(
+      <ModularDashboard
+        user={user}
+        initialHome={home([first, league({ leagueId: 'league-2', leagueName: 'Uni Mates' })])}
+      />
     );
-    expect(within(card).getByText('2 categories')).toBeVisible();
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+    expect(screen.queryByRole('region', { name: 'Ladder' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'League activity' })).toBeNull();
   });
 
   it('filters league activity down to items involving your team or opponent', async () => {
@@ -498,7 +535,7 @@ describe('ModularDashboard', () => {
     expect(within(activity).queryByText(/Isaac Heeney/)).not.toBeInTheDocument();
   });
 
-  it('links to all teams when more than six have joined and surfaces clipboard failures', async () => {
+  it('says so when the invite link could not be copied', async () => {
     const writeText = vi.fn().mockRejectedValue(new Error('denied'));
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText },
@@ -519,12 +556,6 @@ describe('ModularDashboard', () => {
               draftId: 'draft-1',
               startsAt: '2026-10-03T10:00:00.000Z',
             },
-            members: Array.from({ length: 8 }, (_, index) => ({
-              teamName: `Team ${index + 1}`,
-              logoUrl: null,
-              draftSlot: index + 1,
-              isYou: index === 0,
-            })),
           }),
         ],
       },
@@ -532,12 +563,7 @@ describe('ModularDashboard', () => {
 
     render(<ModularDashboard user={user} />);
 
-    const card = await screen.findByRole('article', { name: 'Ball Magnets' });
-    expect(within(card).getByRole('link', { name: 'View all 8 teams' })).toHaveAttribute(
-      'href',
-      '/leagues/league-1?tab=teams'
-    );
-
+    const card = await screen.findByRole('article', { name: 'Friday Night League' });
     fireEvent.click(within(card).getByRole('button', { name: 'Copy invite link' }));
     expect(
       await within(card).findByText('Could not copy invite link. Open Teams to copy it manually.')
@@ -546,7 +572,7 @@ describe('ModularDashboard', () => {
 
   it('offers no invite, and says so, once no more teams can join', () => {
     render(
-      <TeamCard
+      <LeagueCard
         league={league({
           memberCount: 4,
           maxTeams: 12,
@@ -557,8 +583,7 @@ describe('ModularDashboard', () => {
       />
     );
 
-    expect(screen.getByText('No more teams can join')).toBeVisible();
-    expect(screen.queryByText(/left to fill/)).not.toBeInTheDocument();
+    expect(screen.getByText(/No more teams can join/)).toBeVisible();
     expect(screen.queryByRole('button', { name: /invite link/i })).not.toBeInTheDocument();
   });
 
@@ -588,7 +613,7 @@ describe('ModularDashboard', () => {
     it('says the link was copied until three seconds after the last press', async () => {
       const writeText = vi.fn().mockResolvedValue(undefined);
       setClipboard({ writeText });
-      render(<TeamCard league={inviteLeague} now={now} />);
+      render(<LeagueCard league={inviteLeague} now={now} />);
 
       await pressCopy();
       expect(writeText).toHaveBeenCalledWith(expect.stringContaining('CODE123'));
@@ -606,7 +631,7 @@ describe('ModularDashboard', () => {
       setClipboard(undefined);
       const execCommand = vi.fn(() => true);
       Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true });
-      render(<TeamCard league={inviteLeague} now={now} />);
+      render(<LeagueCard league={inviteLeague} now={now} />);
 
       await pressCopy();
       expect(execCommand).toHaveBeenCalledWith('copy');
@@ -631,15 +656,15 @@ describe('ModularDashboard', () => {
     it('shows the new home, and keeps it on screen when a later refresh fails', async () => {
       fetchJsonMock.mockReset().mockResolvedValueOnce(homeWith('Ball Magnets'));
       await act(async () => void render(<ModularDashboard user={user} />));
-      expect(screen.getByRole('article', { name: 'Ball Magnets' })).toBeVisible();
+      expect(screen.getByText('Ball Magnets')).toBeVisible();
 
       fetchJsonMock.mockResolvedValueOnce(homeWith('Sherrin Sharks'));
       await act(() => vi.advanceTimersByTimeAsync(60_000));
-      expect(screen.getByRole('article', { name: 'Sherrin Sharks' })).toBeVisible();
+      expect(screen.getByText('Sherrin Sharks')).toBeVisible();
 
       fetchJsonMock.mockRejectedValueOnce(new Error('offline'));
       await act(() => vi.advanceTimersByTimeAsync(60_000));
-      expect(screen.getByRole('article', { name: 'Sherrin Sharks' })).toBeVisible();
+      expect(screen.getByText('Sherrin Sharks')).toBeVisible();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
       expect(fetchJsonMock).toHaveBeenCalledTimes(3);
@@ -654,37 +679,187 @@ describe('ModularDashboard', () => {
     });
   });
 
-  it('signs closestCategories margins from the category result for reverse stats', () => {
-    const result = closestCategories({
+  it.each([
+    [{ kind: 'draft_live', draftId: 'd', currentPick: 12, totalPicks: 220 }, 'Pick 12', 'of 220'],
+    [{ kind: 'draft_paused', draftId: 'd' }, 'Paused', 'draft'],
+    [{ kind: 'draft_scheduled', draftId: null, startsAt: null }, 'Not set', 'draft date'],
+    [
+      { kind: 'draft_scheduled', draftId: 'd', startsAt: '2026-09-01T00:00:00.000Z' },
+      'Overdue',
+      'draft start',
+    ],
+  ] as const)(
+    'puts the draft on the board in place of an opponent (%o)',
+    (status, value, label) => {
+      render(<LeagueCard league={league({ status })} now={now} />);
+      expect(screen.getByText(value)).toBeVisible();
+      expect(screen.getByText(label)).toBeVisible();
+    }
+  );
+
+  it('shows no score before a matchup starts or when it did not load', () => {
+    const matchup = {
+      roundLabel: 'Round 4',
+      startsAt: null,
+      endsAt: null,
+      yourCategoryWins: 0,
+      opponentCategoryWins: 0,
+      opponent: { teamName: 'Hard Ball Gets', logoUrl: null, record: null },
+      categories: [],
+    };
+    const status = { kind: 'round_live', roundLabel: 'Round 4', endsAt: null } as const;
+    const { rerender } = render(
+      <LeagueCard
+        league={league({ status, matchup: { ...matchup, status: 'scheduled' } })}
+        now={now}
+      />
+    );
+    expect(screen.getByText('Not started')).toBeVisible();
+    expect(screen.queryByText('0')).toBeNull();
+
+    rerender(
+      <LeagueCard
+        league={league({ status, matchup: { ...matchup, status: 'live', scoreUnavailable: true } })}
+        now={now}
+      />
+    );
+    expect(screen.getByText('Score didn’t load')).toBeVisible();
+    expect(screen.queryByText('0')).toBeNull();
+  });
+
+  it('gives a round date its own line on a phone, clear of the league name', () => {
+    const { rerender } = render(
+      <LeagueCard
+        league={league({
+          status: {
+            kind: 'round_upcoming',
+            roundLabel: 'Round 22',
+            startsAt: '2026-10-03T09:30:00.000Z',
+          },
+        })}
+        now={now}
+      />
+    );
+    const header = () => screen.getByRole('heading', { level: 3 }).parentElement;
+    expect(header()).toHaveTextContent(/Round 22 starts Sat/);
+    expect(header()).toHaveClass('max-md:flex-col');
+
+    rerender(<LeagueCard league={league()} now={now} />);
+    expect(header()).not.toHaveClass('max-md:flex-col');
+  });
+
+  it('puts no category on a side when both teams forfeited', () => {
+    render(
+      <LeagueCard
+        league={league({
+          status: { kind: 'season_complete' },
+          matchup: {
+            roundLabel: 'Round 4',
+            status: 'final',
+            startsAt: null,
+            endsAt: null,
+            yourCategoryWins: 0,
+            opponentCategoryWins: 0,
+            forfeit: 'both',
+            opponent: { teamName: 'Hard Ball Gets', logoUrl: null, record: null },
+            categories: [
+              {
+                key: 'goals',
+                label: 'Goals',
+                shortLabel: 'G',
+                result: 'lost',
+                yourValue: 0,
+                opponentValue: 0,
+              },
+            ],
+          },
+        })}
+        now={now}
+      />
+    );
+    expect(screen.getByText('Both teams lost by forfeit')).toBeVisible();
+    expect(screen.queryByRole('list', { name: 'Categories' })).toBeNull();
+  });
+
+  it('gives the bye, and the gap between seasons, their own half of the board', () => {
+    const record = { wins: 9, losses: 2, draws: 0, rank: 3, teams: 10 };
+    const { rerender } = render(
+      <LeagueCard
+        league={league({
+          status: { kind: 'round_live', roundLabel: 'Round 4', endsAt: null },
+          matchup: {
+            roundLabel: 'Round 4',
+            status: 'live',
+            startsAt: null,
+            endsAt: null,
+            yourCategoryWins: 0,
+            opponentCategoryWins: 0,
+            opponent: null,
+            categories: [],
+          },
+        })}
+        now={now}
+      />
+    );
+    expect(screen.getByText('Bye')).toBeVisible();
+
+    rerender(
+      <LeagueCard league={league({ status: { kind: 'season_complete' }, record })} now={now} />
+    );
+    expect(screen.getByText('3rd')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Ladder' })).toHaveAttribute(
+      'href',
+      '/leagues/league-1?tab=standings'
+    );
+  });
+});
+
+describe('the card model', () => {
+  it('orders categories yours, level, then theirs', () => {
+    const category = (shortLabel: string, result: 'won' | 'lost' | 'drawn') => ({
+      key: 'goals' as const,
+      label: shortLabel,
+      shortLabel,
+      result,
+      yourValue: 1,
+      opponentValue: 1,
+    });
+    const sorted = categoriesBySide({
       roundLabel: 'Round 4',
       status: 'live',
       startsAt: null,
       endsAt: null,
-      yourCategoryWins: 1,
-      opponentCategoryWins: 0,
-      opponent: { teamName: 'Opp FC', logoUrl: null },
+      yourCategoryWins: 2,
+      opponentCategoryWins: 1,
+      opponent: null,
       categories: [
-        {
-          key: 'turnovers' as never,
-          label: 'Turnovers',
-          shortLabel: 'TO',
-          result: 'won',
-          yourValue: 5,
-          opponentValue: 8,
-        },
-        {
-          key: 'goals',
-          label: 'Goals',
-          shortLabel: 'G',
-          result: 'drawn',
-          yourValue: 10,
-          opponentValue: 10,
-        },
+        category('T', 'lost'),
+        category('G', 'won'),
+        category('CM', 'drawn'),
+        category('CP', 'won'),
       ],
     });
-    expect(result).toEqual([
-      { key: 'goals', shortLabel: 'G', label: 'Goals', marginText: 'Tied', result: 'drawn' },
-      { key: 'turnovers', shortLabel: 'TO', label: 'Turnovers', marginText: '+3', result: 'won' },
-    ]);
+    expect(sorted.map((item) => item.shortLabel)).toEqual(['G', 'CP', 'CM', 'T']);
+  });
+
+  it('names a run of two or more results, and says when it may be longer', () => {
+    expect(streakLabel([])).toBeNull();
+    expect(streakLabel(['W', 'L'])).toBeNull();
+    expect(streakLabel(['L', 'L', 'W'])).toBe('Lost 2');
+    expect(streakLabel(['W', 'W', 'W', 'W', 'W'])).toBe('Won 5+');
+  });
+
+  it('gives the primary button to a live draft, and to no card once the season is on', () => {
+    const live = league({
+      leagueId: 'live',
+      status: { kind: 'round_live', roundLabel: 'Round 1', endsAt: null },
+    });
+    const drafting = league({
+      leagueId: 'drafting',
+      status: { kind: 'draft_live', draftId: 'd', currentPick: 1, totalPicks: 2 },
+    });
+    expect(leadLeagueId([live, drafting])).toBe('drafting');
+    expect(leadLeagueId([live])).toBeNull();
+    expect(leadLeagueId([])).toBeNull();
   });
 });

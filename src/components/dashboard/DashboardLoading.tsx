@@ -19,17 +19,9 @@ export default function DashboardLoading() {
             </div>
           </div>
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-            <div className="grid items-start gap-5 xl:grid-cols-2">
-              <div className="h-56 animate-pulse motion-reduce:animate-none border border-border bg-card p-6">
-                <div className="h-5 w-2/5 bg-muted" />
-                <div className="mt-4 h-4 w-3/5 bg-muted" />
-                <div className="mt-6 h-20 w-full bg-muted" />
-              </div>
-              <div className="h-56 animate-pulse motion-reduce:animate-none border border-border bg-card p-6">
-                <div className="h-5 w-2/5 bg-muted" />
-                <div className="mt-4 h-4 w-3/5 bg-muted" />
-                <div className="mt-6 h-20 w-full bg-muted" />
-              </div>
+            <div className="grid gap-5">
+              <div className="h-60 animate-pulse motion-reduce:animate-none rounded-cut border border-border bg-card" />
+              <div className="h-60 animate-pulse motion-reduce:animate-none rounded-cut border border-border bg-card" />
             </div>
             <div className="h-56 animate-pulse motion-reduce:animate-none border border-border bg-card p-6">
               <div className="h-5 w-1/2 bg-muted" />

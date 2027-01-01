@@ -145,9 +145,9 @@ describe('lockups: same size in a row', () => {
     expect(read('src/components/dashboard/ModularDashboard.tsx')).not.toContain(
       'grid items-start gap-5 xl:grid-cols-2'
     );
-    const source = read('src/components/dashboard/DashboardCards.tsx');
+    const source = read('src/components/dashboard/LeagueCard.tsx');
     expect(source).toContain('flex h-full flex-col overflow-hidden');
-    expect(source).toContain('mt-auto grid auto-cols-fr');
+    expect(source).toContain('<div className="flex-1">');
   });
 
   it('the trade roster Next button and the league switcher are 44px at every width', () => {

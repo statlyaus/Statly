@@ -154,7 +154,6 @@ describe('loadManagerHome', () => {
         memberCount: 2,
         maxTeams: 10,
         timeZone: 'Australia/Melbourne',
-        seasonLabel: '2026 Season',
         status: { kind: 'draft_scheduled', draftId: null, startsAt: '2026-10-03T09:30:00.000Z' },
         record: null,
         matchup: null,
@@ -165,20 +164,6 @@ describe('loadManagerHome', () => {
         pendingWaiverClaims: 0,
         inviteCode: null,
         yourDraftSlot: null,
-        categories: [
-          { key: 'goals', label: 'Goals', shortLabel: 'G' },
-          { key: 'tackles', label: 'Tackles', shortLabel: 'T' },
-        ],
-        draftSettings: {
-          draftType: 'SNAKE',
-          pickSeconds: 90,
-          rosterSize: 22,
-          scoringMode: 'H2H_EACH_CATEGORY',
-        },
-        members: [
-          { teamName: 'Ball Magnets', logoUrl: null, draftSlot: null, isYou: true },
-          { teamName: 'Hard Ball Gets', logoUrl: null, draftSlot: null, isYou: false },
-        ],
         recentActivity: [],
       },
     ]);
@@ -188,7 +173,7 @@ describe('loadManagerHome', () => {
     expect(client.leagueStanding.findMany).not.toHaveBeenCalled();
   });
 
-  it("shows pick numbers from the draft's order, and none before there is one", async () => {
+  it("shows your pick number from the draft's order, and none before there is one", async () => {
     const members = [
       member('member-1', 'Ball Magnets', { draftSlot: 1 }),
       member('member-2', 'Hard Ball Gets', { draftSlot: 2 }),
@@ -198,15 +183,15 @@ describe('loadManagerHome', () => {
         memberships: [membership({ draftSlot: 1, league: { drafts, members } })],
       });
       const [league] = (await loadManagerHome({ userId: 'user-1', now }, client as never)).leagues;
-      return [league?.yourDraftSlot, league?.members?.map((item) => item.draftSlot)];
+      return league?.yourDraftSlot;
     };
 
-    expect(await slots([])).toEqual([null, [null, null]]);
+    expect(await slots([])).toBeNull();
     const orders = [
       { memberId: 'member-1', slot: 2 },
       { memberId: 'member-2', slot: 1 },
     ];
-    expect(await slots([{ id: 'd', status: 'SCHEDULED', orders }])).toEqual([2, [2, 1]]);
+    expect(await slots([{ id: 'd', status: 'SCHEDULED', orders }])).toBe(2);
   });
 
   it.each([
@@ -529,7 +514,11 @@ describe('loadManagerHome', () => {
       status: 'live',
       yourCategoryWins: 2,
       opponentCategoryWins: 0,
-      opponent: { teamName: 'Hard Ball Gets', logoUrl: null },
+      opponent: {
+        teamName: 'Hard Ball Gets',
+        logoUrl: null,
+        record: { wins: 3, losses: 0, draws: 0, rank: 1, teams: 2 },
+      },
       categories: [
         { key: 'goals', shortLabel: 'G', result: 'won', yourValue: 7, opponentValue: 4 },
         { key: 'tackles', shortLabel: 'T', result: 'won', yourValue: 31, opponentValue: 20 },

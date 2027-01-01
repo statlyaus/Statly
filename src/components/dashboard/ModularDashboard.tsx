@@ -20,11 +20,12 @@ import {
   NeedsYouRail,
   RailSection,
   SecondaryLink,
-  TeamCard,
 } from '@/components/dashboard/DashboardCards';
+import { LeagueCard } from '@/components/dashboard/LeagueCard';
 import { LeagueActivityRail } from '@/components/dashboard/LeagueActivityRail';
 import {
   buildNeedsYou,
+  leadLeagueId,
   leagueStatusLabel,
   matchupResultLine,
   sortLeagues,
@@ -57,9 +58,6 @@ function LadderRail({ league }: { league: ManagerHomeLeague }) {
   const rows = league.ladder;
   return (
     <RailSection id={`ladder-${league.leagueId}`} title="Ladder">
-      <p className="border-b border-border px-4 py-2 text-xs text-muted-foreground">
-        {league.leagueName}
-      </p>
       <table className={cn(tableStyles.table, 'table-fixed')}>
         <caption className="sr-only">{league.leagueName} ladder</caption>
         <colgroup>
@@ -142,7 +140,7 @@ function LadderRail({ league }: { league: ManagerHomeLeague }) {
                   className={cn(
                     tableStyles.td,
                     tableStyles.number,
-                    'px-3 py-0 text-muted-foreground max-md:whitespace-nowrap max-md:pl-0'
+                    'whitespace-nowrap py-0 pl-0 pr-3 text-muted-foreground'
                   )}
                 >
                   {row.categoryWins}–{row.categoryLosses}
@@ -249,9 +247,9 @@ export default function ModularDashboard({
       ? new Date(new Date(state.home.generatedAt).getTime() + clockOffsetMs)
       : new Date(0);
   const needsYou = state.kind === 'ready' ? buildNeedsYou(leagues, generatedAt) : [];
-  const ladderLeague = leagues.find((league) => league.ladder && league.ladder.length > 0) ?? null;
-  const activityLeague =
-    leagues.find((league) => (league.recentActivity?.length ?? 0) > 0) ?? leagues[0] ?? null;
+  const leadId = leadLeagueId(leagues);
+  // One league's ladder beside several leagues' cards would be a league the page picked for you.
+  const onlyLeague = leagues.length === 1 ? leagues[0] : null;
 
   return (
     <div className="min-h-screen bg-muted">
@@ -270,17 +268,9 @@ export default function ModularDashboard({
           <div role="status" aria-busy="true" className="space-y-4">
             <p className="text-sm text-muted-foreground">Loading your leagues…</p>
             <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-              <div className="grid gap-5 xl:grid-cols-2">
-                <div className="h-56 animate-pulse motion-reduce:animate-none border border-border bg-card p-6">
-                  <div className="h-5 w-2/5 bg-muted" />
-                  <div className="mt-4 h-4 w-3/5 bg-muted" />
-                  <div className="mt-6 h-20 w-full bg-muted" />
-                </div>
-                <div className="h-56 animate-pulse motion-reduce:animate-none border border-border bg-card p-6">
-                  <div className="h-5 w-2/5 bg-muted" />
-                  <div className="mt-4 h-4 w-3/5 bg-muted" />
-                  <div className="mt-6 h-20 w-full bg-muted" />
-                </div>
+              <div className="grid gap-5">
+                <div className="h-60 animate-pulse motion-reduce:animate-none rounded-cut border border-border bg-card" />
+                <div className="h-60 animate-pulse motion-reduce:animate-none rounded-cut border border-border bg-card" />
               </div>
               <div className="h-56 animate-pulse motion-reduce:animate-none border border-border bg-card p-6">
                 <div className="h-5 w-1/2 bg-muted" />
@@ -348,19 +338,28 @@ export default function ModularDashboard({
               <h2 id="leagues-heading" className="sr-only">
                 My teams
               </h2>
-              <div className={leagues.length === 1 ? 'grid gap-5' : 'grid gap-5 xl:grid-cols-2'}>
+              <div className={leagues.length === 1 ? 'grid gap-5' : 'grid gap-5 2xl:grid-cols-2'}>
                 {leagues.map((league) => (
-                  <TeamCard key={league.leagueId} league={league} now={generatedAt} />
+                  <LeagueCard
+                    key={league.leagueId}
+                    league={league}
+                    now={generatedAt}
+                    lead={league.leagueId === leadId}
+                  />
                 ))}
               </div>
+              {onlyLeague ? (
+                <div className="mt-5">
+                  <LadderRail league={onlyLeague} />
+                </div>
+              ) : null}
             </section>
             <div className="flex flex-col gap-5 lg:col-start-2 lg:row-start-1">
               <div className={needsYou.length > 0 ? 'max-md:hidden' : undefined}>
                 <NeedsYouRail items={needsYou} />
               </div>
-              {ladderLeague ? <LadderRail league={ladderLeague} /> : null}
-              {activityLeague ? (
-                <LeagueActivityRail key={activityLeague.leagueId} league={activityLeague} />
+              {onlyLeague && (onlyLeague.recentActivity?.length ?? 0) > 0 ? (
+                <LeagueActivityRail league={onlyLeague} />
               ) : null}
             </div>
           </div>

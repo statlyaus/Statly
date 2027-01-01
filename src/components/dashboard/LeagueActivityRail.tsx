@@ -20,7 +20,10 @@ export function LeagueActivityRail({ league }: { league: ManagerHomeLeague }) {
   const headingId = `activity-${league.leagueId}`;
 
   return (
-    <section aria-labelledby={headingId} className="overflow-hidden border border-border bg-card">
+    <section
+      aria-labelledby={headingId}
+      className="overflow-hidden rounded-cut border border-border bg-card"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
         <h2 id={headingId} className="heading-card text-foreground">
           League activity
@@ -38,7 +41,7 @@ export function LeagueActivityRail({ league }: { league: ManagerHomeLeague }) {
             type="button"
             aria-pressed={filter === 'all'}
             onClick={() => setFilter('all')}
-            className={chipStyles({ picked: filter === 'all' })}
+            className={chipStyles({ picked: filter === 'all', tone: 'ink' })}
           >
             All ({events.length})
           </button>
@@ -46,7 +49,7 @@ export function LeagueActivityRail({ league }: { league: ManagerHomeLeague }) {
             type="button"
             aria-pressed={filter === 'yours'}
             onClick={() => setFilter('yours')}
-            className={chipStyles({ picked: filter === 'yours' })}
+            className={chipStyles({ picked: filter === 'yours', tone: 'ink' })}
           >
             Your team ({relevantEvents.length})
           </button>
@@ -69,7 +72,7 @@ export function LeagueActivityRail({ league }: { league: ManagerHomeLeague }) {
                       {presentation.label}
                     </span>
                     {event.involvesYourTeam ? (
-                      <span className={badgeStyles({ tone: 'warning', size: 'xs' })}>
+                      <span className={badgeStyles({ tone: 'neutral', size: 'xs' })}>
                         Your team
                       </span>
                     ) : null}

@@ -2,6 +2,8 @@ import { lineupHref } from '@/components/league/roundChoice';
 import { formatLeagueTime } from '@/lib/leagueTime';
 import { viewerForfeitLine } from '@/lib/leagues/forfeit';
 import type {
+  CategoryResult,
+  FormResult,
   ManagerHomeLeague,
   ManagerHomeLeagueStatus,
   ManagerHomeMatchup,
@@ -63,6 +65,9 @@ export function matchupResultLine(matchup: ManagerHomeMatchup): string {
   }
   return diff > 0 ? `You lead by ${margin}` : diff < 0 ? `You trail by ${margin}` : 'Level';
 }
+
+/** A draft further off than this is on its card's countdown, and is not yet a job for today. */
+const DRAFT_SOON_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Rank the real, actionable decisions across every league. Nothing here is estimated. */
 export function buildNeedsYou(leagues: ManagerHomeLeague[], now: Date): NeedsYouItem[] {
@@ -135,7 +140,8 @@ export function buildNeedsYou(leagues: ManagerHomeLeague[], now: Date): NeedsYou
     if (
       status.kind === 'draft_scheduled' &&
       status.startsAt &&
-      new Date(status.startsAt).getTime() > now.getTime()
+      new Date(status.startsAt).getTime() > now.getTime() &&
+      new Date(status.startsAt).getTime() - now.getTime() <= DRAFT_SOON_MS
     ) {
       items.push({
         key: `${league.leagueId}:draft-scheduled`,
@@ -193,6 +199,14 @@ export function sortLeagues(leagues: ManagerHomeLeague[]): ManagerHomeLeague[] {
   return [...leagues].sort((a, b) => statusOrder[a.status.kind] - statusOrder[b.status.kind]);
 }
 
+/** The card with the page's one primary button: a live draft, else a league at the top still to draft. */
+export function leadLeagueId(sorted: ManagerHomeLeague[]): string | null {
+  const live = sorted.find((league) => league.status.kind === 'draft_live');
+  if (live) return live.leagueId;
+  const first = sorted[0];
+  return first?.status.kind.startsWith('draft_') ? first.leagueId : null;
+}
+
 /** Human countdown for an upcoming timestamp, e.g. "47d 18h" or "2h 14m". Null if in the past. */
 export function formatCountdown(isoDate: string | null, now: Date): string | null {
   if (!isoDate) return null;
@@ -209,73 +223,21 @@ export function formatCountdown(isoDate: string | null, now: Date): string | nul
   return `${Math.max(1, minutes)}m`;
 }
 
-export function formatDraftType(draftType: string): string {
-  switch (draftType) {
-    case 'SNAKE':
-      return 'Snake';
-    case 'LINEAR':
-      return 'Linear';
-    case 'AUCTION':
-      return 'Auction';
-    default:
-      return draftType;
-  }
+const sideOrder: Record<CategoryResult, number> = { won: 0, drawn: 1, pending: 1, lost: 2 };
+
+/** The matchup's categories with yours first, level ones in the middle and theirs last. */
+export function categoriesBySide(matchup: ManagerHomeMatchup): ManagerHomeMatchup['categories'] {
+  return [...matchup.categories].sort((a, b) => sideOrder[a.result] - sideOrder[b.result]);
 }
 
-export function formatScoringMode(scoringMode: string): string {
-  switch (scoringMode) {
-    case 'H2H_EACH_CATEGORY':
-      return 'Each category';
-    case 'H2H_MOST_CATEGORIES':
-      return 'Most categories';
-    default:
-      return scoringMode;
-  }
-}
+const streakVerb: Record<FormResult, string> = { W: 'Won', L: 'Lost', D: 'Drew' };
+/** The server sends at most this many past results, so a run that fills them may be longer. */
+const FORM_LENGTH = 5;
 
-export interface ClosestCategorySummary {
-  key: string;
-  shortLabel: string;
-  label: string;
-  marginText: string;
-  result: 'won' | 'lost' | 'drawn';
-}
-
-/** Return up to three drawn or tightest categories in a live matchup so managers see swing cats. */
-export function closestCategories(matchup: ManagerHomeMatchup): ClosestCategorySummary[] {
-  if (matchup.status !== 'live') return [];
-  const scored = matchup.categories.filter(
-    (category): category is typeof category & { yourValue: number; opponentValue: number } =>
-      category.yourValue !== null &&
-      category.opponentValue !== null &&
-      category.result !== 'pending'
-  );
-  if (scored.length === 0) return [];
-
-  return [...scored]
-    .sort((a, b) => {
-      const diffA = Math.abs(a.yourValue - a.opponentValue);
-      const diffB = Math.abs(b.yourValue - b.opponentValue);
-      const normA = diffA / Math.max(Math.abs(a.yourValue), Math.abs(a.opponentValue), 1);
-      const normB = diffB / Math.max(Math.abs(b.yourValue), Math.abs(b.opponentValue), 1);
-      return normA - normB;
-    })
-    .slice(0, 3)
-    .map((category) => {
-      const absDiff = Math.abs(category.yourValue - category.opponentValue);
-      const rounded = Number.isInteger(absDiff) ? absDiff : Number(absDiff.toFixed(1));
-      const marginText =
-        category.result === 'drawn'
-          ? 'Tied'
-          : category.result === 'won'
-            ? `+${rounded}`
-            : `-${rounded}`;
-      return {
-        key: category.key,
-        shortLabel: category.shortLabel,
-        label: category.label,
-        marginText,
-        result: category.result as 'won' | 'lost' | 'drawn',
-      };
-    });
+/** The current run of results, e.g. "Won 2". Null for a single result, which is not a run. */
+export function streakLabel(form: FormResult[]): string | null {
+  const end = form.findIndex((result) => result !== form[0]);
+  const length = end === -1 ? form.length : end;
+  if (length < 2) return null;
+  return `${streakVerb[form[0]]} ${length}${length === FORM_LENGTH ? '+' : ''}`;
 }
