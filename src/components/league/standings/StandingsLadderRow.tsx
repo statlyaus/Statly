@@ -11,7 +11,7 @@ import {
   type StandingsData,
   type StandingsTeam,
 } from './standingsFormat';
-import { FinalsChance, FormChips, Movement } from './StandingsBits';
+import { FinalsChance, FormChips, Movement, YouTag } from './StandingsBits';
 import { CategoryBar } from './StandingsLadderParts';
 
 /** One team's ladder row; the team button opens its results below. */
@@ -22,6 +22,7 @@ export function StandingsLadderRow({
   hasOdds,
   isOpen,
   onToggle,
+  className,
 }: {
   team: StandingsTeam;
   data: StandingsData;
@@ -29,6 +30,7 @@ export function StandingsLadderRow({
   hasOdds: boolean;
   isOpen: boolean;
   onToggle: () => void;
+  className?: string;
 }) {
   const isYou = team.memberId === data.viewerMemberId;
   const rowBg = isYou ? 'ground-sun' : 'bg-card';
@@ -37,11 +39,11 @@ export function StandingsLadderRow({
   return (
     <tr
       aria-label={`${team.rank}. ${team.teamName}${isYou ? ' (your team)' : ''}`}
-      className={cn(tableStyles.row, 'h-14', rowBg)}
+      className={cn(tableStyles.row, 'h-11', rowBg, className)}
     >
       <td className={cn(tableStyles.td, 'sticky left-0 z-10 py-0 pl-4 pr-2', rowBg)}>
         <span className="flex items-center gap-2">
-          <span className="w-6 text-right font-sans text-lg font-bold tabular-nums text-foreground">
+          <span className="w-6 text-right font-medium tabular-nums text-foreground">
             {team.rank}
           </span>
           <Movement value={team.movement} />
@@ -50,7 +52,7 @@ export function StandingsLadderRow({
       <td
         className={cn(
           tableStyles.td,
-          'sticky left-[5.5rem] z-10 py-1.5 pl-0 pr-2 shadow-[1px_0_0_0_var(--border)]',
+          'sticky left-[5.5rem] z-10 py-0 pl-0 pr-2 shadow-[1px_0_0_0_var(--border)]',
           rowBg
         )}
       >
@@ -69,15 +71,12 @@ export function StandingsLadderRow({
             logoUrl={team.teamLogoUrl}
             logoFraming={team.teamLogoFraming}
             size="sm"
+            side="plain"
           />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
               <span className="truncate font-semibold text-foreground">{team.teamName}</span>
-              {isYou ? (
-                <span className="shrink-0 rounded-sm bg-product-accent px-1 text-[0.6875rem] font-bold leading-4 text-product-accent-foreground">
-                  YOU
-                </span>
-              ) : null}
+              {isYou ? <YouTag /> : null}
             </span>
           </span>
           <DisclosureChevron open={isOpen} className="text-muted-foreground" />
@@ -121,14 +120,6 @@ export function StandingsLadderRow({
       <td className={cn(tableStyles.td, 'px-3 py-0')}>
         {team.upcoming ? (
           <span className="flex min-w-0 items-center gap-2">
-            {opponent ? (
-              <TeamMark
-                teamName={opponent.teamName}
-                logoUrl={opponent.teamLogoUrl}
-                logoFraming={opponent.teamLogoFraming}
-                size="sm"
-              />
-            ) : null}
             <span className="min-w-0">
               <span className="block truncate text-foreground">
                 {opponent ? `v ${opponent.teamName}` : 'Bye'}

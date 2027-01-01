@@ -4,13 +4,12 @@ import { focusInset } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 import { formatChance } from './raceFormat';
-import { FinalsDivider, FormChips, Movement, OpenSpotName } from './StandingsBits';
+import { FINALS_LINE, FormChips, Movement, YouTag } from './StandingsBits';
 import {
   formatGamesBack,
   formatPct,
   formatRecord,
   formatStreak,
-  openSpotsOf,
   type StandingsData,
   type StandingsTeam,
 } from './standingsFormat';
@@ -50,20 +49,23 @@ export function StandingsPhoneLadder({
           const isOpen = expanded === team.memberId;
           const detailId = `standings-phone-detail-${team.memberId}`;
           return (
-            <li key={team.memberId}>
+            <li
+              key={team.memberId}
+              className={cn(team.rank === data.finalsTeams && FINALS_LINE, 'last:border-b-0')}
+            >
               <button
                 type="button"
                 aria-expanded={isOpen}
                 aria-controls={detailId}
                 onClick={() => onToggle(team.memberId)}
                 className={cn(
-                  'flex min-h-14 w-full items-center px-3 py-2 text-left text-sm',
+                  'flex min-h-12 w-full items-center px-3 py-2 text-left text-sm',
                   focusInset,
                   isYou && 'ground-sun'
                 )}
               >
                 <span className="flex w-[3.75rem] shrink-0 items-center gap-1.5">
-                  <span className="w-5 text-right text-lg font-bold tabular-nums text-foreground">
+                  <span className="w-5 text-right font-medium tabular-nums text-foreground">
                     {team.rank}
                   </span>
                   <Movement value={team.movement} />
@@ -73,17 +75,14 @@ export function StandingsPhoneLadder({
                   logoUrl={team.teamLogoUrl}
                   logoFraming={team.teamLogoFraming}
                   size="sm"
+                  side="plain"
                 />
                 <span className="min-w-0 flex-1 px-2">
                   <span className="flex flex-wrap items-center gap-x-1.5">
                     <span className="min-w-0 break-words font-semibold leading-tight text-foreground">
                       {team.teamName}
                     </span>
-                    {isYou ? (
-                      <span className="shrink-0 rounded-sm bg-product-accent px-1 text-[0.6875rem] font-bold leading-4 text-product-accent-foreground">
-                        YOU
-                      </span>
-                    ) : null}
+                    {isYou ? <YouTag /> : null}
                   </span>
                   {team.finals ? (
                     <span className="block text-xs tabular-nums text-muted-foreground">
@@ -102,27 +101,9 @@ export function StandingsPhoneLadder({
                   <StandingsTeamDetail team={team} leagueId={leagueId} teamsById={teamsById} />
                 </div>
               ) : null}
-              {data.finalsTeams > 0 && team.rank === data.finalsTeams ? (
-                <FinalsDivider className="h-8 border-t border-border px-3" />
-              ) : null}
             </li>
           );
         })}
-        {openSpotsOf(data).map((spot) => (
-          <li key={spot.rank}>
-            <div className="flex min-h-14 items-center px-3 py-2">
-              <span className="w-[3.75rem] shrink-0">
-                <span className="block w-5 text-right text-lg font-bold tabular-nums text-muted-foreground">
-                  {spot.rank}
-                </span>
-              </span>
-              <OpenSpotName spot={spot} />
-            </div>
-            {spot.rank === data.finalsTeams ? (
-              <FinalsDivider className="h-8 border-t border-border px-3" />
-            ) : null}
-          </li>
-        ))}
       </ol>
     </div>
   );

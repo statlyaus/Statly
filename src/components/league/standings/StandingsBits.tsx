@@ -4,29 +4,9 @@ import { ResultChip } from '@/components/scores/MatchupScore';
 import { badgeStyles } from '@/components/ui/controlStyles';
 
 import { formatChance } from './raceFormat';
-import { RESULT_TO_CHIP, type LadderSpot, type StandingsTeam } from './standingsFormat';
+import { RESULT_TO_CHIP, type StandingsTeam } from './standingsFormat';
 
 /** Pieces shared by the Standings ladder, the Overview ladder and the Race view. */
-
-/** An empty logo square beside "Open spot", or the imported team that holds the place. */
-export function OpenSpotName({ spot }: { spot: LadderSpot }): React.JSX.Element {
-  return (
-    <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground sm:gap-2.5">
-      <span
-        aria-hidden="true"
-        className="size-7 shrink-0 rounded border border-dashed border-muted-foreground"
-      />
-      {spot.teamName ? (
-        <span className="min-w-0">
-          <span className="block break-words font-semibold leading-tight">{spot.teamName}</span>
-          <span className="block text-xs">Not claimed yet</span>
-        </span>
-      ) : (
-        'Open spot'
-      )}
-    </span>
-  );
-}
 
 export function Movement({ value }: { value: number | null }): React.JSX.Element {
   if (value === null || value === 0) {
@@ -99,6 +79,28 @@ export function FinalsChance({ finals }: { finals: StandingsTeam['finals'] }): R
         />
       </span>
     </span>
+  );
+}
+
+/** The cobalt line under the last finals place; `FinalsKey` says what it is. */
+export const FINALS_LINE = 'border-b-2 border-b-primary';
+
+/** Marks the viewer's own row. */
+export function YouTag(): React.JSX.Element {
+  return (
+    <span className="shrink-0 rounded-sm bg-product-accent px-1 text-[0.6875rem] font-bold leading-4 text-product-accent-foreground">
+      YOU
+    </span>
+  );
+}
+
+/** What the cobalt line across the ladder means. */
+export function FinalsKey({ teams }: { teams: number }): React.JSX.Element {
+  return (
+    <>
+      <span aria-hidden="true" className="mr-2 inline-block h-0.5 w-5 bg-primary align-middle" />
+      Top {teams} make finals
+    </>
   );
 }
 

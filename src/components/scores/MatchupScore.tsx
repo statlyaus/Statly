@@ -49,13 +49,23 @@ export function TeamMark({
   logoFraming,
   size = 'md',
   side = 'ink',
-}: ScoreTeam & { size?: 'sm' | 'md'; side?: 'cobalt' | 'ink' }) {
+}: ScoreTeam & {
+  size?: 'sm' | 'md';
+  /** `plain` is for a list of teams, where a column of solid squares would outweigh the names. */
+  side?: 'cobalt' | 'ink' | 'plain';
+}) {
   const box =
     size === 'md' ? 'size-10 rounded-md text-sm' : 'size-7 rounded text-[0.6875rem] tracking-tight';
   return (
     <span
       className={`${box} flex shrink-0 items-center justify-center overflow-hidden font-display font-bold leading-none ${
-        logoUrl ? 'bg-muted' : side === 'cobalt' ? 'ground-cobalt' : 'ground-ink'
+        logoUrl
+          ? 'bg-muted'
+          : side === 'plain'
+            ? 'bg-muted text-foreground'
+            : side === 'cobalt'
+              ? 'ground-cobalt'
+              : 'ground-ink'
       }`}
       aria-hidden="true"
     >

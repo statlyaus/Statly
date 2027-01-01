@@ -118,6 +118,16 @@ function Ladder({ data }: { data: StandingsAnswer }) {
                       </Text>
                     ) : null}
                   </View>
+                  <Cell quiet text="0" />
+                  <Cell quiet text="0" />
+                  <Cell quiet text="0" />
+                  {eachCategory ? null : <Cell quiet text="0–0" wide />}
+                  {wide ? (
+                    <>
+                      <Cell quiet text="0.0%" wide />
+                      <Cell quiet text="–" wide />
+                    </>
+                  ) : null}
                 </View>
                 {rank === data.finalsTeams && index < spots.length - 1 ? (
                   <FinalsLine teams={data.finalsTeams} />
@@ -226,17 +236,20 @@ function TeamRow({ team, isYours, eachCategory, wide }: TeamRowProps) {
 function Cell({
   text,
   head = false,
+  quiet = false,
   wide = false,
 }: {
   text: string;
   head?: boolean;
+  /** For a place no team holds. */
+  quiet?: boolean;
   wide?: boolean;
 }) {
   const scale = Math.min(useWindowDimensions().fontScale, maxDenseFontScale);
   return (
     <Text
       variant={head ? 'label' : 'body'}
-      tone={head ? 'secondary' : 'default'}
+      tone={head || quiet ? 'secondary' : 'default'}
       maxFontSizeMultiplier={maxDenseFontScale}
       style={[styles.number, head ? null : styles.figure, { minWidth: (wide ? 67 : 28) * scale }]}
     >

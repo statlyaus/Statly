@@ -43,6 +43,7 @@ const fantasyTables = [
   'src/components/league/overview/LeagueOverviewPanel.tsx',
   'src/components/league/standings/StandingsLadder.tsx',
   'src/components/league/standings/StandingsLadderCompact.tsx',
+  'src/components/league/standings/StandingsPreseason.tsx',
   'src/components/league/standings/StandingsResults.tsx',
   'src/components/league/tools/TeamCategoryProfileTable.tsx',
   'src/components/league/trades/TradeComparisonTable.tsx',

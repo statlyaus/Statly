@@ -7,8 +7,9 @@ import { tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 import { readLadderSort, writeLadderSort } from './standingsAddress';
-import { openSpotsOf, type StandingsData } from './standingsFormat';
-import { FinalsLineRow, OpenSpotRow, SortHeader } from './StandingsLadderParts';
+import type { StandingsData } from './standingsFormat';
+import { SortHeader } from './StandingsLadderParts';
+import { FINALS_LINE, FinalsKey } from './StandingsBits';
 import { StandingsLadderRow } from './StandingsLadderRow';
 import { StandingsPhoneLadder } from './StandingsPhoneLadder';
 import { StandingsTeamDetail } from './StandingsTeamDetail';
@@ -40,7 +41,8 @@ export function StandingsLadder({
       (left, right) => (spec.value(left) - spec.value(right)) * direction || left.rank - right.rank
     );
   }, [data.teams, sort]);
-  const showFinalsLine = sort.key === 'rank' && !sort.flipped && data.finalsTeams > 0;
+  const hasFinalsLine = data.finalsTeams > 0 && data.finalsTeams < data.teams.length;
+  const showFinalsLine = hasFinalsLine && sort.key === 'rank' && !sort.flipped;
   const hasOdds = data.teams.some((team) => team.finals !== null);
   const columnCount = hasOdds ? 10 : 9;
 
@@ -130,6 +132,9 @@ export function StandingsLadder({
           <tbody>
             {rows.map((team) => {
               const isOpen = expanded === team.memberId;
+              // An open row's results stay above the line with it.
+              const finalsLine =
+                showFinalsLine && team.rank === data.finalsTeams ? FINALS_LINE : undefined;
               return (
                 <Fragment key={team.memberId}>
                   <StandingsLadderRow
@@ -138,12 +143,13 @@ export function StandingsLadder({
                     teamsById={teamsById}
                     hasOdds={hasOdds}
                     isOpen={isOpen}
+                    className={isOpen ? undefined : finalsLine}
                     onToggle={() => toggleTeam(team.memberId)}
                   />
                   {isOpen ? (
                     <tr
                       id={`standings-detail-${team.memberId}`}
-                      className={cn(tableStyles.row, 'bg-muted')}
+                      className={cn(tableStyles.row, 'bg-muted', finalsLine)}
                     >
                       <td colSpan={columnCount} className="p-0">
                         <StandingsTeamDetail
@@ -154,29 +160,22 @@ export function StandingsLadder({
                       </td>
                     </tr>
                   ) : null}
-                  {showFinalsLine && team.rank === data.finalsTeams ? (
-                    <FinalsLineRow columnCount={columnCount} />
-                  ) : null}
                 </Fragment>
               );
             })}
-            {openSpotsOf(data).map((spot) => (
-              <Fragment key={spot.rank}>
-                <OpenSpotRow spot={spot} columnCount={columnCount} />
-                {showFinalsLine && spot.rank === data.finalsTeams ? (
-                  <FinalsLineRow columnCount={columnCount} />
-                ) : null}
-              </Fragment>
-            ))}
           </tbody>
         </table>
       </div>
       <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">
-        {showFinalsLine
-          ? `Top ${data.finalsTeams} make finals. `
-          : data.finalsTeams > 0
-            ? 'Sort by ladder position to see the finals line. '
-            : ''}
+        {showFinalsLine ? (
+          <>
+            <FinalsKey teams={data.finalsTeams} />.{' '}
+          </>
+        ) : hasFinalsLine ? (
+          'Sort by ladder position to see the finals line. '
+        ) : (
+          ''
+        )}
         Games back counts a draw as half a game. Categories are all categories won and lost this
         season.{hasOdds ? ' Finals chances simulate the remaining games 5,000 times.' : ''}
       </p>

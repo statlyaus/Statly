@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { StandingsFinalsBracket } from '@/components/league/standings/StandingsFinalsBracket';
 import { StandingsLadder } from '@/components/league/standings/StandingsLadder';
 import { StandingsPastSeasons } from '@/components/league/standings/StandingsPastSeasons';
+import { StandingsPreseason } from '@/components/league/standings/StandingsPreseason';
 import { StandingsRace } from '@/components/league/standings/StandingsRace';
 import { StandingsResults } from '@/components/league/standings/StandingsResults';
 import {
@@ -18,11 +19,13 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { buttonStyles, focusInset } from '@/components/ui/controlStyles';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { ordinal } from '@/lib/formatters';
+import type { League, LeagueMember } from '@/types/leagues';
 
 import { useLiveRefresh } from './useLiveRefresh';
 
 interface LeagueStandingsPanelProps {
-  leagueId: string;
+  league: League;
+  members: readonly LeagueMember[];
   currentUserId?: string;
 }
 
@@ -39,7 +42,12 @@ function scrollTabIntoView(tab: HTMLElement) {
   tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
-export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStandingsPanelProps) {
+export function LeagueStandingsPanel({
+  league,
+  members,
+  currentUserId,
+}: LeagueStandingsPanelProps) {
+  const leagueId = league.id;
   const [data, setData] = useState<StandingsData | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const chosenView = readStandingsView(useSearchParams());
@@ -85,15 +93,16 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
   const view = chosenView === 'past' && !data?.hasPastSeasons ? 'ladder' : chosenView;
   const views = data?.hasPastSeasons ? [...VIEWS, PAST_SEASONS_VIEW] : VIEWS;
   const latestCompleted = data?.completedRounds.at(-1) ?? null;
+  const isPreseason = Boolean(data && !latestCompleted && !data.liveRound);
   const you = data?.teams.find((team) => team.memberId === data.viewerMemberId) ?? null;
   const summary = data
     ? [
         latestCompleted ? `After round ${latestCompleted}` : 'No rounds completed yet',
-        data.openSpots?.length
-          ? `${data.teams.length} of ${data.teams.length + data.openSpots.length} teams joined`
-          : null,
         data.liveRound ? `Round ${data.liveRound} live` : null,
-        data.finalsTeams > 0 ? `Top ${data.finalsTeams} make finals` : null,
+        // The ladder says so itself before the season.
+        data.finalsTeams > 0 && !(isPreseason && view === 'ladder')
+          ? `Top ${data.finalsTeams} make finals`
+          : null,
       ]
         .filter(Boolean)
         .join(' · ')
@@ -108,7 +117,7 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
           </h2>
           <p className="text-sm text-muted-foreground">{summary ?? ' '}</p>
         </div>
-        {you ? (
+        {you && !isPreseason ? (
           <p className="text-sm text-foreground">
             <span className="text-muted-foreground">Your team </span>
             <span className="font-semibold">
@@ -207,7 +216,13 @@ export function LeagueStandingsPanel({ leagueId, currentUserId }: LeagueStanding
             className="border border-border bg-card"
           />
         ) : data ? (
-          view === 'ladder' ? (
+          view === 'ladder' && isPreseason ? (
+            <StandingsPreseason
+              data={data}
+              league={league}
+              managerNames={new Map(members.map(({ id, managerName }) => [id, managerName ?? '']))}
+            />
+          ) : view === 'ladder' ? (
             <StandingsLadder data={data} leagueId={leagueId} />
           ) : view === 'race' ? (
             <StandingsRace data={data} />

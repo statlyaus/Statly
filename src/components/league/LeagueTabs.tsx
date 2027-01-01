@@ -228,7 +228,11 @@ export default function LeagueTabs({
             )}
 
             {activeTab === 'standings' && (
-              <LeagueStandingsPanel leagueId={league.id} currentUserId={currentUserId} />
+              <LeagueStandingsPanel
+                league={league}
+                members={members}
+                currentUserId={currentUserId}
+              />
             )}
 
             {activeTab === 'trades' && (
