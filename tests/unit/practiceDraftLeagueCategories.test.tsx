@@ -71,7 +71,7 @@ describe('a practice draft for a league', () => {
       .getAllByRole('columnheader')
       .map((cell) => cell.textContent);
     expect(headers).toEqual([
-      ...['#', 'Player', 'Pos', 'Bye', '2-Cat Z▼', 'G', 'DISP', 'K', 'CG', 'HO', 'Action'],
+      ...['#', 'Player', 'Pos', '2-Cat Z▼', 'G', 'DISP', 'K', 'CG', 'HO', 'Action'],
     ]);
     const firstRow = () => within(table).getAllByRole('row')[1];
     expect(firstRow()).toHaveTextContent('Clean Kicker');

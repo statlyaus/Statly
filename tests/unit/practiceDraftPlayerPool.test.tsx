@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PracticeDraftWorkspace from '@/components/draft/PracticeDraftWorkspace';
 import type { PracticeDraftPlayer } from '@/lib/draft/practiceDraftEngine';
 
-// Each of the table's 80 rows draws its club square once; the room header draws a few of its own.
-const clubSquare = vi.hoisted(() => vi.fn(() => null));
-vi.mock('@/components/ui/ClubSquare', () => ({ ClubSquare: clubSquare }));
+// Each of the table's 80 rows draws its club jumper once; the room header draws a few of its own.
+const sketchClub = vi.hoisted(() => vi.fn(() => null));
+vi.mock('@/components/ui/SketchClub', () => ({ SketchClub: sketchClub }));
 
 const POSITIONS = ['DEF', 'MID', 'RUC', 'FWD'];
 const players = Array.from({ length: 200 }, (_, index) => ({
@@ -37,10 +37,10 @@ describe('practice draft player pool', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start practice draft' }));
     expect(screen.getByText('60s')).toBeInTheDocument();
 
-    clubSquare.mockClear();
+    sketchClub.mockClear();
     act(() => vi.advanceTimersByTime(1000));
     expect(screen.getByText('59s')).toBeInTheDocument();
-    expect(clubSquare.mock.calls.length).toBeLessThan(80);
+    expect(sketchClub.mock.calls.length).toBeLessThan(80);
 
     fireEvent.click(within(poolRow('Player 5')).getByRole('button', { name: '+Q' }));
     expect(within(poolRow('Player 5')).getByRole('button', { name: 'Queued' })).toBeInTheDocument();
