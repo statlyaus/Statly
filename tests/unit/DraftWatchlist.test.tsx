@@ -160,7 +160,8 @@ describe('DraftWatchlist', () => {
     ]);
   });
 
-  it('disables only queue actions while a queue update is pending', () => {
+  it('takes a queued player back off the queue from the same button', () => {
+    const onToggleQueue = vi.fn();
     render(
       <DraftWatchlist
         players={availablePlayers}
@@ -168,20 +169,18 @@ describe('DraftWatchlist', () => {
         onDraftPlayer={vi.fn()}
         canDraft
         watchlistItems={watchlistItems}
-        onAddToQueue={vi.fn()}
+        queuedPlayerIds={['positive']}
+        onToggleQueue={onToggleQueue}
         onRemoveFromWatchlist={vi.fn()}
-        isQueueMutationPending
       />
     );
 
-    expect(
-      screen.getByRole('button', { name: 'Add Positive Score to draft queue' })
-    ).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Draft Positive Score' })).not.toBeDisabled();
-    expect(
-      screen.getByRole('button', { name: 'Remove Positive Score from watchlist' })
-    ).not.toBeDisabled();
+    const queue = screen.getByRole('button', { name: 'Queue Positive Score' });
+    expect(queue).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(queue);
+    expect(onToggleQueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'positive' }));
   });
+
   it('asks for confirmation before drafting, like the player grid Select', () => {
     const onDraftPlayer = vi.fn();
     render(
@@ -237,13 +236,13 @@ describe('DraftWatchlist', () => {
         onDraftPlayer={vi.fn()}
         canDraft
         watchlistItems={watchlistItems}
-        onAddToQueue={vi.fn()}
+        onToggleQueue={vi.fn()}
         onRemoveFromWatchlist={vi.fn()}
       />
     );
 
     for (const name of [
-      'Add Positive Score to draft queue',
+      'Queue Positive Score',
       'Draft Positive Score',
       'Remove Positive Score from watchlist',
     ]) {

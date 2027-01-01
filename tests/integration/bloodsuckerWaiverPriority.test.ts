@@ -129,13 +129,12 @@ const priorities = async () =>
     })
   ).map((row) => `${row.priority}:${row.memberId}`);
 
-async function claim(userId: string, playerId: string, priority = 1) {
+async function claim(userId: string, playerId: string) {
   await store.submitClaim({
     leagueId: LEAGUE,
     userId,
     teamId: member(userId),
     playerId,
-    priority,
     waiverSettings: { system: 'PRIORITY' },
   });
 }
@@ -195,8 +194,8 @@ describe.sequential('Bloodsucker waiver priority', () => {
     it('wins a contested player, keeps 1 after winning, and wins again in the same run', async () => {
       await completeDraft();
       await claim(EARLY_USER, FREE_1);
-      await claim(SUCKER_USER, FREE_1, 1);
-      await claim(SUCKER_USER, FREE_2, 2);
+      await claim(SUCKER_USER, FREE_1);
+      await claim(SUCKER_USER, FREE_2);
       await claim(LATE_USER, FREE_2);
 
       await runWaivers();

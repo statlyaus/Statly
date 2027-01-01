@@ -62,6 +62,8 @@ export interface TradeOfferDto {
   message: string | null;
   expiresAt: string;
   reviewMode: TradeReviewModeDto;
+  /** The league's review hours when this offer was made, which are the ones it follows. */
+  reviewHours: number;
   reviewEndsAt: string | null;
   vetoThreshold: number;
   vetoCount: number;
@@ -104,6 +106,10 @@ export interface LeagueTradeCentreSnapshot {
   viewerMemberId: string;
   isCommissioner: boolean;
   rules: TradeRulesDto;
+  /** The most players a squad can hold, lineup and bench together. */
+  rosterCapacity: number;
+  /** No trade can be offered, accepted, countered or approved once the league's deadline is past. */
+  deadlinePassed: boolean;
   playerStats: LeaguePlayerStatDatasetDto;
   teams: TradeTeamDto[];
   trades: LeagueTradeDto[];

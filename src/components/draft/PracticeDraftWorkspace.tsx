@@ -3,6 +3,7 @@
 import { useCallback } from 'react';
 
 import PracticeDraftBoardModal from '@/components/draft/PracticeDraftBoardModal';
+import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
 import type { PracticeDraftPlayer, PracticeLeaguePreset } from '@/lib/draft/practiceDraftEngine';
 import type { PositionFilter } from './practice/practiceDraftHelpers';
 import { PracticeDraftPlayerPool } from './practice/PracticeDraftPlayerPool';
@@ -71,55 +72,90 @@ export default function PracticeDraftWorkspace({
   );
   const handleShowMore = useCallback(() => setVisibleLimit((prev) => prev + 80), [setVisibleLimit]);
 
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
+  const startDraft = async () => {
+    if (
+      state.savedActiveDraft &&
+      !(await confirm({
+        title: 'Start a new practice draft?',
+        description: 'You have one you haven’t finished. Starting a new one deletes it.',
+        confirmLabel: 'Start new draft',
+        tone: 'danger',
+      }))
+    ) {
+      return;
+    }
+    state.startDraft();
+  };
+  const resetDraft = async () => {
+    const confirmed = await confirm({
+      title: 'Reset this practice draft?',
+      description: 'Every pick so far is deleted and you go back to setup.',
+      confirmLabel: 'Reset draft',
+      tone: 'danger',
+    });
+    if (confirmed) state.handleResetDraft();
+  };
+
   if (!state.draftState) {
     return (
-      <PracticeDraftSetupView
-        playerCount={players.length}
-        statsSeason={statsSeason}
-        isAuthenticated={isAuthenticated}
-        leaguePresets={leaguePresets}
-        savedActiveDraft={state.savedActiveDraft}
-        savedHistory={state.savedHistory}
-        teamCount={state.teamCount}
-        userSlotChoice={state.userSlotChoice}
-        format={state.format}
-        presetId={state.presetId}
-        customLimits={state.customLimits}
-        selectedLeagueName={state.selectedLeagueName}
-        pickSeconds={state.pickSeconds}
-        botSpeed={state.botSpeed}
-        onSelectPreset={state.selectPreset}
-        onApplyLeaguePreset={state.applyLeaguePreset}
-        onSelectTeamCount={state.handleSelectTeamCount}
-        onSelectUserSlotChoice={state.setUserSlotChoice}
-        onSelectFormat={state.setFormat}
-        onSelectPickSeconds={state.setPickSeconds}
-        onSelectBotSpeed={state.setBotSpeed}
-        onResumeSavedDraft={state.resumeSavedDraft}
-        onDiscardSavedDraft={state.discardSavedDraft}
-        onStartDraft={state.startDraft}
-      />
+      <>
+        {confirmDialog}
+        <PracticeDraftSetupView
+          playerCount={players.length}
+          statsSeason={statsSeason}
+          isAuthenticated={isAuthenticated}
+          leaguePresets={leaguePresets}
+          savedActiveDraft={state.savedActiveDraft}
+          savedHistory={state.savedHistory}
+          finishedDraftId={state.finishedDraftId}
+          teamCount={state.teamCount}
+          userSlotChoice={state.userSlotChoice}
+          format={state.format}
+          presetId={state.presetId}
+          customLimits={state.customLimits}
+          selectedLeagueName={state.selectedLeagueName}
+          pickSeconds={state.pickSeconds}
+          botSpeed={state.botSpeed}
+          onSelectPreset={state.selectPreset}
+          onApplyLeaguePreset={state.applyLeaguePreset}
+          onSelectTeamCount={state.handleSelectTeamCount}
+          onSelectUserSlotChoice={state.setUserSlotChoice}
+          onSelectFormat={state.setFormat}
+          onSelectPickSeconds={state.setPickSeconds}
+          onSelectBotSpeed={state.setBotSpeed}
+          onResumeSavedDraft={state.resumeSavedDraft}
+          onDiscardSavedDraft={state.discardSavedDraft}
+          onOpenFinishedDraft={state.openFinishedDraft}
+          onStartDraft={() => void startDraft()}
+        />
+      </>
     );
   }
 
   if (state.draftState.completed) {
     return (
-      <PracticeDraftReportCard
-        draftState={state.draftState}
-        userTeam={state.userTeam}
-        puntedCategories={state.puntedCategories}
-        boardOpen={state.boardOpen}
-        copiedRecap={state.copiedRecap}
-        onOpenBoard={() => state.setBoardOpen(true)}
-        onCloseBoard={() => state.setBoardOpen(false)}
-        onCopiedRecapChange={state.setCopiedRecap}
-        onStartDraft={state.startDraft}
-      />
+      <>
+        {confirmDialog}
+        <PracticeDraftReportCard
+          draftState={state.draftState}
+          userTeam={state.userTeam}
+          puntedCategories={state.puntedCategories}
+          boardOpen={state.boardOpen}
+          copiedRecap={state.copiedRecap}
+          onOpenBoard={() => state.setBoardOpen(true)}
+          onCloseBoard={() => state.setBoardOpen(false)}
+          onCopiedRecapChange={state.setCopiedRecap}
+          onStartDraft={() => void startDraft()}
+          onBackToSetup={state.closeReport}
+        />
+      </>
     );
   }
 
   return (
     <div className="min-h-screen bg-muted text-foreground">
+      {confirmDialog}
       <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-3 px-3 py-3 sm:px-5 lg:px-6">
         <PracticeDraftRoomHeader
           draftState={state.draftState}
@@ -141,7 +177,7 @@ export default function PracticeDraftWorkspace({
           onUndoLastPick={state.handleUndoLastPick}
           onToggleSound={() => state.setSoundEnabled((prev) => !prev)}
           onTogglePaused={() => state.setPaused((prev) => !prev)}
-          onResetDraft={state.handleResetDraft}
+          onResetDraft={() => void resetDraft()}
           onTogglePuntCategory={state.togglePuntCategory}
           onClearPunts={() => state.setPuntedCategories([])}
           onInspectPlayer={state.setInspectedPlayerId}

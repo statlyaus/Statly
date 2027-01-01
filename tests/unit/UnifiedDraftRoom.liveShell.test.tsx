@@ -25,6 +25,7 @@ const livePickHeaderSpy = vi.hoisted(() => vi.fn());
 const openLeagueSocialSpy = vi.hoisted(() => vi.fn());
 const setLeagueContextSpy = vi.hoisted(() => vi.fn());
 const updateQueueSpy = vi.hoisted(() => vi.fn());
+const toggleWatchlistSpy = vi.hoisted(() => vi.fn());
 const makePickSpy = vi.hoisted(() => vi.fn());
 const dismissPickFeedbackSpy = vi.hoisted(() => vi.fn());
 const forceRefreshSpy = vi.hoisted(() => vi.fn());
@@ -42,7 +43,7 @@ const draftContext = vi.hoisted<{
   selectedCategories: string[];
   categoryDirections: Record<string, 'HIGH_WINS' | 'LOW_WINS'>;
   picksOverride: Array<Record<string, unknown>> | null;
-  watchlistItems: Array<{ playerId: string }>;
+  watchlistItems: Array<{ playerId: string; notes?: string; player?: { name: string } }>;
   isSaving: boolean;
   canMakePick: boolean;
   isYourTurn: boolean;
@@ -169,7 +170,7 @@ vi.mock('@/components/draft/DraftLeftRail', () => ({
 }));
 
 vi.mock('@/components/draft/DraftWatchlist', () => ({
-  default: (props: { isLoading: boolean; isQueueMutationPending: boolean }) => {
+  default: (props: { isLoading: boolean }) => {
     draftWatchlistSpy(props);
     return <div>Watchlist panel</div>;
   },
@@ -205,7 +206,6 @@ vi.mock('@/components/draft/PlayerGrid', () => ({
     players: Array<{ id: string; name: string }>;
     sortBy: string;
     isLoading: boolean;
-    isQueueMutationPending: boolean;
     onInspectedPlayerIdChange?: (playerId: string | null) => void;
   }) => {
     playerGridSpy(props);
@@ -310,7 +310,7 @@ vi.mock('@/contexts/DraftContext', () => ({
     categoryDirections: draftContext.categoryDirections,
     removeFromWatchlist: vi.fn(),
     selectedCategories: draftContext.selectedCategories,
-    toggleWatchlist: vi.fn(),
+    toggleWatchlist: toggleWatchlistSpy,
     updateQueue: updateQueueSpy,
     watchlistItems: draftContext.watchlistItems,
   }),
@@ -326,6 +326,7 @@ describe('UnifiedDraftRoom live shell composition', () => {
     openLeagueSocialSpy.mockClear();
     setLeagueContextSpy.mockClear();
     updateQueueSpy.mockReset();
+    toggleWatchlistSpy.mockReset();
     updateQueueSpy.mockResolvedValue(undefined);
     draftContext.status = 'LIVE';
     draftContext.connectionStatus = 'connected';
@@ -536,16 +537,16 @@ describe('UnifiedDraftRoom live shell composition', () => {
     ]);
   });
 
-  it('keeps draft-action and queue-action pending state independent', () => {
+  it('tells the player lists when a pick is being saved', () => {
     draftContext.isSaving = true;
 
     render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
 
     expect(playerGridSpy.mock.calls.at(-1)?.[0].selection).toEqual(
-      expect.objectContaining({ isLoading: true, isQueueMutationPending: false })
+      expect.objectContaining({ isLoading: true })
     );
     expect(draftWatchlistSpy.mock.calls.at(-1)?.[0]).toEqual(
-      expect.objectContaining({ isLoading: true, isQueueMutationPending: false })
+      expect.objectContaining({ isLoading: true })
     );
   });
 
@@ -582,11 +583,9 @@ describe('UnifiedDraftRoom live shell composition', () => {
     expect(queueStatus).toHaveAttribute('role', 'status');
     expect(queueStatus).not.toContainElement(retryingButton);
     expect(playerGridSpy.mock.calls.at(-1)?.[0].selection.isLoading).toBe(false);
-    expect(playerGridSpy.mock.calls.at(-1)?.[0].selection.isQueueMutationPending).toBe(true);
     expect(draftWatchlistSpy.mock.calls.at(-1)?.[0].isLoading).toBe(false);
-    expect(draftWatchlistSpy.mock.calls.at(-1)?.[0].isQueueMutationPending).toBe(true);
-    expect(updateQueueSpy).toHaveBeenNthCalledWith(1, ['player-1']);
-    expect(updateQueueSpy).toHaveBeenNthCalledWith(2, ['player-1']);
+    expect(updateQueueSpy).toHaveBeenNthCalledWith(1, ['player-1'], []);
+    expect(updateQueueSpy).toHaveBeenNthCalledWith(2, ['player-1'], []);
 
     await act(async () => {
       resolveRetry?.();
@@ -597,8 +596,46 @@ describe('UnifiedDraftRoom live shell composition', () => {
     expect(dismissButton).toBe(retryButton);
     expect(dismissButton).toHaveFocus();
     expect(screen.getByText('Queue saved.')).toHaveAttribute('role', 'status');
-    expect(playerGridSpy.mock.calls.at(-1)?.[0].selection.isQueueMutationPending).toBe(false);
-    expect(draftWatchlistSpy.mock.calls.at(-1)?.[0].isQueueMutationPending).toBe(false);
+  });
+
+  it('says when a watchlist change did not save, and tries the same change again', async () => {
+    const user = userEvent.setup();
+    toggleWatchlistSpy.mockRejectedValueOnce(new Error('Offline'));
+    render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
+
+    act(() => {
+      playerGridSpy.mock.calls
+        .at(-1)?.[0]
+        .actions.onToggleWatchlist({ id: 'player-1', name: 'Caleb Daniel' });
+    });
+    expect(await screen.findByRole('alert', { name: 'Watchlist status' })).toHaveTextContent(
+      'Watchlist not updated. Check your connection and try again.'
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(toggleWatchlistSpy.mock.calls).toEqual([['player-1'], ['player-1']]);
+    expect(screen.queryByRole('alert', { name: 'Watchlist status' })).not.toBeInTheDocument();
+  });
+
+  it('asks before taking off a watched player who has a note', async () => {
+    const user = userEvent.setup();
+    draftContext.watchlistItems = [
+      { playerId: 'player-1', notes: 'Kick-outs', player: { name: 'Caleb Daniel' } },
+    ];
+    render(<UnifiedDraftRoom draftId="draft-1" userId="statly-dev-tester" />);
+    const remove = () =>
+      act(() => void draftWatchlistSpy.mock.calls.at(-1)?.[0].onRemoveFromWatchlist('player-1'));
+
+    remove();
+    expect(
+      screen.getByRole('alertdialog', { name: 'Take Caleb Daniel off your watchlist?' })
+    ).toHaveTextContent('This also deletes your note.');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(toggleWatchlistSpy).not.toHaveBeenCalled();
+
+    remove();
+    await user.click(screen.getByRole('button', { name: 'Take off watchlist' }));
+    expect(toggleWatchlistSpy).toHaveBeenCalledWith('player-1');
   });
 
   it('keeps desktop and mobile pick feed content ids unique when the mobile feed is open', () => {

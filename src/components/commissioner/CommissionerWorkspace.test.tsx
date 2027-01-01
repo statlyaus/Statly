@@ -105,7 +105,9 @@ describe('CommissionerWorkspace', () => {
     expect(mocks.fetchApi).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Make co-commissioner' }));
 
-    expect(await screen.findByText('Alpha FC is now a co-commissioner.')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByText('Alpha FC is now a co-commissioner.')).toHaveFocus()
+    );
     expect(mocks.fetchApi).toHaveBeenLastCalledWith('leagues/league-1/members', {
       method: 'POST',
       body: JSON.stringify({
@@ -233,6 +235,7 @@ describe('CommissionerWorkspace', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Only the league owner can transfer ownership.'
     );
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
     expect(mocks.refresh).not.toHaveBeenCalled();
   });
 

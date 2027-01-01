@@ -2,7 +2,7 @@
 
 import { ArrowLeft, Link as LinkIcon, Lock, Megaphone, MessageSquare, Pin } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { alertStyles, buttonStyles, focusOutline } from '@/components/ui/controlStyles';
 import { formatLeagueTime } from '@/lib/leagueTime';
@@ -95,9 +95,13 @@ export default function PostThread({
   const [replying, setReplying] = useState(false);
   const [moderating, setModerating] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const muted = Boolean(mutedUntil && new Date(mutedUntil).getTime() > Date.now());
 
   const canEditOwn = canPublish && !muted;
+
+  // The row that was pressed left the screen with the list.
+  useEffect(() => headingRef.current?.focus(), []);
 
   async function handleReply(body: string, idempotencyKey: string): Promise<void> {
     setReplying(true);
@@ -216,7 +220,9 @@ export default function PostThread({
           ) : null}
           <h2
             id="social-thread-heading"
-            className="heading-section mt-3 text-foreground break-words"
+            ref={headingRef}
+            tabIndex={-1}
+            className="heading-section mt-3 text-foreground break-words outline-none"
           >
             {post.title}
           </h2>

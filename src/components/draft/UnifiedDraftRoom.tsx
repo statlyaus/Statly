@@ -32,6 +32,7 @@ import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 
 import { BloodsuckerDrawPanel } from '@/components/league/bloodsucker/BloodsuckerDrawPanel';
 
+import { ClockSoundButton } from './ClockSoundButton';
 import ConnectionStatus from './ConnectionStatus';
 import { DraftComingUp } from './DraftComingUp';
 import DraftControls from './DraftControls';
@@ -51,11 +52,14 @@ import {
   DraftRoomLoadingScreen,
   DraftRoomNotFoundScreen,
   DraftStartFeedbackBanner,
+  WatchlistFeedbackBanner,
 } from './DraftRoomBanners';
 
 import { PickStatusBanner } from './PickStatusBanner';
+import { useConfirmUnwatch } from './useConfirmUnwatch';
 import { useDraftBoardStaleness } from './useDraftBoardStaleness';
 import { useDraftQueueActions } from './useDraftQueueActions';
+import { useTurnAlerts } from './useTurnAlerts';
 import {
   buildRosterSlots,
   filterDraftPlayers,
@@ -188,27 +192,58 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
   );
 
   const {
+    queuePlayerIds,
     isQueueMutationPending,
     queueMutationFeedback,
     queueAnnouncement,
-    handleAddToQueue,
-    handleAddWatchlistPlayerToQueue,
+    handleToggleQueue,
     handleQueueUpdate,
     handleRetryQueueUpdate,
     dismissQueueFeedback,
-  } = useDraftQueueActions({ updateQueue, queue: me?.queue, playersList });
+  } = useDraftQueueActions({ updateQueue, queue: me?.queue ?? NO_PLAYER_IDS });
 
-  const queuePlayerIds = me?.queue || NO_PLAYER_IDS;
+  const { soundEnabled, toggleSound, playPickAlert } = useTurnAlerts(
+    draft.isYourTurn && draft.draft?.status === 'LIVE'
+  );
 
-  const handleToggleWatchlist = useCallback(
-    async (player: DraftPlayer) => {
-      try {
-        await toggleWatchlist(player.id);
-      } catch (error) {
-        console.error('Failed to toggle watchlist:', error);
+  // The watchlist change that did not save, kept for Try again. A failed one is undone, so making it
+  // again is the same change.
+  const [failedWatchlistChange, setFailedWatchlistChange] = useState<(() => Promise<void>) | null>(
+    null
+  );
+  const changeWatchlist = useCallback(async (change: () => Promise<void>) => {
+    setFailedWatchlistChange(null);
+    try {
+      await change();
+    } catch {
+      setFailedWatchlistChange(() => change);
+    }
+  }, []);
+
+  const { confirmUnwatch, confirmUnwatchDialog } = useConfirmUnwatch();
+  // Read when a button is pressed, so a watch or a note does not redraw every player row.
+  const watchlistItemsRef = useRef(watchlistItems);
+  watchlistItemsRef.current = watchlistItems;
+  const toggleWatched = useCallback(
+    async (playerId: string, playerName: string | undefined) => {
+      const note = watchlistItemsRef.current.find((item) => item.playerId === playerId)?.notes;
+      if (await confirmUnwatch(playerName ?? 'this player', note)) {
+        await changeWatchlist(() => toggleWatchlist(playerId));
       }
     },
-    [toggleWatchlist]
+    [changeWatchlist, confirmUnwatch, toggleWatchlist]
+  );
+  const handleToggleWatchlist = useCallback(
+    (player: DraftPlayer) => void toggleWatched(player.id, player.name),
+    [toggleWatched]
+  );
+  const handleRemoveFromWatchlist = useCallback(
+    (playerId: string) =>
+      toggleWatched(
+        playerId,
+        watchlistItemsRef.current.find((item) => item.playerId === playerId)?.player?.name
+      ),
+    [toggleWatched]
   );
 
   // Memoized feed props (perf + stability)
@@ -468,12 +503,11 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
       canDraft={canMakePick}
       hasSpot={hasSpot}
       watchlistItems={watchlistItems}
-      onAddToQueue={handleAddWatchlistPlayerToQueue}
+      onToggleQueue={handleToggleQueue}
       queuedPlayerIds={queuePlayerIds}
       pendingWatchlistPlayerIds={draft.pendingWatchlistPlayerIds}
-      onRemoveFromWatchlist={draft.removeFromWatchlist}
+      onRemoveFromWatchlist={handleRemoveFromWatchlist}
       isLoading={draft.isSaving}
-      isQueueMutationPending={isQueueMutationPending}
       onInspectPlayer={setInspectedPlayerId}
       comparedPlayerIds={comparedPlayerIds}
       onToggleCompare={handleToggleComparedPlayer}
@@ -488,6 +522,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
     timePerPick,
     isYourTurn: Boolean(draft.isYourTurn),
     yourSlot,
+    onAudioAlert: playPickAlert,
     canMakePick,
     onMakeOverduePick: isOwner ? draft.forceAutoPick : undefined,
   };
@@ -507,7 +542,6 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
       notesByPlayerId,
       pendingWatchlistPlayerIds: draft.pendingWatchlistPlayerIds,
       isLoading: draft.isSaving,
-      isQueueMutationPending,
     },
     filters: {
       searchQuery,
@@ -527,7 +561,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
     },
     actions: {
       onPlayerSelect: handlePlayerSelect,
-      onAddToQueue: handleAddToQueue,
+      onToggleQueue: handleToggleQueue,
       onToggleWatchlist: handleToggleWatchlist,
       onSaveWatchlistNote: draft.saveWatchlistNote,
     },
@@ -603,11 +637,19 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
           onDismiss={dismissQueueFeedback}
         />
       ) : null}
+
+      {!isCompletedDraft && failedWatchlistChange ? (
+        <WatchlistFeedbackBanner
+          onRetry={() => void changeWatchlist(failedWatchlistChange)}
+          onDismiss={() => setFailedWatchlistChange(null)}
+        />
+      ) : null}
     </div>
   );
 
   return (
     <DraftErrorBoundary>
+      {confirmUnwatchDialog}
       <div data-draft-room className="ground-stone min-h-[calc(100vh-var(--draft-room-bar))]">
         {/* Connection Status */}
         <ConnectionStatus
@@ -775,6 +817,7 @@ export default function UnifiedDraftRoom({ draftId, userId }: UnifiedDraftRoomPr
 
                 <div className="flex flex-wrap items-center gap-3">
                   {draftBoardButton}
+                  <ClockSoundButton soundEnabled={soundEnabled} onToggle={toggleSound} />
                   {activeDraft.leagueId && activeDraft.status !== 'LIVE' ? (
                     <Link
                       href={`/drafts/practice?leagueId=${encodeURIComponent(String(activeDraft.leagueId))}`}

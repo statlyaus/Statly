@@ -179,9 +179,15 @@ still finishes. There is no per-league auto-pick strategy; an older stored `stra
 Auto-pick records the same command path as a manual pick; it must not write a separate roster
 shortcut. Drafting from the
 watchlist takes the same two steps as the player grid's Select: the first press arms the pick and the
-second confirms it. In the room a manager reorders the queue by dragging a player's grip, or with the
+second confirms it. The player card and the comparison have the same two-step Draft button on the
+coach's turn, and close once the pick is confirmed. In the room a manager reorders the queue by dragging a player's grip, or with the
 up and down buttons in edit mode. The order being saved stays on screen until the save settles, and a
-failed save falls back to the queue the server holds. Shared room snapshots,
+failed save falls back to the queue the server holds. A player's Queue button adds him or takes him
+off, and presses made while a save is under way go in the next one (`useQueueChanges`). A watchlist
+change that fails is undone and the room offers Try again. Taking off a watched player who has a note
+asks first, because the note is deleted with the entry, and so does closing the player card with an
+unsaved note. On the coach's turn the room chimes, again at ten seconds left, and puts "Your pick" in
+the tab title; the mute choice is remembered on that device. Shared room snapshots,
 state broadcasts, and Pub/Sub events never contain queue contents or queue size. The authenticated
 actor-scoped queue and watchlist APIs are the only browser hydration boundaries for that private
 strategy. `DraftPrivateStateService` resolves the active draft member from the authenticated user;
@@ -235,6 +241,8 @@ mid-season bye distribution, and next-pick focus), and launch a league-matched p
 (`/drafts/practice?leagueId=<id>`) directly from the league `Players` tab, `Draft` tab, or pre-draft lobby.
 That practice draft values players by the league's own categories, with a lowest-wins category counted in
 reverse (`scorePracticePool`); with no league it keeps `PRACTICE_NINE_CATEGORIES`.
+An unfinished practice draft and the last finished one are kept in the browser, so the first can be
+resumed and the second's report opened again from setup.
 Before a commissioner creates the active season's draft, the league
 `Players` tab still serves the full multi-year research board; once the active season's draft exists
 and is not `COMPLETED`, its Watchlist and Queue actions write to the same authenticated
@@ -503,6 +511,14 @@ the League row lock and checks the transaction window again under it, so a claim
 either commits first and is cancelled by it, or is refused (409); a league another writer holds for
 more than 8 seconds answers 503. The waiver run settles only claims of the season that is active once
 it holds that lock.
+
+A coach can change their own pending claims on the Waivers tab through
+`POST /api/leagues/[id]/waivers/update`: who a claim drops, and in a rolling priority league the order
+their claims are taken in (`details.priority`; a new claim goes last). In a FAAB league the higher bid
+is taken first. A change keeps the claim's bid and the run that decides it. It takes the League row
+lock, writes only claims still pending, and is refused (409) while a waiver run holds its lease, since
+the run has already read the claims, and when the order sent is not exactly the pending claims. A
+commissioner can cancel another coach's claim but not change it.
 
 Claims validate membership, league settings, player availability, optional drop ownership, roster
 capacity, and priority/FAAB rules at the server boundary. Roster capacity is the league's

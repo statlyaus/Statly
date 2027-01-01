@@ -403,7 +403,6 @@ describe('a postponed match that leaves round 1 open behind later rounds', () =>
       teamId: ANA,
       playerId: id('freePlayed'),
       dropPlayerId: id('anaPlayed'),
-      priority: 1,
       waiverSettings: { system: 'PRIORITY' },
     });
     await prisma.teamAction.updateMany({

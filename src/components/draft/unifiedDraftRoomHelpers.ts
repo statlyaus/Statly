@@ -17,7 +17,7 @@ export interface RosterSlotFillItem {
 }
 
 export type QueueMutationFeedback =
-  { kind: 'error'; message: string; retryQueue: string[] } | { kind: 'success'; message: string };
+  { kind: 'error'; message: string } | { kind: 'success'; message: string };
 
 export function filterDraftPlayers(
   players: DraftPlayer[],

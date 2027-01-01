@@ -12,6 +12,7 @@ import {
   type CompetitionSettingsPanelProps,
   type CompetitionSnapshot,
   type FixtureDraft,
+  type FixtureSwap,
 } from './competitionSettingsModel';
 import { useReportUnsaved } from './useReportUnsaved';
 
@@ -19,6 +20,14 @@ const LOAD_FAILED = 'Competition settings did not load. Try again in a few minut
 /** A failure can come after the write, so it never says that nothing was saved. */
 const CHANGE_UNCONFIRMED =
   'We cannot confirm your change was saved. Reload the page to check, then try again.';
+
+/** What a change to the deadline or one fixture came to, shown beside the button that made it. */
+export interface CompetitionResult {
+  /** `deadline`, `round-<round>` or the key of the fixture row. */
+  at: string;
+  text: string;
+  isError: boolean;
+}
 
 /** Every row the fixture editor can show: what is saved, with any unsaved change over it. */
 function buildFixtureDrafts(
@@ -64,6 +73,7 @@ export function useCompetitionSettings({
   const [savedRules, setSavedRules] = useState<CompetitionRules | null>(null);
   const [excludedRounds, setExcludedRounds] = useState('');
   const [message, setMessage] = useState<string | null>(null);
+  const [result, setResult] = useState<CompetitionResult | null>(null);
   const [isFetching, setIsFetching] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [fallbackRound, setFallbackRound] = useState('');
@@ -160,6 +170,7 @@ export function useCompetitionSettings({
     setIsSaving(false);
     setLoaded(null);
     setFixtureEdits({});
+    setResult(null);
     void loadSnapshot();
     return () => {
       loadAbortControllerRef.current?.abort();
@@ -171,16 +182,19 @@ export function useCompetitionSettings({
 
   /**
    * Sends one change to the competition endpoint. A newer change or a reload aborts this one, and
-   * only the latest change may report a message or clear the saving state.
+   * only the latest change may report a message or clear the saving state. A failure shows at `at`,
+   * or above the rules without one.
    */
   async function mutate({
     method,
     body,
     readError = (payload) => payload.error,
+    at,
     onSaved,
   }: {
     method: 'PUT' | 'POST' | 'PATCH';
     body: unknown;
+    at?: string;
     readError?: (payload: CompetitionMutationResponse) => string | undefined;
     onSaved: (payload: CompetitionMutationResponse) => void | Promise<void>;
   }) {
@@ -190,6 +204,7 @@ export function useCompetitionSettings({
     mutationAbortControllerRef.current?.abort();
     mutationAbortControllerRef.current = controller;
     setMessage(null);
+    setResult(null);
     setIsSaving(true);
     try {
       const response = await authenticatedFetch(
@@ -218,7 +233,9 @@ export function useCompetitionSettings({
       ) {
         return;
       }
-      setMessage(error instanceof Error ? error.message : CHANGE_UNCONFIRMED);
+      const text = error instanceof Error ? error.message : CHANGE_UNCONFIRMED;
+      if (at) setResult({ at, text, isError: true });
+      else setMessage(text);
     } finally {
       if (generation === mutationGenerationRef.current) {
         if (mutationAbortControllerRef.current === controller) {
@@ -285,8 +302,9 @@ export function useCompetitionSettings({
         round: Number(fallbackRound),
         fallbackLockAt: new Date(fallbackLockAt).toISOString(),
       },
+      at: 'deadline',
       onSaved: async () => {
-        setMessage('Round-wide fallback deadline saved.');
+        setResult({ at: 'deadline', text: 'Round-wide fallback deadline saved.', isError: false });
         setFallbackLockAt('');
         await loadSnapshot({ preserveMessage: true });
       },
@@ -318,11 +336,30 @@ export function useCompetitionSettings({
           byeMemberId: draft.byeMemberId || null,
         },
       },
+      at: draftKey,
       onSaved: async () => {
-        setMessage(
-          `Round ${round} fixture saved. Any affected matchup score was cleared, and standings were recalculated when required.`
-        );
+        setResult({
+          at: draftKey,
+          text: `Round ${round} fixture saved. Any affected matchup score was cleared, and standings were recalculated when required.`,
+          isError: false,
+        });
         await reloadSavedFixture(draftKey);
+      },
+    });
+  }
+
+  async function swapTeams(round: number, matchupId: string, swap: FixtureSwap) {
+    await mutate({
+      method: 'PATCH',
+      body: { action: 'SWAP_TEAMS', round, matchupId, ...swap },
+      at: matchupId,
+      onSaved: async () => {
+        setResult({
+          at: matchupId,
+          text: `Teams swapped. Both Round ${round} fixtures are saved.`,
+          isError: false,
+        });
+        await reloadSavedFixture(matchupId);
       },
     });
   }
@@ -331,8 +368,14 @@ export function useCompetitionSettings({
     await mutate({
       method: 'PATCH',
       body: { action: 'DELETE_FIXTURE', round, matchupId },
+      at: matchupId,
       onSaved: async () => {
-        setMessage(`Round ${round} fixture deleted.`);
+        // The row goes with the fixture, so this shows under the round's heading.
+        setResult({
+          at: `round-${round}`,
+          text: `Round ${round} fixture deleted.`,
+          isError: false,
+        });
         await reloadSavedFixture(matchupId);
       },
     });
@@ -347,6 +390,7 @@ export function useCompetitionSettings({
     excludedRounds,
     setExcludedRounds,
     message,
+    result,
     isLoading,
     loadSnapshot,
     isSaving,
@@ -366,6 +410,7 @@ export function useCompetitionSettings({
     countUnclaimedTeams,
     saveFallbackDeadline,
     saveFixture,
+    swapTeams,
     deleteFixture,
   };
 }

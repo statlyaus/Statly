@@ -16,6 +16,7 @@ import {
   publishCompetition,
   saveCompetitionFixture,
   setCompetitionRoundFallbackDeadline,
+  swapCompetitionFixtureTeams,
 } from '@/server/leagues/competitionService';
 import { getLeagueMembershipAccess } from '@/server/leagues/membership';
 import { normalizeFantasyCategoryKeys, type FantasyCategoryKey } from '@/types/fantasyCategories';
@@ -324,6 +325,27 @@ async function changeRound(
     });
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
     return NextResponse.json({ success: true, data: result.fixture });
+  }
+
+  if (action === 'SWAP_TEAMS') {
+    const { matchupId, outgoingMemberId, incomingMemberId } = body;
+    if (
+      typeof matchupId !== 'string' ||
+      typeof outgoingMemberId !== 'string' ||
+      typeof incomingMemberId !== 'string'
+    ) {
+      return NextResponse.json({ error: 'Choose two teams to swap.' }, { status: 400 });
+    }
+    const result = await swapCompetitionFixtureTeams({
+      leagueId: id,
+      round,
+      actorMemberId: authorization.memberId,
+      matchupId,
+      outgoingMemberId,
+      incomingMemberId,
+    });
+    if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
+    return NextResponse.json({ success: true });
   }
 
   if (action === 'DELETE_FIXTURE') {

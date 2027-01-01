@@ -128,7 +128,11 @@ describe('competition fixture mutations', () => {
   });
 
   it('rejects a team that already has a fixture in the round', async () => {
-    txMocks.leagueMatchup.findFirst.mockResolvedValue({ id: 'fixture-existing' });
+    txMocks.leagueMatchup.findFirst.mockResolvedValue({
+      homeMember: { teamName: 'Alpha FC' },
+      awayMember: { teamName: 'Gamma FC' },
+      byeMember: null,
+    });
 
     const result = await saveCompetitionFixture({
       leagueId: 'league-1',
@@ -139,7 +143,7 @@ describe('competition fixture mutations', () => {
 
     expect(result).toEqual({
       ok: false,
-      error: 'A selected team already has a fixture in this round.',
+      error: 'Alpha FC v Gamma FC is already set for Round 1.',
     });
     expect(txMocks.leagueMatchup.create).not.toHaveBeenCalled();
   });

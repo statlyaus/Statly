@@ -1,7 +1,15 @@
 'use client';
 
 import { Lock, Megaphone, MessageSquare, Pin } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 
 import { EmptyState } from '@/components/ui/EmptyState';
 import {
@@ -17,6 +25,14 @@ import type { CreateSocialPostInput, SocialBoardCategory, SocialPost } from '@/t
 
 import SocialAuthor from './SocialAuthor';
 import type { SocialMemberPermissions } from './LeagueChatPanel';
+import {
+  EMPTY_POST_DRAFT,
+  getSocialComposerDraftKey,
+  readNewPostDraft,
+  writeNewPostDraft,
+  type NewPostDraft,
+  type SocialComposerDraftScope,
+} from './socialComposerDraft';
 import type { SocialPostSort } from './useLeagueSocial';
 
 export interface MessageBoardStatus {
@@ -48,6 +64,10 @@ export interface MessageBoardPanelProps {
   status: MessageBoardStatus;
   permissions: SocialMemberPermissions;
   actions: MessageBoardActions;
+  /** Where a post that has not been published is kept. */
+  draftScope?: SocialComposerDraftScope;
+  /** The discussion the reader has just come back from. */
+  returnToPostId?: string | null;
   visible?: boolean;
   compact?: boolean;
 }
@@ -59,6 +79,8 @@ export default function MessageBoardPanel({
   status,
   permissions,
   actions,
+  draftScope,
+  returnToPostId,
   visible = true,
   compact = false,
 }: MessageBoardPanelProps): React.JSX.Element {
@@ -79,15 +101,19 @@ export default function MessageBoardPanel({
   const bodyId = useId();
   const categoryId = useId();
   const [showForm, setShowForm] = useState(false);
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
+  const [draft, setDraft] = useState(EMPTY_POST_DRAFT);
+  const { title, body, isAnnouncement } = draft;
+  const draftKey = draftScope ? getSocialComposerDraftKey(draftScope) : null;
   const defaultCategoryId =
     categories.find((category) => category.key === 'general')?.id ?? categories[0]?.id ?? '';
-  const [selectedCategoryId, setSelectedCategoryId] = useState(defaultCategoryId);
-  const [isAnnouncement, setIsAnnouncement] = useState(false);
+  // Categories belong to a season, so one picked in an old season gives way to the default.
+  const selectedCategoryId = categories.some((category) => category.id === draft.categoryId)
+    ? draft.categoryId
+    : defaultCategoryId;
   const scrollRef = useRef<HTMLDivElement>(null);
   const newPostRef = useRef<HTMLButtonElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const returnToPostRef = useRef<HTMLButtonElement>(null);
   // Where focus goes once the form has opened or closed.
   const focusAfterToggleRef = useRef<'title' | 'new-post' | null>(null);
   const muted = Boolean(mutedUntil && new Date(mutedUntil).getTime() > Date.now());
@@ -106,11 +132,20 @@ export default function MessageBoardPanel({
     Boolean(selectedCategoryId);
 
   useEffect(() => {
-    // Categories belong to a season, so a new season replaces the one that was selected.
-    if (defaultCategoryId && !categories.some((category) => category.id === selectedCategoryId)) {
-      setSelectedCategoryId(defaultCategoryId);
-    }
-  }, [categories, defaultCategoryId, selectedCategoryId]);
+    if (draftKey) setDraft(readNewPostDraft(window.localStorage, draftKey));
+  }, [draftKey]);
+
+  // The list has just replaced the discussion that was open, which took the focus with it.
+  const focusOnReturn = useEffectEvent(() => {
+    if (returnToPostId) (returnToPostRef.current ?? newPostRef.current)?.focus();
+  });
+  useEffect(() => focusOnReturn(), []);
+
+  function changeDraft(change: Partial<NewPostDraft>): void {
+    const next = { ...draft, ...change };
+    setDraft(next);
+    if (draftKey) writeNewPostDraft(window.localStorage, draftKey, next);
+  }
 
   useEffect(() => {
     const target = focusAfterToggleRef.current;
@@ -152,11 +187,9 @@ export default function MessageBoardPanel({
         categoryId: selectedCategoryId,
         title: title.trim(),
         body: body.trim(),
-        ...(canPublish && isAnnouncement ? { isAnnouncement: true } : {}),
+        ...(canManage && isAnnouncement ? { isAnnouncement: true } : {}),
       });
-      setTitle('');
-      setBody('');
-      setIsAnnouncement(false);
+      changeDraft(EMPTY_POST_DRAFT);
       closeForm();
     } catch {
       // The controller supplies submitError while preserving the member's draft.
@@ -192,7 +225,7 @@ export default function MessageBoardPanel({
           disabled={!canPublish || muted}
           className={buttonStyles({ variant: 'primary', size: compact ? 'sm' : 'md' })}
         >
-          New post
+          {!showForm && (title.trim() || body.trim()) ? 'Finish your post' : 'New post'}
         </button>
       </header>
 
@@ -239,7 +272,7 @@ export default function MessageBoardPanel({
                 ref={titleInputRef}
                 id={titleId}
                 value={title}
-                onChange={(event) => setTitle(event.target.value)}
+                onChange={(event) => changeDraft({ title: event.target.value })}
                 maxLength={150}
                 required
                 className={cn(fieldStyles(), 'mt-1 block')}
@@ -254,7 +287,7 @@ export default function MessageBoardPanel({
               <select
                 id={categoryId}
                 value={selectedCategoryId}
-                onChange={(event) => setSelectedCategoryId(event.target.value)}
+                onChange={(event) => changeDraft({ categoryId: event.target.value })}
                 required
                 className={cn(fieldStyles(), 'mt-1 block')}
               >
@@ -274,7 +307,7 @@ export default function MessageBoardPanel({
             <textarea
               id={bodyId}
               value={body}
-              onChange={(event) => setBody(event.target.value)}
+              onChange={(event) => changeDraft({ body: event.target.value })}
               maxLength={10000}
               rows={compact ? 5 : 7}
               required
@@ -290,7 +323,7 @@ export default function MessageBoardPanel({
               <input
                 type="checkbox"
                 checked={isAnnouncement}
-                onChange={(event) => setIsAnnouncement(event.target.checked)}
+                onChange={(event) => changeDraft({ isAnnouncement: event.target.checked })}
                 className={`size-4 border-border accent-product-ring ${focusOutline}`}
               />
               Publish as an official announcement
@@ -375,6 +408,7 @@ export default function MessageBoardPanel({
             {sortedPosts.map((post) => (
               <li key={post.id}>
                 <button
+                  ref={post.id === returnToPostId ? returnToPostRef : undefined}
                   type="button"
                   onClick={() => onSelectPost(post)}
                   className={`block w-full border-l-4 text-left transition-colors hover:bg-secondary active:bg-accent ${focusInset} ${

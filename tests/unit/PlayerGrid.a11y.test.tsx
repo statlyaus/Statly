@@ -78,7 +78,7 @@ const defaultProps = {
   },
   actions: {
     onPlayerSelect: vi.fn(),
-    onAddToQueue: vi.fn(),
+    onToggleQueue: vi.fn(),
     onToggleWatchlist: vi.fn(),
   },
 };
@@ -108,12 +108,12 @@ describe('PlayerGrid accessibility', () => {
 
   it('renders the player list as a native table with accessible actions', async () => {
     const onPlayerSelect = vi.fn();
-    const onAddToQueue = vi.fn();
+    const onToggleQueue = vi.fn();
 
     render(
       <PlayerGrid
         {...defaultProps}
-        actions={{ ...defaultProps.actions, onPlayerSelect, onAddToQueue }}
+        actions={{ ...defaultProps.actions, onPlayerSelect, onToggleQueue }}
       />
     );
 
@@ -184,7 +184,7 @@ describe('PlayerGrid accessibility', () => {
     expect(playerRow).toHaveAttribute('data-selected', 'true');
 
     fireEvent.click(screen.getByRole('button', { name: 'Queue Marcus Bontempelli' }));
-    expect(onAddToQueue).toHaveBeenCalledWith(players[0]);
+    expect(onToggleQueue).toHaveBeenCalledWith(players[0]);
 
     // Enter on the focused Confirm button must reach the button, not re-arm the row.
     const confirmButton = screen.getByRole('button', { name: /confirm pick: marcus bontempelli/i });
@@ -272,17 +272,71 @@ describe('PlayerGrid accessibility', () => {
     });
   });
 
-  it('disables only queue actions while a queue update is pending', () => {
+  it('drafts from the player card in two presses, even a player the filters hide', () => {
+    const onPlayerSelect = vi.fn();
+    const hidden = buildPlayer(2);
     render(
       <PlayerGrid
         {...defaultProps}
-        selection={{ ...defaultProps.selection, isQueueMutationPending: true }}
+        allPlayers={[...players, hidden]}
+        inspectedPlayerId="player-2"
+        onInspectedPlayerIdChange={vi.fn()}
+        actions={{ ...defaultProps.actions, onPlayerSelect }}
       />
     );
 
-    expect(screen.getByRole('button', { name: 'Queue Marcus Bontempelli' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /select marcus bontempelli/i })).not.toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Watch Marcus Bontempelli' })).not.toBeDisabled();
+    const card = within(screen.getByRole('dialog', { name: 'Player 002' }));
+    fireEvent.click(card.getByRole('button', { name: 'Draft Player 002' }));
+    expect(onPlayerSelect).not.toHaveBeenCalled();
+    fireEvent.click(card.getByRole('button', { name: 'Confirm pick: Player 002' }));
+    expect(onPlayerSelect).toHaveBeenCalledWith(hidden);
+  });
+
+  it('drafts from the comparison in two presses, which closes it', () => {
+    const onPlayerSelect = vi.fn();
+    const pair = [players[0], buildPlayer(2)];
+    const { rerender } = render(
+      <PlayerGrid
+        {...defaultProps}
+        players={pair}
+        comparedPlayerIds={pair.map(({ id }) => id)}
+        actions={{ ...defaultProps.actions, onPlayerSelect }}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Compare 2 players' }));
+    const comparison = within(screen.getByRole('dialog'));
+    fireEvent.click(comparison.getByRole('button', { name: 'Draft Player 002' }));
+    expect(onPlayerSelect).not.toHaveBeenCalled();
+    fireEvent.click(comparison.getByRole('button', { name: 'Confirm pick: Player 002' }));
+    expect(onPlayerSelect).toHaveBeenCalledWith(pair[1]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    rerender(
+      <PlayerGrid
+        {...defaultProps}
+        players={pair}
+        comparedPlayerIds={pair.map(({ id }) => id)}
+        selection={{ ...defaultProps.selection, canMakePick: false }}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Compare 2 players' }));
+    expect(screen.queryByRole('button', { name: 'Draft Player 002' })).not.toBeInTheDocument();
+  });
+
+  it('takes a queued player back off the queue from the same button', () => {
+    const onToggleQueue = vi.fn();
+    render(
+      <PlayerGrid
+        {...defaultProps}
+        selection={{ ...defaultProps.selection, queuedPlayerIds: ['player-1'] }}
+        actions={{ ...defaultProps.actions, onToggleQueue }}
+      />
+    );
+
+    const queue = screen.getByRole('button', { name: 'Queue Marcus Bontempelli' });
+    expect(queue).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(queue);
+    expect(onToggleQueue).toHaveBeenCalledWith(players[0]);
   });
 
   it('keeps unrelated watchlist buttons available while one player is pending', () => {
@@ -297,7 +351,11 @@ describe('PlayerGrid accessibility', () => {
       />
     );
 
-    expect(screen.getByRole('button', { name: 'Watch Marcus Bontempelli' })).toBeDisabled();
+    // Still focusable: a disabled button would drop the keyboard's place in the list.
+    expect(screen.getByRole('button', { name: 'Watch Marcus Bontempelli' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
     expect(screen.getByRole('button', { name: 'Watch Adam Treloar' })).not.toBeDisabled();
   });
 

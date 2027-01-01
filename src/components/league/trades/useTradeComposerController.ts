@@ -14,6 +14,7 @@ import {
   tradeComposerReducer,
   writeTradeComposerDraft,
 } from './tradeComposerState';
+import { getSquadLimitProblem } from './tradeSquadLimit';
 import { buildTradeVerdict } from './tradeVerdict';
 
 export interface TradeComposerSubmission {
@@ -27,6 +28,7 @@ interface UseTradeComposerControllerOptions {
   leagueId?: string;
   teams: TradeTeamDto[];
   playerStats: LeaguePlayerStatDatasetDto;
+  rosterCapacity: number;
   initialPartnerMemberId?: string | null;
   initialPlayerId?: string | null;
   counterPartnerMemberId?: string | null;
@@ -43,6 +45,7 @@ export function useTradeComposerController({
   leagueId,
   teams,
   playerStats,
+  rosterCapacity,
   initialPartnerMemberId,
   initialPlayerId,
   counterPartnerMemberId,
@@ -151,6 +154,16 @@ export function useTradeComposerController({
   const sendingPlayers = getSelectedPlayers(viewerTeam?.players ?? [], validSendingPlayerIds);
   const receivingPlayers = getSelectedPlayers(partner?.players ?? [], validReceivingPlayerIds);
   const verdict = buildTradeVerdict(validSendingPlayerIds, validReceivingPlayerIds, playerStats);
+  const squadLimitProblem =
+    selectionComplete && viewerTeam && partner
+      ? getSquadLimitProblem({
+          viewerTeam,
+          partnerTeam: partner,
+          sendingCount: validSendingPlayerIds.length,
+          receivingCount: validReceivingPlayerIds.length,
+          capacity: rosterCapacity,
+        })
+      : null;
 
   useEffect(() => {
     if (initializationChanged) {
@@ -285,6 +298,11 @@ export function useTradeComposerController({
       setValidationError('A player in this trade has changed. Edit it and check again.');
       return;
     }
+    // A squad can fill while the offer is being reviewed.
+    if (squadLimitProblem) {
+      setValidationError(squadLimitProblem);
+      return;
+    }
 
     const saved = await onSubmit({
       recipientMemberId: composerState.partnerId,
@@ -312,6 +330,7 @@ export function useTradeComposerController({
     sendingPlayers,
     receivingPlayers,
     verdict,
+    squadLimitProblem,
     validationError,
     setValidationError,
     sheetOpen,

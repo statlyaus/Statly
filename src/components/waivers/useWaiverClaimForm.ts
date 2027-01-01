@@ -1,3 +1,4 @@
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -15,7 +16,9 @@ import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 import {
   normalizeCategories,
   readPlayerTeam,
+  readWaiverPlayersQuery,
   waiverPlayersQuery,
+  writeWaiverPlayersQuery,
   type PlayerOption,
   type WaiverBudgetState,
   type WaiverClaimActions,
@@ -25,10 +28,9 @@ import {
   type WaiverSortKey,
 } from './waiverHelpers';
 
-type UseWaiverClaimFormOptions = Required<Pick<WaiverFAABSystemProps, 'userClaims'>> &
-  Required<
-    Pick<WaiverPlayerPool, 'availablePlayers' | 'rosterDropOptions' | 'selectedCategories'>
-  > &
+type UseWaiverClaimFormOptions = Required<
+  Pick<WaiverPlayerPool, 'availablePlayers' | 'rosterDropOptions' | 'selectedCategories'>
+> &
   Required<Pick<WaiverBudgetState, 'minimumBid' | 'pendingBids'>> &
   Pick<
     WaiverBudgetState,
@@ -44,14 +46,13 @@ type UseWaiverClaimFormOptions = Required<Pick<WaiverFAABSystemProps, 'userClaim
     | 'teamCategoryProfile'
   > &
   Pick<WaiverFAABSystemProps, 'timeZone'> &
-  Pick<WaiverClaimActions, 'onSubmitClaim' | 'onAddFreeAgent' | 'onCancelClaim'>;
+  Pick<WaiverClaimActions, 'onSubmitClaim' | 'onAddFreeAgent'>;
 
 /**
  * Waiver wire state: search, filters, category-need focus and sort over the pool, the FAAB balance
  * shown and whether it blocks bidding, and the confirm-then-submit claim flow.
  */
 export function useWaiverClaimForm({
-  userClaims,
   availablePlayers,
   rosterDropOptions,
   selectedCategories,
@@ -61,7 +62,6 @@ export function useWaiverClaimForm({
   pendingBids,
   onSubmitClaim,
   onAddFreeAgent,
-  onCancelClaim,
   currentBalance,
   totalBudget,
   waiverSystem,
@@ -73,15 +73,21 @@ export function useWaiverClaimForm({
   onSearchPlayers,
   timeZone,
 }: UseWaiverClaimFormOptions) {
-  const [searchTerm, setSearchTerm] = useState('');
+  const searchParams = useSearchParams();
+  const [initialList] = useState(() => readWaiverPlayersQuery(searchParams));
+  const [searchTerm, setSearchTerm] = useState(initialList.search);
   const [positionFilter, setPositionFilter] = useState<string>(
-    () => parseAflPositions(initialPosition)[0] ?? 'ALL'
+    () => parseAflPositions(initialPosition)[0] ?? initialList.position ?? 'ALL'
   );
-  const [availabilityFilter, setAvailabilityFilter] = useState<FreeAgentAvailability>('ALL');
-  const [minGames, setMinGames] = useState(0);
-  const [sortBy, setSortByState] = useState<WaiverSortKey>('statlyZ');
-  const [sortDir, setSortDir] = useState<FreeAgentSortDir>('desc');
-  const [focusCategories, setFocusCategories] = useState<FantasyCategoryKey[]>([]);
+  const [availabilityFilter, setAvailabilityFilter] = useState<FreeAgentAvailability>(
+    initialList.availability
+  );
+  const [minGames, setMinGames] = useState(initialList.minGames);
+  const [sortBy, setSortByState] = useState<WaiverSortKey>(initialList.sortBy);
+  const [sortDir, setSortDir] = useState<FreeAgentSortDir>(initialList.sortDir);
+  const [focusCategories, setFocusCategories] = useState<FantasyCategoryKey[]>(
+    initialList.focusCategories
+  );
 
   const visibleCategories = useMemo(
     () => normalizeCategories(selectedCategories),
@@ -157,17 +163,17 @@ export function useWaiverClaimForm({
   };
 
   useEffect(() => {
-    onSearchPlayers?.(
-      waiverPlayersQuery({
-        search: searchTerm,
-        position: positionFilter,
-        availability: availabilityFilter,
-        minGames,
-        sortBy,
-        sortDir,
-        focusCategories,
-      })
-    );
+    const query = waiverPlayersQuery({
+      search: searchTerm,
+      position: positionFilter,
+      availability: availabilityFilter,
+      minGames,
+      sortBy,
+      sortDir,
+      focusCategories,
+    });
+    writeWaiverPlayersQuery(query);
+    onSearchPlayers?.(query);
   }, [
     availabilityFilter,
     focusCategories,
@@ -340,7 +346,6 @@ export function useWaiverClaimForm({
         dropPlayerId: dropPlayerId || undefined,
         dropPlayerName,
         ...(isFaab ? { bidAmount } : {}),
-        priority: userClaims.length + 1,
         status: 'pending',
         submittedAt: new Date(),
         userId: '',
@@ -410,29 +415,7 @@ export function useWaiverClaimForm({
     handleSelectPlayer(null);
   };
 
-  const handleCancelClaim = async (claimId: string) => {
-    if (!onCancelClaim) return;
-    const claim = userClaims.find((candidate) => candidate.id === claimId);
-    const bidText =
-      claim && typeof claim.bidAmount === 'number'
-        ? ` ($${claim.bidAmount.toLocaleString('en-AU')} bid)`
-        : '';
-    const confirmed = await confirm({
-      title: claim ? `Cancel waiver claim for ${claim.playerName}?` : 'Cancel this waiver claim?',
-      description: claim
-        ? `Your pending claim for ${claim.playerName}${bidText} will be removed and cannot be undone.`
-        : 'This pending waiver claim will be removed and cannot be undone.',
-      confirmLabel: 'Cancel claim',
-      cancelLabel: 'Keep claim',
-      tone: 'danger',
-    });
-    if (!confirmed) return;
-    setConfirmation(null);
-    await onCancelClaim(claimId);
-  };
-
   return {
-    handleCancelClaim,
     confirmDialog,
     searchTerm,
     setSearchTerm,
@@ -463,6 +446,7 @@ export function useWaiverClaimForm({
     submitting,
     submitError,
     confirmation,
+    clearConfirmation: () => setConfirmation(null),
     isFaab,
     balanceLabel,
     bidBlockedReason,

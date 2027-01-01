@@ -175,7 +175,6 @@ describe('waiver FAAB under two writers', () => {
             userId: users[0],
             teamId: members[0],
             playerId,
-            priority: 1,
             bidAmount: 60,
             waiverSettings: FAAB,
           })
@@ -206,7 +205,6 @@ describe('waiver FAAB under two writers', () => {
             userId: users[index],
             teamId: members[index],
             playerId: players[index],
-            priority: 1,
             waiverSettings: { system: 'PRIORITY' },
           })
         )
@@ -247,7 +245,6 @@ describe('waiver FAAB under two writers', () => {
             userId: users[0],
             teamId: members[0],
             playerId: players[0],
-            priority: 1,
             waiverSettings: { system: 'PRIORITY' },
           })
         )
@@ -322,7 +319,6 @@ describe('waiver processing under two runs', () => {
           userId: users[index],
           teamId: members[index],
           playerId: players[2],
-          priority: 1,
           bidAmount,
           waiverSettings: FAAB,
         });
@@ -429,7 +425,6 @@ describe('waiver processing after a crash', () => {
       userId: users[0],
       teamId: members[0],
       playerId: players[2],
-      priority: 1,
       bidAmount: 30,
       waiverSettings: FAAB,
     });

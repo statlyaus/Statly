@@ -41,7 +41,15 @@ function getTradeTimestampMeta(trade: LeagueTradeDto): { label: string; value: s
     case 'PENDING':
       return { label: 'Expires', value: offer.expiresAt };
     case 'ACCEPTED_PENDING_REVIEW':
-      return { label: 'Review ends', value: offer.reviewEndsAt ?? offer.expiresAt };
+      // Left alone, the trade completes when its review ends, unless a bite holds it.
+      return {
+        label: trade.heldReason
+          ? 'Review ends'
+          : offer.reviewMode === 'veto'
+            ? 'Goes through unless vetoed by'
+            : 'Goes through unless rejected by',
+        value: offer.reviewEndsAt ?? offer.expiresAt,
+      };
     case 'COMPLETED':
       return {
         label: 'Completed',

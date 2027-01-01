@@ -291,7 +291,16 @@ export function useMyTeamLineup({
     if (saveState.kind === 'error') setSaveState({ kind: 'idle' });
   }
 
+  const lineupHeadingRef = useRef<HTMLHeadingElement>(null);
+  /** For a button that goes away once pressed: the keyboard carries on from the lineup. */
+  const focusLineup = () => lineupHeadingRef.current?.focus({ preventScroll: true });
+  useEffect(() => {
+    // The Confirm bar has gone by now. Anyone already working elsewhere on the page is left there.
+    if (saveState.kind === 'saved' && document.activeElement === document.body) focusLineup();
+  }, [saveState]);
+
   function handleDiscard() {
+    focusLineup();
     keepMovesRef.current = null;
     setAssignments(baseline);
     setSelection(null);
@@ -320,17 +329,22 @@ export function useMyTeamLineup({
     });
   }
 
-  const { filled, canFill, noFitSlots } = useLineupAutoFill({
+  const { filled, canFill, replaced, noFitSlots } = useLineupAutoFill({
     data,
     editable,
     assignments,
     spots,
     now,
+    isPlayerLocked,
   });
 
-  function handleFill() {
-    if (filled) update(filled);
+  function applyLineup(next: LineupAssignment[] | null) {
+    if (!next) return;
+    focusLineup();
+    update(next);
   }
+  const handleFill = () => applyLineup(filled);
+  const handleReplace = () => applyLineup(replaced);
   const { actionMessage, handleDrop } = useSquadDrop({
     leagueId,
     currentUserId,
@@ -404,9 +418,12 @@ export function useMyTeamLineup({
     handleDiscard,
     goToRound,
     handleFill,
+    handleReplace,
     handleDrop,
     filled,
     canFill,
+    canReplace: replaced !== null,
+    lineupHeadingRef,
     noFitSlots,
     save,
   };

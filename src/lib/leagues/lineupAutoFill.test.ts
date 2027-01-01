@@ -4,6 +4,7 @@ import {
   autoFillLineup,
   buildDefaultLineup,
   positionSuitsSlot,
+  replaceUnavailable,
   scorePlayersByStats,
   type AutoFillPlayer,
 } from './lineupAutoFill';
@@ -67,6 +68,44 @@ describe('lineupAutoFill', () => {
       { playerId: 'fwd-best', slot: 'UTIL', slotIndex: 0 },
       { playerId: 'fwd-next', slot: 'INTERCHANGE', slotIndex: 0 },
     ]);
+  });
+
+  it('replaces players who are out, from the bench and then the interchange', () => {
+    const next = replaceUnavailable({
+      assignments: [
+        { playerId: 'def-out', slot: 'DEF', slotIndex: 0 },
+        { playerId: 'def-fit', slot: 'DEF', slotIndex: 1 },
+        { playerId: 'ruc-out', slot: 'RUC', slotIndex: 0 },
+        { playerId: 'mid-out', slot: 'MID', slotIndex: 0 },
+        { playerId: 'fwd-locked', slot: 'FWD', slotIndex: 0 },
+        { playerId: 'mid-locked', slot: 'INTERCHANGE', slotIndex: 0 },
+        { playerId: 'ruc-cover', slot: 'INTERCHANGE', slotIndex: 1 },
+      ],
+      players: [
+        player('def-out', 'DEF', 9, false),
+        player('def-fit', 'DEF', 1),
+        player('ruc-out', 'RUC', 9, false),
+        player('mid-out', 'MID', 9, false),
+        player('fwd-locked', 'FWD', 9, false),
+        player('mid-locked', 'MID', 9),
+        player('ruc-cover', 'RUC', 1),
+        player('bench-best', 'DEF', 8),
+        player('bench-next', 'DEF/FWD', 5),
+      ],
+      isLocked: (playerId) => playerId.endsWith('-locked'),
+    });
+    expect(
+      Object.fromEntries(next.map((row) => [`${row.slot} ${row.slotIndex}`, row.playerId]))
+    ).toEqual({
+      'DEF 0': 'bench-best',
+      'DEF 1': 'def-fit',
+      'RUC 0': 'ruc-cover',
+      // Nobody fit and unlocked can play here, so he stays.
+      'MID 0': 'mid-out',
+      'FWD 0': 'fwd-locked',
+      'INTERCHANGE 0': 'mid-locked',
+      'INTERCHANGE 1': 'bench-next',
+    });
   });
 
   it('keeps valid previous picks and marks where the default came from', () => {

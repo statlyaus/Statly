@@ -117,12 +117,12 @@ export function Token({
             }`}
           />
         )}
-        {view.flagged ? (
+        {view.flag ? (
           <span
             aria-hidden="true"
-            data-glyph={view.flagged === 'bad' ? 'OUT' : 'TEST'}
+            data-glyph={view.flag.text}
             className={`absolute -right-2 -top-1 before:content-[attr(data-glyph)] ${badgeStyles({
-              tone: view.flagged === 'bad' ? 'danger' : 'warning',
+              tone: view.flag.tone,
               size: 'xs',
             })}`}
           />

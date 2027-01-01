@@ -396,15 +396,17 @@ describe('league free-agent availability uses Prisma ownership as canonical', ()
   it('accepts a claim on a player still inside a drop waiver period', async () => {
     prismaMocks.leagueRosterPlayer.findFirst.mockResolvedValue(null);
     // A waiver-only player: free-agent Add refuses him, so a claim must be how he is won.
-    prismaMocks.teamAction.findMany.mockResolvedValue([
-      {
-        leagueId: 'league-1',
-        actionType: 'DROP_PLAYER',
-        status: 'PENDING',
-        details: { playerId: 'free-player' },
-        processingAt: new Date(Date.now() + 12 * 60 * 60 * 1000),
-      },
-    ]);
+    const drop = {
+      leagueId: 'league-1',
+      actionType: 'DROP_PLAYER',
+      status: 'PENDING',
+      details: { playerId: 'free-player' },
+      processingAt: new Date(Date.now() + 12 * 60 * 60 * 1000),
+    };
+    prismaMocks.teamAction.findMany.mockImplementation(
+      async ({ where }: { where?: { actionType?: unknown } }) =>
+        where?.actionType === 'WAIVER_CLAIM' ? [] : [drop]
+    );
 
     const { POST } = await import('../../src/app/api/leagues/[id]/waivers/submit/route');
     const response = await POST(

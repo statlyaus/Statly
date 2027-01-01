@@ -57,6 +57,40 @@ export type FixtureDraft = {
   byeMemberId: string;
 };
 
+export interface FixtureSwap {
+  outgoingMemberId: string;
+  incomingMemberId: string;
+}
+
+/**
+ * The swap that would make room for a row's one changed team, when that team already has a fixture
+ * in the round. Null once the round has started, when teams can no longer be swapped.
+ */
+export function findFixtureSwap(
+  round: CompetitionSnapshot['rounds'][number],
+  draft: FixtureDraft
+): FixtureSwap | null {
+  if (round.status === 'LOCKED' || (round.startsAt && new Date(round.startsAt) <= new Date())) {
+    return null;
+  }
+  const saved = round.matchups.find(({ id }) => id === draft.matchupId);
+  if (!saved) return null;
+  const changed = (['homeMemberId', 'awayMemberId', 'byeMemberId'] as const).filter(
+    (slot) => (saved[slot] ?? '') !== draft[slot]
+  );
+  if (changed.length !== 1) return null;
+  const outgoingMemberId = saved[changed[0]];
+  const incomingMemberId = draft[changed[0]];
+  const playsElsewhere = round.matchups.some(
+    (matchup) =>
+      matchup.id !== saved.id &&
+      [matchup.homeMemberId, matchup.awayMemberId, matchup.byeMemberId].includes(incomingMemberId)
+  );
+  return outgoingMemberId && incomingMemberId && playsElsewhere
+    ? { outgoingMemberId, incomingMemberId }
+    : null;
+}
+
 export interface CompetitionSettingsPanelProps {
   leagueId: string;
   currentUserId?: string;

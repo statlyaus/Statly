@@ -43,18 +43,20 @@ import {
   clearSavedActiveDraft,
   loadSavedActiveDraft,
   loadSavedCheatSheet,
+  loadSavedFinishedDraft,
   loadSavedHistory,
   makeFreshSeed,
   moveListedId,
   playClockChime,
   saveActiveDraftSnapshot,
   saveCheatSheetIds,
+  saveFinishedDraft,
   saveHistoryEntries,
   type PickTrainSlot,
   type PositionFilter,
   type RailTab,
-  type SavedActiveDraft,
   type SavedMockDraftEntry,
+  type SavedPracticeDraft,
   type SortKey,
 } from './practiceDraftHelpers';
 
@@ -97,7 +99,8 @@ export function usePracticeDraftState(
   const [boardOpen, setBoardOpen] = useState(false);
   const [copiedRecap, setCopiedRecap] = useState(false);
   const [savedHistory, setSavedHistory] = useState<SavedMockDraftEntry[]>([]);
-  const [savedActiveDraft, setSavedActiveDraft] = useState<SavedActiveDraft | null>(null);
+  const [savedActiveDraft, setSavedActiveDraft] = useState<SavedPracticeDraft | null>(null);
+  const [finishedDraft, setFinishedDraft] = useState<SavedPracticeDraft | null>(null);
   const [cheatSheetIds, setCheatSheetIds] = useState<string[]>([]);
   const [useCheatSheetOrder, setUseCheatSheetOrder] = useState(false);
   const savedCompletionRef = useRef<number | null>(null);
@@ -109,6 +112,7 @@ export function usePracticeDraftState(
   useEffect(() => {
     setSavedHistory(loadSavedHistory());
     setSavedActiveDraft(loadSavedActiveDraft());
+    setFinishedDraft(loadSavedFinishedDraft());
     setCheatSheetIds(loadSavedCheatSheet());
   }, []);
 
@@ -185,6 +189,7 @@ export function usePracticeDraftState(
     setDraftState(savedActiveDraft.draftState);
     setQueueIds(savedActiveDraft.queueIds);
     setPuntedCategories(savedActiveDraft.puntedCategories);
+    setUseCheatSheetOrder(savedActiveDraft.useCheatSheetOrder);
     setSecondsLeft(savedActiveDraft.draftState.config.pickSeconds);
     setPaused(false);
     setInspectedPlayerId(null);
@@ -197,6 +202,17 @@ export function usePracticeDraftState(
     clearSavedActiveDraft();
     setSavedActiveDraft(null);
   }, []);
+
+  const openFinishedDraft = useCallback(() => {
+    if (!finishedDraft) return;
+    // Marked as saved, so opening it again neither dates it today nor clears a draft in progress.
+    savedCompletionRef.current = finishedDraft.draftState.config.seed;
+    setDraftState(finishedDraft.draftState);
+    setPuntedCategories(finishedDraft.puntedCategories);
+    setBoardOpen(false);
+  }, [finishedDraft]);
+
+  const closeReport = useCallback(() => setDraftState(null), []);
 
   const handleResetDraft = useCallback(() => {
     clearSavedActiveDraft();
@@ -373,17 +389,20 @@ export function usePracticeDraftState(
   useEffect(() => {
     if (!draftState) return;
     if (draftState.completed) {
-      clearSavedActiveDraft();
+      if (savedCompletionRef.current !== draftState.config.seed) clearSavedActiveDraft();
       return;
     }
-    saveActiveDraftSnapshot({ draftState, queueIds, puntedCategories });
-  }, [draftState, puntedCategories, queueIds]);
+    saveActiveDraftSnapshot({ draftState, queueIds, puntedCategories, useCheatSheetOrder });
+  }, [draftState, puntedCategories, queueIds, useCheatSheetOrder]);
 
   // Save completed mock draft to localStorage once per draft seed
   useEffect(() => {
     if (!draftState?.completed) return;
     if (savedCompletionRef.current === draftState.config.seed) return;
     savedCompletionRef.current = draftState.config.seed;
+    const finished = { draftState, queueIds, puntedCategories, useCheatSheetOrder };
+    saveFinishedDraft(finished);
+    setFinishedDraft(finished);
 
     const report = buildPracticeDraftReportCard(draftState);
     const summaries = buildPracticeDraftSummary(draftState);
@@ -412,7 +431,7 @@ export function usePracticeDraftState(
     const next = [entry, ...loadSavedHistory().filter((item) => item.id !== entry.id)].slice(0, 5);
     saveHistoryEntries(next);
     setSavedHistory(next);
-  }, [categories, draftState, puntedCategories]);
+  }, [categories, draftState, puntedCategories, queueIds, useCheatSheetOrder]);
 
   const draftedIdSet = useMemo(
     () => new Set(draftState?.draftedPlayerIds ?? []),
@@ -606,6 +625,9 @@ export function usePracticeDraftState(
     resumeSavedDraft,
     discardSavedDraft,
     savedHistory,
+    finishedDraftId: finishedDraft ? `${finishedDraft.draftState.config.seed}` : null,
+    openFinishedDraft,
+    closeReport,
     startDraft,
 
     // Active draft state & actions

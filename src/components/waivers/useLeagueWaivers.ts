@@ -8,7 +8,9 @@ import type {
   ActivityFeedItem,
   PlayerOption,
   WaiverClaim,
+  WaiverClaimChange,
   WaiverClaimSubmitResult,
+  WaiverClaimUpdateResult,
   WaiverTeamCategoryProfile,
 } from '@/components/waivers/waiverHelpers';
 import type { LeagueWaiverClaim, LeagueRoster, LeagueActivityItem } from '@/types/waivers';
@@ -233,7 +235,6 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
   );
   const [snapshotLoaded, setSnapshotLoaded] = useState(false);
   const [retryingWaiverSnapshot, setRetryingWaiverSnapshot] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
   const [closedReason, setClosedReason] = useState<string | null>(null);
 
   // Activity paging state
@@ -657,7 +658,6 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
               teamId: roster.id,
               playerId: String(claim.playerId),
               dropPlayerId: claim.dropPlayerId,
-              priority: claim.priority ?? 1,
               bidAmount: claim.bidAmount,
             }),
           },
@@ -710,34 +710,43 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
     [effectiveUserId, leagueId, loadWaiverSnapshot, markSaved, playersIdx, roster?.id]
   );
 
-  const handleCancelClaim = useCallback(
-    async (id: string) => {
-      if (!effectiveUserId || !leagueId) return;
+  const postClaimChange = useCallback(
+    async (
+      action: 'cancel' | 'update',
+      body: object,
+      fallback: string
+    ): Promise<WaiverClaimUpdateResult> => {
+      if (!effectiveUserId || !leagueId) return { ok: false, error: fallback };
       try {
         const res = await authenticatedFetch(
-          `/api/leagues/${leagueId}/waivers/cancel`,
+          `/api/leagues/${leagueId}/waivers/${action}`,
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ userId: effectiveUserId, claimId: id }),
+            body: JSON.stringify({ userId: effectiveUserId, ...body }),
           },
           effectiveUserId
         );
-        if (!res.ok) {
-          const j = (await res.json().catch(() => ({}))) as { error?: string };
-          console.error('Cancel claim failed', j);
-          setSubmitError(j.error || 'The claim was not cancelled. It is still active.');
-          return;
-        }
-      } catch (err) {
-        console.error('Failed to cancel waiver claim', err);
-        setSubmitError('The claim was not cancelled. It is still active.');
-        return;
+        if (res.ok) return { ok: true };
+        const refusal = (await res.json().catch(() => ({}))) as { error?: string };
+        console.error(`Waiver claim ${action} refused`, refusal);
+        return { ok: false, error: refusal.error || fallback };
+      } catch (error) {
+        console.error(`Waiver claim ${action} failed`, error);
+        return { ok: false, error: fallback };
       }
+    },
+    [effectiveUserId, leagueId]
+  );
+
+  const handleCancelClaim = useCallback(
+    async (id: string): Promise<WaiverClaimUpdateResult> => {
+      const refused = 'The claim was not cancelled. It is still active.';
+      const result = await postClaimChange('cancel', { claimId: id }, refused);
+      if (!result.ok) return result;
 
       // The claim is cancelled; a failed refresh must not report it as still active.
       markSaved();
-      setSubmitError(null);
       setClaims((prev) =>
         prev.map((claim) => (claim.id === id ? { ...claim, status: 'CANCELLED' } : claim))
       );
@@ -752,8 +761,49 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
           list: 'The claim was cancelled, but this page did not refresh.',
         }));
       });
+      return result;
     },
-    [effectiveUserId, leagueId, loadWaiverSnapshot, markSaved]
+    [loadWaiverSnapshot, markSaved, postClaimChange]
+  );
+
+  const handleUpdateClaims = useCallback(
+    async (change: WaiverClaimChange): Promise<WaiverClaimUpdateResult> => {
+      const before = claims;
+      // The row moves as it is pressed; a refusal puts it back.
+      if ('order' in change) {
+        setClaims((prev) =>
+          prev.map((claim) => {
+            const place = change.order.indexOf(claim.id);
+            return place === -1 ? claim : { ...claim, priority: place + 1 };
+          })
+        );
+      }
+      const result = await postClaimChange(
+        'update',
+        change,
+        'Your claims were not changed. Try again.'
+      );
+      if (result.ok) {
+        markSaved();
+        if ('claimId' in change) {
+          setClaims((prev) =>
+            prev.map((claim) =>
+              claim.id === change.claimId
+                ? { ...claim, dropPlayerId: change.dropPlayerId ?? undefined }
+                : claim
+            )
+          );
+        }
+        return result;
+      }
+      if ('order' in change) setClaims(before);
+      // The claim may have been decided or cancelled somewhere else.
+      await loadWaiverSnapshot({ includePlayers: false }).catch((error: unknown) => {
+        console.error('Waiver refresh after a refused change failed', error);
+      });
+      return result;
+    },
+    [claims, loadWaiverSnapshot, markSaved, postClaimChange]
   );
 
   // Settled claims move players on and off rosters, so the free agents are read again too.
@@ -810,7 +860,6 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
           return { ok: false, error: message };
         }
         markSaved();
-        setSubmitError(null);
         // The player is added; a failed refresh must not report him as refused, but the lists on screen
         // are now behind, so the page offers its retry.
         await loadWaiverSnapshot({
@@ -890,7 +939,6 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
     loadingMoreActivity,
     waiverLoadError,
     retryingWaiverSnapshot,
-    submitError,
     closedReason,
     playersSearchStatus,
     setPlayersQuery,
@@ -899,6 +947,7 @@ export function useLeagueWaivers(props: LeagueWaiversProps, effectiveUserId: str
     handleSubmitClaim,
     handleAddFreeAgent,
     handleCancelClaim,
+    handleUpdateClaims,
     refreshAfterProcessing,
     handleLoadMorePlayers,
     handleLoadMoreActivity,

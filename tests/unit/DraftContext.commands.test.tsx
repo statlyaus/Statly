@@ -111,7 +111,7 @@ describe('draft room command requests', () => {
   it('sends the whole queue in order with the queue it started from', async () => {
     mockServer();
     await openRoom();
-    await act(() => room.updateQueue(['player-2', 'player-3', 'player-2']));
+    await act(() => room.updateQueue(['player-2', 'player-3', 'player-2'], ['player-3']));
     expect(writes()).toEqual([
       [
         'PUT',
@@ -206,14 +206,18 @@ describe('draft room command requests', () => {
     expect(writes()).toHaveLength(1);
   });
 
-  it('drops a failed add without throwing', async () => {
-    mockServer(() => Promise.reject(new Error('Offline')));
-    await openRoom();
-    await act(() => expect(room.toggleWatchlist('player-2')).resolves.toBeUndefined());
-    expect(watchlistItem('player-2')).toBeUndefined();
-    expect(room.pendingWatchlistPlayerIds).toEqual([]);
-    expect(room.error).toBeNull();
-  });
+  it.each(['player-1', 'player-2'])(
+    'undoes a failed watchlist change to %s and throws',
+    async (id) => {
+      mockServer(() => Promise.reject(new Error('Offline')));
+      await openRoom();
+      const before = watchlistItem(id);
+      await act(() => expect(room.toggleWatchlist(id)).rejects.toThrow('Offline'));
+      expect(watchlistItem(id)).toEqual(before);
+      expect(room.pendingWatchlistPlayerIds).toEqual([]);
+      expect(room.error).toBeNull();
+    }
+  );
 
   it('puts the old note back and throws when a note on a watched player fails', async () => {
     mockServer(() => Promise.reject(new Error('Offline')));

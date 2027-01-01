@@ -31,7 +31,7 @@ export default async function LeagueSocialPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ view?: string; post?: string }>;
+  searchParams: Promise<{ view?: string }>;
 }) {
   const [{ id }, query, userId] = await Promise.all([
     params,
@@ -65,7 +65,6 @@ export default async function LeagueSocialPage({
       tradeBadgeCount={tradeDigest?.actionRequired}
       userId={userId}
       initialView={query.view === 'board' || query.view === 'activity' ? query.view : 'chat'}
-      initialPostId={query.post}
     />
   );
 }

@@ -112,7 +112,6 @@ beforeEach(async () => {
       userId: USER,
       teamId: MEMBER,
       playerId,
-      priority: 1,
       waiverSettings: { system: 'PRIORITY' },
     });
   }
@@ -186,7 +185,6 @@ describe('daily waiver run', () => {
       userId: RIVAL_USER,
       teamId: RIVAL,
       playerId: PLAYERS[1],
-      priority: 1,
       waiverSettings: { system: 'PRIORITY' },
     });
     await prisma.teamAction.update({
@@ -220,7 +218,6 @@ describe('daily waiver run', () => {
       userId: USER,
       teamId: MEMBER,
       playerId: PLAYERS[1],
-      priority: 1,
       bidAmount: 2,
       waiverSettings: faab,
     });
@@ -233,7 +230,6 @@ describe('daily waiver run', () => {
       userId: RIVAL_USER,
       teamId: RIVAL,
       playerId: PLAYERS[1],
-      priority: 1,
       bidAmount: 10,
       waiverSettings: faab,
     });
@@ -264,7 +260,6 @@ describe('daily waiver run', () => {
       userId: RIVAL_USER,
       teamId: RIVAL,
       playerId: PLAYERS[1],
-      priority: 1,
       waiverSettings: { system: 'PRIORITY' },
     });
     await prisma.teamAction.update({ where: { id: late.id }, data: { createdAt: AFTER_RUN } });
@@ -274,5 +269,95 @@ describe('daily waiver run', () => {
     expect((await prisma.teamAction.findUniqueOrThrow({ where: { id: late.id } })).status).toBe(
       'PENDING'
     );
+  });
+});
+
+describe("changing a coach's own pending claims", () => {
+  const ownClaims = async () =>
+    (
+      await prisma.teamAction.findMany({
+        where: { leagueId: LEAGUE, memberId: MEMBER, actionType: 'WAIVER_CLAIM' },
+        select: { id: true, details: true, processingAt: true },
+      })
+    )
+      .map((claim) => ({ ...claim, details: claim.details as Record<string, unknown> }))
+      .sort((a, b) => Number(a.details.priority ?? 9) - Number(b.details.priority ?? 9));
+  const update = (change: Parameters<typeof store.updatePendingClaims>[0]['change']) =>
+    store.updatePendingClaims({ leagueId: LEAGUE, memberId: MEMBER, change });
+
+  it('puts a new claim last and saves the order the coach gives them', async () => {
+    const before = await ownClaims();
+    expect(before.map((claim) => claim.details.priority)).toEqual([1, 2]);
+    // A row with no player is not listed, so the order the page sends leaves it out.
+    const { leagueId, seasonId } = await prisma.teamAction.findUniqueOrThrow({
+      where: { id: before[0]!.id },
+    });
+    await prisma.teamAction.create({
+      data: { leagueId, seasonId, memberId: MEMBER, actionType: 'WAIVER_CLAIM', details: {} },
+    });
+
+    await update({ order: [before[1]!.id, before[0]!.id] });
+
+    const after = await ownClaims();
+    expect(after.slice(0, 2).map((claim) => claim.id)).toEqual([before[1]!.id, before[0]!.id]);
+    expect(after[0]!.processingAt).toEqual(before[1]!.processingAt);
+  });
+
+  it('refuses an order that leaves out, repeats or adds a claim', async () => {
+    const [first, second] = await ownClaims();
+    for (const order of [[first!.id], [first!.id, first!.id], [first!.id, 'someone-else']]) {
+      await expect(update({ order })).rejects.toMatchObject({ code: 'CLAIMS_CHANGED' });
+    }
+    expect((await ownClaims()).map((claim) => claim.id)).toEqual([first!.id, second!.id]);
+  });
+
+  it('changes who a claim drops, clears it, and refuses a player who is not on the roster', async () => {
+    const [claim] = await ownClaims();
+    await prisma.leagueRosterPlayer.create({
+      data: {
+        leagueId: LEAGUE,
+        memberId: MEMBER,
+        playerId: PLAYERS[1]!,
+      },
+    });
+    await update({ claimId: claim!.id, dropPlayerId: PLAYERS[1]! });
+    expect((await ownClaims())[0]!.details).toEqual({
+      ...claim!.details,
+      dropPlayerId: PLAYERS[1],
+    });
+
+    await expect(update({ claimId: claim!.id, dropPlayerId: PLAYERS[0]! })).rejects.toMatchObject({
+      code: 'DROP_NOT_ON_ROSTER',
+    });
+    await update({ claimId: claim!.id, dropPlayerId: null });
+    expect((await ownClaims())[0]!.details).toEqual(claim!.details);
+  });
+
+  it('leaves a cancelled claim and a rival claim alone', async () => {
+    const [claim] = await ownClaims();
+    await expect(
+      store.updatePendingClaims({
+        leagueId: LEAGUE,
+        memberId: RIVAL,
+        change: { claimId: claim!.id, dropPlayerId: null },
+      })
+    ).rejects.toMatchObject({ code: 'CLAIM_NOT_PENDING' });
+    await prisma.teamAction.update({ where: { id: claim!.id }, data: { status: 'CANCELLED' } });
+    await expect(update({ claimId: claim!.id, dropPlayerId: null })).rejects.toMatchObject({
+      code: 'CLAIM_NOT_PENDING',
+    });
+  });
+
+  it('waits for a run that is settling the league, but not for one that died', async () => {
+    const order = (await ownClaims()).map((claim) => claim.id).reverse();
+    await store.acquireProcessingLease(LEAGUE);
+    await expect(update({ order })).rejects.toMatchObject({ code: 'WAIVERS_RUNNING' });
+
+    await prisma.league.update({
+      where: { id: LEAGUE },
+      data: { waiverRunStartedAt: new Date(Date.now() - 16 * 60_000) },
+    });
+    await update({ order });
+    expect((await ownClaims()).map((claim) => claim.id)).toEqual(order);
   });
 });
