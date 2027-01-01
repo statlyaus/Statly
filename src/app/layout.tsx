@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactElement, ReactNode } from 'react';
-import { Caveat, Geist, Saira } from 'next/font/google';
+import { Caveat, Geist } from 'next/font/google';
 
 import webManifest from '../../public/manifest.json';
 
@@ -11,16 +11,11 @@ import { PageErrorBoundary } from '@/components/ui/ErrorBoundary';
 
 import { SITE_ORIGIN } from './siteMetadata';
 
-// The three brand typefaces (docs/product/style-guide.md, "Type"): Geist for display and UI, Saira
-// for reading and table numbers, Caveat for one hand note per view.
+// The two brand typefaces (docs/product/style-guide.md, "Type"): Geist for display, UI and reading,
+// Caveat for one hand note per view.
 const geist = Geist({
   subsets: ['latin'],
   variable: '--font-geist',
-});
-const saira = Saira({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-saira',
 });
 const caveat = Caveat({
   subsets: ['latin'],
@@ -58,11 +53,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { readonly children: ReactNode }): ReactElement {
   return (
-    <html
-      lang="en-AU"
-      data-theme="light"
-      className={`${geist.variable} ${saira.variable} ${caveat.variable}`}
-    >
+    <html lang="en-AU" data-theme="light" className={`${geist.variable} ${caveat.variable}`}>
       <body className="font-sans" suppressHydrationWarning>
         <PageTransitionOverlay />
         <PageErrorBoundary name="RootLayout">{children}</PageErrorBoundary>
