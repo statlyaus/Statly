@@ -26,7 +26,7 @@ function Section({
 }): React.JSX.Element {
   return (
     <section className={className}>
-      <h2 className="mb-3 text-base font-bold text-foreground">{title}</h2>
+      <h2 className="mb-3 text-sm font-bold text-foreground">{title}</h2>
       {children}
     </section>
   );
