@@ -205,8 +205,9 @@ model LeagueMigrationSlot {
   claimedAt         DateTime?
   createdAt         DateTime              @default(now())
 
-  league          League        @relation(fields: [leagueId], references: [id], onDelete: Cascade)
-  claimedByMember LeagueMember? @relation(fields: [claimedByMemberId], references: [id], onDelete: Cascade)
+  league             League                    @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  claimedByMember    LeagueMember?             @relation(fields: [claimedByMemberId], references: [id], onDelete: Cascade)
+  priorRosterPlayers LeaguePriorRosterPlayer[]
 
   @@index([leagueId, status])
 }
@@ -1032,26 +1033,32 @@ model LeagueRosterPlayer {
 }
 
 /// Snapshot of a member's final roster from the immediately preceding season, written during
-/// `startNextSeason` before `LeagueRosterPlayer` is cleared. Defines each team's eligible keeper
-/// pool for `seasonId`.
+/// `startNextSeason` before `LeagueRosterPlayer` is cleared, or staged pre-draft by a commissioner
+/// onto an unclaimed `LeagueMigrationSlot` before the coach joins. Defines each team's eligible
+/// keeper pool for `seasonId`. Exactly one of `memberId` or `migrationSlotId` is non-null
+/// (enforced by a CHECK constraint in SQL).
 model LeaguePriorRosterPlayer {
-  id             String   @id @default(cuid())
-  leagueId       String
-  seasonId       String
-  sourceSeasonId String
-  memberId       String
-  playerId       String
-  createdAt      DateTime @default(now())
+  id              String   @id @default(cuid())
+  leagueId        String
+  seasonId        String
+  sourceSeasonId  String
+  memberId        String?
+  migrationSlotId String?
+  playerId        String
+  createdAt       DateTime @default(now())
 
-  league       League       @relation(fields: [leagueId], references: [id], onDelete: Cascade)
-  season       LeagueSeason @relation("KeeperPoolTargetSeason", fields: [seasonId], references: [id], onDelete: Cascade)
-  sourceSeason LeagueSeason @relation("KeeperPoolSourceSeason", fields: [sourceSeasonId], references: [id], onDelete: Cascade)
-  member       LeagueMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  player       Player       @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  league        League               @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  season        LeagueSeason         @relation("KeeperPoolTargetSeason", fields: [seasonId], references: [id], onDelete: Cascade)
+  sourceSeason  LeagueSeason         @relation("KeeperPoolSourceSeason", fields: [sourceSeasonId], references: [id], onDelete: Cascade)
+  member        LeagueMember?        @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  migrationSlot LeagueMigrationSlot? @relation(fields: [migrationSlotId], references: [id], onDelete: Cascade)
+  player        Player               @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
   @@unique([leagueId, seasonId, playerId])
   @@index([leagueId, seasonId, memberId])
+  @@index([leagueId, seasonId, migrationSlotId])
   @@index([memberId])
+  @@index([migrationSlotId])
   @@index([playerId])
 }
 

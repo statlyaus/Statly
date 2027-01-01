@@ -348,4 +348,102 @@ describe('LeagueKeepersPanel', () => {
       screen.getByRole('button', { name: /Import last season’s rosters/i })
     ).toBeInTheDocument();
   });
+
+  it('lets a commissioner stage prior-season rosters onto unclaimed Ghost Teams and shows the Unclaimed badge', async () => {
+    const initialModel = {
+      leagueId: 'l1',
+      seasonId: 's1',
+      keeperCount: 2,
+      keeperLockAt: null,
+      timeZone: 'Australia/Melbourne',
+      draftStarted: false,
+      deadlinePassed: false,
+      canManage: true,
+      viewerMemberId: 'm1',
+      viewerIsBloodsucker: false,
+      hasPriorSeasonRoster: false,
+      unclaimedSlotNames: ['Spoon Collectors'],
+      unclaimedSlots: [
+        {
+          migrationSlotId: 'slot-1',
+          teamName: 'Spoon Collectors',
+          eligibleCount: 0,
+          eligiblePlayers: [],
+        },
+      ],
+      teams: [
+        { memberId: 'm1', teamName: 'Alpha', isViewer: true, eligibleCount: 0, keptPlayers: [] },
+      ],
+    };
+
+    const poolModel = {
+      ...initialModel,
+      playerPool: [
+        {
+          id: 'p-daicos',
+          name: 'Nick Daicos',
+          club: 'Collingwood',
+          position: 'DEF/MID',
+          active: true,
+        },
+      ],
+    };
+
+    const stagedModel = {
+      ...initialModel,
+      hasPriorSeasonRoster: true,
+      unclaimedSlots: [
+        {
+          migrationSlotId: 'slot-1',
+          teamName: 'Spoon Collectors',
+          eligibleCount: 1,
+          eligiblePlayers: [
+            { playerId: 'p-daicos', name: 'Nick Daicos', position: 'DEF/MID', club: 'Collingwood' },
+          ],
+        },
+      ],
+    };
+
+    authenticatedFetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ success: true, data: initialModel }),
+      })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: poolModel }) })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ success: true, data: stagedModel }),
+      });
+
+    render(<LeagueKeepersPanel leagueId="l1" currentUserId="u1" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Import last season’s rosters/i }));
+    const pasteBox = await screen.findByLabelText(/Paste rosters or keepers/i);
+
+    expect(screen.getByText('Unclaimed')).toBeInTheDocument();
+
+    fireEvent.change(pasteBox, { target: { value: 'Spoon Collectors: Nick Daicos' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Match players' }));
+
+    const saveBtn = screen.getByRole('button', { name: 'Save imported rosters' });
+    expect(saveBtn).toBeEnabled();
+    fireEvent.click(saveBtn);
+
+    await waitFor(() => {
+      expect(authenticatedFetchMock).toHaveBeenCalledWith(
+        '/api/leagues/l1/keepers',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({
+            applyAsKeepers: false,
+            rosters: [{ migrationSlotId: 'slot-1', playerIds: ['p-daicos'] }],
+          }),
+        }),
+        'u1'
+      );
+    });
+
+    expect(await screen.findByText('1 staged')).toBeInTheDocument();
+    expect(screen.getByText('Unclaimed')).toBeInTheDocument();
+  });
 });

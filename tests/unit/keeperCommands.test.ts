@@ -73,7 +73,7 @@ function makeLeagueFixture(overrides: Record<string, unknown> = {}) {
         isCoCommissioner: false,
       },
     ],
-    migrationSlots: [{ teamName: 'Spoon Collectors', status: 'UNCLAIMED' }],
+    migrationSlots: [{ id: 'slot-1', teamName: 'Spoon Collectors', status: 'UNCLAIMED' }],
     drafts: [
       {
         id: 'd1',
@@ -257,6 +257,141 @@ describe('keeperCommands prior-roster import & pool', () => {
         memberId: { notIn: ['m1', 'm2'] },
         playerId: { in: ['p1', 'p3'] },
       },
+    });
+  });
+
+  it('stages prior-roster players onto unclaimed Ghost Teams, exposes them in getLeagueKeepers, and enforces uniqueness across joined and unclaimed teams', async () => {
+    mockPrisma.league.findUnique.mockResolvedValue(makeLeagueFixture());
+    mockPrisma.leaguePriorRosterPlayer.findMany.mockResolvedValueOnce([
+      {
+        memberId: null,
+        migrationSlotId: 'slot-1',
+        player: { id: 'p1', name: 'Nick Daicos', position: 'DEF/MID', club: 'Collingwood' },
+      },
+    ]);
+
+    const managerView = await getLeagueKeepers({
+      leagueId: 'l1',
+      userId: 'owner-1',
+    });
+    expect(managerView.hasPriorSeasonRoster).toBe(true);
+    expect(managerView.unclaimedSlots).toEqual([
+      {
+        migrationSlotId: 'slot-1',
+        teamName: 'Spoon Collectors',
+        eligibleCount: 1,
+        eligiblePlayers: [
+          { playerId: 'p1', name: 'Nick Daicos', position: 'DEF/MID', club: 'Collingwood' },
+        ],
+      },
+    ]);
+
+    // Non-commissioner sees count but not commissioner-only eligiblePlayers on unclaimed Ghost Team
+    mockPrisma.leaguePriorRosterPlayer.findMany.mockResolvedValueOnce([
+      {
+        memberId: null,
+        migrationSlotId: 'slot-1',
+        player: { id: 'p1', name: 'Nick Daicos', position: 'DEF/MID', club: 'Collingwood' },
+      },
+    ]);
+    const coachView = await getLeagueKeepers({
+      leagueId: 'l1',
+      userId: 'coach-2',
+    });
+    expect(coachView.unclaimedSlots).toEqual([
+      {
+        migrationSlotId: 'slot-1',
+        teamName: 'Spoon Collectors',
+        eligibleCount: 1,
+      },
+    ]);
+
+    // Duplicate player between a joined team and an unclaimed Ghost Team is rejected
+    await expect(
+      importPriorRosters({
+        leagueId: 'l1',
+        userId: 'owner-1',
+        rosters: [
+          { memberId: 'm1', playerIds: ['p1'] },
+          { migrationSlotId: 'slot-1', playerIds: ['p1'] },
+        ],
+      })
+    ).rejects.toMatchObject({
+      code: 'INVALID_KEEPERS',
+      status: 400,
+    } satisfies Partial<KeeperCommandError>);
+
+    // Unknown or already-claimed migrationSlotId is rejected
+    await expect(
+      importPriorRosters({
+        leagueId: 'l1',
+        userId: 'owner-1',
+        rosters: [{ migrationSlotId: 'slot-missing', playerIds: ['p1'] }],
+      })
+    ).rejects.toMatchObject({
+      code: 'INVALID_KEEPERS',
+      status: 400,
+    } satisfies Partial<KeeperCommandError>);
+
+    // Conflict against an untouched unclaimed Ghost Team is rejected
+    mockPrisma.player.findMany.mockResolvedValueOnce([
+      { id: 'p1', name: 'Nick Daicos', position: 'DEF/MID', active: true },
+    ]);
+    mockPrisma.leaguePriorRosterPlayer.findMany.mockResolvedValueOnce([
+      {
+        playerId: 'p1',
+        member: null,
+        migrationSlot: { teamName: 'Spoon Collectors' },
+      },
+    ]);
+    await expect(
+      importPriorRosters({
+        leagueId: 'l1',
+        userId: 'owner-1',
+        rosters: [{ memberId: 'm1', playerIds: ['p1'] }],
+      })
+    ).rejects.toMatchObject({
+      code: 'INVALID_KEEPERS',
+      status: 400,
+      message: 'Nick Daicos is already on Spoon Collectors’s prior-season roster.',
+    } satisfies Partial<KeeperCommandError>);
+
+    // Valid mixed import stages Ghost Team rows with migrationSlotId and only writes LeagueKeeper for joined members
+    mockPrisma.player.findMany.mockResolvedValueOnce([
+      { id: 'p1', name: 'Nick Daicos', position: 'DEF/MID', active: true },
+      { id: 'p3', name: 'Marcus Bontempelli', position: 'MID', active: true },
+    ]);
+
+    await importPriorRosters({
+      leagueId: 'l1',
+      userId: 'owner-1',
+      applyAsKeepers: true,
+      rosters: [
+        { memberId: 'm1', playerIds: ['p1'] },
+        { migrationSlotId: 'slot-1', playerIds: ['p3'] },
+      ],
+    });
+
+    expect(mockPrisma.leaguePriorRosterPlayer.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          leagueId: 'l1',
+          seasonId: 'season-1',
+          sourceSeasonId: 'season-1',
+          memberId: 'm1',
+          playerId: 'p1',
+        },
+        {
+          leagueId: 'l1',
+          seasonId: 'season-1',
+          sourceSeasonId: 'season-1',
+          migrationSlotId: 'slot-1',
+          playerId: 'p3',
+        },
+      ],
+    });
+    expect(mockPrisma.leagueKeeper.createMany).toHaveBeenCalledWith({
+      data: [{ leagueId: 'l1', seasonId: 'season-1', memberId: 'm1', playerId: 'p1' }],
     });
   });
 });

@@ -14,7 +14,12 @@ import {
   type ParsedTeamKeeperImport,
 } from '@/lib/leagues/keeperImport';
 import { cn } from '@/lib/utils';
-import type { LeagueKeepersReadModel, TeamKeeperState } from '@/server/leagues/keeperCommands';
+import type {
+  ImportPriorRosterTeamInput,
+  LeagueKeepersReadModel,
+  TeamKeeperState,
+  UnclaimedSlotKeeperState,
+} from '@/server/leagues/keeperCommands';
 import {
   FANTASY_CATEGORIES,
   REAL_DATA_NINE_CATEGORY_PRESET,
@@ -26,6 +31,7 @@ interface LeagueKeeperImportPanelProps {
   currentUserId?: string;
   keeperCount: number;
   teams: readonly TeamKeeperState[];
+  unclaimedSlots?: readonly UnclaimedSlotKeeperState[];
   playerPool: readonly KeeperImportPlayerPoolItem[];
   leagueCategories?: readonly FantasyCategoryKey[];
   unclaimedSlotNames?: readonly string[];
@@ -33,32 +39,73 @@ interface LeagueKeeperImportPanelProps {
   onCancel: () => void;
 }
 
-function buildInitialTeams(
+type ImportTargetDescriptor =
+  | { targetId: string; kind: 'member'; memberId: string; teamName: string; isUnclaimed: false }
+  | {
+      targetId: string;
+      kind: 'slot';
+      migrationSlotId: string;
+      teamName: string;
+      isUnclaimed: true;
+    };
+
+function buildImportTargets(
   teams: readonly TeamKeeperState[],
-  poolById: ReadonlyMap<string, KeeperImportPlayerPoolItem>
-): ParsedTeamKeeperImport[] {
-  return recomputeKeeperImportDuplicates(
-    teams.map((team) => ({
+  unclaimedSlots: readonly UnclaimedSlotKeeperState[]
+): ImportTargetDescriptor[] {
+  return [
+    ...teams.map((team) => ({
+      targetId: `member:${team.memberId}`,
+      kind: 'member' as const,
       memberId: team.memberId,
       teamName: team.teamName,
-      entries: (team.eligiblePlayers ?? []).map((existing) => {
-        const pooled = poolById.get(existing.playerId) ?? {
-          id: existing.playerId,
-          name: existing.name,
-          club: existing.club,
-          position: existing.position,
-          active: true,
-        };
-        return {
-          rawText: existing.name,
-          status: 'matched' as const,
-          player: pooled,
-          candidates: [],
-          duplicateAcrossTeams: false,
-        };
-      }),
-    }))
-  );
+      isUnclaimed: false as const,
+    })),
+    ...unclaimedSlots.map((slot) => ({
+      targetId: `slot:${slot.migrationSlotId}`,
+      kind: 'slot' as const,
+      migrationSlotId: slot.migrationSlotId,
+      teamName: slot.teamName,
+      isUnclaimed: true as const,
+    })),
+  ];
+}
+
+function buildInitialTeams(
+  teams: readonly TeamKeeperState[],
+  unclaimedSlots: readonly UnclaimedSlotKeeperState[],
+  poolById: ReadonlyMap<string, KeeperImportPlayerPoolItem>
+): ParsedTeamKeeperImport[] {
+  const toEntries = (eligiblePlayers: TeamKeeperState['eligiblePlayers']) =>
+    (eligiblePlayers ?? []).map((existing) => {
+      const pooled = poolById.get(existing.playerId) ?? {
+        id: existing.playerId,
+        name: existing.name,
+        club: existing.club,
+        position: existing.position,
+        active: true,
+      };
+      return {
+        rawText: existing.name,
+        status: 'matched' as const,
+        player: pooled,
+        candidates: [],
+        duplicateAcrossTeams: false,
+      };
+    });
+
+  return recomputeKeeperImportDuplicates([
+    ...teams.map((team) => ({
+      memberId: `member:${team.memberId}`,
+      teamName: team.teamName,
+      entries: toEntries(team.eligiblePlayers),
+    })),
+    ...unclaimedSlots.map((slot) => ({
+      memberId: `slot:${slot.migrationSlotId}`,
+      teamName: slot.teamName,
+      entries: toEntries(slot.eligiblePlayers),
+    })),
+  ]);
 }
 
 const STANDOUT_PLAYER_Z_THRESHOLD = 0.35;
@@ -102,6 +149,7 @@ export function LeagueKeeperImportPanel({
   currentUserId,
   keeperCount,
   teams,
+  unclaimedSlots = [],
   playerPool,
   leagueCategories = REAL_DATA_NINE_CATEGORY_PRESET,
   unclaimedSlotNames = [],
@@ -118,32 +166,50 @@ export function LeagueKeeperImportPanel({
     [playerPool]
   );
 
-  const initiallyPopulatedMemberIds = useMemo(
+  const importTargets = useMemo(
+    () => buildImportTargets(teams, unclaimedSlots),
+    [teams, unclaimedSlots]
+  );
+
+  const targetById = useMemo(
+    () => new Map(importTargets.map((target) => [target.targetId, target])),
+    [importTargets]
+  );
+
+  const fallbackUnclaimedSlotNames = useMemo(() => {
+    const knownSlotNames = new Set(unclaimedSlots.map((slot) => slot.teamName.toLowerCase()));
+    return unclaimedSlotNames.filter((name) => !knownSlotNames.has(name.toLowerCase()));
+  }, [unclaimedSlotNames, unclaimedSlots]);
+
+  const initiallyPopulatedTargetIds = useMemo(
     () =>
-      new Set(
-        teams
+      new Set([
+        ...teams
           .filter(
             (team) =>
               team.eligibleCount > 0 ||
               (team.eligiblePlayers?.length ?? 0) > 0 ||
               team.keptPlayers.length > 0
           )
-          .map((team) => team.memberId)
-      ),
-    [teams]
+          .map((team) => `member:${team.memberId}`),
+        ...unclaimedSlots
+          .filter((slot) => slot.eligibleCount > 0 || (slot.eligiblePlayers?.length ?? 0) > 0)
+          .map((slot) => `slot:${slot.migrationSlotId}`),
+      ]),
+    [teams, unclaimedSlots]
   );
 
   const [pasteText, setPasteText] = useState('');
-  const [pasteTargetMemberId, setPasteTargetMemberId] = useState<string>('');
+  const [pasteTargetId, setPasteTargetId] = useState<string>('');
   const [teamImports, setTeamImports] = useState<ParsedTeamKeeperImport[]>(() =>
-    buildInitialTeams(teams, poolById)
+    buildInitialTeams(teams, unclaimedSlots, poolById)
   );
   const [unclaimedMatched, setUnclaimedMatched] = useState<string[]>([]);
   const [unmatchedTeams, setUnmatchedTeams] = useState<string[]>([]);
   const [applyAsKeepers, setApplyAsKeepers] = useState(() =>
     shouldDefaultApplyAsKeepers(teams, keeperCount)
   );
-  const [quickTeamId, setQuickTeamId] = useState<string>(teams[0]?.memberId ?? '');
+  const [quickTeamId, setQuickTeamId] = useState<string>(importTargets[0]?.targetId ?? '');
   const [quickQuery, setQuickQuery] = useState('');
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -164,11 +230,11 @@ export function LeagueKeeperImportPanel({
     setErrorMessage(null);
     const parsed = parseKeeperRosterPaste(
       pasteText,
-      teams.map((team) => ({ memberId: team.memberId, teamName: team.teamName })),
+      importTargets.map((target) => ({ memberId: target.targetId, teamName: target.teamName })),
       playerPool,
       {
-        ...(pasteTargetMemberId ? { defaultMemberId: pasteTargetMemberId } : {}),
-        unclaimedSlotNames,
+        ...(pasteTargetId ? { defaultMemberId: pasteTargetId } : {}),
+        unclaimedSlotNames: fallbackUnclaimedSlotNames,
       }
     );
 
@@ -182,12 +248,15 @@ export function LeagueKeeperImportPanel({
     setUnclaimedMatched(parsed.unclaimedTeamsMatched);
     setUnmatchedTeams(parsed.unmatchedTeamNames);
 
-    const anyExceedsCap = recomputed.some(
-      (team) =>
+    const anyJoinedExceedsCap = recomputed.some((team) => {
+      const descriptor = targetById.get(team.memberId);
+      if (!descriptor || descriptor.isUnclaimed) return false;
+      return (
         team.entries.filter((entry) => entry.status === 'matched' && entry.player).length >
         keeperCount
-    );
-    if (anyExceedsCap) {
+      );
+    });
+    if (anyJoinedExceedsCap) {
       setApplyAsKeepers(false);
     }
   };
@@ -253,8 +322,11 @@ export function LeagueKeeperImportPanel({
         )
       );
       const target = next.find((team) => team.memberId === quickTeamId);
+      const descriptor = targetById.get(quickTeamId);
       if (
         target &&
+        descriptor &&
+        !descriptor.isUnclaimed &&
         target.entries.filter((entry) => entry.status === 'matched' && entry.player).length >
           keeperCount
       ) {
@@ -265,21 +337,25 @@ export function LeagueKeeperImportPanel({
     setQuickQuery('');
   };
 
-  const rostersToSubmit = useMemo(
-    () =>
-      teamImports
-        .map((team) => ({
-          memberId: team.memberId,
-          playerIds: team.entries
-            .filter((entry) => entry.status === 'matched' && entry.player)
-            .map((entry) => entry.player!.id),
-        }))
-        .filter(
-          (roster) =>
-            roster.playerIds.length > 0 || initiallyPopulatedMemberIds.has(roster.memberId)
-        ),
-    [initiallyPopulatedMemberIds, teamImports]
-  );
+  const rostersToSubmit = useMemo<ImportPriorRosterTeamInput[]>(() => {
+    const result: ImportPriorRosterTeamInput[] = [];
+    for (const team of teamImports) {
+      const descriptor = targetById.get(team.memberId);
+      if (!descriptor) continue;
+      const playerIds = team.entries
+        .filter((entry) => entry.status === 'matched' && entry.player)
+        .map((entry) => entry.player!.id);
+      if (playerIds.length === 0 && !initiallyPopulatedTargetIds.has(team.memberId)) {
+        continue;
+      }
+      if (descriptor.kind === 'slot') {
+        result.push({ migrationSlotId: descriptor.migrationSlotId, playerIds });
+      } else {
+        result.push({ memberId: descriptor.memberId, playerIds });
+      }
+    }
+    return result;
+  }, [initiallyPopulatedTargetIds, targetById, teamImports]);
 
   const totalMatchedCount = rostersToSubmit.reduce(
     (sum, roster) => sum + roster.playerIds.length,
@@ -297,7 +373,13 @@ export function LeagueKeeperImportPanel({
     (sum, team) => sum + team.entries.filter((entry) => entry.status === 'unmatched').length,
     0
   );
-  const anyTeamOverKeeperCap = rostersToSubmit.some(
+  const joinedRostersWithPlayers = rostersToSubmit.filter(
+    (roster) => Boolean(roster.memberId) && roster.playerIds.length > 0
+  );
+  const unclaimedRostersWithPlayers = rostersToSubmit.filter(
+    (roster) => Boolean(roster.migrationSlotId) && roster.playerIds.length > 0
+  );
+  const anyJoinedTeamOverKeeperCap = joinedRostersWithPlayers.some(
     (roster) => roster.playerIds.length > keeperCount
   );
 
@@ -312,7 +394,8 @@ export function LeagueKeeperImportPanel({
     setSaving(true);
     setErrorMessage(null);
     try {
-      const effectiveApplyAsKeepers = applyAsKeepers && !anyTeamOverKeeperCap;
+      const effectiveApplyAsKeepers =
+        applyAsKeepers && joinedRostersWithPlayers.length > 0 && !anyJoinedTeamOverKeeperCap;
       const nonEmptyTeamsCount = rostersToSubmit.filter((r) => r.playerIds.length > 0).length;
 
       const response = await authenticatedFetch(
@@ -341,9 +424,11 @@ export function LeagueKeeperImportPanel({
       const summary =
         totalMatchedCount === 0
           ? 'Cleared imported prior-season rosters.'
-          : effectiveApplyAsKeepers
-            ? `Imported ${totalMatchedCount} ${totalMatchedCount === 1 ? 'keeper' : 'keepers'} across ${nonEmptyTeamsCount} ${nonEmptyTeamsCount === 1 ? 'team' : 'teams'}.`
-            : `Imported ${totalMatchedCount} prior-season ${totalMatchedCount === 1 ? 'player' : 'players'} across ${nonEmptyTeamsCount} ${nonEmptyTeamsCount === 1 ? 'team' : 'teams'}.`;
+          : joinedRostersWithPlayers.length === 0 && unclaimedRostersWithPlayers.length > 0
+            ? `Staged ${totalMatchedCount} prior-season ${totalMatchedCount === 1 ? 'player' : 'players'} across ${nonEmptyTeamsCount} unclaimed ${nonEmptyTeamsCount === 1 ? 'team' : 'teams'}.`
+            : effectiveApplyAsKeepers
+              ? `Imported ${totalMatchedCount} ${totalMatchedCount === 1 ? 'keeper' : 'keepers'} across ${nonEmptyTeamsCount} ${nonEmptyTeamsCount === 1 ? 'team' : 'teams'}.`
+              : `Imported ${totalMatchedCount} prior-season ${totalMatchedCount === 1 ? 'player' : 'players'} across ${nonEmptyTeamsCount} ${nonEmptyTeamsCount === 1 ? 'team' : 'teams'}.`;
 
       onImported(payload.data, summary);
     } catch (error) {
@@ -377,12 +462,18 @@ export function LeagueKeeperImportPanel({
         </button>
       </div>
 
-      {unclaimedSlotNames.length > 0 && (
+      {unclaimedSlots.length > 0 ? (
         <div role="note" className={cn(alertStyles({ tone: 'info' }), 'p-3 text-xs')}>
-          Waiting on {unclaimedSlotNames.join(', ')} to claim their invite link. Import joined teams
-          now and add remaining squads once those coaches join.
+          {unclaimedSlots.length === 1
+            ? `${unclaimedSlots[0]!.teamName} has not been claimed yet. Stage its prior-season roster now and it will transfer automatically when the coach claims their invite.`
+            : `${unclaimedSlots.length} teams have not been claimed yet (${unclaimedSlots.map((slot) => slot.teamName).join(', ')}). Stage their prior-season rosters now and each squad will transfer automatically when its coach claims their invite.`}
         </div>
-      )}
+      ) : fallbackUnclaimedSlotNames.length > 0 ? (
+        <div role="note" className={cn(alertStyles({ tone: 'info' }), 'p-3 text-xs')}>
+          Waiting on {fallbackUnclaimedSlotNames.join(', ')} to claim their invite link. Import
+          joined teams now and add remaining squads once those coaches join.
+        </div>
+      ) : null}
 
       <div className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -395,14 +486,15 @@ export function LeagueKeeperImportPanel({
             </label>
             <select
               id={targetTeamSelectId}
-              value={pasteTargetMemberId}
-              onChange={(event) => setPasteTargetMemberId(event.target.value)}
+              value={pasteTargetId}
+              onChange={(event) => setPasteTargetId(event.target.value)}
               className={fieldStyles({ size: 'sm', className: 'text-xs' })}
             >
-              <option value="">All joined teams (Team: Players or CSV)</option>
-              {teams.map((team) => (
-                <option key={team.memberId} value={team.memberId}>
-                  Single team: {team.teamName}
+              <option value="">All teams (Team: Players or CSV)</option>
+              {importTargets.map((target) => (
+                <option key={target.targetId} value={target.targetId}>
+                  Single team: {target.teamName}
+                  {target.isUnclaimed ? ' (Unclaimed)' : ''}
                 </option>
               ))}
             </select>
@@ -431,7 +523,7 @@ export function LeagueKeeperImportPanel({
         </div>
       </div>
 
-      {teams.length > 0 && (
+      {importTargets.length > 0 && (
         <div className="border-t border-border pt-3">
           <div className="grid gap-2 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
             <div>
@@ -444,9 +536,10 @@ export function LeagueKeeperImportPanel({
                 onChange={(event) => setQuickTeamId(event.target.value)}
                 className={cn(fieldStyles(), 'mt-1 text-sm')}
               >
-                {teams.map((team) => (
-                  <option key={team.memberId} value={team.memberId}>
-                    {team.teamName}
+                {importTargets.map((target) => (
+                  <option key={target.targetId} value={target.targetId}>
+                    {target.teamName}
+                    {target.isUnclaimed ? ' (Unclaimed)' : ''}
                   </option>
                 ))}
               </select>
@@ -500,6 +593,8 @@ export function LeagueKeeperImportPanel({
 
       <div className="divide-y divide-border border-t border-border">
         {teamImports.map((team) => {
+          const descriptor = targetById.get(team.memberId);
+          const isUnclaimed = Boolean(descriptor?.isUnclaimed);
           const matchedPlayers = team.entries
             .filter((entry) => entry.status === 'matched' && entry.player)
             .map((entry) => entry.player!);
@@ -510,6 +605,11 @@ export function LeagueKeeperImportPanel({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-semibold text-foreground">{team.teamName}</span>
+                  {isUnclaimed && (
+                    <span className={badgeStyles({ tone: 'neutral', size: 'xs', caps: false })}>
+                      Unclaimed
+                    </span>
+                  )}
                   <span className="text-xs tabular-nums text-muted-foreground">
                     {matchedPlayers.length} matched
                   </span>
@@ -532,7 +632,9 @@ export function LeagueKeeperImportPanel({
 
               {team.entries.length === 0 ? (
                 <p className="mt-2 text-xs text-muted-foreground">
-                  No players listed for this team yet.
+                  {isUnclaimed
+                    ? 'No staged players for this unclaimed team yet.'
+                    : 'No players listed for this team yet.'}
                 </p>
               ) : (
                 <ul className="mt-2 divide-y divide-border">
@@ -638,25 +740,38 @@ export function LeagueKeeperImportPanel({
       </div>
 
       <div className="space-y-3 border-t border-border pt-3">
-        {!anyTeamOverKeeperCap ? (
-          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-foreground">
-            <input
-              type="checkbox"
-              checked={applyAsKeepers}
-              onChange={(event) => setApplyAsKeepers(event.target.checked)}
-              className="size-4 accent-primary"
-            />
-            <span>
-              Lock these players in as each team’s selected keepers (up to {keeperCount} per team)
-            </span>
-          </label>
-        ) : (
+        {joinedRostersWithPlayers.length > 0 && !anyJoinedTeamOverKeeperCap ? (
+          <>
+            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-foreground">
+              <input
+                type="checkbox"
+                checked={applyAsKeepers}
+                onChange={(event) => setApplyAsKeepers(event.target.checked)}
+                className="size-4 accent-primary"
+              />
+              <span>
+                Lock these players in as each team’s selected keepers (up to {keeperCount} per team)
+              </span>
+            </label>
+            {unclaimedRostersWithPlayers.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                Unclaimed teams are saved as staged prior-season rosters and transfer automatically
+                when claimed.
+              </p>
+            )}
+          </>
+        ) : anyJoinedTeamOverKeeperCap ? (
           <p className="text-xs text-muted-foreground">
             One or more teams have more than {keeperCount}{' '}
             {keeperCount === 1 ? 'player' : 'players'}, so these squads will be saved as eligible
             prior-season rosters for coaches to pick their keepers from.
           </p>
-        )}
+        ) : unclaimedRostersWithPlayers.length > 0 ? (
+          <p className="text-xs text-muted-foreground">
+            Staged players for unclaimed teams transfer automatically when each coach claims their
+            invite.
+          </p>
+        ) : null}
 
         {unmatchedCount > 0 && (
           <p role="status" className="text-xs font-medium text-warning-text">
