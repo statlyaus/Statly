@@ -8,7 +8,7 @@ import { createIntentPreloader } from './leagueTabPreloader';
 import type { TabType } from './leagueTabModel';
 import { usableOnceLoaded } from './usableOnceLoaded';
 
-function LeaguePanelLoading({ label }: { label: string }) {
+export function LeaguePanelLoading({ label }: { label: string }) {
   return (
     <div
       role="status"
@@ -115,8 +115,8 @@ export const [LeaguePlayersResearchPanel, preloadLeaguePlayersResearchPanel] = o
   loadPlayersPanel,
   dynamic(
     () =>
-      import('./players/LeaguePlayersResearchPanel').then(
-        (module) => module.LeaguePlayersResearchPanel
+      import('./players/LeaguePlayersResearchPanel').then((module) =>
+        usableOnceLoaded(module.LeaguePlayersResearchPanel)
       ),
     {
       loading: () => <LeaguePanelLoading label="player research" />,

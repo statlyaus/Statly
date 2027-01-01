@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type React from 'react';
+import { headers } from 'next/headers';
 import { preload } from 'react-dom';
 import LeaguePageClient from './LeaguePageClient';
 import { NotLeagueMember } from '@/components/league/NotLeagueMember';
@@ -11,6 +12,7 @@ import { opensOnFirstWaiverQuery } from '@/components/waivers/waiverFirstQuery';
 import {
   loadAuthorizedLineup,
   loadAuthorizedMatchups,
+  loadAuthorizedPlayersPreview,
   loadAuthorizedStandings,
   loadAuthorizedWaivers,
 } from '@/server/leagues/leagueTabData';
@@ -69,6 +71,12 @@ export default async function LeaguePage({
       crossOrigin: 'anonymous',
     });
   }
+  // Not waited for: the page goes out first, and this follows in the same response.
+  // Only phones show it, and a wrong guess only brings back the loading message.
+  const initialPlayers =
+    userId && query.tab === 'players' && /Mobi/.test((await headers()).get('user-agent') ?? '')
+      ? loadTabData('players', id, () => loadAuthorizedPlayersPreview({ leagueId: id, userId }))
+      : null;
   // The database is a city away, so nothing here waits for another read. Each loader checks the
   // viewer's membership itself, and a refused viewer gets none of the results.
   const [
@@ -157,6 +165,7 @@ export default async function LeaguePage({
       initialStandings={initialStandings}
       initialLineup={initialLineup}
       initialWaivers={initialWaivers}
+      initialPlayers={initialPlayers}
       initialTab={query.tab}
     />
   );

@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -11,7 +11,11 @@ vi.mock('@/lib/authenticatedFetch', () => ({
   authenticatedFetch: authenticatedFetchMock,
 }));
 
-import { LeaguePlayersResearchPanel } from './LeaguePlayersResearchPanel';
+import {
+  LeaguePlayersResearchPanel,
+  type LeaguePlayersApiPayload,
+} from './LeaguePlayersResearchPanel';
+import { buildResearchPreview } from './researchPreview';
 
 const sampleLeague: League = {
   id: 'league-1',
@@ -125,6 +129,75 @@ describe('LeaguePlayersResearchPanel', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('on a phone shows the first screen sent with the page, and the same one once all arrive', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const payload = makeResearchPayload();
+    const [daicos] = payload.data.players;
+    // Two lines and uneven scores, so value over replacement depends on everyone, not the first 25.
+    payload.data.players = Array.from({ length: 60 }, (_, index) => ({
+      ...daicos,
+      id: `p-${index}`,
+      name: `Player ${String(index).padStart(2, '0')}`,
+      position: index % 3 ? 'DEF' : 'RUC',
+      statlyZScore: 6 - index * 0.17,
+      recentSeasons: daicos.recentSeasons.map((entry) => ({
+        ...entry,
+        club: entry.season === 2025 ? 'Geelong' : 'Collingwood',
+        statlyZScore: entry.season === 2026 ? 6 - index * 0.17 : 1,
+      })),
+    }));
+    payload.data.keptPlayerIds = ['p-3'];
+    payload.data.watchedPlayerIds = ['p-1'];
+    payload.data.queuePlayerIds = ['p-50'];
+    let arrive = (_: unknown) => {};
+    authenticatedFetchMock.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+    const data = { ...payload.data, teamCount: 10 } as unknown as LeaguePlayersApiPayload;
+    const preview = buildResearchPreview(data);
+    expect(preview.players.map((player) => player.id)).toEqual(['p-1', 'p-50']);
+    const sent = Promise.resolve(preview);
+    const panel = (
+      <LeaguePlayersResearchPanel
+        league={sampleLeague}
+        currentUserId="user-1"
+        initialPreview={sent}
+      />
+    );
+
+    const view = await act(async () => render(panel));
+    expect(
+      within(screen.getByRole('list', { name: 'Players' })).getAllByRole('listitem')
+    ).toHaveLength(25);
+    const firstScreen = view.container.querySelector('.space-y-4')!.textContent;
+    expect(firstScreen).toContain('Showing 25 of 59 players');
+    expect(firstScreen).toContain('1 player is being kept');
+    expect(firstScreen).toContain('VORP');
+
+    // A name waits for the player himself; the queue waits so a late answer cannot undo it.
+    fireEvent.click(screen.getByRole('button', { name: 'Player 00, view multi-year stats' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Queue Player 00' }));
+    expect(authenticatedFetchMock).toHaveBeenCalledTimes(1);
+
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Show 25 more players' })).toBeDisabled();
+
+    await act(async () => arrive({ ok: true, json: async () => ({ success: true, data }) }));
+    const sheet = await screen.findByRole('dialog', { name: 'Player 00' });
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Close/ }));
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeEnabled();
+    expect(view.container.querySelector('.space-y-4')!.textContent).toBe(firstScreen);
+
+    // Opened again, it is from before whatever the coach has since saved.
+    view.unmount();
+    authenticatedFetchMock.mockReturnValue(new Promise(() => {}));
+    await act(async () => render(panel));
+    expect(screen.queryByRole('list', { name: 'Players' })).not.toBeInTheDocument();
   });
 
   it('on a phone lists players with the other filters behind one button', async () => {

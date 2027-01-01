@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { Suspense, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { LeagueHeader } from '@/components/league/LeagueHeader';
 import { LeagueOverviewPanel } from '@/components/league/overview/LeagueOverviewPanel';
@@ -10,6 +10,7 @@ import { BloodsuckerBanner } from '@/components/league/bloodsucker/BloodsuckerBa
 import { useBloodsuckerSummary } from '@/components/league/bloodsucker/useBloodsuckerSummary';
 import type { MatchupReadModel } from '@/components/league/matchups/matchupTypes';
 import type { WaiverBootstrapResponse } from '@/components/waivers/useLeagueWaivers';
+import type { LeaguePlayersPreview } from '@/components/league/players/researchPreview';
 import type { MyTeamData } from '@/components/league/myteam/myTeamHelpers';
 import type { StandingsData } from '@/components/league/standings/standingsFormat';
 import type { League, LeagueMember } from '@/types/leagues';
@@ -23,6 +24,7 @@ import {
   LeagueMatchupsPanel,
   LeagueMyTeamPanel,
   LeaguePanelError,
+  LeaguePanelLoading,
   LeaguePlayersResearchPanel,
   LeagueSettingsPanel,
   LeagueStandingsPanel,
@@ -51,6 +53,7 @@ interface LeagueTabsProps {
   initialStandings?: StandingsData | null;
   initialLineup?: MyTeamData | null;
   initialWaivers?: WaiverBootstrapResponse | null;
+  initialPlayers?: Promise<LeaguePlayersPreview | null> | null;
   initialTab?: string;
 }
 
@@ -67,6 +70,7 @@ export default function LeagueTabs({
   initialStandings = null,
   initialLineup = null,
   initialWaivers = null,
+  initialPlayers = null,
   initialTab,
 }: LeagueTabsProps): React.JSX.Element {
   const {
@@ -200,11 +204,16 @@ export default function LeagueTabs({
             )}
 
             {activeTab === 'players' && (
-              <LeaguePlayersResearchPanel
-                league={league}
-                currentUserId={currentUserId}
-                onOpenDraft={() => openTab('draft')}
-              />
+              // Waits for what the page is still sending, which must not hold back the page itself.
+              <Suspense fallback={<LeaguePanelLoading label="player research" />}>
+                <LeaguePlayersResearchPanel
+                  key={league.id}
+                  initialPreview={initialPlayers}
+                  league={league}
+                  currentUserId={currentUserId}
+                  onOpenDraft={() => openTab('draft')}
+                />
+              </Suspense>
             )}
 
             {activeTab === 'teams' && (

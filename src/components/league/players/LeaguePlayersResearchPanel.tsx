@@ -1,6 +1,14 @@
 'use client';
 
-import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  use,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import Link from 'next/link';
 
 import DraftQueue from '@/components/draft/DraftQueue';
@@ -19,6 +27,7 @@ import { useQueueChanges } from '@/components/draft/useQueueChanges';
 import { disclosureSummary } from '@/components/ui/Disclosure';
 import { Spinner } from '@/components/ui/Spinner';
 import { alertStyles, badgeStyles, buttonStyles } from '@/components/ui/controlStyles';
+import { usePageData } from '@/components/league/usePageData';
 import { useIsPhone } from '@/hooks/useIsPhone';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import { isAvoidWatchlistNote } from '@/lib/players/watchlistNotes';
@@ -29,10 +38,11 @@ import type { FantasyCategoryKey } from '@/types/fantasyCategories';
 import type { League } from '@/types/leagues';
 
 import { requestLeaguePlayers } from './leaguePlayersRequest';
+import type { LeaguePlayersPreview } from './researchPreview';
 import { ResearchPhoneList, type ResearchPhoneListProps } from './ResearchPhoneList';
 import { shortlistNotice } from './shortlistNotice';
 
-interface LeaguePlayersApiPayload {
+export interface LeaguePlayersApiPayload {
   leagueId: string;
   seasonYear: number | null;
   teamCount?: number;
@@ -63,6 +73,8 @@ export interface LeaguePlayersResearchPanelProps {
   league: League;
   currentUserId?: string;
   onOpenDraft?: () => void;
+  /** A phone's first screen, on its way with the page. */
+  initialPreview?: Promise<LeaguePlayersPreview | null> | null;
 }
 
 const AVAILABLE_POSITIONS = ['ALL', 'DEF', 'MID', 'RUC', 'FWD', 'DPP'];
@@ -74,9 +86,16 @@ export function LeaguePlayersResearchPanel({
   league,
   currentUserId,
   onOpenDraft,
+  initialPreview,
 }: LeaguePlayersResearchPanelProps): React.JSX.Element {
   const isPhone = useIsPhone();
-  const [snapshot, setSnapshot] = useState<LeaguePlayersApiPayload | null>(null);
+  const previewOnItsWay = usePageData(initialPreview);
+  const preview = previewOnItsWay ? use(previewOnItsWay) : null;
+  const [loaded, setLoaded] = useState<LeaguePlayersApiPayload | null>(null);
+  const snapshot = loaded ?? preview;
+  // Only the first screen is here. A search or a tapped name takes effect when the players arrive;
+  // filters wait for everyone to choose from, and the queue and watchlist wait, because that answer would put them back as they were.
+  const previewing = loaded === null;
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [mutationFeedback, setMutationFeedback] = useState<string | null>(null);
@@ -87,11 +106,15 @@ export function LeaguePlayersResearchPanel({
   const [ownershipFilter, setOwnershipFilter] = useState<OwnershipFilter>('ALL');
   const [sortBy, setSortBy] = useState<PlayerGridSortKey>('statlyZ');
 
-  const [savedQueuePlayerIds, setSavedQueuePlayerIds] = useState<string[]>([]);
-  const [watchedPlayerIds, setWatchedPlayerIds] = useState<string[]>([]);
+  const [savedQueuePlayerIds, setSavedQueuePlayerIds] = useState<string[]>(
+    preview?.queuePlayerIds ?? []
+  );
+  const [watchedPlayerIds, setWatchedPlayerIds] = useState<string[]>(
+    preview?.watchedPlayerIds ?? []
+  );
   const [watchlistItems, setWatchlistItems] = useState<
     Array<{ playerId: string; priority: number; notes: string | null }>
-  >([]);
+  >(preview?.watchlistItems ?? []);
   const [pendingWatchlistIds, setPendingWatchlistIds] = useState<string[]>([]);
   const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(null);
   const [comparedPlayerIds, setComparedPlayerIds] = useState<string[]>([]);
@@ -143,7 +166,7 @@ export function LeaguePlayersResearchPanel({
           );
         }
 
-        setSnapshot(body.data);
+        setLoaded(body.data);
         setSavedQueuePlayerIds(body.data.queuePlayerIds);
         setWatchedPlayerIds(body.data.watchedPlayerIds);
         setWatchlistItems(
@@ -421,7 +444,8 @@ export function LeaguePlayersResearchPanel({
     const kept = new Set(snapshot?.keptPlayerIds);
     return allPlayers.filter((player) => !kept.has(player.id));
   }, [allPlayers, snapshot?.keptPlayerIds]);
-  const keptCount = allPlayers.length - listedPlayers.length;
+  const keptCount =
+    loaded || !preview ? allPlayers.length - listedPlayers.length : preview.preview.keptCount;
 
   const filteredAndSortedPlayers = useMemo(
     () =>
@@ -451,7 +475,7 @@ export function LeaguePlayersResearchPanel({
     );
   }
 
-  if (error && !snapshot) {
+  if (error && !loaded) {
     return (
       <div role="alert" className={cn(alertStyles({ tone: 'error' }), 'p-5 text-sm')}>
         <p className="font-semibold">Player research did not load.</p>
@@ -581,7 +605,11 @@ export function LeaguePlayersResearchPanel({
         </div>
 
         {!draft ? (
-          <p className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">
+          <p
+            // The server and the browser can space a time differently.
+            suppressHydrationWarning
+            className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground"
+          >
             {shortlistNotice(league)} You can select a player&apos;s name or Compare to see their
             stats now.
           </p>
@@ -592,7 +620,7 @@ export function LeaguePlayersResearchPanel({
             <summary className={cn(disclosureSummary, 'text-sm font-semibold text-foreground')}>
               Manage pre-draft queue ({queuePlayerIds.length})
             </summary>
-            <div className="mt-2 border border-border bg-background">
+            <div className="mt-2 border border-border bg-background" inert={previewing}>
               <DraftQueue
                 queue={queuePlayerIds}
                 availablePlayers={allPlayers}
@@ -663,15 +691,24 @@ export function LeaguePlayersResearchPanel({
         <p className="text-sm text-muted-foreground">{snapshot.closedReason}</p>
       ) : null}
 
-      {/* The players arrive after the page is up, so choosing here never swaps a painted layout. */}
-      {isPhone ? (
-        <ResearchPhoneList {...gridProps} />
-      ) : (
-        <div className="min-h-[38rem]">
-          <PlayerGrid
-            {...gridProps}
-            className="ground-white h-auto border-border bg-card text-foreground"
-          />
+      {/* The server cannot tell a phone, so until the players arrive the styles choose. */}
+      {isPhone || previewing ? (
+        <div className={previewing ? 'md:hidden' : undefined}>
+          <ResearchPhoneList {...gridProps} preview={loaded ? null : preview?.preview} />
+        </div>
+      ) : null}
+      {isPhone ? null : (
+        <div className={cn('min-h-[38rem]', previewing && 'max-md:hidden')}>
+          {previewing ? (
+            <div className="flex min-h-48 items-center justify-center border border-border bg-card p-8">
+              <Spinner label="Loading player research" />
+            </div>
+          ) : (
+            <PlayerGrid
+              {...gridProps}
+              className="ground-white h-auto border-border bg-card text-foreground"
+            />
+          )}
         </div>
       )}
     </div>
