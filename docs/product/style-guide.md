@@ -377,6 +377,8 @@ hairlines separate the groups inside. A whole form or page is never one card. A 
 - Views of one table, such as Ladder, Race, Results and Finals, are tabs on top of that table's card.
 - Ladder rows are 48px and one line each, with a 32px symbol. A cobalt line sits under the last finals
   place.
+- Race rows are taller, with a large team name, its record under it and a large finals chance, bold from
+  50%. Bars are `bg-primary` for wins and `bg-secondary` for likely wins. No symbols and no sun row.
 - Results show one round at a time: names and categories won, your matchup first and already open.
   Each matchup opens to its categories, with the winning number on `bg-secondary`. No symbols and no
   sun row in this list.

@@ -50,7 +50,7 @@ describe('Wave 6 HIG regressions', () => {
   });
 
   describe('StandingsRace', () => {
-    it('uses clean tick steps and puts your team on sun', () => {
+    it('uses clean tick steps', () => {
       const data: StandingsData = {
         regularSeasonRounds: 23,
         completedRounds: [1, 2, 3],
@@ -188,7 +188,7 @@ describe('Wave 6 HIG regressions', () => {
         ],
       };
 
-      const { container } = render(<StandingsRace data={data} />);
+      render(<StandingsRace data={data} />);
 
       // 23-round season uses multiples of 5 (0, 5, 10, 15, 20) instead of 0, 3, 6, ...
       expect(screen.getByText('5')).toBeInTheDocument();
@@ -196,9 +196,6 @@ describe('Wave 6 HIG regressions', () => {
       expect(screen.getByText('15')).toBeInTheDocument();
       expect(screen.getByText('20')).toBeInTheDocument();
       expect(screen.queryByText('18')).not.toBeInTheDocument();
-
-      const yours = container.querySelector('li.ground-sun');
-      expect(yours).toHaveTextContent('(your team)');
     });
   });
 });

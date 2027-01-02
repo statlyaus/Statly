@@ -432,7 +432,7 @@ describe('LeagueStandingsPanel', () => {
     const teams = within(screen.getByRole('tabpanel')).getAllByRole('listitem');
     expect(teams).toHaveLength(history.teams.length);
     const you = teams.find((row) => row.textContent?.includes('Robbo Rockers'))!;
-    expect(you).toHaveClass('ground-sun');
+    expect(you).not.toHaveClass('ground-sun');
     expect(you).toHaveTextContent(/\(your team\)Record 1–1Finals chance (\d+%|In|Out|>99%|<1%)$/);
     expect(screen.queryByText(/behind|in the finals places|simulating/)).not.toBeInTheDocument();
   });

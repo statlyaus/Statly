@@ -1,4 +1,3 @@
-import { TeamMark } from '@/components/scores/MatchupScore';
 import { tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
@@ -7,7 +6,7 @@ import { formatChance, winsOf } from './raceFormat';
 import { formatRecord, type StandingsData } from './standingsFormat';
 
 const GRID =
-  'grid grid-cols-[1.25rem_2rem_minmax(0,1fr)_3rem] items-center gap-x-3 px-4 md:grid-cols-[1.25rem_2rem_11rem_4rem_minmax(0,1fr)_3.5rem] md:px-5';
+  'grid grid-cols-[1.5rem_minmax(0,1fr)_5rem] items-center px-3 md:grid-cols-[1.75rem_14.75rem_minmax(0,1fr)_5.75rem] md:px-6';
 
 /** Every team's wins on one scale, in ladder order, with the average it finishes on in the finals simulations. */
 export function StandingsRace({ data }: { data: StandingsData }): React.JSX.Element {
@@ -34,11 +33,10 @@ export function StandingsRace({ data }: { data: StandingsData }): React.JSX.Elem
 
   return (
     <div>
-      <div aria-hidden="true" className={cn(GRID, 'h-10 border-b border-border')}>
-        <span className={cn(heading, 'text-right')}>#</span>
-        <span className={cn(heading, 'col-span-2')}>Team</span>
-        <span className={cn(heading, 'text-right max-md:hidden')}>W–L–D</span>
-        <span className="relative mx-3 h-4 max-md:hidden">
+      <div aria-hidden="true" className={cn(GRID, 'h-11 border-b border-border')}>
+        <span className={heading}>#</span>
+        <span className={heading}>Team</span>
+        <span className="relative h-4 max-md:hidden">
           {ticks.map((tick) => (
             <span
               key={tick}
@@ -55,41 +53,34 @@ export function StandingsRace({ data }: { data: StandingsData }): React.JSX.Elem
       <ol>
         {data.teams.map((team) => {
           const wins = winsOf(team);
-          const isYou = team.memberId === data.viewerMemberId;
-          const likely = team.finals?.projectedWins ?? wins;
           return (
             <li
               key={team.memberId}
               className={cn(
                 GRID,
                 tableStyles.row,
-                'min-h-12 py-2 text-sm text-foreground md:py-0',
-                isYou && 'ground-sun',
+                'gap-y-2 py-2.5 text-foreground md:min-h-18 md:py-0',
                 hasFinalsLine && team.rank === data.finalsTeams && FINALS_LINE
               )}
             >
-              <span className="text-right font-medium tabular-nums text-muted-foreground max-md:row-span-2">
+              <span className="text-[0.9375rem] font-semibold tabular-nums text-muted-foreground">
                 {team.rank}
               </span>
-              <span className="max-md:row-span-2">
-                <TeamMark
-                  teamName={team.teamName}
-                  logoUrl={team.teamLogoUrl}
-                  logoFraming={team.teamLogoFraming}
-                  size="list"
-                />
-              </span>
-              <span className="min-w-0 font-semibold leading-tight wrap-anywhere">
-                {team.teamName}
-                {isYou ? <span className="sr-only"> (your team)</span> : null}
-              </span>
-              <span className="text-right font-semibold tabular-nums max-md:sr-only">
-                <span className="sr-only">Record </span>
-                {formatRecord(team.wins, team.losses, team.draws)}
+              <span className="min-w-0 pr-4 md:py-2">
+                <span className="block font-display text-[1.0625rem] font-bold leading-tight tracking-[-0.02em] wrap-anywhere md:text-xl md:leading-tight">
+                  {team.teamName}
+                  {team.memberId === data.viewerMemberId ? (
+                    <span className="sr-only"> (your team)</span>
+                  ) : null}
+                </span>
+                <span className="mt-0.5 block text-sm tabular-nums text-muted-foreground">
+                  <span className="sr-only">Record </span>
+                  {formatRecord(team.wins, team.losses, team.draws)}
+                </span>
               </span>
               <span
                 aria-hidden="true"
-                className="relative h-3 max-md:col-start-3 max-md:row-start-2 max-md:mt-1.5 md:mx-3 md:h-12"
+                className="relative h-4 max-md:col-span-2 max-md:col-start-2 max-md:row-start-2 md:h-full"
               >
                 {ticks.map((tick) => (
                   <span
@@ -99,16 +90,23 @@ export function StandingsRace({ data }: { data: StandingsData }): React.JSX.Elem
                   />
                 ))}
                 <span
-                  className="absolute left-0 top-1/2 h-3 -translate-y-1/2 bg-primary/25 md:h-5"
-                  style={{ width: share(likely) }}
+                  className="absolute left-0 top-1/2 h-4 -translate-y-1/2 bg-secondary md:h-8"
+                  style={{ width: share(team.finals?.projectedWins ?? wins) }}
                 />
                 <span
-                  className="absolute left-0 top-1/2 h-3 -translate-y-1/2 bg-primary md:h-5"
+                  className="absolute left-0 top-1/2 h-4 -translate-y-1/2 bg-primary md:h-8"
                   style={{ width: share(wins) }}
                 />
               </span>
               {hasOdds ? (
-                <span className="text-right font-semibold tabular-nums max-md:col-start-4 max-md:row-span-2 max-md:row-start-1">
+                <span
+                  className={cn(
+                    'text-right font-display text-2xl leading-none tracking-[-0.03em] tabular-nums max-md:col-start-3 max-md:row-start-1 md:text-[1.75rem]',
+                    Math.round((team.finals?.chance ?? 0) * 100) >= 50
+                      ? 'font-extrabold'
+                      : 'font-medium text-muted-foreground'
+                  )}
+                >
                   <span className="sr-only">Finals chance </span>
                   {formatChance(team.finals)}
                 </span>
@@ -118,14 +116,14 @@ export function StandingsRace({ data }: { data: StandingsData }): React.JSX.Elem
         })}
       </ol>
 
-      <p className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-border px-4 py-3 text-xs text-muted-foreground md:px-5">
+      <p className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-border px-3 py-4 text-sm text-muted-foreground md:px-6">
         <span className="flex items-center gap-2">
-          <span aria-hidden="true" className="size-2.5 bg-primary" />
+          <span aria-hidden="true" className="size-3.5 bg-primary" />
           Wins
         </span>
         {hasLikelyWins ? (
           <span className="flex items-center gap-2">
-            <span aria-hidden="true" className="size-2.5 bg-primary/25" />
+            <span aria-hidden="true" className="size-3.5 bg-secondary" />
             Likely wins
           </span>
         ) : null}
