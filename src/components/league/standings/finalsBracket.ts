@@ -2,12 +2,16 @@ import { finalsStage } from '@/components/league/matchups/matchupTypes';
 import { BRACKETS, type BracketDefinition } from '@/server/leagues/finalsProgression';
 import type { StandingsFinalsMatchup } from '@/server/leagues/standingsHistoryLoader';
 
+import { ordinal } from '@/lib/formatters';
+
 import { seasonStarted, type StandingsData, type StandingsTeam } from './standingsFormat';
 
 export interface BracketSide {
   memberId: string | null;
   /** Null until the team is known. */
   teamName: string | null;
+  /** Who can still fill the place while no team is known: "1st or 4th", "Semi Final winner". */
+  openTo: string;
   team: StandingsTeam | null;
   /** The ladder place this side comes from, when it comes straight from the ladder. */
   seed: number | null;
@@ -23,9 +27,30 @@ export interface BracketMatch {
 }
 
 /** One week of finals, its games grouped by stage ("Qualifying Final", "Elimination Final"). */
-export type BracketWeek = Array<{ stage: string; matches: BracketMatch[] }>;
+export type BracketWeek = Array<{
+  stage: string;
+  /** Null until the fixture is published: weeks the league skips move the finals back. */
+  round: number | null;
+  matches: BracketMatch[];
+}>;
 
 type Source = BracketDefinition['home'];
+
+/** The ladder places that can still reach a game, lowest first. */
+function seedsFrom(source: Source, bracket: readonly BracketDefinition[]): number[] {
+  if (source.type === 'SEED') return [source.seed];
+  const game = bracket.find(({ bracketKey }) => bracketKey === source.bracketKey)!;
+  return [game.home, game.away]
+    .flatMap((from) => seedsFrom(from, bracket))
+    .sort((left, right) => left - right);
+}
+
+function openTo(source: Source, bracket: readonly BracketDefinition[]): string {
+  const seeds = seedsFrom(source, bracket);
+  return source.type === 'SEED' || seeds.length <= 2
+    ? seeds.map(ordinal).join(' or ')
+    : `${finalsStage(source.bracketKey)} winner`;
+}
 
 /** The week each game is played: one after the latest game it takes a team from. */
 function weeksOf(definitions: readonly BracketDefinition[]): BracketDefinition[][] {
@@ -65,6 +90,7 @@ function inBracketOrder(weeks: BracketDefinition[][]): BracketDefinition[][] {
  */
 export function finalsBracketOf(data: StandingsData): BracketWeek[] {
   const matchups = data.finalsMatchups ?? [];
+  const bracket = bracketFor(data.finalsTeams, matchups);
   const teamsById = new Map(data.teams.map((team) => [team.memberId, team]));
 
   const played = (
@@ -78,6 +104,7 @@ export function finalsBracketOf(data: StandingsData): BracketWeek[] {
     return {
       memberId,
       teamName: side === 'home' ? matchup.homeTeamName : matchup.awayTeamName,
+      openTo: openTo(source, bracket),
       team: teamsById.get(memberId) ?? null,
       seed: null,
       score: !hasScore
@@ -85,7 +112,10 @@ export function finalsBracketOf(data: StandingsData): BracketWeek[] {
         : side === 'home'
           ? matchup.homeCategoryWins
           : matchup.awayCategoryWins,
-      isWinner: matchup.winnerMemberId === memberId,
+      // A drawn or forfeited Grand Final has no winner of its own, but the league can have a premier.
+      isWinner:
+        memberId === matchup.winnerMemberId ||
+        (matchup.bracketKey === 'GF' && memberId === data.champion?.memberId),
     };
   };
   /** The team a finished game sends on, which can wait a week for an opponent. */
@@ -109,6 +139,7 @@ export function finalsBracketOf(data: StandingsData): BracketWeek[] {
     return {
       memberId: team?.memberId ?? null,
       teamName: team?.teamName ?? null,
+      openTo: openTo(source, bracket),
       team,
       seed,
       score: null,
@@ -116,7 +147,7 @@ export function finalsBracketOf(data: StandingsData): BracketWeek[] {
     };
   };
 
-  return inBracketOrder(weeksOf(bracketFor(data.finalsTeams, matchups))).map((definitions) => {
+  return inBracketOrder(weeksOf(bracket)).map((definitions) => {
     const week: BracketWeek = [];
     for (const { bracketKey, home, away } of definitions) {
       const matchup =
@@ -133,7 +164,14 @@ export function finalsBracketOf(data: StandingsData): BracketWeek[] {
       const stage = finalsStage(bracketKey);
       const group = week.find((entry) => entry.stage === stage);
       if (group) group.matches.push(match);
-      else week.push({ stage, matches: [match] });
+      else {
+        const scheduled = matchups.find((entry) => entry.bracketKey === bracketKey);
+        week.push({
+          stage,
+          round: scheduled?.round ?? null,
+          matches: [match],
+        });
+      }
     }
     return week;
   });

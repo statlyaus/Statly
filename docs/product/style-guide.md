@@ -380,6 +380,9 @@ hairlines separate the groups inside. A whole form or page is never one card. A 
 - Results show one round at a time: names and categories won, your matchup first and already open.
   Each matchup opens to its categories, with the winning number on `bg-secondary`. No symbols and no
   sun row in this list.
+- Finals are one column per week. A game is a stone tile of two teams with their ladder place, and the
+  winner's half is `bg-secondary`. Ink lines join each game to the one its winner plays in. An open
+  place says who can fill it, such as "1st or 4th". No symbols and no outlines.
 - Show the team, its numbers and nothing else. No sentences about where a team stands.
 
 ### Chat

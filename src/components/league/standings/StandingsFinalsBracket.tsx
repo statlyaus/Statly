@@ -1,23 +1,22 @@
 'use client';
 
-import { Trophy, User } from 'lucide-react';
 import Link from 'next/link';
 
-import { TeamMark } from '@/components/scores/MatchupScore';
 import { focusInset } from '@/components/ui/controlStyles';
-import { ordinal } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 
 import { finalsBracketOf, type BracketMatch, type BracketSide } from './finalsBracket';
 import { LiveTag } from './LiveTag';
-import { PremierBanner } from './PremierBanner';
 import {
   CHAMPION_NOTE,
+  formatRecord,
   matchCentreHref,
-  premierOf,
   seasonStarted,
   type StandingsData,
 } from './standingsFormat';
+
+/** How big a game is drawn: four weeks side by side need smaller names than two. */
+type Size = 'final' | 'standard' | 'compact';
 
 /** The finals series week by week, from the ladder as it stands until the finals fixture is made. */
 export function StandingsFinalsBracket({
@@ -36,71 +35,91 @@ export function StandingsFinalsBracket({
   }
 
   const weeks = finalsBracketOf(data);
-  const premier = premierOf(data);
   // In an eight-team series losers go on too, which these lines cannot show.
   const hasLines = weeks.every((week) => week.length === 1);
-  const isProjected =
-    seasonStarted(data) && !weeks.flat().some(({ matches }) => matches.some((m) => m.matchup));
+  const showRecord = seasonStarted(data);
+  const note = grandFinalNote(data);
 
   return (
-    <div className="space-y-5 px-4 py-5 md:px-5">
-      {isProjected ? <h3 className="heading-card text-foreground">Projected finals</h3> : null}
-      {premier ? (
-        <PremierBanner role="status" teamName={premier.teamName} note={premier.note} />
-      ) : null}
-      {data.champion?.outcome === 'GRAND_FINAL_DRAWN' ? (
-        <p role="status" className="text-sm text-foreground">
-          {CHAMPION_NOTE.GRAND_FINAL_DRAWN}
-        </p>
-      ) : null}
-
-      <div className="flex flex-col gap-6 lg:flex-row lg:gap-10">
+    <div className="px-6 pb-8 pt-5 max-md:px-3 max-md:pb-5">
+      <div
+        className={cn(
+          'flex flex-col gap-6',
+          hasLines ? 'lg:flex-row lg:gap-18' : 'xl:flex-row xl:gap-6'
+        )}
+      >
         {weeks.map((week, index) => (
           <div key={week[0]!.stage} className="flex min-w-0 flex-1 flex-col gap-6">
-            {week.map(({ stage, matches }) => (
-              <div key={stage} className="flex flex-1 flex-col gap-2">
-                <h4 className="flex items-center gap-2 text-sm font-bold text-foreground">
-                  {stage === 'Grand Final' ? (
-                    <Trophy aria-hidden="true" className="size-4 text-primary" />
-                  ) : null}
-                  {matches.length > 1 ? `${stage}s` : stage}
-                </h4>
-                <ul
-                  aria-label={matches.length > 1 ? `${stage}s` : stage}
-                  className="flex flex-1 flex-col"
-                >
-                  {matches.map((match, place) => (
-                    <li
-                      key={match.key}
-                      className="relative flex flex-1 flex-col justify-center py-2"
-                    >
-                      <MatchCard
-                        match={match}
-                        viewerMemberId={data.viewerMemberId}
-                        leagueId={leagueId}
-                      />
-                      {hasLines ? (
-                        <Connector
-                          from={matches.length}
-                          to={weeks[index + 1]?.[0]?.matches.length ?? 0}
-                          place={place}
+            {week.map(({ stage, round, matches }) => {
+              const title = matches.length > 1 ? `${stage}s` : stage;
+              return (
+                <div key={stage} className="flex flex-1 flex-col">
+                  <div className="mb-1 flex flex-wrap items-baseline gap-x-2.5">
+                    <h3 className="heading-card text-foreground">{title}</h3>
+                    {round === null ? null : (
+                      <span className="text-sm text-muted-foreground">Round {round}</span>
+                    )}
+                    {matches.some(({ matchup }) => matchup?.status === 'LIVE') ? <LiveTag /> : null}
+                  </div>
+                  <ul aria-label={title} className="flex flex-1 flex-col">
+                    {matches.map((match, place) => (
+                      <li
+                        key={match.key}
+                        className="relative flex flex-1 flex-col justify-center py-3 max-md:py-1.5"
+                      >
+                        <MatchTile
+                          match={match}
+                          size={
+                            weeks.length > 2
+                              ? 'compact'
+                              : stage === 'Grand Final'
+                                ? 'final'
+                                : 'standard'
+                          }
+                          showRecord={showRecord}
+                          viewerMemberId={data.viewerMemberId}
+                          leagueId={leagueId}
                         />
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+                        {hasLines ? (
+                          <Connector
+                            from={matches.length}
+                            to={weeks[index + 1]?.[0]?.matches.length ?? 0}
+                            place={place}
+                          />
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
           </div>
         ))}
       </div>
+      {note ? (
+        <p role="status" className="mt-4 text-sm text-foreground">
+          {note}
+        </p>
+      ) : null}
     </div>
   );
 }
 
-const LINE = 'absolute left-full w-5 border-border max-lg:hidden';
+/** Why the premier is who they are, when the Grand Final score does not show it. */
+function grandFinalNote({ champion }: StandingsData): string | null {
+  switch (champion?.outcome) {
+    case 'HIGHER_SEED':
+    case 'GRAND_FINAL_FORFEITED':
+    case 'GRAND_FINAL_DRAWN':
+      return CHAMPION_NOTE[champion.outcome];
+    default:
+      return null;
+  }
+}
 
-/** The line from a game to the one its winner plays in. */
+const LINE = 'absolute border-foreground max-lg:hidden';
+
+/** The line from a game to the one its winner plays in, across the gap between two weeks. */
 function Connector({
   from,
   to,
@@ -112,105 +131,143 @@ function Connector({
 }): React.JSX.Element | null {
   if (to === 0) return null;
   if (from === to)
-    return <span aria-hidden="true" className={cn(LINE, 'top-1/2 w-10 border-t-2')} />;
+    return (
+      <span aria-hidden="true" className={cn(LINE, 'left-full top-1/2 w-18 -mt-px border-t-2')} />
+    );
+  const isUpper = place % 2 === 0;
   return (
     <>
       <span
         aria-hidden="true"
         className={cn(
           LINE,
-          'h-1/2 border-r-2',
-          place % 2 === 0 ? 'top-1/2 border-t-2' : 'bottom-1/2 border-b-2'
+          'left-full h-1/2 w-9 border-r-2',
+          isUpper ? 'top-1/2 -mt-px border-t-2' : 'bottom-1/2 -mb-px border-b-2'
         )}
       />
-      {place % 2 === 0 ? (
+      {isUpper ? (
         <span
           aria-hidden="true"
-          className="absolute left-[calc(100%+1.25rem)] top-full w-5 border-t-2 border-border max-lg:hidden"
+          className={cn(LINE, 'left-[calc(100%+2.125rem)] top-full -mt-px w-9.5 border-t-2')}
         />
       ) : null}
     </>
   );
 }
 
-function MatchCard({
+function MatchTile({
   match: { matchup, sides },
+  size,
+  showRecord,
   viewerMemberId,
   leagueId,
 }: {
   match: BracketMatch;
+  size: Size;
+  showRecord: boolean;
   viewerMemberId: string | null;
   leagueId: string;
 }): React.JSX.Element {
   const isFinal = matchup?.status === 'FINAL';
   const className =
-    'relative block overflow-hidden rounded-cut-float border border-border bg-card divide-y divide-border';
-  const content = sides.map((side, index) => (
-    <Side
-      key={index}
-      side={side}
-      isYou={side.memberId !== null && side.memberId === viewerMemberId}
-      isOut={isFinal && !side.isWinner && matchup.winnerMemberId !== null}
-    />
-  ));
+    'block divide-y-2 divide-card overflow-hidden rounded-cut-float bg-muted text-foreground';
+  const content = sides.map((side, index) => {
+    const other = sides[1 - index]!;
+    return (
+      <Side
+        key={index}
+        side={side}
+        size={size}
+        showRecord={showRecord}
+        isYou={side.memberId !== null && side.memberId === viewerMemberId}
+        hasWon={isFinal && side.isWinner}
+        isBehind={
+          (isFinal && other.isWinner) ||
+          (!side.isWinner &&
+            side.score !== null &&
+            other.score !== null &&
+            side.score < other.score)
+        }
+      />
+    );
+  });
   if (!matchup) return <div className={className}>{content}</div>;
   return (
     <Link
       href={matchCentreHref(leagueId, matchup.round, matchup.id)}
-      className={cn(className, 'hover:border-foreground', focusInset)}
+      className={cn(className, 'hover:underline', focusInset)}
     >
-      {matchup.status === 'LIVE' ? <LiveTag className="flex px-3 py-2" /> : null}
       {content}
     </Link>
   );
 }
 
+const SIZES: Record<Size, { row: string; name: string; score: string }> = {
+  final: {
+    row: 'min-h-28 max-md:min-h-20 md:px-6',
+    name: 'text-[1.75rem] max-md:text-[1.375rem]',
+    score: 'text-[3.5rem] max-md:text-[2.5rem]',
+  },
+  standard: {
+    row: 'min-h-19 max-md:min-h-16',
+    name: 'text-[1.375rem] max-md:text-lg',
+    score: 'text-4xl max-md:text-[2rem]',
+  },
+  compact: { row: 'min-h-16', name: 'text-lg', score: 'text-[2rem]' },
+};
+
 function Side({
-  side: { teamName, team, seed, score, isWinner },
+  side: { teamName, openTo, team, seed, score },
+  size,
+  showRecord,
   isYou,
-  isOut,
+  hasWon,
+  isBehind,
 }: {
   side: BracketSide;
+  size: Size;
+  showRecord: boolean;
   isYou: boolean;
-  isOut: boolean;
+  hasWon: boolean;
+  isBehind: boolean;
 }): React.JSX.Element {
-  const place = teamName ? (seed ?? team?.rank) : null;
+  const styles = SIZES[size];
+  const row = cn('flex items-center px-4 py-2', styles.row);
+  if (!teamName) {
+    return <span className={cn(row, 'text-base font-medium text-muted-foreground')}>{openTo}</span>;
+  }
   return (
-    <span className={cn('flex min-h-12 items-center gap-3 px-3 text-sm', isYou && 'ground-sun')}>
-      <span className="w-4 shrink-0 text-right tabular-nums text-muted-foreground">{place}</span>
-      {teamName ? (
-        <TeamMark
-          teamName={teamName}
-          logoUrl={team?.teamLogoUrl ?? null}
-          logoFraming={team?.teamLogoFraming}
-          size="list"
-        />
-      ) : (
+    <span className={cn(row, hasWon && 'bg-secondary')}>
+      <span className="w-7 shrink-0 text-[0.9375rem] font-semibold tabular-nums text-muted-foreground">
+        {seed ?? team?.rank}
+      </span>
+      <span className="min-w-0 flex-1">
         <span
-          aria-hidden="true"
-          className="flex size-8 shrink-0 items-center justify-center rounded-cut bg-muted text-muted-foreground"
+          className={cn(
+            'block font-display leading-tight tracking-[-0.02em] wrap-anywhere',
+            styles.name,
+            isBehind ? 'font-medium' : 'font-bold'
+          )}
         >
-          <User className="size-4" />
+          {teamName}
+          {isYou ? <span className="sr-only"> (your team)</span> : null}
         </span>
-      )}
-      <span
-        className={cn(
-          'min-w-0 flex-1 leading-tight wrap-anywhere',
-          teamName && !isOut ? 'font-semibold text-foreground' : 'text-muted-foreground'
-        )}
-      >
-        {teamName ?? (seed ? ordinal(seed) : 'TBC')}
-        {isYou ? <span className="sr-only"> (your team)</span> : null}
+        {showRecord && team ? (
+          <span className="mt-0.5 block text-sm tabular-nums text-muted-foreground">
+            {formatRecord(team.wins, team.losses, team.draws)}
+          </span>
+        ) : null}
       </span>
       {score !== null ? (
         <span
           className={cn(
-            'font-display text-xl font-extrabold tabular-nums',
-            isOut ? 'text-muted-foreground' : 'text-foreground'
+            'ml-4 font-display leading-none tracking-[-0.03em] tabular-nums',
+            styles.score,
+            isBehind ? 'font-medium text-muted-foreground' : 'font-extrabold'
           )}
         >
           {score}
-          {isWinner ? <span className="sr-only"> (won)</span> : null}
+          {hasWon ? <span className="sr-only"> (won)</span> : null}
         </span>
       ) : null}
     </span>

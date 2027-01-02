@@ -452,12 +452,11 @@ describe('LeagueStandingsPanel', () => {
     expect(other).toHaveTextContent(/^Gamma United.*5v4Delta Dogs/);
   });
 
-  it('shows the projected bracket before finals start, then the results and the Premier', async () => {
+  it('shows who would play before finals start, then the results', async () => {
     render(<Standings league={league} members={members} currentUserId="user-1" />);
     await ladderTable();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Finals' }));
-    expect(screen.getByRole('heading', { name: 'Projected finals' })).toBeInTheDocument();
     const semis = within(screen.getByRole('list', { name: 'Semi Finals' }));
     expect(semis.getByText('Alpha FC')).toBeInTheDocument();
     expect(semis.getByText('Robbo Rockers')).toBeInTheDocument();
@@ -499,8 +498,8 @@ describe('LeagueStandingsPanel', () => {
     const finalsTabs = await screen.findAllByRole('tab', { name: 'Finals' });
     fireEvent.click(finalsTabs[1]!);
 
-    expect(screen.getByText('League Premier')).toBeInTheDocument();
     const grandFinals = screen.getAllByRole('list', { name: 'Grand Final' });
+    expect(within(grandFinals[1]!).getByRole('link')).toHaveTextContent(/Alpha FC.*5 \(won\)/);
     expect(within(grandFinals[1]!).getByRole('link')).toHaveAttribute(
       'href',
       '/leagues/league-2?tab=matchups&round=12&matchup=gf-1'

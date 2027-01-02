@@ -57,6 +57,36 @@ describe('finalsBracketOf', () => {
     ]);
   });
 
+  it('says who can still fill a place', () => {
+    const open = (finalsTeams: number) =>
+      finalsBracketOf(dataFor({ finalsTeams })).map((week) =>
+        week.flatMap(({ matches }) =>
+          matches.flatMap(({ sides }) => sides.map((side) => side.teamName ?? side.openTo))
+        )
+      );
+    expect(open(4)[1]).toEqual(['1st or 4th', '2nd or 3rd']);
+    expect(open(6).slice(1)).toEqual([
+      ['Team 1', '4th or 5th', 'Team 2', '3rd or 6th'],
+      ['Semi Final winner', 'Semi Final winner'],
+    ]);
+    expect(open(8).slice(2)).toEqual([
+      ['1st or 4th', 'Semi Final winner', '2nd or 3rd', 'Semi Final winner'],
+      ['Preliminary Final winner', 'Preliminary Final winner'],
+    ]);
+  });
+
+  it('takes each week’s round from the fixture, and gives none before it is published', () => {
+    const rounds = (finalsMatchups: unknown[]) =>
+      finalsBracketOf(dataFor({ finalsTeams: 4, finalsMatchups })).map((week) => week[0]!.round);
+    expect(rounds([])).toEqual([null, null]);
+    expect(
+      rounds([
+        { id: 'sf', round: 20, bracketKey: 'SF_1_V_4', status: 'SCHEDULED' },
+        { id: 'gf', round: 22, bracketKey: 'GF', status: 'SCHEDULED' },
+      ])
+    ).toEqual([20, 22]);
+  });
+
   it('names no teams before round 1, when the ladder order means nothing', () => {
     expect(summary(dataFor({ finalsTeams: 4, completedRounds: [] }))[0]).toEqual([
       'Semi Final: #1 v #4',
