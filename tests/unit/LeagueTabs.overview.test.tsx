@@ -155,7 +155,7 @@ describe('LeagueTabs overview snapshot', () => {
     expect(screen.getByText('League overview')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Snapshot League' })).toBeInTheDocument();
     expect(screen.getAllByText('Snapshot League').length).toBeGreaterThan(0);
-    expect(screen.getByText('Private · 3 of 4 teams')).toBeInTheDocument();
+    expect(screen.getByText('3 of 4 teams')).toBeInTheDocument();
     expect(screen.getByText('3 of 4 · 1 slot open')).toBeInTheDocument();
     expect(screen.getAllByText('Draft not started').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Trade offers').length).toBeGreaterThan(0);
@@ -181,11 +181,7 @@ describe('LeagueTabs overview snapshot', () => {
       transformOrigin: '20% 75%',
     });
     expect(screen.getAllByText('Second Team').length).toBeGreaterThan(0);
-    expect(
-      within(screen.getByRole('list', { name: 'League teams' })).getByText('ST')
-    ).toBeInTheDocument();
     expect(screen.getByText('Third Team')).toBeInTheDocument();
-    expect(screen.getByText('TT')).toBeInTheDocument();
     const currentTeamCard = within(screen.getByRole('list', { name: 'League teams' }))
       .getByText('Second Team')
       .closest('li');
@@ -281,7 +277,6 @@ describe('LeagueTabs overview snapshot', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Snapshot League' })).toBeInTheDocument();
     expect(screen.getByText('Draft room open')).toBeInTheDocument();
     expect(screen.queryByText(/room_open/)).not.toBeInTheDocument();
-    expect(screen.getByText('Your team · Commissioner')).toBeInTheDocument();
     expect(screen.queryByText('Commissioner access')).not.toBeInTheDocument();
     expect(screen.queryByText('Member access')).not.toBeInTheDocument();
     expect(screen.queryByText('Not set')).not.toBeInTheDocument();

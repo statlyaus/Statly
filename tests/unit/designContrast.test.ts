@@ -239,7 +239,7 @@ it('keeps LIVE a darker red than primary actions across every product', () => {
   );
 });
 
-// Result bars (`resultFill`) sit only on white and tint, split by 1px ink gaps; the three fills must
+// The three result fills sit side by side on white and tint, split by 1px ink gaps, so they must
 // still differ from each other there.
 describe.each(['white', 'tint'] as const)('result bar fills on the %s ground', (ground) => {
   const tokensOnGround = groundTokens(ground);

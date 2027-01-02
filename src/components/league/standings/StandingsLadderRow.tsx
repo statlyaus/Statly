@@ -1,66 +1,48 @@
 import { TeamMark } from '@/components/scores/MatchupScore';
-import { DisclosureChevron } from '@/components/ui/Disclosure';
 import { focusInset, tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
+import { formatChance } from './raceFormat';
 import {
   formatGamesBack,
   formatPct,
   formatRecord,
   formatStreak,
-  type StandingsData,
   type StandingsTeam,
 } from './standingsFormat';
-import { FinalsChance, FormChips, Movement } from './StandingsBits';
-import { CategoryBar } from './StandingsLadderParts';
 
-/** One team's ladder row; the team button opens its results below. */
+const number = cn(tableStyles.td, tableStyles.number, 'whitespace-nowrap px-3 py-0');
+
+/** One team on one line. The team's name opens its results below. */
 export function StandingsLadderRow({
   team,
-  data,
-  teamsById,
+  isYou,
   hasOdds,
   isOpen,
   onToggle,
+  className,
 }: {
   team: StandingsTeam;
-  data: StandingsData;
-  teamsById: ReadonlyMap<string, StandingsTeam>;
+  isYou: boolean;
   hasOdds: boolean;
   isOpen: boolean;
   onToggle: () => void;
+  className?: string;
 }) {
-  const isYou = team.memberId === data.viewerMemberId;
-  const rowBg = isYou ? 'ground-sun' : 'bg-card';
-  const opponent = team.upcoming?.opponentId ? teamsById.get(team.upcoming.opponentId) : null;
-  const liveResult = team.results.find((result) => result.status === 'LIVE');
   return (
     <tr
       aria-label={`${team.rank}. ${team.teamName}${isYou ? ' (your team)' : ''}`}
-      className={cn(tableStyles.row, 'h-14', rowBg)}
+      className={cn(tableStyles.row, 'h-12 text-foreground', isYou && 'ground-sun', className)}
     >
-      <td className={cn(tableStyles.td, 'sticky left-0 z-10 py-0 pl-4 pr-2', rowBg)}>
-        <span className="flex items-center gap-2">
-          <span className="w-6 text-right font-sans text-lg font-bold tabular-nums text-foreground">
-            {team.rank}
-          </span>
-          <Movement value={team.movement} />
-        </span>
-      </td>
-      <td
-        className={cn(
-          tableStyles.td,
-          'sticky left-[5.5rem] z-10 py-1.5 pl-0 pr-2 shadow-[1px_0_0_0_var(--border)]',
-          rowBg
-        )}
-      >
+      <td className={cn(number, 'pl-4 pr-1 font-semibold text-muted-foreground')}>{team.rank}</td>
+      <td className={cn(tableStyles.td, 'w-full px-3 py-0')}>
         <button
           type="button"
           aria-expanded={isOpen}
           aria-controls={`standings-detail-${team.memberId}`}
           onClick={onToggle}
           className={cn(
-            'flex min-h-11 w-full min-w-0 items-center gap-1.5 rounded-sm text-left sm:gap-2.5',
+            'group flex min-h-11 w-full items-center gap-3 rounded-sm text-left',
             focusInset
           )}
         >
@@ -68,91 +50,24 @@ export function StandingsLadderRow({
             teamName={team.teamName}
             logoUrl={team.teamLogoUrl}
             logoFraming={team.teamLogoFraming}
-            size="sm"
+            size="list"
           />
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1.5">
-              <span className="truncate font-semibold text-foreground">{team.teamName}</span>
-              {isYou ? (
-                <span className="shrink-0 rounded-sm bg-product-accent px-1 text-[0.6875rem] font-bold leading-4 text-product-accent-foreground">
-                  YOU
-                </span>
-              ) : null}
-            </span>
-          </span>
-          <DisclosureChevron open={isOpen} className="text-muted-foreground" />
+          <span className="font-semibold leading-tight group-hover:underline">{team.teamName}</span>
+          {isYou ? <span className="sr-only">your team</span> : null}
         </button>
       </td>
-      <td
-        className={cn(
-          tableStyles.td,
-          tableStyles.number,
-          'px-2 py-0 font-semibold text-foreground'
-        )}
-      >
+      <td className={cn(number, 'font-bold')}>
         {formatRecord(team.wins, team.losses, team.draws)}
       </td>
-      <td className={cn(tableStyles.td, tableStyles.number, 'px-2 py-0 text-foreground')}>
-        {formatPct(team.winPct)}
+      <td className={number}>{formatPct(team.winPct)}</td>
+      <td className={number}>{formatGamesBack(team.gamesBack)}</td>
+      <td className={number}>
+        {formatRecord(team.categoryWins, team.categoryLosses, team.categoryDraws)}
       </td>
-      <td className={cn(tableStyles.td, tableStyles.number, 'px-2 py-0 text-muted-foreground')}>
-        {formatGamesBack(team.gamesBack)}
-      </td>
+      <td className={cn(number, !hasOdds && 'pr-5')}>{formatStreak(team.streak)}</td>
       {hasOdds ? (
-        <td className={cn(tableStyles.td, tableStyles.number, 'px-2 py-0')}>
-          <FinalsChance finals={team.finals} />
-        </td>
+        <td className={cn(number, 'pr-5')}>{team.finals ? formatChance(team.finals) : '–'}</td>
       ) : null}
-      <td className={cn(tableStyles.td, tableStyles.number, 'px-2 py-0')}>
-        <CategoryBar team={team} />
-      </td>
-      <td
-        className={cn(
-          tableStyles.td,
-          tableStyles.number,
-          'px-2 py-0 font-semibold text-foreground'
-        )}
-      >
-        {formatStreak(team.streak)}
-      </td>
-      <td className={cn(tableStyles.td, 'px-3 py-0')}>
-        <FormChips form={team.form} />
-      </td>
-      <td className={cn(tableStyles.td, 'px-3 py-0')}>
-        {team.upcoming ? (
-          <span className="flex min-w-0 items-center gap-2">
-            {opponent ? (
-              <TeamMark
-                teamName={opponent.teamName}
-                logoUrl={opponent.teamLogoUrl}
-                logoFraming={opponent.teamLogoFraming}
-                size="sm"
-              />
-            ) : null}
-            <span className="min-w-0">
-              <span className="block truncate text-foreground">
-                {opponent ? `v ${opponent.teamName}` : 'Bye'}
-              </span>
-              {liveResult ? (
-                <span className="block text-xs text-foreground">
-                  <span className={cn('font-bold uppercase', !isYou && 'text-status-live')}>
-                    Live
-                  </span>{' '}
-                  <span className="tabular-nums">
-                    {liveResult.categoriesFor}–{liveResult.categoriesAgainst}
-                  </span>
-                </span>
-              ) : (
-                <span className="block text-xs text-muted-foreground">
-                  Round {team.upcoming.round}
-                </span>
-              )}
-            </span>
-          </span>
-        ) : (
-          <span className="text-muted-foreground">–</span>
-        )}
-      </td>
     </tr>
   );
 }

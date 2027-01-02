@@ -1,6 +1,7 @@
 import { useId, useState, type DragEvent } from 'react';
 import { focusOutline } from '@/components/ui/controlStyles';
-import { getTeamInitials, getTeamLogoImageStyle } from '../leagueTabPanelUtils';
+import { TeamMark } from '@/components/scores/MatchupScore';
+import { getTeamLogoImageStyle } from '../leagueTabPanelUtils';
 import { toSafeImagePreviewSrc } from './teamSettingsModel';
 import type { TeamSettingsForm } from './useTeamSettings';
 
@@ -86,9 +87,7 @@ export function TeamSymbolWell({
             className="h-full w-full object-cover will-change-transform"
           />
         ) : (
-          <span className="text-5xl font-semibold text-foreground">
-            {getTeamInitials(teamName)}
-          </span>
+          <TeamMark teamName={teamName} logoUrl={null} size="fill" />
         )}
         <div
           aria-hidden="true"

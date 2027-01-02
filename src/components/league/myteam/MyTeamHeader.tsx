@@ -49,7 +49,7 @@ export function MyTeamHeader({
             logoUrl={summary?.logoUrl ?? null}
             logoFraming={summary?.logoFraming}
             size="lg"
-            side="cobalt"
+            className="sm:size-16"
           />
         ) : null}
         <div className="min-w-0">

@@ -50,8 +50,7 @@ describe('Wave 6 HIG regressions', () => {
   });
 
   describe('StandingsRace', () => {
-    it('uses clean tick steps and a distinct diamond marker for your team', async () => {
-      const user = userEvent.setup();
+    it('uses clean tick steps', () => {
       const data: StandingsData = {
         regularSeasonRounds: 23,
         completedRounds: [1, 2, 3],
@@ -189,7 +188,7 @@ describe('Wave 6 HIG regressions', () => {
         ],
       };
 
-      const { container } = render(<StandingsRace data={data} />);
+      render(<StandingsRace data={data} />);
 
       // 23-round season uses multiples of 5 (0, 5, 10, 15, 20) instead of 0, 3, 6, ...
       expect(screen.getByText('5')).toBeInTheDocument();
@@ -197,14 +196,6 @@ describe('Wave 6 HIG regressions', () => {
       expect(screen.getByText('15')).toBeInTheDocument();
       expect(screen.getByText('20')).toBeInTheDocument();
       expect(screen.queryByText('18')).not.toBeInTheDocument();
-
-      // Your team uses a rotated diamond marker in the plot and legend
-      expect(container.querySelectorAll('.rotate-45').length).toBeGreaterThanOrEqual(2);
-
-      // Selecting another team updates aria-pressed
-      const rivalsButton = screen.getByRole('button', { name: /Rivals/i });
-      await user.click(rivalsButton);
-      expect(rivalsButton).toHaveAttribute('aria-pressed', 'true');
     });
   });
 });

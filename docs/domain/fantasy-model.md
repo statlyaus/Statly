@@ -320,6 +320,10 @@ A player with no disposals is the one exception. He has no efficiency and no eff
 report, so when the row reports 0 disposals (or 0 kicks and 0 handballs) those missing values are
 empty, not missing: he adds 0 to both sides of his team's DE% and does not hold the round.
 
+While new teams can join (`leagueJoinStatus`), Standings numbers a blank place for each one still to
+come, up to the league's `maxTeams`. An unclaimed imported team is named on its place. Blank places go
+once the draft starts or the fixture is published.
+
 Standings retain both matchup and category records. `H2H_EACH_CATEGORY` ranks by the accumulated
 category result; `H2H_MOST_CATEGORIES` ranks by matchup wins/losses/draws while retaining category
 totals for deterministic secondary ordering and display.

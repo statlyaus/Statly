@@ -18,7 +18,8 @@ import {
 } from './leagueTabModel';
 import { useLeagueSocialUnread } from './useLeagueSocialUnread';
 
-const SELF_LOADING_TABS: ReadonlySet<TabType> = new Set([
+/** Tabs that open without the server building the page again. */
+export const SELF_LOADING_TABS: ReadonlySet<TabType> = new Set([
   'matchups',
   'lineup',
   'standings',

@@ -52,17 +52,6 @@ export function formatLeagueMemberJoinedAt(value: string): string {
   }).format(parsed);
 }
 
-export function getTeamInitials(teamName: string): string {
-  const initials = teamName
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase())
-    .join('');
-
-  return initials || 'T';
-}
-
 export function getTeamLogoPositionValue(value: number | undefined): number {
   return typeof value === 'number' && Number.isFinite(value)
     ? Math.max(0, Math.min(100, Math.round(value)))

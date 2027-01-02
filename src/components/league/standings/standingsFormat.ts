@@ -18,6 +18,25 @@ export const RESULT_TO_CHIP: Record<ResultLetter, CategoryResult> = {
 
 export const RESULT_WORD: Record<ResultLetter, string> = { W: 'won', L: 'lost', D: 'drew' };
 
+export interface LadderSpot {
+  rank: number;
+  /** An imported team nobody has claimed yet, or null when anyone can take the spot. */
+  teamName: string | null;
+}
+
+/** The ladder's empty places, numbered on from the last team. */
+export function openSpotsOf(data: Pick<StandingsData, 'teams' | 'openSpots'>): LadderSpot[] {
+  return (data.openSpots ?? []).map(({ teamName }, index) => ({
+    rank: data.teams.length + index + 1,
+    teamName,
+  }));
+}
+
+/** Whether the ladder has a finished or live round, so places and records mean something. */
+export function seasonStarted(data: Pick<StandingsData, 'completedRounds' | 'liveRound'>): boolean {
+  return data.completedRounds.length > 0 || data.liveRound !== null;
+}
+
 /** ".750" style, as ladders print it. */
 export function formatPct(value: number | null): string {
   if (value === null) return '–';

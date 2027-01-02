@@ -62,16 +62,20 @@ export function LeagueOverviewPanel({
   faabRemaining,
   onRetryWaivers,
   onNavigate,
+  standings = null,
+  onRefreshStandings,
   initialOverview = null,
   isCommissioner = false,
   draftBlockers = [],
 }: LeagueOverviewPanelProps): React.JSX.Element {
   const isPhone = useIsPhone();
-  const { state, standings, retry } = useLeagueOverviewData({
+  const { state, retry } = useLeagueOverviewData({
     leagueId: league.id,
     currentUserId,
     currentMemberId: currentMember?.id,
     initialOverview,
+    standingsLive: Boolean(standings?.liveRound),
+    onRoundStart: onRefreshStandings,
   });
 
   const snapshot = state.status === 'ready' ? state.snapshot : null;

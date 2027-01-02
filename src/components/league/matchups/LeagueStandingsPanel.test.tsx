@@ -30,10 +30,23 @@ vi.mock('next/navigation', async () => {
   };
 });
 
+import { useLeagueStandings } from '@/components/league/useLeagueStandings';
 import { buildStandingsHistory } from '@/server/leagues/standingsHistory';
+import type { League, LeagueMember } from '@/types/leagues';
 
 import { LeagueStandingsPanel } from './LeagueStandingsPanel';
 import { LIVE_SCORING_REFRESH_MS } from './useLiveRefresh';
+
+const league = {
+  id: 'league-1',
+  name: 'Test League',
+  code: 'ABCD2345',
+  type: 'private',
+  ownerId: 'user-1',
+  maxTeams: 4,
+  timeZone: 'Australia/Melbourne',
+} as League;
+const members = [{ id: 'you', managerName: 'Robbo A' }] as LeagueMember[];
 
 function team(memberId: string, teamName: string, wins: number, losses: number) {
   return {
@@ -96,6 +109,17 @@ function respond() {
   });
 }
 
+/** The panel with the standings the league page reads for it, here always from the API. */
+function Standings(props: { league: League; members: LeagueMember[]; currentUserId: string }) {
+  const standings = useLeagueStandings({
+    leagueId: props.league.id,
+    currentUserId: props.currentUserId,
+    activeTab: 'standings',
+    initialStandings: null,
+  });
+  return <LeagueStandingsPanel {...props} standings={standings} />;
+}
+
 // jsdom ignores the classes that show one of these at a time: the table from md up, the list below it.
 async function ladderTable() {
   return within(await screen.findByRole('region', { name: 'League ladder table' }));
@@ -120,33 +144,11 @@ describe('LeagueStandingsPanel', () => {
     authenticatedFetchMock.mockImplementation(respond);
   });
 
-  it('shows the standings sent with the page, and asks for its own when opened again', async () => {
-    const { json } = await respond();
-    const { data } = await json();
-    const open = () =>
-      render(
-        <LeagueStandingsPanel
-          leagueId="league-1"
-          currentUserId="user-1"
-          initialData={data as never}
-        />
-      );
-    const { unmount } = open();
-
-    expect(screen.getByRole('region', { name: 'League ladder table' })).toBeInTheDocument();
-    expect(authenticatedFetchMock).not.toHaveBeenCalled();
-
-    // Back brings the page's old data with it.
-    unmount();
-    open();
-    await waitFor(() => expect(authenticatedFetchMock).toHaveBeenCalledTimes(1));
-  });
-
   it('offers another go when standings do not load', async () => {
     authenticatedFetchMock.mockReset();
     authenticatedFetchMock.mockRejectedValueOnce(new Error('No connection.'));
     authenticatedFetchMock.mockImplementation(respond);
-    render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
+    render(<Standings league={league} members={members} currentUserId="user-1" />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No connection.');
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -154,40 +156,170 @@ describe('LeagueStandingsPanel', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('shows the ladder with form, movement, your place and the finals line', async () => {
-    render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
+  it('shows one line per team, your row, and the finals line', async () => {
+    render(<Standings league={league} members={members} currentUserId="user-1" />);
 
-    expect(
-      await screen.findByText('After round 2 · Round 3 live · Top 2 make finals')
-    ).toBeInTheDocument();
+    const table = await ladderTable();
     expect(authenticatedFetchMock).toHaveBeenCalledWith(
       '/api/leagues/league-1/standings',
       {},
       'user-1'
     );
-    expect(screen.getByText('2nd · 1–1')).toBeInTheDocument();
-    expect(screen.getByText(/in the finals places/)).toBeInTheDocument();
-    const yourRow = screen.getByRole('row', { name: '2. Robbo Rockers (your team)' });
-    expect(within(yourRow).getByRole('img', { name: 'Last 2: L W' })).toBeInTheDocument();
-    expect(within(yourRow).getByText('Live')).toBeInTheDocument();
-    expect(within(yourRow).getByText('2–1')).toBeInTheDocument();
-    const table = await ladderTable();
-    expect(table.getByText('Finals', { selector: 'span' })).toBeInTheDocument();
+    expect(table.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+      expect.stringMatching(/^#/),
+      'Team',
+      'W–L–D',
+      expect.stringMatching(/^Win %/),
+      expect.stringMatching(/^GB/),
+      expect.stringMatching(/^Categories/),
+      expect.stringMatching(/^Streak/),
+      expect.stringMatching(/^Finals/),
+    ]);
+    const yourRow = table.getByRole('row', { name: '2. Robbo Rockers (your team)' });
+    expect(yourRow).toHaveClass('ground-sun');
+    expect(within(yourRow).getByText('1–1')).toBeInTheDocument();
     expect(within(yourRow).getByText(/^(\d+%|In|Out|>99%|<1%)$/)).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: /Finals\s*, sort by finals chance/ })
-    ).toBeInTheDocument();
+    // The line sits under second place, the last finals spot, and the footer says what it is.
+    expect(yourRow).toHaveClass('border-b-(--brand-cobalt)');
+    expect(table.getByRole('row', { name: '1. Alpha FC' })).not.toHaveClass(
+      'border-b-(--brand-cobalt)'
+    );
+    expect(screen.getByText(/Top 2 play finals/)).toBeInTheDocument();
+  });
+
+  it("puts the round's other games beside the ladder, and nowhere else", async () => {
+    render(<Standings league={league} members={members} currentUserId="user-1" />);
+    await ladderTable();
+
+    const games = within(screen.getByRole('region', { name: 'Around the league' }));
+    expect(games.getByText('Live')).toBeInTheDocument();
+    expect(games.getByText('Alpha FC')).toBeInTheDocument();
+    expect(games.getByText('Delta Dogs')).toBeInTheDocument();
+    // Your own game is in the league header.
+    expect(games.queryByText('Robbo Rockers')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Race' }));
+    expect(screen.queryByRole('region', { name: 'Around the league' })).not.toBeInTheDocument();
+  });
+
+  it('keeps a blank place for every team still to join', async () => {
+    const filling = buildStandingsHistory({
+      ladder: [team('you', 'Robbo Rockers', 0, 0)],
+      matchups: [],
+      finalsTeams: 1,
+      scoringMode: 'H2H_MOST_CATEGORIES',
+      categoryCount: 9,
+    });
+    authenticatedFetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          ...filling,
+          finalsTeams: 2,
+          openSpots: [{ teamName: 'Imported FC' }, { teamName: null }, { teamName: null }],
+          regularSeasonRounds: 11,
+          viewerMemberId: 'you',
+        },
+      }),
+    });
+    render(<Standings league={league} members={members} currentUserId="user-1" />);
+
+    const table = within(
+      await screen.findByRole('table', { name: 'League ladder before the first round' })
+    );
+    const yours = table.getByRole('row', { name: '1. Robbo Rockers (your team)' });
+    expect(within(yours).getByText('Robbo A')).toBeInTheDocument();
+    expect(within(yours).getByRole('link', { name: 'Robbo Rockers' })).toHaveAttribute(
+      'href',
+      '/leagues/league-1/teams/you'
+    );
+    const imported = table.getByRole('row', { name: /^2 Imported FC Not claimed yet/ });
+    expect(imported).toHaveClass('border-b-(--brand-cobalt)');
+    expect(table.getByRole('row', { name: /^3 Open spot/ })).not.toHaveClass(
+      'border-b-(--brand-cobalt)'
+    );
+    expect(table.getByRole('row', { name: /^4 Open spot/ })).toBeInTheDocument();
+    expect(table.getAllByRole('row')).toHaveLength(5);
+
+    expect(screen.getByRole('heading', { name: '3 places left' })).toBeInTheDocument();
+    expect(screen.getByText('ABCD2345')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Share invite' })).toBeInTheDocument();
+  });
+
+  it('shows round one opponents, and no invite, once the league is full', async () => {
+    const full = buildStandingsHistory({
+      ladder: [team('you', 'Robbo Rockers', 0, 0), team('alpha', 'Alpha FC', 0, 0)],
+      matchups: [
+        { ...game(1, 'you', 'alpha', 0, 0), status: 'SCHEDULED' as const, winnerMemberId: null },
+      ],
+      finalsTeams: 2,
+      scoringMode: 'H2H_MOST_CATEGORIES',
+      categoryCount: 9,
+    });
+    authenticatedFetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: { ...full, openSpots: [], regularSeasonRounds: 11, viewerMemberId: 'you' },
+      }),
+    });
+    render(<Standings league={league} members={members} currentUserId="user-1" />);
+
+    const yours = await screen.findByRole('row', { name: '1. Robbo Rockers (your team)' });
+    expect(screen.getByRole('columnheader', { name: 'Round 1' })).toBeInTheDocument();
+    expect(within(yours).getByText('v Alpha FC')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Share invite' })).not.toBeInTheDocument();
+  });
+
+  it('says Bye in round one for the team that has one, even when it is listed first', async () => {
+    const scheduled = { status: 'SCHEDULED' as const, winnerMemberId: null };
+    const odd = buildStandingsHistory({
+      ladder: [
+        team('you', 'Robbo Rockers', 0, 0),
+        team('alpha', 'Alpha FC', 0, 0),
+        team('beta', 'Beta FC', 0, 0),
+      ],
+      matchups: [
+        { ...game(1, 'alpha', 'beta', 0, 0), ...scheduled },
+        {
+          ...game(1, 'you', 'you', 0, 0),
+          ...scheduled,
+          homeMemberId: null,
+          awayMemberId: null,
+          byeMemberId: 'you',
+        },
+        { ...game(2, 'you', 'alpha', 0, 0), ...scheduled },
+      ],
+      finalsTeams: 2,
+      scoringMode: 'H2H_MOST_CATEGORIES',
+      categoryCount: 9,
+    });
+    authenticatedFetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: { ...odd, openSpots: [], regularSeasonRounds: 11, viewerMemberId: 'you' },
+      }),
+    });
+    render(<Standings league={league} members={members} currentUserId="user-1" />);
+
+    const yours = await screen.findByRole('row', { name: '1. Robbo Rockers (your team)' });
+    expect(screen.getByRole('columnheader', { name: 'Round 1' })).toBeInTheDocument();
+    expect(within(yours).getByText('Bye')).toBeInTheDocument();
+    expect(screen.getByText('v Beta FC')).toBeInTheDocument();
   });
 
   it('sorts by a column and hides the finals line while sorted', async () => {
-    render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
+    render(<Standings league={league} members={members} currentUserId="user-1" />);
     const table = await ladderTable();
-    expect(table.getByText('Finals', { selector: 'span' })).toBeInTheDocument();
+    const second = table.getByRole('row', { name: '2. Robbo Rockers (your team)' });
+    expect(second).toHaveClass('border-b-(--brand-cobalt)');
 
     fireEvent.click(screen.getByRole('button', { name: /GB\s*, sort by games back/ }));
     const header = screen.getByRole('columnheader', { name: /GB/ });
     expect(header).toHaveAttribute('aria-sort', 'ascending');
-    expect(table.queryByText('Finals', { selector: 'span' })).not.toBeInTheDocument();
+    expect(second).not.toHaveClass('border-b-(--brand-cobalt)');
 
     fireEvent.click(screen.getByRole('button', { name: /GB\s*, sort by games back/ }));
     expect(header).toHaveAttribute('aria-sort', 'descending');
@@ -197,7 +329,7 @@ describe('LeagueStandingsPanel', () => {
 
   it('keeps the view and sort in the address, and Back returns to the last view', async () => {
     window.history.replaceState(null, '', '/leagues/league-1?tab=standings&sort=-gamesBack');
-    render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
+    render(<Standings league={league} members={members} currentUserId="user-1" />);
     await ladderTable();
     expect(screen.getByRole('columnheader', { name: /GB/ })).toHaveAttribute(
       'aria-sort',
@@ -222,7 +354,7 @@ describe('LeagueStandingsPanel', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const setIntervalSpy = vi.spyOn(window, 'setInterval');
     try {
-      render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
+      render(<Standings league={league} members={members} currentUserId="user-1" />);
       await ladderTable();
       await waitFor(() =>
         expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), LIVE_SCORING_REFRESH_MS)
@@ -242,7 +374,7 @@ describe('LeagueStandingsPanel', () => {
         }),
       }));
       await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
-      expect(screen.getByText('After round 2 · Top 2 make finals')).toBeInTheDocument();
+      expect(screen.queryByText('Live')).not.toBeInTheDocument();
       await act(async () => vi.advanceTimersByTime(LIVE_SCORING_REFRESH_MS * 2));
       expect(authenticatedFetchMock).toHaveBeenCalledTimes(3);
     } finally {
@@ -252,7 +384,7 @@ describe('LeagueStandingsPanel', () => {
   });
 
   it('expands a team to show its results, linking your matches to the Match Centre', async () => {
-    render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
+    render(<Standings league={league} members={members} currentUserId="user-1" />);
     const table = await ladderTable();
     const toggle = table.getByRole('button', { name: /Delta Dogs/ });
 
@@ -268,16 +400,16 @@ describe('LeagueStandingsPanel', () => {
   });
 
   it('lists the ladder on a phone with whole names, and opens the other columns in the row', async () => {
-    render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
+    render(<Standings league={league} members={members} currentUserId="user-1" />);
     await ladderTable();
     const list = phoneLadder();
 
     const rows = list.getAllByRole('button');
     expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringMatching(/^1.*Alpha FC.*2–0$/),
-      expect.stringMatching(/^2.*Robbo Rockers.*YOU.*1–1$/),
-      expect.stringMatching(/^3.*Gamma United.*1–1$/),
-      expect.stringMatching(/^4.*Delta Dogs.*0–2$/),
+      expect.stringMatching(/^1.*Alpha FC2–0/),
+      expect.stringMatching(/^2.*Robbo Rockers \(your team\)1–1/),
+      expect.stringMatching(/^3.*Gamma United1–1/),
+      expect.stringMatching(/^4.*Delta Dogs0–2/),
     ]);
     expect(rows[1]).toHaveClass('ground-sun');
     expect(list.getByText('Alpha FC')).not.toHaveClass('truncate');
@@ -291,59 +423,43 @@ describe('LeagueStandingsPanel', () => {
     expect(document.getElementById(rows[1]!.getAttribute('aria-controls')!)).toBeInTheDocument();
   });
 
-  it('shows the race to finals on a wins scale, with a readout per team', async () => {
-    render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
+  it('shows every team in the race with its finals chance and no explaining text', async () => {
+    render(<Standings league={league} members={members} currentUserId="user-1" />);
     await ladderTable();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Race' }));
 
-    expect(screen.getByRole('heading', { name: 'Race to finals' })).toBeInTheDocument();
-    const you = screen.getByRole('button', { name: /Robbo Rockers \(your team\), 1 win/ });
-    expect(you).toHaveAttribute('aria-pressed', 'true');
-    expect(you).toHaveAccessibleName(/finals chance (\d+%|In|Out|>99%|<1%)$/);
-    expect(
-      screen.getByText(/chance of finals|finals place clinched|out of the finals race/, {
-        selector: 'p[aria-live] span',
-      })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/in the finals places/, { selector: 'p[aria-live]' })
-    ).toBeInTheDocument();
-
-    const delta = screen.getByRole('button', { name: /Delta Dogs, 0 wins/ });
-    fireEvent.click(delta);
-    expect(delta).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText(/1 win behind 2nd/)).toBeInTheDocument();
+    const teams = within(screen.getByRole('tabpanel')).getAllByRole('listitem');
+    expect(teams).toHaveLength(history.teams.length);
+    const you = teams.find((row) => row.textContent?.includes('Robbo Rockers'))!;
+    expect(you).not.toHaveClass('ground-sun');
+    expect(you).toHaveTextContent(/\(your team\)Record 1–1Finals chance (\d+%|In|Out|>99%|<1%)$/);
+    expect(screen.queryByText(/behind|in the finals places|simulating/)).not.toBeInTheDocument();
   });
 
-  it('shows every result in the results grid with a readout', async () => {
-    render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
+  it('shows the last round’s results, the viewer’s matchup first', async () => {
+    render(<Standings league={league} members={members} currentUserId="user-1" />);
     await ladderTable();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Results' }));
 
-    const cell = screen.getByRole('link', {
-      name: 'Round 1: Gamma United won 5–4 v Delta Dogs',
-    });
-    fireEvent.focus(cell);
-    expect(
-      screen.getByText('Round 1: Gamma United won 5–4 v Delta Dogs', { selector: 'p' })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'Round 1: Robbo Rockers lost 3–6 v Alpha FC' })
-    ).toHaveAttribute('href', '/leagues/league-1?tab=matchups&round=1');
+    expect(screen.getByRole('heading', { name: 'Round 3' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous round' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Previous round' }));
+    expect(screen.getByRole('heading', { name: 'Round 1' })).toBeInTheDocument();
+    const [yours, other] = within(screen.getByRole('tabpanel')).getAllByRole('listitem');
+    expect(yours).toHaveTextContent(/^Robbo Rockers.*3v6Alpha FC/);
+    expect(other).toHaveTextContent(/^Gamma United.*5v4Delta Dogs/);
   });
 
-  it('shows projected finals qualifiers before finals start and the bracket + Premier once finals are played', async () => {
-    render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
+  it('shows who would play before finals start, then the results', async () => {
+    render(<Standings league={league} members={members} currentUserId="user-1" />);
     await ladderTable();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Finals' }));
-    expect(
-      screen.getByRole('heading', { name: 'Projected top 2 finals qualifiers' })
-    ).toBeInTheDocument();
-    expect(screen.getByText('#1 Alpha FC')).toBeInTheDocument();
-    expect(screen.getByText('#2 Robbo Rockers')).toBeInTheDocument();
+    const semis = within(screen.getByRole('list', { name: 'Semi Finals' }));
+    expect(semis.getByText('Alpha FC')).toBeInTheDocument();
+    expect(semis.getByText('Robbo Rockers')).toBeInTheDocument();
 
     authenticatedFetchMock.mockImplementationOnce(() =>
       Promise.resolve({
@@ -376,15 +492,17 @@ describe('LeagueStandingsPanel', () => {
       })
     );
 
-    render(<LeagueStandingsPanel leagueId="league-2" currentUserId="user-1" />);
+    render(
+      <Standings league={{ ...league, id: 'league-2' }} members={members} currentUserId="user-1" />
+    );
     const finalsTabs = await screen.findAllByRole('tab', { name: 'Finals' });
     fireEvent.click(finalsTabs[1]!);
 
-    expect(screen.getByText('League Premier')).toBeInTheDocument();
-    expect(screen.getByText('Grand Final')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open round' })).toHaveAttribute(
+    const grandFinals = screen.getAllByRole('list', { name: 'Grand Final' });
+    expect(within(grandFinals[1]!).getByRole('link')).toHaveTextContent(/Alpha FC.*5 \(won\)/);
+    expect(within(grandFinals[1]!).getByRole('link')).toHaveAttribute(
       'href',
-      '/leagues/league-2?tab=matchups&round=12'
+      '/leagues/league-2?tab=matchups&round=12&matchup=gf-1'
     );
   });
 
@@ -393,7 +511,7 @@ describe('LeagueStandingsPanel', () => {
     const reply = (data: unknown) => ({ ok: true, json: async () => ({ success: true, data }) });
 
     it('has no Past seasons tab in a first season', async () => {
-      render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
+      render(<Standings league={league} members={members} currentUserId="user-1" />);
       await ladderTable();
 
       expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
@@ -417,7 +535,7 @@ describe('LeagueStandingsPanel', () => {
             : { ...live, teams: [], hasPastSeasons: true }
         )
       );
-      render(<LeagueStandingsPanel leagueId="league-1" currentUserId="user-1" />);
+      render(<Standings league={league} members={members} currentUserId="user-1" />);
       const ladder = await screen.findByRole('tab', { name: 'Ladder' });
       const past = await screen.findByRole('tab', { name: 'Past seasons' });
       expect(authenticatedFetchMock).toHaveBeenCalledTimes(1);
@@ -426,7 +544,7 @@ describe('LeagueStandingsPanel', () => {
 
       expect(past).toHaveFocus();
       expect(past).toHaveAttribute('aria-selected', 'true');
-      expect(past).toHaveClass('min-h-11');
+      expect(past).toHaveClass('min-h-12');
       expect(await screen.findByRole('heading', { name: '2026 season' })).toBeInTheDocument();
       expect(authenticatedFetchMock).toHaveBeenLastCalledWith(
         '/api/leagues/league-1/seasons',
@@ -439,7 +557,7 @@ describe('LeagueStandingsPanel', () => {
 
     it('scrolls a tab into view when it is focused or tapped', async () => {
       authenticatedFetchMock.mockResolvedValue(reply({ ...live, hasPastSeasons: true }));
-      render(<LeagueStandingsPanel leagueId="league-1" />);
+      render(<Standings league={league} members={members} currentUserId="user-1" />);
       const past = await screen.findByRole('tab', { name: 'Past seasons' });
       expect(scrollIntoViewMock).not.toHaveBeenCalled();
 
@@ -460,10 +578,18 @@ describe('LeagueStandingsPanel', () => {
             : { ...live, hasPastSeasons: url.includes('league-1') }
         )
       );
-      const { rerender } = render(<LeagueStandingsPanel leagueId="league-1" />);
+      const { rerender } = render(
+        <Standings league={league} members={members} currentUserId="user-1" />
+      );
       fireEvent.click(await screen.findByRole('tab', { name: 'Past seasons' }));
 
-      rerender(<LeagueStandingsPanel leagueId="league-2" />);
+      rerender(
+        <Standings
+          league={{ ...league, id: 'league-2' }}
+          members={members}
+          currentUserId="user-1"
+        />
+      );
 
       expect((await ladderTable()).getByText('Alpha FC')).toBeInTheDocument();
       expect(screen.queryByRole('tab', { name: 'Past seasons' })).not.toBeInTheDocument();

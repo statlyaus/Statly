@@ -26,11 +26,8 @@ for (const viewport of [
       page.getByRole('heading', { level: 1, name: 'Test AFL Champions League' })
     ).toBeVisible();
     await expect(page.getByText('Draft completed', { exact: true })).toBeVisible();
-    // The league header names your team and role on one line.
     await expect(
-      page.getByText(isPhone ? 'Robbo Rockers · Commissioner' : 'Your team · Commissioner', {
-        exact: true,
-      })
+      page.locator('main header').getByText('Robbo Rockers', { exact: true }).first()
     ).toBeVisible();
 
     const teams = page.getByRole('list', { name: 'League teams' });

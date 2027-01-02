@@ -217,25 +217,23 @@ export default function LeaguePageClient({
   }
 
   return (
-    <div className="min-h-screen bg-muted px-4 py-3 text-foreground sm:px-6 md:py-6 lg:px-8">
-      <div className="mx-auto max-w-[var(--app-shell-max-width)]">
-        <LeagueTabs
-          league={curLeague}
-          members={curMembers}
-          currentUserId={currentUserId}
-          onMembersChange={handleMembersChange}
-          initialTradeCentre={initialTradeCentre}
-          initialTradeCentreError={initialTradeCentreError}
-          initialTradeDigest={initialTradeDigest}
-          initialOverview={initialOverview}
-          initialMatchups={initialMatchups}
-          initialStandings={initialStandings}
-          initialLineup={initialLineup}
-          initialWaivers={initialWaivers}
-          initialPlayers={initialPlayers}
-          initialTab={initialTab}
-        />
-      </div>
+    <div className="min-h-screen bg-muted text-foreground">
+      <LeagueTabs
+        league={curLeague}
+        members={curMembers}
+        currentUserId={currentUserId}
+        onMembersChange={handleMembersChange}
+        initialTradeCentre={initialTradeCentre}
+        initialTradeCentreError={initialTradeCentreError}
+        initialTradeDigest={initialTradeDigest}
+        initialOverview={initialOverview}
+        initialMatchups={initialMatchups}
+        initialStandings={initialStandings}
+        initialLineup={initialLineup}
+        initialWaivers={initialWaivers}
+        initialPlayers={initialPlayers}
+        initialTab={initialTab}
+      />
     </div>
   );
 }

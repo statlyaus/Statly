@@ -206,6 +206,8 @@ async function main() {
         startAt: new Date(now.getTime() - 40 * DAY),
         competitionStatus: 'ACTIVE',
         competitionRulesVersion: FIXTURE_VERSION,
+        // The seeded records count one result a round.
+        scoringMode: 'H2H_MOST_CATEGORIES',
         // Top four play finals, so Standings shows a finals line.
         competitionRulesJson: { regularSeasonRounds: ROUNDS, finalsTeams: 4 },
         competitionPublishedAt: new Date(now.getTime() - 30 * DAY),

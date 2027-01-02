@@ -114,7 +114,8 @@ export default async function LeaguePage({
           })
         )
       : null,
-    userId && query.tab === 'standings'
+    // On every tab, for the league's header.
+    userId
       ? loadTabData('standings', id, () => loadAuthorizedStandings({ leagueId: id, userId }))
       : null,
     userId && query.tab === 'lineup'

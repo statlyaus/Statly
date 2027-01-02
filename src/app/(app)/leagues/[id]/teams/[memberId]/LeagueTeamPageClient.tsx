@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 
-import { LeagueHeader } from '@/components/league/LeagueHeader';
+import { LEAGUE_PAGE_WIDTH, LeagueHeader } from '@/components/league/LeagueHeader';
 import { LeaguePhoneTabBar } from '@/components/league/LeaguePhoneTabBar';
 import { LeagueTabNav } from '@/components/league/LeagueTabNav';
 import {
@@ -13,6 +13,7 @@ import {
 } from '@/components/league/leagueTabModel';
 import { LeagueMyTeamPanel } from '@/components/league/myteam/LeagueMyTeamPanel';
 import type { ViewedTeam } from '@/components/league/myteam/myTeamHelpers';
+import type { StandingsData } from '@/components/league/standings/standingsFormat';
 import { useLeagueSocialUnread } from '@/components/league/useLeagueSocialUnread';
 import type { League, LeagueMember } from '@/types/leagues';
 
@@ -22,6 +23,7 @@ export default function LeagueTeamPageClient({
   members,
   userId,
   viewedTeam,
+  standings,
   preDraft,
   settingsAccess,
   tradeBadgeCount,
@@ -30,6 +32,8 @@ export default function LeagueTeamPageClient({
   members: LeagueMember[];
   userId: string;
   viewedTeam: ViewedTeam;
+  /** For the league band; null when it could not be read. */
+  standings: StandingsData | null;
   preDraft?: boolean;
   settingsAccess: LeagueSettingsAccess;
   tradeBadgeCount?: number;
@@ -54,11 +58,16 @@ export default function LeagueTeamPageClient({
   };
 
   return (
-    <div className="min-h-screen bg-muted px-4 py-3 text-foreground sm:px-6 md:py-6 lg:px-8">
-      <div className="mx-auto max-w-[var(--app-shell-max-width)] space-y-4">
-        <LeagueHeader league={league} members={members} currentUserId={userId} />
-        <LeagueTabNav {...nav} />
-        <LeaguePhoneTabBar {...nav} />
+    <div className="min-h-screen bg-muted text-foreground">
+      <LeagueHeader
+        league={league}
+        members={members}
+        currentUserId={userId}
+        standings={standings}
+      />
+      <LeagueTabNav fullWidth {...nav} />
+      <LeaguePhoneTabBar {...nav} />
+      <div className={`${LEAGUE_PAGE_WIDTH} py-4 md:py-7`}>
         <LeagueMyTeamPanel
           key={viewedTeam.memberId}
           leagueId={league.id}

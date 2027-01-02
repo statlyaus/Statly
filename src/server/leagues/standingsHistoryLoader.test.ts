@@ -51,12 +51,13 @@ const history: LeagueStandingsHistory = {
 };
 const live = {
   round: 2,
+  categories: Array.from({ length: 9 }, (_, index) => ({ key: `category-${index}` })),
   leagueMatchups: [
     {
       id: 'm-2',
       status: 'LIVE',
       home: { id: 'a', categoryWins: 2 },
-      away: { id: 'b', categoryWins: 7 },
+      away: { id: 'b', categoryWins: 6 },
     },
   ],
 };
@@ -85,8 +86,9 @@ describe('withLiveScores', () => {
     expect(shown.teams[1]?.results[1]).toMatchObject({
       status: 'LIVE',
       result: null,
-      categoriesFor: 7,
+      categoriesFor: 6,
       categoriesAgainst: 2,
+      categoriesDrawn: 1,
       matchupId: 'm-2',
     });
     expect(shown.teams[1]?.upcoming).toEqual({ round: 2, opponentId: 'a', status: 'LIVE' });
@@ -105,7 +107,7 @@ describe('withLiveScores', () => {
     };
     const shown = await withLiveScores({ ...history, finalsMatchups: [final] }, viewer);
     expect(shown.finalsMatchups).toEqual([
-      { ...final, status: 'LIVE', homeCategoryWins: 2, awayCategoryWins: 7 },
+      { ...final, status: 'LIVE', homeCategoryWins: 2, awayCategoryWins: 6 },
     ]);
   });
 

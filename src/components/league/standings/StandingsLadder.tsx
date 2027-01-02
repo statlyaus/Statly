@@ -1,22 +1,19 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { Fragment, useMemo, useState, type CSSProperties } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 
-import { badgeStyles, tableStyles } from '@/components/ui/controlStyles';
+import { tableStyles } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 import { readLadderSort, writeLadderSort } from './standingsAddress';
 import type { StandingsData } from './standingsFormat';
 import { SortHeader } from './StandingsLadderParts';
+import { FINALS_LINE, FinalsKey } from './StandingsBits';
 import { StandingsLadderRow } from './StandingsLadderRow';
 import { StandingsPhoneLadder } from './StandingsPhoneLadder';
 import { StandingsTeamDetail } from './StandingsTeamDetail';
 import { SORTS, type SortKey } from './standingsLadderSort';
-
-// Minimum widths: rank 5.5rem and the stat columns (56rem with finals), plus the team column (at
-// least 13rem). Narrower screens scroll with rank and team pinned; phones get StandingsPhoneLadder.
-const LADDER_MIN_WIDTH_STYLE = { '--ladder-min': '74.5rem' } as CSSProperties;
 
 export function StandingsLadder({
   data,
@@ -40,9 +37,10 @@ export function StandingsLadder({
       (left, right) => (spec.value(left) - spec.value(right)) * direction || left.rank - right.rank
     );
   }, [data.teams, sort]);
-  const showFinalsLine = sort.key === 'rank' && !sort.flipped && data.finalsTeams > 0;
+  const hasFinalsLine = data.finalsTeams > 0 && data.finalsTeams < data.teams.length;
+  const showFinalsLine = hasFinalsLine && sort.key === 'rank' && !sort.flipped;
   const hasOdds = data.teams.some((team) => team.finals !== null);
-  const columnCount = hasOdds ? 10 : 9;
+  const columnCount = hasOdds ? 8 : 7;
 
   function toggleSort(key: SortKey) {
     writeLadderSort({ key, flipped: sort.key === key && !sort.flipped });
@@ -54,7 +52,7 @@ export function StandingsLadder({
   const headerProps = { sort, onSort: toggleSort };
 
   return (
-    <div className={cn(tableStyles.frame, 'overflow-hidden')}>
+    <div>
       <StandingsPhoneLadder
         data={data}
         leagueId={leagueId}
@@ -69,81 +67,68 @@ export function StandingsLadder({
         aria-label="League ladder table"
         className="relative overflow-x-auto max-md:hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2"
       >
-        <table
-          className={cn(tableStyles.table, 'min-w-[var(--ladder-min)] table-fixed')}
-          style={LADDER_MIN_WIDTH_STYLE}
-        >
+        <table className={tableStyles.table}>
           <caption className="sr-only">
             League ladder. Sorted by {SORTS[sort.key].label.toLowerCase()}. Select a team to see its
             results.
           </caption>
-          <thead>
-            <tr className={cn(tableStyles.headRow, 'bg-muted')}>
-              <SortHeader
-                {...headerProps}
-                sortKey="rank"
-                align="left"
-                className="sticky left-0 z-10 w-[5.5rem] bg-muted pl-2"
-              >
+          <thead className="border-b border-border">
+            <tr className="h-10">
+              <SortHeader {...headerProps} sortKey="rank" className="pl-2">
                 #
               </SortHeader>
-              <th
-                scope="col"
-                className={cn(
-                  tableStyles.th,
-                  'sticky left-[5.5rem] z-10 bg-muted py-2 pl-0 pr-2 align-middle shadow-[1px_0_0_0_var(--border)]'
-                )}
-              >
+              <th scope="col" className={cn(tableStyles.th, 'px-3 py-0 align-middle')}>
                 Team
               </th>
               <th
                 scope="col"
-                className={cn(tableStyles.th, tableStyles.number, 'w-24 px-2 py-2 align-middle')}
+                className={cn(
+                  tableStyles.th,
+                  tableStyles.number,
+                  'whitespace-nowrap px-3 py-0 align-middle'
+                )}
               >
                 W–L–D
               </th>
-              <SortHeader {...headerProps} sortKey="winPct" className="w-20">
+              <SortHeader {...headerProps} sortKey="winPct">
                 Win %
               </SortHeader>
-              <SortHeader {...headerProps} sortKey="gamesBack" className="w-16">
+              <SortHeader {...headerProps} sortKey="gamesBack">
                 GB
               </SortHeader>
+              <SortHeader {...headerProps} sortKey="categoryWinPct">
+                Categories
+              </SortHeader>
+              <SortHeader {...headerProps} sortKey="streak" className={hasOdds ? '' : 'pr-3'}>
+                Streak
+              </SortHeader>
               {hasOdds ? (
-                <SortHeader {...headerProps} sortKey="finals" className="w-24">
+                <SortHeader {...headerProps} sortKey="finals" className="pr-3">
                   Finals
                 </SortHeader>
               ) : null}
-              <SortHeader {...headerProps} sortKey="categoryWinPct" className="w-40">
-                Categories
-              </SortHeader>
-              <SortHeader {...headerProps} sortKey="streak" className="w-20">
-                Streak
-              </SortHeader>
-              <th scope="col" className={cn(tableStyles.th, 'w-36 px-3 py-2 align-middle')}>
-                Last 5
-              </th>
-              <th scope="col" className={cn(tableStyles.th, 'w-44 px-3 py-2 align-middle')}>
-                {data.liveRound ? `Round ${data.liveRound}` : 'Next'}
-              </th>
             </tr>
           </thead>
           <tbody>
             {rows.map((team) => {
               const isOpen = expanded === team.memberId;
+              // An open row's results stay above the line with it.
+              const finalsLine =
+                showFinalsLine && team.rank === data.finalsTeams ? FINALS_LINE : undefined;
               return (
                 <Fragment key={team.memberId}>
                   <StandingsLadderRow
                     team={team}
-                    data={data}
-                    teamsById={teamsById}
+                    isYou={team.memberId === data.viewerMemberId}
                     hasOdds={hasOdds}
                     isOpen={isOpen}
+                    className={isOpen ? undefined : finalsLine}
                     onToggle={() => toggleTeam(team.memberId)}
                   />
                   {isOpen ? (
                     <tr
                       id={`standings-detail-${team.memberId}`}
-                      className={cn(tableStyles.row, 'bg-muted')}
+                      className={cn(tableStyles.row, 'bg-muted', finalsLine)}
                     >
                       <td colSpan={columnCount} className="p-0">
                         <StandingsTeamDetail
@@ -154,35 +139,17 @@ export function StandingsLadder({
                       </td>
                     </tr>
                   ) : null}
-                  {showFinalsLine && team.rank === data.finalsTeams ? (
-                    <tr aria-hidden="true" className={tableStyles.row}>
-                      <td colSpan={columnCount} className="bg-card p-0">
-                        <div className="flex h-8 items-center gap-3">
-                          <span className="sticky left-0 z-20 flex h-full items-center bg-card pl-4 pr-1">
-                            <span className={badgeStyles({ tone: 'brand', size: 'md' })}>
-                              Finals
-                            </span>
-                          </span>
-                          <span className="h-0.5 flex-1 bg-primary" />
-                        </div>
-                      </td>
-                    </tr>
-                  ) : null}
                 </Fragment>
               );
             })}
           </tbody>
         </table>
       </div>
-      <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">
-        {showFinalsLine
-          ? `Top ${data.finalsTeams} make finals. `
-          : data.finalsTeams > 0
-            ? 'Sort by ladder position to see the finals line. '
-            : ''}
-        Games back counts a draw as half a game. Categories are all categories won and lost this
-        season.{hasOdds ? ' Finals chances simulate the remaining games 5,000 times.' : ''}
-      </p>
+      {showFinalsLine ? (
+        <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground md:px-5">
+          <FinalsKey teams={data.finalsTeams} />
+        </p>
+      ) : null}
     </div>
   );
 }

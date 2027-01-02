@@ -6,6 +6,7 @@ import { focusInset } from '@/components/ui/controlStyles';
 import { cn } from '@/lib/utils';
 
 import { preloadLeagueTab } from './leagueTabPanels';
+import { LEAGUE_PAGE_WIDTH } from './LeagueHeader';
 import { TabBadge } from './TabBadge';
 import { partitionLeagueTabs, type Tab, type TabGroup, type TabType } from './leagueTabModel';
 
@@ -19,19 +20,36 @@ interface LeagueTabNavProps {
   tabGroups: TabGroup[];
   onTabChange: (tabId: TabType) => void;
   preDraft?: boolean;
+  /** A white bar across the whole page, under the league header; otherwise a bordered box. */
+  fullWidth?: boolean;
 }
 
 /** League section menu from md up: primary tabs plus a More menu. Phones get `LeaguePhoneTabBar`. */
-export function LeagueTabNav({ activeTab, tabGroups, onTabChange, preDraft }: LeagueTabNavProps) {
+export function LeagueTabNav({
+  activeTab,
+  tabGroups,
+  onTabChange,
+  preDraft,
+  fullWidth = false,
+}: LeagueTabNavProps) {
   const { primaryTabs, overflowGroups } = partitionLeagueTabs(tabGroups, { preDraft });
   const activeOverflowTab: Tab | undefined = overflowGroups
     .flatMap((group) => group.tabs)
     .find((tab) => tab.id === activeTab);
 
   return (
-    <div className="hidden border border-border bg-card md:block">
-      <nav className="max-w-full" aria-label="League sections">
-        <div className="flex max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain px-2 [scrollbar-width:thin]">
+    <div className={cn('hidden border-border bg-card md:block', fullWidth ? 'border-b' : 'border')}>
+      <nav
+        className={fullWidth ? LEAGUE_PAGE_WIDTH : 'max-w-full px-2'}
+        aria-label="League sections"
+      >
+        <div
+          className={cn(
+            'flex max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:thin]',
+            // The first tab's words start where the page's content does.
+            fullWidth && '-ml-3'
+          )}
+        >
           {primaryTabs.map((tab) => {
             const isActive = activeTab === tab.id;
             const tabClassName = cn(

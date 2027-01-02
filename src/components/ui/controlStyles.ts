@@ -79,16 +79,6 @@ export const resultTone = {
   draw: 'bg-result-draw text-result-draw-foreground',
 } as const;
 
-/**
- * Result fills alone, for bar segments; the bar's ink container and 1px gaps give the white loss its
- * edge. Bars sit only on white and tint, where designContrast.test.ts keeps the three fills apart.
- */
-export const resultFill = {
-  win: 'bg-result-win',
-  loss: 'bg-result-loss',
-  draw: 'bg-result-draw',
-} as const;
-
 export const badgeStyles = cva(
   'tape inline-flex items-center gap-1 whitespace-nowrap font-display text-[0.6875rem] font-bold',
   {

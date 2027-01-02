@@ -82,6 +82,19 @@ export function FinalsChance({ finals }: { finals: StandingsTeam['finals'] }): R
   );
 }
 
+/** The cobalt line under the last finals place; `FinalsKey` says what it is. */
+export const FINALS_LINE = 'border-b-2 border-b-(--brand-cobalt)';
+
+/** What the cobalt line across the ladder means. */
+export function FinalsKey({ teams }: { teams: number }): React.JSX.Element {
+  return (
+    <>
+      <span aria-hidden="true" className="mr-2 inline-block h-0.5 w-5 bg-primary align-middle" />
+      Top {teams} play finals
+    </>
+  );
+}
+
 /** The FINALS tape and cobalt rule that sits under the last finals place. */
 export function FinalsDivider({ className = '' }: { className?: string }): React.JSX.Element {
   return (

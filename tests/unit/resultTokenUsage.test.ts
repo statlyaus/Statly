@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 // The loss token is a white fill, so `text-result-loss` on a page is invisible, and an error or a
 // success riding on a result token changes colour with the results. Result utilities and
-// `var(--result-*)` are spelled only in the `resultTone` and `resultFill` recipes, and the win, loss
+// `var(--result-*)` are spelled only in the `resultTone` recipe, and the win, loss
 // and draw badge tones are used only where a real W, L or D is shown
 // (docs/product/style-guide.md, "Colour roles").
 const RECIPES = 'src/components/ui/controlStyles.ts';

@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { StandingsData } from '@/components/league/standings/standingsFormat';
 import { authenticatedFetch } from '@/lib/authenticatedFetch';
 import type { League, LeagueMember } from '@/types/leagues';
 
@@ -60,7 +61,6 @@ describe('LeagueOverviewPanel data that came with the page', () => {
   const fromPage = () =>
     ({
       round: { round: 7, roundEndsAt: null, nextLineupLock: null, matchup: null, standings: [] },
-      standings: null,
     }) as unknown as NonNullable<
       React.ComponentProps<typeof LeagueOverviewPanel>['initialOverview']
     >;
@@ -76,7 +76,6 @@ describe('LeagueOverviewPanel data that came with the page', () => {
     renderPanel({ currentUserId: 'user-0', initialOverview });
     expect(vi.mocked(authenticatedFetch).mock.calls.map(([url]) => url)).toEqual([
       '/api/leagues/league-1/matchups',
-      '/api/leagues/league-1/standings',
     ]);
   });
 
@@ -85,15 +84,12 @@ describe('LeagueOverviewPanel data that came with the page', () => {
     try {
       vi.mocked(authenticatedFetch).mockRejectedValue(new TypeError('Failed to fetch'));
       const initialOverview = fromPage();
-      initialOverview.standings = {
-        teams: [],
-        liveRound: 7,
-      } as unknown as typeof initialOverview.standings;
-      renderPanel({ currentUserId: 'user-0', initialOverview });
+      const standings = { teams: [], liveRound: 7 } as unknown as StandingsData;
+      renderPanel({ currentUserId: 'user-0', initialOverview, standings });
       expect(authenticatedFetch).not.toHaveBeenCalled();
 
       await act(async () => vi.advanceTimersByTime(60_000));
-      expect(authenticatedFetch).toHaveBeenCalledTimes(2);
+      expect(authenticatedFetch).toHaveBeenCalledTimes(1);
       expect(screen.queryByText('Your matchup did not load.')).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
@@ -110,12 +106,14 @@ describe('LeagueOverviewPanel data that came with the page', () => {
         startsAt: new Date(Date.now() + 90_000).toISOString(),
         categories: [],
       } as unknown as typeof initialOverview.round.matchup;
-      renderPanel({ currentUserId: 'user-0', initialOverview });
+      const onRefreshStandings = vi.fn();
+      renderPanel({ currentUserId: 'user-0', initialOverview, onRefreshStandings });
 
       await act(async () => vi.advanceTimersByTime(60_000));
       expect(authenticatedFetch).not.toHaveBeenCalled();
       await act(async () => vi.advanceTimersByTime(60_000));
-      expect(authenticatedFetch).toHaveBeenCalledTimes(2);
+      expect(onRefreshStandings).toHaveBeenCalled();
+      expect(authenticatedFetch).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }
@@ -124,7 +122,7 @@ describe('LeagueOverviewPanel data that came with the page', () => {
   it('asks the API when the page could not read it', () => {
     vi.mocked(authenticatedFetch).mockReturnValue(new Promise(() => undefined));
     renderPanel({ currentUserId: 'user-0', initialOverview: null });
-    expect(authenticatedFetch).toHaveBeenCalledTimes(2);
+    expect(authenticatedFetch).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -574,17 +572,15 @@ describe('LeagueOverviewPanel premier banner', () => {
 
   async function renderWithStandings(standings: object) {
     vi.mocked(authenticatedFetch).mockImplementation(
-      async (url) =>
+      async () =>
         new Response(
-          JSON.stringify({
-            success: true,
-            data: String(url).endsWith('/standings')
-              ? { teams: [], ...standings }
-              : { round: 12, matchups: [], standings: [] },
-          })
+          JSON.stringify({ success: true, data: { round: 12, matchups: [], standings: [] } })
         )
     );
-    renderPanel({ currentUserId: 'user-0' });
+    renderPanel({
+      currentUserId: 'user-0',
+      standings: { teams: [], ...standings } as unknown as StandingsData,
+    });
     await screen.findByRole('table', { name: /preview of your weekly matchup/i });
   }
 

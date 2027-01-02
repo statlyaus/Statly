@@ -108,8 +108,8 @@ dashboard patterns.
   the score, the other team, and one button. A bar under the score has one part per category, and the
   first live league opens with every category and its winner. A league still to draft shows the
   countdown, and its bar counts the teams in. Scores, bars and categories move when they change.
-- Identity beside every team name: logo or initials, and the record where it is known. On that list
-  only an uploaded logo is shown, and no text is grey.
+- Identity beside every team name: its picture or symbol, and the record where it is known. On that list
+  only an uploaded picture is shown, and no text is grey.
 - Tables and ladders: fixed row heights, a position column, the user's row highlighted, the key
   column emphasised, and short section titles.
 - LIVE status uses the `status-live` token, never a result token, so a live match is not read as a loss.

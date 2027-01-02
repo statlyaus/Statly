@@ -202,7 +202,21 @@ export function formatFinalsBracketLabel(bracketKey: string | null | undefined):
     PF_2: 'Preliminary Final 2',
     GF: 'Grand Final',
   };
-  return labels[bracketKey] ?? bracketKey.replace(/_/g, ' ');
+  // Later rounds are keyed by where their teams come from, such as SF_1_V_EF_4_V_5.
+  return labels[bracketKey] ?? finalsStage(bracketKey);
+}
+
+const FINALS_STAGES: Record<string, string> = {
+  QF: 'Qualifying Final',
+  EF: 'Elimination Final',
+  SF: 'Semi Final',
+  PF: 'Preliminary Final',
+  GF: 'Grand Final',
+};
+
+/** "Semi Final" for any key that starts with SF. */
+export function finalsStage(bracketKey: string): string {
+  return FINALS_STAGES[bracketKey.split('_')[0]!] ?? 'Final';
 }
 
 export function matchupStatusLabel(matchup: MatchupModel, timeZone?: string): string {

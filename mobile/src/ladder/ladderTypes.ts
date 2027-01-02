@@ -36,6 +36,8 @@ export interface FinalsMatchup {
 export interface StandingsAnswer {
   /** In ladder order. */
   teams: LadderTeam[];
+  /** The places still to fill, up to the league size. Named when an imported team holds one. */
+  openSpots?: { teamName: string | null }[];
   completedRounds: number[];
   liveRound: number | null;
   /** How many teams make finals. Zero without a finals series. */
